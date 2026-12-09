@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const ptBR: ConnectionsResource = {
+const ptBR: IntegrationsResource = {
   authz: {
-    settings: { connections: 'Conexões' },
+    settings: { integrations: 'Integrações' },
     actions: { read: 'Visualizar', manage: 'Gerenciar' },
     sections: { integrations: 'Integrações' },
   },

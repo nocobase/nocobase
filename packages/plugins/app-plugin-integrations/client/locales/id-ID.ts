@@ -1,26 +1,26 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const idID: ConnectionsResource = {
+const idID: IntegrationsResource = {
   navigation: {
     integrations: 'Integrasi',
     connections: 'Koneksi',
     connectionsDescription:
-      'Kredensial, status, dan proses setiap koneksi ke platform eksternal',
+      'Kredensial, status, dan proses setiap koneksi ke integration eksternal',
     connectionDetail: 'Koneksi',
-    connectPlatform: 'Hubungkan platform',
+    connectIntegration: 'Hubungkan integration',
   },
   page: {
-    connectHint: 'Isi kredensialnya untuk menghubungkan platform ini.',
+    connectHint: 'Isi kredensialnya untuk menghubungkan integration ini.',
     title: 'Koneksi',
     description:
-      'Setiap koneksi ke platform eksternal: apakah berfungsi, galat terakhir, dan apa yang dijalankan.',
+      'Setiap koneksi ke integration eksternal: apakah berfungsi, galat terakhir, dan apa yang dijalankan.',
     loading: 'Memuat koneksi…',
     loadFailed: 'Koneksi tidak dapat dimuat.',
     empty:
-      'Belum ada platform untuk dihubungkan. Setelah plugin platform seperti Slack atau GitHub didaftarkan di aplikasi, platform itu muncul di sini.',
+      'Belum ada integration untuk dihubungkan. Setelah plugin integration seperti Slack atau GitHub didaftarkan di aplikasi, integration itu muncul di sini.',
     otherGroup: 'Lainnya',
     purposeSeparator: ' · ',
-    platformMissing: 'Plugin platform belum terdaftar',
+    integrationMissing: 'Plugin integration belum terdaftar',
   },
   actions: {
     connect: 'Hubungkan',
@@ -37,7 +37,7 @@ const idID: ConnectionsResource = {
   columns: {
     name: 'Nama',
     account: 'Akun',
-    platform: 'Platform',
+    integration: 'Integration',
     state: 'Status',
     lastError: 'Galat terakhir',
     checkedAt: 'Terakhir diperiksa',
@@ -61,10 +61,10 @@ const idID: ConnectionsResource = {
   },
   form: {
     setupSteps: 'Langkah penyiapan',
-    platform: 'Platform',
+    integration: 'Integration',
     enabled: 'Aktif',
     noForm:
-      'Plugin platform ini tidak menyediakan formulir pengaturan di sini, jadi hanya status aktif yang dapat diubah.',
+      'Plugin integration ini tidak menyediakan formulir pengaturan di sini, jadi hanya status aktif yang dapat diubah.',
     saved: 'Koneksi disimpan.',
     savedConnected: 'Tersimpan dan terhubung.',
     savedTestFailed: 'Tersimpan, tetapi uji koneksi gagal.',
@@ -88,7 +88,7 @@ const idID: ConnectionsResource = {
     required: 'Wajib diisi.',
     generate: 'Buat',
     generated:
-      'Salin ke platform sebelum menyimpan: setelah disimpan, nilai ini tidak ditampilkan lagi.',
+      'Salin ke integration sebelum menyimpan: setelah disimpan, nilai ini tidak ditampilkan lagi.',
   },
   runs: {
     title: 'Proses {{name}}',
@@ -149,7 +149,8 @@ const idID: ConnectionsResource = {
     pausedUntil: 'Dijeda hingga',
     runs: 'Proses',
     notFound: 'Koneksi ini sudah tidak ada.',
-    unknownPlatform: 'Tidak ada plugin yang diaktifkan untuk platform ini.',
+    unknownIntegration:
+      'Tidak ada plugin yang diaktifkan untuk integration ini.',
   },
   copyField: {
     copy: 'Salin',
@@ -160,7 +161,7 @@ const idID: ConnectionsResource = {
     title: 'Webhook',
     addressLater: 'Alamat muncul setelah koneksi disimpan.',
     description:
-      'Alamat tujuan platform mengirim event-nya. Setiap event yang bertanda tangan sah disimpan, lalu diproses beberapa detik kemudian, dengan percobaan ulang.',
+      'Alamat tujuan integration mengirim event-nya. Setiap event yang bertanda tangan sah disimpan, lalu diproses beberapa detik kemudian, dengan percobaan ulang.',
     loadFailed: 'Tidak dapat memuat webhook.',
     address: 'Alamat webhook',
     lastReceivedAt: 'Terakhir diterima',
@@ -172,7 +173,7 @@ const idID: ConnectionsResource = {
   delete: {
     title: 'Putuskan {{name}}?',
     description:
-      'Kredensial tersimpan, riwayat proses, dan kotak masuk webhook dihapus, dan platform kembali tidak terhubung. Tindakan ini tidak dapat dibatalkan.',
+      'Kredensial tersimpan, riwayat proses, dan kotak masuk webhook dihapus, dan integration kembali tidak terhubung. Tindakan ini tidak dapat dibatalkan.',
     done: 'Terputus.',
     failed: 'Koneksi tidak dapat diputuskan.',
   },

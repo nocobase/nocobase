@@ -8,13 +8,13 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 
-import { connectionsInternalToken } from '../providers/connections.js';
-import { connectionPlatformsToken } from '../tokens.js';
+import { connectionsInternalToken } from '../providers/integrations.js';
+import { integrationsToken } from '../tokens.js';
 import { createConnectionsRoutes } from './connections.js';
 
-// Every administration route installs its own authentication and the `connections` settings check; the webhook is
-// public and verified by its platform.
-export const connectionsApiRoutes: AppApiRouteContribution<AppPluginApplication> =
+// Every administration route installs its own authentication and the `integrations` settings check; the webhook is
+// public and verified by its integration.
+export const integrationsApiRoutes: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container, publicBasePath }) => {
     const router = new Hono();
     router.route(
@@ -23,7 +23,7 @@ export const connectionsApiRoutes: AppApiRouteContribution<AppPluginApplication>
         authenticate: container.resolve(authenticationToken).required(),
         authorization: container.resolve(authorizationToken).middleware(),
         service: container.resolve(connectionsInternalToken),
-        platforms: container.resolve(connectionPlatformsToken),
+        integrations: container.resolve(integrationsToken),
         publicBasePath: () => publicBasePath,
       }),
     );
@@ -31,7 +31,7 @@ export const connectionsApiRoutes: AppApiRouteContribution<AppPluginApplication>
   });
 
 const routes: readonly AppRouteContribution<AppPluginApplication>[] = [
-  connectionsApiRoutes,
+  integrationsApiRoutes,
 ];
 
 export default routes;

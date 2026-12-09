@@ -1,13 +1,13 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const ruRU: ConnectionsResource = {
+const ruRU: IntegrationsResource = {
   navigation: {
     integrations: 'Интеграции',
     connections: 'Подключения',
     connectionsDescription:
       'Учётные данные, состояние и запуски каждого подключения к внешней платформе',
     connectionDetail: 'Подключение',
-    connectPlatform: 'Подключить платформу',
+    connectIntegration: 'Подключить платформу',
   },
   page: {
     connectHint: 'Заполните учётные данные, чтобы подключить эту платформу.',
@@ -20,7 +20,7 @@ const ruRU: ConnectionsResource = {
       'Пока нет платформ для подключения. Когда в приложении зарегистрируют плагин платформы, например Slack или GitHub, он появится здесь.',
     otherGroup: 'Другие',
     purposeSeparator: ' · ',
-    platformMissing: 'Плагин платформы не зарегистрирован',
+    integrationMissing: 'Плагин платформы не зарегистрирован',
   },
   actions: {
     connect: 'Подключить',
@@ -37,7 +37,7 @@ const ruRU: ConnectionsResource = {
   columns: {
     name: 'Название',
     account: 'Аккаунт',
-    platform: 'Платформа',
+    integration: 'Платформа',
     state: 'Состояние',
     lastError: 'Последняя ошибка',
     checkedAt: 'Последняя проверка',
@@ -61,7 +61,7 @@ const ruRU: ConnectionsResource = {
   },
   form: {
     setupSteps: 'Шаги настройки',
-    platform: 'Платформа',
+    integration: 'Платформа',
     enabled: 'Включено',
     noForm:
       'Плагин этой платформы не добавляет сюда форму настроек, поэтому можно изменить только то, включено ли подключение.',
@@ -149,7 +149,7 @@ const ruRU: ConnectionsResource = {
     pausedUntil: 'Приостановлено до',
     runs: 'Запуски',
     notFound: 'Этого подключения больше нет.',
-    unknownPlatform: 'Плагин для этой платформы не включён.',
+    unknownIntegration: 'Плагин для этой платформы не включён.',
   },
   copyField: {
     copy: 'Копировать',

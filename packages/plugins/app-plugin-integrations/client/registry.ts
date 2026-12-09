@@ -6,20 +6,20 @@ import type { ComponentType } from 'react';
 
 import type { ConnectionView } from './types.js';
 
-/** A translation key in a namespace, such as the platform plugin's package name. */
-export interface ConnectionFormTitle {
+/** A translation key in a namespace, such as the integration plugin's package name. */
+export interface IntegrationTitle {
   readonly key: string;
   readonly ns: string;
 }
 
 /** Secret fields to set: a field left out keeps its value, `null` clears it. */
-export type ConnectionSecretsDraft = Readonly<Record<string, string | null>>;
+export type IntegrationSecretsDraft = Readonly<Record<string, string | null>>;
 
 /**
- * What the Connections page hands a platform's form. The page owns the name, the enabled switch, saving and testing;
- * the form edits only the platform's `settings` and secret fields, and reports each change.
+ * What the Connections page hands a integration's form. The page owns the name, the enabled switch, saving and testing;
+ * the form edits only the integration's `settings` and secret fields, and reports each change.
  */
-export interface ConnectionFormProps {
+export interface IntegrationFormProps {
   readonly mode: 'create' | 'edit';
   /** The saved connection when editing. */
   readonly connection: ConnectionView | null;
@@ -28,13 +28,13 @@ export interface ConnectionFormProps {
     settings: Readonly<Record<string, unknown>>,
   ) => void;
   /** The secret values typed so far; empty until the person types one. Saved values are never sent to the browser. */
-  readonly secrets: ConnectionSecretsDraft;
-  readonly onSecretsChange: (secrets: ConnectionSecretsDraft) => void;
+  readonly secrets: IntegrationSecretsDraft;
+  readonly onSecretsChange: (secrets: IntegrationSecretsDraft) => void;
   /** The secret fields that hold a saved value. */
   readonly secretsSet: readonly string[];
   /**
    * The capabilities switched on in the form, saved or not, so the form can tailor its setup steps (the permissions a
-   * token needs, the events a webhook sends) to them. Empty for a platform that declares none.
+   * token needs, the events a webhook sends) to them. Empty for a integration that declares none.
    */
   readonly capabilities: readonly string[];
   /** Field errors the server answered, keyed by field path such as `settings.team`. */
@@ -43,54 +43,52 @@ export interface ConnectionFormProps {
 }
 
 /**
- * Several platforms that are one service connected in different ways, such as a Discord bot and a Discord channel's
- * webhook. Their platforms not yet connected share one card on the Connections page, named for the service, whose
+ * Several integrations that are one service connected in different ways, such as a Discord bot and a Discord channel's
+ * webhook. Their integrations not yet connected share one card on the Connections page, named for the service, whose
  * Connect asks which way.
  */
-export interface ConnectionFamily {
+export interface IntegrationFamily {
   /** Shared by the family's forms, such as `discord`. */
   readonly id: string;
   /** The service's name, such as Discord. */
-  readonly title: ConnectionFormTitle;
+  readonly title: IntegrationTitle;
 }
 
-/** What a platform plugin registers so its connections can be created and edited on the Connections page. */
-export interface ConnectionFormDefinition {
-  /** The platform id its server side registers, such as `discord`. */
+/** What a integration plugin registers so its connections can be created and edited on the Connections page. */
+export interface IntegrationFormDefinition {
+  /** The integration id its server side registers, such as `discord`. */
   readonly id: string;
-  readonly title: ConnectionFormTitle;
-  readonly description?: ConnectionFormTitle;
+  readonly title: IntegrationTitle;
+  readonly description?: IntegrationTitle;
   readonly icon?: ComponentType<{ readonly className?: string }>;
-  readonly Form: ComponentType<ConnectionFormProps>;
+  readonly Form: ComponentType<IntegrationFormProps>;
   /** Settings a new connection starts from. */
   readonly defaultSettings?: Readonly<Record<string, unknown>>;
   /**
-   * What the application does with a connection to this platform, shown as tags on its card: `messaging` (two-way
+   * What the application does with a connection to this integration, shown as tags on its card: `messaging` (two-way
    * chat), `issues` (following issues), `pullRequests` (following pull requests), `code` (reading a repository) and
    * `notifications` (posting notifications) are named by this plugin; any other id shows as written.
    */
   readonly purposes?: readonly string[];
   /**
-   * The platform's own name for a purpose, where it calls the thing otherwise, such as Jira's work items for `issues`:
+   * The integration's own name for a purpose, where it calls the thing otherwise, such as Jira's work items for `issues`:
    * used on its card's tags, its capability switches and its messages in place of this plugin's name.
    */
-  readonly purposeTitles?: Readonly<Record<string, ConnectionFormTitle>>;
+  readonly purposeTitles?: Readonly<Record<string, IntegrationTitle>>;
   /**
-   * One line for each capability the platform's server side declares, shown under its switch: what switching it on
+   * One line for each capability the integration's server side declares, shown under its switch: what switching it on
    * lets the application do. Its title is the purpose's.
    */
-  readonly capabilityDescriptions?: Readonly<
-    Record<string, ConnectionFormTitle>
-  >;
+  readonly capabilityDescriptions?: Readonly<Record<string, IntegrationTitle>>;
   /**
-   * What the identity a test reads is called on the connection's card and page, such as Bot for a chat platform whose
+   * What the identity a test reads is called on the connection's card and page, such as Bot for a chat integration whose
    * connection signs in as a bot. Account without one.
    */
-  readonly account?: ConnectionFormTitle;
+  readonly account?: IntegrationTitle;
   /**
    * The identity line on the connection's card and page, after the Account label: who the credentials sign in as and
    * where, such as a bot and how many servers it is in, or an account and its site. Read from the identity the last
-   * test kept and from the settings; null when there is nothing to show yet. `t` translates in this platform's
+   * test kept and from the settings; null when there is nothing to show yet. `t` translates in this integration's
    * namespace, its title's. Without it the page picks a name and a workspace from the identity.
    */
   readonly describeIdentity?: (
@@ -98,35 +96,35 @@ export interface ConnectionFormDefinition {
     t: (key: string, options?: Record<string, unknown>) => string,
   ) => string | null;
   /**
-   * Whether a connection's page has a Runs card; on without one. Off for a platform that has nothing scheduled, such as
-   * a chat platform whose messages are pushed to it, so that its only runs would be the tests its connection card
+   * Whether a connection's page has a Runs card; on without one. Off for a integration that has nothing scheduled, such as
+   * a chat integration whose messages are pushed to it, so that its only runs would be the tests its connection card
    * already shows the last of.
    */
   readonly runs?: boolean;
   /**
-   * Whether the form places the Webhook section itself, with `ConnectionWebhookSection` and the secrets the webhook is
+   * Whether the form places the Webhook section itself, with `IntegrationWebhookSection` and the secrets the webhook is
    * signed or verified with inside it. The page then shows no Webhook section of its own below an editor's form; a
    * reader, who sees no form, still sees it.
    */
   readonly webhookInForm?: boolean;
   /**
-   * The service this platform is one way of connecting, with the other platforms that name the same family id. Those
+   * The service this integration is one way of connecting, with the other integrations that name the same family id. Those
    * not yet connected show as one card, its Connect a choice between them; one alone shows as its own card. The first
    * form registered gives the card its icon.
    */
-  readonly family?: ConnectionFamily;
+  readonly family?: IntegrationFamily;
 }
 
-export interface ConnectionFormRegistry {
-  register(definition: ConnectionFormDefinition): void;
-  get(id: string): ConnectionFormDefinition | undefined;
-  list(): readonly ConnectionFormDefinition[];
+export interface IntegrationFormRegistry {
+  register(definition: IntegrationFormDefinition): void;
+  get(id: string): IntegrationFormDefinition | undefined;
+  list(): readonly IntegrationFormDefinition[];
 }
 
-export class DefaultConnectionFormRegistry implements ConnectionFormRegistry {
-  private readonly forms = new Map<string, ConnectionFormDefinition>();
+export class DefaultIntegrationFormRegistry implements IntegrationFormRegistry {
+  private readonly forms = new Map<string, IntegrationFormDefinition>();
 
-  public register(definition: ConnectionFormDefinition): void {
+  public register(definition: IntegrationFormDefinition): void {
     if (this.forms.has(definition.id))
       throw new Error(
         `A connection form for "${definition.id}" is already registered.`,
@@ -134,26 +132,26 @@ export class DefaultConnectionFormRegistry implements ConnectionFormRegistry {
     this.forms.set(definition.id, definition);
   }
 
-  public get(id: string): ConnectionFormDefinition | undefined {
+  public get(id: string): IntegrationFormDefinition | undefined {
     return this.forms.get(id);
   }
 
-  public list(): readonly ConnectionFormDefinition[] {
+  public list(): readonly IntegrationFormDefinition[] {
     return [...this.forms.values()];
   }
 }
 
 /**
- * The client registry of platform forms. A platform plugin resolves it in its client ServiceProvider's `boot()` and
+ * The client registry of integration forms. A integration plugin resolves it in its client ServiceProvider's `boot()` and
  * registers its form; this plugin binds it in `register()`, so it is there by then.
  */
-export const connectionFormsToken: ServiceToken<ConnectionFormRegistry> =
-  createServiceToken<ConnectionFormRegistry>(
-    '@nocobase/app-plugin-connections/client/forms',
+export const integrationFormsToken: ServiceToken<IntegrationFormRegistry> =
+  createServiceToken<IntegrationFormRegistry>(
+    '@nocobase/app-plugin-integrations/client/forms',
   );
 
 /** What a connection's tab is given: the connection, and whether the viewer may manage it. */
-export interface ConnectionTabProps {
+export interface IntegrationTabProps {
   readonly connection: ConnectionView;
   /** Whether the viewer holds `manage` on the Connections settings item, so may act on what the tab shows. */
   readonly editable: boolean;
@@ -166,30 +164,30 @@ export interface ConnectionTabProps {
 
 /**
  * A tab another plugin adds to a connection's page, between Connection and Runs, such as the messaging plugin's chats.
- * It shows on the page of a platform whose form registers one of its `purposes` (where the platform declares
+ * It shows on the page of a integration whose form registers one of its `purposes` (where the integration declares
  * capabilities, while one of them is switched on), ordered as the capability switches are.
  */
-export interface ConnectionTabDefinition {
+export interface IntegrationTabDefinition {
   /** Unique among tabs, such as `messaging.chats`. */
   readonly id: string;
-  readonly title: ConnectionFormTitle;
-  /** The purposes it serves; it shows for a platform whose form names one of them. */
+  readonly title: IntegrationTitle;
+  /** The purposes it serves; it shows for a integration whose form names one of them. */
   readonly purposes: readonly string[];
-  readonly Component: ComponentType<ConnectionTabProps>;
+  readonly Component: ComponentType<IntegrationTabProps>;
 }
 
-export interface ConnectionTabRegistry {
-  register(definition: ConnectionTabDefinition): void;
-  /** The tabs for a platform's form, in the order they were registered. */
+export interface IntegrationTabRegistry {
+  register(definition: IntegrationTabDefinition): void;
+  /** The tabs for a integration's form, in the order they were registered. */
   for(
-    form: ConnectionFormDefinition | undefined,
-  ): readonly ConnectionTabDefinition[];
+    form: IntegrationFormDefinition | undefined,
+  ): readonly IntegrationTabDefinition[];
 }
 
-export class DefaultConnectionTabRegistry implements ConnectionTabRegistry {
-  private readonly tabs = new Map<string, ConnectionTabDefinition>();
+export class DefaultIntegrationTabRegistry implements IntegrationTabRegistry {
+  private readonly tabs = new Map<string, IntegrationTabDefinition>();
 
-  public register(definition: ConnectionTabDefinition): void {
+  public register(definition: IntegrationTabDefinition): void {
     if (this.tabs.has(definition.id))
       throw new Error(
         `A connection tab "${definition.id}" is already registered.`,
@@ -198,8 +196,8 @@ export class DefaultConnectionTabRegistry implements ConnectionTabRegistry {
   }
 
   public for(
-    form: ConnectionFormDefinition | undefined,
-  ): readonly ConnectionTabDefinition[] {
+    form: IntegrationFormDefinition | undefined,
+  ): readonly IntegrationTabDefinition[] {
     const purposes = new Set(form?.purposes ?? []);
     return [...this.tabs.values()].filter((tab) =>
       tab.purposes.some((purpose) => purposes.has(purpose)),
@@ -211,34 +209,34 @@ export class DefaultConnectionTabRegistry implements ConnectionTabRegistry {
  * The client registry of tabs other plugins add to a connection's page. A plugin resolves it in its client
  * ServiceProvider's `boot()`; this plugin binds it in `register()`, so it is there by then.
  */
-export const connectionTabsToken: ServiceToken<ConnectionTabRegistry> =
-  createServiceToken<ConnectionTabRegistry>(
-    '@nocobase/app-plugin-connections/client/tabs',
+export const integrationTabsToken: ServiceToken<IntegrationTabRegistry> =
+  createServiceToken<IntegrationTabRegistry>(
+    '@nocobase/app-plugin-integrations/client/tabs',
   );
 
 /**
  * A heading on the Connections page that gathers what serves one purpose, such as where an application's work comes
  * from. Without any group the page shows one list of every connection.
  */
-export interface ConnectionGroupDefinition {
+export interface IntegrationGroupDefinition {
   /** Unique among groups; also the section's anchor, so `#<id>` in the page's address scrolls to it. */
   readonly id: string;
-  readonly title: ConnectionFormTitle;
-  readonly description?: ConnectionFormTitle;
+  readonly title: IntegrationTitle;
+  readonly description?: IntegrationTitle;
   /**
-   * The purposes whose connections and unconnected platforms it holds: a connection's switched-on capabilities, or its
-   * form's `purposes` where the platform declares none. One with purposes in two groups, such as a bot that chats and
+   * The purposes whose connections and unconnected integrations it holds: a connection's switched-on capabilities, or its
+   * form's `purposes` where the integration declares none. One with purposes in two groups, such as a bot that chats and
    * posts notifications, has a card in each.
    */
   readonly purposes: readonly string[];
 }
 
 /**
- * A card an application adds to a group, for something it connects that is not a connection platform, such as a
- * mailbox or a public form. Its component renders one `ConnectionsPageCard`, or nothing for a viewer who may not see it;
+ * A card an application adds to a group, for something it connects that is not a connection integration, such as a
+ * mailbox or a public form. Its component renders one `IntegrationsPageCard`, or nothing for a viewer who may not see it;
  * a group with no card to show is left out.
  */
-export interface ConnectionCardDefinition {
+export interface IntegrationCardDefinition {
   /** Unique among cards. */
   readonly id: string;
   /** The group it belongs to. */
@@ -249,20 +247,20 @@ export interface ConnectionCardDefinition {
   readonly Component: ComponentType;
 }
 
-export interface ConnectionsPageRegistry {
-  addGroup(definition: ConnectionGroupDefinition): void;
-  addCard(definition: ConnectionCardDefinition): void;
+export interface IntegrationsPageRegistry {
+  addGroup(definition: IntegrationGroupDefinition): void;
+  addCard(definition: IntegrationCardDefinition): void;
   /** The groups, in the order they were added. */
-  groups(): readonly ConnectionGroupDefinition[];
+  groups(): readonly IntegrationGroupDefinition[];
   /** A group's cards, in the order they were added. */
-  cards(group: string): readonly ConnectionCardDefinition[];
+  cards(group: string): readonly IntegrationCardDefinition[];
 }
 
-export class DefaultConnectionsPageRegistry implements ConnectionsPageRegistry {
-  private readonly groupMap = new Map<string, ConnectionGroupDefinition>();
-  private readonly cardMap = new Map<string, ConnectionCardDefinition>();
+export class DefaultIntegrationsPageRegistry implements IntegrationsPageRegistry {
+  private readonly groupMap = new Map<string, IntegrationGroupDefinition>();
+  private readonly cardMap = new Map<string, IntegrationCardDefinition>();
 
-  public addGroup(definition: ConnectionGroupDefinition): void {
+  public addGroup(definition: IntegrationGroupDefinition): void {
     if (this.groupMap.has(definition.id))
       throw new Error(
         `A connections group "${definition.id}" is already registered.`,
@@ -270,7 +268,7 @@ export class DefaultConnectionsPageRegistry implements ConnectionsPageRegistry {
     this.groupMap.set(definition.id, definition);
   }
 
-  public addCard(definition: ConnectionCardDefinition): void {
+  public addCard(definition: IntegrationCardDefinition): void {
     if (this.cardMap.has(definition.id))
       throw new Error(
         `A connections card "${definition.id}" is already registered.`,
@@ -278,11 +276,11 @@ export class DefaultConnectionsPageRegistry implements ConnectionsPageRegistry {
     this.cardMap.set(definition.id, definition);
   }
 
-  public groups(): readonly ConnectionGroupDefinition[] {
+  public groups(): readonly IntegrationGroupDefinition[] {
     return [...this.groupMap.values()];
   }
 
-  public cards(group: string): readonly ConnectionCardDefinition[] {
+  public cards(group: string): readonly IntegrationCardDefinition[] {
     return [...this.cardMap.values()].filter((card) => card.group === group);
   }
 }
@@ -292,7 +290,7 @@ export class DefaultConnectionsPageRegistry implements ConnectionsPageRegistry {
  * plugin resolves it in its client ServiceProvider's `boot()`; this plugin binds it in `register()`, so it is there by
  * then.
  */
-export const connectionsPageToken: ServiceToken<ConnectionsPageRegistry> =
-  createServiceToken<ConnectionsPageRegistry>(
-    '@nocobase/app-plugin-connections/client/page',
+export const integrationsPageToken: ServiceToken<IntegrationsPageRegistry> =
+  createServiceToken<IntegrationsPageRegistry>(
+    '@nocobase/app-plugin-integrations/client/page',
   );

@@ -1,13 +1,13 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const frFR: ConnectionsResource = {
+const frFR: IntegrationsResource = {
   navigation: {
     integrations: 'Intégrations',
     connections: 'Connexions',
     connectionsDescription:
       'Identifiants, état et exécutions de chaque connexion à une plateforme externe',
     connectionDetail: 'Connexion',
-    connectPlatform: 'Connecter une plateforme',
+    connectIntegration: 'Connecter une plateforme',
   },
   page: {
     connectHint: 'Renseignez ses identifiants pour connecter cette plateforme.',
@@ -20,7 +20,7 @@ const frFR: ConnectionsResource = {
       'Aucune plateforme à connecter pour le moment. Une fois qu’un plugin de plateforme, comme Slack ou GitHub, est enregistré dans l’application, il apparaît ici.',
     otherGroup: 'Autres',
     purposeSeparator: ' · ',
-    platformMissing: 'Plugin de la plateforme non enregistré',
+    integrationMissing: 'Plugin de la plateforme non enregistré',
   },
   actions: {
     connect: 'Connecter',
@@ -37,7 +37,7 @@ const frFR: ConnectionsResource = {
   columns: {
     name: 'Nom',
     account: 'Compte',
-    platform: 'Plateforme',
+    integration: 'Plateforme',
     state: 'État',
     lastError: 'Dernière erreur',
     checkedAt: 'Dernière vérification',
@@ -62,7 +62,7 @@ const frFR: ConnectionsResource = {
   },
   form: {
     setupSteps: 'Étapes de configuration',
-    platform: 'Plateforme',
+    integration: 'Plateforme',
     enabled: 'Activée',
     noForm:
       'Le plugin de cette plateforme n’ajoute pas de formulaire de réglages ici : seule l’activation peut être modifiée.',
@@ -151,7 +151,7 @@ const frFR: ConnectionsResource = {
     pausedUntil: 'En pause jusqu’à',
     runs: 'Exécutions',
     notFound: "Cette connexion n'existe plus.",
-    unknownPlatform: "Aucun plugin n'est activé pour cette plateforme.",
+    unknownIntegration: "Aucun plugin n'est activé pour cette plateforme.",
   },
   copyField: {
     copy: 'Copier',

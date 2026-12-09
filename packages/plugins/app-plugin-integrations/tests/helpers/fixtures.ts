@@ -8,16 +8,16 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
 import { DefaultConnectionsService } from '../../server/services/connections.js';
-import { DefaultConnectionPlatformRegistry } from '../../server/services/registry.js';
+import { DefaultIntegrationRegistry } from '../../server/services/registry.js';
 import type {
-  ConnectionPlatform,
+  IntegrationDefinition,
   OpenConnection,
   StoredWebhookEvent,
 } from '../../server/tokens.js';
 
 export const migrations = [
   {
-    packageName: '@nocobase/app-plugin-connections',
+    packageName: '@nocobase/app-plugin-integrations',
     directory: fileURLToPath(
       new URL('../../database/migrations', import.meta.url),
     ),
@@ -30,8 +30,8 @@ export function testSecrets(): SecretsService {
   });
 }
 
-/** A platform that records what it is asked, and fails while `failing` is set. */
-export class FakePlatform implements ConnectionPlatform {
+/** A integration that records what it is asked, and fails while `failing` is set. */
+export class FakeIntegration implements IntegrationDefinition {
   public readonly id: string = 'fake';
   public readonly secretFields: readonly string[] = ['token', 'signingSecret'];
   public readonly settingsSchema: z.ZodType<Record<string, unknown>> =
@@ -110,23 +110,23 @@ export class FakePlatform implements ConnectionPlatform {
 
 export interface ServiceFixture {
   readonly service: DefaultConnectionsService;
-  readonly platform: FakePlatform;
-  readonly registry: DefaultConnectionPlatformRegistry;
+  readonly integration: FakeIntegration;
+  readonly registry: DefaultIntegrationRegistry;
   readonly secrets: SecretsService;
   readonly clock: { now: Date };
 }
 
 export function createService(connection: DatabaseConnection): ServiceFixture {
-  const registry = new DefaultConnectionPlatformRegistry();
-  const platform = new FakePlatform();
-  registry.register(platform);
+  const registry = new DefaultIntegrationRegistry();
+  const integration = new FakeIntegration();
+  registry.register(integration);
   const secrets = testSecrets();
   const clock = { now: new Date('2026-12-01T00:00:00.000Z') };
   const service = new DefaultConnectionsService({
     connection: () => connection,
     secrets,
-    platforms: registry,
+    integrations: registry,
     now: () => clock.now,
   });
-  return { service, platform, registry, secrets, clock };
+  return { service, integration, registry, secrets, clock };
 }

@@ -1,12 +1,12 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const zhTW: ConnectionsResource = {
+const zhTW: IntegrationsResource = {
   navigation: {
     integrations: '整合',
     connections: '連線',
     connectionsDescription: '對接外部平台的每個連線的憑證、狀態與執行紀錄',
     connectionDetail: '連接詳情',
-    connectPlatform: '連接平台',
+    connectIntegration: '連接平台',
   },
   page: {
     connectHint: '填寫憑證即可連線這個平台。',
@@ -18,7 +18,7 @@ const zhTW: ConnectionsResource = {
       '尚無可連線的平台。平台外掛（如 Slack、GitHub）在應用中註冊後，會出現在這裡。',
     otherGroup: '其他',
     purposeSeparator: '、',
-    platformMissing: '平台外掛未註冊',
+    integrationMissing: '平台外掛未註冊',
   },
   actions: {
     connect: '連線',
@@ -35,7 +35,7 @@ const zhTW: ConnectionsResource = {
   columns: {
     name: '名稱',
     account: '帳號',
-    platform: '平台',
+    integration: '平台',
     state: '狀態',
     lastError: '最近錯誤',
     checkedAt: '上次檢查',
@@ -59,7 +59,7 @@ const zhTW: ConnectionsResource = {
   },
   form: {
     setupSteps: '設定步驟',
-    platform: '平台',
+    integration: '平台',
     enabled: '啟用',
     noForm: '此平台的外掛未在此提供設定表單，只能修改是否啟用。',
     saved: '連線已儲存。',
@@ -141,7 +141,7 @@ const zhTW: ConnectionsResource = {
     pausedUntil: '暫停至',
     runs: '執行記錄',
     notFound: '這個連接不存在，可能已經斷開。',
-    unknownPlatform: '這個平台的外掛沒有啟用。',
+    unknownIntegration: '這個平台的外掛沒有啟用。',
   },
   copyField: {
     copy: '複製',

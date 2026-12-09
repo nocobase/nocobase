@@ -5,9 +5,9 @@ import type { ReactElement } from 'react';
 
 import { Button } from './ui/button.js';
 
-import { CONNECTIONS_NS } from '../constants.js';
+import { INTEGRATIONS_NS } from '../constants.js';
 
-export interface ConnectionCopyFieldProps {
+export interface IntegrationCopyFieldProps {
   /** The text shown and copied, such as a webhook address or an invite link. */
   readonly value: string;
   /** What the value is, named on its Copy and Open buttons for a screen reader. */
@@ -21,12 +21,12 @@ export interface ConnectionCopyFieldProps {
  * as a value rather than a link to click. It keeps to one line, cut short with an ellipsis where it does not fit and
  * shown whole on hover; Copy copies all of it, and a click selects all of it.
  */
-export function ConnectionCopyField({
+export function IntegrationCopyField({
   value,
   label,
   openable = false,
-}: ConnectionCopyFieldProps): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+}: IntegrationCopyFieldProps): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const toaster = useToaster();
   return (
     <div className='flex items-center gap-2'>

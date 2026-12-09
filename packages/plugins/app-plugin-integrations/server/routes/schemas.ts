@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** A connection as the settings API answers it: never a secret, only which secret fields hold a value. */
 export interface ConnectionView {
   readonly id: string;
-  readonly platform: string;
+  readonly integration: string;
   readonly name: string;
   readonly enabled: boolean;
   readonly settings: Record<string, unknown>;
@@ -19,7 +19,7 @@ export interface ConnectionView {
   readonly failures: number;
   readonly pausedUntil: string | null;
   readonly secretsSet: string[];
-  readonly platformRegistered: boolean;
+  readonly integrationRegistered: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -45,7 +45,7 @@ export interface ConnectionRunView {
   readonly counts: Record<string, number> | null;
 }
 
-export interface ConnectionPlatformView {
+export interface IntegrationView {
   readonly id: string;
   readonly secretFields: string[];
   readonly capabilities: ConnectionCapabilityView[];
@@ -83,26 +83,26 @@ const CapabilityCheckSchema: z.ZodType<ConnectionCapabilityCheckView> = z
         '`missing` when the credentials lack a permission the capability needs, `unverified` when the test could not tell.',
     }),
     missing: z.array(z.string()).optional().meta({
-      description: 'The permissions the platform names as missing.',
+      description: 'The permissions the integration names as missing.',
     }),
   })
-  .meta({ ref: 'ConnectionsCapabilityCheck' });
+  .meta({ ref: 'IntegrationsCapabilityCheck' });
 
 const CapabilitiesInput = z.array(z.string().min(1).max(64)).max(20).meta({
   description:
-    'The capabilities to switch on, from those the platform declares. Left out, a new connection has the platform defaults.',
+    'The capabilities to switch on, from those the integration declares. Left out, a new connection has the integration defaults.',
 });
 
 export const ConnectionSchema: z.ZodType<ConnectionView> = z
   .object({
     id: z.string(),
-    platform: z
+    integration: z
       .string()
-      .meta({ description: 'The platform id, such as `discord`.' }),
+      .meta({ description: 'The integration id, such as `discord`.' }),
     name: z.string(),
     enabled: z.boolean(),
     settings: jsonObject.meta({
-      description: 'The non-secret settings the platform validates.',
+      description: 'The non-secret settings the integration validates.',
     }),
     identity: jsonObject.nullable().meta({
       description: 'What the last successful test found, such as the bot.',
@@ -132,14 +132,14 @@ export const ConnectionSchema: z.ZodType<ConnectionView> = z
       description:
         'The secret fields that hold a value. Values are never answered.',
     }),
-    platformRegistered: z.boolean().meta({
+    integrationRegistered: z.boolean().meta({
       description:
-        'Whether the platform plugin is registered in this application.',
+        'Whether the integration plugin is registered in this application.',
     }),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
-  .meta({ ref: 'ConnectionsConnection' });
+  .meta({ ref: 'IntegrationsConnection' });
 
 export const ConnectionRunSchema: z.ZodType<ConnectionRunView> = z
   .object({
@@ -154,9 +154,9 @@ export const ConnectionRunSchema: z.ZodType<ConnectionRunView> = z
     }),
     counts: z.record(z.string(), z.number()).nullable(),
   })
-  .meta({ ref: 'ConnectionsRun' });
+  .meta({ ref: 'IntegrationsRun' });
 
-export const ConnectionPlatformSchema: z.ZodType<ConnectionPlatformView> = z
+export const IntegrationSchema: z.ZodType<IntegrationView> = z
   .object({
     id: z.string(),
     secretFields: z.array(z.string()),
@@ -171,7 +171,7 @@ export const ConnectionPlatformSchema: z.ZodType<ConnectionPlatformView> = z
       description: 'Whether it holds a connection open while enabled.',
     }),
   })
-  .meta({ ref: 'ConnectionsPlatform' });
+  .meta({ ref: 'IntegrationsIntegration' });
 
 export const ConnectionRunOutcomeSchema: z.ZodType<ConnectionRunOutcomeView> = z
   .object({
@@ -180,16 +180,16 @@ export const ConnectionRunOutcomeSchema: z.ZodType<ConnectionRunOutcomeView> = z
     error: z.string().nullable(),
     connection: ConnectionSchema,
   })
-  .meta({ ref: 'ConnectionsRunOutcome' });
+  .meta({ ref: 'IntegrationsRunOutcome' });
 
 export const ConnectionWebhookSchema: z.ZodType<ConnectionWebhookView> = z
   .object({
     supported: z
       .boolean()
-      .meta({ description: 'Whether the platform takes webhooks.' }),
+      .meta({ description: 'Whether the integration takes webhooks.' }),
     path: z.string().meta({
       description:
-        'The webhook address below the application origin, with its base path: `/<base>/api/connections/{id}/webhook`.',
+        'The webhook address below the application origin, with its base path: `/<base>/api/integrations/connections/{id}/webhook`.',
     }),
     lastReceivedAt: z.string().nullable(),
     pending: z.number().int().nonnegative().meta({
@@ -205,7 +205,7 @@ export const ConnectionWebhookSchema: z.ZodType<ConnectionWebhookView> = z
       .nullable()
       .meta({ description: 'Why the latest failed event failed.' }),
   })
-  .meta({ ref: 'ConnectionsWebhook' });
+  .meta({ ref: 'IntegrationsWebhook' });
 
 export const WebhookReceiptSchema: z.ZodType<WebhookReceiptView> = z.object({
   received: z.boolean(),
@@ -218,14 +218,14 @@ export interface ConnectionParamsInput {
   readonly connectionId: string;
 }
 export interface ListConnectionsQueryInput {
-  readonly platform?: string | undefined;
+  readonly integration?: string | undefined;
 }
 export interface ListRunsQueryInput {
   readonly page: number;
   readonly pageSize: number;
 }
 export interface CreateConnectionBody {
-  readonly platform: string;
+  readonly integration: string;
   readonly name?: string | undefined;
   readonly enabled?: boolean | undefined;
   readonly settings?: Record<string, unknown> | undefined;
@@ -247,8 +247,8 @@ export const ConnectionParams: z.ZodType<ConnectionParamsInput> =
 
 export const ListConnectionsQuery: z.ZodType<ListConnectionsQueryInput> =
   z.strictObject({
-    platform: z.string().min(1).max(64).optional().meta({
-      description: 'Only the connections of this platform.',
+    integration: z.string().min(1).max(64).optional().meta({
+      description: 'Only the connections of this integration.',
     }),
   });
 
@@ -279,7 +279,7 @@ const SecretsInput = z
 
 export const CreateConnectionInput: z.ZodType<CreateConnectionBody> =
   z.strictObject({
-    platform: z.string().min(1).max(64),
+    integration: z.string().min(1).max(64),
     name: z.string().trim().min(1).max(255).optional(),
     enabled: z.boolean().optional(),
     settings: jsonObject.optional(),

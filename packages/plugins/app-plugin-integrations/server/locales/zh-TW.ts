@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const zhTW: ConnectionsResource = {
+const zhTW: IntegrationsResource = {
   authz: {
-    settings: { connections: '連線' },
+    settings: { integrations: '第三方整合' },
     actions: { read: '檢視', manage: '管理' },
     sections: { integrations: '整合' },
   },

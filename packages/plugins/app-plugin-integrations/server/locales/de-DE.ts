@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const deDE: ConnectionsResource = {
+const deDE: IntegrationsResource = {
   authz: {
-    settings: { connections: 'Verbindungen' },
+    settings: { integrations: 'Integrationen' },
     actions: { read: 'Anzeigen', manage: 'Verwalten' },
     sections: { integrations: 'Integrationen' },
   },

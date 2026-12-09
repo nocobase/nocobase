@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import routes from '../../client/routes.js';
 
-describe('@nocobase/app-plugin-connections client routes', () => {
+describe('@nocobase/app-plugin-integrations client routes', () => {
   it('declares the Integrations category and the Connections settings page behind its settings item', () => {
     const declared = routes(undefined);
     const [contribution] = declared;
@@ -10,11 +10,11 @@ describe('@nocobase/app-plugin-connections client routes', () => {
       routes: expect.arrayContaining([
         expect.objectContaining({ name: 'integrations', category: true }),
         expect.objectContaining({
-          name: 'connectionsSettings',
+          name: 'integrationsSettings',
           parent: 'integrations',
-          path: '/connections',
+          path: '/integrations/connections',
           authz: {
-            resource: { type: 'settings', id: 'connections' },
+            resource: { type: 'settings', id: 'integrations' },
             action: 'read',
           },
         }),

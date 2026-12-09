@@ -3,24 +3,24 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { CopyIcon, KeyRoundIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
-import { ConnectionRequiredMark } from './required-mark.js';
+import { IntegrationRequiredMark } from './required-mark.js';
 import { Badge } from './ui/badge.js';
 import { Button } from './ui/button.js';
 import { Field, FieldDescription, FieldError, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
-import { CONNECTIONS_NS } from '../constants.js';
-import type { ConnectionSecretsDraft } from '../registry.js';
+import { INTEGRATIONS_NS } from '../constants.js';
+import type { IntegrationSecretsDraft } from '../registry.js';
 
-export interface ConnectionSecretInputProps {
-  /** The secret field's name, as the platform registers it. */
+export interface IntegrationSecretInputProps {
+  /** The secret field's name, as the integration registers it. */
   readonly field: string;
   readonly label: string;
   readonly description?: string;
   readonly id?: string;
-  readonly secrets: ConnectionSecretsDraft;
+  readonly secrets: IntegrationSecretsDraft;
   readonly secretsSet: readonly string[];
-  readonly onSecretsChange: (secrets: ConnectionSecretsDraft) => void;
+  readonly onSecretsChange: (secrets: IntegrationSecretsDraft) => void;
   readonly disabled?: boolean;
   /**
    * The connection does not work without it: the label is marked, a new value is asked for until one is saved, and a
@@ -28,7 +28,7 @@ export interface ConnectionSecretInputProps {
    */
   readonly required?: boolean;
   /**
-   * The person chooses the value and enters it on the platform too, such as a webhook's signing secret: Generate fills
+   * The person chooses the value and enters it on the integration too, such as a webhook's signing secret: Generate fills
    * in a random one, shown with Copy until it is saved, after which it is write-only like any other.
    */
   readonly generate?: boolean;
@@ -41,10 +41,10 @@ const randomSecret = (): string =>
   ).join('');
 
 /**
- * A write-only secret field for a platform's connection form: it shows whether a value is saved, never the value. Left
+ * A write-only secret field for a integration's connection form: it shows whether a value is saved, never the value. Left
  * empty, the saved value stays; Clear removes it on save.
  */
-export function ConnectionSecretInput({
+export function IntegrationSecretInput({
   field,
   label,
   description,
@@ -55,8 +55,8 @@ export function ConnectionSecretInput({
   disabled = false,
   required = false,
   generate = false,
-}: ConnectionSecretInputProps): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+}: IntegrationSecretInputProps): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const toaster = useToaster();
   // Set when Save finds it empty (the form's `invalid` event), and cleared by typing.
   const [missing, setMissing] = useState(false);
@@ -78,7 +78,7 @@ export function ConnectionSecretInput({
       <div className='flex items-center gap-2'>
         <FieldLabel htmlFor={id}>
           {label}
-          {required ? <ConnectionRequiredMark /> : null}
+          {required ? <IntegrationRequiredMark /> : null}
         </FieldLabel>
         {/* A saved value is told by the placeholder; only a pending clear needs a mark of its own. */}
         {cleared ? (

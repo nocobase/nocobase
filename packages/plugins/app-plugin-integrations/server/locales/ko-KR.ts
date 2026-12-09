@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const koKR: ConnectionsResource = {
+const koKR: IntegrationsResource = {
   authz: {
-    settings: { connections: '연결' },
+    settings: { integrations: '통합' },
     actions: { read: '조회', manage: '관리' },
     sections: { integrations: '연동' },
   },

@@ -9,12 +9,12 @@ const migrationsDirectory = fileURLToPath(
 );
 const migrations = [
   {
-    packageName: '@nocobase/app-plugin-connections',
+    packageName: '@nocobase/app-plugin-integrations',
     directory: migrationsDirectory,
   },
 ];
 
-describe('@nocobase/app-plugin-connections migrations', () => {
+describe('@nocobase/app-plugin-integrations migrations', () => {
   it('loads its migrations', async () => {
     await expect(validateMigrations(migrationsDirectory)).resolves.toHaveLength(
       2,

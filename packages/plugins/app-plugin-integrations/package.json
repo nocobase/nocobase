@@ -1,8 +1,8 @@
 {
-  "name": "@nocobase/app-plugin-connections",
+  "name": "@nocobase/app-plugin-integrations",
   "private": true,
-  "displayName": "Connections",
-  "description": "Connections to external platforms: sealed credentials, connection tests, run records and a durable webhook inbox.",
+  "displayName": "Integrations",
+  "description": "Connections to external integrations: sealed credentials, connection tests, run records and a durable webhook inbox.",
   "version": "0.0.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",

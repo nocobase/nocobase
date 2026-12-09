@@ -9,14 +9,14 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { stringValue, type Row } from './rows.js';
 
-/** The purpose a platform's secrets are sealed for. */
-export function secretPurpose(platform: string): string {
-  return `connections.${platform}`;
+/** The purpose a integration's secrets are sealed for. */
+export function secretPurpose(integration: string): string {
+  return `connections.${integration}`;
 }
 
 /**
  * The `connections` table's sealed secrets. A table store from `createSecretsTableStore` takes one purpose per column,
- * while each row here is sealed for its own platform, so this store reads the purpose from the row.
+ * while each row here is sealed for its own integration, so this store reads the purpose from the row.
  */
 export function createConnectionsSecretsStore(
   connection: () => DatabaseConnection,

@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const idID: ConnectionsResource = {
+const idID: IntegrationsResource = {
   authz: {
-    settings: { connections: 'Koneksi' },
+    settings: { integrations: 'Integrasi' },
     actions: { read: 'Lihat', manage: 'Kelola' },
     sections: { integrations: 'Integrasi' },
   },

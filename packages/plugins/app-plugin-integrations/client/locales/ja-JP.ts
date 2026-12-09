@@ -1,13 +1,13 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const jaJP: ConnectionsResource = {
+const jaJP: IntegrationsResource = {
   navigation: {
     integrations: '連携',
     connections: '接続',
     connectionsDescription:
       '外部プラットフォームへの各接続の認証情報、状態、実行履歴',
     connectionDetail: '接続の詳細',
-    connectPlatform: 'プラットフォームを接続',
+    connectIntegration: 'プラットフォームを接続',
   },
   page: {
     connectHint: '認証情報を入力すると、このプラットフォームに接続できます。',
@@ -20,7 +20,7 @@ const jaJP: ConnectionsResource = {
       '接続できるプラットフォームがまだありません。Slack や GitHub などのプラットフォームプラグインをアプリケーションに登録すると、ここに表示されます。',
     otherGroup: 'その他',
     purposeSeparator: '・',
-    platformMissing: 'プラットフォームのプラグインが未登録',
+    integrationMissing: 'プラットフォームのプラグインが未登録',
   },
   actions: {
     connect: '接続',
@@ -37,7 +37,7 @@ const jaJP: ConnectionsResource = {
   columns: {
     name: '名前',
     account: 'アカウント',
-    platform: 'プラットフォーム',
+    integration: 'プラットフォーム',
     state: '状態',
     lastError: '直近のエラー',
     checkedAt: '最終確認',
@@ -61,7 +61,7 @@ const jaJP: ConnectionsResource = {
   },
   form: {
     setupSteps: '設定手順',
-    platform: 'プラットフォーム',
+    integration: 'プラットフォーム',
     enabled: '有効',
     noForm:
       'このプラットフォームのプラグインは設定フォームを提供していないため、有効化のみ変更できます。',
@@ -148,7 +148,8 @@ const jaJP: ConnectionsResource = {
     pausedUntil: '一時停止の終了',
     runs: '実行履歴',
     notFound: 'この接続は存在しません。切断された可能性があります。',
-    unknownPlatform: 'このプラットフォームのプラグインは有効になっていません。',
+    unknownIntegration:
+      'このプラットフォームのプラグインは有効になっていません。',
   },
   copyField: {
     copy: 'コピー',

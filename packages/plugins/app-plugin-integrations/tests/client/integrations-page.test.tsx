@@ -19,16 +19,16 @@ import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import connections, {
-  CONNECTIONS_NS,
-  ConnectionSecretInput,
-  ConnectionsPageCard,
-  connectionsPageToken,
-  connectionTabsToken,
-  type ConnectionFormProps,
+  INTEGRATIONS_NS,
+  IntegrationSecretInput,
+  IntegrationsPageCard,
+  integrationsPageToken,
+  integrationTabsToken,
+  type IntegrationFormProps,
   type ConnectionView,
 } from '../../client/index.js';
-import ConnectionsPage, {
-  ConnectionConnectPage,
+import IntegrationsPage, {
+  IntegrationConnectPage,
   ConnectionDetailPage,
 } from '../../client/pages/connections.js';
 
@@ -38,7 +38,7 @@ const grants = vi.hoisted(() => ({ manage: false }));
 let runCount = 2;
 // Whether the connection's webhook inbox has had a delivery.
 let received = true;
-// What the platform declares its connections can be switched on for; none unless a test says.
+// What the integration declares its connections can be switched on for; none unless a test says.
 let declared: { id: string; default: boolean }[] = [];
 vi.mock('@nocobase/app-plugin-authorization/client', () => ({
   useCan: () => ({
@@ -51,7 +51,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', () => ({
 
 const saved: ConnectionView = {
   id: 'c1',
-  platform: 'fake',
+  integration: 'fake',
   name: 'Community bot',
   enabled: true,
   settings: { team: 'support' },
@@ -64,7 +64,7 @@ const saved: ConnectionView = {
   capabilities: [],
   capabilityChecks: null,
   secretsSet: ['token'],
-  platformRegistered: true,
+  integrationRegistered: true,
   createdAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
@@ -76,9 +76,9 @@ afterEach(() => {
   connection = saved;
 });
 
-function FakeForm(props: ConnectionFormProps): ReactElement {
+function FakeForm(props: IntegrationFormProps): ReactElement {
   return (
-    <ConnectionSecretInput
+    <IntegrationSecretInput
       field='token'
       label='Bot token'
       secrets={props.secrets}
@@ -92,7 +92,7 @@ function FakeForm(props: ConnectionFormProps): ReactElement {
 
 // Every connection is a card in one list, at every width.
 const cards = async () => within(await screen.findByRole('list'));
-// The page that covers the list: a connection's own page, or a platform's connect page.
+// The page that covers the list: a connection's own page, or a integration's connect page.
 const childPage = async () => within(await screen.findByTestId('child'));
 /** Opens one of a connection page's tabs, and answers its panel. */
 const openTab = async (
@@ -108,12 +108,12 @@ const openTab = async (
 // The list with its two pages below it, as the plugin routes them.
 const pages = (
   <Routes>
-    <Route path='/connections' element={<ConnectionsPage />}>
+    <Route path='/integrations/connections' element={<IntegrationsPage />}>
       <Route
-        path='connect/:platform'
+        path='connect/:integration'
         element={
           <div data-testid='child'>
-            <ConnectionConnectPage />
+            <IntegrationConnectPage />
           </div>
         }
       />
@@ -137,14 +137,14 @@ async function renderPage(
 ) {
   grants.manage = manage;
   return renderWithApp(pages, {
-    route: '/connections',
-    namespace: CONNECTIONS_NS,
+    route: '/integrations/connections',
+    namespace: INTEGRATIONS_NS,
     plugins: [
       connections({
         forms: [
           {
             id: 'fake',
-            title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+            title: { key: 'navigation.connections', ns: INTEGRATIONS_NS },
             Form: FakeForm,
             purposes: ['messaging', 'pullRequests', 'code', 'reports'],
             ...(runs === undefined ? {} : { runs }),
@@ -154,11 +154,11 @@ async function renderPage(
     ],
     fetch: answerApi((call) => {
       calls.push(call);
-      if (call.method === 'GET' && call.path === 'connections')
+      if (call.method === 'GET' && call.path === 'integrations/connections')
         return { data: [connection], meta: { total: 1 } };
-      if (call.method === 'GET' && call.path === 'connections/c1')
+      if (call.method === 'GET' && call.path === 'integrations/connections/c1')
         return { data: connection };
-      if (call.method === 'GET' && call.path === 'connections/platforms')
+      if (call.method === 'GET' && call.path === 'integrations')
         return {
           data: [
             {
@@ -171,28 +171,40 @@ async function renderPage(
           ],
           meta: { total: 1 },
         };
-      if (call.method === 'GET' && call.path === 'connections/c1/webhook')
+      if (
+        call.method === 'GET' &&
+        call.path === 'integrations/connections/c1/webhook'
+      )
         return {
           data: {
             supported: true,
-            path: '/main/api/connections/c1/webhook',
+            path: '/main/api/integrations/connections/c1/webhook',
             lastReceivedAt: null,
             pending: received ? 2 : 0,
             failed: received ? 1 : 0,
             lastError: received ? 'Handler gave up' : null,
           },
         };
-      if (call.method === 'POST' && call.path === 'connections/c1/test')
+      if (
+        call.method === 'POST' &&
+        call.path === 'integrations/connections/c1/test'
+      )
         return {
           data: { state: 'succeeded', runId: 'r1', error: null, connection },
         };
-      if (call.method === 'PATCH' && call.path === 'connections/c1')
+      if (
+        call.method === 'PATCH' &&
+        call.path === 'integrations/connections/c1'
+      )
         return { data: connection };
-      if (call.method === 'DELETE' && call.path === 'connections/c1')
+      if (
+        call.method === 'DELETE' &&
+        call.path === 'integrations/connections/c1'
+      )
         return { data: null };
       if (
         call.method === 'GET' &&
-        call.path === 'connections/c1/runs' &&
+        call.path === 'integrations/connections/c1/runs' &&
         runCount > 2
       ) {
         const page = Number(call.query?.page ?? 1);
@@ -212,7 +224,10 @@ async function renderPage(
         );
         return { data, meta: { page, pageSize, total: runCount } };
       }
-      if (call.method === 'GET' && call.path === 'connections/c1/runs')
+      if (
+        call.method === 'GET' &&
+        call.path === 'integrations/connections/c1/runs'
+      )
         return {
           data: [
             {
@@ -221,7 +236,7 @@ async function renderPage(
               state: 'failed',
               startedAt: '2026-12-01T01:00:00.000Z',
               finishedAt: '2026-12-01T01:00:01.000Z',
-              error: 'Token revoked by the platform',
+              error: 'Token revoked by the integration',
               counts: null,
             },
             {
@@ -305,7 +320,7 @@ describe('Connections settings page', () => {
     expect(list.getByText('Error')).toBeInTheDocument();
     expect(list.getByText('Token revoked')).toBeInTheDocument();
     expect(list.getByText('Failed 2 times in a row')).toBeInTheDocument();
-    // What the platform's connection is for: a purpose this plugin names, and one shown as the platform wrote it.
+    // What the integration's connection is for: a purpose this plugin names, and one shown as the integration wrote it.
     expect(list.getByText('Chat')).toBeInTheDocument();
     expect(list.getByText('Pull requests')).toBeInTheDocument();
     expect(list.getByText('Code')).toBeInTheDocument();
@@ -322,12 +337,12 @@ describe('Connections settings page', () => {
         'The connection works.',
       ),
     );
-    expect(calls.some((call) => call.path === 'connections/c1/test')).toBe(
-      true,
-    );
+    expect(
+      calls.some((call) => call.path === 'integrations/connections/c1/test'),
+    ).toBe(true);
   });
 
-  it('edits on its page through the platform form and sends only typed secrets', async () => {
+  it('edits on its page through the integration form and sends only typed secrets', async () => {
     const calls: ApiCall[] = [];
     await renderPage(true, calls);
     // Manage opens the connection's page, where it is edited.
@@ -390,7 +405,8 @@ describe('Connections settings page', () => {
       expect(
         calls.some(
           (call) =>
-            call.method === 'POST' && call.path === 'connections/c1/test',
+            call.method === 'POST' &&
+            call.path === 'integrations/connections/c1/test',
         ),
       ).toBe(true),
     );
@@ -411,7 +427,7 @@ describe('Connections settings page', () => {
     expect(page.queryByRole('button', { name: 'Save connection' })).toBeNull();
   });
 
-  it("opens a connection's page with its runs, a platform kind as named", async () => {
+  it("opens a connection's page with its runs, a integration kind as named", async () => {
     await renderPage(true, []);
     fireEvent.click(
       await (
@@ -419,7 +435,7 @@ describe('Connections settings page', () => {
       ).findByRole('button', { name: 'Manage Connections' }),
     );
     const page = await childPage();
-    // The page is titled by the platform alone; the account is in the connection's status line.
+    // The page is titled by the integration alone; the account is in the connection's status line.
     expect(
       await page.findByRole('heading', { level: 1, name: 'Connections' }),
     ).toBeInTheDocument();
@@ -439,7 +455,7 @@ describe('Connections settings page', () => {
       'aria-selected',
       'true',
     );
-    // A platform that declares no capabilities shows what it is for as fixed ones, each switch on and locked.
+    // A integration that declares no capabilities shows what it is for as fixed ones, each switch on and locked.
     const fixed = page.getByRole('region', { name: 'Capabilities' });
     expect(
       within(fixed)
@@ -452,7 +468,9 @@ describe('Connections settings page', () => {
     }
     const runs = await openTab(page, 'Runs');
     expect(await within(runs).findByText('Pull')).toBeInTheDocument();
-    expect(page.getByText('Token revoked by the platform')).toBeInTheDocument();
+    expect(
+      page.getByText('Token revoked by the integration'),
+    ).toBeInTheDocument();
     expect(page.getByText('messages')).toBeInTheDocument();
     expect(page.getByText('received: 3')).toBeInTheDocument();
     // Counts the plugin knows are named; a lost count of zero says nothing and is left out.
@@ -468,7 +486,9 @@ describe('Connections settings page', () => {
     );
     const page = await childPage();
     expect(
-      await page.findByText(/\/main\/api\/connections\/c1\/webhook$/u),
+      await page.findByText(
+        /\/main\/api\/integrations\/connections\/c1\/webhook$/u,
+      ),
     ).toBeInTheDocument();
     await openTab(page, 'Runs');
     const receipts = within(
@@ -504,16 +524,16 @@ describe('Connections settings page', () => {
     ];
     connection = { ...saved, capabilities: ['code'] };
     const view = await renderPage(true, []);
-    const sections = view.app.container.resolve(connectionTabsToken);
+    const sections = view.app.container.resolve(integrationTabsToken);
     sections.register({
       id: 'test.chats',
-      title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+      title: { key: 'navigation.connections', ns: INTEGRATIONS_NS },
       purposes: ['messaging'],
       Component: () => <p>chats section</p>,
     });
     sections.register({
       id: 'test.code',
-      title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+      title: { key: 'navigation.connections', ns: INTEGRATIONS_NS },
       purposes: ['code'],
       Component: () => <p>code section</p>,
     });
@@ -535,7 +555,7 @@ describe('Connections settings page', () => {
     expect(page.queryByText('chats section')).toBeNull();
   });
 
-  it('has no Runs card for a platform with nothing scheduled', async () => {
+  it('has no Runs card for a integration with nothing scheduled', async () => {
     const calls: ApiCall[] = [];
     await renderPage(true, calls, false);
     fireEvent.click(
@@ -549,9 +569,9 @@ describe('Connections settings page', () => {
     ).toBeInTheDocument();
     // The connection alone: no tabs to choose between.
     expect(page.queryByRole('tab')).toBeNull();
-    expect(calls.some((call) => call.path === 'connections/c1/runs')).toBe(
-      false,
-    );
+    expect(
+      calls.some((call) => call.path === 'integrations/connections/c1/runs'),
+    ).toBe(false);
   });
 
   it('disconnects from its page after confirming, and returns to the list', async () => {
@@ -575,7 +595,9 @@ describe('Connections settings page', () => {
     await waitFor(() =>
       expect(
         calls.some(
-          (call) => call.method === 'DELETE' && call.path === 'connections/c1',
+          (call) =>
+            call.method === 'DELETE' &&
+            call.path === 'integrations/connections/c1',
         ),
       ).toBe(true),
     );
@@ -615,7 +637,7 @@ describe('Connections settings page', () => {
       expect(
         calls.some(
           (call) =>
-            call.path === 'connections/c1/runs' &&
+            call.path === 'integrations/connections/c1/runs' &&
             call.query?.page === '3' &&
             call.query?.pageSize === '10',
         ),
@@ -627,11 +649,11 @@ describe('Connections settings page', () => {
 
   it('calls a connection never checked not checked, not working', async () => {
     grants.manage = true;
-    await renderWithApp(<ConnectionsPage />, {
-      namespace: CONNECTIONS_NS,
+    await renderWithApp(<IntegrationsPage />, {
+      namespace: INTEGRATIONS_NS,
       plugins: [connections()],
       fetch: answerApi((call) =>
-        call.path === 'connections'
+        call.path === 'integrations/connections'
           ? {
               data: [
                 {
@@ -644,7 +666,7 @@ describe('Connections settings page', () => {
               ],
               meta: { total: 1 },
             }
-          : call.path === 'connections/platforms'
+          : call.path === 'integrations'
             ? { data: [], meta: { total: 0 } }
             : new Response(null, { status: 404 }),
       ),
@@ -652,30 +674,30 @@ describe('Connections settings page', () => {
     expect(await (await cards()).findByText('Not checked')).toBeInTheDocument();
   });
 
-  it('shows a platform with no connection yet, connects it on its page and opens the new connection', async () => {
+  it('shows a integration with no connection yet, connects it on its page and opens the new connection', async () => {
     grants.manage = true;
     const calls: ApiCall[] = [];
     await renderWithApp(pages, {
-      route: '/connections',
-      namespace: CONNECTIONS_NS,
+      route: '/integrations/connections',
+      namespace: INTEGRATIONS_NS,
       plugins: [
         connections({
           forms: [
             {
               id: 'fake',
-              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              title: { key: 'navigation.connections', ns: INTEGRATIONS_NS },
               Form: FakeForm,
-              // The platform names what its connections sign in as.
-              account: { key: 'detail.connection', ns: CONNECTIONS_NS },
+              // The integration names what its connections sign in as.
+              account: { key: 'detail.connection', ns: INTEGRATIONS_NS },
             },
           ],
         }),
       ],
       fetch: answerApi((call) => {
         calls.push(call);
-        if (call.method === 'GET' && call.path === 'connections')
+        if (call.method === 'GET' && call.path === 'integrations/connections')
           return { data: [], meta: { total: 0 } };
-        if (call.path === 'connections/platforms')
+        if (call.path === 'integrations')
           return {
             data: [
               {
@@ -687,18 +709,21 @@ describe('Connections settings page', () => {
             ],
             meta: { total: 1 },
           };
-        if (call.method === 'POST' && call.path === 'connections')
+        if (call.method === 'POST' && call.path === 'integrations/connections')
           return { data: { ...connection, id: 'c2' } };
-        if (call.method === 'GET' && call.path === 'connections/c2')
+        if (
+          call.method === 'GET' &&
+          call.path === 'integrations/connections/c2'
+        )
           return { data: { ...connection, id: 'c2' } };
         return new Response(null, { status: 404 });
       }),
     });
     const list = await cards();
     expect(await list.findByText('Not connected')).toBeInTheDocument();
-    // A platform is connected from its own card; the page has no separate Add button.
+    // A integration is connected from its own card; the page has no separate Add button.
     expect(screen.queryByRole('button', { name: 'Add connection' })).toBeNull();
-    expect(screen.queryByText(/No platforms to connect yet/)).toBeNull();
+    expect(screen.queryByText(/No integrations to connect yet/)).toBeNull();
     fireEvent.click(list.getByRole('button', { name: 'Connect Connections' }));
     const page = await childPage();
     expect(
@@ -720,7 +745,7 @@ describe('Connections settings page', () => {
     });
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'POST')?.json).toMatchObject({
-        platform: 'fake',
+        integration: 'fake',
         enabled: true,
         secrets: { token: 'tok-1' },
       }),
@@ -729,7 +754,8 @@ describe('Connections settings page', () => {
       expect(
         calls.some(
           (call) =>
-            call.method === 'POST' && call.path === 'connections/c2/test',
+            call.method === 'POST' &&
+            call.path === 'integrations/connections/c2/test',
         ),
       ).toBe(true),
     );
@@ -739,25 +765,25 @@ describe('Connections settings page', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a reader a platform with no connection but no way to connect it', async () => {
+  it('shows a reader a integration with no connection but no way to connect it', async () => {
     grants.manage = false;
-    await renderWithApp(<ConnectionsPage />, {
-      namespace: CONNECTIONS_NS,
+    await renderWithApp(<IntegrationsPage />, {
+      namespace: INTEGRATIONS_NS,
       plugins: [
         connections({
           forms: [
             {
               id: 'fake',
-              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              title: { key: 'navigation.connections', ns: INTEGRATIONS_NS },
               Form: FakeForm,
             },
           ],
         }),
       ],
       fetch: answerApi((call) =>
-        call.path === 'connections'
+        call.path === 'integrations/connections'
           ? { data: [], meta: { total: 0 } }
-          : call.path === 'connections/platforms'
+          : call.path === 'integrations'
             ? {
                 data: [
                   {
@@ -783,24 +809,27 @@ describe('Connections settings page', () => {
     grants.manage = true;
     const family = {
       id: 'chat-service',
-      title: { key: 'navigation.integrations', ns: CONNECTIONS_NS },
+      title: { key: 'navigation.integrations', ns: INTEGRATIONS_NS },
     };
     await renderWithApp(pages, {
-      route: '/connections',
-      namespace: CONNECTIONS_NS,
+      route: '/integrations/connections',
+      namespace: INTEGRATIONS_NS,
       plugins: [
         connections({
           forms: [
             {
               id: 'bot',
-              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              title: { key: 'navigation.connections', ns: INTEGRATIONS_NS },
               purposes: ['messaging', 'notifications'],
               Form: FakeForm,
               family,
             },
             {
               id: 'hook',
-              title: { key: 'navigation.connectPlatform', ns: CONNECTIONS_NS },
+              title: {
+                key: 'navigation.connectIntegration',
+                ns: INTEGRATIONS_NS,
+              },
               purposes: ['notifications'],
               Form: FakeForm,
               family,
@@ -809,9 +838,9 @@ describe('Connections settings page', () => {
         }),
       ],
       fetch: answerApi((call) =>
-        call.path === 'connections'
+        call.path === 'integrations/connections'
           ? { data, meta: { total: data.length } }
-          : call.path === 'connections/platforms'
+          : call.path === 'integrations'
             ? {
                 data: ['bot', 'hook'].map((id) => ({
                   id,
@@ -826,7 +855,7 @@ describe('Connections settings page', () => {
     });
   }
 
-  it('shows a family’s platforms not yet connected as one card, whose Connect asks which way', async () => {
+  it('shows a family’s integrations not yet connected as one card, whose Connect asks which way', async () => {
     await renderFamily([]);
     const list = await cards();
     // One card, named for the service, with every purpose its ways serve.
@@ -838,7 +867,7 @@ describe('Connections settings page', () => {
     const ways = await screen.findAllByRole('menuitem');
     expect(ways.map((way) => way.textContent)).toEqual([
       'ConnectionsChat · Notifications',
-      'Connect a platformNotifications',
+      'Connect a integrationNotifications',
     ]);
     fireEvent.click(ways[1]);
     // The way's connect page, named for the service as its card is.
@@ -849,7 +878,7 @@ describe('Connections settings page', () => {
   });
 
   it('names a family’s connection for the service, and offers no card for its other ways once one is connected', async () => {
-    await renderFamily([{ ...saved, platform: 'bot' }]);
+    await renderFamily([{ ...saved, integration: 'bot' }]);
     const list = await cards();
     // The bot's connection alone, named for the service: it is connected, so the hook is not offered beside it.
     const items = await list.findAllByRole('listitem');
@@ -865,22 +894,22 @@ describe('Connections settings page', () => {
     // An application registering its groups and a card, as it would from its client ServiceProvider.
     class PageProvider extends ServiceProvider<ClientApplication> {
       public override boot(): Promise<void> {
-        const page = this.app.container.resolve(connectionsPageToken);
+        const page = this.app.container.resolve(integrationsPageToken);
         page.addGroup({
           id: 'chats',
-          title: { key: 'navigation.integrations', ns: CONNECTIONS_NS },
+          title: { key: 'navigation.integrations', ns: INTEGRATIONS_NS },
           purposes: ['messaging'],
         });
         page.addGroup({
           id: 'mail',
-          title: { key: 'navigation.connectPlatform', ns: CONNECTIONS_NS },
+          title: { key: 'navigation.connectIntegration', ns: INTEGRATIONS_NS },
           purposes: ['mail'],
         });
         page.addCard({
           id: 'app.form',
           group: 'chats',
           position: 'start',
-          Component: () => <ConnectionsPageCard icon='F' title='Web form' />,
+          Component: () => <IntegrationsPageCard icon='F' title='Web form' />,
         });
         // Renders nothing for this viewer, so its group is left out.
         page.addCard({
@@ -895,20 +924,20 @@ describe('Connections settings page', () => {
       packageName: 'test-app',
       serviceProviders: [PageProvider],
     });
-    await renderWithApp(<ConnectionsPage />, {
-      namespace: CONNECTIONS_NS,
+    await renderWithApp(<IntegrationsPage />, {
+      namespace: INTEGRATIONS_NS,
       plugins: [
         connections({
           forms: [
             {
               id: 'fake',
-              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              title: { key: 'navigation.connections', ns: INTEGRATIONS_NS },
               purposes: ['messaging'],
               Form: FakeForm,
             },
             {
               id: 'tracker',
-              title: { key: 'actions.runs', ns: CONNECTIONS_NS },
+              title: { key: 'actions.runs', ns: INTEGRATIONS_NS },
               purposes: ['issues'],
               Form: FakeForm,
             },
@@ -917,9 +946,9 @@ describe('Connections settings page', () => {
         app(),
       ],
       fetch: answerApi((call) =>
-        call.path === 'connections'
+        call.path === 'integrations/connections'
           ? { data: [connection], meta: { total: 1 } }
-          : call.path === 'connections/platforms'
+          : call.path === 'integrations'
             ? {
                 data: ['fake', 'tracker'].map((id) => ({
                   id,
@@ -941,7 +970,7 @@ describe('Connections settings page', () => {
         chats.getAllByRole('listitem').map((item) => item.textContent),
       ).toEqual(['FWeb form', expect.stringMatching(/^CConnections/u)]),
     );
-    // A platform no group takes is under Other.
+    // A integration no group takes is under Other.
     const other = within(screen.getByRole('region', { name: 'Other' }));
     expect(other.getByText('Not connected')).toBeInTheDocument();
     // A group whose only card renders nothing has no card, and its styles hide it while it has none.
@@ -950,25 +979,25 @@ describe('Connections settings page', () => {
     expect(within(mail).queryAllByRole('listitem')).toHaveLength(0);
   });
 
-  it('says to register a platform plugin when there is none to connect', async () => {
+  it('says to register a integration plugin when there is none to connect', async () => {
     grants.manage = true;
-    await renderWithApp(<ConnectionsPage />, {
-      namespace: CONNECTIONS_NS,
+    await renderWithApp(<IntegrationsPage />, {
+      namespace: INTEGRATIONS_NS,
       plugins: [connections()],
       fetch: answerApi((call) =>
-        call.path === 'connections' || call.path === 'connections/platforms'
+        call.path === 'integrations/connections' || call.path === 'integrations'
           ? { data: [], meta: { total: 0 } }
           : new Response(null, { status: 404 }),
       ),
     });
     expect(
-      await screen.findByText(/No platforms to connect yet/),
+      await screen.findByText(/No integrations to connect yet/),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add connection' })).toBeNull();
   });
 });
 
-describe('ConnectionSecretInput', () => {
+describe('IntegrationSecretInput', () => {
   // The form's draft of typed secrets, as the page keeps it.
   function SecretHarness({
     saved = [],
@@ -977,7 +1006,7 @@ describe('ConnectionSecretInput', () => {
   }): ReactElement {
     const [secrets, setSecrets] = useState<Record<string, string | null>>({});
     return (
-      <ConnectionSecretInput
+      <IntegrationSecretInput
         field='webhookSecret'
         label='Webhook secret'
         description='Signs each delivery.'
@@ -991,14 +1020,14 @@ describe('ConnectionSecretInput', () => {
 
   it('generates a random value, shown with Copy until it is changed', async () => {
     await renderWithApp(<SecretHarness saved={['webhookSecret']} />, {
-      namespace: CONNECTIONS_NS,
+      namespace: INTEGRATIONS_NS,
       plugins: [connections()],
     });
     const input = await screen.findByLabelText('Webhook secret');
     expect(input).toHaveAttribute('type', 'password');
     expect(screen.queryByRole('button', { name: /Copy/u })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
-    // 32 random bytes as hex, readable so it can be copied to the platform.
+    // 32 random bytes as hex, readable so it can be copied to the integration.
     expect((input as HTMLInputElement).value).toMatch(/^[0-9a-f]{64}$/u);
     expect(input).toHaveAttribute('type', 'text');
     expect(
@@ -1006,7 +1035,7 @@ describe('ConnectionSecretInput', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Copy it to the platform before saving: once saved it is never shown again.',
+        'Copy it to the integration before saving: once saved it is never shown again.',
       ),
     ).toBeInTheDocument();
     // Typing over it makes it an ordinary secret again: masked, with no Copy.

@@ -1,12 +1,12 @@
 /** A connection as the settings API answers it. Secrets are never answered: `secretsSet` names the fields that hold one. */
 export interface ConnectionView {
   readonly id: string;
-  readonly platform: string;
+  readonly integration: string;
   readonly name: string;
   readonly enabled: boolean;
   readonly settings: Readonly<Record<string, unknown>>;
   readonly identity: Readonly<Record<string, unknown>> | null;
-  /** What it is switched on for, of what its platform declares, such as `issues` or `code`. */
+  /** What it is switched on for, of what its integration declares, such as `issues` or `code`. */
   readonly capabilities: readonly string[];
   /** What the last test found of each capability; null before a test checked them. */
   readonly capabilityChecks: Readonly<
@@ -18,7 +18,7 @@ export interface ConnectionView {
   readonly failures: number;
   readonly pausedUntil: string | null;
   readonly secretsSet: readonly string[];
-  readonly platformRegistered: boolean;
+  readonly integrationRegistered: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -29,7 +29,7 @@ export interface ConnectionCapabilityCheckView {
   readonly missing?: readonly string[];
 }
 
-/** Something a platform's connection can be switched on for, and whether a new one is. */
+/** Something a integration's connection can be switched on for, and whether a new one is. */
 export interface ConnectionCapabilityView {
   readonly id: string;
   readonly default: boolean;
@@ -45,7 +45,7 @@ export interface ConnectionRunView {
   readonly counts: Readonly<Record<string, number>> | null;
 }
 
-export interface ConnectionPlatformView {
+export interface IntegrationView {
   readonly id: string;
   readonly secretFields: readonly string[];
   readonly capabilities: readonly ConnectionCapabilityView[];

@@ -1,4 +1,4 @@
-# @nocobase/app-plugin-connections
+# @nocobase/app-plugin-integrations
 
 ## 0.0.1
 

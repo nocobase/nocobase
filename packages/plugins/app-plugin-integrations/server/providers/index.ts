@@ -1,9 +1,9 @@
 import type { AppPluginProviderConstructor } from '@nocobase/app-server/plugins';
 
-import { ConnectionsProvider } from './connections.js';
+import { IntegrationsProvider } from './integrations.js';
 
 export const serviceProviders: readonly AppPluginProviderConstructor[] = [
-  ConnectionsProvider,
+  IntegrationsProvider,
 ];
 
 export default serviceProviders;

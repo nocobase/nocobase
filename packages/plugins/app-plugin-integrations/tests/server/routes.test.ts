@@ -37,7 +37,7 @@ const authorization: MiddlewareHandler = async (context, next) => {
       resource: { id: string };
       action: string;
     }) => {
-      if (resource.id !== 'connections' || !grants.includes(action))
+      if (resource.id !== 'integrations' || !grants.includes(action))
         throw new ApiError({
           status: 'PERMISSION_DENIED',
           reason: 'AUTHORIZATION_DENIED',
@@ -59,7 +59,7 @@ function mount(fixture: ReturnType<typeof createService>): Hono {
       authenticate,
       authorization,
       service: fixture.service,
-      platforms: fixture.registry,
+      integrations: fixture.registry,
       publicBasePath: () => '/main',
     }),
   );
@@ -80,28 +80,33 @@ describe('connections routes', () => {
     connection,
   }) => {
     const app = mount(createService(connection));
-    expect((await app.request('/api/connections')).status).toBe(401);
-    expect((await app.request('/api/connections', as(''))).status).toBe(403);
+    expect((await app.request('/api/integrations/connections')).status).toBe(
+      401,
+    );
+    expect(
+      (await app.request('/api/integrations/connections', as(''))).status,
+    ).toBe(403);
     // Reading does not let anyone change.
-    const create = await app.request('/api/connections', {
+    const create = await app.request('/api/integrations/connections', {
       method: 'POST',
-      ...as('read', { platform: 'fake', name: 'X', settings: { team: 'a' } }),
+      ...as('read', {
+        integration: 'fake',
+        name: 'X',
+        settings: { team: 'a' },
+      }),
     });
     expect(create.status).toBe(403);
-    expect(
-      (await app.request('/api/connections/platforms', as('read'))).status,
-    ).toBe(200);
+    expect((await app.request('/api/integrations', as('read'))).status).toBe(
+      200,
+    );
   });
 
-  test('lists what a platform can be switched on for, and keeps the capabilities a connection is created with', async ({
+  test('lists what a integration can be switched on for, and keeps the capabilities a connection is created with', async ({
     connection,
   }) => {
     const app = mount(createService(connection));
-    const platforms = await app.request(
-      '/api/connections/platforms',
-      as('read'),
-    );
-    await expect(platforms.json()).resolves.toMatchObject({
+    const integrations = await app.request('/api/integrations', as('read'));
+    await expect(integrations.json()).resolves.toMatchObject({
       data: [
         {
           id: 'fake',
@@ -112,10 +117,10 @@ describe('connections routes', () => {
         },
       ],
     });
-    const created = await app.request('/api/connections', {
+    const created = await app.request('/api/integrations/connections', {
       method: 'POST',
       ...as('manage', {
-        platform: 'fake',
+        integration: 'fake',
         settings: { team: 'a' },
         capabilities: ['write'],
       }),
@@ -123,10 +128,10 @@ describe('connections routes', () => {
     await expect(created.json()).resolves.toMatchObject({
       data: { capabilities: ['write'], capabilityChecks: null },
     });
-    const refused = await app.request('/api/connections', {
+    const refused = await app.request('/api/integrations/connections', {
       method: 'POST',
       ...as('manage', {
-        platform: 'fake',
+        integration: 'fake',
         settings: { team: 'a' },
         capabilities: ['admin'],
       }),
@@ -137,17 +142,17 @@ describe('connections routes', () => {
     });
   });
 
-  test('name a connection created without a name after its platform', async ({
+  test('name a connection created without a name after its integration', async ({
     connection,
   }) => {
     const app = mount(createService(connection));
-    const created = await app.request('/api/connections', {
+    const created = await app.request('/api/integrations/connections', {
       method: 'POST',
-      ...as('manage', { platform: 'fake', settings: { team: 'a' } }),
+      ...as('manage', { integration: 'fake', settings: { team: 'a' } }),
     });
     expect(created.status).toBe(201);
     await expect(created.json()).resolves.toMatchObject({
-      data: { platform: 'fake', name: 'fake' },
+      data: { integration: 'fake', name: 'fake' },
     });
   });
 
@@ -155,10 +160,10 @@ describe('connections routes', () => {
     connection,
   }) => {
     const app = mount(createService(connection));
-    const created = await app.request('/api/connections', {
+    const created = await app.request('/api/integrations/connections', {
       method: 'POST',
       ...as('manage', {
-        platform: 'fake',
+        integration: 'fake',
         name: 'Main',
         enabled: true,
         settings: { team: 'a' },
@@ -174,18 +179,21 @@ describe('connections routes', () => {
     expect(data.secretsSet).toEqual(['token']);
 
     const list = await app.request(
-      '/api/connections?platform=fake',
+      '/api/integrations/connections?integration=fake',
       as('read'),
     );
     await expect(list.json()).resolves.toMatchObject({
-      data: [{ id: data.id, name: 'Main', platformRegistered: true }],
+      data: [{ id: data.id, name: 'Main', integrationRegistered: true }],
       meta: { total: 1 },
     });
 
-    const tested = await app.request(`/api/connections/${data.id}/test`, {
-      method: 'POST',
-      ...as('manage'),
-    });
+    const tested = await app.request(
+      `/api/integrations/connections/${data.id}/test`,
+      {
+        method: 'POST',
+        ...as('manage'),
+      },
+    );
     await expect(tested.json()).resolves.toMatchObject({
       data: {
         state: 'succeeded',
@@ -193,7 +201,7 @@ describe('connections routes', () => {
       },
     });
     const runs = await app.request(
-      `/api/connections/${data.id}/runs`,
+      `/api/integrations/connections/${data.id}/runs`,
       as('read'),
     );
     // A test is recorded, but the connection's state tells how it went; the runs are what ran on their own.
@@ -202,35 +210,52 @@ describe('connections routes', () => {
       meta: { page: 1, pageSize: 20, total: 0 },
     });
 
-    const invalid = await app.request(`/api/connections/${data.id}`, {
-      method: 'PATCH',
-      ...as('manage', { settings: { team: '' } }),
-    });
+    const invalid = await app.request(
+      `/api/integrations/connections/${data.id}`,
+      {
+        method: 'PATCH',
+        ...as('manage', { settings: { team: '' } }),
+      },
+    );
     expect(invalid.status).toBe(400);
     await expect(invalid.json()).resolves.toMatchObject({
-      error: { reason: 'INVALID_SETTINGS', domain: 'connections' },
+      error: { reason: 'INVALID_SETTINGS', domain: 'integrations' },
     });
-    const unknownField = await app.request(`/api/connections/${data.id}`, {
-      method: 'PATCH',
-      ...as('manage', { colour: 'red' }),
-    });
+    const unknownField = await app.request(
+      `/api/integrations/connections/${data.id}`,
+      {
+        method: 'PATCH',
+        ...as('manage', { colour: 'red' }),
+      },
+    );
     expect(unknownField.status).toBe(400);
 
-    const updated = await app.request(`/api/connections/${data.id}`, {
-      method: 'PATCH',
-      ...as('manage', { name: 'Renamed', secrets: { token: null } }),
-    });
+    const updated = await app.request(
+      `/api/integrations/connections/${data.id}`,
+      {
+        method: 'PATCH',
+        ...as('manage', { name: 'Renamed', secrets: { token: null } }),
+      },
+    );
     await expect(updated.json()).resolves.toMatchObject({
       data: { name: 'Renamed', secretsSet: [] },
     });
 
-    const removed = await app.request(`/api/connections/${data.id}`, {
-      method: 'DELETE',
-      ...as('manage'),
-    });
+    const removed = await app.request(
+      `/api/integrations/connections/${data.id}`,
+      {
+        method: 'DELETE',
+        ...as('manage'),
+      },
+    );
     expect(removed.status).toBe(204);
     expect(
-      (await app.request(`/api/connections/${data.id}`, as('read'))).status,
+      (
+        await app.request(
+          `/api/integrations/connections/${data.id}`,
+          as('read'),
+        )
+      ).status,
     ).toBe(404);
   });
 
@@ -240,7 +265,7 @@ describe('connections routes', () => {
     const fixture = createService(connection);
     const app = mount(fixture);
     const { id } = await fixture.service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'Paged',
       enabled: true,
       settings: { team: 'a' },
@@ -266,7 +291,10 @@ describe('connections routes', () => {
       .execute();
     const page = async (query: string) =>
       (await (
-        await app.request(`/api/connections/${id}/runs?${query}`, as('read'))
+        await app.request(
+          `/api/integrations/connections/${id}/runs?${query}`,
+          as('read'),
+        )
       ).json()) as {
         data: { id: string }[];
         meta: { page: number; pageSize: number; total: number };
@@ -280,7 +308,7 @@ describe('connections routes', () => {
     expect(
       (
         await app.request(
-          `/api/connections/${id}/runs?pageSize=101`,
+          `/api/integrations/connections/${id}/runs?pageSize=101`,
           as('read'),
         )
       ).status,
@@ -293,14 +321,14 @@ describe('connections routes', () => {
     const fixture = createService(connection);
     const app = mount(fixture);
     const { id } = await fixture.service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'Hooks',
       enabled: true,
       settings: { team: 'a' },
       secrets: { signingSecret: 'sig' },
     });
     const deliver = (headers: Record<string, string>) =>
-      app.request(`/api/connections/${id}/webhook`, {
+      app.request(`/api/integrations/connections/${id}/webhook`, {
         method: 'POST',
         headers: { 'x-signature': 'sig', ...headers },
         body: '{"event":1}',
@@ -322,7 +350,7 @@ describe('connections routes', () => {
     });
     expect(
       (
-        await app.request('/api/connections/unknown/webhook', {
+        await app.request('/api/integrations/connections/unknown/webhook', {
           method: 'POST',
           body: '{}',
         })
@@ -341,7 +369,7 @@ describe('connections routes', () => {
     const fixture = createService(connection);
     const app = mount(fixture);
     const { id } = await fixture.service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'Hooks',
       enabled: true,
       settings: { team: 'a' },
@@ -350,18 +378,21 @@ describe('connections routes', () => {
     const summary = async () =>
       (
         (await (
-          await app.request(`/api/connections/${id}/webhook`, as('read'))
+          await app.request(
+            `/api/integrations/connections/${id}/webhook`,
+            as('read'),
+          )
         ).json()) as { data: Record<string, unknown> }
       ).data;
     expect(await summary()).toEqual({
       supported: true,
-      path: `/main/api/connections/${id}/webhook`,
+      path: `/main/api/integrations/connections/${id}/webhook`,
       lastReceivedAt: null,
       pending: 0,
       failed: 0,
       lastError: null,
     });
-    await app.request(`/api/connections/${id}/webhook`, {
+    await app.request(`/api/integrations/connections/${id}/webhook`, {
       method: 'POST',
       headers: { 'x-signature': 'sig', 'x-delivery': 'd-1' },
       body: '{"event":1}',
@@ -387,7 +418,8 @@ describe('connections routes', () => {
       lastReceivedAt: expect.any(String),
     });
     expect(
-      (await app.request(`/api/connections/${id}/webhook`, as(''))).status,
+      (await app.request(`/api/integrations/connections/${id}/webhook`, as('')))
+        .status,
     ).toBe(403);
   });
 
@@ -396,7 +428,7 @@ describe('connections routes', () => {
       authenticate,
       authorization,
       service: createService(connection).service,
-      platforms: createService(connection).registry,
+      integrations: createService(connection).registry,
       publicBasePath: () => '/main',
     });
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
@@ -404,7 +436,7 @@ describe('connections routes', () => {
       info: { title: 'test', version: '0' },
     });
     expect(findApiDocumentSchemaProblems(document)).toEqual([]);
-    expect(JSON.stringify(document)).toContain('connectionsReceiveWebhook');
+    expect(JSON.stringify(document)).toContain('integrationsReceiveWebhook');
     expect(routes).toHaveLength(1);
   });
 });

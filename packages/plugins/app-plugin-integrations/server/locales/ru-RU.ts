@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const ruRU: ConnectionsResource = {
+const ruRU: IntegrationsResource = {
   authz: {
-    settings: { connections: 'Подключения' },
+    settings: { integrations: 'Интеграции' },
     actions: { read: 'Просмотр', manage: 'Управление' },
     sections: { integrations: 'Интеграции' },
   },

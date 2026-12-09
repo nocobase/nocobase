@@ -11,8 +11,8 @@ import type {
   ConnectionCapabilityCheck,
   ConnectionChange,
   ConnectionInput,
-  ConnectionPlatform,
-  ConnectionPlatformRegistry,
+  IntegrationDefinition,
+  IntegrationRegistry,
   ConnectionRecord,
   ConnectionRunKind,
   ConnectionRunOutcome,
@@ -54,7 +54,7 @@ export interface ConnectionsLogger {
 export interface ConnectionsServiceOptions {
   readonly connection: () => DatabaseConnection;
   readonly secrets: SecretsService;
-  readonly platforms: ConnectionPlatformRegistry;
+  readonly integrations: IntegrationRegistry;
   readonly logger?: ConnectionsLogger;
   readonly now?: () => Date;
 }
@@ -97,35 +97,35 @@ export function backoffMs(failures: number): number {
   return minutes(BACKOFF_MINUTES[step] ?? 60);
 }
 
-/** The capabilities a connection has until someone chooses: those its platform declares on by default. */
+/** The capabilities a connection has until someone chooses: those its integration declares on by default. */
 export function defaultCapabilities(
-  platform: Pick<ConnectionPlatform, 'capabilities'> | undefined,
+  integration: Pick<IntegrationDefinition, 'capabilities'> | undefined,
 ): readonly string[] {
-  return (platform?.capabilities ?? [])
+  return (integration?.capabilities ?? [])
     .filter((capability) => capability.default !== false)
     .map((capability) => capability.id);
 }
 
 function toRecord(
   row: Row,
-  platform: ConnectionPlatform | undefined,
+  integration: IntegrationDefinition | undefined,
 ): ConnectionRecord {
   const state = stringValue(row.state);
   const stored = jsonValue<string[]>(row.capabilities);
   const declared = new Set(
-    (platform?.capabilities ?? []).map((capability) => capability.id),
+    (integration?.capabilities ?? []).map((capability) => capability.id),
   );
   return {
     id: stringValue(row.id),
-    platform: stringValue(row.platform),
+    integration: stringValue(row.platform),
     name: stringValue(row.name),
     enabled: boolValue(row.enabled),
     settings: jsonValue<Record<string, unknown>>(row.settings) ?? {},
     identity: jsonValue<Record<string, unknown>>(row.identity),
-    // A capability the platform no longer declares is dropped; one never chosen is the platform's default.
+    // A capability the integration no longer declares is dropped; one never chosen is the integration's default.
     capabilities: Array.isArray(stored)
       ? stored.filter((id) => declared.has(id))
-      : defaultCapabilities(platform),
+      : defaultCapabilities(integration),
     capabilityChecks:
       jsonValue<Record<string, ConnectionCapabilityCheck>>(
         row.capabilityChecks,
@@ -166,14 +166,14 @@ function toEvent(row: Row): StoredWebhookEvent {
 }
 
 /**
- * The connections, their sealed secrets, runs and webhook inbox. It also starts and stops platforms that hold a
+ * The connections, their sealed secrets, runs and webhook inbox. It also starts and stops integrations that hold a
  * long-lived connection: `startAll()` on application start, `stopAll()` on shutdown, and again around every change.
  */
 export class DefaultConnectionsService implements ConnectionsService {
   private readonly listeners = new Set<(change: ConnectionChange) => void>();
   /** Connections with a run in this process. */
   private readonly inFlight = new Set<string>();
-  /** Connections whose platform `start` succeeded in this process. */
+  /** Connections whose integration `start` succeeded in this process. */
   private readonly started = new Set<string>();
   private lifecycleActive = false;
   private readonly now: () => Date;
@@ -187,7 +187,10 @@ export class DefaultConnectionsService implements ConnectionsService {
   }
 
   private toRecord(row: Row): ConnectionRecord {
-    return toRecord(row, this.options.platforms.get(stringValue(row.platform)));
+    return toRecord(
+      row,
+      this.options.integrations.get(stringValue(row.platform)),
+    );
   }
 
   public get canSeal(): boolean {
@@ -196,13 +199,15 @@ export class DefaultConnectionsService implements ConnectionsService {
 
   // Reading
 
-  public async list(platform?: string): Promise<readonly ConnectionRecord[]> {
+  public async list(
+    integration?: string,
+  ): Promise<readonly ConnectionRecord[]> {
     let query = this.db()
       .query.selectFrom('connections')
       .selectAll()
       .orderBy('platform')
       .orderBy('createdAt');
-    if (platform) query = query.where('platform', '=', platform);
+    if (integration) query = query.where('platform', '=', integration);
     return (await query.execute<Row>()).map((row) => this.toRecord(row));
   }
 
@@ -318,8 +323,8 @@ export class DefaultConnectionsService implements ConnectionsService {
       .executeTakeFirst<Row>();
   }
 
-  private sealOptions(platform: string, id: string) {
-    return { purpose: secretPurpose(platform), aad: [id] };
+  private sealOptions(integration: string, id: string) {
+    return { purpose: secretPurpose(integration), aad: [id] };
   }
 
   private unseal(row: Row): Record<string, string> {
@@ -345,7 +350,7 @@ export class DefaultConnectionsService implements ConnectionsService {
   }
 
   private seal(
-    platform: string,
+    integration: string,
     id: string,
     secrets: Readonly<Record<string, string>>,
   ): string | null {
@@ -357,34 +362,34 @@ export class DefaultConnectionsService implements ConnectionsService {
       );
     return this.options.secrets.seal(
       JSON.stringify(secrets),
-      this.sealOptions(platform, id),
+      this.sealOptions(integration, id),
     );
   }
 
   // Writing
 
-  private platformOf(id: string): ConnectionPlatform {
-    const platform = this.options.platforms.get(id);
-    if (!platform)
+  private integrationOf(id: string): IntegrationDefinition {
+    const integration = this.options.integrations.get(id);
+    if (!integration)
       throw new ConnectionsError(
-        'UNKNOWN_PLATFORM',
-        `No connection platform "${id}" is registered.`,
-        { platform: id },
+        'UNKNOWN_INTEGRATION',
+        `No connection integration "${id}" is registered.`,
+        { integration: id },
       );
-    return platform;
+    return integration;
   }
 
   private validSettings(
-    platform: ConnectionPlatform,
+    integration: IntegrationDefinition,
     settings: Readonly<Record<string, unknown>> | undefined,
   ): Record<string, unknown> {
     const value = { ...settings };
-    if (!platform.settingsSchema) return value;
-    const result = platform.settingsSchema.safeParse(value);
+    if (!integration.settingsSchema) return value;
+    const result = integration.settingsSchema.safeParse(value);
     if (!result.success)
       throw new ConnectionsError(
         'INVALID_SETTINGS',
-        `The settings are not valid for ${platform.id}.`,
+        `The settings are not valid for ${integration.id}.`,
         {
           issues: result.error.issues.map((issue) => ({
             path: issue.path.map(String).join('.'),
@@ -396,34 +401,34 @@ export class DefaultConnectionsService implements ConnectionsService {
   }
 
   private validCapabilities(
-    platform: ConnectionPlatform,
+    integration: IntegrationDefinition,
     capabilities: readonly string[],
   ): string[] {
-    const declared = (platform.capabilities ?? []).map(
+    const declared = (integration.capabilities ?? []).map(
       (capability) => capability.id,
     );
     for (const id of capabilities)
       if (!declared.includes(id))
         throw new ConnectionsError(
           'UNKNOWN_CAPABILITY',
-          `${platform.id} has no capability "${id}".`,
+          `${integration.id} has no capability "${id}".`,
           { capability: id },
         );
-    // Kept in the order the platform declares them, once each.
+    // Kept in the order the integration declares them, once each.
     return declared.filter((id) => capabilities.includes(id));
   }
 
   private mergeSecrets(
-    platform: ConnectionPlatform,
+    integration: IntegrationDefinition,
     current: Readonly<Record<string, string>>,
     changes: Readonly<Record<string, string | null>> | undefined,
   ): Record<string, string> {
     const next: Record<string, string> = { ...current };
     for (const [field, value] of Object.entries(changes ?? {})) {
-      if (!platform.secretFields.includes(field))
+      if (!integration.secretFields.includes(field))
         throw new ConnectionsError(
           'UNKNOWN_SECRET_FIELD',
-          `${platform.id} has no secret field "${field}".`,
+          `${integration.id} has no secret field "${field}".`,
           { field },
         );
       if (value === null || value === '') delete next[field];
@@ -433,25 +438,25 @@ export class DefaultConnectionsService implements ConnectionsService {
   }
 
   public async create(input: ConnectionInput): Promise<ConnectionRecord> {
-    const platform = this.platformOf(input.platform);
+    const integration = this.integrationOf(input.integration);
     const id = input.id ?? randomUUID();
-    const settings = this.validSettings(platform, input.settings);
-    const secrets = this.mergeSecrets(platform, {}, input.secrets);
+    const settings = this.validSettings(integration, input.settings);
+    const secrets = this.mergeSecrets(integration, {}, input.secrets);
     const capabilities =
       input.capabilities === undefined
         ? null
-        : this.validCapabilities(platform, input.capabilities);
+        : this.validCapabilities(integration, input.capabilities);
     const now = this.now();
     try {
       await this.db()
         .query.insertInto('connections')
         .values({
           id,
-          platform: platform.id,
-          name: input.name ?? platform.id,
+          platform: integration.id,
+          name: input.name ?? integration.id,
           enabled: input.enabled ?? false,
           settings: jsonText(settings),
-          secrets: this.seal(platform.id, id, secrets),
+          secrets: this.seal(integration.id, id, secrets),
           identity: null,
           capabilities: capabilities === null ? null : jsonText(capabilities),
           capabilityChecks: null,
@@ -472,34 +477,36 @@ export class DefaultConnectionsService implements ConnectionsService {
         );
       throw error;
     }
-    this.emit({ id, platform: platform.id, type: 'created' });
+    this.emit({ id, integration: integration.id, type: 'created' });
     await this.restart(id);
     return this.require(id);
   }
 
   public async update(
     id: string,
-    input: Partial<Omit<ConnectionInput, 'platform' | 'id'>>,
+    input: Partial<Omit<ConnectionInput, 'integration' | 'id'>>,
   ): Promise<ConnectionRecord> {
     const row = await this.row(id);
     if (!row) throw this.notFound(id);
     const record = this.toRecord(row);
-    const platform = this.platformOf(record.platform);
+    const integration = this.integrationOf(record.integration);
     const changes: Row = { updatedAt: this.now() };
     let reconfigured = false;
     if (input.name !== undefined) changes.name = input.name;
     if (input.settings !== undefined) {
-      changes.settings = jsonText(this.validSettings(platform, input.settings));
+      changes.settings = jsonText(
+        this.validSettings(integration, input.settings),
+      );
       reconfigured = true;
     }
     if (input.secrets !== undefined && Object.keys(input.secrets).length > 0) {
       const current = this.unseal(row);
-      const next = this.mergeSecrets(platform, current, input.secrets);
-      changes.secrets = this.seal(platform.id, id, next);
+      const next = this.mergeSecrets(integration, current, input.secrets);
+      changes.secrets = this.seal(integration.id, id, next);
       reconfigured = true;
     }
     if (input.capabilities !== undefined) {
-      const next = this.validCapabilities(platform, input.capabilities);
+      const next = this.validCapabilities(integration, input.capabilities);
       if (next.join() !== record.capabilities.join()) {
         changes.capabilities = jsonText(next);
         // What the last test found was for other capabilities.
@@ -522,7 +529,7 @@ export class DefaultConnectionsService implements ConnectionsService {
       .set(changes)
       .where('id', '=', id)
       .execute();
-    this.emit({ id, platform: platform.id, type: 'updated' });
+    this.emit({ id, integration: integration.id, type: 'updated' });
     if (reconfigured) await this.restart(id);
     return this.require(id);
   }
@@ -530,7 +537,7 @@ export class DefaultConnectionsService implements ConnectionsService {
   public async remove(id: string): Promise<boolean> {
     const record = await this.get(id);
     if (!record) return false;
-    await this.stopOne(id, record.platform);
+    await this.stopOne(id, record.integration);
     await this.db().transaction(async (trx) => {
       await trx.query
         .deleteFrom('connectionWebhookEvents')
@@ -542,7 +549,7 @@ export class DefaultConnectionsService implements ConnectionsService {
         .execute();
       await trx.query.deleteFrom('connections').where('id', '=', id).execute();
     });
-    this.emit({ id, platform: record.platform, type: 'deleted' });
+    this.emit({ id, integration: record.integration, type: 'deleted' });
     return true;
   }
 
@@ -648,7 +655,7 @@ export class DefaultConnectionsService implements ConnectionsService {
     const row = await this.row(id);
     if (!row) throw this.notFound(id);
     const record = this.toRecord(row);
-    const platform = this.platformOf(record.platform);
+    const integration = this.integrationOf(record.integration);
     // A test is asked for by a person and runs on a disabled or paused connection; a scheduled run does not.
     if (!manual && !record.enabled) return this.skip(id, kind, 'DISABLED');
     if (
@@ -674,10 +681,10 @@ export class DefaultConnectionsService implements ConnectionsService {
           secrets: this.unseal(row),
         };
         // The credential check before every run; for a test it is the whole run.
-        identity = (await platform.test(connection)).identity;
+        identity = (await integration.test(connection)).identity;
         // A person's test also checks what each switched-on capability needs; a scheduled run does not pay for it.
         if (manual)
-          checks = await this.checkCapabilities(platform, {
+          checks = await this.checkCapabilities(integration, {
             ...connection,
             identity,
           });
@@ -709,13 +716,13 @@ export class DefaultConnectionsService implements ConnectionsService {
   }
 
   private async checkCapabilities(
-    platform: ConnectionPlatform,
+    integration: IntegrationDefinition,
     connection: OpenConnection,
   ): Promise<Readonly<Record<string, ConnectionCapabilityCheck>> | null> {
-    if (!platform.checkCapabilities || connection.capabilities.length === 0)
+    if (!integration.checkCapabilities || connection.capabilities.length === 0)
       return null;
     try {
-      return await platform.checkCapabilities(
+      return await integration.checkCapabilities(
         connection,
         connection.capabilities,
       );
@@ -773,9 +780,9 @@ export class DefaultConnectionsService implements ConnectionsService {
       .execute();
   }
 
-  // Long-lived platform connections
+  // Long-lived integration connections
 
-  /** Starts every enabled connection whose platform holds a long-lived connection. */
+  /** Starts every enabled connection whose integration holds a long-lived connection. */
   public async startAll(): Promise<void> {
     this.lifecycleActive = true;
     for (const record of await this.list()) {
@@ -788,32 +795,32 @@ export class DefaultConnectionsService implements ConnectionsService {
     const ids = [...this.started];
     for (const id of ids) {
       const record = await this.get(id).catch(() => undefined);
-      await this.stopOne(id, record?.platform);
+      await this.stopOne(id, record?.integration);
     }
   }
 
   private async restart(id: string): Promise<void> {
     if (!this.lifecycleActive) return;
     const record = await this.get(id);
-    await this.stopOne(id, record?.platform);
+    await this.stopOne(id, record?.integration);
     if (record?.enabled) await this.startOne(id);
   }
 
   private async startOne(id: string): Promise<void> {
     const record = await this.get(id);
     if (!record) return;
-    const platform = this.options.platforms.get(record.platform);
-    if (!platform?.start) return;
+    const integration = this.options.integrations.get(record.integration);
+    if (!integration?.start) return;
     try {
       const connection = await this.open(id);
       if (!connection) return;
-      await platform.start(connection);
+      await integration.start(connection);
       this.started.add(id);
     } catch (error) {
       const message = errorMessage(error);
       this.options.logger?.warn('A connection failed to start.', {
         connectionId: id,
-        platform: record.platform,
+        integration: record.integration,
         error: message,
       });
       await this.db()
@@ -824,13 +831,13 @@ export class DefaultConnectionsService implements ConnectionsService {
     }
   }
 
-  private async stopOne(id: string, platformId?: string): Promise<void> {
+  private async stopOne(id: string, integrationId?: string): Promise<void> {
     if (!this.started.delete(id)) return;
-    const platform = platformId
-      ? this.options.platforms.get(platformId)
+    const integration = integrationId
+      ? this.options.integrations.get(integrationId)
       : undefined;
     try {
-      await platform?.stop?.(id);
+      await integration?.stop?.(id);
     } catch (error) {
       this.options.logger?.warn('A connection failed to stop.', {
         connectionId: id,
@@ -841,7 +848,7 @@ export class DefaultConnectionsService implements ConnectionsService {
 
   // Webhook inbox
 
-  /** Verifies a webhook request with its platform and stores it; a redelivery is stored once. */
+  /** Verifies a webhook request with its integration and stores it; a redelivery is stored once. */
   public async receive(
     connectionId: string,
     request: IncomingWebhook,
@@ -849,16 +856,16 @@ export class DefaultConnectionsService implements ConnectionsService {
     const row = await this.row(connectionId);
     if (!row || !boolValue(row.enabled)) throw this.notFound(connectionId);
     const record = this.toRecord(row);
-    const platform = this.options.platforms.get(record.platform);
-    if (!platform?.webhook)
+    const integration = this.options.integrations.get(record.integration);
+    if (!integration?.webhook)
       throw new ConnectionsError(
         'WEBHOOK_NOT_SUPPORTED',
-        `${record.platform} connections take no webhooks.`,
+        `${record.integration} connections take no webhooks.`,
       );
     const connection: OpenConnection = { ...record, secrets: this.unseal(row) };
     let acceptance;
     try {
-      acceptance = await platform.webhook.verify(request, connection);
+      acceptance = await integration.webhook.verify(request, connection);
     } catch (error) {
       throw new ConnectionsError('WEBHOOK_REFUSED', errorMessage(error));
     }
@@ -932,7 +939,7 @@ export class DefaultConnectionsService implements ConnectionsService {
     return row ? stringValue(row.id) : null;
   }
 
-  /** Hands due inbox events to their platforms, retrying failures with backoff until the last step. */
+  /** Hands due inbox events to their integrations, retrying failures with backoff until the last step. */
   public async drain(): Promise<DrainResult> {
     const result = { handled: 0, failed: 0, retried: 0 };
     const now = this.now();
@@ -985,14 +992,14 @@ export class DefaultConnectionsService implements ConnectionsService {
         .where('id', '=', event.id)
         .execute();
     const connectionRow = await this.row(event.connectionId);
-    const platform = connectionRow
-      ? this.options.platforms.get(stringValue(connectionRow.platform))
+    const integration = connectionRow
+      ? this.options.integrations.get(stringValue(connectionRow.platform))
       : undefined;
-    // A disabled connection, or a platform not registered in this process, keeps its events for later.
+    // A disabled connection, or a integration not registered in this process, keeps its events for later.
     if (
       !connectionRow ||
       !boolValue(connectionRow.enabled) ||
-      !platform?.webhook
+      !integration?.webhook
     ) {
       await update({
         nextAttemptAt: new Date(this.now().getTime() + backoffMs(1)),
@@ -1005,7 +1012,7 @@ export class DefaultConnectionsService implements ConnectionsService {
         ...this.toRecord(connectionRow),
         secrets: this.unseal(connectionRow),
       };
-      await platform.webhook.handle({ ...event, attempts }, connection);
+      await integration.webhook.handle({ ...event, attempts }, connection);
     } catch (error) {
       const message = errorMessage(error);
       if (attempts >= MAX_WEBHOOK_ATTEMPTS) {

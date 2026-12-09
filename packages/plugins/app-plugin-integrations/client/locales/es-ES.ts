@@ -1,13 +1,13 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const esES: ConnectionsResource = {
+const esES: IntegrationsResource = {
   navigation: {
     integrations: 'Integraciones',
     connections: 'Conexiones',
     connectionsDescription:
       'Credenciales, estado y ejecuciones de cada conexión con una plataforma externa',
     connectionDetail: 'Conexión',
-    connectPlatform: 'Conectar una plataforma',
+    connectIntegration: 'Conectar una plataforma',
   },
   page: {
     connectHint: 'Introduce sus credenciales para conectar esta plataforma.',
@@ -20,7 +20,7 @@ const esES: ConnectionsResource = {
       'Todavía no hay plataformas que conectar. Cuando se registre en la aplicación un plugin de plataforma, como Slack o GitHub, aparecerá aquí.',
     otherGroup: 'Otras',
     purposeSeparator: ' · ',
-    platformMissing: 'Plugin de la plataforma no registrado',
+    integrationMissing: 'Plugin de la plataforma no registrado',
   },
   actions: {
     connect: 'Conectar',
@@ -37,7 +37,7 @@ const esES: ConnectionsResource = {
   columns: {
     name: 'Nombre',
     account: 'Cuenta',
-    platform: 'Plataforma',
+    integration: 'Plataforma',
     state: 'Estado',
     lastError: 'Último error',
     checkedAt: 'Última comprobación',
@@ -62,7 +62,7 @@ const esES: ConnectionsResource = {
   },
   form: {
     setupSteps: 'Pasos de configuración',
-    platform: 'Plataforma',
+    integration: 'Plataforma',
     enabled: 'Activada',
     noForm:
       'El plugin de esta plataforma no añade aquí un formulario de ajustes, así que solo se puede cambiar si está activada.',
@@ -150,7 +150,7 @@ const esES: ConnectionsResource = {
     pausedUntil: 'En pausa hasta',
     runs: 'Ejecuciones',
     notFound: 'Esta conexión ya no existe.',
-    unknownPlatform: 'No hay ningún plugin activado para esta plataforma.',
+    unknownIntegration: 'No hay ningún plugin activado para esta plataforma.',
   },
   copyField: {
     copy: 'Copiar',

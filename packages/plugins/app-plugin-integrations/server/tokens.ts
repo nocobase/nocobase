@@ -10,15 +10,15 @@ export type ConnectionState = 'off' | 'ok' | 'error';
 /** A connection as server code reads it: settings, never secrets. */
 export interface ConnectionRecord {
   readonly id: string;
-  readonly platform: string;
+  readonly integration: string;
   readonly name: string;
   readonly enabled: boolean;
   readonly settings: Readonly<Record<string, unknown>>;
   /** What the last successful test found, such as the bot's id and name. */
   readonly identity: Readonly<Record<string, unknown>> | null;
   /**
-   * The capabilities switched on, of those the platform declares (`ConnectionPlatform.capabilities`); empty for a
-   * platform that declares none. A connection saved before its platform declared them has the platform's defaults.
+   * The capabilities switched on, of those the integration declares (`IntegrationDefinition.capabilities`); empty for a
+   * integration that declares none. A connection saved before its integration declared them has the integration's defaults.
    */
   readonly capabilities: readonly string[];
   /** What the last test found of each capability switched on then; null before a test has checked them. */
@@ -34,7 +34,7 @@ export interface ConnectionRecord {
   readonly updatedAt: Date;
 }
 
-/** Whether a connection has a capability switched on; a platform that declares none has none to switch. */
+/** Whether a connection has a capability switched on; a integration that declares none has none to switch. */
 export function hasCapability(
   connection: Pick<ConnectionRecord, 'capabilities'>,
   capability: string,
@@ -47,15 +47,15 @@ export interface OpenConnection extends ConnectionRecord {
   readonly secrets: Readonly<Record<string, string>>;
 }
 
-/** What a platform's test answers: who the credentials are, as the platform says. */
+/** What a integration's test answers: who the credentials are, as the integration says. */
 export interface ConnectionTestResult {
   readonly identity: Readonly<Record<string, unknown>>;
 }
 
 /**
- * Something a connection to the platform can be used for that a person switches on or off, such as following pull
- * requests or reading code, because each asks the platform for its own permissions. The id is the purpose the
- * platform's settings form tags its cards with (`issues`, `pullRequests`, `code`).
+ * Something a connection to the integration can be used for that a person switches on or off, such as following pull
+ * requests or reading code, because each asks the integration for its own permissions. The id is the purpose the
+ * integration's settings form tags its cards with (`issues`, `pullRequests`, `code`).
  */
 export interface ConnectionCapability {
   readonly id: string;
@@ -66,11 +66,11 @@ export interface ConnectionCapability {
 /** What a test found of one capability. */
 export interface ConnectionCapabilityCheck {
   /**
-   * `ok` when the credentials have what it needs, `missing` when the platform refused for want of a permission,
+   * `ok` when the credentials have what it needs, `missing` when the integration refused for want of a permission,
    * `unverified` when the test could not tell, such as a write permission no test may try, or nothing to try it on.
    */
   readonly state: 'ok' | 'missing' | 'unverified';
-  /** The permissions it lacks, as the platform names them in its own settings, such as `Contents: Read-only`. */
+  /** The permissions it lacks, as the integration names them in its own settings, such as `Contents: Read-only`. */
   readonly missing?: readonly string[];
 }
 
@@ -93,13 +93,13 @@ export interface IncomingWebhook {
 }
 
 /**
- * What the platform answers a webhook request it accepted: the delivery id that makes a redelivery a duplicate, and,
- * for a platform that expects one, the response body to answer with at once (such as a URL verification challenge).
+ * What the integration answers a webhook request it accepted: the delivery id that makes a redelivery a duplicate, and,
+ * for a integration that expects one, the response body to answer with at once (such as a URL verification challenge).
  */
 export interface WebhookAcceptance {
   readonly externalId?: string | null;
   readonly respond?: { readonly status?: number; readonly body: unknown };
-  /** True for a request that only answers the platform, such as a challenge: answered and not stored. */
+  /** True for a request that only answers the integration, such as a challenge: answered and not stored. */
   readonly skip?: boolean;
 }
 
@@ -121,21 +121,21 @@ export interface ConnectionWebhookHandler {
   handle(event: StoredWebhookEvent, connection: OpenConnection): Promise<void>;
 }
 
-/** What a platform plugin registers. */
-export interface ConnectionPlatform {
+/** What a integration plugin registers. */
+export interface IntegrationDefinition {
   /** Stable id stored on every connection, such as `discord`. */
   readonly id: string;
   /** The names of the secret fields, sealed together; write-only in settings. */
   readonly secretFields: readonly string[];
   /** Validates the non-secret settings before they are saved. */
   readonly settingsSchema?: ZodType<Record<string, unknown>>;
-  /** Checks the credentials against the platform; also run before every scheduled run. */
+  /** Checks the credentials against the integration; also run before every scheduled run. */
   test(connection: OpenConnection): Promise<ConnectionTestResult>;
   readonly webhook?: ConnectionWebhookHandler;
-  /** What a connection can be switched to be used for, each with the permissions it asks of the platform. */
+  /** What a connection can be switched to be used for, each with the permissions it asks of the integration. */
   readonly capabilities?: readonly ConnectionCapability[];
   /**
-   * Checks each capability switched on against the platform, after a successful test that a person asked for (not
+   * Checks each capability switched on against the integration, after a successful test that a person asked for (not
    * before scheduled runs). `connection.identity` is what that test found. A capability left out of the answer is
    * `unverified`; a throw leaves them all so.
    */
@@ -149,10 +149,10 @@ export interface ConnectionPlatform {
   stop?(connectionId: string): Promise<void>;
 }
 
-export interface ConnectionPlatformRegistry {
-  register(platform: ConnectionPlatform): void;
-  get(id: string): ConnectionPlatform | undefined;
-  list(): readonly ConnectionPlatform[];
+export interface IntegrationRegistry {
+  register(integration: IntegrationDefinition): void;
+  get(id: string): IntegrationDefinition | undefined;
+  list(): readonly IntegrationDefinition[];
 }
 
 export type ConnectionRunKind = string;
@@ -169,36 +169,36 @@ export interface ConnectionRunOutcome {
 
 export interface ConnectionChange {
   readonly id: string;
-  readonly platform: string;
+  readonly integration: string;
   readonly type: 'created' | 'updated' | 'deleted';
 }
 
 export interface ConnectionInput {
-  readonly platform: string;
-  /** What the connection is called in code, logs and messages; the platform's id when left out. The settings page names a connection by its platform and account instead. */
+  readonly integration: string;
+  /** What the connection is called in code, logs and messages; the integration's id when left out. The settings page names a connection by its integration and account instead. */
   readonly name?: string;
   readonly enabled?: boolean;
   readonly settings?: Readonly<Record<string, unknown>>;
   /** Secret fields to set; a field left out keeps its value, `null` clears it. */
   readonly secrets?: Readonly<Record<string, string | null>>;
-  /** The capabilities to switch on, of those the platform declares; the platform's defaults when left out on create. */
+  /** The capabilities to switch on, of those the integration declares; the integration's defaults when left out on create. */
   readonly capabilities?: readonly string[];
   /** For data migrated from an application's own table, which keeps its id. */
   readonly id?: string;
 }
 
 export interface ConnectionsService {
-  list(platform?: string): Promise<readonly ConnectionRecord[]>;
+  list(integration?: string): Promise<readonly ConnectionRecord[]>;
   get(id: string): Promise<ConnectionRecord | undefined>;
   /** The connection with its secrets unsealed; throws `SECRET_UNAVAILABLE` when they cannot be opened. */
   open(id: string): Promise<OpenConnection | undefined>;
   create(input: ConnectionInput): Promise<ConnectionRecord>;
   update(
     id: string,
-    input: Partial<Omit<ConnectionInput, 'platform' | 'id'>>,
+    input: Partial<Omit<ConnectionInput, 'integration' | 'id'>>,
   ): Promise<ConnectionRecord>;
   remove(id: string): Promise<boolean>;
-  /** Runs the platform's test, records it as a run and keeps the identity it found. */
+  /** Runs the integration's test, records it as a run and keeps the identity it found. */
   test(id: string): Promise<ConnectionRunOutcome>;
   /**
    * Records `work` as a run of `kind`. One run per connection at a time: a second is recorded as skipped, and so is a
@@ -210,8 +210,8 @@ export interface ConnectionsService {
     work: (connection: OpenConnection) => Promise<ConnectionRunResult | void>,
   ): Promise<ConnectionRunOutcome>;
   /**
-   * Verifies a webhook request with the connection's platform and stores it in the inbox, as the public webhook route
-   * does; a redelivery is stored once. For an application that keeps an older address a platform was configured with and
+   * Verifies a webhook request with the connection's integration and stores it in the inbox, as the public webhook route
+   * does; a redelivery is stored once. For an application that keeps an older address a integration was configured with and
    * forwards it here. Throws `ConnectionsError` `CONNECTION_NOT_FOUND` (no enabled connection), `WEBHOOK_NOT_SUPPORTED` or
    * `WEBHOOK_REFUSED`.
    */
@@ -224,12 +224,12 @@ export interface ConnectionsService {
   onChange(listener: (change: ConnectionChange) => void): () => void;
 }
 
-export const connectionPlatformsToken: ServiceToken<ConnectionPlatformRegistry> =
-  createServiceToken<ConnectionPlatformRegistry>(
-    '@nocobase/app-plugin-connections/platforms',
+export const integrationsToken: ServiceToken<IntegrationRegistry> =
+  createServiceToken<IntegrationRegistry>(
+    '@nocobase/app-plugin-integrations/integrations',
   );
 
 export const connectionsToken: ServiceToken<ConnectionsService> =
   createServiceToken<ConnectionsService>(
-    '@nocobase/app-plugin-connections/service',
+    '@nocobase/app-plugin-integrations/service',
   );

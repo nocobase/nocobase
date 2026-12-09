@@ -1,12 +1,12 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const zhCN: ConnectionsResource = {
+const zhCN: IntegrationsResource = {
   navigation: {
     integrations: '集成',
     connections: '连接',
     connectionsDescription: '对接外部平台的每个连接的凭据、状态和运行记录',
     connectionDetail: '连接详情',
-    connectPlatform: '连接平台',
+    connectIntegration: '连接平台',
   },
   page: {
     connectHint: '填写凭据即可连接这个平台。',
@@ -18,7 +18,7 @@ const zhCN: ConnectionsResource = {
       '还没有可连接的平台。平台插件（如 Slack、GitHub）在应用中注册后，会出现在这里。',
     otherGroup: '其他',
     purposeSeparator: '、',
-    platformMissing: '平台插件未注册',
+    integrationMissing: '平台插件未注册',
   },
   actions: {
     connect: '连接',
@@ -35,7 +35,7 @@ const zhCN: ConnectionsResource = {
   columns: {
     name: '名称',
     account: '账号',
-    platform: '平台',
+    integration: '平台',
     state: '状态',
     lastError: '最近错误',
     checkedAt: '上次检查',
@@ -59,7 +59,7 @@ const zhCN: ConnectionsResource = {
   },
   form: {
     setupSteps: '设置步骤',
-    platform: '平台',
+    integration: '平台',
     enabled: '启用',
     noForm: '该平台的插件没有在此提供设置表单，只能修改是否启用。',
     saved: '连接已保存。',
@@ -141,7 +141,7 @@ const zhCN: ConnectionsResource = {
     pausedUntil: '暂停至',
     runs: '运行记录',
     notFound: '这个连接不存在，可能已经断开。',
-    unknownPlatform: '这个平台的插件没有启用。',
+    unknownIntegration: '这个平台的插件没有启用。',
   },
   copyField: {
     copy: '复制',

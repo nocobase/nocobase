@@ -5,22 +5,22 @@ const enUS = {
     integrations: 'Integrations',
     connections: 'Connections',
     connectionsDescription:
-      'Credentials, state and runs of every connection to an external platform',
+      'Credentials, state and runs of every connection to an external integration',
     connectionDetail: 'Connection',
-    connectPlatform: 'Connect a platform',
+    connectIntegration: 'Connect a integration',
   },
   page: {
-    connectHint: 'Fill in its credentials to connect this platform.',
+    connectHint: 'Fill in its credentials to connect this integration.',
     title: 'Connections',
     description:
-      'Each connection to an external platform: whether it works, the last error, and what it ran.',
+      'Each connection to an external integration: whether it works, the last error, and what it ran.',
     loading: 'Loading connections…',
     loadFailed: 'The connections could not be loaded.',
     empty:
-      'No platforms to connect yet. Once a platform plugin such as Slack or GitHub is registered in the application, it appears here.',
+      'No integrations to connect yet. Once a integration plugin such as Slack or GitHub is registered in the application, it appears here.',
     otherGroup: 'Other',
     purposeSeparator: ' · ',
-    platformMissing: 'Platform plugin not registered',
+    integrationMissing: 'Integration plugin not registered',
   },
   actions: {
     connect: 'Connect',
@@ -37,7 +37,7 @@ const enUS = {
   columns: {
     name: 'Name',
     account: 'Account',
-    platform: 'Platform',
+    integration: 'Integration',
     state: 'State',
     lastError: 'Last error',
     checkedAt: 'Last checked',
@@ -61,10 +61,10 @@ const enUS = {
   },
   form: {
     setupSteps: 'Setup steps',
-    platform: 'Platform',
+    integration: 'Integration',
     enabled: 'Enabled',
     noForm:
-      'The plugin for this platform adds no settings form here, so only whether it is enabled can be changed.',
+      'The plugin for this integration adds no settings form here, so only whether it is enabled can be changed.',
     saved: 'Connection saved.',
     savedConnected: 'Saved and connected.',
     savedTestFailed: 'Saved, but the connection test failed.',
@@ -87,7 +87,7 @@ const enUS = {
     required: 'Required.',
     generate: 'Generate',
     generated:
-      'Copy it to the platform before saving: once saved it is never shown again.',
+      'Copy it to the integration before saving: once saved it is never shown again.',
   },
   runs: {
     title: 'Runs of {{name}}',
@@ -148,7 +148,7 @@ const enUS = {
     pausedUntil: 'Paused until',
     runs: 'Runs',
     notFound: 'This connection no longer exists.',
-    unknownPlatform: 'No plugin for this platform is enabled.',
+    unknownIntegration: 'No plugin for this integration is enabled.',
   },
   copyField: {
     copy: 'Copy',
@@ -159,7 +159,7 @@ const enUS = {
     title: 'Webhook',
     addressLater: 'The address shows once the connection is saved.',
     description:
-      'Where the platform sends its events. Each signed event is stored, then handled a few seconds later, with retries.',
+      'Where the integration sends its events. Each signed event is stored, then handled a few seconds later, with retries.',
     loadFailed: 'Could not load the webhook.',
     address: 'Webhook address',
     lastReceivedAt: 'Last received',
@@ -171,7 +171,7 @@ const enUS = {
   delete: {
     title: 'Disconnect {{name}}?',
     description:
-      'The saved credentials, runs and webhook inbox are removed and the platform shows as not connected again. This cannot be undone.',
+      'The saved credentials, runs and webhook inbox are removed and the integration shows as not connected again. This cannot be undone.',
     done: 'Disconnected.',
     failed: 'The connection could not be disconnected.',
   },
@@ -180,6 +180,6 @@ const enUS = {
 /**
  * English is the source of truth for this plugin's locale shape.
  */
-export type ConnectionsResource = LocaleResource<typeof enUS>;
+export type IntegrationsResource = LocaleResource<typeof enUS>;
 
 export default enUS;

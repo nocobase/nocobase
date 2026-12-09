@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const jaJP: ConnectionsResource = {
+const jaJP: IntegrationsResource = {
   authz: {
-    settings: { connections: '接続' },
+    settings: { integrations: '外部連携' },
     actions: { read: '閲覧', manage: '管理' },
     sections: { integrations: '連携' },
   },

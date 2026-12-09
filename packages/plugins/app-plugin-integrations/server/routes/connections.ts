@@ -12,19 +12,16 @@ import {
 import { Hono, type MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 
-import { CONNECTIONS_DOMAIN, CONNECTIONS_SETTINGS } from '../constants.js';
+import { INTEGRATIONS_DOMAIN, INTEGRATIONS_SETTINGS } from '../constants.js';
 import { isConnectionsError } from '../errors.js';
 import type {
   ConnectionRunRecord,
   DefaultConnectionsService,
 } from '../services/connections.js';
-import type {
-  ConnectionPlatformRegistry,
-  ConnectionRecord,
-} from '../tokens.js';
+import type { IntegrationRegistry, ConnectionRecord } from '../tokens.js';
 import {
   ConnectionParams,
-  ConnectionPlatformSchema,
+  IntegrationSchema,
   ConnectionRunOutcomeSchema,
   ConnectionRunSchema,
   ConnectionSchema,
@@ -45,12 +42,12 @@ export interface ConnectionsRoutesOptions {
   /** The authorization middleware, which sets `authz` on the context. */
   readonly authorization: MiddlewareHandler;
   readonly service: DefaultConnectionsService;
-  readonly platforms: ConnectionPlatformRegistry;
-  /** The application's public base path, such as `/main`, for the webhook address a platform is given. */
+  readonly integrations: IntegrationRegistry;
+  /** The application's public base path, such as `/main`, for the webhook address a integration is given. */
   readonly publicBasePath: () => string;
 }
 
-const tags = ['Connections'];
+const tags = ['Integrations'];
 /** The largest webhook body the inbox stores. */
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
@@ -73,7 +70,7 @@ function apiError(error: unknown): unknown {
   if (!isConnectionsError(error)) return error;
   const base = {
     reason: error.code,
-    domain: CONNECTIONS_DOMAIN,
+    domain: INTEGRATIONS_DOMAIN,
     message: error.message,
     ...(error.details ? { metadata: error.details } : {}),
   };
@@ -83,7 +80,7 @@ function apiError(error: unknown): unknown {
       return new ApiError({ status: 'NOT_FOUND', ...base });
     case 'CONNECTION_ALREADY_EXISTS':
       return new ApiError({ status: 'ALREADY_EXISTS', ...base });
-    case 'UNKNOWN_PLATFORM':
+    case 'UNKNOWN_INTEGRATION':
     case 'INVALID_SETTINGS':
     case 'UNKNOWN_SECRET_FIELD':
     case 'UNKNOWN_CAPABILITY':
@@ -105,20 +102,20 @@ async function mapped<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /**
- * The settings API over connections, behind the `connections` settings item (`read` to see, `manage` to change and
- * test), and the public webhook each platform verifies on its own.
+ * The settings API over connections, behind the `integrations` settings item (`read` to see, `manage` to change and
+ * test), and the public webhook each integration verifies on its own.
  */
 export function createConnectionsRoutes(
   options: ConnectionsRoutesOptions,
 ): Hono<AuthorizationEnv> {
-  const { authenticate, authorization, service, platforms, publicBasePath } =
+  const { authenticate, authorization, service, integrations, publicBasePath } =
     options;
   const routes = new Hono<AuthorizationEnv>();
 
   const gate = (action: 'read' | 'manage') =>
     createMiddleware<AuthorizationEnv>(async (context, next) => {
       await context.get('authz').require({
-        resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+        resource: { type: 'settings', id: INTEGRATIONS_SETTINGS },
         action,
       });
       await next();
@@ -128,7 +125,7 @@ export function createConnectionsRoutes(
 
   const view = async (record: ConnectionRecord): Promise<ConnectionView> => ({
     id: record.id,
-    platform: record.platform,
+    integration: record.integration,
     name: record.name,
     enabled: record.enabled,
     settings: { ...record.settings },
@@ -151,7 +148,7 @@ export function createConnectionsRoutes(
     failures: record.failures,
     pausedUntil: iso(record.pausedUntil),
     secretsSet: [...(await service.secretsSet(record.id))],
-    platformRegistered: Boolean(platforms.get(record.platform)),
+    integrationRegistered: Boolean(integrations.get(record.integration)),
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   });
@@ -162,20 +159,20 @@ export function createConnectionsRoutes(
       throw new ApiError({
         status: 'NOT_FOUND',
         reason: 'CONNECTION_NOT_FOUND',
-        domain: CONNECTIONS_DOMAIN,
+        domain: INTEGRATIONS_DOMAIN,
         message: `Connection ${connectionId} was not found.`,
       });
     return record;
   };
 
   routes.get(
-    '/connections',
+    '/integrations/connections',
     ...read,
     describeRoute({
       tags,
       summary: 'List connections',
-      operationId: 'connectionsListConnections',
-      description: 'Requires the `connections` settings item `read`.',
+      operationId: 'integrationsListConnections',
+      description: 'Requires the `integrations` settings item `read`.',
       responses: {
         '200': listResponse(ConnectionSchema),
         ...apiErrorResponses,
@@ -183,57 +180,57 @@ export function createConnectionsRoutes(
     }),
     apiValidator('query', ListConnectionsQuery),
     async (context) => {
-      const { platform } = context.req.valid('query');
-      const records = await service.list(platform);
+      const { integration } = context.req.valid('query');
+      const records = await service.list(integration);
       const data = await Promise.all(records.map(view));
       return context.json({ data, meta: { total: data.length } });
     },
   );
 
   routes.get(
-    '/connections/platforms',
+    '/integrations',
     ...read,
     describeRoute({
       tags,
-      summary: 'List connection platforms',
-      operationId: 'connectionsListPlatforms',
+      summary: 'List connection integrations',
+      operationId: 'integrationsListIntegrations',
       description:
-        'The platforms registered in this application. Requires the `connections` settings item `read`.',
+        'The integrations registered in this application. Requires the `integrations` settings item `read`.',
       responses: {
-        '200': listResponse(ConnectionPlatformSchema),
+        '200': listResponse(IntegrationSchema),
         ...apiErrorResponses,
       },
     }),
     (context) => {
-      const data = platforms.list().map((platform) => ({
-        id: platform.id,
-        secretFields: [...platform.secretFields],
-        capabilities: (platform.capabilities ?? []).map((capability) => ({
+      const data = integrations.list().map((integration) => ({
+        id: integration.id,
+        secretFields: [...integration.secretFields],
+        capabilities: (integration.capabilities ?? []).map((capability) => ({
           id: capability.id,
           default: capability.default !== false,
         })),
-        webhook: Boolean(platform.webhook),
-        longLived: platform.start !== undefined,
+        webhook: Boolean(integration.webhook),
+        longLived: integration.start !== undefined,
       }));
       return context.json({ data, meta: { total: data.length } });
     },
   );
 
   routes.post(
-    '/connections',
+    '/integrations/connections',
     ...manage,
     describeRoute({
       tags,
       summary: 'Create a connection',
-      operationId: 'connectionsCreateConnection',
+      operationId: 'integrationsCreateConnection',
       description:
-        'Validates the settings with the platform and seals the secrets. Requires the `connections` settings item `manage`.',
+        'Validates the settings with the integration and seals the secrets. Requires the `integrations` settings item `manage`.',
       responses: {
         '201': dataResponse(ConnectionSchema),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'An unknown platform, settings the platform refuses, an unknown secret field, or no secret keys configured.',
+          'An unknown integration, settings the integration refuses, an unknown secret field, or no secret keys configured.',
         ),
         '409': apiErrorResponse(409),
       },
@@ -247,13 +244,13 @@ export function createConnectionsRoutes(
   );
 
   routes.get(
-    '/connections/:connectionId',
+    '/integrations/connections/:connectionId',
     ...read,
     describeRoute({
       tags,
       summary: 'Get a connection',
-      operationId: 'connectionsGetConnection',
-      description: 'Requires the `connections` settings item `read`.',
+      operationId: 'integrationsGetConnection',
+      description: 'Requires the `integrations` settings item `read`.',
       responses: {
         '200': dataResponse(ConnectionSchema),
         ...apiErrorResponses,
@@ -268,20 +265,20 @@ export function createConnectionsRoutes(
   );
 
   routes.patch(
-    '/connections/:connectionId',
+    '/integrations/connections/:connectionId',
     ...manage,
     describeRoute({
       tags,
       summary: 'Update a connection',
-      operationId: 'connectionsUpdateConnection',
+      operationId: 'integrationsUpdateConnection',
       description:
-        'Changes what is given; a secret field left out keeps its value. Requires the `connections` settings item `manage`.',
+        'Changes what is given; a secret field left out keeps its value. Requires the `integrations` settings item `manage`.',
       responses: {
         '200': dataResponse(ConnectionSchema),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'Settings the platform refuses, an unknown secret field, or secrets that cannot be sealed or opened.',
+          'Settings the integration refuses, an unknown secret field, or secrets that cannot be sealed or opened.',
         ),
         '404': apiErrorResponse(404),
       },
@@ -297,14 +294,14 @@ export function createConnectionsRoutes(
   );
 
   routes.delete(
-    '/connections/:connectionId',
+    '/integrations/connections/:connectionId',
     ...manage,
     describeRoute({
       tags,
       summary: 'Delete a connection',
-      operationId: 'connectionsDeleteConnection',
+      operationId: 'integrationsDeleteConnection',
       description:
-        'Removes the connection with its runs and inbox. Requires the `connections` settings item `manage`.',
+        'Removes the connection with its runs and inbox. Requires the `integrations` settings item `manage`.',
       responses: {
         '204': emptyResponse(),
         ...apiErrorResponses,
@@ -321,14 +318,14 @@ export function createConnectionsRoutes(
   );
 
   routes.post(
-    '/connections/:connectionId/test',
+    '/integrations/connections/:connectionId/test',
     ...manage,
     describeRoute({
       tags,
       summary: 'Test a connection',
-      operationId: 'connectionsTestConnection',
+      operationId: 'integrationsTestConnection',
       description:
-        'Checks the credentials with the platform, records the test as a run and keeps the identity it found. A failed test is answered 200 with state `failed`. Requires the `connections` settings item `manage`.',
+        'Checks the credentials with the integration, records the test as a run and keeps the identity it found. A failed test is answered 200 with state `failed`. Requires the `integrations` settings item `manage`.',
       responses: {
         '200': dataResponse(ConnectionRunOutcomeSchema),
         ...apiErrorResponses,
@@ -352,14 +349,14 @@ export function createConnectionsRoutes(
   );
 
   routes.get(
-    '/connections/:connectionId/runs',
+    '/integrations/connections/:connectionId/runs',
     ...read,
     describeRoute({
       tags,
       summary: 'List the runs of a connection',
-      operationId: 'connectionsListRuns',
+      operationId: 'integrationsListRuns',
       description:
-        'A page of runs, the most recent first, tests left out: the connection itself says how its last test went. Requires the `connections` settings item `read`.',
+        'A page of runs, the most recent first, tests left out: the connection itself says how its last test went. Requires the `integrations` settings item `read`.',
       responses: {
         '200': listResponse(ConnectionRunSchema, RunsPageMeta),
         ...apiErrorResponses,
@@ -389,14 +386,14 @@ export function createConnectionsRoutes(
   );
 
   routes.get(
-    '/connections/:connectionId/webhook',
+    '/integrations/connections/:connectionId/webhook',
     ...read,
     describeRoute({
       tags,
       summary: 'Read the webhook of a connection',
-      operationId: 'connectionsReadWebhook',
+      operationId: 'integrationsReadWebhook',
       description:
-        'The address to give the platform, when the inbox last received for this connection, and how many events wait or failed. Requires the `connections` settings item `read`.',
+        'The address to give the integration, when the inbox last received for this connection, and how many events wait or failed. Requires the `integrations` settings item `read`.',
       responses: {
         '200': dataResponse(ConnectionWebhookSchema),
         ...apiErrorResponses,
@@ -410,8 +407,8 @@ export function createConnectionsRoutes(
       const inbox = await service.inbox(connectionId);
       return context.json({
         data: {
-          supported: Boolean(platforms.get(record.platform)?.webhook),
-          path: `${publicBasePath()}/api/connections/${encodeURIComponent(connectionId)}/webhook`,
+          supported: Boolean(integrations.get(record.integration)?.webhook),
+          path: `${publicBasePath()}/api/integrations/connections/${encodeURIComponent(connectionId)}/webhook`,
           lastReceivedAt: iso(inbox.lastReceivedAt),
           pending: inbox.pending,
           failed: inbox.failed,
@@ -421,22 +418,22 @@ export function createConnectionsRoutes(
     },
   );
 
-  // Public: the platform's own verification (signature, timestamp or one-time state) is the boundary.
+  // Public: the integration's own verification (signature, timestamp or one-time state) is the boundary.
   routes.post(
-    '/connections/:connectionId/webhook',
+    '/integrations/connections/:connectionId/webhook',
     describeRoute({
       tags,
       summary: 'Receive a webhook for a connection',
-      operationId: 'connectionsReceiveWebhook',
+      operationId: 'integrationsReceiveWebhook',
       description:
-        'Reached without a credential: the platform verifies the request, then it is stored and answered at once and handled later from the inbox. A redelivered event is stored once. A platform may answer with its own body, such as a URL verification challenge.',
+        'Reached without a credential: the integration verifies the request, then it is stored and answered at once and handled later from the inbox. A redelivered event is stored once. A integration may answer with its own body, such as a URL verification challenge.',
       security: [],
       responses: {
         '200': dataResponse(WebhookReceiptSchema),
-        '401': apiErrorResponse(401, 'The platform refused the request.'),
+        '401': apiErrorResponse(401, 'The integration refused the request.'),
         '404': apiErrorResponse(
           404,
-          'No enabled connection, or its platform takes no webhooks.',
+          'No enabled connection, or its integration takes no webhooks.',
         ),
         '413': apiErrorResponse(413, 'The body is larger than 1 MiB.'),
         '500': apiErrorResponse(500),
@@ -450,7 +447,7 @@ export function createConnectionsRoutes(
           status: 'RESOURCE_EXHAUSTED',
           httpStatus: 413,
           reason: 'WEBHOOK_TOO_LARGE',
-          domain: CONNECTIONS_DOMAIN,
+          domain: INTEGRATIONS_DOMAIN,
           message: 'The webhook body is larger than 1 MiB.',
         });
       if (Number(context.req.header('content-length') ?? 0) > MAX_WEBHOOK_BYTES)

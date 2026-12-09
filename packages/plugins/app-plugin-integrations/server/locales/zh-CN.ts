@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const zhCN: ConnectionsResource = {
+const zhCN: IntegrationsResource = {
   authz: {
-    settings: { connections: '连接' },
+    settings: { integrations: '第三方集成' },
     actions: { read: '查看', manage: '管理' },
     sections: { integrations: '集成' },
   },

@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const viVN: ConnectionsResource = {
+const viVN: IntegrationsResource = {
   authz: {
-    settings: { connections: 'Kết nối' },
+    settings: { integrations: 'Tích hợp' },
     actions: { read: 'Xem', manage: 'Quản lý' },
     sections: { integrations: 'Tích hợp' },
   },

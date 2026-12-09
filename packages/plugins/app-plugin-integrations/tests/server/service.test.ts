@@ -16,7 +16,7 @@ describe('connections service', () => {
   }) => {
     const { service } = createService(connection);
     const created = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'Main',
       settings: { team: 'support' },
       secrets: { token: 't-1', signingSecret: 's-1' },
@@ -41,7 +41,7 @@ describe('connections service', () => {
 
     // Sealed for this row: copied onto another row it does not open.
     const other = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'Other',
       settings: { team: 'x' },
     });
@@ -55,18 +55,22 @@ describe('connections service', () => {
     );
   });
 
-  test('refuses settings the platform rejects and unknown secret fields', async ({
+  test('refuses settings the integration rejects and unknown secret fields', async ({
     connection,
   }) => {
     const { service } = createService(connection);
     await expect(
-      service.create({ platform: 'fake', name: 'Bad', settings: { team: '' } }),
+      service.create({
+        integration: 'fake',
+        name: 'Bad',
+        settings: { team: '' },
+      }),
     ).rejects.toSatisfy((error) =>
       isConnectionsError(error, 'INVALID_SETTINGS'),
     );
     await expect(
       service.create({
-        platform: 'fake',
+        integration: 'fake',
         name: 'Bad',
         settings: { team: 'a' },
         secrets: { password: 'x' },
@@ -75,18 +79,18 @@ describe('connections service', () => {
       isConnectionsError(error, 'UNKNOWN_SECRET_FIELD'),
     );
     await expect(
-      service.create({ platform: 'nope', name: 'Bad' }),
+      service.create({ integration: 'nope', name: 'Bad' }),
     ).rejects.toSatisfy((error) =>
-      isConnectionsError(error, 'UNKNOWN_PLATFORM'),
+      isConnectionsError(error, 'UNKNOWN_INTEGRATION'),
     );
   });
 
   test('records a test, keeps the identity and shows a failure', async ({
     connection,
   }) => {
-    const { service, platform } = createService(connection);
+    const { service, integration } = createService(connection);
     const { id } = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'Main',
       settings: { team: 'support' },
       secrets: { token: 'abc' },
@@ -100,7 +104,7 @@ describe('connections service', () => {
       lastError: null,
     });
 
-    platform.failing = 'Token revoked';
+    integration.failing = 'Token revoked';
     const failed = await service.test(id);
     expect(failed).toMatchObject({ state: 'failed', error: 'Token revoked' });
     // A failed test shows the error but does not pause scheduled runs.
@@ -124,7 +128,7 @@ describe('connections service', () => {
   }) => {
     const { service } = createService(connection);
     const disabled = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'Off',
       settings: { team: 'a' },
     });
@@ -136,7 +140,7 @@ describe('connections service', () => {
     });
 
     const { id } = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'On',
       enabled: true,
       settings: { team: 'a' },
@@ -169,13 +173,13 @@ describe('connections service', () => {
   }) => {
     const { service, clock } = createService(connection);
     const { id } = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'On',
       enabled: true,
       settings: { team: 'a' },
     });
     const fail = async () => {
-      throw new Error('Platform down');
+      throw new Error('Integration down');
     };
     const start = clock.now.getTime();
     const expected = [1, 5, 15, 60, 60];
@@ -187,7 +191,7 @@ describe('connections service', () => {
       expect(record?.pausedUntil?.getTime()).toBe(
         clock.now.getTime() + minutes(pause),
       );
-      expect(record?.lastError).toBe('Platform down');
+      expect(record?.lastError).toBe('Integration down');
       // While paused, a run is skipped.
       await expect(service.run(id, 'sync', fail)).resolves.toMatchObject({
         state: 'skipped',
@@ -214,47 +218,47 @@ describe('connections service', () => {
   test('starts enabled connections and restarts them on change', async ({
     connection,
   }) => {
-    const { service, platform } = createService(connection);
+    const { service, integration } = createService(connection);
     const { id } = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'On',
       enabled: true,
       settings: { team: 'a' },
       secrets: { token: 'x' },
     });
-    expect(platform.startedWith).toHaveLength(0);
+    expect(integration.startedWith).toHaveLength(0);
     await service.startAll();
-    expect(platform.startedWith.map((c) => c.secrets.token)).toEqual(['x']);
+    expect(integration.startedWith.map((c) => c.secrets.token)).toEqual(['x']);
 
     await service.update(id, { secrets: { token: 'y' } });
-    expect(platform.stopped).toEqual([id]);
-    expect(platform.startedWith.map((c) => c.secrets.token)).toEqual([
+    expect(integration.stopped).toEqual([id]);
+    expect(integration.startedWith.map((c) => c.secrets.token)).toEqual([
       'x',
       'y',
     ]);
 
     await service.update(id, { enabled: false });
-    expect(platform.stopped).toEqual([id, id]);
-    expect(platform.startedWith).toHaveLength(2);
+    expect(integration.stopped).toEqual([id, id]);
+    expect(integration.startedWith).toHaveLength(2);
     expect((await service.get(id))?.state).toBe('off');
 
     await service.update(id, { enabled: true });
-    expect(platform.startedWith).toHaveLength(3);
+    expect(integration.startedWith).toHaveLength(3);
     const changes: string[] = [];
     service.onChange((change) => changes.push(change.type));
     await expect(service.remove(id)).resolves.toBe(true);
     expect(changes).toEqual(['deleted']);
-    expect(platform.stopped).toHaveLength(3);
+    expect(integration.stopped).toHaveLength(3);
     await service.stopAll();
-    expect(platform.stopped).toHaveLength(3);
+    expect(integration.stopped).toHaveLength(3);
   });
 
   test('stores webhooks once, drains them with backoff and prunes old ones', async ({
     connection,
   }) => {
-    const { service, platform, clock } = createService(connection);
+    const { service, integration, clock } = createService(connection);
     const { id } = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'On',
       enabled: true,
       settings: { team: 'a' },
@@ -263,7 +267,7 @@ describe('connections service', () => {
     const request = (headers: Record<string, string>) => ({
       headers: { 'x-signature': 'sig', ...headers },
       body: '{"hello":"world"}',
-      url: 'http://example.test/api/connections/x/webhook',
+      url: 'http://example.test/api/integrations/connections/x/webhook',
     });
     await expect(
       service.receive(id, request({ 'x-signature': 'wrong' })),
@@ -286,7 +290,7 @@ describe('connections service', () => {
       eventId: first.eventId,
     });
 
-    platform.failHandle = true;
+    integration.failHandle = true;
     const delays = [1, 5, 15, 60];
     for (const delay of delays) {
       await expect(service.drain()).resolves.toMatchObject({ retried: 1 });
@@ -299,11 +303,13 @@ describe('connections service', () => {
     }
     await expect(service.drain()).resolves.toMatchObject({ failed: 1 });
 
-    platform.failHandle = false;
+    integration.failHandle = false;
     await service.receive(id, request({ 'x-delivery': 'd2' }));
     await expect(service.drain()).resolves.toMatchObject({ handled: 1 });
-    expect(platform.handled.map((event) => event.externalId)).toEqual(['d2']);
-    expect(platform.handled[0]?.body).toBe('{"hello":"world"}');
+    expect(integration.handled.map((event) => event.externalId)).toEqual([
+      'd2',
+    ]);
+    expect(integration.handled[0]?.body).toBe('{"hello":"world"}');
 
     await service.test(id);
     clock.now = new Date(clock.now.getTime() + 31 * 24 * minutes(60));
@@ -321,7 +327,7 @@ describe('connections service', () => {
   }) => {
     const { service, secrets } = createService(connection);
     const { id } = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       name: 'Main',
       settings: { team: 'a' },
       secrets: { token: 'keep-me' },
@@ -365,10 +371,10 @@ describe('connections service', () => {
   test('keeps the capabilities switched on, checks them on a test and starts a check over when they change', async ({
     connection,
   }) => {
-    const { service, platform } = createService(connection);
-    // Left out, a new connection has what its platform switches on by default.
+    const { service, integration } = createService(connection);
+    // Left out, a new connection has what its integration switches on by default.
     const created = await service.create({
-      platform: 'fake',
+      integration: 'fake',
       settings: { team: 'a' },
       secrets: { token: 't' },
     });
@@ -376,7 +382,7 @@ describe('connections service', () => {
     expect(created.capabilityChecks).toBeNull();
     await expect(
       service.create({
-        platform: 'fake',
+        integration: 'fake',
         settings: { team: 'a' },
         capabilities: ['admin'],
       }),
@@ -384,23 +390,23 @@ describe('connections service', () => {
       isConnectionsError(error, 'UNKNOWN_CAPABILITY'),
     );
 
-    // Kept in the platform's order, once each.
+    // Kept in the integration's order, once each.
     const both = await service.update(created.id, {
       capabilities: ['write', 'read', 'write'],
     });
     expect(both.capabilities).toEqual(['read', 'write']);
 
     // A person's test checks them; a scheduled run does not.
-    platform.lacking.add('write');
+    integration.lacking.add('write');
     await service.test(created.id);
-    expect(platform.checked).toEqual([['read', 'write']]);
+    expect(integration.checked).toEqual([['read', 'write']]);
     expect((await service.get(created.id))?.capabilityChecks).toEqual({
       read: { state: 'ok' },
       write: { state: 'missing', missing: ['write permission'] },
     });
     await service.update(created.id, { enabled: true });
     await service.run(created.id, 'sync', async () => undefined);
-    expect(platform.checked).toHaveLength(1);
+    expect(integration.checked).toHaveLength(1);
 
     // Other capabilities were not what the test checked.
     const fewer = await service.update(created.id, { capabilities: ['read'] });

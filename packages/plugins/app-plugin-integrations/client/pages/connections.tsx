@@ -67,21 +67,21 @@ import {
   TabsTrigger,
 } from '../components/ui/tabs.js';
 
-import { ConnectionCopyField } from '../components/copy-field.js';
-import { ConnectionsPageCard } from '../components/page-card.js';
-import { CONNECTIONS_NS, CONNECTIONS_SETTINGS } from '../constants.js';
+import { IntegrationCopyField } from '../components/copy-field.js';
+import { IntegrationsPageCard } from '../components/page-card.js';
+import { INTEGRATIONS_NS, INTEGRATIONS_SETTINGS } from '../constants.js';
 import {
-  connectionFormsToken,
-  connectionsPageToken,
-  connectionTabsToken,
-  type ConnectionFormDefinition,
-  type ConnectionGroupDefinition,
-  type ConnectionSecretsDraft,
+  integrationFormsToken,
+  integrationsPageToken,
+  integrationTabsToken,
+  type IntegrationFormDefinition,
+  type IntegrationGroupDefinition,
+  type IntegrationSecretsDraft,
 } from '../registry.js';
 import type {
   ConnectionCapabilityCheckView,
   ConnectionCapabilityView,
-  ConnectionPlatformView,
+  IntegrationView,
   ConnectionRunView,
   ConnectionView,
 } from '../types.js';
@@ -117,14 +117,14 @@ function displayStateOf(connection: ConnectionView): DisplayState {
 
 /**
  * The account a connection is signed in as, from the identity its last successful test returned: the bot's or user's
- * name or login, and the workspace it belongs to when the platform has one.
+ * name or login, and the workspace it belongs to when the integration has one.
  */
 function accountOf(
   connection: ConnectionView,
-  form: ConnectionFormDefinition | undefined,
+  form: IntegrationFormDefinition | undefined,
   t: T,
 ): string | null {
-  // The platform knows best what its identity is and where it lives; the guess below is for one that does not say.
+  // The integration knows best what its identity is and where it lives; the guess below is for one that does not say.
   if (form?.describeIdentity)
     return form.describeIdentity(connection, (key, options) =>
       t(key, { ...options, ns: form.title.ns }),
@@ -144,9 +144,9 @@ function accountOf(
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-/** What a platform calls the identity its connections sign in as: Account unless its form names it. */
+/** What a integration calls the identity its connections sign in as: Account unless its form names it. */
 function accountLabel(
-  form: ConnectionFormDefinition | undefined,
+  form: IntegrationFormDefinition | undefined,
   t: T,
 ): string {
   return form?.account
@@ -155,23 +155,23 @@ function accountLabel(
 }
 
 /**
- * The name the page gives a platform's cards and pages: its family's, the service, when it has one, since the way it is
+ * The name the page gives a integration's cards and pages: its family's, the service, when it has one, since the way it is
  * connected shows in the page's description and the card's account line; else its own.
  */
-function nameOf(form: ConnectionFormDefinition, t: T): string {
+function nameOf(form: IntegrationFormDefinition, t: T): string {
   const title = form.family?.title ?? form.title;
   return t(title.key, { ns: title.ns });
 }
 
-/** How the page names a connection: its platform, and the account it signs in as once a check has read it. */
+/** How the page names a connection: its integration, and the account it signs in as once a check has read it. */
 function labelOf(
   connection: ConnectionView,
-  platformTitle: string,
-  form: ConnectionFormDefinition | undefined,
+  integrationTitle: string,
+  form: IntegrationFormDefinition | undefined,
   t: T,
 ): string {
   const account = accountOf(connection, form, t);
-  return account ? `${platformTitle} · ${account}` : platformTitle;
+  return account ? `${integrationTitle} · ${account}` : integrationTitle;
 }
 
 function useLoad<TData>(load: () => Promise<TData>) {
@@ -242,29 +242,32 @@ function announceSubmit(
   );
 }
 
-/** Route `/settings/connections`: every connection to an external platform, its state, runs and test. */
-export default function ConnectionsPage(): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+/** Route `/settings/integrations`: every connection to an external integration, its state, runs and test. */
+export default function IntegrationsPage(): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
-  const forms = useService(connectionFormsToken);
+  const forms = useService(integrationFormsToken);
   const manage = useCan({
-    resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+    resource: { type: 'settings', id: INTEGRATIONS_SETTINGS },
     action: 'manage',
   });
   const loadConnections = useCallback(
-    () => api.request<{ data: ConnectionView[] }>({ path: 'connections' }),
+    () =>
+      api.request<{ data: ConnectionView[] }>({
+        path: 'integrations/connections',
+      }),
     [api],
   );
-  const loadPlatforms = useCallback(
+  const loadIntegrations = useCallback(
     () =>
-      api.request<{ data: ConnectionPlatformView[] }>({
-        path: 'connections/platforms',
+      api.request<{ data: IntegrationView[] }>({
+        path: 'integrations',
       }),
     [api],
   );
   const connections = useLoad(loadConnections);
-  const platforms = useLoad(loadPlatforms);
-  const groups = useService(connectionsPageToken).groups();
+  const integrations = useLoad(loadIntegrations);
+  const groups = useService(integrationsPageToken).groups();
   // A link to a group (`#tasks`) lands on it once the cards are there to scroll to.
   const { hash } = useLocation();
   const loaded = Boolean(connections.data);
@@ -275,36 +278,36 @@ export default function ConnectionsPage(): ReactElement {
       ?.scrollIntoView();
   }, [hash, loaded]);
 
-  // A platform can be connected when its server side is registered and a form for it is.
+  // A integration can be connected when its server side is registered and a form for it is.
   const creatable = useMemo(
     () =>
-      (platforms.data?.data ?? [])
-        .map((platform) => forms.get(platform.id))
-        .filter((form): form is ConnectionFormDefinition => Boolean(form)),
-    [forms, platforms.data],
+      (integrations.data?.data ?? [])
+        .map((integration) => forms.get(integration.id))
+        .filter((form): form is IntegrationFormDefinition => Boolean(form)),
+    [forms, integrations.data],
   );
-  // Every platform a plugin brings shows on the page, connected or not: one with no connection yet has a card to connect it.
+  // Every integration a plugin brings shows on the page, connected or not: one with no connection yet has a card to connect it.
   const unconnected = useMemo(
     () =>
       creatable.filter(
         (form) =>
           !(connections.data?.data ?? []).some(
-            (connection) => connection.platform === form.id,
+            (connection) => connection.integration === form.id,
           ),
       ),
     [creatable, connections.data],
   );
-  // A family's platforms not yet connected share one card when more than one of them waits; the rest have their own.
+  // A family's integrations not yet connected share one card when more than one of them waits; the rest have their own.
   // Once one way of a family is connected the service is, so its other ways offer no card of their own.
   const waiting = useMemo(() => {
     const connected = new Set(
       (connections.data?.data ?? []).flatMap((connection) => {
-        const family = forms.get(connection.platform)?.family?.id;
+        const family = forms.get(connection.integration)?.family?.id;
         return family === undefined ? [] : [family];
       }),
     );
-    const cards: ConnectionFormDefinition[][] = [];
-    const families = new Map<string, ConnectionFormDefinition[]>();
+    const cards: IntegrationFormDefinition[][] = [];
+    const families = new Map<string, IntegrationFormDefinition[]>();
     for (const form of unconnected) {
       const family = form.family?.id;
       if (family !== undefined && connected.has(family)) continue;
@@ -318,21 +321,21 @@ export default function ConnectionsPage(): ReactElement {
     }
     return cards;
   }, [connections.data, forms, unconnected]);
-  const orderOf = (platform: string): number => {
-    const index = creatable.findIndex((form) => form.id === platform);
+  const orderOf = (integration: string): number => {
+    const index = creatable.findIndex((form) => form.id === integration);
     return index === -1 ? creatable.length : index;
   };
   const titleOf = useCallback(
-    (platform: string) => {
-      const form = forms.get(platform);
-      return form ? t(form.title.key, { ns: form.title.ns }) : platform;
+    (integration: string) => {
+      const form = forms.get(integration);
+      return form ? t(form.title.key, { ns: form.title.ns }) : integration;
     },
     [forms, t],
   );
-  const nameOfPlatform = useCallback(
-    (platform: string) => {
-      const form = forms.get(platform);
-      return form ? nameOf(form, t) : platform;
+  const nameOfIntegration = useCallback(
+    (integration: string) => {
+      const form = forms.get(integration);
+      return form ? nameOf(form, t) : integration;
     },
     [forms, t],
   );
@@ -373,13 +376,13 @@ export default function ConnectionsPage(): ReactElement {
           groups={groups}
           items={[
             ...connections.data.data.map((connection) => {
-              const form = forms.get(connection.platform);
-              const declared = platforms.data?.data.find(
-                (platform) => platform.id === connection.platform,
+              const form = forms.get(connection.integration);
+              const declared = integrations.data?.data.find(
+                (integration) => integration.id === connection.integration,
               )?.capabilities;
               return {
                 key: connection.id,
-                platform: connection.platform,
+                integration: connection.integration,
                 purposes: tagsOf(connection, form, declared) ?? [],
                 render: () => (
                   <ConnectionCard
@@ -387,7 +390,7 @@ export default function ConnectionsPage(): ReactElement {
                     connection={connection}
                     form={form}
                     declared={declared}
-                    platformTitle={nameOfPlatform(connection.platform)}
+                    integrationTitle={nameOfIntegration(connection.integration)}
                     editable={manage.can}
                     to={encodeURIComponent(connection.id)}
                   />
@@ -397,14 +400,14 @@ export default function ConnectionsPage(): ReactElement {
             ...waiting.map(([form, ...others]) =>
               others.length === 0 || !form.family
                 ? {
-                    key: `platform:${form.id}`,
-                    platform: form.id,
+                    key: `integration:${form.id}`,
+                    integration: form.id,
                     purposes: form.purposes ?? [],
                     render: () => (
-                      <PlatformCard
-                        key={`platform:${form.id}`}
+                      <IntegrationCard
+                        key={`integration:${form.id}`}
                         form={form}
-                        platformTitle={nameOfPlatform(form.id)}
+                        integrationTitle={nameOfIntegration(form.id)}
                         editable={manage.can}
                         to={`connect/${encodeURIComponent(form.id)}`}
                       />
@@ -412,7 +415,7 @@ export default function ConnectionsPage(): ReactElement {
                   }
                 : {
                     key: `family:${form.family.id}`,
-                    platform: form.id,
+                    integration: form.id,
                     // In every group one of its ways serves, as each way's own card would be.
                     purposes: [
                       ...new Set(
@@ -432,15 +435,16 @@ export default function ConnectionsPage(): ReactElement {
                   },
             ),
           ]
-            // In the order the platforms' plugins are registered, a platform's
-            // connections together; a platform with no form here goes last. The sort is stable, so a
-            // platform's connections keep the server's order, oldest first.
+            // In the order the integrations' plugins are registered, a integration's
+            // connections together; a integration with no form here goes last. The sort is stable, so a
+            // integration's connections keep the server's order, oldest first.
             .sort(
-              (left, right) => orderOf(left.platform) - orderOf(right.platform),
+              (left, right) =>
+                orderOf(left.integration) - orderOf(right.integration),
             )}
         />
       )}
-      {/* A connection's page and a platform's connect page cover this one; they reload it when they change it. */}
+      {/* A connection's page and a integration's connect page cover this one; they reload it when they change it. */}
       <Outlet
         context={{ reload: connections.reload } satisfies ConnectionsOutlet}
       />
@@ -448,10 +452,10 @@ export default function ConnectionsPage(): ReactElement {
   );
 }
 
-/** One card of the list: a connection or a platform to connect, with the purposes that place it in groups. */
+/** One card of the list: a connection or a integration to connect, with the purposes that place it in groups. */
 interface ListItem {
   readonly key: string;
-  readonly platform: string;
+  readonly integration: string;
   readonly purposes: readonly string[];
   readonly render: () => ReactElement;
 }
@@ -460,7 +464,7 @@ interface ListItem {
 const CARDS = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3';
 
 /**
- * The cards, in one list, or under the groups registered through `connectionsPageToken`: each group holds the cards
+ * The cards, in one list, or under the groups registered through `integrationsPageToken`: each group holds the cards
  * whose purposes it names, between the cards added to it, and those no group takes follow under Other. A group with
  * nothing to show is left out.
  */
@@ -468,14 +472,14 @@ function ConnectionsList({
   groups,
   items,
 }: {
-  readonly groups: readonly ConnectionGroupDefinition[];
+  readonly groups: readonly IntegrationGroupDefinition[];
   readonly items: readonly ListItem[];
 }): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
-  const page = useService(connectionsPageToken);
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const page = useService(integrationsPageToken);
   if (groups.length === 0)
     return <ul className={CARDS}>{items.map((item) => item.render())}</ul>;
-  const inGroup = (item: ListItem, group: ConnectionGroupDefinition) =>
+  const inGroup = (item: ListItem, group: IntegrationGroupDefinition) =>
     item.purposes.some((purpose) => group.purposes.includes(purpose));
   const others = items.filter(
     (item) => !groups.some((group) => inGroup(item, group)),
@@ -612,11 +616,11 @@ const PURPOSES = new Set([
   'notifications',
 ]);
 
-/** A purpose's name: the platform's own where its form gives one (Jira's work items for `issues`), else this plugin's. */
+/** A purpose's name: the integration's own where its form gives one (Jira's work items for `issues`), else this plugin's. */
 function purposeLabel(
   t: T,
   purpose: string,
-  form: ConnectionFormDefinition | undefined,
+  form: IntegrationFormDefinition | undefined,
 ): string {
   const own = form?.purposeTitles?.[purpose];
   if (own) return t(own.key, { ns: own.ns });
@@ -624,12 +628,12 @@ function purposeLabel(
 }
 
 /**
- * What a connection's tags show: what it is switched on for, where its platform declares capabilities, and otherwise
- * what its platform is for.
+ * What a connection's tags show: what it is switched on for, where its integration declares capabilities, and otherwise
+ * what its integration is for.
  */
 function tagsOf(
   connection: ConnectionView,
-  form: ConnectionFormDefinition | undefined,
+  form: IntegrationFormDefinition | undefined,
   declared: readonly ConnectionCapabilityView[] | undefined,
 ): readonly string[] | undefined {
   return declared && declared.length > 0
@@ -646,18 +650,18 @@ function missingOf(connection: ConnectionView): ReadonlySet<string> {
   );
 }
 
-/** What a platform's connection is for, as quiet tags at the top right of its card; one lacking a permission is marked. */
+/** What a integration's connection is for, as quiet tags at the top right of its card; one lacking a permission is marked. */
 function PurposeTags({
   purposes,
   form,
   missing,
 }: {
   readonly purposes: readonly string[] | undefined;
-  /** The platform's form, for its own names of the purposes. */
-  readonly form: ConnectionFormDefinition | undefined;
+  /** The integration's form, for its own names of the purposes. */
+  readonly form: IntegrationFormDefinition | undefined;
   readonly missing?: ReadonlySet<string>;
 }): ReactElement | null {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   if (!purposes || purposes.length === 0) return null;
   return (
     <div className='flex shrink-0 flex-wrap justify-end gap-1'>
@@ -690,7 +694,7 @@ function StateCell({
 }: {
   readonly connection: ConnectionView;
 }): ReactElement {
-  const { t, i18n } = useTranslation(CONNECTIONS_NS);
+  const { t, i18n } = useTranslation(INTEGRATIONS_NS);
   // The server clears it on the next success; a pause that has just run out still shows until the list reloads.
   const paused = connection.state === 'error' ? connection.pausedUntil : null;
   return (
@@ -710,15 +714,15 @@ function StateCell({
   );
 }
 
-/** Tests a connection against its platform and says how it went. */
+/** Tests a connection against its integration and says how it went. */
 function useConnectionTest(
   connection: ConnectionView,
   onChanged: () => void,
 ): { readonly testing: boolean; readonly test: () => Promise<void> } {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
-  const form = useService(connectionFormsToken).get(connection.platform);
+  const form = useService(integrationFormsToken).get(connection.integration);
   const [testing, setTesting] = useState(false);
   async function test(): Promise<void> {
     setTesting(true);
@@ -730,7 +734,7 @@ function useConnectionTest(
           connection?: ConnectionView;
         };
       }>({
-        path: `connections/${encodeURIComponent(connection.id)}/test`,
+        path: `integrations/connections/${encodeURIComponent(connection.id)}/test`,
         method: 'POST',
       });
       const missing = data.connection
@@ -773,7 +777,7 @@ function TestButton({
   readonly unsaved?: boolean;
   readonly onChanged: () => void;
 }): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const { testing, test } = useConnectionTest(connection, onChanged);
   return (
     <Button
@@ -781,7 +785,7 @@ function TestButton({
       variant='ghost'
       // Text-only, so its padding goes: the gap before it then measures text to text, as it does after it.
       className='ms-3 px-0 hover:bg-transparent hover:text-foreground/70'
-      disabled={testing || unsaved || !connection.platformRegistered}
+      disabled={testing || unsaved || !connection.integrationRegistered}
       onClick={() => void test()}
     >
       {testing ? (
@@ -798,32 +802,32 @@ function ConnectionCard({
   connection,
   form,
   declared,
-  platformTitle,
+  integrationTitle,
   editable,
   to,
 }: {
   readonly connection: ConnectionView;
-  readonly form: ConnectionFormDefinition | undefined;
-  /** What its platform's server side declares it can be switched on for. */
+  readonly form: IntegrationFormDefinition | undefined;
+  /** What its integration's server side declares it can be switched on for. */
   readonly declared: readonly ConnectionCapabilityView[] | undefined;
-  readonly platformTitle: string;
+  readonly integrationTitle: string;
   readonly editable: boolean;
   /** The connection's page, relative to this one. */
   readonly to: string;
 }): ReactElement {
-  const { t, i18n } = useTranslation(CONNECTIONS_NS);
+  const { t, i18n } = useTranslation(INTEGRATIONS_NS);
   // Every card has the same lines, even where one repeats another, so cards line up and read alike.
   const account = accountOf(connection, form, t);
 
   return (
-    <ConnectionsPageCard
-      icon={markOf(form, platformTitle)}
+    <IntegrationsPageCard
+      icon={markOf(form, integrationTitle)}
       title={
         <>
-          {platformTitle}
-          {connection.platformRegistered ? null : (
+          {integrationTitle}
+          {connection.integrationRegistered ? null : (
             <span className='ml-2 text-xs font-normal text-muted-foreground'>
-              {t('page.platformMissing')}
+              {t('page.integrationMissing')}
             </span>
           )}
         </>
@@ -861,41 +865,41 @@ function ConnectionCard({
           </>
         ) : null}
       </dl>
-      {/* The one way in, laid out as an unconnected platform's Connect: the connection's page is where it is tested,
+      {/* The one way in, laid out as an unconnected integration's Connect: the connection's page is where it is tested,
           edited and disconnected. */}
       <Button
         variant='outline'
         className='mt-auto w-full'
-        // Every card has one: the platform tells them apart to a screen reader.
-        aria-label={`${editable ? t('actions.manage') : t('actions.view')} ${platformTitle}`}
+        // Every card has one: the integration tells them apart to a screen reader.
+        aria-label={`${editable ? t('actions.manage') : t('actions.view')} ${integrationTitle}`}
         nativeButton={false}
         render={<Link to={to} />}
       >
         {editable ? t('actions.manage') : t('actions.view')}
       </Button>
-    </ConnectionsPageCard>
+    </IntegrationsPageCard>
   );
 }
 
-/** A platform whose plugin is enabled but which has no connection yet: the same card, with a button to connect it. */
-function PlatformCard({
+/** A integration whose plugin is enabled but which has no connection yet: the same card, with a button to connect it. */
+function IntegrationCard({
   form,
-  platformTitle,
+  integrationTitle,
   editable,
   to,
 }: {
-  readonly form: ConnectionFormDefinition;
-  readonly platformTitle: string;
+  readonly form: IntegrationFormDefinition;
+  readonly integrationTitle: string;
   readonly editable: boolean;
-  /** The platform's connect page, relative to this one. */
+  /** The integration's connect page, relative to this one. */
   readonly to: string;
 }): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   return (
-    <ConnectionsPageCard
+    <IntegrationsPageCard
       dashed
-      icon={markOf(form, platformTitle)}
-      title={platformTitle}
+      icon={markOf(form, integrationTitle)}
+      title={integrationTitle}
       aside={<PurposeTags purposes={form.purposes} form={form} />}
     >
       <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
@@ -911,21 +915,21 @@ function PlatformCard({
         <Button
           variant='outline'
           className='mt-auto w-full'
-          aria-label={`${t('actions.connect')} ${platformTitle}`}
+          aria-label={`${t('actions.connect')} ${integrationTitle}`}
           nativeButton={false}
           render={<Link to={to} />}
         >
           {t('actions.connect')}
         </Button>
       ) : null}
-    </ConnectionsPageCard>
+    </IntegrationsPageCard>
   );
 }
 
 /**
- * The platforms of one family not yet connected, such as a chat service's bot and a channel's webhook: one card named
- * for the service, with every purpose its ways serve, whose Connect asks which way before opening that platform's
- * connect page. Each way in the menu says what it is for, so the choice reads without knowing the platforms.
+ * The integrations of one family not yet connected, such as a chat service's bot and a channel's webhook: one card named
+ * for the service, with every purpose its ways serve, whose Connect asks which way before opening that integration's
+ * connect page. Each way in the menu says what it is for, so the choice reads without knowing the integrations.
  */
 function FamilyCard({
   forms,
@@ -933,18 +937,18 @@ function FamilyCard({
   editable,
 }: {
   /** Two or more, the first giving the card its icon. */
-  readonly forms: readonly ConnectionFormDefinition[];
-  readonly titleOf: (platform: string) => string;
+  readonly forms: readonly IntegrationFormDefinition[];
+  readonly titleOf: (integration: string) => string;
   readonly editable: boolean;
 }): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const navigate = useNavigate();
   const [first] = forms;
   const family = first.family;
   const title = family ? t(family.title.key, { ns: family.title.ns }) : '';
   const purposes = [...new Set(forms.flatMap((form) => form.purposes ?? []))];
   return (
-    <ConnectionsPageCard
+    <IntegrationsPageCard
       dashed
       icon={markOf(first, title)}
       title={title}
@@ -993,7 +997,7 @@ function FamilyCard({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-    </ConnectionsPageCard>
+    </IntegrationsPageCard>
   );
 }
 
@@ -1003,37 +1007,37 @@ interface ConnectionsOutlet {
   readonly reload: () => void;
 }
 
-// A connection's page and a platform's connect page: in the middle, as wide as the application's pages (`max-w-page`,
+// A connection's page and a integration's connect page: in the middle, as wide as the application's pages (`max-w-page`,
 // 1440px in the template's theme), with the list's padding.
 const PAGE = 'mx-auto flex w-full max-w-page flex-col gap-6 p-4 md:p-6';
 
-/** Route `/settings/connections/connect/:platform`: connecting a platform through its form. */
-export function ConnectionConnectPage(): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
-  const { platform = '' } = useParams();
-  const forms = useService(connectionFormsToken);
+/** Route `/settings/integrations/connect/:integration`: connecting a integration through its form. */
+export function IntegrationConnectPage(): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const { integration = '' } = useParams();
+  const forms = useService(integrationFormsToken);
   const navigate = useNavigate();
   const outlet = useOutletContext<ConnectionsOutlet | undefined>();
   const [enabled, setEnabled] = useState(true);
   const api = useApiClient();
-  const loadPlatforms = useCallback(
+  const loadIntegrations = useCallback(
     () =>
-      api.request<{ data: ConnectionPlatformView[] }>({
-        path: 'connections/platforms',
+      api.request<{ data: IntegrationView[] }>({
+        path: 'integrations',
       }),
     [api],
   );
-  const platforms = useLoad(loadPlatforms);
-  const form = forms.get(platform);
+  const integrations = useLoad(loadIntegrations);
+  const form = forms.get(integration);
   const declared =
-    platforms.data?.data.find((item) => item.id === platform)?.capabilities ??
-    [];
+    integrations.data?.data.find((item) => item.id === integration)
+      ?.capabilities ?? [];
   // The tabs the connection's page will have once it is saved: a section for each purpose switched on by default, in
   // the order of the switches, then Runs.
   const defaults = declared.length
     ? declared.filter((item) => item.default).map((item) => item.id)
     : (form?.purposes ?? []);
-  const sections = useService(connectionTabsToken).for(form);
+  const sections = useService(integrationTabsToken).for(form);
   const laterTabs = [
     ...sections
       .map((tab) => ({
@@ -1054,26 +1058,29 @@ export function ConnectionConnectPage(): ReactElement {
       ? [{ id: RUNS_TAB, title: t('detail.runs') }]
       : []),
   ];
-  const platformTitle = form ? nameOf(form, t) : null;
-  usePlatformCrumb(
+  const integrationTitle = form ? nameOf(form, t) : null;
+  useIntegrationCrumb(
     useResolvedPath('../..', { relative: 'path' }).pathname,
-    platformTitle,
+    integrationTitle,
   );
   if (!form)
     return (
       <div className={PAGE}>
-        <PageMessage>{t('detail.unknownPlatform')}</PageMessage>
+        <PageMessage>{t('detail.unknownIntegration')}</PageMessage>
       </div>
     );
   return (
     <div className={PAGE}>
-      <PlatformHeader form={form} platformTitle={platformTitle ?? platform} />
-      {/* A new connection starts with what the platform switches on by default, so the form waits for the platform. */}
-      {!platforms.data ? (
-        platforms.error ? (
+      <IntegrationHeader
+        form={form}
+        integrationTitle={integrationTitle ?? integration}
+      />
+      {/* A new connection starts with what the integration switches on by default, so the form waits for the integration. */}
+      {!integrations.data ? (
+        integrations.error ? (
           <PageMessage>
             <span>{t('page.loadFailed')}</span>
-            <Button variant='outline' size='sm' onClick={platforms.reload}>
+            <Button variant='outline' size='sm' onClick={integrations.reload}>
               {t('actions.retry')}
             </Button>
           </PageMessage>
@@ -1146,35 +1153,35 @@ export function ConnectionConnectPage(): ReactElement {
   );
 }
 
-/** Route `/settings/connections/:connectionId`: one connection, how it stands, its form and its runs. */
+/** Route `/settings/integrations/:connectionId`: one connection, how it stands, its form and its runs. */
 export function ConnectionDetailPage(): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const { connectionId = '' } = useParams();
   const api = useApiClient();
-  const forms = useService(connectionFormsToken);
+  const forms = useService(integrationFormsToken);
   const navigate = useNavigate();
   const outlet = useOutletContext<ConnectionsOutlet | undefined>();
   const manage = useCan({
-    resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+    resource: { type: 'settings', id: INTEGRATIONS_SETTINGS },
     action: 'manage',
   });
   const loadConnection = useCallback(
     () =>
       api.request<{ data: ConnectionView }>({
-        path: `connections/${encodeURIComponent(connectionId)}`,
+        path: `integrations/connections/${encodeURIComponent(connectionId)}`,
       }),
     [api, connectionId],
   );
-  const loadPlatforms = useCallback(
+  const loadIntegrations = useCallback(
     () =>
-      api.request<{ data: ConnectionPlatformView[] }>({
-        path: 'connections/platforms',
+      api.request<{ data: IntegrationView[] }>({
+        path: 'integrations',
       }),
     [api],
   );
   const detail = useLoad(loadConnection);
   const reloadDetail = detail.reload;
-  const platforms = useLoad(loadPlatforms);
+  const integrations = useLoad(loadIntegrations);
   const [deleting, setDeleting] = useState(false);
   const [runsVersion, setRunsVersion] = useState(0);
   // A test or a save changes the connection and records a run, so both are read again, and the list beneath.
@@ -1185,21 +1192,21 @@ export function ConnectionDetailPage(): ReactElement {
   }, [reloadDetail, outlet]);
 
   const connection = detail.data?.data;
-  const form = connection ? forms.get(connection.platform) : undefined;
-  const platformView = connection
-    ? platforms.data?.data.find(
-        (platform) => platform.id === connection.platform,
+  const form = connection ? forms.get(connection.integration) : undefined;
+  const integrationView = connection
+    ? integrations.data?.data.find(
+        (integration) => integration.id === connection.integration,
       )
     : undefined;
-  const declared = platformView?.capabilities;
-  const platformTitle = connection
+  const declared = integrationView?.capabilities;
+  const integrationTitle = connection
     ? form
       ? nameOf(form, t)
-      : connection.platform
+      : connection.integration
     : null;
-  usePlatformCrumb(
+  useIntegrationCrumb(
     useResolvedPath('..', { relative: 'path' }).pathname,
-    platformTitle,
+    integrationTitle,
   );
   if (!connection)
     return (
@@ -1225,9 +1232,9 @@ export function ConnectionDetailPage(): ReactElement {
     );
   return (
     <div className={PAGE}>
-      <PlatformHeader
+      <IntegrationHeader
         form={form}
-        platformTitle={platformTitle ?? connection.platform}
+        integrationTitle={integrationTitle ?? connection.integration}
         purposes={tagsOf(connection, form, declared)}
         missing={missingOf(connection)}
       />
@@ -1253,7 +1260,7 @@ export function ConnectionDetailPage(): ReactElement {
         connection={connection}
         form={form}
         declared={declared ?? []}
-        takesWebhooks={Boolean(platformView?.webhook)}
+        takesWebhooks={Boolean(integrationView?.webhook)}
         editable={manage.can}
         runsVersion={runsVersion}
         onChanged={refresh}
@@ -1262,7 +1269,7 @@ export function ConnectionDetailPage(): ReactElement {
         <DeleteDialog
           connection={connection}
           form={form}
-          platformTitle={platformTitle ?? connection.platform}
+          integrationTitle={integrationTitle ?? connection.integration}
           onClose={() => setDeleting(false)}
           // The connection is gone, so its page is too.
           onDeleted={() => {
@@ -1276,21 +1283,21 @@ export function ConnectionDetailPage(): ReactElement {
 }
 
 /**
- * The header's trail on a connection's page and a platform's connect page: the connections list, then the platform by
- * name in place of the route's generic title. Until the platform is known the route's own trail shows.
+ * The header's trail on a connection's page and a integration's connect page: the connections list, then the integration by
+ * name in place of the route's generic title. Until the integration is known the route's own trail shows.
  */
-function usePlatformCrumb(
+function useIntegrationCrumb(
   listPath: string,
-  platformTitle: string | null,
+  integrationTitle: string | null,
 ): void {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const listLabel = t('navigation.connections');
   const levels = useMemo(
     () =>
-      platformTitle
-        ? [{ label: listLabel, to: listPath }, { label: platformTitle }]
+      integrationTitle
+        ? [{ label: listLabel, to: listPath }, { label: integrationTitle }]
         : null,
-    [listLabel, listPath, platformTitle],
+    [listLabel, listPath, integrationTitle],
   );
   usePageBreadcrumb(levels);
 }
@@ -1301,7 +1308,7 @@ const RUNS_TAB = 'runs';
 
 /**
  * A connection's page below its header: where the connection stands, then tabs. Connection holds its form (and, where
- * the platform takes them, its webhook); a tab for each section a plugin registers for a switched-on purpose, in the
+ * the integration takes them, its webhook); a tab for each section a plugin registers for a switched-on purpose, in the
  * order of the capability switches, such as Chats and Notifications; then Runs. The open tab is the address's `tab`, so
  * a link can open one. Every panel stays mounted, so a typed change survives a look at another tab, and a tab whose
  * section reports failures shows how many on its trigger.
@@ -1317,8 +1324,8 @@ function ConnectionBody({
   onChanged,
 }: {
   readonly connection: ConnectionView;
-  readonly form: ConnectionFormDefinition | undefined;
-  /** What the platform declares a connection can be switched on for. */
+  readonly form: IntegrationFormDefinition | undefined;
+  /** What the integration declares a connection can be switched on for. */
   readonly declared: readonly ConnectionCapabilityView[];
   readonly takesWebhooks: boolean;
   readonly editable: boolean;
@@ -1328,9 +1335,9 @@ function ConnectionBody({
   readonly runsVersion: number;
   readonly onChanged: () => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation(CONNECTIONS_NS);
-  // What other plugins show for a platform of this purpose, such as its chats: a card each, between the form and the runs.
-  // Where the platform declares capabilities, only for those the saved connection is switched on for: a connection with
+  const { t, i18n } = useTranslation(INTEGRATIONS_NS);
+  // What other plugins show for a integration of this purpose, such as its chats: a card each, between the form and the runs.
+  // Where the integration declares capabilities, only for those the saved connection is switched on for: a connection with
   // chat off shows no chats.
   const switchedOn = tagsOf(connection, form, declared) ?? [];
   const rank = (purposes: readonly string[]) => {
@@ -1339,7 +1346,7 @@ function ConnectionBody({
       .filter((index) => index >= 0);
     return found.length ? Math.min(...found) : switchedOn.length;
   };
-  const tabs = useService(connectionTabsToken)
+  const tabs = useService(integrationTabsToken)
     .for(form)
     .filter((tab) =>
       tab.purposes.some((purpose) => switchedOn.includes(purpose)),
@@ -1406,11 +1413,11 @@ function ConnectionBody({
     </p>
   ) : null;
   const webhook = takesWebhooks ? (
-    <ConnectionWebhookSection connection={connection} />
+    <IntegrationWebhookSection connection={connection} />
   ) : null;
   // A form that places the webhook itself, beside its secrets, gets no second one below it.
   const editorWebhook = form?.webhookInForm ? null : webhook;
-  // A platform with nothing scheduled says so, and its page has no Runs card.
+  // A integration with nothing scheduled says so, and its page has no Runs card.
   const showsRuns = form?.runs !== false;
   const editor = editable ? (
     <ConnectionEditor
@@ -1605,35 +1612,35 @@ function DetailCard({
   );
 }
 
-/** A connection page's header: the platform's mark beside its name and purposes, what the platform is on the line below, from the page's edge. */
-function PlatformHeader({
+/** A connection page's header: the integration's mark beside its name and purposes, what the integration is on the line below, from the page's edge. */
+function IntegrationHeader({
   form,
-  platformTitle,
+  integrationTitle,
   purposes = form?.purposes,
   missing,
 }: {
-  readonly form: ConnectionFormDefinition | undefined;
-  readonly platformTitle: string;
-  /** The tags after the name: a connection's switched-on capabilities, or what the platform is for. */
+  readonly form: IntegrationFormDefinition | undefined;
+  readonly integrationTitle: string;
+  /** The tags after the name: a connection's switched-on capabilities, or what the integration is for. */
   readonly purposes?: readonly string[] | undefined;
   readonly missing?: ReadonlySet<string>;
 }): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const description = form?.description
     ? t(form.description.key, { ns: form.description.ns })
     : null;
   return (
     <header className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-        <PlatformMark definition={form} title={platformTitle} />
+        <IntegrationMark definition={form} title={integrationTitle} />
         <div className='flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-2'>
           <h1 className='min-w-0 truncate text-xl font-semibold'>
-            {platformTitle}
+            {integrationTitle}
           </h1>
           <PurposeTags purposes={purposes} form={form} missing={missing} />
         </div>
       </div>
-      {/* What the platform is, from the page's edge rather than under the name. */}
+      {/* What the integration is, from the page's edge rather than under the name. */}
       {description ? (
         <p className='text-sm text-muted-foreground'>{description}</p>
       ) : null}
@@ -1650,7 +1657,7 @@ function EnabledSwitch({
   readonly onCheckedChange: (checked: boolean) => void;
 }): ReactElement {
   const id = useId();
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   return (
     <div className='flex shrink-0 items-center gap-2'>
       <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
@@ -1675,8 +1682,8 @@ function ConnectionEditor({
 }: {
   readonly mode: 'create' | 'edit';
   readonly connection: ConnectionView | null;
-  readonly form: ConnectionFormDefinition | undefined;
-  /** What the platform declares a connection can be switched on for; empty when it declares nothing. */
+  readonly form: IntegrationFormDefinition | undefined;
+  /** What the integration declares a connection can be switched on for; empty when it declares nothing. */
   readonly declared: readonly ConnectionCapabilityView[];
   /** Whether the connection is enabled; the page shows the switch on its card's title line. */
   readonly enabled: boolean;
@@ -1690,14 +1697,14 @@ function ConnectionEditor({
 }): ReactElement {
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
-  const platform = connection?.platform ?? form?.id;
+  const integration = connection?.integration ?? form?.id;
   const [settings, setSettings] = useState<Readonly<Record<string, unknown>>>(
     connection?.settings ?? form?.defaultSettings ?? {},
   );
-  const [secrets, setSecrets] = useState<ConnectionSecretsDraft>({});
+  const [secrets, setSecrets] = useState<IntegrationSecretsDraft>({});
   const [capabilities, setCapabilities] = useState<readonly string[]>(
     () =>
       connection?.capabilities ??
@@ -1738,12 +1745,12 @@ function ConnectionEditor({
       const saved =
         mode === 'create'
           ? await api.request<{ data: { id: string } }>({
-              path: 'connections',
+              path: 'integrations/connections',
               method: 'POST',
-              json: { platform, ...body },
+              json: { integration, ...body },
             })
           : await api.request<{ data: { id: string } }>({
-              path: `connections/${encodeURIComponent(connection!.id)}`,
+              path: `integrations/connections/${encodeURIComponent(connection!.id)}`,
               method: 'PATCH',
               json: body,
             });
@@ -1757,7 +1764,7 @@ function ConnectionEditor({
               connection?: ConnectionView;
             };
           }>({
-            path: `connections/${encodeURIComponent(saved.data.id)}/test`,
+            path: `integrations/connections/${encodeURIComponent(saved.data.id)}/test`,
             method: 'POST',
           })
           .then(({ data }) => data)
@@ -1816,7 +1823,7 @@ function ConnectionEditor({
     }
   }
 
-  const PlatformForm = form?.Form;
+  const IntegrationForm = form?.Form;
   const formElement = (
     <form
       ref={formRef}
@@ -1842,11 +1849,11 @@ function ConnectionEditor({
         saved={saved.capabilities}
         disabled={busy}
       />
-      {/* A platform's form is its own field group: on a page as wide as this one its fields go two to a row, its
+      {/* A integration's form is its own field group: on a page as wide as this one its fields go two to a row, its
           setup steps across both. */}
       <FieldGroup className='md:*:data-[slot=field-group]:grid md:*:data-[slot=field-group]:grid-cols-2 md:*:data-[slot=field-group]:gap-x-6 [&>[data-slot=field-group]>details]:col-span-full'>
-        {PlatformForm ? (
-          <PlatformForm
+        {IntegrationForm ? (
+          <IntegrationForm
             mode={mode}
             connection={connection}
             settings={settings}
@@ -1903,7 +1910,7 @@ function CapabilityCheck({
 }: {
   readonly check: ConnectionCapabilityCheckView | undefined;
 }): ReactElement | null {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   // Not tested since it was switched on: nothing to say yet.
   if (!check) return null;
   if (check.state === 'ok')
@@ -1946,7 +1953,7 @@ function CapabilitySwitches({
   disabled,
 }: {
   readonly declared: readonly ConnectionCapabilityView[];
-  readonly form: ConnectionFormDefinition | undefined;
+  readonly form: IntegrationFormDefinition | undefined;
   readonly value: readonly string[];
   readonly onChange: (value: readonly string[]) => void;
   readonly connection: ConnectionView | null;
@@ -1954,7 +1961,7 @@ function CapabilitySwitches({
   readonly saved: readonly string[];
   readonly disabled: boolean;
 }): ReactElement | null {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const baseId = useId();
   if (declared.length === 0)
     return (
@@ -2024,7 +2031,7 @@ function CapabilitySwitches({
 }
 
 /**
- * What a platform that declares no capabilities is for, such as a channel webhook that can only post: its form's
+ * What a integration that declares no capabilities is for, such as a channel webhook that can only post: its form's
  * purposes, shown like capabilities that are always on, so every connection's page says what it does. An editor sees
  * each with its switch on and locked, as the switchable ones look; nothing a test checks.
  */
@@ -2032,10 +2039,10 @@ function FixedCapabilities({
   form,
   switches = false,
 }: {
-  readonly form: ConnectionFormDefinition | undefined;
+  readonly form: IntegrationFormDefinition | undefined;
   readonly switches?: boolean;
 }): ReactElement | null {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const purposes = form?.purposes ?? [];
   if (purposes.length === 0) return null;
   return (
@@ -2084,10 +2091,10 @@ function CapabilityList({
   declared,
 }: {
   readonly connection: ConnectionView;
-  readonly form: ConnectionFormDefinition | undefined;
+  readonly form: IntegrationFormDefinition | undefined;
   readonly declared: readonly ConnectionCapabilityView[];
 }): ReactElement | null {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   if (declared.length === 0) return <FixedCapabilities form={form} />;
   return (
     <section
@@ -2126,12 +2133,12 @@ function CapabilityList({
   );
 }
 
-/** A platform's icon, or its initial when it brings none. */
-function PlatformMark({
+/** A integration's icon, or its initial when it brings none. */
+function IntegrationMark({
   definition,
   title,
 }: {
-  readonly definition: ConnectionFormDefinition | undefined;
+  readonly definition: IntegrationFormDefinition | undefined;
   readonly title: string;
 }): ReactElement {
   return (
@@ -2144,9 +2151,9 @@ function PlatformMark({
   );
 }
 
-/** A platform's mark inside its square: its icon, or the first letter of its title without one. */
+/** A integration's mark inside its square: its icon, or the first letter of its title without one. */
 function markOf(
-  definition: ConnectionFormDefinition | undefined,
+  definition: IntegrationFormDefinition | undefined,
   title: string,
 ): ReactNode {
   const Icon = definition?.icon;
@@ -2191,11 +2198,11 @@ interface ConnectionWebhookView {
 }
 
 /**
- * Where the platform sends its webhooks; what its inbox holds shows with the runs. A platform form whose definition sets `webhookInForm` places it itself, with the secrets the webhook is signed or
+ * Where the integration sends its webhooks; what its inbox holds shows with the runs. A integration form whose definition sets `webhookInForm` places it itself, with the secrets the webhook is signed or
  * verified with as its children, so the address and its secrets read as one; before the connection is saved it says
  * the address follows.
  */
-export function ConnectionWebhookSection({
+export function IntegrationWebhookSection({
   connection,
   children,
   description,
@@ -2206,13 +2213,13 @@ export function ConnectionWebhookSection({
   /** The webhook's own fields, such as its signing secret. */
   readonly children?: ReactNode;
   /**
-   * What this platform's webhook brings, in place of the general line, such as what arrives faster with it and what
-   * happens without it. How to add it on the platform belongs in the form's setup steps.
+   * What this integration's webhook brings, in place of the general line, such as what arrives faster with it and what
+   * happens without it. How to add it on the integration belongs in the form's setup steps.
    */
   readonly description?: ReactNode;
   readonly className?: string;
 }): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   // Set apart from the fields above by a rule, unless it opens the card.
   return (
     <section
@@ -2255,12 +2262,12 @@ function WebhookInbox({
   readonly connection: ConnectionView;
   readonly children: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
   const load = useCallback(
     () =>
       api.request<{ data: ConnectionWebhookView }>({
-        path: `connections/${encodeURIComponent(connection.id)}/webhook`,
+        path: `integrations/connections/${encodeURIComponent(connection.id)}/webhook`,
       }),
     [api, connection.id],
   );
@@ -2282,7 +2289,7 @@ function WebhookInbox({
         ) : !data ? (
           <Loader2Icon className='size-4 animate-spin' />
         ) : (
-          <ConnectionCopyField value={address} label={t('webhook.address')} />
+          <IntegrationCopyField value={address} label={t('webhook.address')} />
         )}
       </div>
       {children}
@@ -2290,7 +2297,7 @@ function WebhookInbox({
   );
 }
 
-/** The kinds of run this plugin and the platform plugins it ships with record, each translated. */
+/** The kinds of run this plugin and the integration plugins it ships with record, each translated. */
 const RUN_KINDS: ReadonlySet<string> = new Set([
   'test',
   'sync',
@@ -2336,19 +2343,19 @@ function RunStateIcon({
 /**
  * What a connection's webhook inbox holds, above its runs: when a delivery last arrived, how many wait or failed, and
  * why the last one failed. Deliveries are not runs, so they are summed up here rather than listed. Shown once a
- * delivery has arrived, so a platform whose webhook is not set up shows only its runs.
+ * delivery has arrived, so a integration whose webhook is not set up shows only its runs.
  */
 function WebhookReceipts({
   connection,
 }: {
   readonly connection: ConnectionView;
 }): ReactElement | null {
-  const { t, i18n } = useTranslation(CONNECTIONS_NS);
+  const { t, i18n } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
   const load = useCallback(
     () =>
       api.request<{ data: ConnectionWebhookView }>({
-        path: `connections/${encodeURIComponent(connection.id)}/webhook`,
+        path: `integrations/connections/${encodeURIComponent(connection.id)}/webhook`,
       }),
     [api, connection.id],
   );
@@ -2364,7 +2371,7 @@ function WebhookReceipts({
       </div>
     );
   if (!data) return <Loader2Icon className='size-4 animate-spin' />;
-  // Nothing has arrived: the webhook is not set up on the platform yet, and a row of zeros would say nothing.
+  // Nothing has arrived: the webhook is not set up on the integration yet, and a row of zeros would say nothing.
   if (!data.lastReceivedAt && !data.pending && !data.failed) return null;
   return (
     <section
@@ -2413,7 +2420,7 @@ function WebhookReceipts({
 }
 
 /**
- * What a run counted, by the keys this plugin and the platform plugins it ships with record, each translated: the links
+ * What a run counted, by the keys this plugin and the integration plugins it ships with record, each translated: the links
  * an issue sync read and those it lost, and the templates a pull found. Any other key shows as it is named.
  */
 const RUN_COUNTS: ReadonlySet<string> = new Set(['read', 'lost', 'templates']);
@@ -2430,7 +2437,7 @@ function RunsList({
 }: {
   readonly connection: ConnectionView;
 }): ReactElement {
-  const { t, i18n } = useTranslation(CONNECTIONS_NS);
+  const { t, i18n } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
   const [page, setPage] = useState(1);
   const load = useCallback(
@@ -2439,7 +2446,7 @@ function RunsList({
         data: ConnectionRunView[];
         meta: { page: number; pageSize: number; total: number };
       }>({
-        path: `connections/${encodeURIComponent(connection.id)}/runs`,
+        path: `integrations/connections/${encodeURIComponent(connection.id)}/runs`,
         query: { page: String(page), pageSize: String(RUNS_PAGE) },
       }),
     [api, connection.id, page],
@@ -2483,7 +2490,7 @@ function RunsList({
                   state={run.state}
                   label={t(`runs.states.${run.state}`)}
                 />
-                {/* A platform's own kind of run shows as it is named. */}
+                {/* A integration's own kind of run shows as it is named. */}
                 <span className='font-medium'>
                   {RUN_KINDS.has(run.kind)
                     ? t(`runs.kinds.${run.kind}`)
@@ -2542,17 +2549,17 @@ function RunsList({
 function DeleteDialog({
   connection,
   form,
-  platformTitle,
+  integrationTitle,
   onClose,
   onDeleted,
 }: {
   readonly connection: ConnectionView;
-  readonly form: ConnectionFormDefinition | undefined;
-  readonly platformTitle: string;
+  readonly form: IntegrationFormDefinition | undefined;
+  readonly integrationTitle: string;
   readonly onClose: () => void;
   readonly onDeleted: () => void;
 }): ReactElement {
-  const { t } = useTranslation(CONNECTIONS_NS);
+  const { t } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);
@@ -2560,7 +2567,7 @@ function DeleteDialog({
     setBusy(true);
     try {
       await api.request({
-        path: `connections/${encodeURIComponent(connection.id)}`,
+        path: `integrations/connections/${encodeURIComponent(connection.id)}`,
         method: 'DELETE',
       });
       toaster.show({ type: 'success', title: t('delete.done') });
@@ -2576,7 +2583,7 @@ function DeleteDialog({
         <DialogHeader>
           <DialogTitle>
             {t('delete.title', {
-              name: labelOf(connection, platformTitle, form, t),
+              name: labelOf(connection, integrationTitle, form, t),
             })}
           </DialogTitle>
           <DialogDescription>{t('delete.description')}</DialogDescription>

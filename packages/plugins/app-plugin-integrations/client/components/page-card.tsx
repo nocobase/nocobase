@@ -1,13 +1,13 @@
 import { cn } from 'cn';
 import type { ReactElement, ReactNode } from 'react';
 
-export interface ConnectionsPageCardProps {
-  /** The mark in the square at its start, such as a platform's logo at `size-5`. */
+export interface IntegrationsPageCardProps {
+  /** The mark in the square at its start, such as a integration's logo at `size-5`. */
   readonly icon: ReactNode;
   readonly title: ReactNode;
-  /** At the top right, beside the title: a platform's purpose tags, or a state. */
+  /** At the top right, beside the title: a integration's purpose tags, or a state. */
   readonly aside?: ReactNode;
-  /** Dashed, as a platform not connected yet is drawn. */
+  /** Dashed, as a integration not connected yet is drawn. */
   readonly dashed?: boolean;
   /** Its lines, and a full-width button with `mt-auto` at its foot. */
   readonly children?: ReactNode;
@@ -18,13 +18,13 @@ export interface ConnectionsPageCardProps {
  * lines. It renders an `<li>`, for the page's list. An application draws the cards it adds to a group with it, so they
  * read like the connections around them.
  */
-export function ConnectionsPageCard({
+export function IntegrationsPageCard({
   icon,
   title,
   aside,
   dashed = false,
   children,
-}: ConnectionsPageCardProps): ReactElement {
+}: IntegrationsPageCardProps): ReactElement {
   return (
     <li
       className={cn(

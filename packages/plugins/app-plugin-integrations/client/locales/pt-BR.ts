@@ -1,13 +1,13 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const ptBR: ConnectionsResource = {
+const ptBR: IntegrationsResource = {
   navigation: {
     integrations: 'Integrações',
     connections: 'Conexões',
     connectionsDescription:
       'Credenciais, estado e execuções de cada conexão com uma plataforma externa',
     connectionDetail: 'Conexão',
-    connectPlatform: 'Conectar uma plataforma',
+    connectIntegration: 'Conectar uma plataforma',
   },
   page: {
     connectHint: 'Preencha as credenciais para conectar esta plataforma.',
@@ -20,7 +20,7 @@ const ptBR: ConnectionsResource = {
       'Ainda não há plataformas para conectar. Quando um plugin de plataforma, como Slack ou GitHub, for registrado na aplicação, ele aparecerá aqui.',
     otherGroup: 'Outras',
     purposeSeparator: ' · ',
-    platformMissing: 'Plugin da plataforma não registrado',
+    integrationMissing: 'Plugin da plataforma não registrado',
   },
   actions: {
     connect: 'Conectar',
@@ -37,7 +37,7 @@ const ptBR: ConnectionsResource = {
   columns: {
     name: 'Nome',
     account: 'Conta',
-    platform: 'Plataforma',
+    integration: 'Plataforma',
     state: 'Estado',
     lastError: 'Último erro',
     checkedAt: 'Última verificação',
@@ -62,7 +62,7 @@ const ptBR: ConnectionsResource = {
   },
   form: {
     setupSteps: 'Etapas de configuração',
-    platform: 'Plataforma',
+    integration: 'Plataforma',
     enabled: 'Ativada',
     noForm:
       'O plugin desta plataforma não adiciona um formulário de configurações aqui, então só é possível alterar se está ativada.',
@@ -150,7 +150,7 @@ const ptBR: ConnectionsResource = {
     pausedUntil: 'Pausada até',
     runs: 'Execuções',
     notFound: 'Esta conexão não existe mais.',
-    unknownPlatform: 'Nenhum plugin está ativado para esta plataforma.',
+    unknownIntegration: 'Nenhum plugin está ativado para esta plataforma.',
   },
   copyField: {
     copy: 'Copiar',

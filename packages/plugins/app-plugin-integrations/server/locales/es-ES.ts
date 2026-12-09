@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const esES: ConnectionsResource = {
+const esES: IntegrationsResource = {
   authz: {
-    settings: { connections: 'Conexiones' },
+    settings: { integrations: 'Integraciones' },
     actions: { read: 'Ver', manage: 'Gestionar' },
     sections: { integrations: 'Integraciones' },
   },

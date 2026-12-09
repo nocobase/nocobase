@@ -12,42 +12,42 @@ import {
 } from '@nocobase/service-provider';
 
 import {
-  CONNECTIONS_NS,
-  CONNECTIONS_SETTINGS,
+  INTEGRATIONS_NS,
+  INTEGRATIONS_SETTINGS,
   INTEGRATIONS_SECTION,
 } from '../constants.js';
 import { DefaultConnectionsService } from '../services/connections.js';
-import { DefaultConnectionPlatformRegistry } from '../services/registry.js';
+import { DefaultIntegrationRegistry } from '../services/registry.js';
 import { createConnectionsSecretsStore } from '../services/secrets-store.js';
-import { connectionPlatformsToken, connectionsToken } from '../tokens.js';
+import { integrationsToken, connectionsToken } from '../tokens.js';
 
 /** The implementation behind `connectionsToken`, with what only this plugin's routes and jobs use. */
 export const connectionsInternalToken: ServiceToken<DefaultConnectionsService> =
   createServiceToken<DefaultConnectionsService>(
-    '@nocobase/app-plugin-connections/internal',
+    '@nocobase/app-plugin-integrations/internal',
   );
 
 const DRAIN_EVERY_MS = 10_000;
 const PRUNE_EVERY_MS = 6 * 60 * 60_000;
 
-const title = (key: string) => ({ key, ns: CONNECTIONS_NS });
+const title = (key: string) => ({ key, ns: INTEGRATIONS_NS });
 
-export class ConnectionsProvider extends ServiceProvider<AppPluginApplication> {
-  public readonly name: string = '@nocobase/app-plugin-connections';
+export class IntegrationsProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name: string = '@nocobase/app-plugin-integrations';
   private schedule: ScheduleExecutor | undefined;
 
   public override register(): void {
     const container = this.app.container;
     container.singleton(
-      connectionPlatformsToken,
-      () => new DefaultConnectionPlatformRegistry(),
+      integrationsToken,
+      () => new DefaultIntegrationRegistry(),
     );
     container.singleton(connectionsInternalToken, (resolver) => {
       const database = resolver.resolve(databaseManagerToken);
       return new DefaultConnectionsService({
         connection: () => database.connection(),
         secrets: resolver.resolve(secretsServiceToken),
-        platforms: resolver.resolve(connectionPlatformsToken),
+        integrations: resolver.resolve(integrationsToken),
         logger: resolver.resolve(loggingToken).getLogger('connections'),
       });
     });
@@ -67,8 +67,8 @@ export class ConnectionsProvider extends ServiceProvider<AppPluginApplication> {
 
     const authz = this.app.container.resolve(authorizationToken);
     authz.settings.add({
-      id: CONNECTIONS_SETTINGS,
-      title: title('authz.settings.connections'),
+      id: INTEGRATIONS_SETTINGS,
+      title: title('authz.settings.integrations'),
       actions: [
         { name: 'read', title: title('authz.actions.read') },
         { name: 'manage', title: title('authz.actions.manage') },
@@ -81,7 +81,7 @@ export class ConnectionsProvider extends ServiceProvider<AppPluginApplication> {
       extend: true,
     });
     authz.ui.place(
-      { type: 'settings', id: CONNECTIONS_SETTINGS },
+      { type: 'settings', id: INTEGRATIONS_SETTINGS },
       { section: INTEGRATIONS_SECTION },
     );
     return Promise.resolve();
@@ -91,7 +91,7 @@ export class ConnectionsProvider extends ServiceProvider<AppPluginApplication> {
     const service = this.app.container.resolve(connectionsInternalToken);
     this.schedule = this.app.container
       .resolve(jobExecutorServiceToken)
-      .getScheduleExecutor('@nocobase/app-plugin-connections');
+      .getScheduleExecutor('@nocobase/app-plugin-integrations');
     await this.schedule.addJob({
       name: 'drain-webhooks',
       options: { every: DRAIN_EVERY_MS },
@@ -107,7 +107,7 @@ export class ConnectionsProvider extends ServiceProvider<AppPluginApplication> {
       execute: () => service.prune(),
     });
     await this.schedule.setup();
-    // Platforms registered in their providers' boot(), so every one is known by now.
+    // Integrations registered in their providers' boot(), so every one is known by now.
     await service.startAll();
   }
 

@@ -1,8 +1,8 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const frFR: ConnectionsResource = {
+const frFR: IntegrationsResource = {
   authz: {
-    settings: { connections: 'Connexions' },
+    settings: { integrations: 'Intégrations' },
     actions: { read: 'Consulter', manage: 'Gérer' },
     sections: { integrations: 'Intégrations' },
   },

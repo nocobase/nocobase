@@ -1,13 +1,13 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const deDE: ConnectionsResource = {
+const deDE: IntegrationsResource = {
   navigation: {
     integrations: 'Integrationen',
     connections: 'Verbindungen',
     connectionsDescription:
       'Zugangsdaten, Status und Läufe jeder Verbindung zu einer externen Plattform',
     connectionDetail: 'Verbindung',
-    connectPlatform: 'Plattform verbinden',
+    connectIntegration: 'Plattform verbinden',
   },
   page: {
     connectHint: 'Zugangsdaten eintragen, um diese Plattform zu verbinden.',
@@ -20,7 +20,7 @@ const deDE: ConnectionsResource = {
       'Noch keine Plattformen zum Verbinden. Sobald ein Plattform-Plugin wie Slack oder GitHub in der Anwendung registriert ist, erscheint es hier.',
     otherGroup: 'Weitere',
     purposeSeparator: ' · ',
-    platformMissing: 'Plattform-Plugin nicht registriert',
+    integrationMissing: 'Plattform-Plugin nicht registriert',
   },
   actions: {
     connect: 'Verbinden',
@@ -37,7 +37,7 @@ const deDE: ConnectionsResource = {
   columns: {
     name: 'Name',
     account: 'Konto',
-    platform: 'Plattform',
+    integration: 'Plattform',
     state: 'Status',
     lastError: 'Letzter Fehler',
     checkedAt: 'Zuletzt geprüft',
@@ -63,7 +63,7 @@ const deDE: ConnectionsResource = {
   },
   form: {
     setupSteps: 'Einrichtungsschritte',
-    platform: 'Plattform',
+    integration: 'Plattform',
     enabled: 'Aktiviert',
     noForm:
       'Das Plugin dieser Plattform stellt hier kein Einstellungsformular bereit, daher lassen sich nur die Aktivierung ändern.',
@@ -152,7 +152,7 @@ const deDE: ConnectionsResource = {
     pausedUntil: 'Pausiert bis',
     runs: 'Läufe',
     notFound: 'Diese Verbindung gibt es nicht mehr.',
-    unknownPlatform: 'Für diese Plattform ist kein Plugin aktiviert.',
+    unknownIntegration: 'Für diese Plattform ist kein Plugin aktiviert.',
   },
   copyField: {
     copy: 'Kopieren',

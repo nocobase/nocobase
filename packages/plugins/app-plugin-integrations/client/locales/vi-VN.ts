@@ -1,13 +1,13 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const viVN: ConnectionsResource = {
+const viVN: IntegrationsResource = {
   navigation: {
     integrations: 'Tích hợp',
     connections: 'Kết nối',
     connectionsDescription:
       'Thông tin xác thực, trạng thái và lần chạy của mỗi kết nối tới nền tảng bên ngoài',
     connectionDetail: 'Kết nối',
-    connectPlatform: 'Kết nối nền tảng',
+    connectIntegration: 'Kết nối nền tảng',
   },
   page: {
     connectHint: 'Điền thông tin xác thực để kết nối nền tảng này.',
@@ -20,7 +20,7 @@ const viVN: ConnectionsResource = {
       'Chưa có nền tảng nào để kết nối. Khi một plugin nền tảng như Slack hoặc GitHub được đăng ký trong ứng dụng, nó sẽ xuất hiện ở đây.',
     otherGroup: 'Khác',
     purposeSeparator: ' · ',
-    platformMissing: 'Plugin của nền tảng chưa được đăng ký',
+    integrationMissing: 'Plugin của nền tảng chưa được đăng ký',
   },
   actions: {
     connect: 'Kết nối',
@@ -37,7 +37,7 @@ const viVN: ConnectionsResource = {
   columns: {
     name: 'Tên',
     account: 'Tài khoản',
-    platform: 'Nền tảng',
+    integration: 'Nền tảng',
     state: 'Trạng thái',
     lastError: 'Lỗi gần nhất',
     checkedAt: 'Kiểm tra lần cuối',
@@ -61,7 +61,7 @@ const viVN: ConnectionsResource = {
   },
   form: {
     setupSteps: 'Các bước thiết lập',
-    platform: 'Nền tảng',
+    integration: 'Nền tảng',
     enabled: 'Bật',
     noForm:
       'Plugin của nền tảng này không cung cấp biểu mẫu cài đặt tại đây, nên chỉ có thể bật hoặc tắt.',
@@ -148,7 +148,7 @@ const viVN: ConnectionsResource = {
     pausedUntil: 'Tạm dừng đến',
     runs: 'Lần chạy',
     notFound: 'Kết nối này không còn tồn tại.',
-    unknownPlatform: 'Chưa bật plugin nào cho nền tảng này.',
+    unknownIntegration: 'Chưa bật plugin nào cho nền tảng này.',
   },
   copyField: {
     copy: 'Sao chép',

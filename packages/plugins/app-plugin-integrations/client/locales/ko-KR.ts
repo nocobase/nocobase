@@ -1,13 +1,13 @@
-import type { ConnectionsResource } from './en-US.js';
+import type { IntegrationsResource } from './en-US.js';
 
-const koKR: ConnectionsResource = {
+const koKR: IntegrationsResource = {
   navigation: {
     integrations: '연동',
     connections: '연결',
     connectionsDescription:
       '외부 플랫폼과의 각 연결에 대한 자격 증명, 상태, 실행 기록',
     connectionDetail: '연결 상세',
-    connectPlatform: '플랫폼 연결',
+    connectIntegration: '플랫폼 연결',
   },
   page: {
     connectHint: '자격 증명을 입력하면 이 플랫폼에 연결할 수 있습니다.',
@@ -20,7 +20,7 @@ const koKR: ConnectionsResource = {
       '아직 연결할 수 있는 플랫폼이 없습니다. Slack, GitHub 같은 플랫폼 플러그인을 애플리케이션에 등록하면 여기에 표시됩니다.',
     otherGroup: '기타',
     purposeSeparator: ' · ',
-    platformMissing: '플랫폼 플러그인이 등록되지 않음',
+    integrationMissing: '플랫폼 플러그인이 등록되지 않음',
   },
   actions: {
     connect: '연결',
@@ -37,7 +37,7 @@ const koKR: ConnectionsResource = {
   columns: {
     name: '이름',
     account: '계정',
-    platform: '플랫폼',
+    integration: '플랫폼',
     state: '상태',
     lastError: '마지막 오류',
     checkedAt: '마지막 확인',
@@ -61,7 +61,7 @@ const koKR: ConnectionsResource = {
   },
   form: {
     setupSteps: '설정 단계',
-    platform: '플랫폼',
+    integration: '플랫폼',
     enabled: '활성화',
     noForm:
       '이 플랫폼의 플러그인은 여기에 설정 양식을 제공하지 않으므로 활성화 여부만 변경할 수 있습니다.',
@@ -150,7 +150,7 @@ const koKR: ConnectionsResource = {
     runs: '실행 기록',
     notFound:
       '이 연결은 존재하지 않습니다. 이미 연결이 해제되었을 수 있습니다.',
-    unknownPlatform: '이 플랫폼의 플러그인이 활성화되어 있지 않습니다.',
+    unknownIntegration: '이 플랫폼의 플러그인이 활성화되어 있지 않습니다.',
   },
   copyField: {
     copy: '복사',
