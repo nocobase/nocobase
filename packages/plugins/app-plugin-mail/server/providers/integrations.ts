@@ -1,0 +1,26 @@
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import {
+  mailIntegrationDefinitions,
+  resolveIntegrationsRegistry,
+} from '../integrations.js';
+
+/**
+ * Registers Gmail, Microsoft 365 and IMAP/SMTP services as integrations of the `mail` family when the application has
+ * the Integrations plugin, so they are set up under System settings › Integrations › Mail. Without it Mail reads
+ * `mail.providers` from the configuration files as before.
+ */
+export class MailIntegrationsProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name: string = '@nocobase/app-plugin-mail/integrations';
+
+  public override async boot(): Promise<void> {
+    const registry = await resolveIntegrationsRegistry(this.app.container);
+    if (!registry) return;
+    for (const definition of mailIntegrationDefinitions(
+      this.app,
+      this.app.container,
+    ))
+      registry.register(definition);
+  }
+}

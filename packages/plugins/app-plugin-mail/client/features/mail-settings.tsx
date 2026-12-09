@@ -15,6 +15,7 @@ import {
   MailSyncRunsTable,
 } from '../components/mail-log-tables.js';
 import { useMailCursorLogPage } from '../hooks/use-mail-log-page.js';
+import { useMailIntegrationsHref } from '../hooks/use-mail-integrations-href.js';
 import { MailPageTabs } from '../components/mail-page-tabs.js';
 import {
   MAIL_SETTINGS_TABS,
@@ -232,6 +233,7 @@ function ProvidersTab({
   readonly overview?: MailSettingsOverview;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const integrationsHref = useMailIntegrationsHref();
   const callbackUrl = overview?.runtime.oauthCallbackUrl.value ?? '';
   const providers = overview?.providers ?? [];
   const empty =
@@ -248,6 +250,17 @@ function ProvidersTab({
   });
   return (
     <Card className='overflow-hidden'>
+      {/* Where services are set up, when the application has the Integrations plugin. */}
+      {integrationsHref ? (
+        <div className='border-b px-4 py-3 text-sm'>
+          <a
+            className='font-medium text-primary underline-offset-4 hover:underline'
+            href={integrationsHref}
+          >
+            {t('integrations.manageLink')}
+          </a>
+        </div>
+      ) : null}
       {/* Phones: one card per Provider, so every field is visible without scrolling sideways. */}
       <ul className='divide-y md:hidden' data-slot='mail-provider-cards'>
         {providers.map((provider) => (

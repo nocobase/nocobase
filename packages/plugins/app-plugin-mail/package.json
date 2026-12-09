@@ -63,6 +63,7 @@
     "server",
     "shared",
     "dist",
+    "assets",
     "skills",
     "README.md",
     "!dist/client/**/*.js",
@@ -78,6 +79,23 @@
       "en-US": "Team mail and personal mailboxes",
       "zh-CN": "团队邮件和个人邮箱"
     },
+    "integrations": [
+      {
+        "id": "mail",
+        "title": {
+          "en-US": "Mail",
+          "zh-CN": "邮箱"
+        },
+        "description": {
+          "en-US": "The mail services team mail and personal mailboxes connect through: Gmail, Microsoft 365 and IMAP/SMTP.",
+          "zh-CN": "团队邮件和个人邮箱用到的邮箱服务：Gmail、Microsoft 365 和 IMAP/SMTP。"
+        },
+        "icon": "./assets/mail.svg",
+        "purposes": [
+          "mail"
+        ]
+      }
+    ],
     "appConfig": {
       "namespace": "mail",
       "configFile": "server/config/mail.ts",
@@ -232,6 +250,7 @@
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-integrations": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
@@ -245,6 +264,11 @@
     "react": "^19.0.0",
     "react-day-picker": "^10.0.1",
     "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@nocobase/app-plugin-integrations": {
+      "optional": true
+    }
   },
   "dependencies": {
     "@sinclair/typebox": "catalog:",

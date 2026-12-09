@@ -5,6 +5,7 @@ import { Loader2Icon, PlusIcon, UnplugIcon } from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
+  Suspense,
   useCallback,
   useMemo,
   useState,
@@ -653,22 +654,24 @@ function StaticEntryPanel({
           )}
         </p>
         {Form ? (
-          <fieldset disabled className='contents'>
-            <Form
-              mode='edit'
-              connection={null}
-              settings={entry.settings}
-              onSettingsChange={() => undefined}
-              secrets={{}}
-              onSecretsChange={() => undefined}
-              secretsSet={entry.secretsSet}
-              capabilities={[]}
-              errors={{}}
-              disabled
-              name={entry.name}
-              context={kind.definition?.context ?? {}}
-            />
-          </fieldset>
+          <Suspense fallback={<Loader2Icon className='size-4 animate-spin' />}>
+            <fieldset disabled className='contents'>
+              <Form
+                mode='edit'
+                connection={null}
+                settings={entry.settings}
+                onSettingsChange={() => undefined}
+                secrets={{}}
+                onSecretsChange={() => undefined}
+                secretsSet={entry.secretsSet}
+                capabilities={[]}
+                errors={{}}
+                disabled
+                name={entry.name}
+                context={kind.definition?.context ?? {}}
+              />
+            </fieldset>
+          </Suspense>
         ) : null}
       </DetailCard>
     </div>

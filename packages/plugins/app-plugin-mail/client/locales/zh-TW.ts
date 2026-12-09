@@ -6,6 +6,38 @@ import pagesZhTW from '../../shared/locales/pages.zh-TW.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   ...pagesZhTW,
+  integrations: {
+    gmail: 'Gmail',
+    microsoft: 'Microsoft 365',
+    imapSmtp: 'IMAP / SMTP',
+    services: '服務',
+    servicesCount_one: '{{count}} 個',
+    servicesCount_other: '{{count}} 個',
+    accounts: '帳戶',
+    accountsCount_one: '{{count}} 個已連接',
+    accountsCount_other: '{{count}} 個已連接',
+    disableWarning_one:
+      '有 {{count}} 個郵箱帳戶透過這個服務連接，停用或刪除後它會跟著無法使用，直到重新啟用。',
+    disableWarning_other:
+      '有 {{count}} 個郵箱帳戶透過這個服務連接，停用或刪除後它們會跟著無法使用，直到重新啟用。',
+    clientId: '用戶端 ID',
+    clientSecret: '用戶端密鑰',
+    callbackUrl: 'OAuth 回呼位址',
+    callbackHint: '把這個位址填到服務商主控台的授權回呼位址裡。',
+    tenant: '租用戶',
+    tenantHint: '留空接受工作、學校和個人帳戶（common）。',
+    projectId: 'Google Cloud 專案 ID',
+    quotaHint: '可選。Cloud 專案的配額和預設值不同時填寫。',
+    unitsPerUser: '每使用者每分鐘配額單位',
+    unitsPerProject: '每專案每分鐘配額單位',
+    incoming: '收信伺服器（IMAP）',
+    outgoing: '寄信伺服器（SMTP）',
+    host: '位址',
+    port: '連接埠',
+    secure: '從連線開始使用 TLS 加密',
+    lockedBy: '由環境變數 {{variable}} 設定',
+    manageLink: '在第三方整合裡設定郵箱服務',
+  },
   content: {
     tooLarge:
       '正文超出了 16 MiB 觀看限制。在您原來的郵箱中開啟它。附件仍然可以下載。',

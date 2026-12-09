@@ -19,6 +19,7 @@ import {
 import {
   type ReactElement,
   type ReactNode,
+  Suspense,
   useCallback,
   useId,
   useRef,
@@ -1022,21 +1023,24 @@ export function ConnectionEditor({
           </p>
         ) : null}
         {IntegrationForm ? (
-          <IntegrationForm
-            mode={mode}
-            connection={connection}
-            settings={settings}
-            onSettingsChange={setSettings}
-            secrets={secrets}
-            onSecretsChange={setSecrets}
-            secretsSet={connection?.secretsSet ?? []}
-            capabilities={capabilities}
-            errors={errors}
-            disabled={busy}
-            name={named ? name : null}
-            lockedFields={lockedFields}
-            context={definition?.context ?? {}}
-          />
+          // A form may be lazy, loaded with the page rather than the application.
+          <Suspense fallback={<Loader2Icon className='size-4 animate-spin' />}>
+            <IntegrationForm
+              mode={mode}
+              connection={connection}
+              settings={settings}
+              onSettingsChange={setSettings}
+              secrets={secrets}
+              onSecretsChange={setSecrets}
+              secretsSet={connection?.secretsSet ?? []}
+              capabilities={capabilities}
+              errors={errors}
+              disabled={busy}
+              name={named ? name : null}
+              lockedFields={lockedFields}
+              context={definition?.context ?? {}}
+            />
+          </Suspense>
         ) : mode === 'edit' ? (
           <p className='text-sm text-muted-foreground'>{t('form.noForm')}</p>
         ) : null}

@@ -3,6 +3,7 @@ import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plug
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { MailExtensions, mailExtensionsToken } from './extensions.js';
+import { registerMailIntegrationForms } from './integrations/register.js';
 import { mailClientToken } from './runtime.js';
 import { MailClient } from './mail-client.js';
 
@@ -19,6 +20,10 @@ export class MailClientServiceProvider extends ServiceProvider<ClientApplication
       mailExtensionsToken,
       () => new MailExtensions(),
     );
+  }
+
+  public override boot(): Promise<void> {
+    return registerMailIntegrationForms(this.app.container);
   }
 }
 

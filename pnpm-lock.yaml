@@ -5325,6 +5325,9 @@ importers:
       '@nocobase/app-plugin-authorization':
         specifier: workspace:^
         version: link:../app-plugin-authorization
+      '@nocobase/app-plugin-integrations':
+        specifier: workspace:^
+        version: link:../app-plugin-integrations
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server
