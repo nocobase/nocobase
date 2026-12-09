@@ -323,6 +323,38 @@ describe('runtime configuration', () => {
     });
   });
 
+  it('previews a replacement deployment file with how each change would apply, without applying it', async () => {
+    const { config, store, deployment, storePath } = await fixture();
+    writeFileSync(storePath, 'feature:\n  cluster: true\n');
+    await config.attachStore(store);
+    const candidate = path.join(path.dirname(deployment), 'candidate.yml');
+    writeFileSync(
+      candidate,
+      'feature:\n  count: 5\n  cluster: false\n  env: file\n  profiles:\n    main:\n      size: 4\n',
+    );
+    const preview = await config.preview(candidate);
+    expect(preview).toMatchObject({
+      applied: ['feature.count'],
+      pendingRestart: ['feature.profiles.main.size'],
+      pendingRestartAll: [],
+    });
+    expect(preview.issues.filter((issue) => issue.level === 'error')).toEqual(
+      [],
+    );
+    expect(preview.shadowed).toEqual(
+      expect.arrayContaining([
+        { path: 'feature.cluster', by: 'store' },
+        { path: 'feature.env', by: 'env', variable: 'APP_LABEL' },
+      ]),
+    );
+    expect(config.get('feature.count')).toBe(2);
+    writeFileSync(candidate, 'feature:\n  count: -1\n');
+    expect((await config.preview(candidate)).issues).toContainEqual(
+      expect.objectContaining({ path: 'feature.count', level: 'error' }),
+    );
+    expect(config.get('feature.count')).toBe(2);
+  });
+
   it('keeps runtime replacements above stored values and reports writes they shadow', async () => {
     const { config, store, storePath } = await fixture();
     writeFileSync(storePath, 'feature:\n  count: 3\n');

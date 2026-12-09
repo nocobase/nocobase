@@ -13,7 +13,10 @@ import {
   withPreparationSignal,
 } from './deployment-control.js';
 import { deploymentLog } from './deployment-log.js';
-import type { AppConfigReloadResult } from '@nocobase/app-server/config';
+import type {
+  AppConfigAccessor,
+  AppConfigReloadResult,
+} from '@nocobase/app-server/config';
 import {
   InvalidAppIdError,
   AppCapacityExceededError,
@@ -197,6 +200,8 @@ export class AppRuntimeRegistry {
   private capacityAdmission: Promise<unknown> = Promise.resolve();
   private evictionLoop: NodeJS.Timeout | null = null;
   private dormancy: AppDormancyHooks | undefined;
+  private restartHandler:
+    ((appId: string, reason: string) => Promise<unknown>) | undefined;
   /** The last request (or activation, or registration) per App; it outlives the runtime. */
   private readonly lastAccess = new Map<string, number>();
   private readonly dormantApps = new Set<string>();
@@ -481,6 +486,20 @@ export class AppRuntimeRegistry {
     return this.withAppLock(id, async () => {
       const runtime = this.runtimes.get(id);
       return runtime ? await runtime.reloadConfig() : null;
+    });
+  }
+
+  /**
+   * Reads a running App's configuration under its lock: `use` gets the App's configuration, or undefined when its
+   * runtime does not run in this process. Null when the App does not run.
+   */
+  async withAppConfig<T>(
+    id: string,
+    use: (config: AppConfigAccessor | undefined) => T | Promise<T>,
+  ): Promise<T | null> {
+    return this.withAppLock(id, async () => {
+      const runtime = this.runtimes.get(id);
+      return runtime ? await use(runtime.appConfig?.()) : null;
     });
   }
 
@@ -1178,6 +1197,12 @@ export class AppRuntimeRegistry {
         definition,
         version,
         createApp,
+        ...(this.restartHandler
+          ? {
+              restart: (reason: string) =>
+                this.restartHandler!(definition.id, reason),
+            }
+          : {}),
       });
       const backendDurationMs = Date.now() - backendStartedAt;
       if (expired()) {
@@ -1442,6 +1467,16 @@ export class AppRuntimeRegistry {
 
   setDormancyHooks(hooks: AppDormancyHooks | undefined): void {
     this.dormancy = hooks;
+  }
+
+  /**
+   * How an App asks its Host to restart it (`AppScope.restartOrchestrator`). Runtimes activated afterwards get it; a
+   * backend that runs its Apps elsewhere ignores it.
+   */
+  setRestartHandler(
+    handler: ((appId: string, reason: string) => Promise<unknown>) | undefined,
+  ): void {
+    this.restartHandler = handler;
   }
 
   onLifecycle(listener: (event: AppLifecycleEvent) => void): () => void {

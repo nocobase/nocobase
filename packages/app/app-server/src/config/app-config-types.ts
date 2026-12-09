@@ -158,6 +158,20 @@ export interface AppConfigPathRefusal {
 export interface AppConfigPreview {
   readonly desired: ConfigMap;
   readonly issues: readonly ConfigIssue[];
+  /** Paths whose effective value would change at once on reload. */
+  readonly applied: readonly string[];
+  /** Paths whose new value would wait for the application to restart. */
+  readonly pendingRestart: readonly string[];
+  /** Paths whose new value would wait for every node of the application to restart. */
+  readonly pendingRestartAll: readonly string[];
+  /** Paths the previewed file sets whose effective value comes from the store or the environment instead. */
+  readonly shadowed: readonly AppConfigShadowedPath[];
+}
+
+export interface AppConfigShadowedPath {
+  readonly path: string;
+  readonly by: 'store' | 'env';
+  readonly variable?: string;
 }
 
 export interface AppConfigRuntimeHooks {

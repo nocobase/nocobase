@@ -40,6 +40,8 @@ export interface InProcessAppHandleOptions {
   definition: AppDefinition;
   createApp: AppFactory;
   globalEvents: AppEventBus;
+  /** Restarts the App through its Host; without it the App has no `restartOrchestrator`. */
+  restart?: (reason: string) => Promise<unknown>;
 }
 
 interface RegisteredDisposer {
@@ -70,8 +72,14 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
   readonly events: AppEventBus = new AppEventBus();
   app!: AppInstance;
 
+  readonly restartOrchestrator?: AppScope['restartOrchestrator'];
+
   reloadConfig(): ReturnType<AppInstance['config']['reload']> {
     return this.app.config.reload();
+  }
+
+  appConfig(): AppInstance['config'] | undefined {
+    return this.app?.config;
   }
 
   private lifecycleLogging?: Logging;
@@ -121,6 +129,24 @@ export class InProcessAppHandle implements AppScope, ActiveAppHandle {
     this.isolation = options.definition.isolation;
     this.tier = options.definition.tier;
     this.globalEvents = options.globalEvents;
+    const restart = options.restart;
+    if (restart)
+      this.restartOrchestrator = {
+        restart: (request) => {
+          const reason =
+            request.reason ??
+            (request.paths?.length
+              ? `config: ${request.paths.join(', ')}`
+              : 'requested by the app');
+          // Answered first: the restart replaces this runtime, which may still be serving the request that asked.
+          setImmediate(() => {
+            restart(reason).catch((error: unknown) =>
+              this.lifecycleLog('error', 'Requested restart failed', error),
+            );
+          });
+          return Promise.resolve({ accepted: true as const });
+        },
+      };
   }
 
   static async create(

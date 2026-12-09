@@ -31,11 +31,15 @@ import type {
   HostDeploymentSpec,
   HostManagementService,
   HostScope,
+  HostStatus,
 } from '../src/index.ts';
 import { createAppHost } from '../src/index.ts';
 import type { OperationLog } from '../src/management/operation-log.ts';
 import { MemoryOperationLog } from '../src/management/operation-log.ts';
 import { AppHostSupervisor } from '../src/supervisor.ts';
+import { HostBackups } from '../src/management/backups.ts';
+import type { ManagedReconciler } from '../src/management/managed-reconciler.ts';
+import type { AppRuntimeRegistry } from '../src/app-registry.ts';
 
 const scope: HostScope = { id: 'backups' };
 
@@ -61,7 +65,7 @@ async function artifact(
   );
   if (cli) {
     // Its server waits while `$DEMO_START_HOLD` exists, having written `$DEMO_START_MARK`: a deployment held there.
-    // It fails to start while `$DEMO_START_FAIL` exists, and it also takes published configuration.
+    // It fails to start while `$DEMO_START_FAIL` exists, and it checks and takes published configuration.
     const server = path.join(source, 'dist', 'server');
     await rename(
       path.join(server, 'embedded.js'),
@@ -82,7 +86,8 @@ async function artifact(
         '  const fail = scope.env?.DEMO_START_FAIL;',
         "  if (fail && existsSync(fail)) throw new Error('The demo App was told not to start');",
         '  const app = await base(scope);',
-        "  return { ...app, config: { reload: async () => ({ status: 'reloaded' }) } };",
+        '  const preview = async () => ({ desired: {}, issues: [], applied: [], pendingRestart: [], pendingRestartAll: [], shadowed: [] });',
+        '  return { ...app, config: { preview, reload: async () => ({ changedNamespaces: [] }) } };',
         '}',
         '',
       ].join('\n'),
@@ -251,15 +256,34 @@ describe('backups on a managed Host', () => {
     });
   });
 
-  it('backs an App up with the configuration published since it was deployed', async () => {
-    const deployment = spec('config-d', withCli);
+  it('backs an App up with the configuration published since it was deployed, and restores it only with that one', async () => {
+    const hold = path.join(root, 'config-hold');
+    const deployment = spec('config-d', withCli, {
+      BACKUP_CLI_HOLD: hold,
+      BACKUP_CLI_HOLD_COMMAND: 'create',
+    });
     await host.applyDeployment({
       ...deployment,
       config: { provider: 'file', content: 'demo: A\n', revision: 'config-d' },
     });
-    await host.publishAppConfig('demo', 'demo: B\n');
+    await host.publishAppConfig('demo', 'demo: B\n', { revision: 'config-e' });
     await commands();
-    await host.createBackup!('demo', { operationId: 'config-b', scope });
+
+    // Revision config-f is published while the backup runs: the backup keeps the configuration it started with, and
+    // its record names that configuration's revision, not the deployment's the file is named after.
+    await writeFile(hold, '');
+    const backup = host.createBackup!('demo', {
+      operationId: 'config-b',
+      scope,
+    });
+    await waitFor(async () =>
+      (await readFile(log, 'utf8')).includes('backup create'),
+    );
+    await expect(
+      host.publishAppConfig('demo', 'demo: C\n', { revision: 'config-f' }),
+    ).resolves.toMatchObject({ ok: true });
+    await rm(hold);
+    await expect(backup).resolves.toMatchObject({ configRevision: 'config-e' });
     expect(await commands()).toEqual([
       'backup create demo: B',
       'backup verify demo: B',
@@ -270,7 +294,121 @@ describe('backups on a managed Host', () => {
         path.join(volumesDir, 'demo', 'configs', 'config.config-d.yml'),
         'utf8',
       ),
-    ).resolves.toBe('demo: B\n');
+    ).resolves.toBe('demo: C\n');
+    await expect(
+      readdir(path.join(volumesDir, 'demo', 'preflight')),
+    ).resolves.toEqual([]);
+
+    // Restored with other configuration, the data would not match it: refused while the App still runs.
+    await expect(
+      host.restoreBackup!('demo', {
+        operationId: 'config-r',
+        scope,
+        backupId: 'config-b',
+        deployment: {
+          ...spec('config-r', withCli),
+          config: {
+            provider: 'file',
+            content: 'demo: C\n',
+            revision: 'config-f',
+          },
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'BACKUP_CONFIG_MISMATCH' });
+    expect(await commands()).toEqual(['backup verify demo: C']);
+    expect(await running()).toBe(true);
+
+    // Restored with the same deployment revision and the backup's configuration: config-f, published since under
+    // that revision, is not kept. The check, the restore command and the App deployed afterwards all read B.
+    const file = path.join(
+      volumesDir,
+      'demo',
+      'configs',
+      'config.config-d.yml',
+    );
+    await expect(
+      host.restoreBackup!('demo', {
+        operationId: 'config-r2',
+        scope,
+        backupId: 'config-b',
+        deployment: {
+          ...deployment,
+          config: {
+            provider: 'file',
+            content: 'demo: B\n',
+            revision: 'config-d',
+          },
+        },
+      }),
+    ).resolves.toMatchObject({ status: expect.anything() });
+    expect(await commands()).toEqual([
+      'backup verify demo: B',
+      'backup restore demo: B',
+    ]);
+    await expect(readFile(file, 'utf8')).resolves.toBe('demo: B\n');
+    await expect(
+      readFile(path.join(root, 'revisions', 'demo', 'config-published.json')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await running()).toBe(true);
+
+    // A deployment that names a file is checked the same way before the App stops.
+    const named = path.join(root, 'named-config.yml');
+    const restoreHold = path.join(root, 'restore-hold');
+    const byPath = {
+      ...deployment,
+      env: {
+        ...deployment.env,
+        BACKUP_CLI_HOLD: restoreHold,
+        BACKUP_CLI_HOLD_COMMAND: 'restore',
+      },
+      config: { provider: 'file' as const, path: named },
+    };
+    await writeFile(named, 'demo: C\n');
+    await expect(
+      host.restoreBackup!('demo', {
+        operationId: 'config-r3',
+        scope,
+        backupId: 'config-b',
+        deployment: byPath,
+      }),
+    ).rejects.toMatchObject({ code: 'BACKUP_CONFIG_MISMATCH' });
+    expect(await commands()).toEqual(['backup verify demo: C']);
+    expect(await running()).toBe(true);
+
+    // The file is read once when it is checked: changed to C while the restore command runs, the command and the App
+    // started afterwards still have B.
+    await writeFile(named, 'demo: B\n');
+    await writeFile(restoreHold, '');
+    const pathRestore = host.restoreBackup!('demo', {
+      operationId: 'config-r4',
+      scope,
+      backupId: 'config-b',
+      deployment: byPath,
+    });
+    await waitFor(async () =>
+      (await readFile(log, 'utf8')).includes('backup restore'),
+    );
+    await writeFile(named, 'demo: C\n');
+    await rm(restoreHold);
+    await pathRestore;
+    expect(await commands()).toEqual([
+      'backup verify demo: B',
+      'backup restore demo: B',
+    ]);
+    expect(await running()).toBe(true);
+    await expect(readFile(file, 'utf8')).resolves.toBe('demo: B\n');
+    const after = await host.createBackup!('demo', {
+      operationId: 'config-b2',
+      scope,
+    });
+    expect(after.configSha256).toBe(
+      createHash('sha256').update('demo: B\n').digest('hex'),
+    );
+    expect(await commands()).toEqual([
+      'backup create demo: B',
+      'backup verify demo: B',
+      'backup inspect demo: B',
+    ]);
   });
 
   it('checks a restore with its own copy of the configuration, so a refusal leaves the published one', async () => {
@@ -745,6 +883,10 @@ describe('backups on a managed Host', () => {
       scope,
       deployments: [deployment],
     });
+    // The copy of the configuration the killed backup ran with is removed once the Host has its App again.
+    await expect(
+      readdir(path.join(volumesDir, 'demo', 'preflight')),
+    ).resolves.toEqual([]);
     await commands();
     await expect(
       host.createBackup!('demo', { operationId: 'killed-b', scope }),
@@ -825,6 +967,69 @@ describe('backups on a managed Host', () => {
     ]);
     expect(await commands()).toEqual([]);
     expect(await data()).toBe('written-after');
+  }, 60_000);
+
+  it('deploys a retry from the restored checkpoint with the configuration checked first, also once the file and the backup changed', async () => {
+    const env = {
+      DEMO_START_HOLD: path.join(root, 'named-start-hold'),
+      DEMO_START_MARK: path.join(root, 'named-start-mark'),
+    };
+    const named = path.join(root, 'named-retry.yml');
+    await writeFile(named, 'demo: B\n');
+    const deployment = (operationId: string): HostDeploymentSpec => ({
+      ...spec(operationId, withCli, env),
+      config: { provider: 'file', path: named },
+    });
+    await host.applyDeployment(deployment('named-d'));
+    await data('backed-up');
+    await host.createBackup!('demo', { operationId: 'named-b', scope });
+    await data('replaced');
+    await commands();
+
+    // The data is back with B and the App holds while it starts; the Host is killed there.
+    await writeFile(env.DEMO_START_HOLD, '');
+    const restore = () =>
+      host.restoreBackup!('demo', {
+        operationId: 'named-r',
+        scope,
+        backupId: 'named-b',
+        deployment: deployment('named-r'),
+      });
+    const pending = restore().catch((error: unknown) => error);
+    await waitFor(
+      async () => (await stat(env.DEMO_START_MARK).catch(() => null)) !== null,
+    );
+    expect(await commands()).toEqual([
+      'backup verify demo: B',
+      'backup restore demo: B',
+    ]);
+    killHost();
+    expect(await pending).toBeInstanceOf(Error);
+    await supervisor.shutdown();
+    await rm(env.DEMO_START_HOLD);
+    await rm(env.DEMO_START_MARK);
+    await startSupervisor();
+
+    // The named file now holds C and the backup is gone: the retry only deploys the App, with B, from the copy the
+    // first run kept of what it checked, and removes that copy.
+    await writeFile(named, 'demo: C\n');
+    await expect(
+      host.deleteBackup!('demo', 'named-b', { scope }),
+    ).resolves.toMatchObject({ deleted: true });
+    await expect(restore()).resolves.toMatchObject({
+      status: { deployments: [{ appId: 'demo', observedState: 'running' }] },
+    });
+    expect(await commands()).toEqual([]);
+    expect(await data()).toBe('backed-up');
+    await expect(
+      readdir(path.join(volumesDir, 'demo', 'restores')),
+    ).resolves.toEqual([]);
+    await host.createBackup!('demo', { operationId: 'named-b2', scope });
+    expect(await commands()).toEqual([
+      'backup create demo: B',
+      'backup verify demo: B',
+      'backup inspect demo: B',
+    ]);
   }, 60_000);
 
   it("leaves a configuration file of the App's own alone, also in a directory named preflight", async () => {
@@ -959,3 +1164,78 @@ function killHost(): void {
     : [];
   for (const pid of [...children, launcher]) process.kill(pid, 'SIGKILL');
 }
+
+describe('a restore retried from its restored checkpoint', () => {
+  it('starts the App only with the configuration the first run checked, from its copy', async () => {
+    const volumes = await mkdtemp(
+      path.join(os.tmpdir(), 'app-host-restore-copy-'),
+    );
+    try {
+      const backups = new HostBackups({
+        reconciler: {} as ManagedReconciler,
+        registry: {} as AppRuntimeRegistry,
+        volumesDir: volumes,
+      });
+      const copy = path.join(volumes, 'demo', 'restores', 'copy-r.yml');
+      const checked = {
+        sha256: createHash('sha256').update('demo: B\n').digest('hex'),
+        revision: 'copy-d',
+      };
+      const deployed: HostDeploymentSpec[] = [];
+      const named = {
+        ...spec('copy-r', withCli),
+        config: { provider: 'file' as const, path: '/nowhere/config.yml' },
+      };
+      const retry = (
+        result: Record<string, unknown> = { restore: {}, config: checked },
+        deployment: HostDeploymentSpec = named,
+      ) =>
+        backups.restore('demo', {
+          backupId: 'copy-b',
+          operationId: 'copy-r',
+          deployment,
+          checkpoint: {
+            previous: { name: 'restored', result },
+            save: () => Promise.resolve(),
+          },
+          deploy: (deployment) => {
+            deployed.push(deployment);
+            return Promise.resolve({
+              deployments: [{ appId: 'demo', observedState: 'running' }],
+            } as unknown as HostStatus);
+          },
+        });
+
+      // Without its copy, or with a copy holding something else, the App is not started.
+      await expect(retry()).rejects.toMatchObject({
+        code: 'RESTORE_CONFIG_MISSING',
+      });
+      await mkdir(path.dirname(copy), { recursive: true });
+      await writeFile(copy, 'demo: C\n');
+      await expect(retry()).rejects.toMatchObject({
+        code: 'BACKUP_CONFIG_MISMATCH',
+      });
+      expect(deployed).toEqual([]);
+
+      // With the copy it checked, the App is deployed with that content inline, and the copy is removed.
+      await writeFile(copy, 'demo: B\n');
+      await retry();
+      expect(deployed.map((deployment) => deployment.config)).toEqual([
+        { provider: 'file', content: 'demo: B\n', revision: 'copy-d' },
+      ]);
+      await expect(readdir(path.dirname(copy))).resolves.toEqual([]);
+
+      // A checkpoint written before the configuration was recorded has only the command's result: with a deployment
+      // that names a file, nothing tells whether it still holds what the data was restored with, so the App is not
+      // started; with inline content, the request itself carries it.
+      await expect(retry({ restore: {} })).rejects.toMatchObject({
+        code: 'RESTORE_CONFIG_MISSING',
+      });
+      expect(deployed).toHaveLength(1);
+      await retry({ restore: {} }, spec('copy-r', withCli));
+      expect(deployed.at(-1)?.config).toEqual(spec('copy-r', withCli).config);
+    } finally {
+      await rm(volumes, { recursive: true, force: true });
+    }
+  });
+});
