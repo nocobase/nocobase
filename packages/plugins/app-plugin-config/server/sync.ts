@@ -107,11 +107,12 @@ export class ConfigSyncService {
   public readonly nodeId: string;
   private readonly startedAt = new Date().toISOString();
   private reconciledAt = this.startedAt;
-  /** The store revision this node's row last recorded. */
-  private recordedRevision?: string;
+  /** The store, deployment and environment revisions this node's row last recorded. */
+  private recordedRevisions?: string;
   private readonly reader: ConfigNodeStatusReader;
   private timers: ReturnType<typeof setInterval>[] = [];
   private unsubscribe?: () => void;
+  private reconciling = false;
   private stopped = false;
 
   public constructor(private readonly options: ConfigSyncOptions) {
@@ -122,6 +123,7 @@ export class ConfigSyncService {
   public async start(): Promise<void> {
     this.options.config.setRuntimeHooks({
       afterUpdate: (event) => this.afterUpdate(event),
+      afterReload: () => this.afterReload(),
     });
     await this.record();
     this.unsubscribe = this.options.notifier().subscribe(async (event) => {
@@ -163,13 +165,23 @@ export class ConfigSyncService {
       });
   }
 
+  /** Runs after an external `config.reload()`, such as a Host config publish, so node status reflects new deployment state. */
+  public async afterReload(): Promise<void> {
+    if (this.stopped || this.reconciling) return;
+    this.reconciledAt = new Date().toISOString();
+    await this.record().catch(() => undefined);
+  }
+
   /** Reads the store again after another instance's write. A refused snapshot is recorded as this node's errors. */
   public async reconcile(reason: 'notify' | 'poll'): Promise<void> {
     if (this.stopped) return;
+    this.reconciling = true;
     try {
       await this.options.config.reload();
     } catch {
       // The configuration keeps its running values and reports the issues through status().errors.
+    } finally {
+      this.reconciling = false;
     }
     this.reconciledAt = new Date().toISOString();
     this.options.logger?.debug(
@@ -257,7 +269,7 @@ export class ConfigSyncService {
     const revision = await this.reader.storeRevision();
     if (revision !== this.options.config.status().revision)
       await this.reconcile('poll');
-    else if (revision !== this.recordedRevision) await this.record();
+    else if (this.revisionKey() !== this.recordedRevisions) await this.record();
   }
 
   private async heartbeat(): Promise<void> {
@@ -266,7 +278,7 @@ export class ConfigSyncService {
     const db = this.options.connection();
     // A row that fell behind this node's configuration is rewritten in full, which also restores a deleted row.
     const updated =
-      this.recordedRevision !== this.options.config.status().revision
+      this.recordedRevisions !== this.revisionKey()
         ? { updatedCount: 0 }
         : await db.query
             .updateTable(configNodesTable)
@@ -282,6 +294,11 @@ export class ConfigSyncService {
         new Date(now.getTime() - nodeRetentionMs).toISOString(),
       )
       .execute();
+  }
+
+  private revisionKey(): string {
+    const revisions = this.options.config.revisions();
+    return `${revisions.store}:${revisions.deployment}:${revisions.env}`;
   }
 
   /** Upserts this node's row. Only this node writes it, so an update falling back to an insert cannot race. */
@@ -319,7 +336,7 @@ export class ConfigSyncService {
         .insertInto(configNodesTable)
         .values({ nodeId: this.nodeId, startedAt: this.startedAt, ...data })
         .execute();
-    this.recordedRevision = revisions.store;
+    this.recordedRevisions = `${revisions.store}:${revisions.deployment}:${revisions.env}`;
   }
 }
 

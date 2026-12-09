@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
@@ -10,6 +11,7 @@ import {
   type RestartOrchestrator,
 } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
 import {
   ApiError,
   findApiDocumentSchemaProblems,
@@ -71,11 +73,19 @@ async function application(
     readonly env?: Record<string, string>;
     readonly adapter?: string;
     readonly providers?: readonly (typeof SharedBusProvider)[];
+    readonly restartOrchestrator?: AppRestartOrchestrator;
   } = {},
 ): Promise<TestApp> {
   const env = { SECRETS_KEYS: secretsKeys, ...options.env };
   const fixture = await createTestApp({
-    createServer: (server) => start(server, options.providers ?? []),
+    createServer: (server) =>
+      start(
+        server,
+        options.providers ?? [],
+        options.restartOrchestrator
+          ? { restartOrchestrator: options.restartOrchestrator }
+          : undefined,
+      ),
     server: { env },
     config: {
       config: {
@@ -406,6 +416,26 @@ describe('configuration API', () => {
     );
   });
 
+  it('wires scope.restartOrchestrator from the Host into POST /api/config/restart', async () => {
+    const restart = vi.fn(async () => ({ accepted: true as const }));
+    const fixture = await application({
+      restartOrchestrator: { restart },
+    });
+    const { call } = await routerFor(fixture, () => 'update');
+    await call('PATCH', '/config', {
+      expectedRevision: '0',
+      changes: [{ op: 'set', path: 'feature.label', value: 'hosted-next' }],
+    });
+    const response = await call('POST', '/config/restart', { scope: 'auto' });
+    expect(response).toMatchObject({
+      status: 202,
+      body: { data: { scope: 'rolling', paths: ['feature.label'] } },
+    });
+    expect(restart).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'rolling', paths: ['feature.label'] }),
+    );
+  });
+
   it('declares every route in the API document', async () => {
     const fixture = await application();
     const { router } = await routerFor(fixture, () => 'update');
@@ -517,6 +547,36 @@ describe('configuration synchronization', () => {
       deploymentRevisionDiverged: false,
       warnings: [{ code: 'CONFIG_NOTIFIER_LOCAL' }],
     });
+  });
+
+  it('refreshes node status when an external reload changes the deployment file', async () => {
+    const fixture = await application();
+    const sync = fixture.application.container.resolve(configSyncToken);
+    const before = await sync.status();
+    const initialDeployment = before.items[0].deploymentRevision;
+    expect(before.nodes.pendingRestart).toBe(0);
+
+    // Simulate a Host config publish that replaces the deployment file and calls config.reload() without writing the store.
+    const existing = JSON.parse(
+      readFileSync(fixture.config.path, 'utf8'),
+    ) as Record<string, unknown>;
+    writeFileSync(
+      fixture.config.path,
+      JSON.stringify({
+        ...existing,
+        feature: {
+          ...((existing.feature as Record<string, unknown> | undefined) ?? {}),
+          label: 'reloaded-from-host',
+        },
+      }),
+    );
+    await fixture.application.config.reload();
+
+    const after = await sync.status();
+    expect(after.storeRevision).toBe('0');
+    expect(after.nodes.pendingRestart).toBe(1);
+    expect(after.items[0].deploymentRevision).not.toBe(initialDeployment);
+    expect(after.items[0].pendingRestart).toEqual(['feature.label']);
   });
 
   it('answers a conflict with the revision the store holds, even when this instance is behind', async () => {

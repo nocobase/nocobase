@@ -498,20 +498,22 @@ export class AppConfig {
     );
     const diff = this.diff(candidate);
     const stored = candidate.store.raw();
-    const shadowed = leafEntries(candidate.sources.file).flatMap(([key]) => {
-      const origin = provenanceFor(key, candidate.sources, stored);
-      return origin.source === 'store' || origin.source === 'env'
-        ? [
-            {
-              path: key,
-              by: origin.source,
-              ...('variable' in origin && origin.variable
-                ? { variable: origin.variable }
-                : {}),
-            },
-          ]
-        : [];
-    });
+    const shadowed = leafEntries(this.redact(candidate.sources.file)).flatMap(
+      ([key]) => {
+        const origin = provenanceFor(key, candidate.sources, stored);
+        return origin.source === 'store' || origin.source === 'env'
+          ? [
+              {
+                path: key,
+                by: origin.source,
+                ...('variable' in origin && origin.variable
+                  ? { variable: origin.variable }
+                  : {}),
+              },
+            ]
+          : [];
+      },
+    );
     return {
       desired: this.redact(candidate.desired.raw()),
       issues: [
@@ -735,12 +737,22 @@ export class AppConfig {
       const snapshot = this.store
         ? await this.readStore(this.store)
         : this.snapshot;
-      const { changedNamespaces } = await this.reconcile(sources, snapshot);
-      this.logger?.debug(
-        { changedNamespaces, durationMs: Date.now() - startedAt },
-        'App configuration reloaded',
-      );
-      return { changedNamespaces };
+      try {
+        const { changedNamespaces } = await this.reconcile(sources, snapshot);
+        this.logger?.debug(
+          { changedNamespaces, durationMs: Date.now() - startedAt },
+          'App configuration reloaded',
+        );
+        return { changedNamespaces };
+      } finally {
+        if (this.hooks.afterReload) {
+          try {
+            await this.hooks.afterReload();
+          } catch {
+            this.logger?.warn?.('Could not run the configuration reload hook.');
+          }
+        }
+      }
     });
     return this.reloadPromise;
   }
