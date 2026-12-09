@@ -17,6 +17,19 @@
     "description": {
       "en-US": "What new roles can see by default",
       "zh-CN": "新角色默认能看什么"
+    },
+    "ejectable": {
+      "client": {},
+      "server": {
+        "authorizationListDefaultAccessRuleSubjects": "server/routes/default-access/list-default-access-rule-subjects.ts",
+        "authorizationResolveDefaultAccessRuleSubjects": "server/routes/default-access/resolve-default-access-rule-subjects.ts",
+        "authorizationListDefaultAccessRuleOptions": "server/routes/default-access/list-default-access-rule-options.ts",
+        "authorizationListDefaultAccessRuleRecords": "server/routes/default-access/list-default-access-rule-records.ts",
+        "authorizationListDefaultAccessRules": "server/routes/default-access/list-default-access-rules.ts",
+        "authorizationCreateDefaultAccessRule": "server/routes/default-access/create-default-access-rule.ts",
+        "authorizationUpdateDefaultAccessRule": "server/routes/default-access/update-default-access-rule.ts",
+        "authorizationDeleteDefaultAccessRule": "server/routes/default-access/delete-default-access-rule.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -33,12 +46,21 @@
       "types": "./client/plugin.ts",
       "import": "./client/plugin.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
+    "locales",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -49,13 +71,17 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
     }
   },
   "scripts": {
@@ -96,6 +122,7 @@
   },
   "dependencies": {
     "@nocobase/authorization": "workspace:^",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "hono": "catalog:"
   }
 }

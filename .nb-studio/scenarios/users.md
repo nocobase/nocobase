@@ -7,13 +7,13 @@ function: 用户管理
   {
     "key": "users.list",
     "title": "An administrator finds a user",
-    "expected": "The Users page shows the matching account and opens that account's details.",
+    "expected": "The Users page shows the matching account, its status as a compact label with a light background and no visible outline, and opens that account's details.",
     "permission": true
   },
   {
     "key": "users.phone-list",
     "title": "An administrator finds and manages a user on a phone",
-    "expected": "At phone width the Users list shows one card per user with name, status, email, assigned roles and an actions menu, and search, Filters and Sort share one row without horizontal scrolling."
+    "expected": "At phone width the Users list shows one card per user with name, status as a compact label with a light background and no visible outline, email, assigned roles and an actions menu, and search, Filters and Sort share one row without horizontal scrolling."
   },
   {
     "key": "users.create",

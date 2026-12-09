@@ -74,6 +74,11 @@ export interface OpenChatOptions {
   /** Where a conversation started from here comes from: `askAgent` for a button on a page. */
   readonly source?: ConversationSource;
   readonly view?: ChatPanelView;
+  /**
+   * Leaves out the empty conversation's introduction (its title, description and suggestions), for a page that hands
+   * over only its context. Lasts until the composer is reset again.
+   */
+  readonly hideEmptyIntro?: boolean;
 }
 
 interface ContextChange {
@@ -104,6 +109,8 @@ export interface ChatPanelValue extends ChatPanelState {
   readonly pinned: readonly ChatContextItem[];
   readonly clearPinned: () => void;
   readonly draft: ChatDraft | null;
+  /** The empty conversation shows no introduction (`OpenChatOptions.hideEmptyIntro`); left out, it shows one. */
+  readonly emptyIntroHidden?: boolean;
   /** Changes only when a fresh composer is requested, not on close/reopen or first-send promotion. */
   readonly composerRevision: number;
   /** Where the next new conversation comes from; back to `panel` once it is created. */
@@ -206,6 +213,7 @@ const UNAVAILABLE: ChatPanelValue = {
   pinned: [],
   clearPinned: noop,
   draft: null,
+  emptyIntroHidden: false,
   composerRevision: 0,
   source: 'panel',
   resetSource: noop,
@@ -267,9 +275,11 @@ export function ChatProvider({
   useLayoutEffect(() => {
     conversationRef.current = state.conversationId;
   }, [state.conversationId]);
+  const [emptyIntroHidden, setEmptyIntroHidden] = useState(false);
   const resetComposer = useCallback((options: OpenChatOptions = {}) => {
     setComposerRevision((revision) => revision + 1);
     setDraft(null);
+    setEmptyIntroHidden(Boolean(options.hideEmptyIntro));
     setPinned([]);
     setContextChange((current) => ({
       revision: (current?.revision ?? 0) + 1,
@@ -333,12 +343,16 @@ export function ChatProvider({
         (options.conversationId === null ||
           options.conversationId !== conversationRef.current);
       if (fresh) resetComposer(options);
-      else if (options.pin || options.uiSources !== undefined)
-        setContextChange((current) => ({
-          revision: current?.revision ?? 0,
-          pin: options.pin,
-          uiSources: options.uiSources,
-        }));
+      else {
+        if (options.pin || options.uiSources !== undefined)
+          setContextChange((current) => ({
+            revision: current?.revision ?? 0,
+            pin: options.pin,
+            uiSources: options.uiSources,
+          }));
+        if (options.hideEmptyIntro !== undefined)
+          setEmptyIntroHidden(options.hideEmptyIntro);
+      }
       if (options.conversationId !== undefined)
         conversationRef.current = options.conversationId;
       setState((current) => ({
@@ -521,6 +535,7 @@ export function ChatProvider({
       pinned,
       clearPinned: () => setPinned([]),
       draft,
+      emptyIntroHidden,
       composerRevision,
       source,
       resetSource: () => setSource('panel'),
@@ -547,6 +562,7 @@ export function ChatProvider({
       toggleChat,
       pinned,
       draft,
+      emptyIntroHidden,
       composerRevision,
       resetComposer,
       source,

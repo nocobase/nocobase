@@ -12,3 +12,11 @@ Send `title/body/url/dedupeKey` with explicit device and user recipients using t
 The device API is fixed at `/api/webPush`; browser storage and logout use the framework defaults. `defineWebPushPlugin({ title, icon })` accepts application branding, and the worker remains at `<publicBasePath>/push-worker.js`. Register named `afterSubscribe` hooks on the service for application initialization after a device is saved; do not mount aliases or customize browser protocols.
 
 Subscriptions accept application language identifiers; untranslated test notifications fall back to English. Renewing an existing subscription preserves its enabled state. Device JSON bodies are strict: listing includes `meta.total`, PATCH returns the updated device, DELETE returns 204 (404 for missing or unowned devices), and the one-shot device test returns 202 when the gateway accepts it. Native subscription JSON may include a nullable `expirationTime`. Click URLs must be root-relative within the public base path. Message validation rejects the final serialized `title/body/url/dedupeKey` payload above 3993 UTF-8 bytes before queueing, reserving the aes128gcm encryption overhead within 4096 bytes.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject notification-web-push --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject notification-web-push webPushReadPushKey`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The service worker is served at the application root. The personal-settings preference panel is a contributed section.

@@ -17,6 +17,27 @@
     "description": {
       "en-US": "Notification types and personal delivery settings",
       "zh-CN": "通知类型和个人接收设置"
+    },
+    "ejectable": {
+      "client": {
+        "notificationSettings": "client/settings/notification-settings-page.tsx",
+        "notificationPreferences": "client/preferences/notification-preferences-page.tsx"
+      },
+      "server": {
+        "notificationsListLogs": "server/routes/logs/list.ts",
+        "notificationsGetLog": "server/routes/logs/get.ts",
+        "notificationsListChannels": "server/routes/settings/channels/list.ts",
+        "notificationsTestChannel": "server/routes/settings/channels/test.ts",
+        "notificationsListKinds": "server/routes/settings/kinds/list.ts",
+        "notificationsGetKind": "server/routes/settings/kinds/get.ts",
+        "notificationsUpdateKindTemplate": "server/routes/settings/kinds/update-template.ts",
+        "notificationsPreviewKind": "server/routes/settings/kinds/preview.ts",
+        "notificationsListDeliveries": "server/routes/settings/deliveries/list.ts",
+        "notificationsGetDelivery": "server/routes/settings/deliveries/get.ts",
+        "notificationsRetryDelivery": "server/routes/settings/deliveries/retry.ts",
+        "notificationsGetPreferences": "server/routes/preferences/get.ts",
+        "notificationsUpdatePreferences": "server/routes/preferences/update.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -43,6 +64,22 @@
     "./client/templates": {
       "types": "./client/components/templates.tsx",
       "import": "./client/components/templates.tsx"
+    },
+    "./server/route-kit/logs": {
+      "types": "./server/route-kit/logs.ts",
+      "import": "./server/route-kit/logs.ts"
+    },
+    "./server/route-kit/settings": {
+      "types": "./server/route-kit/settings.ts",
+      "import": "./server/route-kit/settings.ts"
+    },
+    "./server/route-kit/preferences": {
+      "types": "./server/route-kit/preferences.ts",
+      "import": "./server/route-kit/preferences.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
     }
   },
   "publishConfig": {
@@ -58,28 +95,58 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./package.json": "./package.json",
       "./client/templates": {
         "types": "./dist/client/components/templates.d.ts",
-        "import": "./dist/client/components/templates.js"
+        "import": "./client/components/templates.tsx"
+      },
+      "./server/route-kit/logs": {
+        "types": "./dist/server/route-kit/logs.d.ts",
+        "import": "./dist/server/route-kit/logs.js"
+      },
+      "./server/route-kit/settings": {
+        "types": "./dist/server/route-kit/settings.d.ts",
+        "import": "./dist/server/route-kit/settings.js"
+      },
+      "./server/route-kit/preferences": {
+        "types": "./dist/server/route-kit/preferences.d.ts",
+        "import": "./dist/server/route-kit/preferences.js"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
       }
     },
     "imports": {
-      "#components/*": "./dist/client/components/*.js",
-      "#lib/*": "./dist/client/lib/*.js",
-      "#hooks/*": "./dist/client/hooks/*.js"
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      }
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "scripts": {
     "clean": "node ./scripts/clean-dist.mjs",
@@ -138,15 +205,15 @@
   "imports": {
     "#components/*": {
       "development": "./client/components/*.js",
-      "default": "./dist/client/components/*.js"
+      "default": "./client/components/*.js"
     },
     "#lib/*": {
       "development": "./client/lib/*.js",
-      "default": "./dist/client/lib/*.js"
+      "default": "./client/lib/*.js"
     },
     "#hooks/*": {
       "development": "./client/hooks/*.js",
-      "default": "./dist/client/hooks/*.js"
+      "default": "./client/hooks/*.js"
     }
   }
 }

@@ -65,3 +65,11 @@ No work is added to ordinary requests, polls, runner claims or heartbeats. Devic
 Tests apply and reverse the schema on the selected test database, start a standalone application with native sign-up/sign-in and exercise subscription, device management and test delivery through the real notification channel. The HTTPS gateway is substituted in this fixture; real browser vendor delivery and physical Android/iOS devices require separate release verification.
 
 To update an installed app's icon badge with a push, send the count in `badge` and its application-owned durable revision in `badgeVersion`. Use the same account scope in `badgeScope` and in the page's `setAppBadge(base, count, version, scope)` call. A late push can still show a notification after its badge revision has been superseded. A push without a valid revision leaves the icon badge alone.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject notification-web-push --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject notification-web-push webPushReadPushKey`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The service worker is served at the application root. The personal-settings preference panel is a contributed section.

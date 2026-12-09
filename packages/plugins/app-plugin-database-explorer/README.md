@@ -69,3 +69,11 @@ Reading a collection initializes the collection registry. On a managed connectio
 ## Localization
 
 The plugin ships no server locale resources. Failures answer with a stable `reason` and a fixed English message, and a page built on the endpoints renders the wording for that reason in the viewer's language. Declaring server locales that nothing consults would read as translated API errors without producing any.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject database-explorer --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject database-explorer databaseExplorerListConnections`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The Default template supplies its own Database Explorer page. Edit that page in the application.

@@ -35,7 +35,7 @@ import { createMailProviderAdapterResolver } from '../../server/adapter-resolver
 import { DatabaseMailCredentialVault } from '../../server/credentials.js';
 import locales from '../../server/locales/index.js';
 import { createMailProviderRegistry } from '../../server/registry.js';
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import { createMailRuntime, type MailRuntime } from '../../server/runtime.js';
 import { DefaultMailService } from '../../server/service.js';
 import { createDatabaseMailStore } from '../../server/store.js';

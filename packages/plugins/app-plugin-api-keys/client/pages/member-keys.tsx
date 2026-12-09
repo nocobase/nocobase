@@ -1,13 +1,5 @@
-/**
- * System settings › API keys › Members' personal keys: every member's own keys, to find the ones as broad as their
- * member or long unused, and revoke them. An administrator sees what each key can do, never the key itself, and
- * changes no key's permissions.
- */
-import { useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-
+import { type ReactElement } from 'react';
 import { cn } from 'cn';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -19,58 +11,31 @@ import {
   KeyExpiry,
   KeyScopeSummary,
   LastUsed,
-} from '../components/key-parts.js';
+} from '@nocobase/app-plugin-api-keys/client/key-components';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { useApiKeysAdminApi, type MemberKey } from '../lib/admin-api.js';
-import { API_KEYS_NAMESPACE } from '../namespace.js';
 
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
-const IDLE_DAYS = 90;
-type Filter = 'all' | 'sameAsMember' | 'idle';
+import { useMemberKeys } from '@nocobase/app-plugin-api-keys/client/page-parts/member-keys';
 
 export default function MemberKeysPage(): ReactElement {
-  const { t } = useTranslation(API_KEYS_NAMESPACE);
-  const admin = useApiKeysAdminApi();
-  const toaster = useToaster();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
-  const [page, setPage] = useState(1);
-  const [found, setFound] = useState<{ data: MemberKey[]; total: number }>();
-  const [error, setError] = useState<unknown>();
-  const [revision, setRevision] = useState(0);
-  const [revoking, setRevoking] = useState<MemberKey>();
-  const reload = useCallback(() => {
-    setError(undefined);
-    setRevision((value) => value + 1);
-  }, []);
-  useEffect(() => {
-    let active = true;
-    const timer = setTimeout(() => {
-      admin
-        .memberKeys({
-          ...(search.trim() ? { search: search.trim() } : {}),
-          ...(filter === 'sameAsMember' ? { sameAsMember: true } : {}),
-          ...(filter === 'idle' ? { idleDays: IDLE_DAYS } : {}),
-          page,
-        })
-        .then(
-          (answer) => {
-            if (active) setFound(answer);
-          },
-          (failure: unknown) => {
-            if (active) setError(failure);
-          },
-        );
-    }, 150);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [admin, search, filter, page, revision]);
-  const pageSize = 20;
-  const pages = found ? Math.max(1, Math.ceil(found.total / pageSize)) : 1;
+  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  const {
+    mayManage,
+    search,
+    setSearch,
+    filter,
+    setFilter,
+    page,
+    setPage,
+    found,
+    error,
+    reload,
+    revoking,
+    setRevoking,
+    pages,
+    revokeKey,
+    idleDays,
+  } = useMemberKeys(t);
   return (
     <PageContainer>
       <PageHeader title={t('system.memberReview')} />
@@ -109,7 +74,7 @@ export default function MemberKeysPage(): ReactElement {
                     : 'hover:bg-muted',
                 )}
               >
-                {t(`members.filters.${value}`, { count: IDLE_DAYS })}
+                {t(`members.filters.${value}`, { count: idleDays })}
               </button>
             ))}
           </div>
@@ -226,17 +191,7 @@ export default function MemberKeysPage(): ReactElement {
         action={t('personal.revoke')}
         destructive
         onCancel={() => setRevoking(undefined)}
-        onConfirm={async () => {
-          if (!revoking) return;
-          try {
-            await admin.revokeMemberKey(revoking.id);
-            toaster.show({ type: 'success', title: t('members.revoked') });
-            reload();
-          } catch {
-            toaster.show({ type: 'error', title: t('system.failed') });
-          }
-          setRevoking(undefined);
-        }}
+        onConfirm={revokeKey}
       />
     </PageContainer>
   );

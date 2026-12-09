@@ -96,3 +96,11 @@ Both sit under the application's base path, so an application served from `/main
 The optional `AppLocalePreferenceContext` contract from `@nocobase/app-client` lets an identity plugin own durable language selection without adding a users dependency to i18n. The users Client plugin supplies this integration automatically: explicit choices persist as `i18n.locale` in `userPreferences`, and login restores a validated server preference before browser cache. Missing preferences use the application default without importing legacy browser values. See the users plugin README for identity isolation, guest behavior and `resolveUserLocale` for background tasks.
 
 Without that integration, the language hooks keep browser storage and the server session synchronized. Startup synchronization and explicit changes share an ordered queue, preventing an older startup notification or slower earlier selection from becoming the final session language. HTTP request negotiation remains session `locale`, then `Accept-Language`, then the application default; neither startup synchronization nor request headers create a durable account preference.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject i18n --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject i18n i18nListLocales`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The language list is public for the sign-in page. The browser session-locale endpoint can be ejected as `i18nSetSessionLocale` and stays hidden from the public API document.

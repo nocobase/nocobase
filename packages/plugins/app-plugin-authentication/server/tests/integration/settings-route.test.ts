@@ -1,4 +1,11 @@
 // @vitest-environment node
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  inspectApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
+import metadata from '../../../package.json' with { type: 'json' };
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -185,6 +192,34 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     await app?.shutdown();
     await databases?.drop();
     rmSync(directory, { recursive: true, force: true });
+  });
+
+  it('publishes one independently guarded endpoint for each ejectable operation', async () => {
+    expect(
+      await validateEjectableManifest(
+        path.resolve(import.meta.dirname, '../../..'),
+      ),
+    ).toEqual([]);
+    for (const [operationId, file] of Object.entries(
+      metadata.nocobase.ejectable.server,
+    )) {
+      const { default: contribution } = (await import('../../../' + file)) as {
+        default: AppApiRouteContribution<AppPluginApplication>;
+      };
+      expect(authentication.routes).toContain(contribution);
+      const router = await contribution.createRouter(app);
+      const declarations = inspectApiRoutes(router, '');
+      expect(declarations).toEqual([expect.objectContaining({ operationId })]);
+      const { method, path } = declarations[0];
+      const response = await router.request(path.replace(/:[^/]+/g, 'test'), {
+        method,
+      });
+      // The sign-in page reads capabilities while the visitor is still anonymous.
+      expect({ operationId, status: response.status }).toEqual({
+        operationId,
+        status: operationId === 'authenticationGetCapabilities' ? 200 : 401,
+      });
+    }
   });
 
   it('answers 401 without a session and 403 when the permission check refuses', async () => {

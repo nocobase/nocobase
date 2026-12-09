@@ -12,11 +12,7 @@ import {
   type UiAuthorizationApi,
 } from '@nocobase/app-plugin-authorization/server';
 import { DatabaseConnectionHandle } from '@nocobase/app-plugin-authorization/server/extension';
-import {
-  createSharingRulesHandler,
-  SHARING_RULES_PATH,
-  SHARING_RULES_SETTINGS,
-} from './handler.js';
+import { SHARING_RULES_SETTINGS } from './route-kit.js';
 import { DatabaseSharingRuleStore } from './stores/sharing-rules.js';
 
 const NAMESPACE = '@nocobase/app-plugin-authz-sharing-rules';
@@ -55,10 +51,6 @@ export function sharingRules(
       authz.ui.place(
         { type: 'settings', id: SHARING_RULES_SETTINGS },
         { section: AUTHORIZATION_SETTINGS_SECTION, order: 20 },
-      );
-      authz.routes.add(
-        SHARING_RULES_PATH,
-        createSharingRulesHandler(authz, plugin.authorizationApi!.sharingRules),
       );
     },
   };

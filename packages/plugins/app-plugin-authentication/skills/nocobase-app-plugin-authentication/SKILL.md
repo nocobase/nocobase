@@ -26,6 +26,18 @@ application and what the plugin adds on top.
 
 Enable an official Better Auth plugin before writing anything of your own: device login for a CLI (`deviceAuthorization()` with `bearer()`), organizations, two-factor and passkeys all exist upstream, and each needs only configuration, an application migration for its tables, and its UI. [Enabling an official Better Auth plugin](references/better-auth-plugins.md) covers the rule, the schema check and the migration.
 
+## Ejectable pages and endpoints
+
+All five settings and guide pages and the three `/api/authentication/*` endpoints can be ejected. The capabilities endpoint stays public because the sign-in page reads it before sign-in. Better Auth still owns the configuration-dependent `/api/auth/*` protocol, including sign-in and its generated documentation. Its protocol routes follow the configured Better Auth plugins.
+
+The ejected Authentication settings page uses `useAuthenticationSettingsPage` and composes the configuration warning and the Methods, Registration, Password and Session panels. The Account and security page uses `useAccountSecurity` and composes separate password, device and linked account panels. Import these pieces from the `client/page-parts/*` entry used by the copied page.
+
+Run `pnpm nocobase plugin eject authentication --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authentication authenticationSettings authenticationListProviders
+```
+
 ## Public surfaces
 
 Server, from `@nocobase/app-plugin-authentication` (the root entry is the

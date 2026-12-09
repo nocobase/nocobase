@@ -693,6 +693,7 @@ function Probe(): ReactElement {
         {`${panel.open ? 'open' : 'closed'} ${panel.view} ${panel.conversationId ?? 'new'}`}
       </p>
       <p data-testid='draft'>{panel.draft?.text ?? ''}</p>
+      <p data-testid='intro'>{panel.emptyIntroHidden ? 'hidden' : 'shown'}</p>
       <p data-testid='sources'>
         {sources.items.map((item) => item.label).join(',')}
       </p>
@@ -701,6 +702,17 @@ function Probe(): ReactElement {
         onClick={() => panel.openChat({ draft: 'Summarize this.' })}
       >
         ask
+      </button>
+      <button
+        type='button'
+        onClick={() =>
+          panel.openChat({ conversationId: null, hideEmptyIntro: true })
+        }
+      >
+        ask with context only
+      </button>
+      <button type='button' onClick={() => panel.selectConversation(null)}>
+        new conversation
       </button>
       <div {...{ [CHAT_PANEL_ATTRIBUTE]: '' }}>
         <input aria-label='In the panel' />
@@ -755,6 +767,20 @@ describe('ChatProvider', () => {
       expect(screen.getByTestId('draft')).toHaveTextContent('Summarize this.'),
     );
     expect(screen.getByTestId('panel')).toHaveTextContent('open chat');
+  });
+
+  it('hides the introduction of the conversation a page opens with only its context, until the next new conversation', async () => {
+    renderChat('/issues', <Probe />);
+    expect(screen.getByTestId('intro')).toHaveTextContent('shown');
+    fireEvent.click(screen.getByText('ask with context only'));
+    await waitFor(() =>
+      expect(screen.getByTestId('intro')).toHaveTextContent('hidden'),
+    );
+    expect(screen.getByTestId('panel')).toHaveTextContent('open chat new');
+    fireEvent.click(screen.getByText('new conversation'));
+    await waitFor(() =>
+      expect(screen.getByTestId('intro')).toHaveTextContent('shown'),
+    );
   });
 });
 

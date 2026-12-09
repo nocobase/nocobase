@@ -1,24 +1,15 @@
-import { useSettingsData, useRolePermission } from './hooks.js';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { PermissionSet, LocalizedText } from '../authorization-client.js';
-import { resolveListState } from '@nocobase/app-client';
-import { useState, type ReactElement } from 'react';
-import {
-  Navigate,
-  NavLink,
-  Outlet,
-  matchPath,
-  useLocation,
-  useNavigate,
-  useResolvedPath,
-} from 'react-router';
+import type { PermissionSet } from '@nocobase/app-plugin-authorization/client';
+import { type ReactElement } from 'react';
+import { Navigate, NavLink, Outlet } from 'react-router';
 import { PlusIcon, SearchIcon } from 'lucide-react';
 import { RowActions } from '#components/row-actions';
-import { announceDataChange } from '../hooks/use-data-changes.js';
-import { RoleDialog, type RoleAction } from './role-dialog.js';
+import { RoleDialog } from '@nocobase/app-plugin-authorization/client/role-dialog';
 import { cn } from 'cn';
-import { AuthorizationPage } from './authorization-page.js';
-import { ROLES_TAB } from './tab-keys.js';
+import {
+  AuthorizationPage,
+  ROLES_TAB,
+} from '@nocobase/app-plugin-authorization/client/page-frame';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
@@ -34,71 +25,34 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
-import type { RolesOutletContext } from './role-form.js';
 
-/**
- * Roles and permissions: the roles on the left, the selected role's permissions on the right. The role editor is the
- * child route, so a role has its own URL and switching roles asks first when the editor has unsaved changes.
- */
+import { useRoles } from '@nocobase/app-plugin-authorization/client/page-parts/roles';
+
 export default function RolesPage(): ReactElement {
-  const { t, i18n } = useTranslation();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const base = useResolvedPath('.').pathname.replace(/\/$/, '');
-  // Kept out of the URL: changing the URL would ask to discard the editor's unsaved changes.
-  const [search, setSearch] = useState('');
-  const request = useSettingsData<{ data: readonly PermissionSet[] }>(
-    'authorization/permissionSets',
-    true,
-  );
-  const canCreate = useRolePermission('create');
-  const text = (value: LocalizedText): string =>
-    typeof value === 'string'
-      ? value
-      : t(value.key, {
-          ns: value.ns,
-          defaultValue: value.defaultValue ?? value.key,
-        });
-  const roles = [...(request.data?.data ?? [])].sort(
-    (a, b) =>
-      Number(Boolean(b.unrestricted)) - Number(Boolean(a.unrestricted)) ||
-      text(a.title ?? a.key).localeCompare(
-        text(b.title ?? b.key),
-        i18n.language,
-      ),
-  );
-  const query = search.trim().toLocaleLowerCase();
-  const rows = roles.filter(
-    (role) =>
-      !query ||
-      text(role.title ?? role.key)
-        .toLocaleLowerCase()
-        .includes(query) ||
-      role.key.toLocaleLowerCase().includes(query),
-  );
-  const listState = resolveListState(
-    {
-      data: request.data,
-      error: request.error,
-      isPending: request.loading && !request.data,
-    },
-    rows.length,
-    Boolean(query),
-  );
-  const selected =
-    matchPath(`${base}/:key/edit`, location.pathname)?.params.key ?? undefined;
-  // Only the bare list opens the first role; any child route, such as New role, keeps its own content.
-  const atList = Boolean(matchPath(base || '/', location.pathname));
-  const first = roles[0];
-  const canUpdate = useRolePermission('update');
-  const canDelete = useRolePermission('delete');
-  const [action, setAction] = useState<RoleAction>();
-  const [editorLocked, setEditorLocked] = useState(false);
-  const context: RolesOutletContext = {
-    reload: request.reload,
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-authorization');
+  const {
+    roles,
+    rows,
+    current,
+    context,
+    selected,
+    atList,
+    first,
     base,
-    setEditorLocked,
-  };
+    canCreate,
+    canUpdate,
+    canDelete,
+    editorLocked,
+    action,
+    setAction,
+    saved,
+    listState,
+    request,
+    search,
+    setSearch,
+    text,
+    navigate,
+  } = useRoles(t, i18n.language);
   function rowActions(role: PermissionSet) {
     const locked = role.key === selected && editorLocked;
     return (
@@ -133,26 +87,6 @@ export default function RolesPage(): ReactElement {
         ]}
       />
     );
-  }
-  const current = roles.find((role) => role.key === selected);
-  async function saved(result: PermissionSet | null) {
-    setAction(undefined);
-    request.reload();
-    if (action?.kind === 'edit' && result) {
-      const path = `authorization/permissionSets/${encodeURIComponent(result.key)}`;
-      announceDataChange({
-        scopes: [path],
-        results: { [path]: { data: result } },
-      });
-    } else if (result) {
-      setSearch('');
-      await navigate(`${base}/${encodeURIComponent(result.key)}/edit`);
-    } else if (action?.kind === 'delete' && selected === action.role.key) {
-      request.replaceData({
-        data: roles.filter((role) => role.key !== selected),
-      });
-      await navigate(base, { replace: true });
-    }
   }
   return (
     <AuthorizationPage

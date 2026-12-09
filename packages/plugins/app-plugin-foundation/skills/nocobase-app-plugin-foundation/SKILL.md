@@ -52,3 +52,9 @@ The page shows a plugin by the `title` and `description` its `package.json` decl
 ## Replace the page
 
 Override the route id `@nocobase/app-plugin-foundation:plugins` with `routeComponentOverrides` in `client/runtime.ts`; `usePlugins()` from `@nocobase/app-plugin-foundation/client` reads the same data.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject foundation --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject foundation plugins foundationListPlugins`. The application loads its copy in place of the original.
+
+Pages: `plugins`, `legacyFoundation`, `legacyCapabilities`, `legacyCapabilityDetail`.

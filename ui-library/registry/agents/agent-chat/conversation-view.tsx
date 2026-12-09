@@ -1030,7 +1030,9 @@ function ConversationBody({
               : cn('px-4', !resendNotice && 'pt-3'),
           )}
         >
-          {empty ? (
+          {empty && panel.emptyIntroHidden ? (
+            <div className='flex-1' />
+          ) : empty ? (
             <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
               <BotMessageSquareIcon
                 className='size-8 text-muted-foreground'

@@ -25,13 +25,16 @@ export const ChatConfiguration: z.ZodType<DemoChatConfiguration> =
       z.enum(['read', 'mock', 'deny']),
     ),
   });
-export const ConfigurationInput: Record<
-  'collections' | 'mocks' | 'chat',
-  z.ZodType<{
-    expectedRevision: number;
-    value: string[] | Record<string, boolean> | DemoChatConfiguration;
-  }>
-> = {
+type RevisionedInput<Value extends z.ZodType> = z.ZodObject<{
+  expectedRevision: z.ZodNumber;
+  value: Value;
+}>;
+
+export const ConfigurationInput: {
+  readonly collections: RevisionedInput<z.ZodArray<z.ZodString>>;
+  readonly chat: RevisionedInput<typeof ChatConfiguration>;
+  readonly mocks: RevisionedInput<z.ZodRecord<z.ZodString, z.ZodBoolean>>;
+} = {
   collections: z.strictObject({
     expectedRevision: z.number().int().nonnegative(),
     value: z.array(tableName).max(100),

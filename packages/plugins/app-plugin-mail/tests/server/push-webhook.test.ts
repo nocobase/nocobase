@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createMailProviderRegistry } from '../../server/registry.js';
-import { mailPushWebhookRoutes } from '../../server/routes/push-webhook.js';
+import { mailPushWebhookRoutes } from '../../server/callbacks/push-webhook.js';
 import {
   mailProviderRegistryToken,
   mailRuntimeToken,

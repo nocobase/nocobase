@@ -14,6 +14,10 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
+    },
+    "./worker": {
+      "types": "./src/worker.ts",
+      "import": "./src/worker.ts"
     }
   },
   "files": [
@@ -24,13 +28,17 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./worker": {
+        "types": "./dist/worker.d.ts",
+        "import": "./dist/worker.js"
       }
     },
     "access": "public"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run tests --exclude **/tests/integration/**",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",
@@ -40,7 +48,8 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
-    "cron-parser": "^5.10.0"
+    "cron-parser": "^5.10.0",
+    "@nocobase/worker-thread": "workspace:^"
   },
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",

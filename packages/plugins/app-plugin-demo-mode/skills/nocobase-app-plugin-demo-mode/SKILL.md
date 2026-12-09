@@ -148,3 +148,11 @@ These settings items are registered only while Demo Mode is enabled. In an ordin
 | Operate data or customize write/reset policies     | [Operations and policies](references/policies.md)            |
 | Simulate models, tools, Agents or online chat      | [Simulation](references/simulation.md)                       |
 | Customize visitor entry or management presentation | [Presentation](references/visitor-entry.md)                  |
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject demo-mode --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject demo-mode demo-sign-in demoModeStatus`. The application loads its copy in place of the original.
+
+Pages: `demo-sign-in`.
+
+The status and quick sign-in endpoints allow anonymous visitors. The model endpoints use their configured bearer key.

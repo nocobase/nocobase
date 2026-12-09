@@ -15,6 +15,11 @@ function: Worker thread execution
     "expected": "The Worker returns a result using data from the two host services exposed to it."
   },
   {
+    "key": "worker-thread.host-contract",
+    "title": "An application developer checks composed host methods against a Worker's requirements",
+    "expected": "TypeScript accepts compatible synchronous and asynchronous implementations, allows extra methods, and reports missing methods or incompatible parameters or awaited results."
+  },
+  {
     "key": "worker-thread.cancel",
     "title": "An application developer cancels a CPU-bound Worker task",
     "expected": "The task runner reports an interruption after the Worker stops."

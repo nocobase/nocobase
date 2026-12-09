@@ -19,7 +19,7 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import type { MailService } from '../../server/contracts/service.js';
 import { mailServiceToken } from '../../server/tokens.js';
 

@@ -1,5 +1,5 @@
 import type { LocalizedText } from '../authorization-client.js';
-import type { PermissionRisk } from '#components/permission-editor';
+import type { PermissionRisk } from '../components/permission-editor.js';
 
 /**
  * The business objects an application implements and the pages that use them, which the role editor lists. The

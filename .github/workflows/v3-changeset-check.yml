@@ -49,6 +49,12 @@ jobs:
           pnpm local:refresh default
           git diff --exit-code -- pnpm-lock.yaml packages/templates/app-template-default
 
+      # A new application starts from this template, so the checker it ships must report nothing on it; reviewed
+      # exceptions stay listed in the output.
+      - name: Scan the Default template for native UI controls
+        run: |
+          node packages/app/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs --root packages/templates/app-template-default client
+
       - name: Validate product plugin policies
         run: |
           pnpm plugins:check

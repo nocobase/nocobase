@@ -27,7 +27,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ServerFileRepositoryManager } from '../server/repository.js';
 import { defineFileRepositoryApiRoutes } from '../server/routes.js';
-import { storageRoutes } from '../server/storage-routes.js';
+import storageRoutes from '../server/routes/index.js';
 import { describeDisks, runCheck } from '../server/storage.js';
 import { serverFileRepositoryManagerToken } from '../server/token.js';
 import { FileUsageRegistry } from '../server/usages.js';
@@ -144,14 +144,17 @@ async function fixture(
       await next();
     },
   } as unknown as Authorization);
-  const router = await storageRoutes.createRouter({
+  const router = new Hono();
+  const app = {
     appName: 'test',
     publicBasePath: '',
     paths: { rootDir: root } as never,
     config,
     router: new Hono(),
     container,
-  } as unknown as AppPluginApplication);
+  } as unknown as AppPluginApplication;
+  for (const route of storageRoutes)
+    router.route('/', await route.createRouter(app));
   return { root, db, manager, router, can };
 }
 

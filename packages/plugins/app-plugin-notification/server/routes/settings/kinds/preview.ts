@@ -1,0 +1,77 @@
+import type { NotificationProviderApplicationConfig } from '@nocobase/app-plugin-notification/server';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+} from '@nocobase/app-server/router';
+import { Hono, type Context } from 'hono';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  notificationApiError,
+  notificationErrorHandler,
+  notificationTemplateRegistryToken,
+  previewInput,
+  previewSchema,
+  type SettingsEnv,
+  tags,
+  readAccess,
+  kindParams,
+  access,
+} from '@nocobase/app-plugin-notification/server/route-kit/settings';
+import {
+  defineApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+/** `POST /api/notifications/kinds/:kindId/preview`. */
+const route: AppApiRouteContribution<
+  AppPluginApplication<NotificationProviderApplicationConfig>
+> = defineApiRoutes<
+  AppPluginApplication<NotificationProviderApplicationConfig>
+>(({ container }) => {
+  const router = new Hono<SettingsEnv>();
+
+  const kinds = () => container.resolve(notificationTemplateRegistryToken);
+  const kindNotFound = (context: Context): never => {
+    throw notificationApiError(context, {
+      status: 'NOT_FOUND',
+      reason: 'NOTIFICATION_KIND_NOT_FOUND',
+      key: 'errors.kindNotFound',
+    });
+  };
+  router.onError(notificationErrorHandler).post(
+    '/notifications/kinds/:kindId/preview',
+    container.resolve(authenticationToken).required(),
+    container.resolve(authorizationToken).middleware(),
+    access('read'),
+    describeRoute({
+      tags,
+      summary: 'Preview a notification kind',
+      operationId: 'notificationsPreviewKind',
+      description: `Renders the kind with its registered sample data only, never a business record. An unsupported locale uses the kind's first locale. Never sends a message or changes anything. ${readAccess}`,
+      responses: {
+        200: dataResponse(previewSchema),
+        404: apiErrorResponse(
+          404,
+          'No kind has this id (`NOTIFICATION_KIND_NOT_FOUND`).',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', kindParams),
+    apiValidator('json', previewInput),
+    async (context) =>
+      context.json({
+        data:
+          (await kinds().preview(
+            context.req.valid('param').kindId,
+            context.req.valid('json').locale,
+          )) ?? kindNotFound(context as Context),
+      }),
+  );
+  return new Hono().route('/', router);
+});
+export default route;

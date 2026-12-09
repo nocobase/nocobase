@@ -10,6 +10,18 @@ metadata:
 
 Use the application's existing authorization service. Resolve `authorizationToken` from `@nocobase/app-plugin-authorization/server` in a provider or route factory. Read the application's `AGENTS.md` and inspect registered plugins and `server/config/authorization.ts` first. Application-owned features stay in the application's providers/routes/services; create a reusable plugin only when requested.
 
+## Ejectable pages and endpoints
+
+The Roles and permissions pages, Permission Set endpoints, permission snapshot and permission inspector endpoints can be ejected. The three Data rules pages belong to this plugin and can be ejected as `settingsDefaultAccess`, `settingsSharingRules` and `settingsRestrictionRules`. They keep loading the rule panels supplied by the configured rule plugins. Application-specific dispatch registrations still use the extension API.
+
+The ejected Roles page uses `useRoles` for the role list and leaves the list and editor outlet in the copy. The create and edit pages use `useRoleForm` and compose the built-in `PermissionEditor` with their own fields and tabs. Pass `{ validate: (draft) => message }` to `useRoleForm` to show an application-specific error before review and save.
+
+Run `pnpm nocobase plugin eject authorization --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authorization settingsRoles authorizationGetPermissions
+```
+
 ## Identify model and configuration changes
 
 Inspect existing declarations, enforcement, permission sets and installed capability Skills. Classify each requested change by its content, whether the feature is new or already exists. A request can require both model development and configuration.

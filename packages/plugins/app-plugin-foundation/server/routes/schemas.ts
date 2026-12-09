@@ -6,8 +6,10 @@ import type {
   FoundationPluginsMeta,
 } from '../../shared/plugins.js';
 
-export const PluginsQuery: z.ZodType<{
-  client?: string | string[];
+export const PluginsQuery: z.ZodObject<{
+  client: z.ZodOptional<
+    z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>
+  >;
 }> = z.strictObject({
   client: z
     .union([z.string(), z.array(z.string())])

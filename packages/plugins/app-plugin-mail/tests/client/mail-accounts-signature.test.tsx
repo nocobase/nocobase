@@ -16,6 +16,11 @@ import {
 } from '@testing-library/react';
 import { format, parseISO } from 'date-fns';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  MailAccountsSettingsView,
+  useMailAccountsSettings,
+} from '@nocobase/app-plugin-mail/client/mail-accounts-settings';
+import { useTranslation } from '@nocobase/i18n/client';
 
 function selectCalendarDate(label: string, date: string): void {
   const selectedDate = parseISO(date);
@@ -477,6 +482,35 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
         isDefault: true,
       }),
     );
+  });
+
+  it('opens a deep-linked application tab and retains access to the built-in account tab', async () => {
+    function CustomMailAccountsPage() {
+      const { t } = useTranslation('@nocobase/app-plugin-mail');
+      const state = useMailAccountsSettings('accounts', {
+        extraTabs: [
+          { key: 'policy', label: 'Policy', content: <p>Mailbox policy</p> },
+        ],
+      });
+      return <MailAccountsSettingsView t={t} state={state} />;
+    }
+
+    const originalUrl = window.location.href;
+    try {
+      window.history.replaceState(null, '', '?tab=policy&source=link');
+      await renderPage(<CustomMailAccountsPage />);
+      expect(screen.getByRole('tab', { name: 'Policy' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(screen.getByText('Mailbox policy')).toBeVisible();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }));
+      expect(await screen.findByText('sender@example.com')).toBeVisible();
+      expect(window.location.search).toBe('?source=link');
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+    }
   });
 
   it('keeps the connected account table as the default view', async () => {

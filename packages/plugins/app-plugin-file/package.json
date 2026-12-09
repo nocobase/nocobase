@@ -24,6 +24,15 @@
     "description": {
       "en-US": "Uploads and where files are stored",
       "zh-CN": "上传文件和存储位置"
+    },
+    "ejectable": {
+      "client": {
+        "fileStorage": "client/pages/file-storage/index.tsx"
+      },
+      "server": {
+        "fileGetStorage": "server/routes/storage/get.ts",
+        "fileCheckDisk": "server/routes/storage/check-disk.ts"
+      }
     }
   },
   "exports": {
@@ -35,13 +44,26 @@
     "./client": {
       "types": "./client/index.ts",
       "import": "./client/index.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "docs",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -53,7 +75,15 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
       }
     }
   },

@@ -15,7 +15,10 @@ import {
   describeNotificationTemplateChannel,
   type NotificationTemplateDefinition,
 } from '../server/templates.js';
-import { createSettingsRoutes } from '../server/routes/settings.js';
+import { Hono } from 'hono';
+import listKinds from '../server/routes/settings/kinds/list.js';
+import getKind from '../server/routes/settings/kinds/get.js';
+import previewKind from '../server/routes/settings/kinds/preview.js';
 import {
   notificationRuntimeToken,
   type NotificationRuntime,
@@ -198,7 +201,7 @@ describe('source-owned template directory', () => {
   });
 });
 
-function fixture(authenticated = true, allowed = true) {
+async function fixture(authenticated = true, allowed = true) {
   const container = new ServiceContainer();
   const registry = new NotificationTemplateRegistry();
   const render = vi.fn(definition().render);
@@ -238,11 +241,11 @@ function fixture(authenticated = true, allowed = true) {
   } as unknown as Authorization;
   container.instance(authenticationToken, auth);
   container.instance(authorizationToken, authorization);
+  const router = new Hono();
+  for (const route of [listKinds, getKind, previewKind])
+    router.route('/', await route.createRouter({ container } as never));
   return {
-    router: createSettingsRoutes(container, [
-      auth.required(),
-      authorization.middleware(),
-    ] as never),
+    router,
     require,
     render,
     registry,
@@ -251,18 +254,18 @@ function fixture(authenticated = true, allowed = true) {
 
 describe('kind routes own their permission boundary', () => {
   it.each([
-    ['GET', '/kinds'],
-    ['GET', '/kinds/missing'],
-    ['POST', '/kinds/missing/preview'],
+    ['GET', '/notifications/kinds'],
+    ['GET', '/notifications/kinds/missing'],
+    ['POST', '/notifications/kinds/missing/preview'],
   ])(
     '%s %s checks identity and permission before existence or input',
     async (method, path) => {
-      const anonymous = fixture(false);
+      const anonymous = await fixture(false);
       expect((await anonymous.router.request(path, { method })).status).toBe(
         401,
       );
       expect(anonymous.require).not.toHaveBeenCalled();
-      const denied = fixture(true, false);
+      const denied = await fixture(true, false);
       const response = await denied.router.request(path, { method });
       expect(response.status).toBe(403);
       expect(denied.render).not.toHaveBeenCalled();
@@ -274,25 +277,34 @@ describe('kind routes own their permission boundary', () => {
   );
 
   it('supports filters, detail, missing/empty results and strict synthetic-only preview', async () => {
-    const { router, render } = fixture();
+    const { router, render } = await fixture();
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
     expect(
       await (
         await router.request(
-          '/kinds?search=assigned&category=Tasks&channel=in-app',
+          '/notifications/kinds?search=assigned&category=Tasks&channel=in-app',
         )
       ).json(),
     ).toMatchObject({ data: [{ sentLast7Days: 3 }], meta: { total: 1 } });
     expect(
-      await (await router.request('/kinds?search=missing')).json(),
+      await (
+        await router.request('/notifications/kinds?search=missing')
+      ).json(),
     ).toEqual({ data: [], meta: { total: 0 } });
-    expect((await router.request('/kinds/example.assigned')).status).toBe(200);
-    expect((await router.request('/kinds/missing')).status).toBe(404);
-    const response = await router.request('/kinds/example.assigned/preview', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ locale: 'zh-CN' }),
-    });
+    expect(
+      (await router.request('/notifications/kinds/example.assigned')).status,
+    ).toBe(200);
+    expect((await router.request('/notifications/kinds/missing')).status).toBe(
+      404,
+    );
+    const response = await router.request(
+      '/notifications/kinds/example.assigned/preview',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'zh-CN' }),
+      },
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toMatchObject({
@@ -305,7 +317,7 @@ describe('kind routes own their permission boundary', () => {
     expect(render).toHaveBeenCalledTimes(2);
     expect(
       (
-        await router.request('/kinds/example.assigned/preview', {
+        await router.request('/notifications/kinds/example.assigned/preview', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ locale: 'en-US', recipientId: 'real-user' }),
