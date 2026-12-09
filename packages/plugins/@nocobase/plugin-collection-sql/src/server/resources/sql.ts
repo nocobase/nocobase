@@ -8,22 +8,33 @@
  */
 
 import { Context, Next } from '@nocobase/actions';
+import { Transaction } from '@nocobase/database';
+import { pick } from 'lodash';
 import { SQLCollection, SQLModel } from '../sql-collection';
 import { checkSQL } from '../utils';
 
-const updateCollection = async (ctx: Context, transaction: any) => {
-  const { filterByTk, values } = ctx.action.params;
+type CollectionValues = {
+  fields?: { name: string; key?: string }[];
+  sources?: string[];
+  [key: string]: unknown;
+};
+
+const updateCollection = async (ctx: Context, transaction: Transaction, values: CollectionValues) => {
+  const { filterByTk } = ctx.action.params;
   const repo = ctx.db.getRepository('collections');
   const collection = await repo.findOne({
     filter: {
       name: filterByTk,
     },
     transaction,
+    lock: true,
   });
 
   const existFields = await collection.getFields({ transaction });
 
-  const deletedFields = existFields.filter((field: any) => !values.fields?.find((f: any) => f.name === field.name));
+  const deletedFields = values.fields
+    ? existFields.filter((field: { name: string }) => !values.fields.some((f) => f.name === field.name))
+    : [];
 
   for (const field of deletedFields) {
     await field.destroy({ transaction });
@@ -31,14 +42,8 @@ const updateCollection = async (ctx: Context, transaction: any) => {
 
   const upRes = await repo.update({
     filterByTk,
-    values: {
-      ...values,
-      fields: values.fields?.map((f: any) => {
-        delete f.key;
-        return f;
-      }),
-    },
-    updateAssociationValues: ['fields'],
+    values: values.fields ? { ...values, fields: values.fields.map(({ key, ...field }) => field) } : values,
+    updateAssociationValues: values.fields ? ['fields'] : [],
     transaction,
   });
 
@@ -87,11 +92,15 @@ export default {
       await next();
     },
     setFields: async (ctx: Context, next: Next) => {
+      const values = pick(ctx.action.params.values, ['fields', 'sources']);
+      if (!Array.isArray(values.fields)) {
+        ctx.throw(400);
+      }
       const transaction = await ctx.app.db.sequelize.transaction();
       try {
         const {
           upRes: [collection],
-        } = await updateCollection(ctx, transaction);
+        } = await updateCollection(ctx, transaction, values);
         await collection.loadFields({
           transaction,
         });
@@ -103,8 +112,16 @@ export default {
       await next();
     },
     update: async (ctx: Context, next: Next) => {
-      const { sql } = ctx.action.params.values || {};
-      if (sql) {
+      const values = ctx.action.params.values || {};
+      const { sql } = values;
+      // Only the top-level SQL value checked below may be passed to the collection model.
+      if (Object.keys(values).some((key) => key === 'options' || key.startsWith('options.'))) {
+        ctx.throw(400);
+      }
+      if (sql !== undefined) {
+        if (typeof sql !== 'string') {
+          ctx.throw(400);
+        }
         try {
           checkSQL(sql);
         } catch (e) {
@@ -113,7 +130,7 @@ export default {
       }
       const transaction = await ctx.app.db.sequelize.transaction();
       try {
-        const { upRes } = await updateCollection(ctx, transaction);
+        const { upRes } = await updateCollection(ctx, transaction, values);
         const [collection] = upRes;
         await collection.load({ transaction, resetFields: true });
         await transaction.commit();

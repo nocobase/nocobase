@@ -7,7 +7,6 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { SequelizeCollectionManager } from '@nocobase/data-source-manager';
 import { Collection } from '@nocobase/database';
 import { Plugin } from '@nocobase/server';
 import sqlResourcer from './resources/sql';
@@ -37,19 +36,45 @@ export class PluginCollectionSQLServer extends Plugin {
       actions: ['sqlCollection:*'],
     });
 
-    this.app.resourceManager.use(async (ctx, next) => {
-      const { resourceName, actionName } = ctx.action;
-      if (resourceName === 'collections' && actionName === 'create') {
-        const { sql } = ctx.action.params.values || {};
-        if (sql) {
-          try {
-            checkSQL(sql);
-          } catch (e) {
-            ctx.throw(400, ctx.t(e.message));
-          }
-        }
+    this.app.db.on('collections.beforeSave', async (model, { context: ctx, transaction }) => {
+      // Internal collection loading and migrations have no resource action.
+      if (!ctx?.action) {
+        return;
       }
-      return next();
+
+      const sql = model.get('sql');
+      if (!model.isNewRecord) {
+        if (!model.changed('options')) {
+          return;
+        }
+        // Magic attributes can mutate options in place. Compare with the stored definition in this transaction.
+        const stored = await this.db.getModel('collections').findByPk(model.get('key'), {
+          attributes: ['options'],
+          transaction,
+          lock: true,
+        });
+        if (sql !== stored?.get('sql')) {
+          ctx.throw(403);
+        }
+        return;
+      }
+
+      const { resourceName, actionName, params } = ctx.action;
+      const isCreate = resourceName === 'collections' && actionName === 'create';
+      if (sql === undefined && (!isCreate || params.values?.sql === undefined)) {
+        return;
+      }
+      if (!isCreate) {
+        ctx.throw(403);
+      }
+      if (typeof sql !== 'string' || sql !== params.values?.sql) {
+        ctx.throw(400);
+      }
+      try {
+        checkSQL(sql);
+      } catch (e) {
+        ctx.throw(400, ctx.t(e.message));
+      }
     });
   }
 }

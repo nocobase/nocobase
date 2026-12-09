@@ -341,6 +341,88 @@ describe('sql collection', () => {
     expect(loadedFields2.size).toBe(1);
   });
 
+  it('only accepts the checked SQL definition when creating or editing a collection', async () => {
+    const name = 'reportRows';
+    const sql = 'select 1 as total';
+    const options = { sql: 'select 2 as total' };
+    const collections = agent.resource('collections');
+    const repo = db.getRepository('collections');
+    const nested = await collections.create({ values: { name, options } });
+    expect(nested.status).toBe(400);
+    expect(await repo.findOne({ filterByTk: name })).toBeFalsy();
+
+    const created = await collections.create({ values: { name, sql, template: 'sql' } });
+    expect(created.status).toBe(200);
+    const edit = await agent.resource('sqlCollection').update({
+      filterByTk: name,
+      values: { sql, options },
+    });
+    expect(edit.status).toBe(400);
+    expect((await repo.findOne({ filterByTk: name })).get('sql')).toBe(sql);
+  });
+
+  it('preserves SQL across general collection updates and field sync', async () => {
+    const name = 'reportRows';
+    const sql = 'select 1 as total';
+    const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
+    const collections = agent.resource('collections');
+    const stored = () => db.getRepository('collections').findOne({ filterByTk: name });
+    const created = await collections.create({ values: { name, title: 'Report', sql, template: 'sql', fields } });
+    expect(created.status).toBe(200);
+
+    for (const values of [{ sql: 'select 2 as total' }, { options: { sql: 'select 3 as total' } }, { options: {} }]) {
+      const result = await collections.update({ filterByTk: name, values });
+      expect(result.status).toBe(403);
+      expect((await stored()).get('sql')).toBe(sql);
+    }
+
+    const edit = await collections.update({ filterByTk: name, values: { title: 'Totals', sql } });
+    expect(edit.status).toBe(200);
+    const sync = await agent.resource('sqlCollection').setFields({
+      filterByTk: name,
+      values: { fields, sources: [], sql: 'select 4 as total', options: { sql: 'select 5 as total' }, title: 'Other' },
+    });
+    expect(sync.status).toBe(200);
+    expect((await stored()).get()).toMatchObject({ title: 'Totals', sql, sources: [] });
+    expect((db.getModel(name) as typeof SQLModel).sql).toBe(sql);
+  });
+
+  it('keeps existing fields when editing SQL without a field list', async () => {
+    const name = 'reportRows';
+    const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
+    const created = await agent.resource('collections').create({
+      values: { name, sql: 'select 1 as total', template: 'sql', fields },
+    });
+    expect(created.status).toBe(200);
+
+    const resource = agent.resource('sqlCollection');
+    const sync = await resource.setFields({ filterByTk: name, values: { sources: [] } });
+    expect(sync.status).toBe(400);
+    const sql = 'select 2 as total';
+    const edit = await resource.update({ filterByTk: name, values: { sql } });
+    expect(edit.status).toBe(200);
+    const saved = await db.getRepository('collections').findOne({ filterByTk: name, appends: ['fields'] });
+    expect(saved.get('sql')).toBe(sql);
+    expect(saved.get('fields').map((field) => field.get('name'))).toEqual(['total']);
+    expect(db.getCollection(name).fields.has('total')).toBe(true);
+  });
+
+  it('does not let collections:apply create or replace a SQL definition', async () => {
+    const name = 'reportRows';
+    const sql = 'select 1 as total';
+    const collections = agent.resource('collections');
+    const repo = db.getRepository('collections');
+    const applied = await collections.apply({ values: { name, sql } });
+    expect(applied.status).toBe(403);
+    expect(await repo.findOne({ filterByTk: name })).toBeFalsy();
+
+    const created = await collections.create({ values: { name, template: 'sql', sql } });
+    expect(created.status).toBe(200);
+    const edit = await collections.apply({ values: { name, settings: { sql: 'select 2 as total' } } });
+    expect(edit.status).toBe(403);
+    expect((await repo.findOne({ filterByTk: name })).get('sql')).toBe(sql);
+  });
+
   it('should check sql when creating', async () => {
     const res = await agent.resource('collections').create({
       values: {
