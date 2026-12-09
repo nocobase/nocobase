@@ -384,3 +384,87 @@ export const UpdateConnectionInput: z.ZodType<UpdateConnectionBody> =
     secrets: SecretsInput.optional(),
     capabilities: CapabilitiesInput.optional(),
   });
+
+const LocalizedTextSchema = z.union([
+  z.string(),
+  z.record(z.string(), z.string()),
+]);
+
+/** One integration card a plugin manifest declares, as `GET /api/integrations/catalog` answers it. */
+export interface IntegrationCatalogEntryView {
+  readonly id: string;
+  readonly packageName: string;
+  readonly title: string | Readonly<Record<string, string>>;
+  readonly description: string | Readonly<Record<string, string>> | null;
+  readonly icon: string | null;
+  readonly purposes: readonly string[];
+  readonly enabled: boolean;
+  readonly registrationUnknown: boolean;
+  readonly register: readonly string[];
+  readonly prompt: Readonly<Record<string, string>> | null;
+}
+
+export const IntegrationCatalogEntrySchema: z.ZodType<IntegrationCatalogEntryView> =
+  z
+    .object({
+      id: z.string().meta({
+        description:
+          'The integration it stands for: a runtime integration with this id, or of this family, takes it over.',
+      }),
+      packageName: z.string(),
+      title: LocalizedTextSchema.meta({
+        description: 'One text, or one per locale.',
+      }),
+      description: LocalizedTextSchema.nullable(),
+      icon: z.string().nullable().meta({
+        description: 'The SVG document the manifest names, shown as an image.',
+      }),
+      purposes: z.array(z.string()),
+      enabled: z.boolean().meta({
+        description: 'Whether the application registers the plugin.',
+      }),
+      registrationUnknown: z.boolean(),
+      register: z.array(z.string()).meta({
+        description:
+          'The packages `pnpm nocobase plugin register` takes to enable it, the plugins it needs first; empty once enabled.',
+      }),
+      prompt: z.record(z.string(), z.string()).nullable().meta({
+        description:
+          'The prompt for a development agent, by locale, for a plugin that takes code to enable.',
+      }),
+    })
+    .meta({ ref: 'IntegrationsCatalogEntry' });
+
+export interface IntegrationCatalogMetaView {
+  readonly total: number;
+  readonly deployed: boolean;
+  readonly publicOrigin: string | null;
+  readonly publicBasePath: string;
+}
+
+export const IntegrationCatalogMetaSchema: z.ZodType<IntegrationCatalogMetaView> =
+  z.object({
+    total: z.number().int(),
+    deployed: z.boolean().meta({
+      description:
+        'The application runs from a build, so enabling a plugin takes a new build and deployment.',
+    }),
+    publicOrigin: z.string().nullable().meta({
+      description: '`app.publicOrigin`, when it is configured.',
+    }),
+    publicBasePath: z.string(),
+  });
+
+export interface CatalogQueryInput {
+  readonly client?: string | string[] | undefined;
+}
+
+export const CatalogQuery: z.ZodType<CatalogQueryInput> = z.object({
+  client: z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .meta({
+      description:
+        'A package the browser application registers; repeat it for each.',
+    }),
+});

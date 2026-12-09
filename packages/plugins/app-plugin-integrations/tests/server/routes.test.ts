@@ -12,7 +12,9 @@ import { describe, expect } from 'vitest';
 import { z } from 'zod';
 
 import routes from '../../server/routes/index.js';
+import { createCatalogRoutes } from '../../server/routes/catalog.js';
 import { createConnectionsRoutes } from '../../server/routes/connections.js';
+import { IntegrationCatalog } from '../../server/services/catalog.js';
 import { attachIntegrationsConfig } from '../../server/services/config-overlay.js';
 import { createService, migrations } from '../helpers/fixtures.js';
 
@@ -539,6 +541,44 @@ describe('connections routes', () => {
     });
   });
 
+  test('answer the catalog to a reader only, with the application address the prompts use', async () => {
+    const app = new Hono();
+    app.onError(apiErrorHandler);
+    app.route(
+      '/api',
+      createCatalogRoutes({
+        authenticate,
+        authorization,
+        catalog: new IntegrationCatalog({
+          rootDir: '/nowhere',
+          plugins: {
+            list: () =>
+              Promise.resolve({ data: [], meta: { deployed: false } }),
+          },
+        }),
+        publicOrigin: () => 'https://app.example.com',
+        publicBasePath: () => '/main',
+      }),
+    );
+    expect((await app.request('/api/integrations/catalog')).status).toBe(401);
+    expect(
+      (await app.request('/api/integrations/catalog', as(''))).status,
+    ).toBe(403);
+    const catalog = await app.request(
+      '/api/integrations/catalog?client=@acme/app-plugin-chat',
+      as('read'),
+    );
+    await expect(catalog.json()).resolves.toEqual({
+      data: [],
+      meta: {
+        total: 0,
+        deployed: false,
+        publicOrigin: 'https://app.example.com',
+        publicBasePath: '/main',
+      },
+    });
+  });
+
   test('declare every route for the API document', async ({ connection }) => {
     const fixture = createService(connection);
     const router = createConnectionsRoutes({
@@ -549,12 +589,29 @@ describe('connections routes', () => {
       config: fixture.config,
       publicBasePath: () => '/main',
     });
+    router.route(
+      '/',
+      createCatalogRoutes({
+        authenticate,
+        authorization,
+        catalog: new IntegrationCatalog({
+          rootDir: '/nowhere',
+          plugins: {
+            list: () =>
+              Promise.resolve({ data: [], meta: { deployed: false } }),
+          },
+        }),
+        publicOrigin: () => null,
+        publicBasePath: () => '/main',
+      }),
+    );
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
     const document = await generateApiDocument(router, {
       info: { title: 'test', version: '0' },
     });
     expect(findApiDocumentSchemaProblems(document)).toEqual([]);
     expect(JSON.stringify(document)).toContain('integrationsReceiveWebhook');
+    expect(JSON.stringify(document)).toContain('integrationsListCatalog');
     expect(routes).toHaveLength(1);
   });
 });

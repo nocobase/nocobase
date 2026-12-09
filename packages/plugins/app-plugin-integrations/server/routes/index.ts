@@ -6,20 +6,46 @@ import {
   type AppApiRouteContribution,
   type AppRouteContribution,
 } from '@nocobase/app-server/router';
+import {
+  applicationRoot,
+  FoundationPluginCatalog,
+} from '@nocobase/app-plugin-foundation/server/route-kit';
 import { Hono } from 'hono';
 
 import {
   connectionsInternalToken,
   integrationsConfigInternalToken,
 } from '../providers/integrations.js';
+import { IntegrationCatalog } from '../services/catalog.js';
 import { integrationsToken } from '../tokens.js';
+import { createCatalogRoutes } from './catalog.js';
 import { createConnectionsRoutes } from './connections.js';
 
 // Every administration route installs its own authentication and the `integrations` settings check; the webhook is
 // public and verified by its integration.
 export const integrationsApiRoutes: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes(({ container, publicBasePath }) => {
+  defineApiRoutes((app) => {
+    const { container, publicBasePath } = app;
     const router = new Hono();
+    // Fixed segments before the routes that take an id.
+    router.route(
+      '/',
+      createCatalogRoutes({
+        authenticate: container.resolve(authenticationToken).required(),
+        authorization: container.resolve(authorizationToken).middleware(),
+        catalog: new IntegrationCatalog({
+          rootDir: applicationRoot(app),
+          plugins: new FoundationPluginCatalog({
+            rootDir: applicationRoot(app),
+            serverPlugins: () => app.registeredServerPlugins,
+          }),
+        }),
+        publicOrigin: () =>
+          app.config.get<{ publicOrigin?: string }>('app')?.publicOrigin ||
+          null,
+        publicBasePath: () => publicBasePath,
+      }),
+    );
     router.route(
       '/',
       createConnectionsRoutes({

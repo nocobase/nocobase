@@ -133,11 +133,34 @@ describe('server package generation', () => {
     writeJson(path.join(root, 'node_modules', portal, 'package.json'), {
       name: portal,
       version: '1.0.0',
-      nocobase: { title: 'Help', privateSetting: 'omit' },
+      nocobase: {
+        title: 'Help',
+        privateSetting: 'omit',
+        integrations: [
+          {
+            id: 'help',
+            title: 'Help',
+            icon: './assets/help.svg',
+            enable: { prompt: { 'en-US': './prompts/enable.md' } },
+          },
+        ],
+      },
       exports: { './client': './dist/client.js', './private': './private.js' },
       peerDependencies: { [peer]: '^2', react: '^19' },
       peerDependenciesMeta: { [peer]: { optional: true } },
     });
+    mkdirSync(path.join(root, 'node_modules', portal, 'assets'), {
+      recursive: true,
+    });
+    mkdirSync(path.join(root, 'node_modules', portal, 'prompts'));
+    writeFileSync(
+      path.join(root, 'node_modules', portal, 'assets/help.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    );
+    writeFileSync(
+      path.join(root, 'node_modules', portal, 'prompts/enable.md'),
+      'Register {{registerCommand}}.',
+    );
 
     expect(generate(root).status).toBe(0);
     const dist = readJson(path.join(root, 'dist/package.json'));
@@ -147,7 +170,19 @@ describe('server package generation', () => {
         [portal]: {
           version: '1.0.0',
           exports: { './client': true },
-          nocobase: { title: 'Help' },
+          nocobase: {
+            title: 'Help',
+            integrations: [
+              {
+                id: 'help',
+                title: 'Help',
+                iconSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+                enable: {
+                  promptText: { 'en-US': 'Register {{registerCommand}}.' },
+                },
+              },
+            ],
+          },
           peerDependencies: { [peer]: '*' },
           peerDependenciesMeta: { [peer]: { optional: true } },
         },
