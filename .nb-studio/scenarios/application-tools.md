@@ -73,6 +73,26 @@ function: Application setup and operations
     "expected": "The chosen output file contains the application's OpenAPI operations and schemas while the configured PostgreSQL and Redis services are unavailable."
   },
   {
+    "key": "openapi.fix-run-action",
+    "title": "An app developer identifies how to authorize agent runs for a read endpoint",
+    "expected": "For a GET that accepts a run token and lacks a business action, the OpenAPI check uses an orders example to show how to declare the action, map it to the route's permission in the CLI action gate, and configure the agent with the action."
+  },
+  {
+    "key": "openapi.check-without-startup-warnings",
+    "title": "An app developer reads the OpenAPI check result",
+    "expected": "The default command shows the check result without temporary application startup warnings."
+  },
+  {
+    "key": "openapi.inspect-startup-logs",
+    "title": "An app developer investigates temporary startup during an OpenAPI check",
+    "expected": "An OpenAPI check run with verbose logging shows temporary application startup warnings on stderr."
+  },
+  {
+    "key": "openapi.compare-export",
+    "title": "A developer compares the exported OpenAPI document with the running application",
+    "expected": "The exported JSON matches the running document, including its session cookie name, when both use the same configuration, backend port, base path, and schema."
+  },
+  {
     "key": "application-tools.database-migrate",
     "title": "An app operator applies pending database migrations",
     "expected": "The application reports the migrations as applied and can read previously stored data."

@@ -52,8 +52,9 @@ const openApiFixes = Object.freeze({
     'of the plugin that owns the route.',
   runAction:
     "Declare the route’s business action in describeRoute(...), for example ...cliRoute({ action: 'orders/read' }). " +
-    'Define the action in your application or plugin, map it to the permission the route enforces, and grant it ' +
-    'through the application’s authorization configuration to the runs that should be allowed to call it. ' +
+    'Map the action to the permission the route enforces in the application’s CLI action gate, such as ' +
+    'CLI_ACTIONS in server/providers/cli-action-gate.ts in the Default app. Include the action in the ' +
+    'configuration of each agent whose runs should be allowed to call the route. ' +
     'Check that permission in the route’s guard or handler.',
   agentRead:
     'For an application-owned read route, declare runToken in its own security, accept scoped credentials, and ' +
