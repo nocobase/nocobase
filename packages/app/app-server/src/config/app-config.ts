@@ -40,6 +40,7 @@ export class AppConfig {
   private current: Config | undefined;
   private defaults = new Config();
   private overrides = new Config();
+  private readonly runtimeOverrides = new Map<string, ConfigMap[string]>();
   private readonly sections = new Map<string, AppConfigRules>();
   private reloadPromise: Promise<AppConfigReloadResult> | undefined;
   private logger?: Pick<Logger, 'debug'>;
@@ -107,9 +108,29 @@ export class AppConfig {
     defaults.merge(new Config({}, values));
     const next = defaults.copy();
     next.merge(this.overrides);
-    normalizeNotificationChannelAliases(next);
+    this.applyRuntimeOverrides(next);
     this.defaults = defaults;
     this.current = next;
+  }
+
+  /**
+   * Replaces configuration values in this runtime without changing their sources.
+   * A later reload or merge of defaults keeps the replacements.
+   */
+  public overrideRuntimeValues(values: ConfigMap): void {
+    const current = this.requireCurrent().copy();
+    for (const [key, value] of Object.entries(values)) {
+      this.runtimeOverrides.set(key, value);
+    }
+    this.applyRuntimeOverrides(current);
+    this.current = current;
+  }
+
+  private applyRuntimeOverrides(config: Config): void {
+    for (const [key, value] of this.runtimeOverrides) {
+      config.set(key, value);
+    }
+    normalizeNotificationChannelAliases(config);
   }
 
   /**
@@ -316,7 +337,7 @@ export class AppConfig {
     }
     const next = this.defaults.copy();
     next.merge(overrides);
-    normalizeNotificationChannelAliases(next);
+    this.applyRuntimeOverrides(next);
     this.overrides = overrides;
     return next;
   }

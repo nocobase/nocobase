@@ -124,7 +124,7 @@ export interface ApiRouterSource {
   readonly forwardedApiRoutes?: ApiForwardedRoutes;
 }
 
-const httpMethods = [
+export const httpMethods = [
   'get',
   'put',
   'post',
@@ -454,7 +454,7 @@ async function generateRouterSpecs(
 }
 
 /** An OpenAPI path for a Hono path, `/apps/:appId{[a-z]+}` becoming `/apps/{appId}`, as hono-openapi converts it. */
-function toOpenApiPath(path: string): string {
+export function toOpenApiPath(path: string): string {
   return path
     .split('/')
     .map((segment) => {

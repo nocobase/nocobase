@@ -152,7 +152,7 @@
     "dev": "nocobase dev",
     "build": "node scripts/build.mjs",
     "start": "nocobase start",
-    "check": "pnpm check:packages && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "check": "pnpm check:packages && pnpm nocobase openapi check && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "fix": "pnpm lint:fix && pnpm format",
     "typecheck": "tsc -b tsconfig.json tsconfig.node.json tsconfig.server.json --noEmit --checkers 1",
     "lint": "oxlint --type-aware --deny-warnings",

@@ -59,6 +59,27 @@ describe('AppConfig', () => {
     expect(config.get('feature.label')).toBe('file');
   });
 
+  it('keeps a runtime replacement above file values, defaults and reloads', async () => {
+    const file = path.join(directory(), 'config.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        database: { filename: 'development.sqlite', host: 'db' },
+      }),
+    );
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.overrideRuntimeValues({
+      database: { filename: 'temporary.sqlite' },
+    });
+    config.mergeDefaults({ database: { dialect: 'postgres' } });
+    await config.reload();
+    expect(config.get('database')).toEqual({ filename: 'temporary.sqlite' });
+    expect(config.layers().overrides).toEqual({
+      database: { filename: 'development.sqlite', host: 'db' },
+    });
+  });
+
   it('prefers YAML when resolving an extensionless filename', async () => {
     const file = path.join(directory(), 'config');
     writeFileSync(file + '.toml', 'label = "toml"');

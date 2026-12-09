@@ -1,0 +1,79 @@
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import type { Application } from '@nocobase/app-server';
+import {
+  resolveDatabaseConfig,
+  type AppDatabaseConfig,
+} from '@nocobase/app-server/database';
+
+import { withAppInstance } from '../command/lifecycle.ts';
+import { appContextOf, type AppCommand } from '../context.ts';
+
+export async function withOpenApiApplication<T>(
+  command: AppCommand,
+  use: (app: Application) => Promise<T>,
+): Promise<T> {
+  const context = appContextOf(command);
+  const directory = await mkdtemp(path.join(tmpdir(), 'nocobase-openapi-'));
+  try {
+    return await withAppInstance(
+      {
+        ...context,
+        loadRuntime: () =>
+          context.loadRuntime({
+            prepareDatabaseDrivers: false,
+            env: { APP_STORAGE_DIR: path.join(directory, 'storage') },
+          }),
+        createApp: async (runtime) => {
+          const database = runtime.config.get<AppDatabaseConfig>('database');
+          if (database && database.default !== 'none') {
+            // Copy schema sources and connection names only. Connection URLs, filenames and custom drivers
+            // must never reach the temporary application, even when they were supplied through code or env.
+            const isolated = await resolveDatabaseConfig({
+              default: database.default,
+              migrations: { ...database.migrations, autoRun: true },
+              seeds: { ...database.seeds, autoRun: true },
+              connections: Object.fromEntries(
+                Object.entries(database.connections).map(
+                  ([name, connection], index) => [
+                    name,
+                    {
+                      dialect: 'sqlite',
+                      filename: path.join(
+                        directory,
+                        `connection-${index}.sqlite`,
+                      ),
+                      schemaManagement: connection.schemaManagement,
+                      migrations: { ...connection.migrations, autoRun: true },
+                      seeds: { ...connection.seeds, autoRun: true },
+                    },
+                  ],
+                ),
+              ),
+            } satisfies AppDatabaseConfig);
+            runtime.config.overrideRuntimeValues({ database: isolated });
+          }
+          if (
+            runtime.config.get('auth') &&
+            !runtime.config.get('auth.secret')
+          ) {
+            runtime.config.overrideRuntimeValues({
+              'auth.secret': randomBytes(32).toString('hex'),
+            });
+          }
+          return context.createApp(runtime);
+        },
+      },
+      async (app) => {
+        await app.start();
+        return use(app);
+      },
+      { onCleanupFailure: (error) => command.warn(error.message) },
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
