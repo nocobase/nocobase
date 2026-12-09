@@ -7,7 +7,7 @@ function: Application configuration file
   {
     "key": "configuration-file.read-effective",
     "title": "An operator identifies where an effective configuration value comes from",
-    "expected": "The CLI lists the requested leaf values with their source and masks secrets."
+    "expected": "The CLI lists the requested leaf values with their source and masks secrets, including connection URLs that contain passwords."
   },
   {
     "key": "configuration-file.set-yaml",
@@ -23,6 +23,11 @@ function: Application configuration file
     "key": "configuration-file.reject-stale-edit",
     "title": "An operator avoids overwriting a newer configuration edit",
     "expected": "The CLI reports a revision conflict and the newer configuration remains intact."
+  },
+  {
+    "key": "configuration-file.report-write-lock",
+    "title": "An operator identifies why a configuration edit is blocked",
+    "expected": "The CLI reports the path of the existing lock file and leaves the configuration intact."
   }
 ]
 ```

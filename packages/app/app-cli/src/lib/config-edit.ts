@@ -41,6 +41,7 @@ type ConfigFileErrorReason =
   | 'unsupported-format'
   | 'not-a-section'
   | 'revision-conflict'
+  | 'config-file-locked'
   | 'config-not-loadable';
 
 export class ConfigFileError extends Error {
@@ -394,8 +395,19 @@ async function replaceConfigFile(
   try {
     lock = await open(lockPath, 'wx', 0o600);
   } catch (error) {
-    // A deployment can mount a writable config file inside a read-only directory.
     const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'EEXIST') {
+      throw new ConfigFileError(
+        'config-file-locked',
+        `The configuration file is locked by ${JSON.stringify(lockPath)}.`,
+        {
+          message:
+            'Wait for the current edit to finish. If no edit is running, remove the stale lock file and retry.',
+        },
+        { lockPath },
+      );
+    }
+    // A deployment can mount a writable config file inside a read-only directory.
     if (code !== 'EACCES' && code !== 'EPERM' && code !== 'EROFS') throw error;
     await replaceMountedConfigFile(target, text, revision);
     return;

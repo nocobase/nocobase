@@ -52,7 +52,7 @@ export async function runConfigGet(
   const items = new Map<string, ConfigGetItem>();
   const missing = new Set<string>();
   const visit = (key: string, value: ConfigValue): void => {
-    const secret = sensitivePath(key, config);
+    const secret = isSecretValue(config, key, value);
     if (isMapping(value) && !secret) {
       for (const [part, child] of Object.entries(value))
         visit(key ? `${key}.${part}` : part, child);
@@ -62,7 +62,7 @@ export async function runConfigGet(
     const variable = variableFor(config, key);
     items.set(key, {
       path: key,
-      value: jsonValue(config, key, value),
+      value: jsonValue(config, key, value, secret),
       source: variable
         ? 'env'
         : valueAt(config.overrides, key) === undefined
@@ -84,13 +84,31 @@ export async function runConfigGet(
   return { items: [...items.values()], missing: [...missing], revision };
 }
 
+function isSecretValue(
+  config: ConfigSnapshot,
+  key: string,
+  value: ConfigValue,
+): boolean {
+  return (
+    sensitivePath(key, config) ||
+    (typeof value === 'string' && hasUrlPassword(value))
+  );
+}
+
+function hasUrlPassword(value: string): boolean {
+  if (URL.parse(value)?.password) return true;
+  // Driver-specific authorities, such as PostgreSQL host lists with ports, can fail WHATWG URL parsing.
+  return /^\s*[a-z][a-z0-9+.-]*:\/\/[^:/?#]*:[^/?#]+@/iu.test(value);
+}
+
 // Lists are returned as a single leaf. Redact their members too, without invoking a custom object's toJSON.
 function jsonValue(
   config: ConfigSnapshot,
   key: string,
   value: ConfigValue,
+  secret = isSecretValue(config, key, value),
 ): unknown {
-  if (sensitivePath(key, config)) return '[redacted]';
+  if (secret) return '[redacted]';
   if (Array.isArray(value)) {
     return (value as readonly ConfigValue[]).map((child, index) =>
       jsonValue(config, `${key}.${index}`, child),

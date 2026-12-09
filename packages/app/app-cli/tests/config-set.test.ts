@@ -523,6 +523,29 @@ describe('configuration file commands', () => {
   });
 
   it.each([AppConfigSet, AppConfigUnset])(
+    'reports an existing configuration lock without changing the file',
+    async (type) => {
+      const fixture = await createApplication();
+      const lockPath = `${fixture.configFile}.lock`;
+      await writeFile(lockPath, '');
+      const output = await runAppCommand(bindAppCommand(type, fixture), [
+        type === AppConfigSet ? 'server.port=14500' : 'server.port',
+        '--json',
+      ]);
+      expect(output.exitCode).toBe(1);
+      expect(output.json()).toMatchObject({
+        error: {
+          code: 'CONFIG_FILE_LOCKED',
+          message: expect.stringContaining('configuration file is locked'),
+          details: { lockPath },
+        },
+      });
+      expect(await readFile(fixture.configFile, 'utf8')).toBe(FILE);
+      expect(await readFile(lockPath, 'utf8')).toBe('');
+    },
+  );
+
+  it.each([AppConfigSet, AppConfigUnset])(
     'rejects a stale revision before writing',
     async (type) => {
       const { rootDir, configFile, loadRuntime } = await createApplication();
@@ -830,6 +853,54 @@ describe('configuration file commands', () => {
     expect(
       output.stdout + output.stderr + human.stdout + human.stderr,
     ).not.toMatch(/private-value|hidden-map-key/u);
+  });
+
+  it('redacts URL passwords in scalar and list values in both output formats', async () => {
+    const fixture = await createApplication({
+      file:
+        FILE +
+        [
+          'integrations:',
+          '  url: postgresql://reader:pg-private%40example@db.example.test:5432,replica.example.test:5432/app',
+          '  endpoint: https://api.example.test',
+          '  pools:',
+          '    - connectionString: redis://:redis-private@example.test/0',
+          '      name: cache',
+          '',
+        ].join('\n'),
+    });
+    const command = bindAppCommand(AppConfigGet, fixture);
+    const output = await runAppCommand(command, ['integrations', '--json']);
+    expect(output.json()).toMatchObject({
+      ok: true,
+      result: {
+        data: {
+          items: [
+            {
+              path: 'integrations.url',
+              value: '[redacted]',
+              source: 'file',
+              secret: true,
+            },
+            {
+              path: 'integrations.endpoint',
+              value: 'https://api.example.test',
+            },
+            {
+              path: 'integrations.pools',
+              value: [{ connectionString: '[redacted]', name: 'cache' }],
+            },
+          ],
+        },
+      },
+    });
+    const human = await runAppCommand(command, ['integrations']);
+    expect(human.stdout).toContain('integrations.url = "[redacted]"');
+    expect(human.stdout).toContain('"connectionString":"[redacted]"');
+    expect(human.stdout).toContain('https://api.example.test');
+    expect(
+      output.stdout + output.stderr + human.stdout + human.stderr,
+    ).not.toMatch(/pg-private|redis-private/u);
   });
 
   it('directs an unloadable config to config check without exposing its diagnostic', async () => {
