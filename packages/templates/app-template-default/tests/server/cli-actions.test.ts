@@ -7,6 +7,10 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
 } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import {
+  findApiRoutesMissingAgentAccess,
+  findUndeclaredApiRoutes,
+} from '@nocobase/app-server/router';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 const test = createAppTest({
@@ -41,6 +45,11 @@ const scopeCommands = (manifest: Manifest) => ({
     .filter((command) => command.id.startsWith('user:scope:'))
     .map((command) => `${command.id}:${command.reason}`)
     .sort(),
+});
+
+test('application-owned GET routes declare their agent access', ({ app }) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  expect(findApiRoutesMissingAgentAccess(app)).toEqual([]);
 });
 
 test('the command line offers the user scope commands to whoever may read users, from their signed-in identity', async ({

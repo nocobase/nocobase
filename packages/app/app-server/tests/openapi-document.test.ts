@@ -13,6 +13,7 @@ import {
   defineApiRoutes,
   defineRootRoutes,
   describeRoute,
+  findApiRoutesMissingAgentAccess,
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
   generateApiDocument,
@@ -273,6 +274,111 @@ describe('API document', () => {
         tags: ['Admin'],
       },
     ]);
+  });
+
+  it('requires a deliberate agent access declaration only for application-owned GET routes', async () => {
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    app.addRoutes(healthCheckApiRoutes);
+    app.addRuntimeContributions({
+      plugins: {
+        appPackageName: '@nocobase/app-test',
+        plugins: [
+          {
+            definition: defineServerPlugin({
+              baseDir: import.meta.dirname,
+              packageName: '@nocobase/app-plugin-shop',
+              routes: [defineApiRoutes(() => shopRouter())],
+            }),
+            metadata: {
+              packageName: '@nocobase/app-plugin-shop',
+              version: 'test',
+              rootDir: '/test/plugins/shop',
+              jobLocations: [],
+            },
+          },
+        ],
+      },
+      serviceProviders: [],
+      routes: [
+        defineApiRoutes(() => {
+          const reply = (context: Context) => context.json({ data: null });
+          return new Hono()
+            .use(
+              '/projects/*',
+              describeRoute({
+                security: [{ runToken: [] }],
+                'x-agent-read-opt-out': 'Reserved for the project dashboard.',
+              }),
+            )
+            .get(
+              '/projects',
+              describeRoute({ summary: 'List projects' }),
+              reply,
+            )
+            .get(
+              '/projects/:id',
+              describeRoute({ security: [{ runToken: [] }] }),
+              reply,
+            )
+            .get(
+              '/projects/private',
+              describeRoute({
+                'x-agent-read-opt-out': 'Reserved for the project dashboard.',
+              }),
+              reply,
+            )
+            .get(
+              '/projects/blank',
+              describeRoute({ 'x-agent-read-opt-out': ' ' }),
+              reply,
+            )
+            .get('/projects/internal', describeRoute({ hide: true }), reply)
+            .get(
+              '/projects/internal-report',
+              describeRoute({
+                hide: true,
+                'x-agent-read-opt-out': 'Read by the application shell.',
+              }),
+              reply,
+            )
+            .use(
+              '/reports/*',
+              describeRoute({
+                'x-agent-read-opt-out': 'Reserved for the reporting dashboard.',
+              }),
+            )
+            .get('/reports/undocumented', reply)
+            .get(
+              '/reports/recent',
+              describeRoute({ summary: 'List recent reports' }),
+              reply,
+            )
+            .post(
+              '/projects',
+              describeRoute({ summary: 'Create a project' }),
+              reply,
+            );
+        }),
+      ],
+    });
+    await app.start();
+    try {
+      expect(findApiRoutesMissingAgentAccess(app)).toEqual([
+        { method: 'GET', path: '/api/projects' },
+        { method: 'GET', path: '/api/projects/blank' },
+        { method: 'GET', path: '/api/projects/internal' },
+        { method: 'GET', path: '/api/reports/recent' },
+      ]);
+      expect(findUndeclaredApiRoutes(app)).toContainEqual({
+        method: 'GET',
+        path: '/api/reports/undocumented',
+      });
+    } finally {
+      await app.shutdown();
+    }
   });
 
   it('describes an API route override instead of the plugin endpoint it replaces', async () => {

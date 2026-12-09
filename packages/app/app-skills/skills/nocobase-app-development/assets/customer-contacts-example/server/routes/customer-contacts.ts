@@ -105,14 +105,22 @@ const BatchResult = z.object({
   failed: z.number(),
 });
 const Saved = z.object({ saved: z.boolean() });
+const signedInRead = {
+  'x-agent-read-opt-out':
+    'This example keeps customer, contact and sales representative data in the signed-in CRM workflow.',
+};
 const doc = (
   operationId: string,
   summary: string,
   schema: z.ZodType,
-  list = false,
-  status = 200,
+  {
+    list = false,
+    status = 200,
+    ...options
+  }: Partial<typeof signedInRead> & { list?: boolean; status?: number } = {},
 ) =>
   describeRoute({
+    ...options,
     tags: ['CustomerContactsExample'],
     operationId,
     summary,
@@ -164,7 +172,10 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
   const database = app.container.resolve(databaseManagerToken);
   router.get(
     '/customerContacts/customers',
-    doc('crmExampleListCustomers', 'List permitted customers', Customer, true),
+    doc('crmExampleListCustomers', 'List permitted customers', Customer, {
+      ...signedInRead,
+      list: true,
+    }),
     apiValidator('query', Query),
     async (c) =>
       c.json(
@@ -180,7 +191,7 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
       'crmExampleCustomerOptions',
       'Search permitted customer options',
       Customer,
-      true,
+      { ...signedInRead, list: true },
     ),
     apiValidator('query', Query),
     async (c) =>
@@ -193,7 +204,10 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
   );
   router.get(
     '/customerContacts/salesReps/options',
-    doc('crmExampleRepOptions', 'Search permitted active owners', Rep, true),
+    doc('crmExampleRepOptions', 'Search permitted active owners', Rep, {
+      ...signedInRead,
+      list: true,
+    }),
     apiValidator('query', Query),
     async (c) =>
       c.json(
@@ -205,7 +219,7 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
   );
   router.get(
     '/customerContacts/salesReps/:id',
-    doc('crmExampleGetRep', 'Read a selected owner', Rep),
+    doc('crmExampleGetRep', 'Read a selected owner', Rep, signedInRead),
     apiValidator('param', Params),
     async (c) =>
       c.json({
@@ -217,7 +231,7 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
   );
   router.get(
     '/customerContacts/customers/:id',
-    doc('crmExampleGetCustomer', 'Read a customer', Customer),
+    doc('crmExampleGetCustomer', 'Read a customer', Customer, signedInRead),
     apiValidator('param', Params),
     async (c) =>
       c.json({
@@ -291,7 +305,7 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
       'crmExampleListContacts',
       'List contacts for a permitted customer',
       Contact,
-      true,
+      { ...signedInRead, list: true },
     ),
     apiValidator('param', Params),
     apiValidator('query', Query),
@@ -305,7 +319,7 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
   );
   router.get(
     '/customerContacts/contacts/:id',
-    doc('crmExampleGetContact', 'Read a contact', Contact),
+    doc('crmExampleGetContact', 'Read a contact', Contact, signedInRead),
     apiValidator('param', Params),
     async (c) =>
       c.json({
@@ -317,7 +331,9 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
   );
   router.post(
     '/customerContacts/contacts',
-    doc('crmExampleCreateContact', 'Create a contact', Contact, false, 201),
+    doc('crmExampleCreateContact', 'Create a contact', Contact, {
+      status: 201,
+    }),
     apiValidator('json', ContactInput),
     async (c) =>
       c.json(

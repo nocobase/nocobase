@@ -20,6 +20,7 @@ export {
   type ApiErrorResponseCode,
 } from './components.js';
 export {
+  findApiRoutesMissingAgentAccess,
   findUndeclaredApiRoutes,
   generateApiDocument,
   inspectApiRoutes,
