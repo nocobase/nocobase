@@ -1,19 +1,9 @@
-// Builds the API document of the default application template and fails when it is incomplete: a `/api` route that
-// declares neither `describeRoute({...})` nor `describeRoute({ hide: true })` (as `findUndeclaredApiRoutes` reports
-// it), a documented operation without `tags`, `summary` or `operationId`, an `operationId` two operations share, and a
-// schema reference `findApiDocumentSchemaProblems` cannot resolve.
-//
-// Each application starts the way its tests start it — its own runtime, providers and plugins on SQLite test
-// databases, so no database server is needed — in a child process that `scripts/check-openapi-app.mjs` runs under tsx.
-// There is no stored snapshot to compare against: the check judges the document the current sources produce.
+// Checks each template's assembled OpenAPI document with the same rules as `nocobase openapi check --all`.
+// NocoBase 3 Pro calls runOpenApiCheck through its vendor/nocobase3 submodule, with an extend module adding plugins.
 //
 // Usage:
 //   node scripts/check-openapi.mjs                 # every template
 //   node scripts/check-openapi.mjs default         # the named templates only
-//
-// Another repository reuses the check by importing `runOpenApiCheck` and passing its own targets, each an application
-// directory plus an optional `extend` module that adds plugins to it. NocoBase 3 Pro does this through its
-// `vendor/nocobase3` submodule, checking the OSS default template with its commercial plugins added.
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -48,15 +38,6 @@ export function templateTargets(root = repositoryRoot) {
   return [{ name: 'default', appDir: template('default') }];
 }
 
-/**
- * The security schemes of credentials a run carries: a route that accepts one acts for someone else within the actions
- * the run was given, so it names the business action it performs.
- */
-export const runSchemes = Object.freeze(['runToken']);
-
-/** The command manifest and its reference take every caller's credential and perform nothing. */
-const RUN_ACTION_EXEMPT = new Set(['cliGetManifest', 'cliGetReference']);
-
 /** Every documented operation in the document, as `{ operation, operationId, tags, summary, security, cli }`. */
 export function documentOperations(document) {
   return Object.entries(document?.paths ?? {}).flatMap(([route, item]) =>
@@ -79,126 +60,6 @@ export function documentOperations(document) {
 
 const SPEC =
   'packages/app/app-skills/skills/nocobase-app-development/references/http-api.md';
-
-/** How to fix each kind of problem, printed under it so a failing run says what to change, not only what is wrong. */
-export const openApiFixes = Object.freeze({
-  undeclared:
-    'Add describeRoute({ tags, summary, operationId, responses }) to the route, after its authentication and ' +
-    'permission middleware and before its apiValidator(...) calls, with tags the plugin name in PascalCase and an ' +
-    'operationId of namespace + verb + resource. Only a route the specification lets you hide (the application ' +
-    'shell, a browser-only flow, the docs routes, a transport endpoint, an unconfigured fallback) takes ' +
-    'describeRoute({ hide: true }) instead, with a comment saying why.',
-  forwarded:
-    'A runtime dispatcher forwards this path to something the document cannot describe. Register a Hono router ' +
-    'whose routes declare describeRoute(...) instead: through authz.routes.add(path, createRouteHandler(router)) ' +
-    "for the authorization plugin, or apiDocs.addApiRouter({ owner, prefix, scope, router }) for a plugin's own " +
-    'dispatcher. A route declared outside the forwarded path is never reached: move it under that path or delete it.',
-  missing:
-    'Complete its describeRoute(...): tags is the plugin name in PascalCase, summary an English verb phrase, and ' +
-    'operationId namespace + verb + resource in camelCase, such as workflowsListWorkflowRuns.',
-  duplicate:
-    'Rename one of the two operationIds. They are unique across the application, so start each with the namespace ' +
-    'of the plugin that owns the route.',
-  runAction:
-    "Name the business action the route performs in its x-cli extension, ...cliRoute({ action: 'pm.issues/edit' }), " +
-    "so the run principal can check the run holds it; a route about the run itself uses the agents plugin's " +
-    'RUN_SELF_ACTION. Do not borrow an unrelated action: add a grantable one to the plugin and to the agent catalog.',
-  agentRead:
-    'For an application-owned read route, declare runToken in its own security, accept scoped credentials, and ' +
-    "map its CLI action to the route's permission. To keep it closed to agents, set 'x-agent-read-opt-out' " +
-    "to a reason in the GET's own describeRoute(...), including when it is hidden.",
-  schema:
-    'A $ref points nowhere or a component has a generated name. Give a schema that several routes share a unique ' +
-    ".meta({ ref: '<PluginName><Thing>' }) and do not reuse a ref for two different schemas; run " +
-    "findApiDocumentSchemaProblems(document) in the plugin's tests to see the same list.",
-});
-
-/**
- * The problems in one application's inspection, each `{ message, fix }`: what is wrong, then what to change.
- * `inspection` is what `check-openapi-app.mjs` writes: `{ routes, missingAgentAccess, schemaProblems, document }`.
- */
-export function findOpenApiProblems(inspection) {
-  const problems = [];
-  for (const route of inspection.routes ?? []) {
-    if (!route.declared) {
-      // A route registered as undeclared, or one declared where its dispatcher never forwards, says why itself.
-      problems.push(
-        route.reason
-          ? {
-              message: `${route.method} ${route.path}: ${route.reason}`,
-              fix: openApiFixes.forwarded,
-            }
-          : {
-              message: `${route.method} ${route.path}: declares neither describeRoute({...}) nor describeRoute({ hide: true }).`,
-              fix: openApiFixes.undeclared,
-            },
-      );
-    }
-  }
-  for (const { method, path } of inspection.missingAgentAccess ?? []) {
-    problems.push({
-      message: `${method} ${path}: must declare runToken or an explicit agent read opt-out.`,
-      fix: openApiFixes.agentRead,
-    });
-  }
-  const seen = new Map();
-  for (const {
-    operation,
-    operationId,
-    tags,
-    summary,
-    security,
-    cli,
-  } of documentOperations(inspection.document)) {
-    // The shared runToken transport also carries native OnlineAgent credentials. Explicit person-only commands
-    // exclude real Runs; their route guards must still enforce that identity boundary at request time.
-    const personOnly =
-      Array.isArray(cli?.identities) &&
-      cli.identities.length === 1 &&
-      cli.identities[0] === 'person';
-    const takesRun = (security ?? []).some((requirement) =>
-      runSchemes.some((scheme) => scheme in (requirement ?? {})),
-    );
-    if (
-      takesRun &&
-      !personOnly &&
-      !RUN_ACTION_EXEMPT.has(operationId) &&
-      !(cli && typeof cli === 'object' && cli.action)
-    ) {
-      problems.push({
-        message: `${operation}: accepts a run token but declares no business action.`,
-        fix: openApiFixes.runAction,
-      });
-    }
-    const missing = [
-      ...(Array.isArray(tags) && tags.length > 0 ? [] : ['tags']),
-      ...(typeof summary === 'string' && summary.trim() ? [] : ['summary']),
-      ...(typeof operationId === 'string' && operationId
-        ? []
-        : ['operationId']),
-    ];
-    if (missing.length > 0) {
-      problems.push({
-        message: `${operation}: is documented without ${missing.join(', ')}.`,
-        fix: openApiFixes.missing,
-      });
-    }
-    if (typeof operationId !== 'string' || !operationId) continue;
-    const first = seen.get(operationId);
-    if (first) {
-      problems.push({
-        message: `${operation}: operationId ${operationId} is already used by ${first}.`,
-        fix: openApiFixes.duplicate,
-      });
-    } else {
-      seen.set(operationId, operation);
-    }
-  }
-  for (const problem of inspection.schemaProblems ?? []) {
-    problems.push({ message: `schema: ${problem}`, fix: openApiFixes.schema });
-  }
-  return problems;
-}
 
 function run(command, args, options) {
   return new Promise((resolve, reject) => {
@@ -280,7 +141,7 @@ export async function runOpenApiCheck(
     let inspection;
     try {
       inspection = await inspect(target);
-      problems = findOpenApiProblems(inspection);
+      problems = inspection.problems;
     } catch (cause) {
       problems = [
         {

@@ -1,9 +1,37 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createDefaultCommandContext } from '../src/default-context.ts';
+import { AppConfig } from '@nocobase/app-server/config';
+import { databaseManagerToken } from '@nocobase/db';
+import { DatabaseProvider } from '@nocobase/app-server/database';
+import {
+  JobExecutorServiceProvider,
+  jobExecutorServiceToken,
+} from '@nocobase/app-server/jobs';
+import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
+import {
+  QueueServiceProvider,
+  queueServiceToken,
+} from '@nocobase/app-server/queue';
+import { healthCheckApiRoutes } from '@nocobase/app-server/router';
+import { createAppFromRuntime } from '@nocobase/app-server/runtime';
+import { ServiceProvider } from '@nocobase/service-provider';
+import type { Application } from '@nocobase/app-server';
+import OpenApiCheck from '../src/commands/openapi/check.ts';
+import OpenApiExport from '../src/commands/openapi/export.ts';
+import { bindAppCommand, runAppCommand } from '../src/testing.ts';
+import {
+  createDefaultCommandContext,
+  type AppCommandContextOptions,
+} from '../src/default-context.ts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -169,4 +197,98 @@ it('loads paths containing spaces and URL characters through native Node imports
       { timeout: 15000, stdio: 'pipe' },
     ),
   ).not.toThrow();
+});
+
+it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () => {
+  const rootDir = fixture('ts', 'context-openapi-');
+  const file = path.join(rootDir, 'config.json');
+  const output = path.join(rootDir, 'openapi.json');
+  const address = { host: '127.0.0.1', port: 1 };
+  const backend = { adapter: 'redis', connection: address };
+  writeFileSync(
+    file,
+    JSON.stringify({
+      database: {
+        default: 'main',
+        connections: {
+          main: {
+            dialect: 'postgres',
+            database: 'offline_fixture',
+            ...address,
+          },
+        },
+      },
+      queue: { default: 'remote', backends: { remote: backend } },
+      jobs: { default: 'remote', backends: { remote: backend } },
+      realtime: { broker: { adapter: 'redis', url: 'redis://127.0.0.1:1' } },
+    }),
+  );
+
+  class WorkloadProvider extends ServiceProvider<Application> {
+    override async boot(): Promise<void> {
+      await this.app.container
+        .resolve(databaseManagerToken)
+        .connection()
+        .schemaInspector.listPhysicalCollections();
+      this.app.container
+        .resolve(queueServiceToken)
+        .consumer('fixture', 'remote')
+        .consume(async () => {});
+      await this.app.container
+        .resolve(jobExecutorServiceToken)
+        .getJobExecutor('fixture', 'remote')
+        .setup();
+    }
+  }
+
+  const context: AppCommandContextOptions = {
+    rootDir,
+    loadRuntime: (options) =>
+      resolveStandaloneAppRuntime(
+        {
+          createAppConfig: () => new AppConfig().loadFile(file),
+          defaultConfigs: () => ({
+            app: {
+              name: 'offline-fixture',
+              publicBasePath: '/main',
+              internalBasePath: '',
+              publicApiUrl: '/main/api',
+            },
+          }),
+          plugins: { plugins: [] },
+          serviceProviders: [],
+          routes: [],
+        },
+        { rootDir, ...options },
+      ),
+    createApp: (runtime) => {
+      const app = createAppFromRuntime(runtime);
+      app.addServiceProvider(DatabaseProvider);
+      app.addServiceProvider(QueueServiceProvider, { nodeEnv: 'development' });
+      app.addServiceProvider(JobExecutorServiceProvider, {
+        nodeEnv: 'development',
+      });
+      app.addServiceProvider(WorkloadProvider);
+      app.addRoutes(healthCheckApiRoutes);
+      return app;
+    },
+  };
+
+  const check = await runAppCommand(bindAppCommand(OpenApiCheck, context), [
+    '--all',
+    '--json',
+  ]);
+  expect(check.exitCode).toBeUndefined();
+  expect(check.json()).toMatchObject({ ok: true, result: { problems: [] } });
+  const exported = await runAppCommand(bindAppCommand(OpenApiExport, context), [
+    '--output',
+    output,
+    '--json',
+  ]);
+  expect(exported.exitCode).toBeUndefined();
+  expect(exported.json()).toMatchObject({ ok: true, result: { output } });
+  expect(JSON.parse(readFileSync(output, 'utf8'))).toMatchObject({
+    openapi: '3.1.0',
+    paths: { '/api/healthz': { get: { operationId: 'checkHealth' } } },
+  });
 });

@@ -38,6 +38,8 @@ const EXPECTED_IDS = [
   'dist:retarget',
   'info',
   'locales:check',
+  'openapi:check',
+  'openapi:export',
   'package:remove',
   'plugin:eject',
   'plugin:inspect',

@@ -7,178 +7,25 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveFrom } from '../../scripts/check-openapi-app.mjs';
 import {
-  findOpenApiProblems,
-  openApiFixes,
   runOpenApiCheck,
   templateTargets,
 } from '../../scripts/check-openapi.mjs';
 
-const operation = (operationId, extra = {}) => ({
-  operationId,
-  tags: ['Users'],
-  summary: 'List users',
-  responses: { 200: { description: 'OK' } },
-  ...extra,
-});
-
-/** What `check-openapi-app.mjs` writes for an application whose API is fully declared. */
 function cleanInspection() {
   return {
-    routes: [
-      {
-        method: 'GET',
-        path: '/api/users',
-        declared: true,
-        hidden: false,
-        operationId: 'usersListUsers',
-      },
-      { method: 'GET', path: '/api/locales', declared: true, hidden: true },
-    ],
-    schemaProblems: [],
+    routes: [{}, {}],
+    problems: [],
     document: {
-      openapi: '3.1.0',
-      info: { title: 'app', version: '0.0.0' },
-      paths: { '/api/users': { get: operation('usersListUsers') } },
+      paths: { '/api/users': { get: { operationId: 'usersListUsers' } } },
     },
   };
 }
-
-function messages(problems) {
-  return problems.map(({ message }) => message);
-}
-
-test('pairs every kind of problem with how to fix it', () => {
-  const inspection = cleanInspection();
-  inspection.routes.push(
-    { method: 'GET', path: '/api/a', declared: false, hidden: false },
-    {
-      method: 'ALL',
-      path: '/api/b',
-      declared: false,
-      hidden: false,
-      reason: 'A plain function handler cannot be described.',
-    },
-  );
-  inspection.document.paths['/api/c'] = {
-    get: operation(undefined, { tags: [] }),
-    post: operation('usersListUsers'),
-  };
-  inspection.missingAgentAccess = [{ method: 'GET', path: '/api/records' }];
-  inspection.schemaProblems.push('#/$defs/User does not resolve.');
-  assert.deepEqual(
-    findOpenApiProblems(inspection).map(({ fix }) => fix),
-    [
-      openApiFixes.undeclared,
-      openApiFixes.forwarded,
-      openApiFixes.agentRead,
-      openApiFixes.missing,
-      openApiFixes.duplicate,
-      openApiFixes.schema,
-    ],
-  );
-});
-
-test('finds nothing in a fully declared application', () => {
-  assert.deepEqual(findOpenApiProblems(cleanInspection()), []);
-});
-
-test('reports an undeclared route, missing fields, duplicates and schema problems', () => {
-  const inspection = cleanInspection();
-  inspection.routes.push({
-    method: 'POST',
-    path: '/api/users/:userId/disable',
-    declared: false,
-    hidden: false,
-  });
-  inspection.document.paths['/api/users/{userId}'] = {
-    // Path-level parameters are not an operation and must not be reported.
-    parameters: [{ name: 'userId', in: 'path' }],
-    get: operation(undefined, { tags: [], summary: ' ' }),
-    delete: operation('usersListUsers'),
-  };
-  inspection.schemaProblems.push('#/$defs/User does not resolve.');
-
-  assert.deepEqual(messages(findOpenApiProblems(inspection)), [
-    'POST /api/users/:userId/disable: declares neither describeRoute({...}) nor describeRoute({ hide: true }).',
-    'GET /api/users/{userId}: is documented without tags, summary, operationId.',
-    'DELETE /api/users/{userId}: operationId usersListUsers is already used by GET /api/users.',
-    'schema: #/$defs/User does not resolve.',
-  ]);
-});
-
-test('requires a route that accepts a run token to declare its business action', () => {
-  const inspection = cleanInspection();
-  const run = [{ apiKeyAuth: [] }, { runToken: [] }];
-  inspection.document.paths['/api/issues/{issueId}'] = {
-    get: operation('issuesGet', {
-      security: run,
-      'x-cli': { action: 'pm.issues/view' },
-    }),
-    patch: operation('issuesUpdate', { security: run }),
-    delete: operation('issuesDelete', { security: run, 'x-cli': false }),
-    post: operation('issuesClose', { security: [{ apiKeyAuth: [] }] }),
-  };
-
-  const problems = findOpenApiProblems(inspection);
-  assert.deepEqual(messages(problems), [
-    'DELETE /api/issues/{issueId}: accepts a run token but declares no business action.',
-    'PATCH /api/issues/{issueId}: accepts a run token but declares no business action.',
-  ]);
-  assert.equal(problems[0].fix, openApiFixes.runAction);
-});
-
-test('distinguishes explicit person-only shared-token commands from actual Run-capable routes', () => {
-  for (const identities of [
-    undefined,
-    [],
-    ['run'],
-    ['person', 'run'],
-    ['unknown'],
-    'person',
-    ['person'],
-  ]) {
-    const inspection = cleanInspection();
-    inspection.document.paths['/api/conversations/{id}'] = {
-      get: operation('agentsGetConversation', {
-        security: [{ runToken: [] }],
-        'x-cli': { identities },
-      }),
-    };
-    const problems = findOpenApiProblems(inspection);
-    assert.equal(
-      problems.length,
-      Array.isArray(identities) &&
-        identities.length === 1 &&
-        identities[0] === 'person'
-        ? 0
-        : 1,
-    );
-    if (problems.length) assert.equal(problems[0].fix, openApiFixes.runAction);
-  }
-});
-
-test('reports why a route counts as undeclared when the inspection says so', () => {
-  const inspection = cleanInspection();
-  inspection.routes.push({
-    method: 'ALL',
-    path: '/api/authorization/handWritten',
-    declared: false,
-    hidden: false,
-    reason: 'A plain function handler cannot be described.',
-  });
-
-  assert.deepEqual(messages(findOpenApiProblems(inspection)), [
-    'ALL /api/authorization/handWritten: A plain function handler cannot be described.',
-  ]);
-});
 
 test('fails the run and lists the problems of each failing application', async () => {
   const failing = cleanInspection();
-  failing.routes.push({
-    method: 'GET',
-    path: '/api/undeclared',
-    declared: false,
-    hidden: false,
+  failing.problems.push({
+    message: 'GET /api/undeclared: missing describeRoute().',
+    fix: 'Declare the route.',
   });
   const inspections = new Map([
     ['clean', cleanInspection()],
@@ -206,11 +53,9 @@ test('fails the run and lists the problems of each failing application', async (
   assert.ok(logged.includes('  ok: 2 routes, 1 documented operations'));
   assert.ok(errors.includes('  failing: 1 problem'));
   assert.ok(
-    errors.includes(
-      '    GET /api/undeclared: declares neither describeRoute({...}) nor describeRoute({ hide: true }).',
-    ),
+    errors.includes('    GET /api/undeclared: missing describeRoute().'),
   );
-  assert.ok(errors.includes(`      Fix: ${openApiFixes.undeclared}`));
+  assert.ok(errors.includes('      Fix: Declare the route.'));
   assert.ok(
     errors.includes(
       '    could not build the document: the application did not start',

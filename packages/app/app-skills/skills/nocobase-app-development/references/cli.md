@@ -32,6 +32,8 @@ Write `pnpm nocobase`, not a bare `nocobase`: a machine may have an unrelated gl
 | Load outstanding sample data in development                           | `pnpm nocobase db sample`                                                              |
 | Read the current data model                                           | the files under `database/<connection>/collections/`, see below                        |
 | Find Collection metadata that disagrees with its table                | `pnpm nocobase collections doctor`                                                     |
+| Check the route declarations and schemas after an API change          | `pnpm nocobase openapi check` (`--all` includes plugin and framework routes)           |
+| Read the OpenAPI document without a running server                    | `pnpm nocobase openapi export --output openapi.json`                                   |
 | Check that client and server declare the same languages               | `pnpm nocobase locales check`                                                          |
 | Add, remove or update a plugin                                        | `pnpm nocobase plugin register`, `plugin unregister`, `plugin remove`, `plugin update` |
 | Check a plugin's registration without changing anything               | `pnpm nocobase plugin inspect <name> --json`                                           |
