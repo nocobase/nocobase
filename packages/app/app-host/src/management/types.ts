@@ -283,6 +283,11 @@ export interface HostBackup {
   version: string | null;
   /** That release's archive checksum, or the image digest an external service ran. */
   artifact: string | null;
+  /**
+   * The revision of the configuration the App ran with: the last one published to it (`publishAppConfig`), otherwise
+   * its deployment's. Absent when the App has no configuration file.
+   */
+  configRevision?: string;
 }
 
 export interface HostBackupOptions {

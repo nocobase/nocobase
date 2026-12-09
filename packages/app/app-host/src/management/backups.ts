@@ -84,6 +84,8 @@ export class HostBackups {
           config: 'current',
         }),
       );
+      const configRevision =
+        await this.options.reconciler.configRevision(appId);
       const name = archiveName(backupId);
       const archive = `${runner.backupsDir}/${name}`;
       // A repeat after an interrupted run starts over: the archive left behind is not known to be verified.
@@ -130,6 +132,7 @@ export class HostBackups {
           manifest,
           version: spec.artifact?.version ?? null,
           artifact: releaseOf(runner, spec),
+          ...(configRevision !== undefined ? { configRevision } : {}),
         };
         await this.writeRecord({ ...backup, location: runner.location });
         return backup;

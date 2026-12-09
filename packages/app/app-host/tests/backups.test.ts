@@ -257,9 +257,12 @@ describe('backups on a managed Host', () => {
       ...deployment,
       config: { provider: 'file', content: 'demo: A\n', revision: 'config-d' },
     });
-    await host.publishAppConfig('demo', 'demo: B\n');
+    await host.publishAppConfig('demo', 'demo: B\n', { revision: 'config-e' });
     await commands();
-    await host.createBackup!('demo', { operationId: 'config-b', scope });
+    // The record names the revision published, not the deployment's the file is named after.
+    await expect(
+      host.createBackup!('demo', { operationId: 'config-b', scope }),
+    ).resolves.toMatchObject({ configRevision: 'config-e' });
     expect(await commands()).toEqual([
       'backup create demo: B',
       'backup verify demo: B',

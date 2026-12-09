@@ -17,6 +17,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { constants as fsConstants } from 'node:fs';
 import path from 'node:path';
 
 export class AppVolumeManager {
@@ -108,7 +109,9 @@ export class AppVolumeManager {
 
   /**
    * Replaces a managed configuration file in place, keeping what it held as `<file>.bak.<backupRevision>`: the new
-   * content is written beside it and renamed over it, so the file is always whole. Answers the backup's path.
+   * content is written beside it and renamed over it, so the file is always whole. A backup of the same revision is
+   * never overwritten (publishes that name no revision keep it): the next free `<backupRevision>-<n>` is used instead.
+   * Answers the backup's path.
    */
   async replaceConfig(
     appId: string,
@@ -120,9 +123,17 @@ export class AppVolumeManager {
     if (!revision)
       throw new Error('App configuration is not managed by this host');
     this.assertAppId(backupRevision);
-    const backup = `${configPath}.bak.${backupRevision}`;
-    await copyFile(configPath, backup);
-    await this.writeConfig(appId, revision, content);
+    const taken = new Set(await this.configBackups(appId, configPath));
+    let backup = `${configPath}.bak.${backupRevision}`;
+    for (let n = 2; taken.has(backup); n += 1)
+      backup = `${configPath}.bak.${backupRevision}-${n}`;
+    await copyFile(configPath, backup, fsConstants.COPYFILE_EXCL);
+    try {
+      await this.writeConfig(appId, revision, content);
+    } catch (error) {
+      await rm(backup, { force: true });
+      throw error;
+    }
     return backup;
   }
 

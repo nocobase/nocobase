@@ -26,6 +26,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { c as createTar } from 'tar';
 import { DeploymentCatalog } from '../dist/deployment/catalog.js';
+import { AppVolumeManager } from '../dist/deployment/volume-manager.js';
 import {
   createAppHost,
   type AppHost,
@@ -1800,7 +1801,11 @@ import { randomUUID } from 'node:crypto';
 const levels = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
 const parse = (file) => Object.fromEntries(readFileSync(file, 'utf8').split('\\n')
   .filter((line) => line.includes(': ')).map((line) => line.split(': ').map((part) => part.trim())));
+// CONFIG_RUNTIME picks an older App: \`pr2b\` previews without classifying changes, \`none\` cannot preview.
+const runtime = (scope) => scope.env?.CONFIG_RUNTIME;
+const flag = (scope, name) => Boolean(scope.env?.[name] && existsSync(scope.env[name]));
 export function createServer(scope) {
+  if (flag(scope, 'FAIL_START')) throw new Error('start failed');
   const runtimeId = randomUUID();
   let current = parse(scope.configPath);
   let pending = [];
@@ -1813,19 +1818,26 @@ export function createServer(scope) {
       pendingRestart: changed.filter((key) => !['logging.level', 'reload', 'mail.from'].includes(key)),
     };
   };
+  // Like the App's own validators, the message quotes the value it refuses.
+  const issues = (next) => next['logging.level'] && !levels.includes(next['logging.level'])
+    ? [{ path: 'logging.level', message: '"' + next['logging.level'] + '" is not one of ' + levels.join(', '), level: 'error' }]
+    : [];
   const config = {
     async preview(file) {
       const next = parse(file);
+      if (runtime(scope) === 'pr2b') return { desired: next, issues: issues(next) };
       return {
-        desired: {}, pendingRestartAll: [], ...diff(next),
-        issues: next['logging.level'] && !levels.includes(next['logging.level'])
-          ? [{ path: 'logging.level', message: 'must be one of ' + levels.join(', '), level: 'error' }] : [],
-        shadowed: next['mail.from'] ? [{ path: 'mail.from', by: 'env', variable: 'MAIL_FROM' }] : [],
+        desired: {}, pendingRestartAll: [], ...diff(next), issues: issues(next),
+        shadowed: next['mail.from'] ? [{ path: 'mail.from', by: 'env', variable: 'MAIL_FROM', value: next['mail.from'] }] : [],
       };
     },
     async reload() {
       const next = parse(scope.configPath);
-      const failing = scope.env?.FAIL_RELOAD && existsSync(scope.env.FAIL_RELOAD);
+      if (issues(next).length > 0)
+        throw Object.assign(new Error('invalid'), { issues: issues(next) });
+      if (next.reload === 'errors')
+        return { changedNamespaces: [], errors: [{ path: 'logging', message: 'listener failed', level: 'error' }] };
+      const failing = flag(scope, 'FAIL_RELOAD');
       if (next.reload === 'fail' || failing)
         throw Object.assign(new Error('listener failed'), {
           issues: [{ path: 'logging', message: 'listener failed', level: 'error' }],
@@ -1837,7 +1849,9 @@ export function createServer(scope) {
     },
     status: () => ({
       revision: '8', store: { name: 'file', shared: false }, pendingRestart: pending, pendingRestartAll: [],
-      errors: [], warnings: [{ level: 'warning', code: 'CONFIG_STORE_ORPHAN', path: 'old.path', message: 'ignored' }],
+      errors: current['database.default'] ? [{ path: 'database.default', level: 'error',
+        message: 'names the connection "' + current['database.default'] + '", but no connection is configured.' }] : [],
+      warnings: [{ level: 'warning', code: 'CONFIG_STORE_ORPHAN', path: 'old.path', message: 'ignored' }],
     }),
     layers: () => ({ defaults: {}, overrides: {}, deployment: [{ name: 'config', kind: 'file', values: {
       logging: { level: '[redacted]' }, mail: { from: '[redacted]', transport: '[redacted]' } } }] }),
@@ -1845,6 +1859,7 @@ export function createServer(scope) {
       : key === 'logging.level' ? { source: 'store' } : { source: 'deployment', sourceName: 'config' },
     get: (key) => current[key], raw: () => ({}), mergeDefaults() {}, subscribe: () => () => {},
   };
+  if (runtime(scope) === 'none') delete config.preview;
   return {
     config,
     async fetch(request) {
@@ -1863,6 +1878,7 @@ const BASE_CONFIG = 'logging.level: info\nmail.transport: smtp\n';
 describe('configuration publishing', () => {
   async function configHost(
     fixture?: Awaited<ReturnType<typeof createFixture>>,
+    env: Record<string, string> = {},
   ) {
     const base = fixture ?? (await createFixture());
     if (!fixture) {
@@ -1883,7 +1899,11 @@ describe('configuration publishing', () => {
     const set = deploymentSet(1, base.artifact, {
       activation: 'eager',
       config: { provider: 'file', revision: '15', content: BASE_CONFIG },
-      env: { FAIL_RELOAD: path.join(base.volumesDir, 'fail-reload') },
+      env: {
+        FAIL_RELOAD: path.join(base.volumesDir, 'fail-reload'),
+        FAIL_START: path.join(base.volumesDir, 'fail-start'),
+        ...env,
+      },
     });
     const file = path.join(
       base.volumesDir,
@@ -1912,24 +1932,25 @@ describe('configuration publishing', () => {
     const before = await app();
     const preflight = path.join(fixture.volumesDir, 'customer', 'preflight');
 
-    // An invalid level is refused: the file, the running App and the preflight directory stay as they were.
-    expect(
-      await host.management.publishAppConfig(
-        'customer',
-        'logging.level: verbose\nmail.transport: smtp\n',
-        { revision: '16', mode: 'live-only' },
-      ),
-    ).toEqual({
+    // An invalid level is refused: the file, the running App and the preflight directory stay as they were. The
+    // App's message quotes the value, so only a fixed one is answered.
+    const invalid = await host.management.publishAppConfig(
+      'customer',
+      'logging.level: verbose\nmail.transport: smtp\n',
+      { revision: '16', mode: 'live-only' },
+    );
+    expect(invalid).toEqual({
       ok: false,
       reason: 'CONFIG_INVALID',
       issues: [
         {
           path: 'logging.level',
-          message: 'must be one of trace, debug, info, warn, error, fatal',
+          message: 'The value is not valid',
           level: 'error',
         },
       ],
     });
+    expect(JSON.stringify(invalid)).not.toContain('verbose');
     expect(await readFile(file, 'utf8')).toBe(BASE_CONFIG);
     expect(await readdir(preflight)).toEqual([]);
 
@@ -1948,13 +1969,15 @@ describe('configuration publishing', () => {
     expect(await readFile(file, 'utf8')).toBe(BASE_CONFIG);
 
     const published =
-      'logging.level: debug\nmail.transport: smtp\nmail.from: a\n';
-    expect(
-      await host.management.publishAppConfig('customer', published, {
-        revision: '16',
-        mode: 'live-only',
-      }),
-    ).toEqual({
+      'logging.level: debug\nmail.transport: smtp\nmail.from: sender@example.com\n';
+    const answer = await host.management.publishAppConfig(
+      'customer',
+      published,
+      { revision: '16', mode: 'live-only' },
+    );
+    // The App's shadowed entry also carries the value, which the Host drops.
+    expect(JSON.stringify(answer)).not.toContain('sender@example.com');
+    expect(answer).toEqual({
       ok: true,
       revision: '16',
       applied: ['logging.level'],
@@ -2057,16 +2080,134 @@ describe('configuration publishing', () => {
       'config.15.yml.bak.101',
       'config.15.yml.bak.102',
     ]);
-    // A publish without a revision (an older control plane) is checked the same way.
+    // A publish without a revision (an older control plane) is checked the same way, and keeps the revision the App
+    // had: an older one is still refused afterwards.
     expect(await publish('logging.level: verbose\n')).toMatchObject({
       ok: false,
       reason: 'CONFIG_INVALID',
     });
     expect(await publish(level('info'))).toMatchObject({
       ok: true,
-      revision: createHash('sha256').update(level('info')).digest('hex'),
+      revision: '103',
       changedNamespaces: ['logging'],
     });
+    expect(JSON.parse(await readFile(record, 'utf8'))).toMatchObject({
+      revision: '103',
+      baseSpecRevision: '15',
+    });
+    expect(await publish(level('warn'), '102')).toEqual({
+      ok: false,
+      reason: 'REVISION_NOT_NEWER',
+    });
+    // Two publishes at the same revision keep both earlier files.
+    expect(await publish(level('debug'))).toMatchObject({
+      ok: true,
+      revision: '103',
+    });
+    expect(
+      (await readdir(path.dirname(file)))
+        .filter((name) => name.includes('.bak.'))
+        .sort(),
+    ).toEqual([
+      'config.15.yml.bak.102',
+      'config.15.yml.bak.103',
+      'config.15.yml.bak.103-2',
+    ]);
+    expect(await readFile(`${file}.bak.103`, 'utf8')).toBe(level('fatal'));
+    expect(await readFile(`${file}.bak.103-2`, 'utf8')).toBe(level('info'));
+    expect(await publish(level('trace'), '104')).toMatchObject({
+      ok: true,
+      revision: '104',
+    });
+  });
+
+  it('checks configuration with an App from before changes were classified', async () => {
+    // An App whose check only validates: it guards a publish, but cannot tell live changes from ones needing a restart.
+    const older = await configHost(undefined, { CONFIG_RUNTIME: 'pr2b' });
+    await older.host.management.applyDeploymentSet(older.set);
+    expect(
+      await older.host.management.publishAppConfig(
+        'customer',
+        'logging.level: debug\nmail.transport: smtp\n',
+        { revision: '16', mode: 'live-only' },
+      ),
+    ).toEqual({
+      ok: false,
+      reason: 'CONFIG_REQUIRES_RESTART',
+      issues: [
+        {
+          path: '',
+          message: 'The App cannot tell which changes apply without a restart',
+          level: 'warning',
+        },
+      ],
+    });
+    expect(
+      await older.host.management.publishAppConfig(
+        'customer',
+        'logging.level: verbose\n',
+      ),
+    ).toMatchObject({ ok: false, reason: 'CONFIG_INVALID' });
+    expect(await readFile(older.file, 'utf8')).toBe(BASE_CONFIG);
+    expect(
+      await older.host.management.publishAppConfig(
+        'customer',
+        'logging.level: debug\nmail.transport: smtp\n',
+      ),
+    ).toEqual({
+      ok: true,
+      revision: '15',
+      applied: ['logging'],
+      pendingRestart: [],
+      pendingRestartAll: [],
+      shadowed: [],
+      changedNamespaces: ['logging'],
+    });
+    expect((await older.app()).level).toBe('debug');
+
+    // An App that cannot check at all: live-only is refused; otherwise its own reload refuses an invalid file, which
+    // is put back.
+    const oldest = await configHost(undefined, { CONFIG_RUNTIME: 'none' });
+    await oldest.host.management.applyDeploymentSet(oldest.set);
+    expect(
+      await oldest.host.management.publishAppConfig(
+        'customer',
+        'logging.level: debug\nmail.transport: smtp\n',
+        { mode: 'live-only' },
+      ),
+    ).toMatchObject({
+      ok: false,
+      reason: 'CONFIG_REQUIRES_RESTART',
+      issues: [
+        {
+          message: 'The App cannot check configuration before it is published',
+        },
+      ],
+    });
+    expect(
+      await oldest.host.management.publishAppConfig(
+        'customer',
+        'logging.level: verbose\n',
+      ),
+    ).toEqual({
+      ok: false,
+      reason: 'CONFIG_PUBLISH_FAILED',
+      issues: [
+        {
+          path: 'logging.level',
+          message: 'The value is not valid',
+          level: 'error',
+        },
+      ],
+    });
+    expect(await readFile(oldest.file, 'utf8')).toBe(BASE_CONFIG);
+    expect((await oldest.app()).level).toBe('info');
+    expect(
+      await oldest.host.management.publishAppConfig(
+        'customer',
+        'logging.level: debug\nmail.transport: smtp\n',
+      ),
+    ).toMatchObject({ ok: true, applied: ['logging'] });
   });
 
   it('puts the previous file back when the App cannot reload the published one', async () => {
@@ -2081,7 +2222,9 @@ describe('configuration publishing', () => {
     ).toEqual({
       ok: false,
       reason: 'CONFIG_PUBLISH_FAILED',
-      issues: [{ path: 'logging', message: 'listener failed', level: 'error' }],
+      issues: [
+        { path: 'logging', message: 'The value is not valid', level: 'error' },
+      ],
     });
     expect(await readFile(file, 'utf8')).toBe(BASE_CONFIG);
     expect((await app()).level).toBe('info');
@@ -2111,6 +2254,104 @@ describe('configuration publishing', () => {
     expect(
       (await host.management.getStatus()).deployments[0]?.needsAttention,
     ).toBeUndefined();
+  });
+
+  it('puts the previous file back when the App reports errors or the publish cannot be recorded', async () => {
+    const { host, set, file, record, app } = await configHost();
+    await host.management.applyDeploymentSet(set);
+    const failed = {
+      ok: false,
+      reason: 'CONFIG_PUBLISH_FAILED',
+    };
+    // A reload that answers with errors is a failed one.
+    expect(
+      await host.management.publishAppConfig(
+        'customer',
+        'logging.level: debug\nmail.transport: smtp\nreload: errors\n',
+        { revision: '16' },
+      ),
+    ).toMatchObject(failed);
+    expect(await readFile(file, 'utf8')).toBe(BASE_CONFIG);
+
+    // The App took the file, but its record cannot be written: the App goes back to what it had.
+    await mkdir(record);
+    await writeFile(path.join(record, 'blocker'), '');
+    expect(
+      await host.management.publishAppConfig(
+        'customer',
+        'logging.level: debug\nmail.transport: smtp\n',
+        { revision: '16' },
+      ),
+    ).toEqual({
+      ...failed,
+      issues: [
+        {
+          path: '',
+          message: 'The Host could not record the published configuration',
+          level: 'error',
+        },
+      ],
+    });
+    expect(await readFile(file, 'utf8')).toBe(BASE_CONFIG);
+    expect((await app()).level).toBe('info');
+    expect(
+      (await host.management.getStatus()).deployments[0]?.needsAttention,
+    ).toBeUndefined();
+    await rm(record, { recursive: true });
+
+    // When the previous file cannot be put back, the App is marked.
+    const restore = vi
+      .spyOn(AppVolumeManager.prototype, 'restoreConfigBackup')
+      .mockRejectedValueOnce(new Error('disk failed'));
+    expect(
+      await host.management.publishAppConfig(
+        'customer',
+        'logging.level: debug\nmail.transport: smtp\nreload: fail\n',
+        { revision: '16' },
+      ),
+    ).toMatchObject(failed);
+    restore.mockRestore();
+    expect((await host.management.getStatus()).deployments[0]).toMatchObject({
+      needsAttention: true,
+      errorCode: 'CONFIG_ROLLBACK_FAILED',
+    });
+  });
+
+  it('keeps a published file it reused when the App fails to start after a Host restart', async () => {
+    const first = await configHost();
+    await first.host.management.applyDeploymentSet(first.set);
+    const published = 'logging.level: debug\nmail.transport: smtp\n';
+    await first.host.management.publishAppConfig('customer', published, {
+      revision: '16',
+    });
+    await first.host.close('restart');
+    hosts.splice(hosts.indexOf(first.host), 1);
+
+    // The restarted Host keeps the published file, then the App fails to start: the file and its backup stay.
+    const failStart = path.join(first.fixture.volumesDir, 'fail-start');
+    await writeFile(failStart, '');
+    const second = await configHost(first.fixture);
+    await second.host.management
+      .restoreDeploymentSet(second.set)
+      .catch(() => undefined);
+    expect(
+      (await second.host.management.getStatus()).deployments[0],
+    ).toMatchObject({
+      observedState: 'failed',
+    });
+    expect(await readFile(second.file, 'utf8')).toBe(published);
+    expect(await readFile(`${second.file}.bak.15`, 'utf8')).toBe(BASE_CONFIG);
+    await second.host.close('restart');
+    hosts.splice(hosts.indexOf(second.host), 1);
+
+    // Once the fault is gone, the next restart still runs what was published.
+    await rm(failStart);
+    const third = await configHost(first.fixture);
+    await third.host.management.restoreDeploymentSet(third.set);
+    expect((await third.app()).level).toBe('debug');
+    expect(
+      await third.host.management.getAppConfigStatus('customer'),
+    ).toMatchObject({ published: { revision: '16' } });
   });
 
   it('keeps the published configuration across a Host restart until a newer deployment replaces it', async () => {
@@ -2169,11 +2410,11 @@ describe('configuration publishing', () => {
     const { host, set, app } = await configHost();
     await host.management.applyDeploymentSet(set);
     expect(await host.management.getAppConfigStatus('other')).toBeNull();
-    await host.management.publishAppConfig(
-      'customer',
-      'logging.level: info\nmail.transport: ses\n',
-      { revision: '16' },
-    );
+    const content =
+      'logging.level: info\nmail.transport: ses\ndatabase.default: secretdb\n';
+    await host.management.publishAppConfig('customer', content, {
+      revision: '16',
+    });
     const status = await host.management.getAppConfigStatus('customer');
     expect(status).toEqual({
       appId: 'customer',
@@ -2181,19 +2422,19 @@ describe('configuration publishing', () => {
       liveReload: true,
       published: { revision: '16', publishedAt: expect.any(String) },
       storeRevision: '8',
-      deploymentRevision: createHash('sha256')
-        .update('logging.level: info\nmail.transport: ses\n')
-        .digest('hex'),
-      pendingRestart: ['mail.transport'],
+      deploymentRevision: createHash('sha256').update(content).digest('hex'),
+      pendingRestart: ['database.default', 'mail.transport'],
       pendingRestartAll: [],
       shadowedDeploymentPaths: [
         { path: 'logging.level', by: 'store' },
         { path: 'mail.from', by: 'env', variable: 'MAIL_FROM' },
       ],
       orphans: ['old.path'],
-      errors: [],
+      // The App's message names the connection; the Host answers a fixed reason.
+      errors: [{ path: 'database.default', reason: 'The value is not valid' }],
     });
     expect(JSON.stringify(status)).not.toContain('ses');
+    expect(JSON.stringify(status)).not.toContain('secretdb');
     expect((await host.management.describeHost()).capabilities).toEqual({
       partialRestore: true,
       configPublish: 2,
@@ -2213,7 +2454,7 @@ describe('configuration publishing', () => {
       expect((await app()).runtimeId).not.toBe(before.runtimeId),
     );
     expect(reload).toHaveBeenCalledWith('customer', {
-      reason: 'host app restart: config: mail.transport',
+      reason: 'host app restart: config: database.default, mail.transport',
     });
     expect(
       (await host.management.getAppConfigStatus('customer'))?.pendingRestart,

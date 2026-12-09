@@ -27,12 +27,15 @@ export const CONFIG_BACKUPS_KEPT = 3;
 
 export interface PublishedConfigRecord {
   readonly formatVersion: 1;
-  /** The control plane's revision; absent for a publish that named none. */
+  /**
+   * The logical revision the file holds: the control plane's, or for a publish that named none, the one the App had
+   * before it (so a later, older revision is still refused). Absent only in a record written before it was kept.
+   */
   readonly revision?: string;
   readonly sha256: string;
   readonly configPath: string;
   readonly publishedAt: string;
-  /** The deployment revision the file is named after. */
+  /** The deployment revision the file is named after, which a publish never changes. */
   readonly baseSpecRevision: string;
 }
 
@@ -115,15 +118,51 @@ export async function removePublishedRecord(
   await rm(recordPath(deploymentsDir, appId), { force: true });
 }
 
-/** Issues as a publish answers them: path, message and level only. */
-export function hostIssues(
-  issues: readonly { path: string; message: string; level: string }[],
-): HostConfigIssue[] {
-  return issues.map(({ path: issuePath, message, level }) => ({
-    path: issuePath,
-    message,
-    level: level === 'error' ? 'error' : 'warning',
-  }));
+/**
+ * What a publish or a status says about an issue: its path and level, never the App's own message. A validator's
+ * message is free text that may quote the value it refused (`names the connection "…"`), and nothing the Host answers
+ * carries configuration values, so each level has a fixed message.
+ */
+export const CONFIG_ISSUE_MESSAGES = {
+  error: 'The value is not valid',
+  warning: 'The value needs attention',
+} as const;
+
+export function hostIssues(issues: unknown): HostConfigIssue[] {
+  if (!Array.isArray(issues)) return [];
+  return issues.map((issue: { path?: unknown; level?: unknown } | null) => {
+    const level = issue?.level === 'error' ? 'error' : 'warning';
+    return {
+      path: typeof issue?.path === 'string' ? issue.path : '',
+      message: CONFIG_ISSUE_MESSAGES[level],
+      level,
+    };
+  });
+}
+
+/** The paths an App's answer lists, or undefined when it lists none (an App from before the classification). */
+export function pathList(value: unknown): string[] | undefined {
+  return Array.isArray(value) &&
+    value.every((entry) => typeof entry === 'string')
+    ? [...value]
+    : undefined;
+}
+
+/** The shadowed paths an App's preview lists, with nothing but their path, source and variable name. */
+export function shadowedPaths(value: unknown): HostConfigShadowedPath[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(
+    (entry: { path?: unknown; by?: unknown; variable?: unknown } | null) => {
+      if (typeof entry?.path !== 'string') return [];
+      const found = shadowedPath(entry.path, {
+        source: typeof entry.by === 'string' ? entry.by : '',
+        ...(typeof entry.variable === 'string'
+          ? { variable: entry.variable }
+          : {}),
+      });
+      return found ? [found] : [];
+    },
+  );
 }
 
 /** The leaf paths of a configuration map: arrays and scalars are leaves. */
