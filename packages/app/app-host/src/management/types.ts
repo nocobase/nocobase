@@ -288,7 +288,7 @@ export interface HostBackup {
    * its deployment's. Absent when the App has no configuration file.
    */
   configRevision?: string;
-  /** The SHA-256 of that configuration file, for one the Host keeps: a restore needs a deployment with the same. */
+  /** The SHA-256 of that configuration file: a restore needs a deployment with the same configuration. */
   configSha256?: string;
 }
 

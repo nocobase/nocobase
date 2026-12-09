@@ -756,15 +756,57 @@ export class ManagedReconciler {
   }
 
   /**
-   * The definition an App's command-line tool runs with for a spec, without registering or starting anything: an
-   * in-process App's release expanded here (reused when it is), its configuration file written and its data
-   * directory; an external service's definition as its backend runs it. Queued behind deployments, so a release is
-   * never pruned or replaced while it is prepared.
+   * The SHA-256 of the configuration a restore with this deployment would run with, without writing anything: its
+   * inline content, or the file it names. Undefined when it has none or the file cannot be read.
    */
-  commandDefinition(spec: HostDeploymentSpec): Promise<AppDefinition> {
+  restoreConfigDigest(spec: HostDeploymentSpec): Promise<string | undefined> {
     return this.enqueue(async () => {
       validateDeploymentSet({ revision: 1, deployments: [spec] });
-      return await this.definitionFor(spec, await this.prepareConfig(spec));
+      if (spec.config?.content !== undefined)
+        return sha256(spec.config.content);
+      const configPath = await this.prepareConfig(spec);
+      return configPath
+        ? await readFile(configPath).then(sha256, () => undefined)
+        : undefined;
+    });
+  }
+
+  /**
+   * The definition a restore runs its command with, without registering or starting anything: an in-process App's
+   * release expanded here (reused when it is), the deployment's configuration written where the App reads it and its
+   * data directory; an external service's definition as its backend runs it. Queued behind deployments, so a release
+   * is never pruned or replaced while it is prepared.
+   *
+   * A restore runs with the deployment's configuration and the App is deployed with it afterwards, so a configuration
+   * published since that deployment is forgotten first: otherwise the same deployment revision would keep it. Answers
+   * the SHA-256 of the file the command reads.
+   */
+  restoreDefinition(spec: HostDeploymentSpec): Promise<{
+    readonly definition: AppDefinition;
+    readonly configSha256?: string;
+  }> {
+    return this.enqueue(async () => {
+      validateDeploymentSet({ revision: 1, deployments: [spec] });
+      if (spec.config?.content !== undefined) {
+        const record = await readPublishedRecord(
+          this.deploymentsDir,
+          spec.appId,
+        );
+        if (record) {
+          await removePublishedRecord(this.deploymentsDir, spec.appId);
+          await this.volumes
+            .removeConfigBackups(spec.appId, record.configPath)
+            .catch(() => undefined);
+        }
+      }
+      const configPath = await this.prepareConfig(spec);
+      const configSha256 = configPath
+        ? await readFile(configPath).then(sha256, () => undefined)
+        : undefined;
+      return {
+        definition: await this.definitionFor(spec, configPath),
+        ...(configSha256 !== undefined ? { configSha256 } : {}),
+      };
     });
   }
 
@@ -772,7 +814,7 @@ export class ManagedReconciler {
    * The definition a backup runs with, and the revision of its configuration: the file the App runs with now (as
    * deployed or published since), copied to a file of its own in the same queued step that reads its revision. A
    * publish while the backup runs then changes neither, so the backup's record names the configuration it was taken
-   * with (its revision and, for a file the Host keeps, its SHA-256). `dispose` removes the copy and nothing else.
+   * with (its revision and SHA-256). `dispose` removes the copy and nothing else.
    */
   backupDefinition(spec: HostDeploymentSpec): Promise<{
     readonly definition: AppDefinition;
@@ -787,16 +829,16 @@ export class ManagedReconciler {
       const deployed = spec.config
         ? (spec.config.revision ?? spec.id)
         : undefined;
-      if (
-        !configPath ||
-        !this.volumes.managedConfigRevision(spec.appId, configPath)
-      )
+      // A file the deployment names (`config.path`) is copied the same way; only a missing one is used as it is.
+      const content = configPath
+        ? await readFile(configPath).catch(() => null)
+        : null;
+      if (!configPath || !content)
         return {
           definition: await this.definitionFor(spec, configPath),
           ...(deployed !== undefined ? { configRevision: deployed } : {}),
           dispose: () => Promise.resolve(),
         };
-      const content = await readFile(configPath);
       const record = await readPublishedRecord(this.deploymentsDir, spec.appId);
       const configRevision =
         record &&

@@ -9,7 +9,7 @@
  * `<appVolumesDir>/<appId>/backups/<backupId>.json`. A control plane never reads either directly: it keeps the
  * `HostBackup` it is answered, restores by ID and deletes by ID.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -255,22 +255,35 @@ export class HostBackups {
       await preflight.dispose();
     }
     // The backup's databases were read with the configuration it records: restored with other configuration, the App
-    // would come back on configuration that does not match its data. Refused while the App still runs.
-    const content = options.deployment.config?.content;
-    if (
-      backup.configSha256 !== undefined &&
-      content !== undefined &&
-      configDigest(content) !== backup.configSha256
-    )
-      throw new HostManagementError(
+    // would come back on configuration that does not match its data. Refused while the App still runs, for inline
+    // content and for a file the deployment names alike.
+    const mismatch = (deployed: string | undefined) =>
+      new HostManagementError(
         `Backup "${backup.backupId}" was taken with configuration revision ${backup.configRevision ?? '?'}; restore it with the deployment of that configuration`,
         'BACKUP_CONFIG_MISMATCH',
-        { backup: backup.configRevision ?? null },
+        { backup: backup.configRevision ?? null, deployment: deployed ?? null },
       );
+    const deploymentRevision = options.deployment.config
+      ? (options.deployment.config.revision ?? options.deployment.id)
+      : undefined;
+    if (
+      backup.configSha256 !== undefined &&
+      (await this.options.reconciler.restoreConfigDigest(
+        options.deployment,
+      )) !== backup.configSha256
+    )
+      throw mismatch(deploymentRevision);
     await this.options.reconciler.stopForRestore(appId);
-    const runner = await this.runnerFor(
-      await this.options.reconciler.commandDefinition(options.deployment),
+    // The command, and the deployment after it, run with the file written here: checked again, as it is what counts.
+    const prepared = await this.options.reconciler.restoreDefinition(
+      options.deployment,
     );
+    if (
+      backup.configSha256 !== undefined &&
+      prepared.configSha256 !== backup.configSha256
+    )
+      throw mismatch(deploymentRevision);
+    const runner = await this.runnerFor(prepared.definition);
     const restore = (await runCommand(runner, [
       'backup',
       'restore',
@@ -510,8 +523,4 @@ function archiveName(backupId: string): string {
 function assertAppId(appId: string): void {
   if (typeof appId !== 'string' || !APP_ID.test(appId))
     throw new Error('Invalid app ID');
-}
-
-function configDigest(content: string): string {
-  return createHash('sha256').update(content).digest('hex');
 }

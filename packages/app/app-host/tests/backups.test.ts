@@ -313,6 +313,83 @@ describe('backups on a managed Host', () => {
     ).rejects.toMatchObject({ code: 'BACKUP_CONFIG_MISMATCH' });
     expect(await commands()).toEqual(['backup verify demo: C']);
     expect(await running()).toBe(true);
+
+    // Restored with the same deployment revision and the backup's configuration: config-f, published since under
+    // that revision, is not kept. The check, the restore command and the App deployed afterwards all read B.
+    const file = path.join(
+      volumesDir,
+      'demo',
+      'configs',
+      'config.config-d.yml',
+    );
+    await expect(
+      host.restoreBackup!('demo', {
+        operationId: 'config-r2',
+        scope,
+        backupId: 'config-b',
+        deployment: {
+          ...deployment,
+          config: {
+            provider: 'file',
+            content: 'demo: B\n',
+            revision: 'config-d',
+          },
+        },
+      }),
+    ).resolves.toMatchObject({ status: expect.anything() });
+    expect(await commands()).toEqual([
+      'backup verify demo: B',
+      'backup restore demo: B',
+    ]);
+    await expect(readFile(file, 'utf8')).resolves.toBe('demo: B\n');
+    await expect(
+      readFile(path.join(root, 'revisions', 'demo', 'config-published.json')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await running()).toBe(true);
+
+    // A deployment that names a file is checked the same way before the App stops, and that file is what the restore
+    // and the App use.
+    const named = path.join(root, 'named-config.yml');
+    const byPath = {
+      ...deployment,
+      config: { provider: 'file' as const, path: named },
+    };
+    await writeFile(named, 'demo: C\n');
+    await expect(
+      host.restoreBackup!('demo', {
+        operationId: 'config-r3',
+        scope,
+        backupId: 'config-b',
+        deployment: byPath,
+      }),
+    ).rejects.toMatchObject({ code: 'BACKUP_CONFIG_MISMATCH' });
+    expect(await commands()).toEqual(['backup verify demo: C']);
+    expect(await running()).toBe(true);
+    await writeFile(named, 'demo: B\n');
+    await host.restoreBackup!('demo', {
+      operationId: 'config-r4',
+      scope,
+      backupId: 'config-b',
+      deployment: byPath,
+    });
+    expect(await commands()).toEqual([
+      'backup verify demo: B',
+      'backup restore demo: B',
+    ]);
+    expect(await running()).toBe(true);
+    // A backup of an App running with a named file records that file's content too.
+    const fromPath = await host.createBackup!('demo', {
+      operationId: 'config-b2',
+      scope,
+    });
+    expect(fromPath.configSha256).toBe(
+      createHash('sha256').update('demo: B\n').digest('hex'),
+    );
+    expect(await commands()).toEqual([
+      'backup create demo: B',
+      'backup verify demo: B',
+      'backup inspect demo: B',
+    ]);
   });
 
   it('checks a restore with its own copy of the configuration, so a refusal leaves the published one', async () => {
