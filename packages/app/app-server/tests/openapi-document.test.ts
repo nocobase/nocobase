@@ -492,6 +492,12 @@ describe('API document', () => {
           expect(problem).toBeUndefined();
         } else {
           expect(problem?.fix).toContain("cliRoute({ action: 'orders/read' })");
+          expect(problem?.fix).toContain("RUN_SELF_ACTION ('agents.runs/self')");
+          expect(problem?.fix).toContain(
+            'Never use it for a route that reads or changes business data.',
+          );
+          expect(problem?.fix).not.toContain('pm.issues/edit');
+          expect(problem?.fix).not.toMatch(/agent catalog/i);
         }
       }
       Object.assign(get, { 'x-cli': { action: 'order/read' } });

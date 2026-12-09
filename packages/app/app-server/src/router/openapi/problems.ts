@@ -55,7 +55,10 @@ const openApiFixes = Object.freeze({
     'Map the action to the permission the route enforces in the application’s CLI action gate, such as ' +
     'CLI_ACTIONS in server/providers/cli-action-gate.ts in the Default app. Include the action in the ' +
     'configuration of each agent whose runs should be allowed to call the route. ' +
-    'Check that permission in the route’s guard or handler.',
+    'Check that permission in the route’s guard or handler. ' +
+    'If the route only acts on the calling run itself, such as its own context, conversation, or attachments, ' +
+    "use the agents plugin's RUN_SELF_ACTION ('agents.runs/self'), which every run holds. " +
+    'Never use it for a route that reads or changes business data.',
   agentRead:
     'For an application-owned read route, declare runToken in its own security, accept scoped credentials, and ' +
     "map its CLI action to the route's permission. To keep it closed to agents, set 'x-agent-read-opt-out' " +
