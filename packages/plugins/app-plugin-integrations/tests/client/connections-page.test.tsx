@@ -1,0 +1,1018 @@
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { type ReactElement, useState } from 'react';
+import { Route, Routes } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { ClientApplication } from '@nocobase/app-client';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import connections, {
+  CONNECTIONS_NS,
+  ConnectionSecretInput,
+  ConnectionsPageCard,
+  connectionsPageToken,
+  connectionTabsToken,
+  type ConnectionFormProps,
+  type ConnectionView,
+} from '../../client/index.js';
+import ConnectionsPage, {
+  ConnectionConnectPage,
+  ConnectionDetailPage,
+} from '../../client/pages/connections.js';
+
+// The authorization plugin's client answers from the session's permission snapshot; here the test decides.
+const grants = vi.hoisted(() => ({ manage: false }));
+// How many runs the connection has; more than the two below makes the answer that many test runs, up to the limit asked.
+let runCount = 2;
+// Whether the connection's webhook inbox has had a delivery.
+let received = true;
+// What the platform declares its connections can be switched on for; none unless a test says.
+let declared: { id: string; default: boolean }[] = [];
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: grants.manage,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
+
+const saved: ConnectionView = {
+  id: 'c1',
+  platform: 'fake',
+  name: 'Community bot',
+  enabled: true,
+  settings: { team: 'support' },
+  identity: { name: 'Helper', teamName: 'Support team' },
+  state: 'error',
+  lastError: 'Token revoked',
+  checkedAt: '2026-12-01T00:00:00.000Z',
+  failures: 2,
+  pausedUntil: null,
+  capabilities: [],
+  capabilityChecks: null,
+  secretsSet: ['token'],
+  platformRegistered: true,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+};
+// The connection the server answers; a test may change it.
+let connection: ConnectionView = saved;
+
+afterEach(() => {
+  declared = [];
+  connection = saved;
+});
+
+function FakeForm(props: ConnectionFormProps): ReactElement {
+  return (
+    <ConnectionSecretInput
+      field='token'
+      label='Bot token'
+      secrets={props.secrets}
+      secretsSet={props.secretsSet}
+      onSecretsChange={props.onSecretsChange}
+      disabled={props.disabled}
+      required
+    />
+  );
+}
+
+// Every connection is a card in one list, at every width.
+const cards = async () => within(await screen.findByRole('list'));
+// The page that covers the list: a connection's own page, or a platform's connect page.
+const childPage = async () => within(await screen.findByTestId('child'));
+/** Opens one of a connection page's tabs, and answers its panel. */
+const openTab = async (
+  page: Awaited<ReturnType<typeof childPage>>,
+  name: string,
+) => {
+  // A tab with failures counts them after its name.
+  const named = new RegExp(`^${name}`, 'u');
+  fireEvent.click(await page.findByRole('tab', { name: named }));
+  return page.findByRole('tabpanel', { name: named });
+};
+
+// The list with its two pages below it, as the plugin routes them.
+const pages = (
+  <Routes>
+    <Route path='/connections' element={<ConnectionsPage />}>
+      <Route
+        path='connect/:platform'
+        element={
+          <div data-testid='child'>
+            <ConnectionConnectPage />
+          </div>
+        }
+      />
+      <Route
+        path=':connectionId'
+        element={
+          <div data-testid='child'>
+            <ConnectionDetailPage />
+          </div>
+        }
+      />
+    </Route>
+  </Routes>
+);
+
+async function renderPage(
+  manage: boolean,
+  calls: ApiCall[],
+  runs?: boolean,
+  webhook = false,
+) {
+  grants.manage = manage;
+  return renderWithApp(pages, {
+    route: '/connections',
+    namespace: CONNECTIONS_NS,
+    plugins: [
+      connections({
+        forms: [
+          {
+            id: 'fake',
+            title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+            Form: FakeForm,
+            purposes: ['messaging', 'pullRequests', 'code', 'reports'],
+            ...(runs === undefined ? {} : { runs }),
+          },
+        ],
+      }),
+    ],
+    fetch: answerApi((call) => {
+      calls.push(call);
+      if (call.method === 'GET' && call.path === 'connections')
+        return { data: [connection], meta: { total: 1 } };
+      if (call.method === 'GET' && call.path === 'connections/c1')
+        return { data: connection };
+      if (call.method === 'GET' && call.path === 'connections/platforms')
+        return {
+          data: [
+            {
+              id: 'fake',
+              secretFields: ['token'],
+              capabilities: declared,
+              webhook,
+              longLived: false,
+            },
+          ],
+          meta: { total: 1 },
+        };
+      if (call.method === 'GET' && call.path === 'connections/c1/webhook')
+        return {
+          data: {
+            supported: true,
+            path: '/main/api/connections/c1/webhook',
+            lastReceivedAt: null,
+            pending: received ? 2 : 0,
+            failed: received ? 1 : 0,
+            lastError: received ? 'Handler gave up' : null,
+          },
+        };
+      if (call.method === 'POST' && call.path === 'connections/c1/test')
+        return {
+          data: { state: 'succeeded', runId: 'r1', error: null, connection },
+        };
+      if (call.method === 'PATCH' && call.path === 'connections/c1')
+        return { data: connection };
+      if (call.method === 'DELETE' && call.path === 'connections/c1')
+        return { data: null };
+      if (
+        call.method === 'GET' &&
+        call.path === 'connections/c1/runs' &&
+        runCount > 2
+      ) {
+        const page = Number(call.query?.page ?? 1);
+        const pageSize = Number(call.query?.pageSize ?? 20);
+        const start = (page - 1) * pageSize;
+        const data = Array.from(
+          { length: Math.max(Math.min(runCount - start, pageSize), 0) },
+          (_, index) => ({
+            id: `r${start + index}`,
+            kind: 'test',
+            state: 'succeeded',
+            startedAt: '2026-12-01T00:00:00.000Z',
+            finishedAt: '2026-12-01T00:00:01.000Z',
+            error: null,
+            counts: null,
+          }),
+        );
+        return { data, meta: { page, pageSize, total: runCount } };
+      }
+      if (call.method === 'GET' && call.path === 'connections/c1/runs')
+        return {
+          data: [
+            {
+              id: 'r2',
+              kind: 'pull',
+              state: 'failed',
+              startedAt: '2026-12-01T01:00:00.000Z',
+              finishedAt: '2026-12-01T01:00:01.000Z',
+              error: 'Token revoked by the platform',
+              counts: null,
+            },
+            {
+              id: 'r1',
+              kind: 'messages',
+              state: 'succeeded',
+              startedAt: '2026-12-01T00:00:00.000Z',
+              finishedAt: '2026-12-01T00:00:01.000Z',
+              error: null,
+              counts: { received: 3 },
+            },
+            {
+              id: 'r0',
+              kind: 'sync',
+              state: 'succeeded',
+              startedAt: '2026-11-30T00:00:00.000Z',
+              finishedAt: '2026-11-30T00:00:01.000Z',
+              error: null,
+              counts: { read: 4, lost: 0, templates: 2 },
+            },
+          ],
+          meta: { page: 1, pageSize: 20, total: 3 },
+        };
+      return new Response(null, { status: 404 });
+    }),
+  });
+}
+
+describe('Connections settings page', () => {
+  it('switches capabilities with the form, shows what the last test found and tags the card with what is on', async () => {
+    declared = [
+      { id: 'pullRequests', default: true },
+      { id: 'code', default: true },
+    ];
+    connection = {
+      ...saved,
+      capabilities: ['code'],
+      capabilityChecks: { code: { state: 'missing', missing: ['Contents'] } },
+    };
+    const calls: ApiCall[] = [];
+    const view = await renderPage(true, calls);
+    const list = await cards();
+    // The card is tagged with what is switched on, marked where a permission is missing.
+    expect(await list.findByText('Code')).toBeInTheDocument();
+    expect(list.queryByText('Pull requests')).toBeNull();
+    expect(list.queryByText('Chat')).toBeNull();
+    expect(list.getByText('Lacks permissions')).toBeInTheDocument();
+    fireEvent.click(list.getByRole('button', { name: 'Manage Connections' }));
+    const page = await childPage();
+    const code = await page.findByRole('switch', { name: 'Code' });
+    expect(code).toBeChecked();
+    expect(page.getByText('Missing permissions: Contents')).toBeInTheDocument();
+    const pulls = page.getByRole('switch', { name: 'Pull requests' });
+    expect(pulls).not.toBeChecked();
+    fireEvent.click(pulls);
+    // A switched capability is an unsaved change: a test checks what is saved.
+    expect(
+      page.getByRole('button', { name: 'Test connection' }),
+    ).toBeDisabled();
+    await act(async () => {
+      fireEvent.click(page.getByRole('button', { name: 'Save connection' }));
+    });
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.json).toMatchObject(
+        { capabilities: ['pullRequests', 'code'] },
+      ),
+    );
+    // The test that follows a save found a permission missing, and says so.
+    await waitFor(() =>
+      expect(view.toasts().map((toast) => toast.title)).toContain(
+        'Saved and connected, but some capabilities lack permissions.',
+      ),
+    );
+  });
+
+  it('lists connections with their state and last error, and tests one from its page', async () => {
+    const calls: ApiCall[] = [];
+    const view = await renderPage(true, calls);
+    const list = await cards();
+    expect(await list.findByText('Helper · Support team')).toBeInTheDocument();
+    expect(list.getByText('Error')).toBeInTheDocument();
+    expect(list.getByText('Token revoked')).toBeInTheDocument();
+    expect(list.getByText('Failed 2 times in a row')).toBeInTheDocument();
+    // What the platform's connection is for: a purpose this plugin names, and one shown as the platform wrote it.
+    expect(list.getByText('Chat')).toBeInTheDocument();
+    expect(list.getByText('Pull requests')).toBeInTheDocument();
+    expect(list.getByText('Code')).toBeInTheDocument();
+    expect(list.getByText('reports')).toBeInTheDocument();
+    // The card has one way in: Manage opens the connection's page, where it is tested.
+    expect(list.queryByRole('button', { name: 'Test' })).toBeNull();
+    fireEvent.click(list.getByRole('button', { name: 'Manage Connections' }));
+    const page = await childPage();
+    fireEvent.click(
+      await page.findByRole('button', { name: 'Test connection' }),
+    );
+    await waitFor(() =>
+      expect(view.toasts().map((toast) => toast.title)).toContain(
+        'The connection works.',
+      ),
+    );
+    expect(calls.some((call) => call.path === 'connections/c1/test')).toBe(
+      true,
+    );
+  });
+
+  it('edits on its page through the platform form and sends only typed secrets', async () => {
+    const calls: ApiCall[] = [];
+    await renderPage(true, calls);
+    // Manage opens the connection's page, where it is edited.
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'Manage Connections' }),
+    );
+    const page = await childPage();
+    // The page is the form itself, with Test connection in its header.
+    expect(
+      await page.findByRole('button', { name: 'Test connection' }),
+    ).toBeInTheDocument();
+    expect(
+      await page.findByPlaceholderText('Saved. Leave empty to keep it.'),
+    ).toBeInTheDocument();
+    const token = screen.getByLabelText(/Bot token/u);
+    // A saved required secret is replaced, never cleared.
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    expect(token).toHaveValue('');
+    expect(page.getByRole('button', { name: 'Test connection' })).toBeEnabled();
+    fireEvent.change(token, { target: { value: 'new-token' } });
+    // A test checks what is saved, so it waits for the change to be saved.
+    expect(
+      page.getByRole('button', { name: 'Test connection' }),
+    ).toBeDisabled();
+    expect(
+      page.getByText('Unsaved changes. Save to test them.'),
+    ).toBeInTheDocument();
+    // A saved form says so, so a host's leave guard does not take it for unsaved input.
+    const saved = vi.fn();
+    // And says when the save starts and ends, so the navigation a save makes is not taken for leaving unsaved input.
+    const phases: string[] = [];
+    const submit = (event: Event) =>
+      phases.push((event as CustomEvent<{ phase: string }>).detail.phase);
+    document.addEventListener('nocobase:form-saved', saved);
+    document.addEventListener('nocobase:form-submit', submit);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
+    });
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(phases).toEqual(['start', 'end']));
+    document.removeEventListener('nocobase:form-saved', saved);
+    document.removeEventListener('nocobase:form-submit', submit);
+    await waitFor(() =>
+      expect(
+        page.getByRole('button', { name: 'Test connection' }),
+      ).toBeEnabled(),
+    );
+    expect(page.queryByText('Unsaved changes. Save to test them.')).toBeNull();
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.json).toEqual({
+        enabled: true,
+        settings: { team: 'support' },
+        secrets: { token: 'new-token' },
+      }),
+    );
+    // Saving checks the connection at once, so it does not stay "not checked".
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.method === 'POST' && call.path === 'connections/c1/test',
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it('shows a reader View, and a page with no test, form or disconnect', async () => {
+    await renderPage(false, []);
+    const list = await cards();
+    expect(await list.findByText('Helper · Support team')).toBeInTheDocument();
+    expect(
+      list.queryByRole('button', { name: 'Manage Connections' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add connection' })).toBeNull();
+    fireEvent.click(list.getByRole('button', { name: 'View Connections' }));
+    const page = await childPage();
+    expect(page.queryByRole('button', { name: 'Test connection' })).toBeNull();
+    expect(page.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+    expect(page.queryByRole('button', { name: 'Save connection' })).toBeNull();
+  });
+
+  it("opens a connection's page with its runs, a platform kind as named", async () => {
+    await renderPage(true, []);
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'Manage Connections' }),
+    );
+    const page = await childPage();
+    // The page is titled by the platform alone; the account is in the connection's status line.
+    expect(
+      await page.findByRole('heading', { level: 1, name: 'Connections' }),
+    ).toBeInTheDocument();
+    expect(
+      page.getByText('Account: Helper · Support team'),
+    ).toBeInTheDocument();
+    // The form and the runs are tabs, the form's open first; the address names any other.
+    // The runs' tab counts the connection's consecutive failures.
+    expect(page.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Connection',
+      'Runs2',
+    ]);
+    expect(
+      page.getByRole('tab', { name: 'Runs, 2 failed' }),
+    ).toBeInTheDocument();
+    expect(page.getByRole('tab', { name: 'Connection' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    // A platform that declares no capabilities shows what it is for as fixed ones, each switch on and locked.
+    const fixed = page.getByRole('region', { name: 'Capabilities' });
+    expect(
+      within(fixed)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Chat', 'Pull requests', 'Code', 'reports']);
+    for (const toggle of within(fixed).getAllByRole('switch')) {
+      expect(toggle).toBeChecked();
+      expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    }
+    const runs = await openTab(page, 'Runs');
+    expect(await within(runs).findByText('Pull')).toBeInTheDocument();
+    expect(page.getByText('Token revoked by the platform')).toBeInTheDocument();
+    expect(page.getByText('messages')).toBeInTheDocument();
+    expect(page.getByText('received: 3')).toBeInTheDocument();
+    // Counts the plugin knows are named; a lost count of zero says nothing and is left out.
+    expect(page.getByText('Links read: 4, Templates: 2')).toBeInTheDocument();
+  });
+
+  it("shows a webhook's address on the form and what its inbox holds with the runs", async () => {
+    await renderPage(true, [], undefined, true);
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'Manage Connections' }),
+    );
+    const page = await childPage();
+    expect(
+      await page.findByText(/\/main\/api\/connections\/c1\/webhook$/u),
+    ).toBeInTheDocument();
+    await openTab(page, 'Runs');
+    const receipts = within(
+      await page.findByRole('region', { name: 'Webhook' }),
+    );
+    expect(receipts.getByText('2')).toBeInTheDocument();
+    expect(receipts.getByText('Handler gave up')).toBeInTheDocument();
+    expect(await page.findByText('Pull')).toBeInTheDocument();
+  });
+
+  it('shows no webhook summary with the runs before a delivery has arrived', async () => {
+    received = false;
+    try {
+      const calls: ApiCall[] = [];
+      await renderPage(true, calls, undefined, true);
+      fireEvent.click(
+        await (
+          await cards()
+        ).findByRole('button', { name: 'Manage Connections' }),
+      );
+      const page = await childPage();
+      expect(await page.findByText('Pull')).toBeInTheDocument();
+      expect(page.queryByRole('region', { name: 'Webhook' })).toBeNull();
+    } finally {
+      received = true;
+    }
+  });
+
+  it("titles the connection's card, and shows a plugin's card only while its capability is switched on", async () => {
+    declared = [
+      { id: 'messaging', default: true },
+      { id: 'code', default: true },
+    ];
+    connection = { ...saved, capabilities: ['code'] };
+    const view = await renderPage(true, []);
+    const sections = view.app.container.resolve(connectionTabsToken);
+    sections.register({
+      id: 'test.chats',
+      title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+      purposes: ['messaging'],
+      Component: () => <p>chats section</p>,
+    });
+    sections.register({
+      id: 'test.code',
+      title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+      purposes: ['code'],
+      Component: () => <p>code section</p>,
+    });
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'Manage Connections' }),
+    );
+    const page = await childPage();
+    // Chat is off, so its tab is left out; code is on, between the connection and its runs.
+    await waitFor(() =>
+      expect(page.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Connection',
+        'Connections',
+        'Runs2',
+      ]),
+    );
+    expect(await page.findByText('code section')).toBeInTheDocument();
+    expect(page.queryByText('chats section')).toBeNull();
+  });
+
+  it('has no Runs card for a platform with nothing scheduled', async () => {
+    const calls: ApiCall[] = [];
+    await renderPage(true, calls, false);
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'Manage Connections' }),
+    );
+    const page = await childPage();
+    expect(
+      await page.findByRole('button', { name: 'Save connection' }),
+    ).toBeInTheDocument();
+    // The connection alone: no tabs to choose between.
+    expect(page.queryByRole('tab')).toBeNull();
+    expect(calls.some((call) => call.path === 'connections/c1/runs')).toBe(
+      false,
+    );
+  });
+
+  it('disconnects from its page after confirming, and returns to the list', async () => {
+    const calls: ApiCall[] = [];
+    await renderPage(true, calls);
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'Manage Connections' }),
+    );
+    const page = await childPage();
+    fireEvent.click(await page.findByRole('button', { name: 'Disconnect' }));
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Disconnect Connections · Helper · Support team?',
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(confirm).getByRole('button', { name: 'Disconnect' }),
+      );
+    });
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) => call.method === 'DELETE' && call.path === 'connections/c1',
+        ),
+      ).toBe(true),
+    );
+    await waitFor(() => expect(screen.queryByTestId('child')).toBeNull());
+  });
+
+  it('pages through runs, ten to a page', async () => {
+    runCount = 25;
+    try {
+      const calls: ApiCall[] = [];
+      await renderPage(true, calls);
+      fireEvent.click(
+        await (
+          await cards()
+        ).findByRole('button', { name: 'Manage Connections' }),
+      );
+      const page = await childPage();
+      await openTab(page, 'Runs');
+      await waitFor(() =>
+        expect(page.getAllByText('Succeeded')).toHaveLength(10),
+      );
+      expect(page.getByText('25 runs')).toBeInTheDocument();
+      expect(page.getByText('Page 1 of 3')).toBeInTheDocument();
+      expect(
+        page.getByRole('button', { name: 'Previous page' }),
+      ).toBeDisabled();
+      fireEvent.click(page.getByRole('button', { name: 'Next page' }));
+      await waitFor(() =>
+        expect(page.getByText('Page 2 of 3')).toBeInTheDocument(),
+      );
+      fireEvent.click(page.getByRole('button', { name: 'Next page' }));
+      await waitFor(() =>
+        expect(page.getAllByText('Succeeded')).toHaveLength(5),
+      );
+      expect(page.getByText('Page 3 of 3')).toBeInTheDocument();
+      expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+      expect(
+        calls.some(
+          (call) =>
+            call.path === 'connections/c1/runs' &&
+            call.query?.page === '3' &&
+            call.query?.pageSize === '10',
+        ),
+      ).toBe(true);
+    } finally {
+      runCount = 2;
+    }
+  });
+
+  it('calls a connection never checked not checked, not working', async () => {
+    grants.manage = true;
+    await renderWithApp(<ConnectionsPage />, {
+      namespace: CONNECTIONS_NS,
+      plugins: [connections()],
+      fetch: answerApi((call) =>
+        call.path === 'connections'
+          ? {
+              data: [
+                {
+                  ...connection,
+                  state: 'ok',
+                  lastError: null,
+                  checkedAt: null,
+                  failures: 0,
+                },
+              ],
+              meta: { total: 1 },
+            }
+          : call.path === 'connections/platforms'
+            ? { data: [], meta: { total: 0 } }
+            : new Response(null, { status: 404 }),
+      ),
+    });
+    expect(await (await cards()).findByText('Not checked')).toBeInTheDocument();
+  });
+
+  it('shows a platform with no connection yet, connects it on its page and opens the new connection', async () => {
+    grants.manage = true;
+    const calls: ApiCall[] = [];
+    await renderWithApp(pages, {
+      route: '/connections',
+      namespace: CONNECTIONS_NS,
+      plugins: [
+        connections({
+          forms: [
+            {
+              id: 'fake',
+              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              Form: FakeForm,
+              // The platform names what its connections sign in as.
+              account: { key: 'detail.connection', ns: CONNECTIONS_NS },
+            },
+          ],
+        }),
+      ],
+      fetch: answerApi((call) => {
+        calls.push(call);
+        if (call.method === 'GET' && call.path === 'connections')
+          return { data: [], meta: { total: 0 } };
+        if (call.path === 'connections/platforms')
+          return {
+            data: [
+              {
+                id: 'fake',
+                secretFields: ['token'],
+                webhook: false,
+                longLived: false,
+              },
+            ],
+            meta: { total: 1 },
+          };
+        if (call.method === 'POST' && call.path === 'connections')
+          return { data: { ...connection, id: 'c2' } };
+        if (call.method === 'GET' && call.path === 'connections/c2')
+          return { data: { ...connection, id: 'c2' } };
+        return new Response(null, { status: 404 });
+      }),
+    });
+    const list = await cards();
+    expect(await list.findByText('Not connected')).toBeInTheDocument();
+    // A platform is connected from its own card; the page has no separate Add button.
+    expect(screen.queryByRole('button', { name: 'Add connection' })).toBeNull();
+    expect(screen.queryByText(/No platforms to connect yet/)).toBeNull();
+    fireEvent.click(list.getByRole('button', { name: 'Connect Connections' }));
+    const page = await childPage();
+    expect(
+      page.getByRole('heading', { level: 1, name: 'Connections' }),
+    ).toBeInTheDocument();
+    // The token is required: saving without it asks for it and sends nothing.
+    const save = await page.findByRole('button', { name: 'Save connection' });
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    expect(page.getByText('Required.')).toBeInTheDocument();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    fireEvent.change(await page.findByLabelText(/Bot token/u), {
+      target: { value: 'tok-1' },
+    });
+    expect(page.queryByText('Required.')).toBeNull();
+    await act(async () => {
+      fireEvent.click(page.getByRole('button', { name: 'Save connection' }));
+    });
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'POST')?.json).toMatchObject({
+        platform: 'fake',
+        enabled: true,
+        secrets: { token: 'tok-1' },
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.method === 'POST' && call.path === 'connections/c2/test',
+        ),
+      ).toBe(true),
+    );
+    // Once connected, the new connection's own page takes the connect page's place.
+    expect(
+      await (await childPage()).findByText('Connection: Helper · Support team'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a reader a platform with no connection but no way to connect it', async () => {
+    grants.manage = false;
+    await renderWithApp(<ConnectionsPage />, {
+      namespace: CONNECTIONS_NS,
+      plugins: [
+        connections({
+          forms: [
+            {
+              id: 'fake',
+              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              Form: FakeForm,
+            },
+          ],
+        }),
+      ],
+      fetch: answerApi((call) =>
+        call.path === 'connections'
+          ? { data: [], meta: { total: 0 } }
+          : call.path === 'connections/platforms'
+            ? {
+                data: [
+                  {
+                    id: 'fake',
+                    secretFields: ['token'],
+                    webhook: false,
+                    longLived: false,
+                  },
+                ],
+                meta: { total: 1 },
+              }
+            : new Response(null, { status: 404 }),
+      ),
+    });
+    expect(
+      await (await cards()).findByText('Not connected'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
+  });
+
+  // Two ways of connecting one service, a bot and a hook, with the connections the server answers.
+  async function renderFamily(data: ConnectionView[]): Promise<void> {
+    grants.manage = true;
+    const family = {
+      id: 'chat-service',
+      title: { key: 'navigation.integrations', ns: CONNECTIONS_NS },
+    };
+    await renderWithApp(pages, {
+      route: '/connections',
+      namespace: CONNECTIONS_NS,
+      plugins: [
+        connections({
+          forms: [
+            {
+              id: 'bot',
+              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              purposes: ['messaging', 'notifications'],
+              Form: FakeForm,
+              family,
+            },
+            {
+              id: 'hook',
+              title: { key: 'navigation.connectPlatform', ns: CONNECTIONS_NS },
+              purposes: ['notifications'],
+              Form: FakeForm,
+              family,
+            },
+          ],
+        }),
+      ],
+      fetch: answerApi((call) =>
+        call.path === 'connections'
+          ? { data, meta: { total: data.length } }
+          : call.path === 'connections/platforms'
+            ? {
+                data: ['bot', 'hook'].map((id) => ({
+                  id,
+                  secretFields: ['token'],
+                  webhook: false,
+                  longLived: false,
+                })),
+                meta: { total: 2 },
+              }
+            : new Response(null, { status: 404 }),
+      ),
+    });
+  }
+
+  it('shows a family’s platforms not yet connected as one card, whose Connect asks which way', async () => {
+    await renderFamily([]);
+    const list = await cards();
+    // One card, named for the service, with every purpose its ways serve.
+    const items = await list.findAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toMatch(/^IIntegrationsChatNotifications/u);
+    fireEvent.click(list.getByRole('button', { name: 'Connect Integrations' }));
+    // Each way says what it is for.
+    const ways = await screen.findAllByRole('menuitem');
+    expect(ways.map((way) => way.textContent)).toEqual([
+      'ConnectionsChat · Notifications',
+      'Connect a platformNotifications',
+    ]);
+    fireEvent.click(ways[1]);
+    // The way's connect page, named for the service as its card is.
+    const page = await childPage();
+    expect(
+      await page.findByRole('heading', { name: 'Integrations' }),
+    ).toBeTruthy();
+  });
+
+  it('names a family’s connection for the service, and offers no card for its other ways once one is connected', async () => {
+    await renderFamily([{ ...saved, platform: 'bot' }]);
+    const list = await cards();
+    // The bot's connection alone, named for the service: it is connected, so the hook is not offered beside it.
+    const items = await list.findAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toMatch(/^IIntegrations/u);
+    expect(
+      list.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Manage']);
+  });
+
+  it('places cards under the groups an application registers, with its own cards and the rest under Other', async () => {
+    grants.manage = true;
+    // An application registering its groups and a card, as it would from its client ServiceProvider.
+    class PageProvider extends ServiceProvider<ClientApplication> {
+      public override boot(): Promise<void> {
+        const page = this.app.container.resolve(connectionsPageToken);
+        page.addGroup({
+          id: 'chats',
+          title: { key: 'navigation.integrations', ns: CONNECTIONS_NS },
+          purposes: ['messaging'],
+        });
+        page.addGroup({
+          id: 'mail',
+          title: { key: 'navigation.connectPlatform', ns: CONNECTIONS_NS },
+          purposes: ['mail'],
+        });
+        page.addCard({
+          id: 'app.form',
+          group: 'chats',
+          position: 'start',
+          Component: () => <ConnectionsPageCard icon='F' title='Web form' />,
+        });
+        // Renders nothing for this viewer, so its group is left out.
+        page.addCard({
+          id: 'app.mailbox',
+          group: 'mail',
+          Component: () => null,
+        });
+        return Promise.resolve();
+      }
+    }
+    const app = defineClientPlugin({
+      packageName: 'test-app',
+      serviceProviders: [PageProvider],
+    });
+    await renderWithApp(<ConnectionsPage />, {
+      namespace: CONNECTIONS_NS,
+      plugins: [
+        connections({
+          forms: [
+            {
+              id: 'fake',
+              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              purposes: ['messaging'],
+              Form: FakeForm,
+            },
+            {
+              id: 'tracker',
+              title: { key: 'actions.runs', ns: CONNECTIONS_NS },
+              purposes: ['issues'],
+              Form: FakeForm,
+            },
+          ],
+        }),
+        app(),
+      ],
+      fetch: answerApi((call) =>
+        call.path === 'connections'
+          ? { data: [connection], meta: { total: 1 } }
+          : call.path === 'connections/platforms'
+            ? {
+                data: ['fake', 'tracker'].map((id) => ({
+                  id,
+                  secretFields: ['token'],
+                  webhook: false,
+                  longLived: false,
+                })),
+                meta: { total: 2 },
+              }
+            : new Response(null, { status: 404 }),
+      ),
+    });
+    const chats = within(
+      await screen.findByRole('region', { name: 'Integrations' }),
+    );
+    // The application's card first, then the connection whose purpose the group names.
+    await waitFor(() =>
+      expect(
+        chats.getAllByRole('listitem').map((item) => item.textContent),
+      ).toEqual(['FWeb form', expect.stringMatching(/^CConnections/u)]),
+    );
+    // A platform no group takes is under Other.
+    const other = within(screen.getByRole('region', { name: 'Other' }));
+    expect(other.getByText('Not connected')).toBeInTheDocument();
+    // A group whose only card renders nothing has no card, and its styles hide it while it has none.
+    const mail = document.getElementById('mail')!;
+    expect(mail).toHaveClass('hidden', 'has-[li]:flex');
+    expect(within(mail).queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it('says to register a platform plugin when there is none to connect', async () => {
+    grants.manage = true;
+    await renderWithApp(<ConnectionsPage />, {
+      namespace: CONNECTIONS_NS,
+      plugins: [connections()],
+      fetch: answerApi((call) =>
+        call.path === 'connections' || call.path === 'connections/platforms'
+          ? { data: [], meta: { total: 0 } }
+          : new Response(null, { status: 404 }),
+      ),
+    });
+    expect(
+      await screen.findByText(/No platforms to connect yet/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add connection' })).toBeNull();
+  });
+});
+
+describe('ConnectionSecretInput', () => {
+  // The form's draft of typed secrets, as the page keeps it.
+  function SecretHarness({
+    saved = [],
+  }: {
+    readonly saved?: readonly string[];
+  }): ReactElement {
+    const [secrets, setSecrets] = useState<Record<string, string | null>>({});
+    return (
+      <ConnectionSecretInput
+        field='webhookSecret'
+        label='Webhook secret'
+        description='Signs each delivery.'
+        secrets={secrets}
+        secretsSet={saved}
+        onSecretsChange={setSecrets}
+        generate
+      />
+    );
+  }
+
+  it('generates a random value, shown with Copy until it is changed', async () => {
+    await renderWithApp(<SecretHarness saved={['webhookSecret']} />, {
+      namespace: CONNECTIONS_NS,
+      plugins: [connections()],
+    });
+    const input = await screen.findByLabelText('Webhook secret');
+    expect(input).toHaveAttribute('type', 'password');
+    expect(screen.queryByRole('button', { name: /Copy/u })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    // 32 random bytes as hex, readable so it can be copied to the platform.
+    expect((input as HTMLInputElement).value).toMatch(/^[0-9a-f]{64}$/u);
+    expect(input).toHaveAttribute('type', 'text');
+    expect(
+      screen.getByRole('button', { name: 'Copy Webhook secret' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Copy it to the platform before saving: once saved it is never shown again.',
+      ),
+    ).toBeInTheDocument();
+    // Typing over it makes it an ordinary secret again: masked, with no Copy.
+    fireEvent.change(input, { target: { value: 'typed' } });
+    expect(input).toHaveAttribute('type', 'password');
+    expect(screen.queryByRole('button', { name: /Copy/u })).toBeNull();
+    expect(screen.getByText('Signs each delivery.')).toBeInTheDocument();
+  });
+});
