@@ -1099,8 +1099,8 @@ export class AppConfig {
     const { sources } = this.candidate;
     return {
       store: this.status().revision,
-      deployment: contentHash(sources.deployed),
-      env: contentHash(sources.env),
+      deployment: contentHash(withoutNodeIdentity(sources.deployed)),
+      env: contentHash(withoutNodeIdentity(sources.env)),
     };
   }
 
@@ -1379,6 +1379,16 @@ function takesEffect(
     takesEffect: 'now',
     hint: 'The running instance uses the new values. Other instances apply them when notified, or at their next poll.',
   };
+}
+
+/** Each instance names itself in `config.node`, so that setting never counts as a difference between instances. */
+function withoutNodeIdentity(values: ConfigMap): ConfigMap {
+  const section = values.config;
+  if (!isConfigMapping(section) || !Object.hasOwn(section, 'node'))
+    return values;
+  const { node: _node, ...rest } = section;
+  const { config: _config, ...others } = values;
+  return Object.keys(rest).length ? { ...others, config: rest } : others;
 }
 
 /** A short, stable hash of a configuration layer, so instances can compare layers without sharing values. */

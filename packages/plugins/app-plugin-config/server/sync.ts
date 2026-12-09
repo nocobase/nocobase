@@ -60,21 +60,19 @@ export function createNodeStatusReader(
         .query.selectFrom(configNodesTable)
         .selectAll()
         .execute<Row>();
-      return rows.map(
-        (row): ConfigNodeStatus => ({
-          nodeId: row.nodeId,
-          storeRevision: row.storeRevision,
-          deploymentRevision: row.deploymentRevision,
-          envRevision: row.envRevision,
-          pendingRestart: row.pendingRestart ?? [],
-          pendingRestartAll: row.pendingRestartAll ?? [],
-          shadowed: row.shadowed ?? [],
-          errors: row.errors ?? [],
-          startedAt: isoTime(row.startedAt),
-          reconciledAt: isoTime(row.reconciledAt),
-          heartbeatAt: isoTime(row.heartbeatAt),
-        }),
-      );
+      return rows.map((row): ConfigNodeStatus => ({
+        nodeId: row.nodeId,
+        storeRevision: row.storeRevision,
+        deploymentRevision: row.deploymentRevision,
+        envRevision: row.envRevision,
+        pendingRestart: row.pendingRestart ?? [],
+        pendingRestartAll: row.pendingRestartAll ?? [],
+        shadowed: row.shadowed ?? [],
+        errors: row.errors ?? [],
+        startedAt: isoTime(row.startedAt),
+        reconciledAt: isoTime(row.reconciledAt),
+        heartbeatAt: isoTime(row.heartbeatAt),
+      }));
     },
   };
 }
@@ -82,8 +80,7 @@ export function createNodeStatusReader(
 export class ConfigRestartError extends Error {
   public constructor(
     public readonly code:
-      | 'CONFIG_RESTART_UNAVAILABLE'
-      | 'CONFIG_RESTART_NOT_NEEDED',
+      'CONFIG_RESTART_UNAVAILABLE' | 'CONFIG_RESTART_NOT_NEEDED',
     message: string,
   ) {
     super(message);

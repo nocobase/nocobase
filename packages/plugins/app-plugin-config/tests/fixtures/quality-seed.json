@@ -2,16 +2,35 @@
   "identities": [],
   "projects": [],
   "entities": {
-    "configEntries": [{ "id": "feature.label", "path": "feature.label" }],
-    "configMeta": [{ "id": "store" }]
+    "configEntries": [
+      {
+        "id": "feature.label",
+        "path": "feature.label"
+      }
+    ],
+    "configMeta": [
+      {
+        "id": "store"
+      }
+    ],
+    "configNodes": [
+      {
+        "id": "seed-node",
+        "nodeId": "seed-node"
+      }
+    ]
   },
   "protected": [],
-  "bindings": { "values": {}, "writes": {}, "paths": {} },
+  "bindings": {
+    "values": {},
+    "writes": {},
+    "paths": {}
+  },
   "declarations": [
     {
-      "on": ["configEntries", "configMeta"],
+      "on": ["configEntries", "configMeta", "configNodes"],
       "access": "none",
-      "reason": "The configuration provider uses both tables internally. This plugin registers no HTTP operations."
+      "reason": "The configuration provider reads and writes these tables itself. The configuration API exposes their content as configuration items and node status, guarded by the config.application settings item, never as records."
     }
   ]
 }

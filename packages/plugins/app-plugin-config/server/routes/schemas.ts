@@ -25,7 +25,10 @@ export interface ConfigListMeta {
     readonly store: { readonly name: string; readonly shared: boolean };
     readonly pendingRestart: readonly string[];
     readonly pendingRestartAll: readonly string[];
-    readonly errors: readonly { readonly path: string; readonly message: string }[];
+    readonly errors: readonly {
+      readonly path: string;
+      readonly message: string;
+    }[];
     readonly warnings: readonly AppConfigWarning[];
   };
 }
@@ -185,8 +188,7 @@ export const ConfigUpdateBody: z.ZodType<{
   expectedRevision: string;
   dryRun?: boolean;
   changes: (
-    | { op: 'set'; path: string; value: unknown }
-    | { op: 'unset'; path: string }
+    { op: 'set'; path: string; value: unknown } | { op: 'unset'; path: string }
   )[];
 }> = z.strictObject({
   expectedRevision: z.string().meta({

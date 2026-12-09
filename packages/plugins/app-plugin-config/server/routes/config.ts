@@ -161,7 +161,9 @@ function asList(value: string | string[] | undefined): readonly string[] {
   return value === undefined ? [] : Array.isArray(value) ? value : [value];
 }
 
-function actor<E extends AuthorizationEnv>(context: Context<E>): string | undefined {
+function actor<E extends AuthorizationEnv>(
+  context: Context<E>,
+): string | undefined {
   return authzOf(context).identity.principal.id;
 }
 
