@@ -129,6 +129,7 @@ export function ChatConversationPage({
       pinned: [],
       clearPinned: noop,
       draft: null,
+      emptyIntroHidden: false,
       composerRevision: 0,
       source: 'panel',
       resetSource: noop,

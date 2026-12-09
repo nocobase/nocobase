@@ -23,6 +23,30 @@ export type {
   ResolvedMemoryJobsConfig,
 } from './config.js';
 export { createJobExecutorService } from './create.js';
+export type {
+  CreateWorker,
+  ModuleWorkerOptions,
+  NativeJobWorkerOptions,
+  NativeScheduleWorkerOptions,
+  WorkerEntry,
+  WorkerModuleExport,
+  WorkerModuleHost,
+  WorkerModuleResult,
+  WorkerOptionsInput,
+  WorkerRpc,
+} from './create-worker.js';
+// The same copy the adapter uses, so its RPC configuration is recognized.
+export { createWorkerRpc } from '@nocobase/worker-thread';
+export {
+  WorkerJob,
+  type JobWorkerTaskInput,
+  type RemoteApi,
+  type ScheduleWorkerTaskInput,
+  type WorkerContext,
+  type WorkerJobClass,
+  type WorkerScheduleJob,
+  type WorkerTaskInput,
+} from './worker.js';
 export {
   JobsBackendNotRegisteredError,
   type JobsImplementation,

@@ -1271,6 +1271,7 @@ const unavailable: Chat.ChatPanelValue = {
   pinned: [],
   clearPinned: noop,
   draft: null,
+  emptyIntroHidden: false,
   composerRevision: 0,
   source: 'panel',
   resetSource: noop,
@@ -1398,9 +1399,11 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
   useLayoutEffect(() => {
     conversationRef.current = state.conversationId;
   }, [state.conversationId]);
+  const [emptyIntroHidden, setEmptyIntroHidden] = useState(false);
   const resetComposer = useCallback((options: Chat.OpenChatOptions = {}) => {
     setComposerRevision((revision) => revision + 1);
     setDraft(null);
+    setEmptyIntroHidden(Boolean(options.hideEmptyIntro));
     setPinned([]);
     setContextChange((current) => ({
       revision: (current?.revision ?? 0) + 1,
@@ -1436,12 +1439,16 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
         (options.conversationId === null ||
           options.conversationId !== conversationRef.current);
       if (fresh) resetComposer(options);
-      else if (options.pin || options.uiSources !== undefined)
-        setContextChange((current) => ({
-          revision: current?.revision ?? 0,
-          pin: options.pin,
-          uiSources: options.uiSources,
-        }));
+      else {
+        if (options.pin || options.uiSources !== undefined)
+          setContextChange((current) => ({
+            revision: current?.revision ?? 0,
+            pin: options.pin,
+            uiSources: options.uiSources,
+          }));
+        if (options.hideEmptyIntro !== undefined)
+          setEmptyIntroHidden(options.hideEmptyIntro);
+      }
       if (options.conversationId !== undefined)
         conversationRef.current = options.conversationId;
       setState((current) => ({
@@ -1519,6 +1526,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       pinned,
       clearPinned: () => setPinned([]),
       draft,
+      emptyIntroHidden,
       composerRevision,
       source,
       resetSource: () => setSource('panel'),
@@ -1546,6 +1554,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       toggleChat,
       pinned,
       draft,
+      emptyIntroHidden,
       composerRevision,
       resetComposer,
       source,

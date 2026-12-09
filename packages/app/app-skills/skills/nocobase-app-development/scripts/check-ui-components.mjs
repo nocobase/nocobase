@@ -324,7 +324,12 @@ export function inspectSource(parser, text, file, root) {
 
   function renderedByPrimitive(node) {
     let element = parentOf(node);
-    while (parentOf(element)?.type === 'ParenthesizedExpression')
+    // `render={page ? <Link /> : <button />}`: either branch of a conditional is what the primitive renders.
+    while (
+      parentOf(element)?.type === 'ParenthesizedExpression' ||
+      (parentOf(element)?.type === 'ConditionalExpression' &&
+        parentOf(element).test !== element)
+    )
       element = parentOf(element);
     const expression = parentOf(element);
     if (
@@ -341,6 +346,65 @@ export function inspectSource(parser, text, file, root) {
       : isMember(tag) &&
           isIdentifier(tag.object) &&
           namespaces.has(tag.object.name);
+  }
+
+  /**
+   * An element out of sight: a `hidden` attribute, or a static `sr-only` class that no `not-sr-only` reverses, whatever
+   * its variants or important modifier (`sm:not-sr-only`, `sm:not-sr-only!`, `!not-sr-only` show the native control).
+   */
+  function concealed(node) {
+    const hidden = attribute(node, 'hidden');
+    if (hidden && (!hidden.value || hidden.value.expression?.value === true))
+      return true;
+    const classes = (literal(attribute(node, 'className')?.value) ?? '').split(
+      /\s+/,
+    );
+    return (
+      classes.includes('sr-only') &&
+      !classes.some((name) => name.includes('not-sr-only'))
+    );
+  }
+
+  /**
+   * Whether an element may take focus itself: a role, a tabIndex, contentEditable, or a spread whose props this file
+   * does not show.
+   */
+  function mayTakeFocus(node) {
+    return (
+      node.attributes.some((item) => item.type === 'JSXSpreadAttribute') ||
+      ['role', 'tabIndex', 'contentEditable', 'contenteditable'].some((name) =>
+        attribute(node, name),
+      )
+    );
+  }
+
+  /**
+   * A handler that only calls `stopPropagation()` on its event, written inline or as a function of this file: it keeps
+   * a click from reaching an ancestor and makes its element no control.
+   */
+  function onlyStops(handler) {
+    let fn = handler.value?.expression;
+    if (isIdentifier(fn)) {
+      fn = lexicalDeclaration(fn);
+      if (fn?.type === 'VariableDeclarator') fn = fn.init;
+    }
+    if (!fn || !isFunction(fn) || fn.params.length !== 1) return false;
+    const event = fn.params[0];
+    let body = fn.body;
+    if (body?.type === 'BlockStatement') {
+      if (body.body.length !== 1 || body.body[0].type !== 'ExpressionStatement')
+        return false;
+      body = body.body[0].expression;
+    }
+    return (
+      isIdentifier(event) &&
+      body?.type === 'CallExpression' &&
+      body.arguments.length === 0 &&
+      isMember(body.callee) &&
+      isIdentifier(body.callee.object) &&
+      body.callee.object.name === event.name &&
+      body.callee.property.name === 'stopPropagation'
+    );
   }
 
   /** A primitive that renders a native input: `Input`, an alias of it, or `UI.Input` from a namespace import. */
@@ -488,12 +552,27 @@ export function inspectSource(parser, text, file, root) {
         // A date input stays a native calendar even inside a primitive's `render`.
         report(node, tag, dateReplacement, type);
       } else if (/^[a-z]/.test(tag) && !tag.includes('.')) {
-        const hidden = tag === 'input' && type === 'hidden';
+        // A file input kept out of sight and opened by a Button: the browser offers no other way to pick files.
+        const hidden =
+          tag === 'input' &&
+          (type === 'hidden' || (type === 'file' && concealed(node)));
         const role = literal(attribute(node, 'role')?.value);
+        const handlers = ['onClick', 'onPointerDown', 'onKeyDown'].filter(
+          (name) => attribute(node, name) && !onlyStops(attribute(node, name)),
+        );
         const clickable =
           passiveTags.has(tag) &&
-          ['onClick', 'onPointerDown', 'onKeyDown'].some((name) =>
-            attribute(node, name),
+          handlers.some(
+            (name) =>
+              // A column-resize handle: pointer dragging on a separator is not a button.
+              !(name === 'onPointerDown' && role === 'separator') &&
+              // Keys reach an element that cannot take focus itself only from its focusable descendants, so a
+              // container that only listens to them, such as a diagram canvas, delegates rather than acts.
+              !(
+                name === 'onKeyDown' &&
+                handlers.length === 1 &&
+                !mayTakeFocus(node)
+              ),
           );
         const replacement =
           controls.get(tag) ??
