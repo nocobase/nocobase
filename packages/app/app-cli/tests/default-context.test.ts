@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -16,6 +17,7 @@ import {
   JobExecutorServiceProvider,
   jobExecutorServiceToken,
 } from '@nocobase/app-server/jobs';
+import { LoggingProvider, loggingToken } from '@nocobase/app-server/logging';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import {
   QueueServiceProvider,
@@ -203,6 +205,8 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
   const rootDir = fixture('ts', 'context-openapi-');
   const file = path.join(rootDir, 'config.json');
   const output = path.join(rootDir, 'openapi.json');
+  const logDir = path.join(rootDir, 'configured-logs');
+  const workloadLogDir = path.join(rootDir, 'workload-logs');
   const address = { host: '127.0.0.1', port: 1 };
   const backend = { adapter: 'redis', connection: address };
   writeFileSync(
@@ -221,11 +225,27 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
       queue: { default: 'remote', backends: { remote: backend } },
       jobs: { default: 'remote', backends: { remote: backend } },
       realtime: { broker: { adapter: 'redis', url: 'redis://127.0.0.1:1' } },
+      logging: {
+        level: 'info',
+        console: { enabled: false },
+        file: { enabled: true, directory: logDir },
+        loggers: {
+          workload: {
+            level: 'warn',
+            file: { enabled: true, directory: workloadLogDir },
+          },
+        },
+      },
     }),
   );
 
   class WorkloadProvider extends ServiceProvider<Application> {
     override async boot(): Promise<void> {
+      const logger = this.app.container
+        .resolve(loggingToken)
+        .getLogger('workload');
+      logger.warn('Workload startup warning');
+      logger.error('Workload startup error');
       await this.app.container
         .resolve(databaseManagerToken)
         .connection()
@@ -259,10 +279,11 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
           serviceProviders: [],
           routes: [],
         },
-        { rootDir, ...options },
+        { rootDir, ...options, consoleLogStream: 'stderr' },
       ),
     createApp: (runtime) => {
       const app = createAppFromRuntime(runtime);
+      app.addServiceProvider(LoggingProvider);
       app.addServiceProvider(DatabaseProvider);
       app.addServiceProvider(QueueServiceProvider, { nodeEnv: 'development' });
       app.addServiceProvider(JobExecutorServiceProvider, {
@@ -280,15 +301,39 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
   ]);
   expect(check.exitCode).toBeUndefined();
   expect(check.json()).toMatchObject({ ok: true, result: { problems: [] } });
+  expect(check.stderr).not.toContain('Workload startup warning');
+  expect(check.stderr).toContain('Workload startup error');
+
+  const verboseCheck = await runAppCommand(
+    bindAppCommand(OpenApiCheck, context),
+    ['--verbose'],
+  );
+  expect(verboseCheck.error).toBeUndefined();
+  expect(verboseCheck.stdout.trim()).toBe(
+    'OpenAPI documentation check passed.',
+  );
+  expect(verboseCheck.stderr).toContain('Workload startup warning');
+
+  const verboseExport = await runAppCommand(
+    bindAppCommand(OpenApiExport, context),
+    ['--verbose'],
+  );
+  expect(verboseExport.error).toBeUndefined();
+  expect(JSON.parse(verboseExport.stdout)).toMatchObject({ openapi: '3.1.0' });
+  expect(verboseExport.stderr).toContain('Workload startup warning');
+
   const exported = await runAppCommand(bindAppCommand(OpenApiExport, context), [
     '--output',
     output,
     '--json',
   ]);
   expect(exported.exitCode).toBeUndefined();
+  expect(exported.stderr).not.toContain('Workload startup warning');
   expect(exported.json()).toMatchObject({ ok: true, result: { output } });
   expect(JSON.parse(readFileSync(output, 'utf8'))).toMatchObject({
     openapi: '3.1.0',
     paths: { '/api/healthz': { get: { operationId: 'checkHealth' } } },
   });
+  expect(existsSync(logDir)).toBe(false);
+  expect(existsSync(workloadLogDir)).toBe(false);
 });

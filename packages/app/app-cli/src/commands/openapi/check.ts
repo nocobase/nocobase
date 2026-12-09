@@ -6,25 +6,32 @@ import {
 
 import { AppCommand } from '../../context.ts';
 import { CommandError } from '../../command/errors.ts';
-import { withOpenApiApplication } from '../../lib/openapi-runtime.ts';
+import {
+  openApiVerboseFlag,
+  withOpenApiApplication,
+} from '../../lib/openapi-runtime.ts';
 
 export default class OpenApiCheck extends AppCommand {
   static override summary = 'Check the application’s OpenAPI document.';
   static override description =
     'Starts the application with temporary SQLite databases and in-process queues, jobs and realtime messaging without listening for HTTP requests. Reports incomplete route declarations, duplicate operation IDs and schema problems with fixes. Checks application routes by default and exits non-zero if it finds a problem.';
 
-  static override flags: { all: Interfaces.BooleanFlag<boolean> } = {
+  static override flags: {
+    all: Interfaces.BooleanFlag<boolean>;
+    verbose: Interfaces.BooleanFlag<boolean>;
+  } = {
     all: Flags.boolean({
       default: false,
       description: 'Also check plugin and framework routes.',
     }),
+    verbose: openApiVerboseFlag,
   };
 
   public override async run(): Promise<{
     problems: readonly ApiDocumentProblem[];
   }> {
     const { flags } = await this.parse(OpenApiCheck);
-    const problems = await withOpenApiApplication(this, (app) =>
+    const problems = await withOpenApiApplication(this, flags.verbose, (app) =>
       findApiDocumentProblems(app, { applicationOnly: !flags.all }),
     );
     if (problems.length) {
