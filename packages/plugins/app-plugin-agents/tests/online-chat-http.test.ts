@@ -2,7 +2,7 @@ import { fixtureFileInputs } from './helpers/native-files.js';
 import { ApiDocsService, CliService } from '@nocobase/app-server/router';
 import { appendFile } from 'node:fs/promises';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono } from 'hono';
 import { appUIMessageText } from '../shared/online-agent.js';
 import { MockLanguageModelV4 } from 'ai/test';
 import type { AuthorizationContext } from '@nocobase/authorization/core';
@@ -11,12 +11,13 @@ import { z } from 'zod';
 import { createSandboxProvider } from '../server/online/sandbox/provider.js';
 import { claim, createHarness, type Harness } from './harness.js';
 import { addFixtureChatAgent } from './helpers/chat-agents.js';
-import { createChatRoutes } from '../server/routes/chat.js';
-import type { AdminEnv } from '../server/routes/admin.js';
+import {
+  createAgentsRouter,
+  createAgentsTestApplication,
+} from './helpers/api-routes.js';
 import { OnlineAgentService } from '../server/online/agent/service.js';
 import { createSessionManager } from '../server/online/agent/persistence/manager.js';
 import { createChatAttachments } from '../server/core/conversations/attachments.js';
-import { ProtocolError } from '../server/kernel/errors.js';
 
 let h: Harness;
 let service: OnlineAgentService;
@@ -115,27 +116,11 @@ async function fixture() {
     version: '1',
     definition: { inputSchema: z.object({}), execute },
   });
-  const guard: MiddlewareHandler<AdminEnv> = async (c, next) => {
-    const id = c.req.header('x-user');
-    if (!id) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
-    c.set('caller', {
-      userId: id,
-      can: async () => false,
-      scope: async () => 'none',
-      chatAudience: async () => 'all' as const,
-      onlineContext: {
-        user: { id },
-        authorization: {
-          identity: { principal: { type: 'user', id } },
-        } as AuthorizationContext,
-        credentials: { fixture: id },
-      },
-    });
-    await next();
-  };
-  const app = new Hono().route(
-    '/agents',
-    createChatRoutes({ ...h.services, onlineAgent: service }, guard),
+  const app = await createAgentsRouter(
+    createAgentsTestApplication(
+      { ...h.services, onlineAgent: service },
+      { allowAllChats: true },
+    ),
   );
   const request = (
     path: string,
@@ -146,7 +131,7 @@ async function fixture() {
     app.request(`/agents${path}`, {
       method,
       headers: {
-        ...(user ? { 'x-user': user } : {}),
+        ...(user ? { 'x-test-user': user } : {}),
         'content-type': 'application/json',
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -200,7 +185,7 @@ it('uses standard POST streams for authenticated tools, authorized attachments a
     form.set('file', new File(['Fixture bytes'], name, { type: 'text/plain' }));
     const response = await f.app.request('/agents/chatAttachments', {
       method: 'POST',
-      headers: { 'x-user': user },
+      headers: { 'x-test-user': user },
       body: form,
     });
     expect(response.status).toBe(201);
@@ -613,7 +598,7 @@ it('accepts declared business variables but rejects browser policy overrides on 
     expect.arrayContaining([
       expect.objectContaining({
         user: { id: 'alice' },
-        credentials: { fixture: 'alice' },
+        credentials: { user: { id: 'alice' } },
       }),
     ]),
   );
@@ -767,13 +752,13 @@ it('filters visibility before pagination for HTTP and its derived CLI, preservin
   expect(command.method).toBe('GET');
   const cliApp = new Hono().route('/api', f.app);
   const page = await cliApp.request(`${command.path}?pageSize=1&archived=all`, {
-    headers: { 'x-user': 'alice' },
+    headers: { 'x-test-user': 'alice' },
   });
   const cliPage = await page.json();
   expect(cliPage.data.map((row: { id: string }) => row.id)).toEqual([second]);
   const cliNext = await cliApp.request(
     `${command.path}?pageSize=1&archived=all&pageToken=${encodeURIComponent(cliPage.meta.nextPageToken)}`,
-    { headers: { 'x-user': 'alice' } },
+    { headers: { 'x-test-user': 'alice' } },
   );
   expect(
     (await cliNext.json()).data.map((row: { id: string }) => row.id),
@@ -792,7 +777,7 @@ it('filters visibility before pagination for HTTP and its derived CLI, preservin
   );
   const cliCreated = await cliApp.request(createCommand.path, {
     method: createCommand.method,
-    headers: { 'x-user': 'alice', 'content-type': 'application/json' },
+    headers: { 'x-test-user': 'alice', 'content-type': 'application/json' },
     body: JSON.stringify({ showInChatList: false }),
   });
   expect(cliCreated.status).toBe(201);

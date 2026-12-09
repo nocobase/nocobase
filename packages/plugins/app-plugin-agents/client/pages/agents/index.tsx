@@ -1,16 +1,13 @@
-/**
- * Route `/agents`: the Chat Agents (a model service's chat models) and the Coding Agents (coding tools runtimes report)
- * in one list (`runner-agents.tsx`).
- */
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { RunnerAgentsSection } from '@nocobase/app-plugin-agents/client/page-kit/agents';
+import { withAgents } from '@nocobase/app-plugin-agents/client/page-scope';
+import type { ComponentType, ReactElement } from 'react';
 
-import { PageContainer } from '../../components/page-container.js';
-import { PageHeader } from '../../components/page-header.js';
-import { RunnerAgentsSection } from './runner-agents.js';
-
-export default function AgentsPage(): ReactElement {
-  const { t } = useTranslation();
+/** Compose the agents route. */
+export function AgentsPage(): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <PageContainer>
       <PageHeader
@@ -21,3 +18,6 @@ export default function AgentsPage(): ReactElement {
     </PageContainer>
   );
 }
+
+const Page: ComponentType = withAgents(AgentsPage);
+export default Page;

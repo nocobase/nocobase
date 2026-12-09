@@ -673,6 +673,7 @@ describe('claiming', () => {
     ).toEqual([runId]);
 
     // Without work, the wait ends empty after the poll timeout.
+    vi.spyOn(h.services.signal, 'wait').mockResolvedValueOnce('timeout');
     const empty = await h.request('POST', '/agents/runners/claim?wait=true', {
       runnerKey: runner.key,
       body: { free: 1 },

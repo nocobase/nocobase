@@ -1,0 +1,188 @@
+import type { AdminAuditLogger } from './runner-admin.js';
+import type { ModelRoutesOptions } from './models.js';
+import type { ChatRole } from '../../shared/agents.js';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import type { AuthEnv } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationEnv,
+} from '@nocobase/app-plugin-authorization';
+
+import { ApiError } from '@nocobase/app-server/router';
+import type { MiddlewareHandler } from 'hono';
+import { every } from 'hono/combine';
+
+import { type ChatAudience, chatAudienceOf } from '../../shared/agents.js';
+import { agentsAccessToken } from '../tokens.js';
+
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { runIdentityOf } from '../cli/run-credential.js';
+import { ONLINE_AGENT_CREDENTIAL } from '../cli/online-credential.js';
+import { ProtocolError } from '../kernel/errors.js';
+import type { AdminEnv } from './admin.js';
+
+type Container = AppPluginApplication['container'];
+
+/** Authentication and caller context for the person-facing Agents API. */
+export function agentsGuards(container: Container): {
+  person: MiddlewareHandler<AdminEnv>;
+  personOrScopedKey: MiddlewareHandler<AdminEnv>;
+  personOrRun: MiddlewareHandler<AdminEnv>;
+  personOrOnlineAgent: MiddlewareHandler<AdminEnv>;
+} {
+  const authentication = container.resolve(authenticationToken);
+  const authorization = container.resolve(authorizationToken);
+  type GuardEnv = AdminEnv & {
+    Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
+  };
+  const caller: MiddlewareHandler<GuardEnv> = async (context, next) => {
+    const auth = context.get('auth');
+    if (!auth) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
+    const authz = context.get('authz');
+    const run = runIdentityOf(auth)?.run?.run;
+    let audience: Promise<ChatAudience> | undefined;
+    context.set('caller', {
+      userId: auth.user.id,
+      onlineContext: {
+        user: { id: auth.user.id },
+        authorization: authz,
+        credentials: auth,
+      },
+      ...(authz.identity.keyScope ? { keyScope: authz.identity.keyScope } : {}),
+      run: run
+        ? {
+            id: run.id,
+            subjectKind: run.subjectKind,
+            subjectId: run.subjectId,
+          }
+        : null,
+      can: (item, action) =>
+        authz.can({ resource: { type: 'settings', id: item }, action }),
+      // Read once per request, and only when an agent limits who may chat with it: a holder of an unrestricted set
+      // (root) chats with every agent, everyone else, managers of agents included, with those open to all or to one
+      // of their permission sets.
+      chatAudience: () =>
+        (audience ??= (async (): Promise<ChatAudience> => {
+          const sets = await authorization.permissionSets.getEffective({
+            principal: authz.identity.principal,
+            ...(authz.identity.subjects
+              ? { subjects: authz.identity.subjects }
+              : {}),
+          });
+          return chatAudienceOf(
+            sets,
+            (key) =>
+              authorization.permissionSets.protection(key)?.unrestricted ===
+              true,
+          );
+        })()),
+      // Business levels come from the application's roles; without them, every level is none.
+      scope: (key) =>
+        container.has(agentsAccessToken)
+          ? container.resolve(agentsAccessToken).scopeOf(authz.identity, key)
+          : Promise.resolve('none'),
+    });
+    await next();
+  };
+  const guard = (scopedKeys: boolean): MiddlewareHandler<AdminEnv> =>
+    every(
+      authentication.required({ scopedKeys }),
+      authorization.middleware(),
+      caller,
+    );
+  // A person; scoped API keys and service-account keys are refused (`SCOPED_KEY_FORBIDDEN`).
+  const person = guard(false);
+  // A person, or a scoped key: only where every operation is a settings check the key's scope narrows.
+  const personOrScopedKey = guard(true);
+  // A person, or a run by its token (`caller.run`); other scoped keys are refused, as by `person`.
+  const personOrRun: MiddlewareHandler<AdminEnv> = every(
+    authentication.required({ scopedKeys: true }),
+    (async (context, next) => {
+      const auth = context.get('auth');
+      if (
+        auth &&
+        !runIdentityOf(auth) &&
+        (await authentication.isScopedSession(auth, context.req.raw))
+      )
+        throw new ProtocolError(
+          'SCOPED_KEY_FORBIDDEN',
+          'This endpoint does not accept scoped API keys or service-account keys.',
+        );
+      await next();
+    }) as MiddlewareHandler<GuardEnv>,
+    authorization.middleware(),
+    caller,
+  );
+
+  // Owner checks remain required when the application admits another issued credential.
+  const personOrOnlineAgent: MiddlewareHandler<AdminEnv> = every(
+    authentication.required({ scopedKeys: true }),
+    (async (context, next) => {
+      const auth = context.get('auth');
+      if (
+        auth &&
+        auth.credential?.type !== ONLINE_AGENT_CREDENTIAL &&
+        !(
+          auth.credential &&
+          (await authentication.credentialRouteDecision(
+            context,
+            auth.credential,
+          )) === true
+        ) &&
+        (await authentication.isScopedSession(auth, context.req.raw))
+      )
+        throw new ApiError({
+          status: 'PERMISSION_DENIED',
+          reason: 'SCOPED_KEY_FORBIDDEN',
+          domain: 'authentication',
+          message:
+            'This endpoint does not accept scoped API keys or service-account keys.',
+        });
+      await next();
+    }) as MiddlewareHandler<GuardEnv>,
+    authorization.middleware(),
+    caller,
+  );
+
+  return { person, personOrScopedKey, personOrRun, personOrOnlineAgent };
+}
+
+/** Read the host's optional security logger for runner administration. */
+export function runnerAdminOptions(container: Container): {
+  readonly logger?: AdminAuditLogger;
+} {
+  return container.has(loggingToken)
+    ? { logger: container.resolve(loggingToken).getLogger('security') }
+    : {};
+}
+
+/** Read the host's optional logger for model service operations. */
+export function modelRoutesOptions(container: Container): {
+  readonly logger?: NonNullable<ModelRoutesOptions['logger']>;
+} {
+  return container.has(loggingToken)
+    ? { logger: container.resolve(loggingToken).getLogger('agents') }
+    : {};
+}
+
+/** The host's permission set names and titles used for chat audiences. */
+export async function chatRoles(
+  container: Container,
+): Promise<readonly ChatRole[]> {
+  const authorization = container.resolve(authorizationToken);
+  return (await authorization.permissionSets.list()).map((set) => ({
+    key: set.key,
+    title: set.title ?? null,
+  }));
+}
+
+import { loggingToken } from '@nocobase/app-server/logging';
+import type { AdminEnv as RunnerAdminEnv } from './runner-admin.js';
+
+/** Sign-in guard for requests using the runner administration caller contract. */
+export function requireRunnerAdmin(
+  container: Container,
+): MiddlewareHandler<RunnerAdminEnv> {
+  return agentsGuards(container)
+    .person as unknown as MiddlewareHandler<RunnerAdminEnv>;
+}

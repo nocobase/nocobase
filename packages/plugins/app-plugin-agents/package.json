@@ -17,6 +17,168 @@
     "description": {
       "en-US": "Agents, model services, runtimes and sessions",
       "zh-CN": "Agent、模型服务、运行环境和会话"
+    },
+    "ejectable": {
+      "server": {
+        "agentsGetRunnerInstallScript": "server/routes/distribution/install-script.ts",
+        "agentsCreateDistDownloadToken": "server/routes/distribution/create-download-token.ts",
+        "agentsGetDistManifest": "server/routes/distribution/manifest.ts",
+        "agentsResolveDistArtifact": "server/routes/distribution/resolve-artifact.ts",
+        "agentsDownloadDistFile": "server/routes/distribution/download-file.ts",
+        "agentsRunnerRegister": "server/routes/runners/post-register.ts",
+        "agentsRunnerHeartbeat": "server/routes/runners/post-heartbeat.ts",
+        "agentsRunnerDiagnostics": "server/routes/runners/post-diagnostics-by-id.ts",
+        "agentsRunnerReportWorkspaces": "server/routes/runners/post-workspaces.ts",
+        "agentsRunnerClaimWork": "server/routes/runners/post-claim.ts",
+        "agentsRunnerRenewRunLease": "server/routes/runners/post-runs-lease.ts",
+        "agentsRunnerStartRun": "server/routes/runners/post-runs-start.ts",
+        "agentsRunnerReportRunEvents": "server/routes/runners/post-runs-events.ts",
+        "agentsRunnerGetRunStatus": "server/routes/runners/get-runs-status.ts",
+        "agentsRunnerCompleteRun": "server/routes/runners/post-runs-complete.ts",
+        "agentsRunnerFailRun": "server/routes/runners/post-runs-fail.ts",
+        "agentsRunnerGetRunSkill": "server/routes/runners/get-runs-skills-by-id.ts",
+        "agentsRunnerGetRunMount": "server/routes/runners/get-runs-mounts-by-id.ts",
+        "agentsRunnerGetRunGitCredential": "server/routes/runners/post-runs-git-credentials.ts",
+        "agentsRunnerGetRunNpmCredential": "server/routes/runners/post-runs-npm-credentials.ts",
+        "agentsRunnerAcknowledgeRunCancel": "server/routes/runners/post-runs-cancel-ack.ts",
+        "agentsRunnerRenewJobLease": "server/routes/runners/post-jobs-lease.ts",
+        "agentsRunnerStartJob": "server/routes/runners/post-jobs-start.ts",
+        "agentsRunnerReportJobEvents": "server/routes/runners/post-jobs-events.ts",
+        "agentsRunnerGetJobStatus": "server/routes/runners/get-jobs-status.ts",
+        "agentsRunnerCompleteJob": "server/routes/runners/post-jobs-complete.ts",
+        "agentsRunnerFailJob": "server/routes/runners/post-jobs-fail.ts",
+        "agentsRunnerAcknowledgeJobCancel": "server/routes/runners/post-jobs-cancel-ack.ts",
+        "agentsListRunners": "server/routes/runners/get.ts",
+        "agentsListRunnerRegistrationTokens": "server/routes/runners/get-registration-tokens.ts",
+        "agentsCreateRunnerRegistrationToken": "server/routes/runners/post-registration-tokens.ts",
+        "agentsGetRunner": "server/routes/runners/get-by-id.ts",
+        "agentsListRunnerWork": "server/routes/runners/get-work.ts",
+        "agentsListRunnerRuns": "server/routes/runners/get-runs.ts",
+        "agentsUpdateRunner": "server/routes/runners/patch-by-id.ts",
+        "agentsRevokeRunner": "server/routes/runners/post-revoke.ts",
+        "agentsDeleteRunner": "server/routes/runners/delete-by-id.ts",
+        "agentsClearRunnerQuota": "server/routes/runners/post-quota-clear.ts",
+        "agentsRunnerWorkspaces": "server/routes/runners/get-workspaces.ts",
+        "agentsGetCurrentRun": "server/routes/runs/get-current.ts",
+        "agentsGetCurrentRunContext": "server/routes/runs/get-current-context.ts",
+        "agentsSetCurrentRunConversationTitle": "server/routes/runs/patch-current-conversation.ts",
+        "agentsAskCurrentRunConversationOwner": "server/routes/runs/post-current-conversation-ask-owner.ts",
+        "agentsListRunRequests": "server/routes/runRequests/get.ts",
+        "agentsGetRunRequest": "server/routes/runRequests/get-by-id.ts",
+        "agentsConfirmRunRequest": "server/routes/runRequests/post-confirm.ts",
+        "agentsRejectRunRequest": "server/routes/runRequests/post-reject.ts",
+        "agentsWithdrawRunRequest": "server/routes/runRequests/post-withdraw.ts",
+        "agentsRunRunRequestAsMe": "server/routes/runRequests/post-run-as-me.ts",
+        "agentsListAvailableAgents": "server/routes/available/get.ts",
+        "agentsListConversations": "server/routes/conversations/get.ts",
+        "agentsCreateConversation": "server/routes/conversations/post.ts",
+        "agentsGetConversation": "server/routes/conversations/get-by-id.ts",
+        "agentsConversationShareCandidates": "server/routes/conversations/get-share-candidates.ts",
+        "agentsListConversationShares": "server/routes/conversations/get-shares.ts",
+        "agentsGrantConversationShare": "server/routes/conversations/put-shares-by-id.ts",
+        "agentsRevokeConversationShare": "server/routes/conversations/delete-shares-by-id.ts",
+        "agentsUpdateConversation": "server/routes/conversations/patch-by-id.ts",
+        "agentsDeleteConversation": "server/routes/conversations/delete-by-id.ts",
+        "agentsListConversationMessages": "server/routes/conversations/get-messages.ts",
+        "agentsGetConversationModelFailure": "server/routes/conversations/get-messages-model-failure.ts",
+        "agentsSendConversationMessage": "server/routes/conversations/post-messages.ts",
+        "agentsQueueConversationMessage": "server/routes/conversations/post-queue.ts",
+        "agentsWithdrawConversationMessage": "server/routes/conversations/post-messages-withdraw.ts",
+        "agentsResendConversationMessage": "server/routes/conversations/post-resend.ts",
+        "agentsRespondConversationApproval": "server/routes/conversations/post-approval.ts",
+        "agentsFinalizeConversation": "server/routes/conversations/post-finalize.ts",
+        "agentsSwitchConversationAgent": "server/routes/conversations/post-switch-agent.ts",
+        "agentsConversationRunners": "server/routes/conversations/get-runners.ts",
+        "agentsSwitchConversationRunner": "server/routes/conversations/post-switch-runner.ts",
+        "agentsMarkConversationRead": "server/routes/conversations/post-mark-read.ts",
+        "agentsStopConversation": "server/routes/conversations/post-stop.ts",
+        "agentsMarkConversationSeen": "server/routes/conversations/post-mark-seen.ts",
+        "agentsListConversationLinks": "server/routes/conversations/get-links.ts",
+        "agentsCreateConversationLink": "server/routes/conversations/post-links.ts",
+        "agentsDeleteConversationLink": "server/routes/conversations/delete-links-by-id.ts",
+        "agentsGetConversationUsage": "server/routes/conversations/get-usage.ts",
+        "agentsGetConversationAttention": "server/routes/conversationAttention/get.ts",
+        "agentsConversationEvents": "server/routes/conversations/get-events.ts",
+        "agentsGetConversationConfig": "server/routes/conversations/get-config.ts",
+        "agentsUpdateConversationConfig": "server/routes/conversations/patch-config.ts",
+        "agentsListChatAgents": "server/routes/chatAgents/get.ts",
+        "agentsGetChatPreferences": "server/routes/chatPreferences/get.ts",
+        "agentsUpdateChatPreferences": "server/routes/chatPreferences/patch.ts",
+        "agentsGetChatSettings": "server/routes/chatSettings/get.ts",
+        "agentsUpdateChatSettings": "server/routes/chatSettings/patch.ts",
+        "agentsUploadChatAttachment": "server/routes/chatAttachments/post.ts",
+        "agentsDeleteChatAttachment": "server/routes/chatAttachments/delete-by-id.ts",
+        "agentsDownloadChatAttachment": "server/routes/chatAttachments/get-content.ts",
+        "agentsListModels": "server/routes/models/get.ts",
+        "agentsCheckModel": "server/routes/checkModel/post.ts",
+        "agentsListModelProviders": "server/routes/modelProviders/get.ts",
+        "agentsListModelServices": "server/routes/services/get.ts",
+        "agentsCreateModelService": "server/routes/services/post.ts",
+        "agentsDiscoverModels": "server/routes/discoverModels/post.ts",
+        "agentsCheckConnection": "server/routes/checkConnection/post.ts",
+        "agentsUpdateModelService": "server/routes/services/patch-by-id.ts",
+        "agentsDeleteModelService": "server/routes/services/delete-by-id.ts",
+        "agentsListChatRoles": "server/routes/chatRoles/get.ts",
+        "agentsListActions": "server/routes/actions/get.ts",
+        "agentsGetVocabulary": "server/routes/vocabulary/get.ts",
+        "agentsListUsers": "server/routes/users/get.ts",
+        "agentsListAvailableModels": "server/routes/availableModels/get.ts",
+        "agentsCreateRunnerAgent": "server/routes/runnerAgents/post.ts",
+        "agentsCreateChatAgents": "server/routes/chatAgents/post.ts",
+        "agentsListAgentNames": "server/routes/agentNames/get.ts",
+        "agentsListVariables": "server/routes/variables/get-by-id.ts",
+        "agentsListVariableAudits": "server/routes/variables/get-audits.ts",
+        "agentsRevealVariables": "server/routes/variables/post-reveal.ts",
+        "agentsSetVariable": "server/routes/variables/put-by-id.ts",
+        "agentsDeleteVariable": "server/routes/variables/delete-by-id.ts",
+        "agentsListSkills": "server/routes/skills/get.ts",
+        "agentsCreateSkill": "server/routes/skills/post.ts",
+        "agentsGetSkill": "server/routes/skills/get-by-id.ts",
+        "agentsSaveSkill": "server/routes/skills/patch-by-id.ts",
+        "agentsDeleteSkill": "server/routes/skills/delete-by-id.ts",
+        "agentsListSkillVersions": "server/routes/skills/get-versions.ts",
+        "agentsGetSkillVersion": "server/routes/skills/get-versions-by-id.ts",
+        "agentsRestoreSkillVersion": "server/routes/skills/post-versions-restore.ts",
+        "agentsUploadSkillFile": "server/routes/skills/post-uploads.ts",
+        "agentsImportSkill": "server/routes/skills/post-import.ts",
+        "agentsExportSkill": "server/routes/skills/get-archive.ts",
+        "agentsGetSkillFile": "server/routes/skills/get-versions-file.ts",
+        "agentsGetSkillAttachments": "server/routes/skillAttachments/get-by-id.ts",
+        "agentsReplaceSkillAttachments": "server/routes/skillAttachments/put-by-id.ts",
+        "agentsListRuns": "server/routes/runs/get.ts",
+        "agentsListRunAgents": "server/routes/runAgents/get.ts",
+        "agentsGetRun": "server/routes/runs/get-by-id.ts",
+        "agentsGetRunBrief": "server/routes/runs/get-brief.ts",
+        "agentsListRunEvents": "server/routes/runs/get-events.ts",
+        "agentsCancelRun": "server/routes/runs/post-cancel.ts",
+        "agentsRetryRun": "server/routes/runs/post-retry.ts",
+        "agentsGetUsage": "server/routes/usage/get.ts",
+        "agentsListUsageGroups": "server/routes/usage/get-groups.ts",
+        "agentsGetModelUsage": "server/routes/usage/get-models.ts",
+        "agentsGetPrices": "server/routes/prices/get.ts",
+        "agentsReplacePrices": "server/routes/prices/put.ts",
+        "agentsResetWorkspace": "server/routes/workspaces/post-reset.ts",
+        "agentsListAgents": "server/routes/agents/get.ts",
+        "agentsGetAgent": "server/routes/agents/get-by-id.ts",
+        "agentsListAgentHistory": "server/routes/history/get.ts",
+        "agentsGetAgentReach": "server/routes/reach/get.ts",
+        "agentsUpdateAgent": "server/routes/agents/patch-by-id.ts",
+        "agentsDeleteAgent": "server/routes/agents/delete-by-id.ts",
+        "agentsPreviewAgentBrief": "server/routes/previewBrief/get.ts"
+      },
+      "client": {
+        "agents": "client/pages/agents/index.tsx",
+        "runtimes": "client/pages/runtimes/index.tsx",
+        "runtimesConnect": "client/pages/runtimes/connect.tsx",
+        "skills": "client/pages/skills/index.tsx",
+        "skillsNew": "client/pages/skills/new.tsx",
+        "skillsDetail": "client/pages/skills/detail/index.tsx",
+        "usage": "client/pages/usage/index.tsx",
+        "models": "client/pages/models/index.tsx",
+        "agentChat": "client/pages/chat/index.tsx",
+        "agentConversations": "client/pages/chat/sessions.tsx",
+        "agentPreferences": "client/pages/me/index.tsx"
+      }
     }
   },
   "sideEffects": false,
@@ -141,13 +303,72 @@
     "./server/online-agent": {
       "types": "./server/online/agent/index.ts",
       "import": "./server/online/agent/index.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-scope": {
+      "types": "./client/page-scope.ts",
+      "import": "./client/page-scope.ts"
+    },
+    "./client/page-kit/agents": {
+      "types": "./client/pages/agents-kit.ts",
+      "import": "./client/pages/agents-kit.ts"
+    },
+    "./client/page-kit/runtimes": {
+      "types": "./client/pages/runtimes-kit.ts",
+      "import": "./client/pages/runtimes-kit.ts"
+    },
+    "./client/page-kit/skills": {
+      "types": "./client/pages/skills-kit.ts",
+      "import": "./client/pages/skills-kit.ts"
+    },
+    "./client/page-kit/models": {
+      "types": "./client/pages/models-kit.ts",
+      "import": "./client/pages/models-kit.ts"
+    },
+    "./client/page-kit/runtimesConnect": {
+      "types": "./client/pages/runtimes-connect-kit.ts",
+      "import": "./client/pages/runtimes-connect-kit.ts"
+    },
+    "./client/page-kit/skillsNew": {
+      "types": "./client/pages/skills-new-kit.ts",
+      "import": "./client/pages/skills-new-kit.ts"
+    },
+    "./client/page-kit/skillsDetail": {
+      "types": "./client/pages/skills-detail-kit.ts",
+      "import": "./client/pages/skills-detail-kit.ts"
+    },
+    "./client/page-kit/usage": {
+      "types": "./client/pages/usage-kit.ts",
+      "import": "./client/pages/usage-kit.ts"
+    },
+    "./client/page-kit/agentChat": {
+      "types": "./client/pages/agentChat-kit.ts",
+      "import": "./client/pages/agentChat-kit.ts"
+    },
+    "./client/page-kit/agentConversations": {
+      "types": "./client/pages/agentConversations-kit.ts",
+      "import": "./client/pages/agentConversations-kit.ts"
+    },
+    "./client/page-kit/agentPreferences": {
+      "types": "./client/pages/agentPreferences-kit.ts",
+      "import": "./client/pages/agentPreferences-kit.ts"
     }
   },
   "files": [
     "dist",
     "README.md",
     "docs",
-    "skills"
+    "skills",
+    "server",
+    "client",
+    "shared",
+    "!dist/package.json",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map",
+    "!server/vendor/just-bash.js"
   ],
   "publishConfig": {
     "access": "public",
@@ -238,31 +459,31 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/config": {
         "types": "./dist/client/config.d.ts",
-        "import": "./dist/client/config.js"
+        "import": "./client/config.ts"
       },
       "./client/routes": {
         "types": "./dist/client/routes.d.ts",
-        "import": "./dist/client/routes.js"
+        "import": "./client/routes.ts"
       },
       "./client/runs": {
         "types": "./dist/client/runs.d.ts",
-        "import": "./dist/client/runs.js"
+        "import": "./client/runs.ts"
       },
       "./client/kit": {
         "types": "./dist/client/kit.d.ts",
-        "import": "./dist/client/kit.js"
+        "import": "./client/kit.ts"
       },
       "./client/chat": {
         "types": "./dist/client/chat.d.ts",
-        "import": "./dist/client/chat.js"
+        "import": "./client/chat.ts"
       },
       "./client/profile": {
         "types": "./dist/client/profile.d.ts",
-        "import": "./dist/client/profile.js"
+        "import": "./client/profile.ts"
       },
       "./cli": {
         "types": "./dist/cli/index.d.ts",
@@ -272,11 +493,66 @@
       "./server/online-agent": {
         "types": "./dist/server/online/agent/index.d.ts",
         "import": "./dist/server/online/agent/index.js"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-scope": {
+        "types": "./dist/client/page-scope.d.ts",
+        "import": "./client/page-scope.ts"
+      },
+      "./client/page-kit/agents": {
+        "types": "./dist/client/pages/agents-kit.d.ts",
+        "import": "./client/pages/agents-kit.ts"
+      },
+      "./client/page-kit/runtimes": {
+        "types": "./dist/client/pages/runtimes-kit.d.ts",
+        "import": "./client/pages/runtimes-kit.ts"
+      },
+      "./client/page-kit/skills": {
+        "types": "./dist/client/pages/skills-kit.d.ts",
+        "import": "./client/pages/skills-kit.ts"
+      },
+      "./client/page-kit/models": {
+        "types": "./dist/client/pages/models-kit.d.ts",
+        "import": "./client/pages/models-kit.ts"
+      },
+      "./client/page-kit/runtimesConnect": {
+        "types": "./dist/client/pages/runtimes-connect-kit.d.ts",
+        "import": "./client/pages/runtimes-connect-kit.ts"
+      },
+      "./client/page-kit/skillsNew": {
+        "types": "./dist/client/pages/skills-new-kit.d.ts",
+        "import": "./client/pages/skills-new-kit.ts"
+      },
+      "./client/page-kit/skillsDetail": {
+        "types": "./dist/client/pages/skills-detail-kit.d.ts",
+        "import": "./client/pages/skills-detail-kit.ts"
+      },
+      "./client/page-kit/usage": {
+        "types": "./dist/client/pages/usage-kit.d.ts",
+        "import": "./client/pages/usage-kit.ts"
+      },
+      "./client/page-kit/agentChat": {
+        "types": "./dist/client/pages/agentChat-kit.d.ts",
+        "import": "./client/pages/agentChat-kit.ts"
+      },
+      "./client/page-kit/agentConversations": {
+        "types": "./dist/client/pages/agentConversations-kit.d.ts",
+        "import": "./client/pages/agentConversations-kit.ts"
+      },
+      "./client/page-kit/agentPreferences": {
+        "types": "./dist/client/pages/agentPreferences-kit.d.ts",
+        "import": "./client/pages/agentPreferences-kit.ts"
       }
+    },
+    "imports": {
+      "#components/*": "./client/components/*.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ./scripts/bundle-just-bash.mjs && nocobase-db-manifests",
+    "build": "tsc -p tsconfig.json && node ./scripts/remove-dist-manifest.mjs && node ./scripts/bundle-just-bash.mjs && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.type-tests.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings",
@@ -366,5 +642,8 @@
     "knex": "catalog:",
     "pg": "^8.23.0",
     "@nocobase/drive": "workspace:^"
+  },
+  "imports": {
+    "#components/*": "./client/components/*.js"
   }
 }

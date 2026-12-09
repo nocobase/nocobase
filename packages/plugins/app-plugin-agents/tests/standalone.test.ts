@@ -11,27 +11,23 @@ import path from 'node:path';
 import {
   HEADERS,
   PROTOCOL_VERSION,
-  ProtocolError,
   type RegisterRequest,
 } from '@nocobase/agent-protocol';
 import {
   createTestDatabase,
   type TestDatabase,
 } from '@nocobase/app-testing/server';
-import { Hono, type MiddlewareHandler } from 'hono';
 import { afterEach, expect, it } from 'vitest';
 
-import type { SettingsAction, SettingsItem } from '../shared/access.js';
 import {
   AGENTS_MIGRATIONS,
   AGENTS_PACKAGE,
   createAgents,
-  createRunnerRoutes,
 } from '../server/testing.js';
-import { createAdminRoutes, type AdminEnv } from '../server/routes/admin.js';
-import { createChatRoutes } from '../server/routes/chat.js';
-import { createRunRoutes } from '../server/routes/run.js';
-import { createModelRoutes } from '../server/online/routes.js';
+import {
+  createAgentsRouter,
+  createAgentsTestApplication,
+} from './helpers/api-routes.js';
 
 const require = createRequire(import.meta.url);
 const migrationsOf = (name: string) =>
@@ -81,26 +77,7 @@ it('runs a conversation on a runner with nothing but authentication, authorizati
 
   stopServices = () => agents.onlineAgent.shutdown();
 
-  // A signed-in person, as the application's authentication and authorization would set them.
-  const guard: MiddlewareHandler<AdminEnv> = async (context, nextHandler) => {
-    const user = context.req.header('x-test-user');
-    if (!user) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
-    context.set('caller', {
-      userId: user,
-      can: (_item: SettingsItem, _action: SettingsAction) =>
-        Promise.resolve(user === 'admin'),
-    });
-    await nextHandler();
-  };
-  const app = new Hono();
-  app.route(
-    '/agents/runners',
-    createRunnerRoutes(agents, { pollTimeoutMs: 50 }),
-  );
-  app.route('/agents', createRunRoutes(agents));
-  app.route('/agents', createChatRoutes(agents, guard));
-  app.route('/agents', createModelRoutes(agents, guard));
-  app.route('/agents', createAdminRoutes(agents, guard));
+  const app = await createAgentsRouter(createAgentsTestApplication(agents));
   const call = async (
     method: string,
     url: string,
@@ -117,6 +94,12 @@ it('runs a conversation on a runner with nothing but authentication, authorizati
         'content-type': 'application/json',
         [HEADERS.protocol]: String(PROTOCOL_VERSION),
         ...(options.user ? { 'x-test-user': options.user } : {}),
+        ...(options.user === 'admin'
+          ? {
+              'x-test-can':
+                'agents.agents/manage,agents.services/manage,agents.runners/manage,agents.skills/manage,agents.usage/manage',
+            }
+          : {}),
         ...(options.runnerKey
           ? { [HEADERS.runnerKey]: options.runnerKey }
           : {}),

@@ -23,7 +23,7 @@ import {
   AGENTS_VIEW_ACTION,
   type CallerIdentity,
 } from '../server/core/callers/index.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { apiRoutes } from './helpers/api-routes.js';
 import { agentsToken } from '../server/tokens.js';
 import { createCliApp } from './cli-app.js';
 import { createHarness, type Harness } from './harness.js';

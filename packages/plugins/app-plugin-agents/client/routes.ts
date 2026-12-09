@@ -18,7 +18,7 @@ import {
   type AppClientSystemSettingsRoutesContribution,
 } from '@nocobase/app-client/plugins';
 import { Bot, BrainCircuit, ChartColumn, Server, Sparkles } from 'lucide-react';
-import { createElement, type ComponentType } from 'react';
+import { createElement } from 'react';
 
 import type { SettingsItem } from '../shared/access.js';
 import {
@@ -30,19 +30,6 @@ import {
 /** Each page stands behind reading the settings item its API checks. */
 const reads = (id: SettingsItem) =>
   ({ resource: { type: 'settings', id }, action: 'read' }) as const;
-
-/** A page module, loaded with this plugin's cache and translations. */
-function withPlugin(
-  load: () => Promise<{ readonly default: ComponentType }>,
-): AppClientRouteComponentLoader {
-  return async () => {
-    const [{ default: Page }, { withAgents }] = await Promise.all([
-      load(),
-      import('./query.js'),
-    ]);
-    return { default: withAgents(Page) };
-  };
-}
 
 /** `loader` with the pages told where they are mounted (`client/mount.ts`), for their links to one another. */
 function mountedAt(
@@ -68,7 +55,7 @@ export const agentsRoute: AppClientRoutePageDefinition = {
   path: '/agents',
   auth: 'required',
   authz: reads('agents.agents'),
-  componentLoader: withPlugin(() => import('./pages/agents/index.js')),
+  componentLoader: () => import('./pages/agents/index.js'),
 };
 
 /** `/runtimes`: the runtimes that run agents and the coding tools each reported; `connect` adds one. */
@@ -77,17 +64,17 @@ export const runtimesRoute: AppClientRoutePageDefinition = {
   path: '/runtimes',
   auth: 'required',
   authz: reads('agents.runners'),
-  componentLoader: withPlugin(() => import('./pages/runtimes/index.js')),
+  componentLoader: () => import('./pages/runtimes/index.js'),
   children: [
     {
-      name: 'runtimes-connect',
+      name: 'runtimesConnect',
       path: 'connect',
       presentation: {
         kind: 'dialog',
         title: 'connect.title',
         namespace: '@nocobase/app-plugin-agents',
       },
-      componentLoader: withPlugin(() => import('./pages/runtimes/connect.js')),
+      componentLoader: () => import('./pages/runtimes/connect.js'),
     },
   ],
 };
@@ -98,21 +85,19 @@ export const skillsRoute: AppClientRoutePageDefinition = {
   path: '/skills',
   auth: 'required',
   authz: reads('agents.skills'),
-  componentLoader: withPlugin(() => import('./pages/skills/index.js')),
+  componentLoader: () => import('./pages/skills/index.js'),
   children: [
     {
-      name: 'skills-new',
+      name: 'skillsNew',
       path: 'new',
       presentation: { kind: 'child-page' },
-      componentLoader: withPlugin(() => import('./pages/skills/new.js')),
+      componentLoader: () => import('./pages/skills/new.js'),
     },
     {
-      name: 'skills-detail',
+      name: 'skillsDetail',
       path: ':skillId',
       presentation: { kind: 'child-page' },
-      componentLoader: withPlugin(
-        () => import('./pages/skills/detail/index.js'),
-      ),
+      componentLoader: () => import('./pages/skills/detail/index.js'),
     },
   ],
 };
@@ -123,7 +108,7 @@ export const usageRoute: AppClientRoutePageDefinition = {
   path: '/usage',
   auth: 'required',
   authz: reads('agents.prices'),
-  componentLoader: withPlugin(() => import('./pages/usage/index.js')),
+  componentLoader: () => import('./pages/usage/index.js'),
 };
 
 /**
@@ -135,7 +120,7 @@ export const modelsRoute: AppClientRoutePageDefinition = {
   path: '/models',
   auth: 'required',
   authz: reads('agents.services'),
-  componentLoader: withPlugin(() => import('./pages/models/index.js')),
+  componentLoader: () => import('./pages/models/index.js'),
 };
 
 /** Where the settings pages link an agent: the agents page beside them, which has no page per agent. */

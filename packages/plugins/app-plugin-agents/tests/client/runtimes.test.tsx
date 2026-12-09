@@ -29,9 +29,8 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
-const { default: RuntimesPage } =
-  await import('../../client/pages/runtimes/index.js');
-const { default: ConnectPage } =
+const { RuntimesPage } = await import('../../client/pages/runtimes/index.js');
+const { ConnectRuntimePage: ConnectPage } =
   await import('../../client/pages/runtimes/connect.js');
 
 const workspacePage = (usage: RunnerSummary['workspaceUsage']) => ({
