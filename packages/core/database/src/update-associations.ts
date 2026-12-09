@@ -70,12 +70,7 @@ export interface UpdateAssociationOptions extends Transactionable, Hookable {
 
 export async function updateModelByValues(instance: Model, values: UpdateValue, options?: UpdateOptions) {
   if (!options?.sanitized) {
-    const guard = new UpdateGuard();
-    //@ts-ignore
-    guard.setModel(instance.constructor);
-    guard.setBlackList(options.blacklist);
-    guard.setWhiteList(options.whitelist);
-    guard.setAssociationKeysToBeUpdate(options.updateAssociationValues);
+    const guard = UpdateGuard.fromOptions(instance.constructor, options ?? {});
     values = guard.sanitize(values);
   }
   (instance.constructor as typeof Model).collection.validate({

@@ -22,11 +22,15 @@ export class ContextField extends Field {
     instances = Array.isArray(instances) ? instances : [instances];
     const { name, dataIndex, applyIfUndefined } = this.options;
     const { context } = options;
+    const value = lodash.get(context, dataIndex);
+    if (this.options.preserveOnMissingContext && value === undefined && !context?.action) {
+      return;
+    }
     for (const instance of instances) {
       if (applyIfUndefined && instance.get(name) !== undefined) {
         continue;
       }
-      instance.set(name, lodash.get(context, dataIndex));
+      instance.set(name, value);
       instance.changed(name, true);
     }
   };
@@ -63,4 +67,6 @@ export interface ContextFieldOptions extends BaseColumnFieldOptions {
    * only if the field value is `undefined`.
    */
   applyIfUndefined?: boolean;
+  /** Preserve an explicit value on server-side writes without a context value, such as a workflow assignment. */
+  preserveOnMissingContext?: boolean;
 }

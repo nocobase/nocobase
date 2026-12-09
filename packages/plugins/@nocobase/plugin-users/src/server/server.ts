@@ -51,6 +51,7 @@ export default class PluginUsersServer extends Plugin {
           type: 'context',
           dataType: 'bigInt',
           dataIndex: 'state.currentUser.id',
+          preserveOnMissingContext: true,
           createOnly: true,
           visible: true,
           index: true,
@@ -62,6 +63,7 @@ export default class PluginUsersServer extends Plugin {
           type: 'context',
           dataType: 'bigInt',
           dataIndex: 'state.currentUser.id',
+          preserveOnMissingContext: true,
           visible: true,
           index: true,
         });

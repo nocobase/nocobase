@@ -18,7 +18,7 @@ describe('createdBy/updatedBy', () => {
 
   beforeEach(async () => {
     api = await createMockServer({
-      plugins: ['acl', 'field-sort', 'users', 'data-source-main', 'error-handler', 'data-source-manager'],
+      plugins: ['auth', 'acl', 'field-sort', 'users', 'data-source-main', 'error-handler', 'data-source-manager'],
     });
     db = api.db;
 
@@ -78,6 +78,71 @@ describe('createdBy/updatedBy', () => {
 
     const data = p2.toJSON();
     expect(data.xxxxxx.id).toBe(currentUser.id);
+  });
+
+  it('applies the same rule to named audit associations on nested records', async () => {
+    const users = db.getRepository('users');
+    const actor = await users.create({ values: { nickname: 'Writer' } });
+    const other = await users.create({ values: { nickname: 'Other' } });
+    const notes = db.collection({
+      name: 'notes',
+      fields: [
+        { name: 'body', type: 'string' },
+        { name: 'author', type: 'belongsTo', interface: 'createdBy', target: 'users', foreignKey: 'createdById' },
+      ],
+    });
+    const folders = db.collection({
+      name: 'folders',
+      fields: [{ name: 'notes', type: 'hasMany', target: 'notes', foreignKey: 'folderId' }],
+    });
+    await db.sync();
+    await folders.repository.create({
+      values: { notes: [{ body: 'Note', author: { id: other.id, nickname: 'Ignored' } }] },
+      updateAssociationValues: ['notes', 'notes.author'],
+      context: { state: { currentUser: actor } },
+    });
+    const note = await notes.repository.findOne({ appends: ['author'] });
+    expect(note.get('author').get('id')).toBe(actor.id);
+    expect((await other.reload()).get('nickname')).toBe('Other');
+  });
+
+  it('protects audit fields on API updates while keeping regular user relations editable', async () => {
+    const posts = db.collection({
+      name: 'posts',
+      createdBy: true,
+      updatedBy: true,
+      fields: [
+        { type: 'string', name: 'title' },
+        { type: 'belongsTo', name: 'reviewer', target: 'users' },
+      ],
+    });
+    await db.sync();
+    const users = db.getRepository('users');
+    const creator = await users.create({ values: { nickname: 'Creator' } });
+    const editor = await users.create({ values: { nickname: 'Editor' } });
+    const post = await posts.repository.create({ context: { state: { currentUser: creator } } });
+    const agent = await api.agent().login(editor);
+    const response = await agent.resource('posts').update({
+      filterByTk: post.id,
+      values: {
+        title: 'Revised',
+        createdById: editor.id,
+        updatedById: creator.id,
+        createdBy: { id: editor.id },
+        updatedBy: { id: creator.id, nickname: 'Ignored' },
+        reviewer: { id: creator.id },
+      },
+      updateAssociationValues: ['createdBy', 'updatedBy'],
+    });
+    expect(response.status).toBe(200);
+    await post.reload();
+    expect(post.get()).toMatchObject({
+      title: 'Revised',
+      createdById: creator.id,
+      updatedById: editor.id,
+      reviewerId: creator.id,
+    });
+    expect((await creator.reload()).get('nickname')).toBe('Creator');
   });
 
   describe('collection definition', () => {

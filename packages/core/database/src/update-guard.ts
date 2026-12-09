@@ -8,7 +8,7 @@
  */
 
 import lodash from 'lodash';
-import { ModelStatic } from 'sequelize';
+import { BelongsTo, ModelStatic } from 'sequelize';
 import { Model } from './model';
 import { AssociationKeysToBeUpdate, BlackList, WhiteList } from './repository';
 
@@ -25,12 +25,14 @@ export class UpdateGuard {
   action: UpdateAction;
   underscored: boolean;
   private associationKeysToBeUpdate: AssociationKeysToBeUpdate;
+  private useContextUser = false;
   private blackList: BlackList;
   private whiteList: WhiteList;
 
   static fromOptions(model, options) {
     const guard = new UpdateGuard();
     guard.setModel(model);
+    guard.useContextUser = Boolean(options.context?.action || options.context?.state?.currentUser);
     guard.setWhiteList(options.whitelist);
     guard.setBlackList(options.blacklist);
     guard.setAction(lodash.get(options, 'action', 'update'));
@@ -172,6 +174,7 @@ export class UpdateGuard {
 
       const sanitizeValue = (value) => {
         const associationUpdateGuard = new UpdateGuard();
+        associationUpdateGuard.useContextUser = this.useContextUser;
         associationUpdateGuard.setModel(associations[association].target);
 
         ['whiteList', 'blackList', 'associationKeysToBeUpdate'].forEach((optionKey) => {
@@ -235,6 +238,26 @@ export class UpdateGuard {
       return obj;
     }, {});
 
+    // Audit associations are references only. Never forward user objects to the nested record writer.
+    const collection = (this.model as typeof Model).collection;
+    for (const [name, association] of Object.entries(associations)) {
+      if (association.associationType !== 'BelongsTo') {
+        continue;
+      }
+      const { foreignKey } = association as BelongsTo;
+      if (!(name in result) && !(foreignKey in result)) {
+        continue;
+      }
+      const field = collection?.getField(name);
+      if (field?.options.interface !== 'createdBy' && field?.options.interface !== 'updatedBy') {
+        continue;
+      }
+      // The belongsTo mapping above has already copied the target ID for internal writes.
+      delete result[name];
+      if (this.useContextUser) {
+        delete result[foreignKey];
+      }
+    }
     return result;
   }
 }
