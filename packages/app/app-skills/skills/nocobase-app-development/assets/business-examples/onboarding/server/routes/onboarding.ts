@@ -34,8 +34,18 @@ import { OnboardingService, onboardingError } from '../providers/onboarding.js';
 const params = z.object({ id: z.string().uuid() });
 const key = z.object({ 'idempotency-key': z.string().min(1).max(200) });
 const saved = z.object({ id: z.string() });
-const describe = (operationId: string, summary: string, schema: z.ZodType) =>
+const signedInRead = {
+  'x-agent-read-opt-out':
+    'This example keeps employee records and supporting documents in the signed-in HR workflow.',
+};
+const describe = (
+  operationId: string,
+  summary: string,
+  schema: z.ZodType,
+  options: Partial<typeof signedInRead> = {},
+) =>
   describeRoute({
+    ...options,
     tags: ['Onboarding'],
     operationId,
     summary,
@@ -84,10 +94,6 @@ export const onboardingRoutes = defineApiRoutes((app: Application) => {
     };
   router.use(
     '*',
-    describeRoute({
-      'x-agent-read-opt-out':
-        'This example keeps employee records and supporting documents in the signed-in HR workflow.',
-    }),
     app.container.resolve(authenticationToken).required({ scopedKeys: false }),
     bodyLimit({
       maxSize: 64 * 1024,
@@ -107,6 +113,7 @@ export const onboardingRoutes = defineApiRoutes((app: Application) => {
       'onboardingContext',
       'Read onboarding capabilities',
       z.object({ id: z.string(), coordinate: z.boolean(), view: z.boolean() }),
+      signedInRead,
     ),
     async (c) => c.json({ data: await service.actor(c.get('auth')!.user.id) }),
   );
@@ -114,6 +121,7 @@ export const onboardingRoutes = defineApiRoutes((app: Application) => {
     '/candidates',
     permit('coordinate'),
     describeRoute({
+      ...signedInRead,
       tags: ['Onboarding'],
       operationId: 'onboardingCandidates',
       summary: 'Search active authorized departments',
@@ -141,6 +149,7 @@ export const onboardingRoutes = defineApiRoutes((app: Application) => {
     '/',
     permit(),
     describeRoute({
+      ...signedInRead,
       tags: ['Onboarding'],
       operationId: 'onboardingList',
       summary: 'List your onboarding cases and authorized submitted cases',
@@ -180,6 +189,7 @@ export const onboardingRoutes = defineApiRoutes((app: Application) => {
       'onboardingGet',
       'Read an authorized case, documents, employee and history',
       OnboardingDetail,
+      signedInRead,
     ),
     apiValidator('param', params),
     async (c) =>

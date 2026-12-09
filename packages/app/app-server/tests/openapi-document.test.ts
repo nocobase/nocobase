@@ -306,7 +306,13 @@ describe('API document', () => {
         defineApiRoutes(() => {
           const reply = (context: Context) => context.json({ data: null });
           return new Hono()
-            .use('/projects/*', describeRoute({ security: [{ runToken: [] }] }))
+            .use(
+              '/projects/*',
+              describeRoute({
+                security: [{ runToken: [] }],
+                'x-agent-read-opt-out': 'Reserved for the project dashboard.',
+              }),
+            )
             .get(
               '/projects',
               describeRoute({ summary: 'List projects' }),
@@ -330,6 +336,26 @@ describe('API document', () => {
               reply,
             )
             .get('/projects/internal', describeRoute({ hide: true }), reply)
+            .get(
+              '/projects/internal-report',
+              describeRoute({
+                hide: true,
+                'x-agent-read-opt-out': 'Read by the application shell.',
+              }),
+              reply,
+            )
+            .use(
+              '/reports/*',
+              describeRoute({
+                'x-agent-read-opt-out': 'Reserved for the reporting dashboard.',
+              }),
+            )
+            .get('/reports/undocumented', reply)
+            .get(
+              '/reports/recent',
+              describeRoute({ summary: 'List recent reports' }),
+              reply,
+            )
             .post(
               '/projects',
               describeRoute({ summary: 'Create a project' }),
@@ -344,7 +370,12 @@ describe('API document', () => {
         { method: 'GET', path: '/api/projects' },
         { method: 'GET', path: '/api/projects/blank' },
         { method: 'GET', path: '/api/projects/internal' },
+        { method: 'GET', path: '/api/reports/recent' },
       ]);
+      expect(findUndeclaredApiRoutes(app)).toContainEqual({
+        method: 'GET',
+        path: '/api/reports/undocumented',
+      });
     } finally {
       await app.shutdown();
     }

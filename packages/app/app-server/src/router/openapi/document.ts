@@ -255,7 +255,12 @@ function inspectEndpoints(router: Hono, prefix: string) {
     const key = `${route.method} ${route.path}`;
     const middleware = isMiddleware(target);
     if (route.method === 'ALL' && middleware) {
-      if (spec) contexts.push({ prefix: pathPrefixOf(route.path), spec });
+      // An opt-out alone cannot serve as an inherited API declaration.
+      if (
+        spec &&
+        !('x-agent-read-opt-out' in spec && Object.keys(spec).length === 1)
+      )
+        contexts.push({ prefix: pathPrefixOf(route.path), spec });
       continue;
     }
     let endpoint = endpoints.get(key);
@@ -303,7 +308,7 @@ function inspectEndpoints(router: Hono, prefix: string) {
       ...(tags.size > 0 ? { tags: [...tags] } : {}),
       ...(summary ? { summary } : {}),
     };
-    return { declaration, specs: endpoint.specs, applicable };
+    return { declaration, specs: endpoint.specs };
   });
 }
 
@@ -323,8 +328,7 @@ export function findUndeclaredApiRoutes(
 
 /**
  * Application-owned GET routes that neither accept runToken in their own declaration nor explain an opt-out.
- * Like the authentication middleware, this check reads security from the endpoint itself, since a broader API
- * document requirement cannot admit an issued credential.
+ * Both decisions must be on the endpoint itself, including for hidden GET routes.
  */
 export function findApiRoutesMissingAgentAccess(
   source: Pick<ApiRouterSource, 'apiRouter'> & {
@@ -334,12 +338,12 @@ export function findApiRoutesMissingAgentAccess(
   resolveApiRouter(source);
   return source.ownApiRouters.flatMap((router) =>
     inspectEndpoints(router, '/api')
-      .filter(({ declaration, specs, applicable }) => {
+      .filter(({ declaration, specs }) => {
         if (declaration.method !== 'GET' || !declaration.declared) return false;
         const security = specs
           .filter((spec) => 'security' in spec)
           .at(-1)?.security;
-        const optOut = applicable
+        const optOut = specs
           .filter((spec) => 'x-agent-read-opt-out' in spec)
           .at(-1)?.['x-agent-read-opt-out'];
         return (

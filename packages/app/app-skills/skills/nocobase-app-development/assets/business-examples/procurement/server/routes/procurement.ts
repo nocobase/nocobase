@@ -38,8 +38,18 @@ import {
 const params = z.object({ id: z.string().uuid() });
 const key = z.object({ 'idempotency-key': z.string().min(1).max(200) });
 const saved = z.object({ id: z.string(), replayed: z.boolean().optional() });
-const describe = (operationId: string, summary: string, schema: z.ZodType) =>
+const signedInRead = {
+  'x-agent-read-opt-out':
+    'This example keeps supplier information and purchase approvals in the signed-in procurement workflow.',
+};
+const describe = (
+  operationId: string,
+  summary: string,
+  schema: z.ZodType,
+  options: Partial<typeof signedInRead> = {},
+) =>
   describeRoute({
+    ...options,
     tags: ['Procurement'],
     operationId,
     summary,
@@ -90,10 +100,6 @@ export const procurementRoutes = defineApiRoutes((app: Application) => {
     };
   router.use(
     '*',
-    describeRoute({
-      'x-agent-read-opt-out':
-        'This example keeps supplier information and purchase approvals in the signed-in procurement workflow.',
-    }),
     app.container.resolve(authenticationToken).required({ scopedKeys: false }),
     bodyLimit({
       maxSize: 64 * 1024,
@@ -114,6 +120,7 @@ export const procurementRoutes = defineApiRoutes((app: Application) => {
       'procurementContext',
       'Read procurement capabilities',
       z.object({ id: z.string(), request: z.boolean(), review: z.boolean() }),
+      signedInRead,
     ),
     async (c) => c.json({ data: await service.actor(c.get('auth')!.user.id) }),
   );
@@ -121,6 +128,7 @@ export const procurementRoutes = defineApiRoutes((app: Application) => {
     '/candidates',
     permit('request'),
     describeRoute({
+      ...signedInRead,
       tags: ['Procurement'],
       operationId: 'procurementCandidates',
       summary: 'Search selectable procurement references',
@@ -152,6 +160,7 @@ export const procurementRoutes = defineApiRoutes((app: Application) => {
     '/',
     permit(),
     describeRoute({
+      ...signedInRead,
       tags: ['Procurement'],
       operationId: 'procurementList',
       summary: 'List your requests and designated reviews',
@@ -191,6 +200,7 @@ export const procurementRoutes = defineApiRoutes((app: Application) => {
       'procurementGet',
       'Read a request, its lines and authorized history',
       ProcurementDetail,
+      signedInRead,
     ),
     apiValidator('param', params),
     async (c) =>

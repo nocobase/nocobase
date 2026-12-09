@@ -106,7 +106,7 @@ export const openApiFixes = Object.freeze({
   agentRead:
     'For an application-owned read route, declare runToken in its own security, accept scoped credentials, and ' +
     "map its CLI action to the route's permission. To keep it closed to agents, set 'x-agent-read-opt-out' " +
-    'to a reason in describeRoute(...).',
+    "to a reason in the GET's own describeRoute(...), including when it is hidden.",
   schema:
     'A $ref points nowhere or a component has a generated name. Give a schema that several routes share a unique ' +
     ".meta({ ref: '<PluginName><Thing>' }) and do not reuse a ref for two different schemas; run " +

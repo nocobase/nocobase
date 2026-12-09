@@ -28,7 +28,7 @@ import {
  * of it would attach metadata the document generator cannot see.
  */
 export interface DescribeRouteOptions extends OpenApiRouteOptions {
-  /** Why an application-owned GET deliberately does not accept agent credentials. */
+  /** Why this application-owned GET deliberately does not accept agent credentials. Declare it on the GET itself. */
   readonly 'x-agent-read-opt-out'?: string;
 }
 
