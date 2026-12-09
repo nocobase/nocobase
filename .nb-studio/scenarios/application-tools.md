@@ -63,6 +63,16 @@ function: Application setup and operations
     "expected": "The API check names each application-owned GET route missing both run token access and an opt-out on the endpoint itself, including hidden routes and routes under a prefix with a shared opt-out."
   },
   {
+    "key": "application-tools.check-api-document",
+    "title": "An app developer checks API declarations after changing routes",
+    "expected": "The command reports incomplete and conflicting declarations with fixes and exits successfully after the fixes are applied."
+  },
+  {
+    "key": "application-tools.export-api-document",
+    "title": "An app developer exports the API document without starting a server",
+    "expected": "The chosen output file contains the application's OpenAPI operations and schemas while the configured PostgreSQL and Redis services are unavailable."
+  },
+  {
     "key": "application-tools.database-migrate",
     "title": "An app operator applies pending database migrations",
     "expected": "The application reports the migrations as applied and can read previously stored data."

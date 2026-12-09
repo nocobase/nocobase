@@ -243,6 +243,82 @@ describe('configuration declarations', () => {
     ).toBe('bootstrap');
   });
 
+  it('normalizes and validates runtime replacements while keeping section rules on reload', async () => {
+    const config = await createConfig({
+      notification: defineAppConfig({
+        defaults: {
+          channels: {
+            main: { type: 'file', filename: 'source.log', endpoint: '' },
+          },
+        },
+        writable: ['channels.*.endpoint'],
+        apply: { 'channels.*.endpoint': 'restart-all' },
+        secret: ['channels.*.token'],
+        public: ['channels.main.type'],
+        variants: {
+          'channels.*': {
+            by: 'type',
+            fields: {
+              file: ['provider', 'filename'],
+              remote: ['provider', 'endpoint', 'token'],
+            },
+          },
+        },
+        validate(value, context) {
+          if (
+            value.channels.main.type === 'remote' &&
+            !value.channels.main.endpoint
+          ) {
+            context.error('channels.main.endpoint', 'is required.');
+          }
+        },
+      }),
+    });
+    config.overrideRuntimeValues({
+      'notification.channels.main': {
+        provider: 'remote',
+        filename: 'unused.log',
+      },
+    });
+    const endpoint = 'channels.main.endpoint';
+    const rules = config.sectionRules().get('notification')!;
+    expect(await config.validate()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          level: 'warning',
+          path: 'notification.channels.main.filename',
+          message: 'does not belong to type=remote.',
+        }),
+        expect.objectContaining({
+          level: 'error',
+          path: `notification.${endpoint}`,
+          message: 'is required.',
+        }),
+      ]),
+    );
+    await expect(config.reload()).rejects.toThrow('is required.');
+
+    config.overrideRuntimeValues({
+      'notification.channels.main': {
+        provider: 'remote',
+        endpoint: 'https://example.test',
+        token: 'private-value',
+      },
+    });
+    expect(await config.reload()).toEqual({ changedNamespaces: [] });
+    expect(await config.validate()).toEqual([]);
+    expect(config.publicValues()).toEqual({
+      notification: { channels: { main: { type: 'remote' } } },
+    });
+    expect(isSecret(rules, 'channels.main.token')).toBe(true);
+    expect(matchApply(rules, endpoint)).toBe('restart-all');
+    expect(
+      readonlyReason(rules, endpoint, { value: config.get('notification') }),
+    ).toBeUndefined();
+    expect(config.get('notification.channels.main.provider')).toBe('remote');
+    expect(config.layers().overrides).toEqual({});
+  });
+
   it('rejects contradictory declarations even when the corresponding values are absent', async () => {
     const config = await createConfig({
       feature: defineAppConfig({
