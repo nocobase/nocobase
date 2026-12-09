@@ -182,6 +182,7 @@ export async function runConfigCheck(
         runtime,
         options.createApp,
         connectMode !== 'never',
+        { reportInvalid: true },
       );
       for (const warning of warnings) {
         const code =

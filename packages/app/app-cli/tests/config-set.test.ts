@@ -100,7 +100,14 @@ async function createApplication(
           APP_PRIVATE_VALUE: envString('privateValue', { secret: true }),
         },
       }),
-      logging: defineAppConfig({ defaults: { level: 'info' } }),
+      logging: defineAppConfig({
+        defaults: { level: 'info' },
+        validate: (value: { level?: string }, context) => {
+          // Stands in for the runtime's level check, which refuses startup on an unsupported level.
+          if (value.level === 'loud')
+            context.error('level', 'Use a supported logging level.');
+        },
+      }),
       mailers: defineAppConfig({ defaults: {} }),
       drive: defineAppConfig({
         defaults: { main: { driver: 'local' } },
@@ -511,6 +518,27 @@ describe('configuration file commands', () => {
     expect(
       await readFile(path.join(fixture.rootDir, 'runtime.yml'), 'utf8'),
     ).toContain('level: debug');
+  });
+
+  it('fixes an invalid YAML value while a store is configured', async () => {
+    const fixture = await createApplication({
+      file:
+        FILE +
+        'logging:\n  level: loud\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toContain('level: loud');
+    await writeFile(path.join(fixture.rootDir, 'runtime.yml'), '{}\n');
+    const context = {
+      ...fixture,
+      createApp: (runtime: AppCommandRuntime) =>
+        new Application({ config: runtime.config, paths: runtime.paths }),
+    };
+    const edit = await runAppCommand(bindAppCommand(AppConfigSet, context), [
+      'logging.level=info',
+      '--json',
+    ]);
+    expect(edit.json()).toMatchObject({ ok: true });
+    expect(await readFile(fixture.configFile, 'utf8')).toContain('level: info');
   });
 
   it('recognizes new caching providers without application variant declarations', async () => {
