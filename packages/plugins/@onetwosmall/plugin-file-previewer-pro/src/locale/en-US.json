@@ -40,4 +40,5 @@
   "Extensions to force use this preview service. If empty, a default safe list (Office, PDF, Text, Code) will be used.": "Extensions to force use this preview service. If empty, a default safe list (Office, PDF, Text, Code) will be used.",
   "File too large": "File too large",
   "The file size exceeds 30MB. Please download it for viewing.": "The file size exceeds 30MB. Please download it for viewing."
+  "BaseMetas server address (e.g., https://fileview.basemetas.cn)": "BaseMetas server address (e.g., https://fileview.basemetas.cn)",
 }

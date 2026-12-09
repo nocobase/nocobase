@@ -12,7 +12,7 @@ import { Modal, Button, Alert } from 'antd';
 import { saveAs } from 'file-saver';
 
 import { useT } from '../locale';
-import { getFileNameWithExt, type OfficePreviewFile, type PreviewWarning } from '../../client-v2/utils';
+import { getFileNameWithExt, type OfficePreviewFile, type PreviewWarning } from '../../shared/filePreview';
 
 export interface PreviewerModalProps {
   index: number | null;

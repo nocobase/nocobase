@@ -40,4 +40,5 @@
   "Extensions to force use this preview service. If empty, a default safe list (Office, PDF, Text, Code) will be used.": "强制使用该预览服务的文件扩展名。如果留空，将使用默认的支持列表（包含 Office、PDF、文本、代码等）。",
   "File too large": "文件过大",
   "The file size exceeds 30MB. Please download it for viewing.": "文件大小超过 30MB，请下载后再查看。"
+  "BaseMetas server address (e.g., https://fileview.basemetas.cn)": "BaseMetas 服务地址 (例如: https://fileview.basemetas.cn)",
 }

@@ -8,42 +8,22 @@
  */
 
 import React from 'react';
-import { Alert } from 'antd';
+import { useApp } from '@nocobase/client-v2';
 import type { FilePreviewerProps } from '@nocobase/plugin-file-manager/client-v2';
-import { getPreviewState, getCachedConfig, type OfficePreviewFile } from './utils';
+import { OfficePreviewFrame } from '../shared/OfficePreviewFrame';
+import type { OfficePreviewFile } from '../shared/filePreview';
+import { usePreviewerConfig } from '../shared/usePreviewerConfig';
+import { usePreviewFileUrl } from '../shared/usePreviewFileUrl';
 import { useT } from './locale';
 
-export const OfficeInlinePreviewer: React.FC<FilePreviewerProps> = ({ file }) => {
+export const OfficeInlinePreviewer: React.FC<FilePreviewerProps> = ({ file, fileCollection }) => {
+  const app = useApp();
   const t = useT();
-  const config = getCachedConfig();
+  const config = usePreviewerConfig(app.apiClient);
+  // Private storages need a token-protected proxy URL, otherwise kkFileView cannot read the file.
+  const fileUrl = usePreviewFileUrl(app.apiClient, file as OfficePreviewFile, fileCollection);
 
-  const { url, warnings, iframeError } = React.useMemo(
-    () => getPreviewState(file as OfficePreviewFile, config),
-    [file, config],
-  );
-
-  if (!url) {
-    if (warnings.length > 0 || iframeError) {
-      return (
-        <div style={{ padding: 20, maxWidth: 600, margin: '0 auto' }}>
-          {warnings.map((w, i) => (
-            <div key={i} style={{ marginBottom: 10 }}>
-              <Alert
-                message={t(w.messageKey)}
-                description={w.descriptionKey ? t(w.descriptionKey) : undefined}
-                type={w.type}
-                showIcon
-              />
-            </div>
-          ))}
-          {iframeError && <Alert message={t('Preview failed')} type="error" showIcon />}
-        </div>
-      );
-    }
-    return null;
-  }
-
-  return <iframe src={url} width="100%" height="100%" style={{ border: 'none' }} />;
+  return <OfficePreviewFrame file={file as OfficePreviewFile} t={t} config={config} fileUrl={fileUrl} />;
 };
 
 export default OfficeInlinePreviewer;

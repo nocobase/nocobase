@@ -19,7 +19,7 @@ import {
   isPrivateNetwork,
   isMixedContent,
   encodeUrlForKKFileView,
-} from '../utils';
+} from '../../shared/filePreview';
 
 describe('getOfficeFileExt', () => {
   it('reads the extension from an object, preferring extname', () => {
@@ -171,12 +171,20 @@ describe('isPrivateNetwork', () => {
 });
 
 describe('isMixedContent', () => {
-  it('detects http URL when page is https', () => {
-    expect(isMixedContent('http://localhost:8012')).toBe(true);
+  it('detects http URL when the page is https', () => {
+    expect(isMixedContent('http://localhost:8012', 'https:')).toBe(true);
   });
 
-  it('returns false for https URLs', () => {
-    expect(isMixedContent('https://example.com')).toBe(false);
+  it('returns false for https service URLs', () => {
+    expect(isMixedContent('https://example.com', 'https:')).toBe(false);
+  });
+
+  it('returns false on an http page, where the browser blocks nothing', () => {
+    expect(isMixedContent('http://localhost:8012', 'http:')).toBe(false);
+  });
+
+  it('returns false for an invalid URL', () => {
+    expect(isMixedContent('not-a-url', 'https:')).toBe(false);
   });
 });
 

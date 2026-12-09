@@ -7,20 +7,33 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-export default {
+import { defineCollection } from '@nocobase/database';
+import {
+  DEFAULT_BASEMETAS_URL,
+  DEFAULT_KKFILEVIEW_URL,
+  DEFAULT_PREVIEWER_CONFIG,
+  PREVIEWER_RESOURCE,
+} from '../../shared/constants';
+
+/**
+ * Single-row settings collection. NocoBase 2.x imports every file of `server/collections` automatically
+ * (`Plugin.loadCollections`), so the plugin must not register this collection by hand in `load()`.
+ */
+export default defineCollection({
+  name: PREVIEWER_RESOURCE,
+  dataCategory: 'business',
   dumpRules: 'required',
-  name: 'filePreviewer',
   migrationRules: ['overwrite', 'skip'],
   fields: [
     {
       type: 'string',
       name: 'previewType',
-      defaultValue: 'microsoft',
+      defaultValue: DEFAULT_PREVIEWER_CONFIG.previewType,
     },
     {
       type: 'string',
       name: 'kkFileViewUrl',
-      defaultValue: 'http://localhost:8012',
+      defaultValue: DEFAULT_KKFILEVIEW_URL,
     },
     {
       type: 'string',
@@ -33,7 +46,7 @@ export default {
     {
       type: 'string',
       name: 'basemetasUrl',
-      defaultValue: 'http://localhost:9000',
+      defaultValue: DEFAULT_BASEMETAS_URL,
     },
   ],
-};
+});
