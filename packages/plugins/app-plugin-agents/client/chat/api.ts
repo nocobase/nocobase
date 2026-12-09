@@ -20,6 +20,7 @@ import {
   type ConversationLink,
   type ConversationShareCandidate,
   type OnlineChatConfigSnapshot,
+  type UpdateConversationConfigRequest,
   type ChatPreferences,
   type ChatPreferencesPatch,
   type ChatSettings,
@@ -111,8 +112,8 @@ export class ChatApi {
   }
   public configure(
     id: string,
-    config: NonNullable<CreateConversationRequest['config']>,
-    selectedModel?: CreateConversationRequest['selectedModel'],
+    config: UpdateConversationConfigRequest['config'],
+    selectedModel?: UpdateConversationConfigRequest['selectedModel'],
   ): Promise<OnlineChatConfigSnapshot> {
     return this.send(chatPath('config', id), 'PATCH', {
       config,

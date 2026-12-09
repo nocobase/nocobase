@@ -43,6 +43,7 @@ import type {
   OnlineAgentConfig,
   OnlineAgentContext,
   OnlineAgentOptions,
+  OnlineAgentConfigureOptions,
   OnlineAgentRealtimeOptions,
   OnlineAgentSendOptions,
   NativeApproval,
@@ -564,12 +565,13 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
   async configure(
     context: OnlineAgentContext,
     id: string,
-    options: OnlineAgentOptions,
+    options: OnlineAgentConfigureOptions,
     selectedModel?: ModelRef,
     boundary?: OnlineAgentBoundary,
   ): Promise<OnlineAgentConfiguration> {
     this.available(context);
-    if (selectedModel) throw unsupportedCapability('runner', 'native models');
+    if (selectedModel || options.refreshModels)
+      throw unsupportedCapability('runner', 'native models');
     const current = await this.configuration(context, id);
     const { selectedModel: _selectedModel, ...expectedConfig } = current;
     const session = this.session(context, id, expectedConfig);

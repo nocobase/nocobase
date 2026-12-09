@@ -28,6 +28,7 @@ import type {
   OnlineAgentContext,
   OnlineAgentConfig,
   OnlineAgentOptions,
+  OnlineAgentConfigureOptions,
   OnlineAgentJson,
   OnlineAgentOutcome,
 } from '../types.js';
@@ -327,7 +328,7 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
   async configure(
     context: OnlineAgentContext,
     id: string,
-    options: OnlineAgentOptions,
+    options: OnlineAgentConfigureOptions,
     selectedModel?: ModelRef,
     boundary?: 'http',
   ): Promise<OnlineAgentConfig & { selectedModel: ModelRef | null }> {
@@ -336,22 +337,30 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
       this.available();
       if (this.active.has(id)) throw conflict('This conversation is busy.');
       const session = await this.deps.sessions.load(context.user.id, id);
-      const config = await this.configurator.resolve(
-        context,
-        options,
-        session.config,
-        boundary === 'http',
-      );
+      const refresh = options.refreshModels;
+      const config = refresh
+        ? await this.configurator.refreshModels(context, session.config)
+        : await this.configurator.resolve(
+            context,
+            options,
+            session.config,
+            boundary === 'http',
+          );
       if ((config.agentId ?? 'online') !== (session.config.agentId ?? 'online'))
         throw conflict('Start a new conversation to choose another agent.');
+      const allowed = config.model;
+      const replaceSelection = refresh
+        ? !allowed?.includes(
+            `${session.model.modelService}/${session.model.model}`,
+          )
+        : options.model !== undefined ||
+          JSON.stringify(allowed) !== JSON.stringify(session.config.model);
       const model =
         selectedModel ??
-        (config.model?.length &&
-        (options.model !== undefined ||
-          JSON.stringify(config.model) !== JSON.stringify(session.config.model))
-          ? this.firstModel(config.model)
+        (allowed?.length && replaceSelection
+          ? this.firstModel(allowed)
           : session.model);
-      this.validateModel(config.model, model);
+      this.validateModel(allowed, model);
       const changed =
         model.modelService !== session.model.modelService ||
         model.model !== session.model.model;
@@ -359,11 +368,17 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
         config,
         model,
         this.deps.webSearch,
-        changed && options.webSearch === undefined,
+        !refresh && changed && options.webSearch === undefined,
       );
       await this.deps.model(model, id);
       this.available();
-      await this.deps.sessions.configure(context.user.id, id, config, model);
+      await this.deps.sessions.configure(
+        context.user.id,
+        id,
+        config,
+        model,
+        refresh ? session : undefined,
+      );
       return { ...config, selectedModel: model };
     });
   }

@@ -137,6 +137,24 @@ const SelectedModel = z.strictObject({
   modelService: z.string().min(1),
   model: z.string().min(1),
 });
+const UpdateConfigSchema = z.strictObject({
+  config: ConfigInput.extend({
+    refreshModels: z
+      .literal(true)
+      .optional()
+      .describe(
+        'Refresh the allowed models of an idle native conversation from its saved scopes. Send alone in config, with optional top-level selectedModel.',
+      ),
+  }).superRefine((config, context) => {
+    if (config.refreshModels && Object.keys(config).length > 1)
+      context.addIssue({
+        code: 'custom',
+        path: ['refreshModels'],
+        message: 'A model refresh must be the only configuration option.',
+      });
+  }),
+  selectedModel: SelectedModel.optional(),
+});
 const CreateSchema: z.ZodType<CreateConversationRequest> = z.strictObject({
   projectId: z
     .string()
@@ -1684,29 +1702,31 @@ export function createChatRoutes(
       operationId: 'agentsUpdateConversationConfig',
       ...cliRoute(false),
       description:
-        'Explicit overrides only; running configuration is frozen. The selected model and snapshot update atomically.',
+        'Running configuration is frozen. An explicit model refresh updates only the allowed model list and the selected model, atomically.',
       responses: { 200: dataResponse(ConfigOutput), ...apiErrorResponses },
     }),
     conversationParam,
-    apiValidator(
-      'json',
-      z.strictObject({
-        config: ConfigInput,
-        selectedModel: SelectedModel.optional(),
-      }),
-    ),
+    apiValidator('json', UpdateConfigSchema),
     async (context) => {
       const input = context.req.valid('json');
-      const chatAgentConfig = await requireConversationChatAgent(
-        context,
-        conversationId(context),
-        input.selectedModel,
-        input.config,
-      );
+      const id = conversationId(context);
+      const { refreshModels, ...overrides } = input.config;
+      // Refresh requires a nonempty saved scope model list in the native backend.
+      const options = refreshModels
+        ? { refreshModels }
+        : {
+            ...overrides,
+            ...(await requireConversationChatAgent(
+              context,
+              id,
+              input.selectedModel,
+              overrides,
+            )),
+          };
       const config = await services.onlineAgent.configure(
         trusted(context),
-        conversationId(context),
-        { ...input.config, ...chatAgentConfig },
+        id,
+        options,
         input.selectedModel,
         'http',
       );

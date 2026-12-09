@@ -9,7 +9,7 @@ import type {
   OnlineAgentConfiguration,
   OnlineAgentInitialConfiguration,
   OnlineAgentContext,
-  OnlineAgentOptions,
+  OnlineAgentConfigureOptions,
   NativeApproval,
   OnlineAgentRealtimeOptions,
 } from '../server/online/agent/types.js';
@@ -57,7 +57,7 @@ interface ExpectedBackend {
   configure(
     context: OnlineAgentContext,
     id: string,
-    options: OnlineAgentOptions,
+    options: OnlineAgentConfigureOptions,
     selectedModel?: ModelRef,
     boundary?: OnlineAgentBoundary,
   ): Promise<OnlineAgentConfiguration>;

@@ -104,6 +104,41 @@ export class OnlineAgentConfigurator {
     return this.scopes.has(name);
   }
 
+  async refreshModels(
+    context: OnlineAgentContext,
+    previous: OnlineAgentConfig,
+  ): Promise<OnlineAgentConfig> {
+    if (!previous.model?.length)
+      throw invalid('This conversation has no scoped model list to refresh.');
+
+    const layers = [
+      ...this.globals,
+      ...previous.scope.flatMap((name) => this.scopeLayers(name)),
+    ];
+    let models: string[] | undefined;
+    for (const layer of layers) {
+      const scope =
+        typeof layer === 'function'
+          ? await layer({
+              ...context,
+              systemPrompt: previous.systemPrompt,
+              variable: structuredClone(previous.variable),
+            })
+          : layer;
+      supported(scope);
+      if (scope.model !== undefined) models = [...scope.model];
+    }
+    if (!models?.length)
+      throw invalid('The conversation scopes returned no allowed models.');
+    return { ...structuredClone(previous), model: models };
+  }
+
+  private scopeLayers(name: string) {
+    const found = this.scopes.get(name);
+    if (!found) throw invalid(`Scope ${name} is not registered.`);
+    return found;
+  }
+
   registerTool<I, O extends OnlineAgentJson, C = OnlineAgentToolContext>(
     name: string,
     options: {
@@ -226,12 +261,14 @@ export class OnlineAgentConfigurator {
     for (const name of options.scope ??
       (supplied !== undefined ? previous?.scope : undefined) ??
       []) {
-      const found = this.scopes.get(name);
-      if (!found) throw invalid(`Scope ${name} is not registered.`);
       const revisited =
         previous?.thinking !== undefined && previous.scope.includes(name);
       layers.push(
-        ...found.map((value) => ({ value, selected: true, revisited })),
+        ...this.scopeLayers(name).map((value) => ({
+          value,
+          selected: true,
+          revisited,
+        })),
       );
     }
     layers.push({ value: options, selected: false });

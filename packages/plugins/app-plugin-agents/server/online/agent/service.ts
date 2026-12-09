@@ -19,6 +19,7 @@ import type {
   OnlineAgentInitialConfiguration,
   OnlineAgentContext,
   OnlineAgentOptions,
+  OnlineAgentConfigureOptions,
   OnlineAgentRealtimeOptions,
 } from './types.js';
 import { NativeOnlineAgentBackend } from './native/backend.js';
@@ -106,7 +107,7 @@ export class OnlineAgentService {
   async configure(
     context: OnlineAgentContext,
     id: string,
-    options: OnlineAgentOptions,
+    options: OnlineAgentConfigureOptions,
     selectedModel?: ModelRef,
     boundary?: OnlineAgentBoundary,
   ): Promise<OnlineAgentConfiguration> {

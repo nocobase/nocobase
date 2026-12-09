@@ -461,6 +461,97 @@ it.each(['static', 'provider'])(
   },
 );
 
+it('refreshes the scoped models of an existing conversation and can select a newly enabled model', async () => {
+  const f = await fixture();
+  const models = h.services.models.services;
+  const template = vi.fn(() => 'Original instructions');
+  let tools = ['business'];
+  let allowedServices = ['fixture', 'ollama-cloud'];
+  service.configurator.registerOnlineAgentScope('catalog', async () => ({
+    model: (await models.catalog()).services
+      .filter(({ name }) => allowedServices.includes(name))
+      .flatMap(({ name, models }) =>
+        models.map(({ value }) => `${name}/${value}`),
+      ),
+    tool: tools,
+    systemPromptTemplate: { template },
+    context: { variable: { tools: tools.length } },
+  }));
+  const created = await f.request('/conversations', 'POST', {
+    config: { scope: ['catalog'], thinking: 'high' },
+  });
+  expect(created.status).toBe(201);
+  const path = `/conversations/${(await created.json()).data.id}/config`;
+  const read = async () => (await (await f.request(path)).json()).data;
+  const before = await read();
+  expect(before).toMatchObject({
+    model: ['fixture/chat'],
+    selectedModel: { modelService: 'fixture', model: 'chat' },
+    systemPrompt: 'Original instructions',
+    tool: ['business'],
+    toolVersions: { business: '1' },
+    variable: { tools: 1 },
+    thinking: 'high',
+  });
+
+  await models.create({
+    title: 'ollama-cloud',
+    provider: 'openai-compatible',
+    baseUrl: 'http://ollama-cloud.invalid/v1',
+    apiKey: 'fixture-key',
+    models: [{ value: 'new-chat' }],
+  });
+  tools = [];
+  template.mockReturnValue('Updated instructions');
+  template.mockClear();
+  const selectedModel = { modelService: 'ollama-cloud', model: 'new-chat' };
+  const refresh = { config: { refreshModels: true }, selectedModel };
+
+  expect(
+    (await f.request(path, 'PATCH', { config: {}, selectedModel })).status,
+  ).toBe(400);
+  expect((await f.request(path, 'PATCH', refresh, 'bob')).status).toBe(404);
+  for (const config of [
+    { refreshModels: true, model: ['ollama-cloud/new-chat'] },
+    { refreshModels: true, scope: ['different-scope'] },
+  ]) {
+    expect(
+      (await f.request(path, 'PATCH', { config, selectedModel })).status,
+    ).toBe(400);
+  }
+  expect(
+    (
+      await f.request(path, 'PATCH', {
+        ...refresh,
+        selectedModel: { ...selectedModel, model: 'outside-scope' },
+      })
+    ).status,
+  ).toBe(400);
+  expect(await read()).toEqual(before);
+
+  const refreshed = await f.request(path, 'PATCH', refresh);
+  expect(refreshed.status).toBe(200);
+  const { data: after } = await refreshed.json();
+  expect([...after.model].sort()).toEqual([
+    'fixture/chat',
+    'ollama-cloud/new-chat',
+  ]);
+  expect(after).toEqual({ ...before, model: after.model, selectedModel });
+  expect(await read()).toEqual(after);
+  const refreshOnly = await f.request(path, 'PATCH', {
+    config: refresh.config,
+  });
+  expect(refreshOnly.status).toBe(200);
+  expect((await refreshOnly.json()).data).toEqual(after);
+
+  allowedServices = [];
+  expect(
+    (await f.request(path, 'PATCH', { config: refresh.config })).status,
+  ).toBe(400);
+  expect(await read()).toEqual(after);
+  expect(template).not.toHaveBeenCalled();
+});
+
 it('lets only the owner stop an unbound historical run even after its agent becomes unavailable', async () => {
   const f = await fixture();
   const runner = await h.registerRunner();

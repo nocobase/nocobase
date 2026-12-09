@@ -59,6 +59,8 @@ export type OnlineAgentScopeProvider = (
   context: OnlineAgentContext,
 ) => OnlineAgentScope | Promise<OnlineAgentScope>;
 export type OnlineAgentOptions = OnlineAgentScope & { scope?: string[] };
+export type OnlineAgentConfigureOptions =
+  (OnlineAgentOptions & { refreshModels?: never }) | { refreshModels: true };
 export type OnlineAgentConfig = {
   agentId?: string;
   scope: string[];
