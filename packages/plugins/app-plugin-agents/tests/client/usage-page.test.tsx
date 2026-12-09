@@ -26,8 +26,7 @@ globalThis.ResizeObserver ??= class {
   public disconnect(): void {}
 } as unknown as typeof ResizeObserver;
 
-const { default: UsagePage } =
-  await import('../../client/pages/usage/index.js');
+const { UsagePage } = await import('../../client/pages/usage/index.js');
 const { presetRange } = await import('../../client/pages/usage/model.js');
 
 const DAY = '2026-10-01';

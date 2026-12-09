@@ -129,13 +129,12 @@ export function downloadTokenAdmission(
   };
 }
 
-export function createDistributionRoutes(
+function distributionAccess(
   options: DistributionRoutesOptions,
-): Hono {
+): [MiddlewareHandler, MiddlewareHandler] {
   const products = options.products;
   if (products !== 'all' && !Array.isArray(products))
     throw new Error("products must explicitly be an array or 'all'.");
-  const router = distributionRouter();
   const artifacts = options.artifacts;
   const allowed: MiddlewareHandler = async (context, next) => {
     for (const admission of options.admissions ?? []) {
@@ -161,43 +160,26 @@ export function createDistributionRoutes(
       );
     return next();
   };
-  const downloadErrors = {
-    401: apiErrorResponse(
-      401,
-      'A required download credential or signed-in identity is missing or invalid.',
-    ),
-    500: apiErrorResponse(500),
-  };
-  if (options.mint !== undefined) {
-    const mint = options.mint;
-    router.post(
-      '/downloadTokens',
-      mint.guard,
-      describeRoute(
-        options.openapi?.mint ?? {
-          tags: ['CliDistribution'],
-          summary: 'Create a CLI download token',
-          operationId: 'cliDistributionMint',
-          ...cliRoute(false),
-          responses: {
-            201: dataResponse(DownloadTokenSchema),
-            ...apiErrorResponses,
-          },
-        },
-      ),
-      async (context) => {
-        return context.json(
-          { data: await mint.tokens.create(mint.createdBy(context)) },
-          201,
-        );
-      },
-    );
-  }
+  return [allowed, productAllowed];
+}
 
-  router.get(
-    '/manifest',
-    allowed,
-    productAllowed,
+const downloadErrors = {
+  401: apiErrorResponse(
+    401,
+    'A required download credential or signed-in identity is missing or invalid.',
+  ),
+  500: apiErrorResponse(500),
+};
+
+/** Creates the manifest endpoint with the configured admissions and product list. */
+export function createDistributionManifestRoute(
+  options: DistributionRoutesOptions,
+  path = '/manifest',
+): Hono {
+  const { artifacts, products } = options;
+  return distributionRouter().get(
+    path,
+    ...distributionAccess(options),
     describeRoute(
       options.openapi?.manifest ?? {
         tags: ['CliDistribution'],
@@ -224,11 +206,17 @@ export function createDistributionRoutes(
       });
     },
   );
+}
 
-  router.get(
-    '/products/:product/targets/:target',
-    allowed,
-    productAllowed,
+/** Creates the platform resolution endpoint, including JSON and shell formats. */
+export function createDistributionResolveRoute(
+  options: DistributionRoutesOptions,
+  path = '/products/:product/targets/:target',
+): Hono {
+  const { artifacts } = options;
+  return distributionRouter().get(
+    path,
+    ...distributionAccess(options),
     describeRoute(
       options.openapi?.resolve ?? {
         tags: ['CliDistribution'],
@@ -272,11 +260,17 @@ export function createDistributionRoutes(
       });
     },
   );
+}
 
-  router.get(
-    '/products/:product/versions/:version/files/:file',
-    allowed,
-    productAllowed,
+/** Creates the download endpoint, including its checksum and streaming response. */
+export function createDistributionFileRoute(
+  options: DistributionRoutesOptions,
+  path = '/products/:product/versions/:version/files/:file',
+): Hono {
+  const { artifacts } = options;
+  return distributionRouter().get(
+    path,
+    ...distributionAccess(options),
     describeRoute(
       options.openapi?.file ?? {
         tags: ['CliDistribution'],
@@ -316,6 +310,40 @@ export function createDistributionRoutes(
       });
     },
   );
+}
 
-  return router;
+export function createDistributionRoutes(
+  options: DistributionRoutesOptions,
+): Hono {
+  const router = distributionRouter();
+  if (options.mint !== undefined) {
+    const mint = options.mint;
+    router.post(
+      '/downloadTokens',
+      mint.guard,
+      describeRoute(
+        options.openapi?.mint ?? {
+          tags: ['CliDistribution'],
+          summary: 'Create a CLI download token',
+          operationId: 'cliDistributionMint',
+          ...cliRoute(false),
+          responses: {
+            201: dataResponse(DownloadTokenSchema),
+            ...apiErrorResponses,
+          },
+        },
+      ),
+      async (context) => {
+        return context.json(
+          { data: await mint.tokens.create(mint.createdBy(context)) },
+          201,
+        );
+      },
+    );
+  }
+
+  return router
+    .route('/', createDistributionManifestRoute(options))
+    .route('/', createDistributionResolveRoute(options))
+    .route('/', createDistributionFileRoute(options));
 }

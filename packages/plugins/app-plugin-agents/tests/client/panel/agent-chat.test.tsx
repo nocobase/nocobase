@@ -25,7 +25,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LinkedChatPanel } from '../../../client/panel/linked-chat-panel.js';
 import { ChatPanel } from '../../../client/panel/chat-panel.js';
 import { ChatConversationPage } from '../../../client/panel/conversation-page.js';
-import MyConversations from '../../../client/pages/chat/sessions.js';
+import { MyConversations } from '../../../client/pages/chat/sessions.js';
 import { ChatHistoryDialog } from '../../../client/panel/history-list.js';
 import { measureFloatingClearance } from '../../../client/panel/floating-clearance.js';
 import {

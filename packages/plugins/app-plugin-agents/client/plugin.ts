@@ -47,13 +47,7 @@ function chatRoute(chatPath: string): AppClientRoutePageDefinition {
     path: `${chatPath}/:conversationId`,
     auth: 'required',
     authz: 'skip',
-    componentLoader: async () => {
-      const [{ default: Page }, { withAgents }] = await Promise.all([
-        import('./pages/chat/index.js'),
-        import('./query.js'),
-      ]);
-      return { default: withAgents(Page) };
-    },
+    componentLoader: () => import('./pages/chat/index.js'),
   };
 }
 
@@ -65,13 +59,7 @@ const preferencesRoutes = definePersonalSettingsRoutes([
     parent: PERSONAL_SETTINGS_CATEGORIES.account,
     navigation: { title: 'me.navigation', icon: Bot, order: 400 },
     breadcrumb: { title: 'me.navigation' },
-    componentLoader: async () => {
-      const [{ default: Page }, { withAgents }] = await Promise.all([
-        import('./pages/me/index.js'),
-        import('./query.js'),
-      ]);
-      return { default: withAgents(Page) };
-    },
+    componentLoader: () => import('./pages/me/index.js'),
   },
 ]);
 
@@ -91,13 +79,7 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             auth: 'required',
             authz: 'skip',
             breadcrumb: { title: 'myConversations' },
-            componentLoader: async () => {
-              const [{ default: Page }, { withAgents }] = await Promise.all([
-                import('./pages/chat/sessions.js'),
-                import('./query.js'),
-              ]);
-              return { default: withAgents(Page) };
-            },
+            componentLoader: () => import('./pages/chat/sessions.js'),
           },
           chatRoute(chatPath),
         ],

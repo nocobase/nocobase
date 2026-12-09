@@ -22,7 +22,8 @@
       "client": {
         "settingsUsers": "client/pages/users/users.tsx",
         "settingsUserCreate": "client/pages/users/user-form.tsx",
-        "settingsUserEdit": "client/pages/users/user-form.tsx"
+        "settingsUserEdit": "client/pages/users/user-form.tsx",
+        "invite": "client/pages/accept-invitation-page.tsx"
       },
       "server": {
         "usersListUserOptions": "server/routes/users/options.ts",

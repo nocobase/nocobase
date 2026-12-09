@@ -52,3 +52,7 @@ The package README is the full reference: read it at `node_modules/@nocobase/app
 ## Attachment upload limits
 
 The destination Drive disk controls the single-file limit: `drive.disks.<name>.maxFileSizeMb`, default 20 MiB. The File Repository validates it and rejects oversized files with 413 `FILE_TOO_LARGE`, including the disk and limit in metadata. Configure and restart the host application, and increase reverse proxy request-body limits to allow the multipart envelope. The Client File plugin loads sanitized disk limits before the application renders; `useFileUploadLimit` from `@nocobase/app-plugin-file/client` reads the selected/default disk without further requests. There are no feature-level attachment size settings.
+
+## Eject pages and endpoints
+
+Use `pnpm nocobase plugin eject agents --list` for the complete list of route names and API operation IDs. To customize one, pass its key to the same command, for example `pnpm nocobase plugin eject agents agents agentsListAgents`. Edit the copies in the application's override directories. Compose the supplied page components from `@nocobase/app-plugin-agents/client/page-kit/<route>` and keep the copied endpoint's authentication, authorization and API declaration when changing its behavior. Use `pnpm nocobase plugin eject --check` to check copies against the installed plugin after an upgrade.

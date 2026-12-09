@@ -4,7 +4,7 @@ An application changes a plugin's page or endpoint by copying its source file wi
 
 ## Rules
 
-- **One endpoint, one file.** Each file under `server/routes/` default-exports `defineApiRoutes(({ container }) => new Hono()…)` registering one endpoint: its full path below `/api`, all of its middleware inline with sign-in and permission first, no `use()` and no wildcard. A router-level `onError` is fine. `server/routes/index.ts` only lists the files in mounting order, a fixed segment before a `/:id` sibling.
+- **One endpoint, one file.** Each file under `server/routes/` default-exports `defineApiRoutes(({ container }) => new Hono()…)` registering one endpoint: its full path below `/api`, all of its middleware inline with sign-in and permission first (none on a route that is public on purpose), no `use()` and no wildcard. A router-level `onError` is fine. `server/routes/index.ts` only lists the files in mounting order, a fixed segment before a `/:id` sibling.
 - **A page file is composition.** Loading, state and saving live in exported hooks and components; the page file wires them together and default-exports the page. Let the hooks carry what an application adds, as `useUserForm({ extraFields, validate })` does.
 - **Import by package name.** A page or route file has no relative import. It imports the plugin's own code from the plugin's public entries by package name, such as `@nocobase/app-plugin-users/client` and `@nocobase/app-plugin-users/server/route-kit`, and a page takes generic UI from `#components/*`, `#hooks/*` and `#lib/*`. Export whatever such a file needs from a public entry, with a doc comment, and export schemas as Zod objects an application can `.extend()`.
 - **A page names its namespace**: `useTranslation('<package name>')`, written out.
@@ -23,6 +23,6 @@ An application changes a plugin's page or endpoint by copying its source file wi
 
 ## Test
 
-`validateEjectableManifest(packageDirectory)` from `@nocobase/app-testing/cli` returns what breaks these rules; expect it to be empty. Mount each route file on its own and expect it to refuse an anonymous request, as `tests/routes.test.ts` of the users plugin does.
+`validateEjectableManifest(packageDirectory)` from `@nocobase/app-testing/cli` returns what breaks these rules; expect it to be empty. Mount each route file on its own and assert its anonymous response: a refusal, or the normal answer for a public route such as the invitation lookup, as `tests/routes.test.ts` of the users plugin does.
 
 A unit's name, a route's method and path and the exports a listed file uses are public contract: changing one breaks the applications that ejected it.

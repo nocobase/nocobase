@@ -32,7 +32,7 @@ import type {
   ModelService,
 } from '@nocobase/app-plugin-agents/shared/models';
 
-import { VariableSchema } from '../server/routes/schemas.js';
+import { VariableSchema } from '../server/route-support/schemas.js';
 import type {
   EnqueueRequest,
   EnqueueResult,
