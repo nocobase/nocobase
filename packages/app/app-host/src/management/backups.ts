@@ -9,7 +9,7 @@
  * `<appVolumesDir>/<appId>/backups/<backupId>.json`. A control plane never reads either directly: it keeps the
  * `HostBackup` it is answered, restores by ID and deletes by ID.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -187,12 +187,27 @@ export class HostBackups {
       );
     return this.locked(appId, async () => {
       const previous = options.checkpoint?.previous;
-      const restore =
-        previous?.name === RESTORED
-          ? ((previous.result as { restore?: Record<string, unknown> } | null)
-              ?.restore ?? {})
-          : await this.restoreData(appId, options);
-      const status = await options.deploy(options.deployment);
+      // The configuration is read once and checked against the backup here, then carried inline: the check, the
+      // restore command, the App started afterwards and a retry from the checkpoint all use these same bytes, also
+      // when the deployment names a file that changes meanwhile.
+      const backup = await this.read(appId, options.backupId);
+      const pinned = backup
+        ? await this.pinnedDeployment(backup, options.deployment)
+        : { deployment: options.deployment };
+      const { deployment } = pinned;
+      let restore: Record<string, unknown>;
+      if (previous?.name === RESTORED) {
+        if (pinned.mismatch) throw pinned.mismatch;
+        restore =
+          (previous.result as { restore?: Record<string, unknown> } | null)
+            ?.restore ?? {};
+      } else
+        restore = await this.restoreData(appId, {
+          ...options,
+          deployment,
+          ...(pinned.mismatch ? { mismatch: pinned.mismatch } : {}),
+        });
+      const status = await options.deploy(deployment);
       const deployed = status.deployments.find(
         (deployment) => deployment.appId === appId,
       );
@@ -206,6 +221,37 @@ export class HostBackups {
     });
   }
 
+  /**
+   * The deployment a restore runs with: for a backup that records its configuration (`configSha256`), the deployment's
+   * configuration, inline or in the file it names, read once and carried inline from then on, with `mismatch` when it
+   * is other configuration than the backup's (another revision of the same is accepted).
+   */
+  private async pinnedDeployment(
+    backup: HostBackup,
+    deployment: HostDeploymentSpec,
+  ): Promise<{
+    readonly deployment: HostDeploymentSpec;
+    readonly mismatch?: HostManagementError;
+  }> {
+    if (backup.configSha256 === undefined) return { deployment };
+    const revision = deployment.config
+      ? (deployment.config.revision ?? deployment.id)
+      : undefined;
+    const content =
+      await this.options.reconciler.deploymentConfigContent(deployment);
+    if (content === undefined || revision === undefined)
+      return { deployment, mismatch: configMismatch(backup, revision) };
+    return {
+      deployment: {
+        ...deployment,
+        config: { provider: 'file', content, revision },
+      },
+      ...(configDigest(content) !== backup.configSha256
+        ? { mismatch: configMismatch(backup, revision) }
+        : {}),
+    };
+  }
+
   private async restoreData(
     appId: string,
     options: {
@@ -213,6 +259,8 @@ export class HostBackups {
       readonly sha256?: string;
       readonly deployment: HostDeploymentSpec;
       readonly checkpoint?: OperationCheckpoint;
+      /** The deployment carries other configuration than the backup's: refused once the other checks passed. */
+      readonly mismatch?: HostManagementError;
     },
   ): Promise<Record<string, unknown>> {
     const backup = await this.read(appId, options.backupId);
@@ -254,25 +302,11 @@ export class HostBackups {
     } finally {
       await preflight.dispose();
     }
-    // The backup's databases were read with the configuration it records: restored with other configuration, the App
-    // would come back on configuration that does not match its data. Refused while the App still runs, for inline
-    // content and for a file the deployment names alike.
-    const mismatch = (deployed: string | undefined) =>
-      new HostManagementError(
-        `Backup "${backup.backupId}" was taken with configuration revision ${backup.configRevision ?? '?'}; restore it with the deployment of that configuration`,
-        'BACKUP_CONFIG_MISMATCH',
-        { backup: backup.configRevision ?? null, deployment: deployed ?? null },
-      );
     const deploymentRevision = options.deployment.config
       ? (options.deployment.config.revision ?? options.deployment.id)
       : undefined;
-    if (
-      backup.configSha256 !== undefined &&
-      (await this.options.reconciler.restoreConfigDigest(
-        options.deployment,
-      )) !== backup.configSha256
-    )
-      throw mismatch(deploymentRevision);
+    // Refused while the App still runs.
+    if (options.mismatch) throw options.mismatch;
     await this.options.reconciler.stopForRestore(appId);
     // The command, and the deployment after it, run with the file written here: checked again, as it is what counts.
     const prepared = await this.options.reconciler.restoreDefinition(
@@ -282,7 +316,7 @@ export class HostBackups {
       backup.configSha256 !== undefined &&
       prepared.configSha256 !== backup.configSha256
     )
-      throw mismatch(deploymentRevision);
+      throw configMismatch(backup, deploymentRevision);
     const runner = await this.runnerFor(prepared.definition);
     const restore = (await runCommand(runner, [
       'backup',
@@ -523,4 +557,20 @@ function archiveName(backupId: string): string {
 function assertAppId(appId: string): void {
   if (typeof appId !== 'string' || !APP_ID.test(appId))
     throw new Error('Invalid app ID');
+}
+
+/** The backup's databases were read with the configuration it records; restored with other, they would not match. */
+function configMismatch(
+  backup: HostBackup,
+  deployment: string | undefined,
+): HostManagementError {
+  return new HostManagementError(
+    `Backup "${backup.backupId}" was taken with configuration revision ${backup.configRevision ?? '?'}; restore it with the deployment of that configuration`,
+    'BACKUP_CONFIG_MISMATCH',
+    { backup: backup.configRevision ?? null, deployment: deployment ?? null },
+  );
+}
+
+function configDigest(content: string): string {
+  return createHash('sha256').update(content).digest('hex');
 }

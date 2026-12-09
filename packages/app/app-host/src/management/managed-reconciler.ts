@@ -756,17 +756,18 @@ export class ManagedReconciler {
   }
 
   /**
-   * The SHA-256 of the configuration a restore with this deployment would run with, without writing anything: its
-   * inline content, or the file it names. Undefined when it has none or the file cannot be read.
+   * The configuration a deployment carries, without writing anything: its inline content, or what the file it names
+   * holds now. Undefined when it has none or the file cannot be read.
    */
-  restoreConfigDigest(spec: HostDeploymentSpec): Promise<string | undefined> {
+  deploymentConfigContent(
+    spec: HostDeploymentSpec,
+  ): Promise<string | undefined> {
     return this.enqueue(async () => {
       validateDeploymentSet({ revision: 1, deployments: [spec] });
-      if (spec.config?.content !== undefined)
-        return sha256(spec.config.content);
+      if (spec.config?.content !== undefined) return spec.config.content;
       const configPath = await this.prepareConfig(spec);
       return configPath
-        ? await readFile(configPath).then(sha256, () => undefined)
+        ? await readFile(configPath, 'utf8').catch(() => undefined)
         : undefined;
     });
   }
