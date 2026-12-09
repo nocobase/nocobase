@@ -34,6 +34,29 @@ describe('ui_schema repository', () => {
     treePathCollection = db.getCollection('flowModelTreePath');
   });
 
+  it('reuses the same grid for first editors and preserves configured children on re-entry', async () => {
+    await repository.insertModel({ uid: 'tab', use: 'RouteModel' });
+    const ensure = (uid: string) =>
+      repository.ensureRouteContent({ parentId: 'tab', subKey: 'grid', use: 'BlockGridModel', uid });
+    // SQLite uses a single writer; row-locking dialects can actually overlap the requests.
+    const uids = db.inDialect('sqlite')
+      ? [await ensure('browse-a'), await ensure('browse-b')]
+      : await Promise.all([ensure('browse-a'), ensure('browse-b')]);
+    expect(new Set(uids).size).toBe(1);
+    expect(['browse-a', 'browse-b']).toContain(uids[0]);
+    await repository.upsertModel({
+      uid: 'table',
+      parentId: uids[0],
+      subKey: 'items',
+      subType: 'array',
+      use: 'TableBlockModel',
+    });
+    expect(await ensure('later-visit')).toBe(uids[0]);
+    const grid = await repository.findModelByParentId('tab', { subKey: 'grid' });
+    expect(grid.subModels.items).toMatchObject([{ uid: 'table' }]);
+    expect(await treePathCollection.repository.count({ filter: { ancestor: 'tab', depth: 1 } })).toBe(1);
+  });
+
   it('should insert a flat model', async () => {
     const model1 = {
       uid: 'uid1',
@@ -269,6 +292,124 @@ describe('ui_schema repository', () => {
     expect(model2.subModels.sub2[1].use).toBe('TestSubModel3');
     expect(model2.subModels.sub2[0].uid).toBeDefined();
     expect(model2.subModels.sub2[1].uid).toBeDefined();
+  });
+
+  it('should load only the requested flow model node snapshot', async () => {
+    await repository.insertModel({
+      uid: 'snapshot-parent',
+      use: 'ParentModel',
+      parentOnly: '{{ ctx.parentOnly }}',
+      subModels: {
+        children: [
+          {
+            uid: 'snapshot-child',
+            use: 'ChildModel',
+            childOnly: '{{ ctx.childOnly }}',
+          },
+        ],
+        asyncChild: {
+          uid: 'snapshot-async-child',
+          async: true,
+          use: 'AsyncChildModel',
+          asyncOnly: '{{ ctx.asyncOnly }}',
+        },
+      },
+    });
+
+    const parentRow = await repository.model.findByPk('snapshot-parent');
+    if (!parentRow) throw new Error('Expected snapshot parent row');
+    await parentRow.update(
+      {
+        options: {
+          ...(parentRow.get('options') as Record<string, unknown>),
+          subModels: { polluted: { props: '{{ ctx.descendantOnly }}' } },
+        },
+      },
+      { hooks: false },
+    );
+
+    const parent = await repository.findModelNodeSnapshotById('snapshot-parent');
+    expect(parent).toEqual({
+      uid: 'snapshot-parent',
+      options: {
+        use: 'ParentModel',
+        parentOnly: '{{ ctx.parentOnly }}',
+      },
+      parentId: null,
+      subKey: null,
+      async: false,
+    });
+    expect(parent).not.toHaveProperty('subModels');
+    expect(parent?.options).not.toHaveProperty('subModels');
+
+    const child = await repository.findModelNodeSnapshotById('snapshot-child');
+    expect(child).toEqual({
+      uid: 'snapshot-child',
+      options: {
+        use: 'ChildModel',
+        childOnly: '{{ ctx.childOnly }}',
+        subKey: 'children',
+        subType: 'array',
+      },
+      parentId: 'snapshot-parent',
+      subKey: 'children',
+      async: false,
+    });
+
+    const asyncChild = await repository.findModelNodeSnapshotById('snapshot-async-child');
+    expect(asyncChild).toEqual({
+      uid: 'snapshot-async-child',
+      options: {
+        use: 'AsyncChildModel',
+        asyncOnly: '{{ ctx.asyncOnly }}',
+        subKey: 'asyncChild',
+        subType: 'object',
+      },
+      parentId: 'snapshot-parent',
+      subKey: 'asyncChild',
+      async: true,
+    });
+
+    await expect(repository.findModelNodeSnapshotById('missing-snapshot')).resolves.toBeNull();
+  });
+
+  it('should load a flow model node snapshot in the caller transaction', async () => {
+    await repository.insertModel({
+      uid: 'transaction-snapshot',
+      use: 'OriginalModel',
+    });
+
+    const transaction = await db.sequelize.transaction();
+    try {
+      const row = await repository.model.findByPk('transaction-snapshot', { transaction });
+      const nodePath = await db.getCollection('flowModelTreePath').model.findOne({
+        where: { ancestor: 'transaction-snapshot', descendant: 'transaction-snapshot', depth: 0 },
+        transaction,
+      });
+      if (!row || !nodePath) throw new Error('Expected transaction snapshot rows');
+      await row.update(
+        {
+          options: {
+            use: 'TransactionModel',
+          },
+        },
+        {
+          hooks: false,
+          transaction,
+        },
+      );
+      await nodePath.update({ type: 'transaction-slot', async: true }, { transaction });
+
+      const snapshot = await repository.findModelNodeSnapshotById('transaction-snapshot', { transaction });
+      expect(snapshot?.options).toEqual({ use: 'TransactionModel' });
+      expect(snapshot).toMatchObject({ subKey: 'transaction-slot', async: true });
+    } finally {
+      await transaction.rollback();
+    }
+
+    const persisted = await repository.findModelNodeSnapshotById('transaction-snapshot');
+    expect(persisted?.options).toEqual({ use: 'OriginalModel' });
+    expect(persisted).toMatchObject({ subKey: null, async: false });
   });
 
   it('should upsert an existing model tree in place', async () => {

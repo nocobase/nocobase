@@ -30,10 +30,12 @@ import AntdAppProvider from './theme/AntdAppProvider';
 import { GlobalThemeProvider } from './theme';
 import { AIManager } from './ai';
 import { AppError, AppMaintaining, AppMaintainingDialog, AppNotFound, AppSpin, BlankComponent } from './components';
+import { EntryActionManager } from './entry-actions';
 import { SystemSettingsSource } from './flow/system-settings';
 import { LayoutManager } from './layout-manager/LayoutManager';
 import type { PluginClass, PluginManager, PluginType } from './PluginManager';
 import { RouteRepository } from './RouteRepository';
+import { stripModernClientPrefix } from './authRedirect';
 import type {
   ComponentTypeAndString,
   RenderableComponentType,
@@ -80,6 +82,10 @@ const trimTrailingSlashes = (value: string) => {
   return match ? value.slice(0, -match[0].length) : value;
 };
 
+const ensureTrailingSlash = (value: string) => {
+  return `${trimTrailingSlashes(value)}/`;
+};
+
 const isRenderableComponentType = (value: unknown): value is AnyComponent => isValidElementType(value);
 
 export type DevDynamicImport = (packageName: string) => Promise<{ default: PluginClass }>;
@@ -97,6 +103,7 @@ export interface BaseApplicationOptions<TPluginType> {
   scopes?: Record<string, any>;
   router?: RouterOptions;
   designable?: boolean;
+  initializeAuthFromUrl?: boolean;
   loadRemotePlugins?: boolean;
   devDynamicImport?: DevDynamicImport;
   disableAcl?: boolean;
@@ -126,6 +133,7 @@ export abstract class BaseApplication<
   public pluginManager: TPluginManager;
   public pluginSettingsManager: TPluginSettingsManager;
   public layoutManager: LayoutManager<this>;
+  public entryActionManager = new EntryActionManager();
   public aiManager!: AIManager;
   public devDynamicImport?: DevDynamicImport;
   public requirejs!: RequireJS;
@@ -154,6 +162,7 @@ export abstract class BaseApplication<
 
   model: ApplicationModel;
 
+  private appliedAuthCallback?: { token: string; authenticator: string | null };
   private wsAuthorized = false;
   apps: {
     Component?: AnyComponent | null;
@@ -228,6 +237,29 @@ export abstract class BaseApplication<
     });
     this.initListeners();
     this.afterManagersInitialized();
+    if (options.initializeAuthFromUrl && typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('authenticator')) {
+        this.applyAuthCallback(params);
+      }
+    }
+  }
+
+  // The router cleans the URL after mount. Do not replay a startup token that a
+  // request has since renewed or rejected while plugins were loading.
+  applyAuthCallback(params: URLSearchParams) {
+    const token = params.get('token');
+    if (!token) {
+      this.appliedAuthCallback = undefined;
+      return false;
+    }
+    const authenticator = params.get('authenticator');
+    if (this.appliedAuthCallback?.token !== token || this.appliedAuthCallback.authenticator !== authenticator) {
+      this.appliedAuthCallback = { token, authenticator };
+      this.apiClient.auth.setAuthenticator(authenticator);
+      this.apiClient.auth.setToken(token);
+    }
+    return true;
   }
 
   /**
@@ -267,6 +299,8 @@ export abstract class BaseApplication<
     this.eventBus.addEventListener('auth:tokenChanged', (event: Event) => {
       const detail = (event as CustomEvent<AuthTokenPayload>).detail;
       if (!detail?.token) {
+        // 登录态已结束（退出登录或 token 失效），清空路由缓存，避免下一个用户沿用上一个用户的可访问路由。
+        this.context.routeRepository?.clear();
         return;
       }
       this.setTokenInWebSocket(detail);
@@ -396,7 +430,7 @@ export abstract class BaseApplication<
       this.favicon = favicon || '';
     }
 
-    const iconHref = this.favicon || '/favicon/favicon.ico';
+    const iconHref = this.favicon || this.getCdnUrl() + 'favicon/favicon.ico';
 
     if (faviconLinkElement) {
       faviconLinkElement.href = iconHref;
@@ -431,12 +465,12 @@ export abstract class BaseApplication<
     return getSubAppName(this.getPublicPath()) || null;
   }
 
+  getCdnUrl() {
+    return ensureTrailingSlash(window['__webpack_public_path__'] || stripModernClientPrefix(this.getPublicPath()));
+  }
+
   getPublicPath() {
-    let publicPath = this.options.publicPath || '/';
-    if (!publicPath.endsWith('/')) {
-      publicPath += '/';
-    }
-    return publicPath;
+    return ensureTrailingSlash(this.options.publicPath || '/');
   }
 
   getApiUrl(pathname = '') {

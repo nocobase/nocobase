@@ -8,24 +8,32 @@
  */
 
 import { SequelizeCollectionManager } from '@nocobase/data-source-manager';
-import { Op } from '@nocobase/database';
+import { Op, Transaction } from '@nocobase/database';
 import { Registry } from '@nocobase/utils';
 import { MultiServerMCPClient, StdioConnection, StreamableHTTPConnection } from '@langchain/mcp-adapters';
 import { StructuredToolInterface } from '@langchain/core/tools';
 import { MCPEntry, MCPFilter, MCPManager, MCPOptions, MCPTestResult, MCPToolEntry } from './types';
-import type { DynamicToolsProvider, Permission, ToolsRegistration, ToolsOptions } from '../tools-manager/types';
+import type { DynamicToolsProvider, Permission, ToolsRegistration } from '../tools-manager/types';
 import type { Context } from '@nocobase/actions';
+import { normalizeMCPOptions, renderMCPOptions } from './options-renderer';
+import { UserContextMCPClientManager } from './user-context-client-manager';
+import { MCPToolPermissionError } from './errors';
 
 export class DefaultMCPManager implements MCPManager {
-  private readonly mcpRegistry = new Registry<MCPEntry>();
+  private readonly mcpRegistry = new Registry<MCPEntry>({ override: true });
   private readonly provideCollectionManager: () => { collectionManager: SequelizeCollectionManager };
   private mode = 'memory';
   private client: MultiServerMCPClient | null = null;
   private toolsMap: Record<string, StructuredToolInterface[]> = {};
-  private toolsPermissionMap: Record<string, Permission> = {};
+  private readonly userContextClientManager: UserContextMCPClientManager;
 
   constructor(private readonly app: any) {
     this.provideCollectionManager = () => app.mainDataSource;
+    this.userContextClientManager = new UserContextMCPClientManager({
+      app,
+      listEntries: () => this.listMCP({ enabled: true, useUserContext: true }),
+      buildConnection: (options) => this.buildMCPConnection(options),
+    });
   }
 
   async init() {
@@ -43,7 +51,9 @@ export class DefaultMCPManager implements MCPManager {
   async registerMCP(registration: { [key: string | symbol]: MCPOptions }): Promise<void> {
     if (this.mode === 'memory') {
       for (const [name, options] of Object.entries(registration)) {
-        this.mcpRegistry.register(name, this.normalizeEntry(name, options));
+        const entry = this.normalizeEntry(name, options);
+        entry.fromFile = entry.fromFile === true || this.mcpRegistry.get(name)?.fromFile === true;
+        this.mcpRegistry.register(name, entry);
       }
     } else {
       for (const [name, options] of Object.entries(registration)) {
@@ -72,6 +82,14 @@ export class DefaultMCPManager implements MCPManager {
     if (filter.transport) {
       where['transport'] = filter.transport;
     }
+    if (filter.useUserContext != null) {
+      where['useUserContext'] =
+        filter.useUserContext === true
+          ? true
+          : {
+              [Op.or]: [false, null],
+            };
+    }
     return (await this.aiMcpClientsModel?.findAll({ where }))?.map((item) => item.toJSON() as MCPEntry) ?? [];
   }
 
@@ -84,11 +102,11 @@ export class DefaultMCPManager implements MCPManager {
         // Ignore close errors
       }
       this.client = null;
-      this.toolsMap = {};
     }
+    this.toolsMap = {};
 
     // Get all enabled MCP entries
-    const entries = await this.listMCP({ enabled: true });
+    const entries = await this.listMCP({ enabled: true, useUserContext: false });
 
     if (entries.length === 0) {
       return;
@@ -97,7 +115,7 @@ export class DefaultMCPManager implements MCPManager {
     // Build connections object
     const connections: Record<string, StdioConnection | StreamableHTTPConnection> = {};
     for (const entry of entries) {
-      connections[entry.name] = this.buildMCPConnection(entry);
+      connections[entry.name] = this.buildMCPConnection(await renderMCPOptions(entry, this.app));
     }
 
     // Create new client and initialize connections
@@ -107,12 +125,6 @@ export class DefaultMCPManager implements MCPManager {
     // Cache tools for each server
     for (const [serverName, tools] of Object.entries(toolsMap)) {
       this.toolsMap[serverName] = tools as StructuredToolInterface[];
-      for (const tool of tools as StructuredToolInterface[]) {
-        const toolName = `mcp-${serverName}-${tool.name}`;
-        if (!(toolName in this.toolsPermissionMap)) {
-          this.toolsPermissionMap[toolName] = tool.name.startsWith('get') ? 'ALLOW' : 'ASK';
-        }
-      }
     }
   }
 
@@ -121,66 +133,133 @@ export class DefaultMCPManager implements MCPManager {
   }
 
   getMCPToolsProvider(): DynamicToolsProvider {
-    return async (register: ToolsRegistration): Promise<void> => {
-      // Use cached tools from rebuildClient
-      for (const [serverName, tools] of Object.entries(this.toolsMap)) {
+    return async (register: ToolsRegistration, filter): Promise<void> => {
+      const toolsMap = await this.getActiveToolsMap(filter?.ctx);
+      const permissions = await this.readToolPermissions(Object.keys(toolsMap));
+      for (const [serverName, tools] of Object.entries(toolsMap)) {
         for (const tool of tools) {
-          const toolName = `mcp-${serverName}-${tool.name}`;
-          const toolOptions: ToolsOptions = {
+          register.registerTools({
             scope: 'GENERAL',
             from: 'mcp',
-            defaultPermission: this.toolsPermissionMap[toolName],
-            introduction: {
-              title: tool.name,
-              about: tool.description,
-            },
+            defaultPermission: this.resolveToolPermission(permissions, serverName, tool.name),
+            introduction: { title: tool.name, about: tool.description },
             definition: {
-              name: toolName,
+              name: `mcp-${serverName}-${tool.name}`,
               description: tool.description || `MCP tool: ${tool.name} from ${serverName}`,
               schema: tool.schema,
             },
-            invoke: async (_ctx: Context, args: any) => {
+            invoke: async (ctx: Context, args: Parameters<typeof tool.invoke>[0]) => {
+              const entry = await this.getMCP(serverName);
+              if (!entry?.enabled) {
+                throw new Error(ctx.t('MCP server is disabled or deleted', { ns: '@nocobase/plugin-ai' }));
+              }
               try {
-                const result = await tool.invoke(args);
-                return result;
-              } catch (error: any) {
+                return await tool.invoke(args);
+              } catch (error: unknown) {
                 return {
                   status: 'error' as const,
-                  content: error?.message || 'Tool invocation failed',
+                  content: error instanceof Error ? error.message : 'Tool invocation failed',
                 };
               }
             },
-          };
-          register.registerTools(toolOptions);
+          });
         }
       }
     };
   }
 
-  async listMCPTools(): Promise<Record<string, MCPToolEntry[]>> {
-    return Object.fromEntries(
-      Object.entries(this.toolsMap).map(([serverName, tools]) => [
-        serverName,
-        tools.map((tool) => {
-          const toolName = `mcp-${serverName}-${tool.name}`;
-          return {
-            name: toolName,
-            title: tool.name,
-            description: tool.description,
-            serverName,
-            permission: this.toolsPermissionMap[toolName] ?? 'ASK',
-          };
-        }),
+  private async getActiveToolsMap(ctx?: Context): Promise<Record<string, StructuredToolInterface[]>> {
+    // Connection caches are not configuration authorities, including on other application instances.
+    const entries = await this.listMCP({ enabled: true });
+    const sharedServers = new Set(entries.filter((entry) => !entry.useUserContext).map((entry) => entry.name));
+    const userServers = new Set(entries.filter((entry) => entry.useUserContext).map((entry) => entry.name));
+    const userToolsMap = ctx ? await this.userContextClientManager.getToolsMap(ctx) : {};
+    return {
+      ...Object.fromEntries(Object.entries(this.toolsMap).filter(([name]) => sharedServers.has(name))),
+      ...Object.fromEntries(Object.entries(userToolsMap).filter(([name]) => userServers.has(name))),
+    };
+  }
+
+  private async readToolPermissions(serverNames: string[]): Promise<Map<string, Permission>> {
+    if (!serverNames.length) {
+      return new Map();
+    }
+    const records = await this.collectionManager.getCollection('aiMcpToolPermissions').model.findAll({
+      where: { serverName: { [Op.in]: serverNames } },
+    });
+    return new Map(
+      records.map((record) => [
+        JSON.stringify([record.get('serverName'), record.get('toolName')]),
+        record.get('permission') === 'ALLOW' ? 'ALLOW' : 'ASK',
       ]),
     );
   }
 
-  async updateMCPToolPermission(toolName: string, permission: Permission): Promise<void> {
-    this.toolsPermissionMap[toolName] = permission;
+  private resolveToolPermission(
+    permissions: Map<string, Permission>,
+    serverName: string,
+    toolName: string,
+  ): Permission {
+    return permissions.get(JSON.stringify([serverName, toolName])) ?? (toolName.startsWith('get') ? 'ALLOW' : 'ASK');
   }
 
-  async testConnection(options: MCPOptions): Promise<MCPTestResult> {
-    const { transport } = options;
+  async listMCPTools(ctx?: Context): Promise<Record<string, MCPToolEntry[]>> {
+    const toolsMap = await this.getActiveToolsMap(ctx);
+    const permissions = await this.readToolPermissions(Object.keys(toolsMap));
+    return Object.fromEntries(
+      Object.entries(toolsMap).map(([serverName, tools]) => [
+        serverName,
+        tools.map((tool) => ({
+          name: `mcp-${serverName}-${tool.name}`,
+          title: tool.name,
+          description: tool.description,
+          serverName,
+          permission: this.resolveToolPermission(permissions, serverName, tool.name),
+        })),
+      ]),
+    );
+  }
+
+  async updateMCPToolPermission(toolName: string, permission: Permission, ctx?: Context): Promise<void> {
+    if (typeof toolName !== 'string' || !toolName.trim() || !['ASK', 'ALLOW'].includes(permission)) {
+      throw new MCPToolPermissionError('INVALID_PERMISSION');
+    }
+    // Resolve from metadata, never by splitting the public name: both identifiers may contain hyphens.
+    const matches = Object.values(await this.listMCPTools(ctx))
+      .flat()
+      .filter((tool) => tool.name === toolName);
+    if (matches.length !== 1) {
+      throw new MCPToolPermissionError('TOOL_NOT_FOUND_OR_AMBIGUOUS');
+    }
+    const tool = matches[0];
+    await this.sequelize.transaction({ type: Transaction.TYPES.IMMEDIATE }, async (transaction) => {
+      const server = await this.aiMcpClientsModel.findOne({
+        where: { name: tool.serverName, enabled: true },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (!server) {
+        throw new MCPToolPermissionError('TOOL_NOT_FOUND_OR_AMBIGUOUS');
+      }
+      const permissionModel = this.collectionManager.getCollection('aiMcpToolPermissions').model;
+      await permissionModel.upsert(
+        { serverName: tool.serverName, toolName: tool.title, permission },
+        {
+          transaction,
+          // Sequelize expects physical column names here, including when underscored is enabled.
+          conflictFields: ['serverName', 'toolName'].map((name) => permissionModel.getAttributes()[name].field || name),
+        },
+      );
+    });
+  }
+
+  async clearUserContextCache(): Promise<void> {
+    await this.userContextClientManager.clear();
+  }
+
+  async testConnection(options: MCPOptions, ctx?: Context): Promise<MCPTestResult> {
+    const renderedOptions = await renderMCPOptions(normalizeMCPOptions(options), this.app, ctx);
+    const { transport } = renderedOptions;
 
     // Validate required fields
     if (!transport) {
@@ -190,14 +269,14 @@ export class DefaultMCPManager implements MCPManager {
       };
     }
 
-    if (transport === 'stdio' && !options.command) {
+    if (transport === 'stdio' && !renderedOptions.command) {
       return {
         success: false,
         error: 'Command is required for stdio transport',
       };
     }
 
-    if ((transport === 'http' || transport === 'sse') && !options.url) {
+    if ((transport === 'http' || transport === 'sse') && !renderedOptions.url) {
       return {
         success: false,
         error: 'URL is required for HTTP/SSE transport',
@@ -207,7 +286,7 @@ export class DefaultMCPManager implements MCPManager {
     let client: MultiServerMCPClient | null = null;
 
     try {
-      const connection = this.buildMCPConnection(options);
+      const connection = this.buildMCPConnection(renderedOptions);
       const serverName = 'test-server';
 
       client = new MultiServerMCPClient({
@@ -303,18 +382,21 @@ export class DefaultMCPManager implements MCPManager {
   }
 
   private async persistenceEntry(entry: MCPEntry): Promise<void> {
+    const normalizedEntry = normalizeMCPOptions(entry) as MCPEntry;
     await this.sequelize.transaction(async (transaction) => {
-      const existed = await this.aiMcpClientsModel.findOne({ where: { name: entry.name }, transaction });
+      const existed = await this.aiMcpClientsModel.findOne({ where: { name: normalizedEntry.name }, transaction });
       if (existed) {
         await existed.update(
           {
-            transport: entry.transport,
-            command: entry.command,
-            args: entry.args,
-            env: entry.env,
-            url: entry.url,
-            headers: entry.headers,
-            restart: entry.restart,
+            transport: normalizedEntry.transport,
+            command: normalizedEntry.command,
+            args: normalizedEntry.args,
+            env: normalizedEntry.env,
+            url: normalizedEntry.url,
+            headers: normalizedEntry.headers,
+            restart: normalizedEntry.restart,
+            useUserContext: normalizedEntry.useUserContext,
+            fromFile: normalizedEntry.fromFile === true || existed.get('fromFile') === true,
           },
           { transaction },
         );
@@ -323,7 +405,7 @@ export class DefaultMCPManager implements MCPManager {
 
       await this.aiMcpClientsModel.create(
         {
-          ...entry,
+          ...normalizedEntry,
         },
         { transaction },
       );
@@ -331,13 +413,15 @@ export class DefaultMCPManager implements MCPManager {
   }
 
   private normalizeEntry(name: string, options: MCPOptions): MCPEntry {
-    return {
+    const entry: MCPEntry = {
       name,
       enabled: true,
       ...options,
       args: options.args ?? [],
       env: options.env ?? {},
+      useUserContext: options.useUserContext === true,
     };
+    return normalizeMCPOptions(entry) as MCPEntry;
   }
 
   private get aiMcpClientsCollection() {
@@ -362,3 +446,4 @@ export function defineMCP(options: MCPOptions) {
 }
 
 export * from './types';
+export * from './errors';

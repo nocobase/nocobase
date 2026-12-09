@@ -9,10 +9,77 @@
 
 import { AxiosResponse } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
+import { getAuthCookieName } from '@nocobase/utils/client';
 import { APIClient } from '../APIClient';
 import { Auth } from '../Auth';
 
 describe('api-client', () => {
+  let storage: Map<string, string>;
+  let cookies: Map<string, string>;
+
+  beforeEach(() => {
+    storage = new Map();
+    cookies = new Map();
+
+    const localStorageMock = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, String(value)),
+      removeItem: (key: string) => storage.delete(key),
+      clear: () => storage.clear(),
+    };
+
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: localStorageMock,
+    });
+
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        localStorage: localStorageMock,
+        location: {
+          protocol: 'https:',
+        },
+      },
+    });
+
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        get cookie() {
+          return Array.from(cookies.entries())
+            .map(([key, value]) => `${key}=${value}`)
+            .join('; ');
+        },
+        set cookie(value: string) {
+          const [cookiePair, ...attributes] = value.split(';').map((item) => item.trim());
+          const [name, cookieValue] = cookiePair.split('=');
+          if (attributes.some((item) => item.toLowerCase() === 'max-age=0')) {
+            cookies.delete(name);
+          } else {
+            cookies.set(name, cookieValue);
+          }
+        },
+      },
+    });
+
+    Object.defineProperty(globalThis, 'location', {
+      configurable: true,
+      value: {
+        protocol: 'https:',
+      },
+    });
+  });
+
+  afterEach(() => {
+    if (typeof document !== 'undefined') {
+      document.cookie = `${getAuthCookieName('role', 'main')}=; Max-Age=0; Path=/`;
+      document.cookie = `${getAuthCookieName('role', 'myApp')}=; Max-Age=0; Path=/`;
+    }
+    storage.clear();
+    cookies.clear();
+  });
+
   test('instance', async () => {
     const api = new APIClient({
       baseURL: 'https://localhost:8000/api',
@@ -26,6 +93,70 @@ describe('api-client', () => {
     expect(response.data).toMatchObject({
       data: { id: 1, name: 'John Smith' },
     });
+    expect(api.axios.defaults.withCredentials).toBeUndefined();
+  });
+
+  test('respects explicit credentials option', async () => {
+    const api = new APIClient({
+      baseURL: 'https://localhost:8000/api',
+      withCredentials: true,
+    });
+
+    expect(api.axios.defaults.withCredentials).toBe(true);
+  });
+
+  test.each([
+    { appName: 'main', baseURL: 'https://localhost:8000/api' },
+    { appName: 'myApp', baseURL: 'https://localhost:8000/apps/myApp/api' },
+  ])('preserves direct-upload query parameters in $appName', async ({ appName, baseURL }) => {
+    const api = new APIClient({ appName, baseURL });
+    const mock = new MockAdapter(api.axios);
+    let requestUrl = '';
+    mock.onPost('attachments:create').reply((config) => {
+      // Normalize function serializers so the test also exercises them with older installed Axios versions.
+      const paramsSerializer =
+        typeof config.paramsSerializer === 'function'
+          ? { serialize: config.paramsSerializer }
+          : config.paramsSerializer;
+      requestUrl = api.axios.getUri({ ...config, paramsSerializer });
+      return [200, { data: { id: 1, storageId: 11 } }];
+    });
+
+    await api.request({
+      url: 'attachments:create',
+      method: 'post',
+      params: new URLSearchParams('attachmentField=customers.file&uploadDataSourceKey=external'),
+      data: { filename: 'report.txt', storageId: 11 },
+    });
+
+    const url = new URL(requestUrl);
+    expect(url.pathname).toBe(`${new URL(baseURL).pathname}/attachments:create`);
+    expect(url.searchParams.get('attachmentField')).toBe('customers.file');
+    expect(url.searchParams.get('uploadDataSourceKey')).toBe('external');
+  });
+
+  test('keeps structured query parameters compatible with qs', async () => {
+    const api = new APIClient({ baseURL: 'https://localhost:8000/api' });
+    const mock = new MockAdapter(api.axios);
+    let requestUrl = '';
+    mock.onGet('attachments:list').reply((config) => {
+      const paramsSerializer =
+        typeof config.paramsSerializer === 'function'
+          ? { serialize: config.paramsSerializer }
+          : config.paramsSerializer;
+      requestUrl = api.axios.getUri({ ...config, paramsSerializer });
+      return [200, { data: [] }];
+    });
+
+    await api.request({
+      url: 'attachments:list',
+      params: { appends: ['storage', 'users'], filter: { storageId: 11 }, empty: null },
+    });
+
+    const url = new URL(requestUrl);
+    expect(url.searchParams.getAll('appends[]')).toEqual(['storage', 'users']);
+    expect(url.searchParams.get('filter[storageId]')).toBe('11');
+    expect(url.search).toMatch(/&empty$/);
   });
 
   test('signIn', async () => {
@@ -52,6 +183,25 @@ describe('api-client', () => {
     expect(auth).toBe('basic');
   });
 
+  test('syncCookies', async () => {
+    const api = new APIClient({
+      baseURL: 'https://localhost:8000/api',
+    });
+    const mock = new MockAdapter(api.axios);
+    mock.onPost('auth:syncCookies').reply((config) => {
+      expect(config.headers?.Authorization).toBe('Bearer 123');
+      return [200, { data: { synced: true } }];
+    });
+
+    expect(await api.auth.syncCookies()).toBeUndefined();
+
+    api.auth.setToken('123');
+    const response = await api.auth.syncCookies();
+
+    expect(response?.status).toBe(200);
+    expect(response?.data).toMatchObject({ data: { synced: true } });
+  });
+
   test('set token', async () => {
     const api = new APIClient({
       baseURL: 'https://localhost:8000/api',
@@ -68,14 +218,29 @@ describe('api-client', () => {
     const api1 = new APIClient({
       baseURL: 'https://localhost:8000/api',
       storagePrefix: 'N2_',
+      shareToken: true,
     });
     api1.auth.setToken('123');
     const api = new APIClient({
       baseURL: 'https://localhost:8000/api',
       appName: 'myApp',
       storagePrefix: 'N2_',
+      shareToken: true,
     });
     expect(api.auth.getToken()).toBe('123');
+  });
+
+  test('set role cookie with app namespace', async () => {
+    const api = new APIClient({
+      baseURL: 'https://localhost:8000/api',
+      appName: 'myApp',
+    });
+
+    api.auth.setRole('admin');
+    expect(document.cookie).toContain(`${getAuthCookieName('role', 'myApp')}=admin`);
+
+    api.auth.setRole(null);
+    expect(document.cookie).not.toContain(`${getAuthCookieName('role', 'myApp')}=admin`);
   });
 
   test('resource action', async () => {

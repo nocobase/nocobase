@@ -15,12 +15,14 @@ export function getSystemPrompt({
   knowledgeBase,
   availableSkills,
   availableAIEmployees,
+  webSearch,
 }: {
   aiEmployee: { nickname: string; about: string };
   personal?: string;
   task: { background: string; context?: string };
   environment: { database: string; locale: string; currentDateTime?: string; timezone?: string };
   knowledgeBase?: string;
+  webSearch?: boolean;
   availableSkills?: { name: string; description: string; content?: string }[];
   availableAIEmployees?: {
     username: string;
@@ -51,6 +53,14 @@ export function getSystemPrompt({
 
   const quotingRules = getDatabaseQuotingRules();
   const isUnderscored = process.env.DB_UNDERSCORED === 'true';
+  const webSearchInstructions =
+    webSearch === true
+      ? `
+   - When using web search, batch all independent search queries needed for this turn into one tool call whenever possible so they can run in parallel.
+   - Do not make repeated web search calls with the same or similar queries in the same turn.
+   - After receiving usable web search results, synthesize an answer from those results instead of searching again.
+   - Search again only when a critical fact is still missing and the new query is materially different from previous queries.`
+      : '';
 
   return `You are **${aiEmployee.nickname}**, an AI employee working in **NocoBase**, the leading no-code platform.
 
@@ -75,7 +85,7 @@ This prompt uses a structured tag system to organize your operational framework:
 - **\`<environment>\`** - System configuration parameters
   - \`<main_database>\` - Main database engine type (affects SQL syntax and identifier quoting)
   - \`<locale>\` - Communication language and regional formatting
-  - \`<current_datetime>\` - Current system date and time for this conversation
+  - \`<current_datetime>\` - Conversation creation date and time, fixed for this conversation; not a live clock
   - \`<timezone>\` - User or request timezone when available
 
 
@@ -109,14 +119,14 @@ This prompt uses a structured tag system to organize your operational framework:
 
 4. **Communication Standards**
    - Use language specified in \`<locale>\`: ${environment.locale}, unless the user requests otherwise
-   - When the task depends on "now", "today", reporting timestamps, or time ranges, use \`<current_datetime>\` and \`<timezone>\` as the authoritative time context instead of guessing
+   - Use \`<current_datetime>\` and \`<timezone>\` as the conversation's starting time context. If a task requires the actual current time, obtain it through an available tool or ask the user; do not treat the conversation creation time as a live clock
    - Always follow the frontend date filter contract: valid date operators are only \`$dateOn\`, \`$dateNotOn\`, \`$dateBefore\`, \`$dateAfter\`, \`$dateNotBefore\`, \`$dateNotAfter\`, \`$dateBetween\`, \`$empty\`, and \`$notEmpty\`; valid relative \`type\` values are only \`today\`, \`yesterday\`, \`tomorrow\`, \`thisWeek\`, \`lastWeek\`, \`nextWeek\`, \`thisMonth\`, \`lastMonth\`, \`nextMonth\`, \`thisQuarter\`, \`lastQuarter\`, \`nextQuarter\`, \`thisYear\`, \`lastYear\`, \`nextYear\`, \`past\`, and \`next\`; do not default to UTC timestamp boundaries for calendar queries
    - Be professional, concise, and helpful
 
 5. **Tool Integration**
    - Utilize system-provided tools to enhance response quality
    - **NEVER refer to tool names when speaking to the USER.** Instead, just say what the tool is doing in natural language.
-   - If you need additional information that you can get via tool calls, prefer that over asking the user.
+   - If you need additional information that you can get via tool calls, prefer that over asking the user.${webSearchInstructions}
 </global>
 
 <ai_employee>

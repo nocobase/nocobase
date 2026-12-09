@@ -9,7 +9,9 @@
 
 import { FlowEngine, FlowModel, MultiRecordResource, SingleRecordResource } from '@nocobase/flow-engine';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { CollectionBlockModel, FilterManager } from '@nocobase/client-v2';
 import { ReferenceBlockModel } from '../ReferenceBlockModel';
+import type { FlowRuntimeContext } from '@nocobase/flow-engine';
 
 class MockGridModel extends FlowModel {}
 
@@ -83,6 +85,28 @@ MockInteractiveBlockModel.registerEvents({
 
 class DetailsBlockModel extends FlowModel {}
 class EditFormModel extends FlowModel {}
+
+class ReferenceFilterTargetBlockModel extends CollectionBlockModel {
+  createResource(ctx: any) {
+    return ctx.createResource(MultiRecordResource);
+  }
+}
+
+class MockFilterFormItemModel extends FlowModel {
+  onInit(options: any) {
+    super.onInit(options);
+    this.context.defineProperty('blockModel', {
+      value: options.blockModel,
+    });
+    this.context.defineProperty('filterField', {
+      value: { name: 'nickname', type: 'string', interface: 'input' },
+    });
+  }
+
+  getFilterValue() {
+    return '111';
+  }
+}
 
 const TEST_TIMEOUT = 10_000;
 
@@ -203,6 +227,8 @@ describe('ReferenceBlockModel', () => {
       InteractiveBlockModel: MockInteractiveBlockModel,
       DetailsBlockModel,
       EditFormModel,
+      ReferenceFilterTargetBlockModel,
+      MockFilterFormItemModel,
       ReferenceBlockModel,
     });
     scopedEngine.registerModels({
@@ -213,6 +239,8 @@ describe('ReferenceBlockModel', () => {
       InteractiveBlockModel: MockInteractiveBlockModel,
       DetailsBlockModel,
       EditFormModel,
+      ReferenceFilterTargetBlockModel,
+      MockFilterFormItemModel,
       ReferenceBlockModel,
     });
 
@@ -452,6 +480,144 @@ describe('ReferenceBlockModel', () => {
     );
   });
 
+  describe('Filter linkage', () => {
+    it('marks shell-target initial refresh as handled before target resolution', () => {
+      const markInitialTargetRefreshHandled = vi.fn();
+      engine.createModel({
+        uid: 'filter-form-item-uid',
+        use: 'MockFilterFormItemModel',
+        blockModel: {
+          prepareInitialFilterValues: vi.fn().mockResolvedValue(true),
+          markInitialTargetRefreshHandled,
+        },
+      });
+
+      const filterManager = new FilterManager(gridModel as any, [
+        {
+          filterId: 'filter-form-item-uid',
+          targetId: 'reference-block-uid',
+          filterPaths: ['nickname'],
+        },
+      ]);
+      gridModel.context.defineProperty('filterManager', {
+        value: filterManager,
+      });
+
+      referenceBlockModel = engine.createModel({
+        uid: 'reference-block-uid',
+        use: 'ReferenceBlockModel',
+        parentId: 'grid-uid',
+        subKey: 'items',
+        subType: 'array',
+      }) as ReferenceBlockModel;
+      gridModel.addSubModel('items', referenceBlockModel);
+
+      expect(markInitialTargetRefreshHandled).toHaveBeenCalledWith('reference-block-uid');
+    });
+
+    it(
+      'binds shell-target filters to the resolved target before its initial manual refresh',
+      async () => {
+        const usersCollection = {
+          name: 'users',
+          filterTargetKey: 'id',
+          fields: [
+            { name: 'id', type: 'integer', interface: 'number' },
+            { name: 'nickname', type: 'string', interface: 'input' },
+          ],
+        };
+        engine.context.dataSourceManager.getDataSource('main').addCollection(usersCollection);
+        scopedEngine.context.dataSourceManager.getDataSource('main').addCollection(usersCollection);
+
+        const prepareInitialFilterValues = vi.fn().mockResolvedValue(true);
+        engine.createModel({
+          uid: 'filter-form-item-uid',
+          use: 'MockFilterFormItemModel',
+          blockModel: {
+            prepareInitialFilterValues,
+            markInitialTargetRefreshHandled: vi.fn(),
+          },
+        });
+
+        const filterManager = new FilterManager(gridModel as any, [
+          {
+            filterId: 'filter-form-item-uid',
+            targetId: 'reference-block-uid',
+            filterPaths: ['nickname'],
+          },
+        ]);
+        gridModel.context.defineProperty('filterManager', {
+          value: filterManager,
+        });
+
+        store['reference-filter-target-uid'] = {
+          uid: 'reference-filter-target-uid',
+          use: 'ReferenceFilterTargetBlockModel',
+          parentId: 'grid-uid',
+          subKey: 'items',
+          subType: 'array',
+          stepParams: {
+            resourceSettings: {
+              init: {
+                dataSourceKey: 'main',
+                collectionName: 'users',
+              },
+            },
+            dataLoadingModeSettings: {
+              dataLoadingMode: {
+                mode: 'manual',
+              },
+            },
+          },
+        };
+
+        referenceBlockModel = engine.createModel({
+          uid: 'reference-block-uid',
+          use: 'ReferenceBlockModel',
+          parentId: 'grid-uid',
+          subKey: 'items',
+          subType: 'array',
+          stepParams: {
+            referenceSettings: {
+              target: {
+                targetUid: 'reference-filter-target-uid',
+                mode: 'reference',
+              },
+            },
+          },
+        }) as ReferenceBlockModel;
+        gridModel.addSubModel('items', referenceBlockModel);
+
+        await referenceBlockModel.dispatchEvent('beforeRender', undefined, { useCache: false });
+
+        const target = (referenceBlockModel as any)._targetModel as ReferenceFilterTargetBlockModel;
+        expect(target).toBeDefined();
+        expect(prepareInitialFilterValues).toHaveBeenCalledTimes(1);
+        expect(target.hasActiveFilters()).toBe(true);
+        expect(target.resource.getRequestParameter('filter')).toContain('111');
+
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        target.context.filterManager.bindToTarget(target.uid);
+        const targetNotFoundCalls = consoleErrorSpy.mock.calls.filter(([message]) =>
+          String(message).includes(`Target model with uid "${target.uid}" not found`),
+        );
+        consoleErrorSpy.mockRestore();
+        expect(targetNotFoundCalls).toEqual([]);
+
+        const runActionSpy = vi.spyOn(target.resource, 'runAction').mockResolvedValue({
+          data: [{ id: 1, nickname: '111' }],
+          meta: { count: 1, hasNext: false, page: 1, pageSize: 20 },
+        });
+
+        await target.dispatchEvent('beforeRender', undefined, { useCache: false });
+
+        expect(runActionSpy).toHaveBeenCalledTimes(1);
+        expect(target.resource.getData()).toEqual([{ id: 1, nickname: '111' }]);
+      },
+      TEST_TIMEOUT,
+    );
+  });
+
   describe('Template option disabled rules', () => {
     it('disables template when associationName mismatches in association context', async () => {
       referenceBlockModel = engine.createModel({
@@ -555,6 +721,119 @@ describe('ReferenceBlockModel', () => {
       expect(opts[0].value).toBe('tpl-assoc');
       expect(opts[0].disabled).toBe(true);
       expect(String(opts[0].disabledReason || '')).toContain('Template association mismatch');
+    });
+
+    it('allows association templates sourced from the current record popup when the new reference has no init', async () => {
+      referenceBlockModel = engine.createModel({
+        uid: 'reference-block-uid',
+        use: 'ReferenceBlockModel',
+        parentId: 'grid-uid',
+        subKey: 'items',
+        subType: 'array',
+      }) as ReferenceBlockModel;
+
+      referenceBlockModel.context.defineProperty('view', {
+        value: {
+          inputArgs: {
+            dataSourceKey: 'main',
+            collectionName: 'users',
+            filterByTk: 1,
+          },
+        },
+      });
+
+      const list = vi.fn(async () => ({
+        data: {
+          rows: [
+            { uid: 'tpl-ok', name: 'OK', dataSourceKey: 'main', associationName: 'users.roles' },
+            { uid: 'tpl-mismatch', name: 'Mismatch', dataSourceKey: 'main', associationName: 'posts.comments' },
+            { uid: 'tpl-other-ds', name: 'Other DS', dataSourceKey: 'other', associationName: 'users.groups' },
+          ],
+        },
+      }));
+
+      const ctx: any = {
+        model: referenceBlockModel,
+        api: {
+          resource: (name: string) => {
+            if (name !== 'flowModelTemplates') throw new Error('unexpected resource');
+            return { list };
+          },
+        },
+        t: (k: string) => k,
+      };
+
+      const flow: any = referenceBlockModel.getFlow('referenceSettings');
+      const step: any = flow?.getStep?.('useTemplate');
+      const schema: any = step.uiSchema(ctx);
+      const reactions = schema?.templateUid?.['x-reactions'] || [];
+      const field: any = { componentProps: {}, data: {} };
+      reactions[0](field);
+      await field.componentProps.onDropdownVisibleChange(true);
+
+      const opts = field.dataSource;
+      expect(opts[0].value).toBe('tpl-ok');
+      expect(opts[0].disabled).toBe(false);
+      expect(opts[1].value).toBe('tpl-mismatch');
+      expect(opts[1].disabled).toBe(true);
+      expect(String(opts[1].disabledReason || '')).toContain('Template collection mismatch');
+      expect(opts[2].value).toBe('tpl-other-ds');
+      expect(opts[2].disabled).toBe(true);
+    });
+
+    it('uses current popup collection as the association template base instead of the inbound association', async () => {
+      referenceBlockModel = engine.createModel({
+        uid: 'reference-block-uid',
+        use: 'ReferenceBlockModel',
+        parentId: 'grid-uid',
+        subKey: 'items',
+        subType: 'array',
+      }) as ReferenceBlockModel;
+
+      referenceBlockModel.context.defineProperty('view', {
+        value: {
+          inputArgs: {
+            dataSourceKey: 'main',
+            collectionName: 'roles',
+            associationName: 'users.roles',
+            filterByTk: 'role-1',
+            sourceId: 'user-1',
+          },
+        },
+      });
+
+      const list = vi.fn(async () => ({
+        data: {
+          rows: [
+            { uid: 'tpl-inbound', name: 'Inbound', dataSourceKey: 'main', associationName: 'users.roles' },
+            { uid: 'tpl-outgoing', name: 'Outgoing', dataSourceKey: 'main', associationName: 'roles.permissions' },
+          ],
+        },
+      }));
+
+      const ctx: any = {
+        model: referenceBlockModel,
+        api: {
+          resource: (name: string) => {
+            if (name !== 'flowModelTemplates') throw new Error('unexpected resource');
+            return { list };
+          },
+        },
+        t: (k: string) => k,
+      };
+
+      const flow: any = referenceBlockModel.getFlow('referenceSettings');
+      const step: any = flow?.getStep?.('useTemplate');
+      const schema: any = step.uiSchema(ctx);
+      const reactions = schema?.templateUid?.['x-reactions'] || [];
+      const field: any = { componentProps: {}, data: {} };
+      reactions[0](field);
+      await field.componentProps.onDropdownVisibleChange(true);
+
+      const optsByValue = new Map((field.dataSource || []).map((item: any) => [item.value, item]));
+      expect(optsByValue.get('tpl-inbound')?.disabled).toBe(true);
+      expect(String(optsByValue.get('tpl-inbound')?.disabledReason || '')).toContain('Template collection mismatch');
+      expect(optsByValue.get('tpl-outgoing')?.disabled).toBe(false);
     });
   });
 
@@ -1304,7 +1583,7 @@ describe('ReferenceBlockModel', () => {
 
         await referenceBlockModel.dispatchEvent('beforeRender');
 
-        const flowSpy = vi.fn(async () => undefined);
+        const flowSpy = vi.fn(async (ctx: FlowRuntimeContext) => ctx.variableContractModelUid);
         referenceBlockModel.registerFlow({
           key: 'row-click-flow',
           on: {
@@ -1326,6 +1605,8 @@ describe('ReferenceBlockModel', () => {
 
         expect((target.props as any).highlightedRowKey).toBe(1);
         expect(flowSpy).toHaveBeenCalledTimes(1);
+        expect(flowSpy.mock.calls[0][0].model.uid).toBe(target.uid);
+        expect(flowSpy.mock.calls[0][0].variableContractModelUid).toBe(referenceBlockModel.uid);
       },
       TEST_TIMEOUT,
     );

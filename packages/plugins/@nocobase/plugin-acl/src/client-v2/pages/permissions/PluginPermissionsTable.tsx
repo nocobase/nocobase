@@ -20,20 +20,23 @@ import { getSettingsChildren, toRoleSnippetsPayload, translateTitle } from './ut
 interface PluginPermissionsTableProps {
   active: boolean;
   role: Role;
+  onSnippetsChange?: (snippets: string[]) => void;
+}
+
+function normalizeSettingsItem(item: PluginSettingsPageType): PluginSettingsPageType {
+  const children = (item.children ?? [])
+    .filter((child) => child.key !== item.key && child.title !== item.title)
+    .filter((child) => !item.aclSnippet || child.aclSnippet !== item.aclSnippet)
+    .map((child) => normalizeSettingsItem(child));
+
+  if (!children.length) {
+    return { ...item, children: undefined };
+  }
+  return { ...item, children };
 }
 
 function normalizeSettingsItems(items: PluginSettingsPageType[]): PluginSettingsPageType[] {
-  return items.map((item) => {
-    const children = (item.children ?? []).filter((child) => child.key !== item.key && child.title !== item.title);
-    if (!children.length) {
-      return { ...item, children: undefined };
-    }
-    return { ...item, children };
-  });
-}
-
-function flattenSettings(items: PluginSettingsPageType[]) {
-  return items.flatMap((item) => (item.children ? [item, ...item.children] : [item]));
+  return items.map((item) => normalizeSettingsItem(item));
 }
 
 function getChildrenAclSnippets(item: PluginSettingsPageType, result: string[] = []) {
@@ -47,7 +50,10 @@ function getChildrenAclSnippets(item: PluginSettingsPageType, result: string[] =
 }
 
 function getDeniedSnippets(item: PluginSettingsPageType) {
-  return [item.aclSnippet, ...getChildrenAclSnippets(item)].filter(Boolean).map((snippet) => `!${snippet}`);
+  const snippets = [item.aclSnippet, ...getChildrenAclSnippets(item)].filter((snippet): snippet is string =>
+    Boolean(snippet),
+  );
+  return Array.from(new Set(snippets.map((snippet) => `!${snippet}`)));
 }
 
 export default function PluginPermissionsTable(props: PluginPermissionsTableProps) {
@@ -55,7 +61,6 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
   const t = useT();
   const settings = useMemo(() => normalizeSettingsItems(ctx.app.pluginSettingsManager.getList(false)), [ctx.app]);
   const allAclSnippets = ctx.app.pluginSettingsManager.getAclSnippets();
-  const flatSettings = useMemo(() => flattenSettings(settings), [settings]);
   const [snippets, setSnippets] = useState<string[]>(props.role.snippets ?? []);
   const resource = ctx.api.resource('roles.snippets', props.role.name);
 
@@ -68,16 +73,13 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
       ready: props.active && !!props.role.name,
       refreshDeps: [props.role.name],
       onSuccess(data) {
-        setSnippets(
-          data.filter((snippet) => {
-            return flatSettings.find((item) => snippet.includes(`!${item.aclSnippet}`) || !snippet.startsWith('!pm.'));
-          }),
-        );
+        setSnippets(data);
+        props.onSnippetsChange?.(data);
       },
     },
   );
 
-  const allChecked = snippets.includes('pm.*') && snippets.every((item) => !item.startsWith('!pm.'));
+  const allChecked = snippets.includes('pm.*') && allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
 
   const columns = useMemo<ColumnsType<PluginSettingsPageType>>(
     () => [

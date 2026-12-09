@@ -12,7 +12,7 @@ import WebSocket, { WebSocketServer as WSS } from 'ws';
 import { nanoid } from 'nanoid';
 import { IncomingMessage } from 'http';
 import { AppSupervisor } from '../app-supervisor';
-import { applyErrorWithArgs, getErrorWithCode } from './errors';
+import { applyErrorWithArgs, getErrorWithCode, InvalidAppNameError } from './errors';
 import lodash from 'lodash';
 import { Logger } from '@nocobase/logger';
 import EventEmitter from 'events';
@@ -72,10 +72,19 @@ export class WSServer extends EventEmitter {
 
     Gateway.getInstance().on('appSelectorChanged', () => {
       this.loopThroughConnections(async (client) => {
-        const handleAppName = await Gateway.getInstance().getRequestHandleAppName({
-          url: client.url,
-          headers: client.headers,
-        } as any);
+        let handleAppName: string;
+        try {
+          handleAppName = await Gateway.getInstance().getRequestHandleAppName({
+            url: client.url,
+            headers: client.headers,
+          } as any);
+        } catch (error) {
+          if (!(error instanceof InvalidAppNameError)) {
+            throw error;
+          }
+          this.rejectInvalidAppName(client);
+          return;
+        }
 
         for (const tag of client.tags) {
           if (tag.startsWith('app#')) {
@@ -143,25 +152,30 @@ export class WSServer extends EventEmitter {
     });
 
     this.on('message', async ({ client, message }) => {
-      const app = await AppSupervisor.getInstance().getApp(client.app);
-
-      if (!app) {
+      let parsedMessage: { type?: unknown; payload?: unknown } | null;
+      try {
+        parsedMessage = JSON.parse(message.toString());
+      } catch {
         return;
       }
 
-      const parsedMessage = JSON.parse(message.toString());
-
-      if (!parsedMessage.type) {
+      if (typeof parsedMessage?.type !== 'string' || !parsedMessage.type) {
         return;
       }
 
-      const eventName = `ws:message:${parsedMessage.type}`;
-
-      app.emit(eventName, {
-        clientId: client.id,
-        tags: [...client.tags],
-        payload: parsedMessage.payload,
-      });
+      const supervisor = AppSupervisor.getInstance();
+      try {
+        const app = await supervisor.getApp(client.app);
+        if (app) {
+          app.emit(`ws:message:${parsedMessage.type}`, {
+            clientId: client.id,
+            tags: [...client.tags],
+            payload: parsedMessage.payload,
+          });
+        }
+      } catch (error) {
+        supervisor.logger.error('Failed to handle websocket message', { appName: client.app, error });
+      }
     });
   }
 
@@ -265,13 +279,31 @@ export class WSServer extends EventEmitter {
     });
   }
 
+  /**
+   * Drop a connection whose url or headers resolve to an app name that can never exist. Closing beats tagging it with
+   * the raw value: the tag would end up as a map key and would bootstrap an app on every selector change.
+   */
+  private rejectInvalidAppName(client: WebSocketClient) {
+    client.ws.close(1008, 'INVALID_APP_NAME');
+    this.removeConnection(client.id);
+  }
+
   async setClientApp(client: WebSocketClient) {
     const req: IncomingRequest = {
       url: client.url,
       headers: client.headers,
     };
 
-    const handleAppName = await Gateway.getInstance().getRequestHandleAppName(req);
+    let handleAppName: string;
+    try {
+      handleAppName = await Gateway.getInstance().getRequestHandleAppName(req);
+    } catch (error) {
+      if (!(error instanceof InvalidAppNameError)) {
+        throw error;
+      }
+      this.rejectInvalidAppName(client);
+      return;
+    }
 
     client.app = handleAppName;
     console.log(`client tags: app#${handleAppName}`);
