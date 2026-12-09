@@ -676,6 +676,7 @@ export class AppConfig {
     // Validator messages are developer-authored and may quote values. Never echo a secret in diagnostics.
     const secrets = new Set<string>();
     const shortSecretPaths = new Set<string>();
+    const anywhere = new Set<string>();
     const collect = (entry: unknown, key: string, sensitive = false): void => {
       const [section, ...parts] = key.split('.');
       const declared = this.sections.get(section);
@@ -710,6 +711,7 @@ export class AppConfig {
       )
         return;
       secrets.add(text);
+      if (ownField || text.length >= minimumEmbeddedSecret) anywhere.add(text);
       if (text.length < minimumEmbeddedSecret) shortSecretPaths.add(key);
     };
     collect(values, '');
@@ -719,12 +721,13 @@ export class AppConfig {
     const ordered = [...secrets].sort(
       (left, right) => right.length - left.length,
     );
-    // A secret long enough to be distinctive is masked wherever it appears, even inside a longer token. A shorter one,
-    // such as a one-letter cookie name, is masked only as a whole value so it does not mask letters inside words.
+    // A secret that is long enough to be distinctive, or is the value of a field declared or named as a secret (a short
+    // PIN, say), is masked wherever it appears, even inside a longer token such as `PIN123`. A short value that is only
+    // below a secret, such as a one-letter cookie name, is masked as a whole value so it does not mask letters in words.
     const pattern = new RegExp(
       ordered
         .map((value) =>
-          value.length >= minimumEmbeddedSecret
+          anywhere.has(value)
             ? escape(value)
             : `(?<![\\p{L}\\p{N}])${escape(value)}(?![\\p{L}\\p{N}])`,
         )

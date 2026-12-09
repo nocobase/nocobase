@@ -360,24 +360,27 @@ describe('runtime configuration', () => {
           [
             'feature',
             defineAppConfig({
-              defaults: { pin: 1000 },
+              defaults: { pin: 1000, version: 2 },
               writable: true,
               secret: ['pin'],
-              validate: (value: { pin: number }, context) => {
+              validate: (value: { pin: number; version: number }, context) => {
                 if (value.pin < 1000 || value.pin > 9999) {
                   context.error('pin', `pin ${value.pin} needs four digits.`, {
                     fix: `Replace ${value.pin}.`,
                   });
-                  context.warning('', `value ${value.pin} is unusual.`, {
-                    fix: `Review ${value.pin}.`,
-                  });
+                  // Section-level text that joins the secret to other characters.
+                  context.warning(
+                    '',
+                    `PIN${value.pin} is unusual after version ${value.version}.`,
+                    { fix: `Review code-${value.pin}x.` },
+                  );
                 }
               },
             }).rules!,
           ],
         ]),
       );
-      config.mergeDefaults({ feature: { pin: 1000 } });
+      config.mergeDefaults({ feature: { pin: 1000, version: 2 } });
       await config.attachStore(memoryStore());
       const failure = await config
         .update([{ op: 'set', path: 'feature.pin', value: pin }], {
@@ -385,11 +388,19 @@ describe('runtime configuration', () => {
         })
         .catch((error: unknown) => error);
       expect(failure).toMatchObject({ code: 'CONFIG_INVALID' });
-      const { issues } = failure as { issues: { level: string }[] };
+      const { issues } = failure as {
+        issues: { level: string; message: string; fix?: string }[];
+      };
       expect(issues.map(({ level }) => level).sort()).toEqual([
         'error',
         'warning',
       ]);
+      expect(issues.find(({ level }) => level === 'warning')).toEqual(
+        expect.objectContaining({
+          message: 'PIN[redacted] is unusual after version 2.',
+          fix: 'Review code-[redacted]x.',
+        }),
+      );
       const output = JSON.stringify({
         message: (failure as Error).message,
         ...(failure as object),
