@@ -170,6 +170,8 @@ export interface HostRuntimeCounters {
   capacityStops?: number;
   startupTimeouts?: number;
   memory?: import('../memory.js').HostMemoryUsage;
+  /** Capacity for one additional cold in-process App, when reported by the Host. */
+  startCapacity?: import('../memory.js').HostStartCapacity;
   rotationPending?: boolean;
   /** How many Apps may run or start at once (`maxActiveApps`); null when nothing limits it. */
   maxActiveApps?: number | null;

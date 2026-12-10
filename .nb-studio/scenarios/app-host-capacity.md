@@ -23,6 +23,11 @@ function: App Host capacity policy
     "key": "app-host-capacity.persist-policy",
     "title": "A control plane changes a managed host's capacity policy",
     "expected": "The host reports the new policy immediately and continues to report it after restart."
+  },
+  {
+    "key": "app-host-capacity.check-start",
+    "title": "A control plane checks whether a managed host can start another application",
+    "expected": "The status reports whether one additional cold start fits, the blocking resource when it cannot fit, and the remaining memory headroom."
   }
 ]
 ```
