@@ -21,11 +21,11 @@ import {
 
 it('uses cached detection for successive tasks and releases the slot when session opening hangs, then applies a changed selection', async () => {
   const server = new FakeServer({ requireAuthentication: true });
-  server.enabledTools = ['gemini'];
+  server.enabledTools = ['command-code'];
   const home = tempDir('acp-daemon-');
   const toolDir = path.join(home, 'tools');
   mkdirSync(toolDir);
-  const launcher = path.join(toolDir, 'gemini');
+  const launcher = path.join(toolDir, 'command-code');
   const fixture = path.resolve(import.meta.dirname, 'fixtures/acp-agent.mjs');
   const trace = path.join(home, 'trace');
   const variant = path.join(home, 'variant');
@@ -42,7 +42,7 @@ it('uses cached detection for successive tasks and releases the slot when sessio
     messages().filter((message) => message.method === method).length;
   writeFileSync(
     launcher,
-    `#!${process.execPath}\nimport { readFileSync } from 'node:fs';\nprocess.env.ACP_FIXTURE_TRACE = ${JSON.stringify(trace)};\nprocess.env.ACP_FIXTURE_PID = ${JSON.stringify(pidFile)};\nprocess.env.ACP_FIXTURE_VARIANT = readFileSync(${JSON.stringify(variant)}, 'utf8');\nawait import(${JSON.stringify(pathToFileURL(fixture).href)});\n`,
+    `#!${process.execPath}\nif (process.argv[2] !== 'acp') process.exit(1);\nimport { readFileSync } from 'node:fs';\nprocess.env.ACP_FIXTURE_AGENT_NAME = 'Command Code';\nprocess.env.ACP_FIXTURE_TRACE = ${JSON.stringify(trace)};\nprocess.env.ACP_FIXTURE_PID = ${JSON.stringify(pidFile)};\nprocess.env.ACP_FIXTURE_VARIANT = readFileSync(${JSON.stringify(variant)}, 'utf8');\nawait import(${JSON.stringify(pathToFileURL(fixture).href)});\n`,
   );
   chmodSync(launcher, 0o755);
   const cliFile = path.join(home, 'appcli.mjs');
@@ -62,17 +62,19 @@ it('uses cached detection for successive tasks and releases the slot when sessio
       () =>
         server
           .lastHeartbeat()
-          ?.tools.some((tool) => tool.kind === 'gemini' && tool.authenticated),
+          ?.tools.some(
+            (tool) => tool.kind === 'command-code' && tool.authenticated,
+          ),
       10_000,
       'ACP detection',
     );
     expect(server.lastHeartbeat()?.tools.map((tool) => tool.kind)).toEqual([
-      'gemini',
+      'command-code',
     ]);
     expect([...server.runners.values()][0]!.heartbeats[0]!.tools).toEqual([]);
     const run = server.enqueue({
       tool: {
-        kind: 'gemini',
+        kind: 'command-code',
         model: 'two',
         policy: {
           permissionMode: 'acceptEdits',
@@ -106,8 +108,11 @@ it('uses cached detection for successive tasks and releases the slot when sessio
     ).toContain('Task to perform');
     expect(
       [...run.events.values()].map((event) => event.content).join('\n'),
-    ).toContain(`cwd=${run.start!.workDir}`);
-    expect(run.start?.adapter).toEqual({ kind: 'gemini', version: '1.2.3' });
+    ).toContain(`cwd=${run.start!.workDir} model=two`);
+    expect(run.start?.adapter).toEqual({
+      kind: 'command-code',
+      version: '1.2.3',
+    });
     const next = server.enqueue({ tool: run.payload.tool });
     await waitFor(() => next.status === 'completed', 10_000, 'second ACP task');
     // One startup inspection and one real ACP session for each task, without worker inspections.
@@ -154,6 +159,24 @@ it('uses cached detection for successive tasks and releases the slot when sessio
     expect(calls('initialize')).toBe(5);
     expect(calls('session/new')).toBe(5);
     expect(calls('session/prompt')).toBe(3);
+    writeFileSync(variant, 'hang');
+    const interrupted = server.enqueue({ tool: run.payload.tool });
+    await waitFor(
+      () =>
+        [...interrupted.events.values()].some(
+          (event) => event.type === 'text' && event.content === 'running',
+        ),
+      10_000,
+      'partial ACP reply',
+    );
+    server.cancel(interrupted.payload.run.id);
+    await waitFor(
+      () => interrupted.status === 'cancelled',
+      5_000,
+      'cancel ACP turn',
+    );
+    expect(interrupted.cancelAck?.sessionId).toBe('fixture-session');
+    expect(calls('session/cancel')).toBe(1);
     server.enabledTools = [];
     await waitFor(
       () => server.lastHeartbeat()?.tools.length === 0,

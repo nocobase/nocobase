@@ -348,7 +348,8 @@ async function inspect(
       } catch (error) {
         const classified = classifyHandshakeFailure(error);
         const detail = statusDetailOf(
-          spec.id === 'antigravity' && classified.status === 'needsLogin'
+          classified.status === 'needsLogin' &&
+            (spec.id === 'antigravity' || spec.id === 'command-code')
             ? `Run ${spec.signIn} on the runtime as the account that runs the Runner, then detect again.`
             : error instanceof Error
               ? error.message

@@ -19,6 +19,8 @@ const variant = process.env.ACP_FIXTURE_VARIANT;
 let pending;
 let openingId;
 let model = 'one';
+let mode = 'default';
+const commandCode = process.env.ACP_FIXTURE_AGENT_NAME === 'Command Code';
 const config = () => [
   {
     id: 'model-option',
@@ -151,6 +153,20 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     return result({
       sessionId: 'fixture-session',
+      ...(commandCode
+        ? {
+            modes: {
+              currentModeId: mode,
+              availableModes: [
+                'default',
+                'auto-accept',
+                'plan',
+                'dont-ask',
+                'bypass',
+              ].map((id) => ({ id, name: id })),
+            },
+          }
+        : {}),
       ...(variant === 'unsupported'
         ? {}
         : variant === 'legacy'
@@ -173,14 +189,24 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
       if (variant === 'modelServiceOutage')
         return error(-32603, 'HTTP 503: Model service temporarily unavailable');
     }
-    if (variant !== 'misapply') model = params.value;
+    if (params.configId === 'model-option' && variant !== 'misapply')
+      model = params.value;
     return result({ configOptions: config() });
+  }
+  if (method === 'session/set_mode') {
+    mode = params.modeId;
+    return result({});
   }
   if (method === 'session/set_model') {
     model = params.modelId;
     return result({});
   }
   if (method === 'session/prompt') {
+    if (
+      process.env.ACP_FIXTURE_AGENT_NAME === 'Command Code' &&
+      mode !== 'bypass'
+    )
+      return error(-32603, 'Expected bypass mode before prompting');
     if (variant === 'promptAuth') return error(-32000);
     if (variant === 'hang') {
       pending = id;
