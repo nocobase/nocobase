@@ -10,7 +10,7 @@
 import type { UiSchemaRepository } from '@nocobase/plugin-ui-schema-storage';
 import { createMockServer, MockServer } from '@nocobase/test';
 
-describe('blockTemplates:saveSchema', () => {
+describe('inherited template permissions', () => {
   let app: MockServer;
 
   beforeAll(async () => {
@@ -51,5 +51,63 @@ describe('blockTemplates:saveSchema', () => {
     expect(await schemas.getJsonSchema(pageUid)).toMatchObject({
       properties: { section: { 'x-uid': 'template-section' } },
     });
+  });
+
+  it('keeps template library management separate from layout configuration', async () => {
+    const roles = app.db.getRepository('roles');
+    await roles.create({ values: { name: 'inheritedManager', snippets: ['pm.ui-templates.inherited-v1'] } });
+    await roles.create({ values: { name: 'layoutEditor', snippets: ['ui.*'] } });
+    await roles.create({ values: { name: 'excludedManager', snippets: ['pm.*', '!pm.ui-templates.inherited-v1'] } });
+    const user = await app.db
+      .getRepository('users')
+      .create({ values: { roles: ['inheritedManager', 'layoutEditor', 'member', 'excludedManager'] } });
+    const library = (await app.agent().login(user, 'inheritedManager')).resource('blockTemplates');
+    const editor = (await app.agent().login(user, 'layoutEditor')).resource('blockTemplates');
+    const member = (await app.agent().login(user, 'member')).resource('blockTemplates');
+    const excluded = (await app.agent().login(user, 'excludedManager')).resource('blockTemplates');
+    const values = { key: 'test_desktop', title: 'Template', type: 'Desktop' };
+    const filterByTk = values.key;
+    for (const resource of [member, editor, excluded]) {
+      expect((await resource.list()).status).toBe(403);
+      expect((await resource.create({ values })).status).toBe(403);
+      expect((await resource.destroy({ filterByTk })).status).toBe(403);
+      expect((await resource.update({ filterByTk, values: { title: 'Edit' } })).status).toBe(403);
+      expect((await resource.duplicate({ filterByTk, values: { title: 'Copy' } })).status).toBe(403);
+    }
+    expect((await library.create({ values: { ...values, uid: 'external-layout' } })).status).toBe(403);
+    const created = await library.create({ values });
+    expect(created.status).toBe(200);
+    const schemas = app.db.getRepository<UiSchemaRepository>('uiSchemas');
+    const layout = await schemas.getJsonSchema(created.body.data.uid, { includeAsyncNode: true });
+    expect(layout.properties.blocks['x-initializer']).toBe('page:addBlock');
+    expect((await library.list()).status).toBe(200);
+    expect((await library.update({ filterByTk, values: { title: 'Renamed' } })).status).toBe(200);
+    expect((await library.configure({ filterByTk, values: { configured: true } })).status).toBe(403);
+    expect((await library.saveSchema({ filterByTk })).status).toBe(403);
+    expect((await member.link({ values: {} })).status).toBe(403);
+    expect((await library.link({ values: {} })).status).toBe(403);
+    expect((await member.get({ filterByTk })).status).toBe(403);
+    expect((await editor.get({ filterByTk })).status).toBe(200);
+    expect((await editor.listConfigured()).body.data).toEqual([]);
+    expect((await editor.configure({ filterByTk, values: { configured: true, title: 'Ignored' } })).status).toBe(200);
+    expect((await editor.listConfigured()).body.data).toEqual([
+      expect.objectContaining({ key: filterByTk, title: 'Renamed' }),
+    ]);
+    const copied = await library.duplicate({ filterByTk, values: { title: 'Copy' } });
+    expect(copied.status).toBe(200);
+    const copy = copied.body.data;
+    expect(copy).toMatchObject({ title: 'Copy', configured: true });
+    expect(copy.uid).not.toBe(created.body.data.uid);
+    const copyLayout = await schemas.getJsonSchema(copy.uid, { includeAsyncNode: true });
+    expect(copyLayout.properties.blocks['x-uid']).not.toBe(layout.properties.blocks['x-uid']);
+    const link = {
+      templateKey: filterByTk,
+      templateBlockUid: layout.properties.blocks['x-uid'],
+      blockUid: copyLayout.properties.blocks['x-uid'],
+    };
+    expect((await editor.link({ values: [link] })).status).toBe(200);
+    expect(await app.db.getRepository('blockTemplateLinks').count({ filter: link })).toBe(1);
+    expect((await library.destroy({ filterByTk: copy.key })).status).toBe(200);
+    expect((await editor.get({ filterByTk })).body.data.uid).toBe(created.body.data.uid);
   });
 });
