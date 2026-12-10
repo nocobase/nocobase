@@ -633,7 +633,7 @@ export const getPreviewThumbnailUrl = (file: any) => {
   return getFallbackIcon(previewFile, src);
 };
 
-const renderModalFooter = (props: FilePreviewerProps) => {
+const renderModalFooter = (props: FilePreviewerProps, extra?: React.ReactNode) => {
   const { index, list, onSwitchIndex, onDownload, file } = props;
   const canPrev = typeof index === 'number' && !!onSwitchIndex && index > 0;
   const canNext = typeof index === 'number' && !!onSwitchIndex && index < list.length - 1;
@@ -649,13 +649,14 @@ const renderModalFooter = (props: FilePreviewerProps) => {
         disabled={!canNext}
         onClick={() => canNext && onSwitchIndex?.(index + 1)}
       />
+      {extra}
       <DownloadOutlined onClick={() => onDownload(file)} />
     </Space>
   );
 };
 
-export const wrapWithModalPreviewer = (Previewer: React.ComponentType<FilePreviewerProps>) => {
-  return function WrappedPreviewer(props: FilePreviewerProps) {
+export const wrapWithModalPreviewer = <P extends FilePreviewerProps>(Previewer: React.ComponentType<P>) => {
+  return function WrappedPreviewer(props: P & { footerExtra?: React.ReactNode }) {
     const { open, onOpenChange, onClose, file } = props;
     if (typeof open !== 'boolean') {
       return <Previewer {...props} />;
@@ -669,7 +670,7 @@ export const wrapWithModalPreviewer = (Previewer: React.ComponentType<FilePrevie
           onOpenChange?.(false);
           onClose?.();
         }}
-        footer={renderModalFooter(props)}
+        footer={renderModalFooter(props, props.footerExtra)}
         width="90vw"
         centered={true}
       >
