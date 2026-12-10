@@ -507,7 +507,7 @@ describe('sql collection', () => {
     }
   });
 
-  it('edits ordinary options with or without an explicit SQL query', async () => {
+  it('replaces ordinary options from a full object and patches individual dotted options', async () => {
     const name = 'reportRows';
     const sql = 'select 1 as total';
     const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
@@ -520,15 +520,24 @@ describe('sql collection', () => {
     expect((await edit({ sql, 'options.note': 'Q1', fields })).status).toBe(200);
     expect((await stored()).get()).toMatchObject({ sql, note: 'Q1', template: 'sql' });
     expect((await edit({ options: { label: 'Quarterly' } })).status).toBe(200);
-    expect((await stored()).get()).toMatchObject({ sql, note: 'Q1', label: 'Quarterly', template: 'sql' });
+    const replacement = (await stored()).get();
+    expect(replacement).toMatchObject({ sql, label: 'Quarterly', template: 'sql' });
+    expect(replacement).not.toHaveProperty('note');
     expect((await edit({ 'options.note': 'Q2' })).status).toBe(200);
-    expect((await stored()).get()).toMatchObject({ sql, note: 'Q2' });
+    expect((await stored()).get()).toMatchObject({ sql, note: 'Q2', label: 'Quarterly' });
 
     const updatedSQL = 'select 3 as total';
     expect((await edit({ options: { label: 'Updated' }, sql: updatedSQL })).status).toBe(200);
     expect((await edit({ 'options.sql': 'select 4 as total', 'options.note': 'discard' })).status).toBe(400);
     expect((await edit({ sql: 'not a query', options: { note: 'discard' } })).status).toBe(400);
-    expect((await stored()).get()).toMatchObject({ sql: updatedSQL, note: 'Q2', label: 'Updated' });
+    const afterRejectedEdit = (await stored()).get();
+    expect(afterRejectedEdit).toMatchObject({ sql: updatedSQL, label: 'Updated', template: 'sql' });
+    expect(afterRejectedEdit).not.toHaveProperty('note');
+
+    expect((await edit({ options: {} })).status).toBe(200);
+    const cleared = (await stored()).get();
+    expect(cleared).not.toHaveProperty('label');
+    expect(cleared).toMatchObject({ sql: updatedSQL, template: 'sql' });
     expect((await agent.resource(name).list()).body.data).toEqual([{ total: 3 }]);
   });
 

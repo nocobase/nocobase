@@ -48,11 +48,10 @@ const updateCollection = async (ctx: Context, transaction: Transaction, values: 
     if (has(options, 'sql') || optionPaths.some(([, field]) => field === 'sql')) {
       ctx.throw(400);
     }
-    // The repository expands dotted keys into a replacement JSON object. Start with the locked row's options.
-    values = {
-      options: { ...cloneDeep(collection.get('options')), ...(options as Record<string, unknown>) },
-      ...attributes,
-    };
+    const storedOptions = collection.get('options');
+    // A full object replaces ordinary options. Dotted paths patch the stored JSON object.
+    const base = options === undefined ? cloneDeep(storedOptions) : pick(storedOptions, ['sql', 'template']);
+    values = { options: { ...base, ...(options as Record<string, unknown>) }, ...attributes };
   }
 
   const existFields = await collection.getFields({ transaction });
