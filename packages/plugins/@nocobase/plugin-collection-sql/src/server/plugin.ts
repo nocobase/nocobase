@@ -10,19 +10,17 @@
 import { Collection, UpdateGuard } from '@nocobase/database';
 import type { ResourcerActionContext } from '@nocobase/resourcer';
 import { Plugin } from '@nocobase/server';
-import { cloneDeep } from 'lodash';
+import { cloneDeep, has } from 'lodash';
 import sqlResourcer from './resources/sql';
 import { SQLCollection } from './sql-collection';
 import { checkSQL, hasSQLDefinition } from './utils';
 
+function hasSQLField(values?: Record<string, unknown>) {
+  return has(values, 'sql') || has(values, 'options.sql');
+}
+
 function validateCollectionSQL(ctx: ResourcerActionContext, template: unknown, sql: unknown, submittedSQL: unknown) {
-  if (template !== 'sql') {
-    if (hasSQLDefinition(sql) || hasSQLDefinition(submittedSQL)) {
-      ctx.throw(400);
-    }
-    return;
-  }
-  if (typeof sql !== 'string' || sql !== submittedSQL) {
+  if (template !== 'sql' || typeof sql !== 'string' || sql !== submittedSQL) {
     return ctx.throw(400);
   }
   try {
@@ -64,7 +62,7 @@ export class PluginCollectionSQLServer extends Plugin {
         for (const row of params.values) {
           const definition = model.build(guard.sanitize(cloneDeep(row)));
           const sql = definition.get('sql');
-          if (sql !== undefined || row?.sql !== undefined) {
+          if (sql !== undefined || hasSQLField(row)) {
             validateCollectionSQL(ctx, definition.get('template'), sql, row?.sql);
           }
         }
@@ -86,8 +84,9 @@ export class PluginCollectionSQLServer extends Plugin {
       const submittedSQL = isApply && values?.sql === undefined ? values?.settings?.sql : values?.sql;
       const sql = model.get('sql');
       const template = model.get('template');
+      const includesSQL = hasSQLField(values) || (isApply && hasSQLField(values?.settings));
       if (!model.isNewRecord) {
-        if (!model.changed('options')) {
+        if (!model.changed('options') && !includesSQL) {
           return;
         }
         // Magic attributes can mutate options in place. Compare with the stored definition in this transaction.
@@ -101,10 +100,13 @@ export class PluginCollectionSQLServer extends Plugin {
         if (wasSQLCollection !== (template === 'sql')) {
           ctx.throw(isApply ? 400 : 403);
         }
+        if (!wasSQLCollection && includesSQL) {
+          ctx.throw(400);
+        }
         if (sql === previousSQL || (!wasSQLCollection && !hasSQLDefinition(sql) && !hasSQLDefinition(previousSQL))) {
           return;
         }
-      } else if (sql === undefined && submittedSQL === undefined) {
+      } else if (sql === undefined && !includesSQL) {
         return;
       }
 

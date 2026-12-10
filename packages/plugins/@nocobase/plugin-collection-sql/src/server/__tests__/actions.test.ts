@@ -361,34 +361,95 @@ describe('sql collection', () => {
     expect((await repo.findOne({ filterByTk: name })).get('sql')).toBe(sql);
   });
 
-  it('accepts empty SQL placeholders on ordinary collections and rejects queries on non-SQL templates', async () => {
+  it.each(['create', 'apply'])('requires ordinary collections to omit the SQL field on %s', async (action) => {
     const collections = agent.resource('collections');
     const repo = db.getRepository('collections');
+    const name = 'ordinaryRows';
+    const definition = { name, template: 'general' };
     const sql = 'select 1 as total';
-    for (const action of ['create', 'apply']) {
-      for (const [index, placeholder] of [null, ''].entries()) {
-        const name = `plain_${action}_${index}`;
-        const result = await collections[action]({ values: { name, template: 'general', sql: placeholder } });
-        expect(result.status).toBe(200);
-        expect((await repo.findOne({ filterByTk: name })).get('sql')).toBeFalsy();
-      }
-      for (const [index, definition] of [{ sql }, { template: 'general', sql }, { template: 'tree', sql }].entries()) {
-        const name = `wrongType_${action}_${index}`;
-        const result = await collections[action]({ values: { name, ...definition } });
-        expect(result.status).toBe(400);
+    const inputs = [{ sql: null }, { sql: '' }, { sql }, { options: { sql: null } }, { 'options.sql': '' }];
+    for (const values of inputs) {
+      const rejected = await collections[action]({ values: { ...definition, ...values } });
+      expect(rejected.status).toBe(400);
+      expect(await repo.findOne({ filterByTk: name })).toBeFalsy();
+      expect(db.hasCollection(name)).toBe(false);
+    }
+    if (action === 'apply') {
+      const result = await collections.apply({ values: { ...definition, settings: { sql: '' } } });
+      expect(result.status).toBe(400);
+      expect(await repo.findOne({ filterByTk: name })).toBeFalsy();
+    }
+    for (const values of [
+      { name, sql },
+      { name, template: 'tree', sql },
+    ]) {
+      const rejected = await collections[action]({ values });
+      expect(rejected.status).toBe(400);
+      expect(await repo.findOne({ filterByTk: name })).toBeFalsy();
+    }
+
+    const created = await collections[action]({ values: definition });
+    expect(created.status).toBe(200);
+    expect((await repo.findOne({ filterByTk: name })).get('sql')).toBeUndefined();
+  });
+
+  it('allows an ordinary collection to have a business field named sql', async () => {
+    const name = 'queryNotes';
+    const created = await agent.resource('collections').create({
+      values: { name, template: 'general', fields: [{ name: 'sql', type: 'string', interface: 'input' }] },
+    });
+    expect(created.status).toBe(200);
+    expect((await db.getRepository('collections').findOne({ filterByTk: name })).get('sql')).toBeUndefined();
+    expect(db.getCollection(name).fields.has('sql')).toBe(true);
+    const notes = agent.resource(name);
+    expect((await notes.create({ values: { sql: 'example text' } })).status).toBe(200);
+    expect((await notes.list()).body.data).toMatchObject([{ sql: 'example text' }]);
+  });
+
+  it('rejects an ordinary collection with a SQL field before creating any rows in the batch', async () => {
+    const collections = agent.resource('collections');
+    const repo = db.getRepository('collections');
+    const first = { name: 'firstPlain', template: 'general' };
+    const second = { name: 'secondPlain', template: 'general' };
+    for (const sql of [null, '']) {
+      const result = await collections.create({ values: [first, { ...second, sql }] });
+      expect(result.status).toBe(400);
+      for (const { name } of [first, second]) {
+        expect(db.hasCollection(name)).toBe(false);
         expect(await repo.findOne({ filterByTk: name })).toBeFalsy();
       }
     }
+    const result = await collections.create({ values: [first, second] });
+    expect(result.status).toBe(200);
+    for (const { name } of [first, second]) {
+      expect((await repo.findOne({ filterByTk: name })).get('sql')).toBeUndefined();
+    }
+  });
 
-    const batch = await collections.create({
-      values: [
-        { name: 'firstPlain', template: 'general', sql: null },
-        { name: 'secondPlain', template: 'general', sql },
-      ],
-    });
-    expect(batch.status).toBe(400);
-    expect(db.hasCollection('firstPlain')).toBe(false);
-    expect(await repo.findOne({ filterByTk: 'firstPlain' })).toBeFalsy();
+  it.each(['update', 'apply'])('requires ordinary collections to omit the SQL field on %s edits', async (action) => {
+    const collections = agent.resource('collections');
+    const name = 'plainEdits';
+    const repo = db.getRepository('collections');
+    expect((await collections.create({ values: { name, title: 'Original', template: 'general' } })).status).toBe(200);
+    const edit = (values: Record<string, unknown>) =>
+      action === 'apply'
+        ? collections.apply({ values: { name, ...values } })
+        : collections.update({ filterByTk: name, values });
+    const inputs = [{ sql: null }, { sql: '' }, { sql: 'select 1' }, { options: { sql: null } }, { 'options.sql': '' }];
+    if (action === 'apply') {
+      expect((await edit({ settings: { sql: null } })).status).toBe(400);
+    }
+    for (const input of inputs) {
+      expect((await edit({ title: 'Rejected', ...input })).status).toBe(400);
+      const stored = await repo.findOne({ filterByTk: name });
+      expect(stored.get('title')).toBe('Original');
+      expect(stored.get('sql')).toBeUndefined();
+    }
+    // Older ordinary collections may have a stored null placeholder.
+    await repo.update({ filterByTk: name, values: { sql: null } });
+    expect((await edit({ sql: null })).status).toBe(400);
+    expect((await edit({ title: 'Renamed' })).status).toBe(200);
+    expect((await repo.findOne({ filterByTk: name })).get('title')).toBe('Renamed');
   });
 
   it('uses the stored collection type when editing SQL or changing the template', async () => {
