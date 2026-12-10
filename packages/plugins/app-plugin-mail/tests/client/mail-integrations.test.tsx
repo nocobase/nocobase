@@ -173,14 +173,18 @@ describe('Mail services on the Integrations page', () => {
       expect(within(item).getByText('Mail')).toBeInTheDocument();
   });
 
-  it('opens a card used only for mail on its form, without tabs, the OAuth ones showing the redirect address', async () => {
+  it('opens a card used only for mail on its Mail tab, the OAuth ones showing the redirect address', async () => {
     await render('/integrations/google');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Google' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('tab')).toBeNull();
+    // Mail is a tab even alone, as sign-in will be beside it; the tab says what the form is for, so the form does not.
+    expect(
+      (await screen.findAllByRole('tab')).map((tab) => tab.textContent),
+    ).toEqual(['Mail']);
     // The saved service, its form under its name.
     expect(await screen.findByLabelText(/^Client ID/u)).toHaveValue('client');
+    expect(screen.queryByRole('region', { name: 'Capabilities' })).toBeNull();
     expect(
       screen.getByText('https://mail.example.com/main/mail/oauth/callback'),
     ).toBeInTheDocument();

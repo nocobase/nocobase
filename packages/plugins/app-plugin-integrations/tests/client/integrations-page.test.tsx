@@ -11,7 +11,7 @@ import {
   within,
 } from '@testing-library/react';
 import { type ReactElement, useState } from 'react';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ClientApplication } from '@nocobase/app-client';
@@ -106,10 +106,23 @@ const openTab = async (
   return page.findByRole('tabpanel', { name: named });
 };
 
+/** The address's query, where a page keeps its open tab. */
+function Search(): ReactElement {
+  return <output aria-label='Search'>{useLocation().search}</output>;
+}
+
 // The list with its two pages below it, as the plugin routes them.
 const pages = (
   <Routes>
-    <Route path='/integrations' element={<IntegrationsPage />}>
+    <Route
+      path='/integrations'
+      element={
+        <>
+          <IntegrationsPage />
+          <Search />
+        </>
+      }
+    >
       <Route
         path='connect/:integration'
         element={
@@ -130,15 +143,20 @@ const pages = (
   </Routes>
 );
 
+// What the integration's form says it is for, as a connections platform's form names what it can be switched on for.
+const PURPOSES = ['messaging', 'pullRequests', 'code', 'reports'];
+
 async function renderPage(
   manage: boolean,
   calls: ApiCall[],
   runs?: boolean,
   webhook = false,
+  purposes: readonly string[] = PURPOSES,
+  route = '/integrations',
 ) {
   grants.manage = manage;
   return renderWithApp(pages, {
-    route: '/integrations',
+    route,
     namespace: INTEGRATIONS_NS,
     plugins: [
       connections({
@@ -147,7 +165,7 @@ async function renderPage(
             id: 'fake',
             title: { key: 'card.entries', ns: INTEGRATIONS_NS },
             Form: FakeForm,
-            purposes: ['messaging', 'pullRequests', 'code', 'reports'],
+            purposes,
             ...(runs === undefined ? {} : { runs }),
           },
         ],
@@ -457,12 +475,25 @@ describe('Connections settings page', () => {
     expect(
       page.getByText('Account: Helper · Support team'),
     ).toBeInTheDocument();
-    // The form and the runs are tabs, the form's open first; the address names any other.
-    // The runs' tab counts the connection's consecutive failures.
-    expect(page.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Connection',
-      'Runs2',
-    ]);
+    // What it is for is the page's tab, even alone; the form and the runs are tabs a level down inside it, not a second
+    // bar alike, the form's open first. The runs' tab counts the connection's consecutive failures.
+    const [kinds, own] = page.getAllByRole('tablist');
+    expect(
+      within(kinds!)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['Chat · Pull requests · Code · reports']);
+    expect(
+      within(own!)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['Connection', 'Runs2']);
+    expect(own).not.toHaveAttribute('data-variant', 'line');
+    expect(
+      page.getByRole('tabpanel', {
+        name: 'Chat · Pull requests · Code · reports',
+      }),
+    ).toContainElement(own!);
     expect(
       page.getByRole('tab', { name: 'Runs, 2 failed' }),
     ).toBeInTheDocument();
@@ -482,6 +513,10 @@ describe('Connections settings page', () => {
       expect(toggle).toHaveAttribute('aria-disabled', 'true');
     }
     const runs = await openTab(page, 'Runs');
+    // The address names the open one as its section, the page's tab being the first.
+    expect(screen.getByRole('status', { name: 'Search' })).toHaveTextContent(
+      /^\?section=runs$/u,
+    );
     expect(await within(runs).findByText('Pull')).toBeInTheDocument();
     expect(
       page.getByText('Token revoked by the integration'),
@@ -491,6 +526,38 @@ describe('Connections settings page', () => {
     // Counts the plugin knows are named; a lost count of zero says nothing and is left out.
     expect(page.getByText('Links read: 4, Templates: 2')).toBeInTheDocument();
   });
+
+  it.each([
+    { purposes: PURPOSES, param: 'section', bars: 2 },
+    { purposes: [], param: 'tab', bars: 1 },
+  ])(
+    "opens a connection's own tab from the address's $param, and leaves the first out of it",
+    async ({ purposes, param, bars }) => {
+      await renderPage(
+        true,
+        [],
+        undefined,
+        false,
+        purposes,
+        `/integrations/fake?${param}=runs`,
+      );
+      const page = await childPage();
+      expect(
+        await page.findByRole('tab', {
+          name: 'Runs, 2 failed',
+          selected: true,
+        }),
+      ).toBeInTheDocument();
+      // Without a purpose the connection's own tabs are the page's.
+      expect(page.getAllByRole('tablist')).toHaveLength(bars);
+      fireEvent.click(page.getByRole('tab', { name: 'Connection' }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('status', { name: 'Search' }),
+        ).toBeEmptyDOMElement(),
+      );
+    },
+  );
 
   it("shows a webhook's address on the form and what its inbox holds with the runs", async () => {
     await renderPage(true, [], undefined, true);
@@ -560,19 +627,19 @@ describe('Connections settings page', () => {
     const page = await childPage();
     // Chat is off, so its tab is left out; code is on, between the connection and its runs.
     await waitFor(() =>
-      expect(page.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-        'Connection',
-        'Connections',
-        'Runs2',
-      ]),
+      expect(
+        within(page.getAllByRole('tablist')[1]!)
+          .getAllByRole('tab')
+          .map((tab) => tab.textContent),
+      ).toEqual(['Connection', 'Connections', 'Runs2']),
     );
     expect(await page.findByText('code section')).toBeInTheDocument();
     expect(page.queryByText('chats section')).toBeNull();
   });
 
-  it('has no Runs card for an integration with nothing scheduled', async () => {
+  it('has no Runs card, and no tab bar, for an integration with nothing scheduled and no purpose', async () => {
     const calls: ApiCall[] = [];
-    await renderPage(true, calls, false);
+    await renderPage(true, calls, false, false, []);
     fireEvent.click(
       await (
         await cards()
@@ -582,7 +649,7 @@ describe('Connections settings page', () => {
     expect(
       await page.findByRole('button', { name: 'Save connection' }),
     ).toBeInTheDocument();
-    // The connection alone: no tabs to choose between.
+    // The connection alone, for nothing it names: no tabs to choose between, and none to say what it is for.
     expect(page.queryByRole('tab')).toBeNull();
     expect(
       calls.some((call) => call.path === 'integrations/connections/c1/runs'),

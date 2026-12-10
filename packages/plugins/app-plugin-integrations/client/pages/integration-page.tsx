@@ -35,10 +35,12 @@ import type {
   IntegrationStaticEntryView,
 } from '../types.js';
 import {
+  type ConnectionBodyLayout,
   ConnectionBody,
   ConnectionEditor,
   DeleteDialog,
   DetailCard,
+  SECTION_PARAM,
   DisplayStateTag,
   EnabledSwitch,
   IntegrationHeader,
@@ -56,6 +58,8 @@ import {
   declarationTitle,
   inactivePurposes,
   isSingle,
+  kindLabel,
+  kindPurposes,
   kindTitle,
   pendingDeclarations,
   type IntegrationCardModel,
@@ -161,10 +165,10 @@ function PagePlaceholder({
 }
 
 /**
- * Route `/settings/integrations/:integration`: an external service by the id its card has. One kept as a single
- * connection is that connection's page, or its form until one is saved; one used for several things has a tab for each
- * kind, and one for each plugin that declares it but is not registered, saying how to enable it; an integration with
- * named entries has a switcher above each form; then the tabs other plugins add.
+ * Route `/settings/integrations/:integration`: an external service by the id its card has, a tab for each kind it is
+ * used for, and one for each plugin that declares it but is not registered, saying how to enable it; then the tabs
+ * other plugins add. A kind kept as a single connection is that connection's page, or its form until one is saved; an
+ * integration with named entries has a switcher above each form.
  */
 export function IntegrationDetailPage(): ReactElement {
   const { integration: key = '' } = useParams();
@@ -196,15 +200,10 @@ export function IntegrationDetailPage(): ReactElement {
     refresh,
     meta,
   };
-  const [first] = card.kinds;
   return (
     <div className={PAGE}>
       {header}
-      {isSingle(card) && first && pending.length === 0 ? (
-        <KindPanel kind={first} context={context} />
-      ) : (
-        <KindTabs context={context} />
-      )}
+      <KindTabs context={context} />
     </div>
   );
 }
@@ -263,9 +262,11 @@ const pendingTab = (entry: IntegrationCatalogEntryView) =>
   `enable:${entry.packageName}`;
 
 /**
- * A service's page with several kinds, or one with named entries: a tab for each kind, titled as the kind; one for each
- * plugin that declares the service but is not registered, marked Not enabled; then the tabs other plugins add for it,
- * open once something is saved. The open tab is the address's `tab`.
+ * A service's page below its header: a tab for each kind, titled by what it is for (by its own title where another kind
+ * of the card is for the same, or it names no purpose); one for each plugin that declares the service but is not
+ * registered, marked Not enabled; then the tabs other plugins add for it, open once something is saved. A kind is a tab
+ * even when it is the only one, so the page says what it is for, unless it names no purpose and nothing is beside it.
+ * The open tab is the address's `tab`, the first not written there.
  */
 function KindTabs({
   context,
@@ -293,10 +294,10 @@ function KindTabs({
   ];
   const [only] = card.kinds;
   const [onlyPending] = pending;
-  // One thing to show and nothing added beside it: no tabs to choose between.
-  if (ids.length === 1 && only)
-    return <KindPanel kind={only} context={context} />;
-  if (ids.length === 1 && onlyPending)
+  // One thing to show, nothing added beside it, and no purpose to name its tab by: no tab bar.
+  if (ids.length === 1 && only && kindPurposes(only).length === 0)
+    return <KindPanel kind={only} context={context} inTab={false} />;
+  if (ids.length === 1 && onlyPending && onlyPending.purposes.length === 0)
     return <PendingPanel entry={onlyPending} context={context} />;
   const requested = params.get('tab');
   const open =
@@ -307,6 +308,8 @@ function KindTabs({
         const next = new URLSearchParams(current);
         if (typeof value !== 'string' || value === ids[0]) next.delete('tab');
         else next.set('tab', value);
+        // A connection's own tab belongs to the kind's tab being left.
+        next.delete(SECTION_PARAM);
         return next;
       },
       { replace: true },
@@ -319,7 +322,7 @@ function KindTabs({
       >
         {card.kinds.map((kind) => (
           <TabsTrigger key={kind.id} value={kind.id} className='flex-none px-2'>
-            {kindTitle(kind, t)}
+            {kindLabel(card, kind, t)}
           </TabsTrigger>
         ))}
         {pending.map((entry) => (
@@ -347,7 +350,7 @@ function KindTabs({
       </TabsList>
       {card.kinds.map((kind) => (
         <TabsContent key={kind.id} value={kind.id} keepMounted>
-          <KindPanel kind={kind} context={context} />
+          <KindPanel kind={kind} context={context} inTab />
         </TabsContent>
       ))}
       {pending.map((entry) => (
@@ -419,9 +422,12 @@ function suggestedName(
 function KindPanel({
   kind,
   context,
+  inTab,
 }: {
   readonly kind: IntegrationKind;
   readonly context: PanelContext;
+  /** Whether it is in a tab of the page's own, below which a single connection's tabs go one level down. */
+  readonly inTab: boolean;
 }): ReactElement {
   const { t } = useTranslation(INTEGRATIONS_NS);
   const navigate = useNavigate();
@@ -529,7 +535,7 @@ function KindPanel({
         kind={kind}
         connection={connection}
         context={context}
-        flat={!isSingle(card)}
+        layout={!isSingle(card) ? 'flat' : inTab ? 'nested' : 'page'}
         onDeleted={() => {
           setChosen(undefined);
           refresh();
@@ -562,13 +568,13 @@ function SavedPanel({
   kind,
   connection,
   context,
-  flat,
+  layout,
   onDeleted,
 }: {
   readonly kind: IntegrationKind;
   readonly connection: ConnectionView;
   readonly context: PanelContext;
-  readonly flat: boolean;
+  readonly layout: ConnectionBodyLayout;
   readonly onDeleted: () => void;
 }): ReactElement {
   const { t } = useTranslation(INTEGRATIONS_NS);
@@ -585,7 +591,7 @@ function SavedPanel({
         editable={context.editable}
         runsVersion={context.runsVersion}
         onChanged={context.refresh}
-        flat={flat}
+        layout={layout}
         moreActions={(unsaved) => (
           <>
             {testable ? (

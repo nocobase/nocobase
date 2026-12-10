@@ -359,13 +359,19 @@ export function TestButton({
 /** The connection page's own tabs, around those other plugins register: the connection itself first, its runs last. */
 export const CONNECTION_TAB = 'connection';
 export const RUNS_TAB = 'runs';
+/** The address's parameter for a connection's own tabs inside a tab of the page's own, which has `tab`. */
+export const SECTION_PARAM = 'section';
+
+/** How a connection's page is laid out where it is shown: see `ConnectionBody`. */
+export type ConnectionBodyLayout = 'page' | 'flat' | 'nested';
 
 /**
  * A connection's page below its header: where the connection stands, then tabs. Connection holds its form (and, where
  * the integration takes them, its webhook); a tab for each section a plugin registers for a switched-on purpose, in the
  * order of the capability switches, such as Chats and Notifications; then Runs. The open tab is the address's `tab`, so
- * a link can open one. Every panel stays mounted, so a typed change survives a look at another tab, and a tab whose
- * section reports failures shows how many on its trigger.
+ * a link can open one; inside a tab of the page's own (`nested`) they are a segmented control below the state line and
+ * the address's `section`, so the page never shows two tab bars alike. Every panel stays mounted, so a typed change
+ * survives a look at another tab, and a tab whose section reports failures shows how many on its trigger.
  */
 export function ConnectionBody({
   connection,
@@ -377,7 +383,7 @@ export function ConnectionBody({
   runsVersion,
   moreActions,
   onChanged,
-  flat = false,
+  layout = 'page',
 }: {
   readonly connection: ConnectionView;
   /** Every saved connection of the integration's card, for the tabs other plugins add. */
@@ -394,10 +400,11 @@ export function ConnectionBody({
   readonly runsVersion: number;
   readonly onChanged: () => void;
   /**
-   * One of several on a page, in a tab of its own: no tabs of its own then, the runs under the form and the tabs other
-   * plugins add left to the page.
+   * `page` when it is the page below the header. `flat` for one of several on a page, in a tab of its own: no tabs of
+   * its own then, the runs under the form and the tabs other plugins add left to the page. `nested` for the only one,
+   * in the tab of what it is for: its own tabs one level down.
    */
-  readonly flat?: boolean;
+  readonly layout?: ConnectionBodyLayout;
 }): ReactElement {
   const { t, i18n } = useTranslation(INTEGRATIONS_NS);
   const declared = definition?.capabilities ?? [];
@@ -419,7 +426,7 @@ export function ConnectionBody({
     .for(form, named)
     .filter(
       (tab) =>
-        !flat &&
+        layout !== 'flat' &&
         ((tab.integrations ?? []).some((id) => named.includes(id)) ||
           (tab.purposes ?? []).some((purpose) => switchedOn.includes(purpose))),
     )
@@ -520,7 +527,12 @@ export function ConnectionBody({
   ) : (
     <DetailCard>
       {lastError}
-      <CapabilityList connection={connection} form={form} declared={declared} />
+      <CapabilityList
+        connection={connection}
+        form={form}
+        declared={declared}
+        configured={Boolean(definition?.config)}
+      />
       {webhook}
     </DetailCard>
   );
@@ -538,7 +550,7 @@ export function ConnectionBody({
     ...(showsRuns ? [RUNS_TAB] : []),
   ];
   // One of several in a tab of the page's own: the runs follow the form.
-  if (flat)
+  if (layout === 'flat')
     return (
       <div className='flex flex-col gap-4'>
         {status}
@@ -554,7 +566,9 @@ export function ConnectionBody({
         {editor}
       </div>
     );
-  const requested = params.get('tab');
+  const nested = layout === 'nested';
+  const param = nested ? SECTION_PARAM : 'tab';
+  const requested = params.get(param);
   const open =
     requested && ids.includes(requested) ? requested : CONNECTION_TAB;
   const select = (value: unknown) =>
@@ -562,8 +576,8 @@ export function ConnectionBody({
       (current) => {
         const next = new URLSearchParams(current);
         if (value === CONNECTION_TAB || typeof value !== 'string')
-          next.delete('tab');
-        else next.set('tab', value);
+          next.delete(param);
+        else next.set(param, value);
         return next;
       },
       { replace: true },
@@ -572,7 +586,7 @@ export function ConnectionBody({
     <TabsTrigger
       key={id}
       value={id}
-      className='flex-none px-2'
+      className={nested ? 'flex-none px-3' : 'flex-none px-2'}
       // The count is read out with what it counts.
       aria-label={
         count > 0
@@ -593,8 +607,12 @@ export function ConnectionBody({
       {status}
       <Tabs value={open} onValueChange={select} className='gap-4'>
         <TabsList
-          variant='line'
-          className='h-auto max-w-full flex-wrap justify-start border-b pb-1'
+          variant={nested ? 'default' : 'line'}
+          className={
+            nested
+              ? 'h-auto max-w-full flex-wrap justify-start'
+              : 'h-auto max-w-full flex-wrap justify-start border-b pb-1'
+          }
         >
           {trigger(CONNECTION_TAB, t('detail.connection'), 0)}
           {tabs.map((tab) =>
@@ -1007,6 +1025,7 @@ export function ConnectionEditor({
         connection={connection}
         saved={saved.capabilities}
         disabled={busy}
+        configured={Boolean(definition?.config)}
       />
       {/* An integration's form is its own field group: on a page as wide as this one its fields go two to a row, its
           setup steps across both. */}
@@ -1178,6 +1197,7 @@ function CapabilitySwitches({
   connection,
   saved,
   disabled,
+  configured,
 }: {
   readonly declared: readonly ConnectionCapabilityView[];
   readonly form: IntegrationFormDefinition | undefined;
@@ -1187,11 +1207,13 @@ function CapabilitySwitches({
   /** What is saved: a check is shown only for a capability that is saved on, since the test checked what is saved. */
   readonly saved: readonly string[];
   readonly disabled: boolean;
+  /** Whether the integration keeps its connections in the configuration, whose tab already says what they are for. */
+  readonly configured: boolean;
 }): ReactElement | null {
   const { t } = useTranslation(INTEGRATIONS_NS);
   const baseId = useId();
   if (declared.length === 0)
-    return (
+    return configured || !form?.purposes?.length ? null : (
       <div className='mb-4'>
         <FixedCapabilities form={form} switches />
       </div>
@@ -1260,7 +1282,8 @@ function CapabilitySwitches({
 /**
  * What an integration that declares no capabilities is for, such as a channel webhook that can only post: its form's
  * purposes, shown like capabilities that are always on, so every connection's page says what it does. An editor sees
- * each with its switch on and locked, as the switchable ones look; nothing a test checks.
+ * each with its switch on and locked, as the switchable ones look; nothing a test checks. Not for an integration kept in
+ * the configuration: the tab it is on says what it is for, and its Enabled switch whether it is on.
  */
 function FixedCapabilities({
   form,
@@ -1316,13 +1339,17 @@ function CapabilityList({
   connection,
   form,
   declared,
+  configured,
 }: {
   readonly connection: ConnectionView;
   readonly form: IntegrationFormDefinition | undefined;
   readonly declared: readonly ConnectionCapabilityView[];
+  /** Whether the integration keeps its connections in the configuration, whose tab already says what they are for. */
+  readonly configured: boolean;
 }): ReactElement | null {
   const { t } = useTranslation(INTEGRATIONS_NS);
-  if (declared.length === 0) return <FixedCapabilities form={form} />;
+  if (declared.length === 0)
+    return configured ? null : <FixedCapabilities form={form} />;
   return (
     <section
       aria-label={t('capabilities.title')}

@@ -10,7 +10,7 @@ description: Use when an App or plugin connects to a third-party service (mail, 
 ## One card per external service
 
 - A card is the platform where an administrator gets the credentials: Google, Microsoft, Feishu. A protocol no vendor owns, such as IMAP/SMTP or SAML, is a card of its own. Never make a card for a feature such as Mail or Sign-in: a feature has no single place to get credentials, and a second plugin using the same service would have nowhere to go.
-- What the service is used for is a purpose: `mail`, `notifications`, `messaging` and so on. Purposes are the card's tags and the page's filter (`?purpose=mail`); on a card used for several things each integration is a tab, and a line on the card with its state.
+- What the service is used for is a purpose: `mail`, `notifications`, `messaging` and so on. Purposes are the card's tags and the page's filter (`?purpose=mail`). Each integration is a tab of the card's page named by its purpose, with its own configuration and Enabled switch, so enabling Google for mail does not enable it for sign-in; on a card used for several things each also has a line on the card with its state.
 - Several plugins can declare the same card. Mail declares `google` for Gmail; a Google sign-in plugin declares `google` too and registers its own integration with `family: 'google'`. The page merges the declarations: title, description and icon from the first by package name that has one, purposes from all of them. While one declaring plugin is registered the card is enabled; a declaring plugin that is not gets a Not enabled tab with how to enable it, and its purposes show muted on the card.
 - Choose integration ids by feature and service (`mail-gmail`, `auth-google`) and never change one once connections are saved: `connections.platform` and the configuration entries refer to it. Moving an integration to another card is only a change of `family`.
 
@@ -78,8 +78,8 @@ In the plugin's client ServiceProvider `boot()`:
 app.container.resolve(integrationFormsToken).register({
   id: 'mail-gmail',
   family: 'google',
-  purposes: ['mail'], // names its line on a card used for several things, and tags the card
-  title: { key: 'integrations.gmail', ns: '@nocobase/app-plugin-mail' }, // "Gmail mail": its tab on a card with several
+  purposes: ['mail'], // names its tab and its line on the card, and tags the card
+  title: { key: 'integrations.gmail', ns: '@nocobase/app-plugin-mail' }, // "Gmail mail": its tab where another kind of the card is for the same
   Form: lazy(() =>
     import('./forms.js').then((m) => ({ default: m.GmailForm })),
   ),
@@ -91,7 +91,8 @@ app.container.resolve(integrationFormsToken).register({
 
 - `title`, `description` and `icon` are optional when the manifest declares the card; give them for an integration an application defines in its own code. `connections({ forms: [...] })` in `client/plugins.ts` registers forms too.
 - The form gets `IntegrationFormProps`: `mode`, `connection`, `settings`/`onSettingsChange`, `secrets`/`onSecretsChange` (only what was typed), `secretsSet`, `capabilities`, `errors` (keyed `settings.<path>`), `disabled`, `name` (a named entry's), `lockedFields` (`{ [path]: VARIABLE }`) and `context` (what `clientContext` answered). Render secret fields with `IntegrationSecretInput`, required marks with `IntegrationRequiredMark`, an address to copy with `IntegrationCopyField`, setup steps with `IntegrationSetupSteps`, and return the fields in one `FieldGroup`.
-- The page owns the name, the enabled switch, saving, testing and deleting. A card with one kind and nothing beside it has no tab bar: one kept as a single entry is that connection's page, named entries get a switcher with Add another. A card with several kinds, or a declaring plugin not registered, has a tab for each. Disabling or deleting an entry something depends on asks first, with the form's `usage.warning`.
+- The page owns the name, the enabled switch, saving, testing and deleting. Each kind is a tab named by its purposes, even the only one; only a kind that names no purpose, with nothing beside it, has no tab bar. In its tab, one kept as a single entry is that connection's page, its own Connection, added and Runs tabs a segmented control a level down (`?section=`), and named entries get a switcher with Add another. A declaring plugin not registered has a Not enabled tab. The open tab is `?tab=`; the first is left out of the address. Disabling or deleting an entry something depends on asks first, with the form's `usage.warning`.
+- The tab says what the form is for and the Enabled switch whether it is on, so the form of an integration with `config` shows no Capabilities section; do not draw one in the form either. An integration without `config` and without `capabilities` still lists its form's purposes as capabilities locked on.
 - A dynamic `import('@nocobase/app-plugin-integrations/client')` guarded the same way keeps a plugin working without it; Vite still has to resolve the package when the application builds.
 
 ## Add tabs and cards (client)
@@ -116,5 +117,5 @@ A tab follows the page's own: after Connection on a single connection's page, af
 
 - `GET /api/integrations` lists the registered integrations with `family`, `testable`, `context` and `config` (`staticEntries` without secret values, `environmentLocks`, `applied`).
 - `POST /api/integrations/connections` with a configuration-backed integration answers its `name`, and `app.config.get('<path>')` has the value at once; a taken name answers `409 NAME_TAKEN`, a refused value `400 INVALID_SETTINGS` or `INVALID_CONFIG` with the field.
-- The page shows the card Configured (no test) or Connected (tested), with a line per kind when it has several; its detail page has no tab bar for one kind, otherwise the kinds as tabs; a card no registered plugin declares is Not enabled with its command or prompt, and a declaring plugin not registered beside a registered one is a Not enabled tab.
+- The page shows the card Configured (no test) or Connected (tested), with a line per kind when it has several; its detail page has a tab per kind named by its purpose, a single one included, and no Capabilities section on a configuration-backed form; a card no registered plugin declares is Not enabled with its command or prompt, and a declaring plugin not registered beside a registered one is a Not enabled tab.
 - `?purpose=<id>` narrows the cards once they show two purposes or more; a link from a plugin's own settings can use it, or lead straight to a card at `/settings/integrations/<card id>`.

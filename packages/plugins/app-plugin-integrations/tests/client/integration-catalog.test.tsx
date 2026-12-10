@@ -304,7 +304,7 @@ describe('integrations kept in the application configuration', () => {
     expect(within(own!).getByText('Customer portal')).toBeInTheDocument();
   });
 
-  it('gives each kind a tab, switches between named entries, and adds another under a new name', async () => {
+  it('gives each kind a tab named by what it is for, switches between named entries, and adds another under a new name', async () => {
     const calls: ApiCall[] = [];
     await render({
       route: '/integrations/svc?tab=svc-server',
@@ -317,8 +317,8 @@ describe('integrations kept in the application configuration', () => {
     const page = await childPage();
     expect(
       (await page.findAllByRole('tab')).map((tab) => tab.textContent),
-    ).toEqual(['Name', 'State', 'Other']);
-    const panel = page.getByRole('tabpanel', { name: 'State' });
+    ).toEqual(['Mail', 'Notifications', 'Other']);
+    const panel = page.getByRole('tabpanel', { name: 'Notifications' });
     const switcher = within(panel).getByRole('group', { name: 'Entries' });
     expect(
       within(switcher)
@@ -370,6 +370,41 @@ describe('integrations kept in the application configuration', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    { reader: false, manage: true },
+    { reader: true, manage: false },
+  ])(
+    'leaves what an entry is for to its tab and its Enabled switch, reader $reader',
+    async ({ manage }) => {
+      grants.manage = manage;
+      try {
+        await render({
+          route: '/integrations/svc?tab=svc-server',
+          connections: [connection('c1', 'imap-sales')],
+        });
+        const page = await childPage();
+        const panel = await page.findByRole('tabpanel', {
+          name: 'Notifications',
+        });
+        expect(
+          await within(panel).findByText('Source: saved on this page'),
+        ).toBeInTheDocument();
+        // No Capabilities section naming the tab's own purpose again with a switch locked on: an editor's one switch
+        // is Enabled.
+        expect(
+          within(panel).queryByRole('region', { name: 'Capabilities' }),
+        ).toBeNull();
+        expect(within(panel).queryAllByRole('switch')).toEqual(
+          manage
+            ? [within(panel).getByRole('switch', { name: 'Enabled' })]
+            : [],
+        );
+      } finally {
+        grants.manage = true;
+      }
+    },
+  );
+
   it('shows the file’s entry read-only with its source, and says on the name field when a name is taken', async () => {
     await render({
       route: '/integrations/svc',
@@ -390,7 +425,7 @@ describe('integrations kept in the application configuration', () => {
           : undefined,
     });
     const page = await childPage();
-    const panel = await page.findByRole('tabpanel', { name: 'Name' });
+    const panel = await page.findByRole('tabpanel', { name: 'Mail' });
     expect(
       within(panel).getByText('Source: configuration file'),
     ).toBeInTheDocument();
@@ -424,7 +459,7 @@ describe('integrations kept in the application configuration', () => {
       calls,
     });
     const page = await childPage();
-    const panel = await page.findByRole('tabpanel', { name: 'State' });
+    const panel = await page.findByRole('tabpanel', { name: 'Notifications' });
     fireEvent.click(within(panel).getByRole('switch', { name: 'Enabled' }));
     await act(async () => {
       fireEvent.click(
@@ -545,7 +580,7 @@ describe('a service several plugins declare', () => {
     const page = await childPage();
     expect(
       (await page.findAllByRole('tab')).map((tab) => tab.textContent),
-    ).toEqual(['Name', 'State', 'signInNot enabled', 'Other']);
+    ).toEqual(['Mail', 'Notifications', 'signInNot enabled', 'Other']);
     fireEvent.click(page.getByRole('tab', { name: /^signIn/u }));
     const panel = await page.findByRole('tabpanel', { name: /^signIn/u });
     expect(within(panel).getByText('Not enabled')).toBeInTheDocument();
