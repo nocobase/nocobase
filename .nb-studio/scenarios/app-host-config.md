@@ -39,6 +39,12 @@ function: App Host configuration publishing
     "title": "A control plane publishes live-only configuration to an application on the Docker backend",
     "requires": ["docker"],
     "expected": "The App Host refuses it with CONFIG_REQUIRES_RESTART, and describeHost shows that the Docker backend cannot reload configuration in place."
+  },
+  {
+    "key": "app-host-config.docker-rollback-unhealthy",
+    "title": "A control plane publishes configuration that makes a Docker application fail its health check",
+    "requires": ["docker"],
+    "expected": "The App Host answers CONFIG_PUBLISH_FAILED, the application's original container keeps serving requests with its previous configuration, and the deployment is not marked as needing attention."
   }
 ]
 ```

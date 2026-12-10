@@ -82,6 +82,7 @@ import type {
   HostDeploymentStatus,
   HostRejectedDeployment,
   HostScope,
+  HostRestartAppOptions,
   HostStatus,
   HostCancelResult,
   HostDeploymentProgress,
@@ -1481,15 +1482,23 @@ export class ManagedReconciler {
 
   restartApp(
     appId: string,
-    options: { readonly reason?: string } = {},
+    options: HostRestartAppOptions = {},
   ): Promise<HostStatus> {
     return this.enqueue(async () => {
       if (!this.registry.isActive(appId))
         throw new Error(`App "${appId}" is not running`);
+      const { runtimeVersion } = options;
+      // A runtime's own request that waited behind a deployment: the runtime it meant is gone, so is the request.
+      if (
+        runtimeVersion !== undefined &&
+        this.registry.snapshot(appId)?.version !== runtimeVersion
+      )
+        return this.getStatus();
       await this.registry.reload(appId, {
         reason: options.reason
           ? `host app restart: ${options.reason}`
           : 'host app restart',
+        ...(runtimeVersion !== undefined ? { runtimeVersion } : {}),
       });
       this.clearNeedsAttention(appId);
       return this.getStatus();

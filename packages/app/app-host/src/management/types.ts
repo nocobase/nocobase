@@ -459,6 +459,11 @@ export interface AppConfigHostStatus {
 export interface HostRestartAppOptions {
   /** Why the App restarts, for the Host's log; never configuration values. */
   readonly reason?: string;
+  /**
+   * For a runtime that asked for its own restart: its version. A restart that waited behind a deployment which
+   * replaced that runtime does nothing.
+   */
+  readonly runtimeVersion?: number;
 }
 
 export interface HostScopeCheck {

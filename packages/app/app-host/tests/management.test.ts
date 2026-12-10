@@ -2555,9 +2555,55 @@ describe('configuration publishing', () => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledWith('customer', {
       reason: 'host app restart: config: database.default, mail.transport',
+      runtimeVersion: expect.any(Number),
     });
     expect(
       (await host.management.getAppConfigStatus('customer'))?.pendingRestart,
     ).toEqual([]);
+  });
+
+  it('never restarts the runtime that replaced the one asking for a restart', async () => {
+    const { host, set, app } = await configHost();
+    await host.management.applyDeploymentSet(set);
+    const before = await app();
+    // The next deployment waits while preparing, with the previous runtime still serving.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const preparing = vi
+      .spyOn(AppVolumeManager.prototype, 'prepareStorageDir')
+      .mockImplementationOnce(async function (
+        this: AppVolumeManager,
+        appId: string,
+      ) {
+        await gate;
+        preparing.mockRestore();
+        return this.prepareStorageDir(appId);
+      });
+    const deployed = host.management.applyDeployment({
+      ...set.deployments[0]!,
+      config: { provider: 'file', revision: '16', content: BASE_CONFIG },
+    });
+    await vi.waitFor(() => expect(preparing).toHaveBeenCalled());
+    const restart = vi.spyOn(host.management, 'restartApp');
+    // The previous runtime asks; its restart queues behind the deployment.
+    expect(
+      await (
+        await host.registry.dispatch(
+          'customer',
+          new Request('http://localhost/customer/restart', { method: 'POST' }),
+        )
+      ).json(),
+    ).toEqual({ accepted: true });
+    await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
+    let started = 0;
+    host.registry.onLifecycle((event) => {
+      if (event.kind === 'activated') started += 1;
+    });
+    release();
+    await deployed;
+    await restart.mock.results[0]!.value;
+    // Only the deployment started a runtime: the queued restart found its runtime replaced and did nothing.
+    expect(started).toBe(1);
+    expect((await app()).runtimeId).not.toBe(before.runtimeId);
   });
 });
