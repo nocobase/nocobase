@@ -987,11 +987,11 @@ describe('@nocobase/app-plugin-users API routes', () => {
     });
   });
 
-  it('requires explicit deletion confirmation and records the actor after success', async () => {
+  it('requires explicit deletion confirmation and passes the operator locale and records the actor after success', async () => {
     const service = userService();
     const logger = { info: vi.fn() };
     const router = await createUsersRouter(
-      createApplication('allowed', service, { logger }),
+      createApplication('allowed', service, { logger, requestLocale: 'zh-CN' }),
     );
     for (const query of ['', '?confirm=false', '?confirm=1']) {
       expect(
@@ -1006,7 +1006,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     });
     expect(response.status).toBe(204);
     await expect(response.text()).resolves.toBe('');
-    expect(service.remove).toHaveBeenCalledWith('user-1', 'admin-1');
+    expect(service.remove).toHaveBeenCalledWith('user-1', 'admin-1', 'zh-CN');
     expect(logger.info).toHaveBeenCalledWith(
       { event: 'user.delete', actorId: 'admin-1', targetUserId: 'user-1' },
       'user.delete',
