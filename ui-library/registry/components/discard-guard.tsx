@@ -196,7 +196,14 @@ function DiscardGuard({
     readonly resolve: (discard: boolean) => void;
   } | null>(null);
   const [asking, setAsking] = useState(false);
-  useNavigationGuard(() => {
+  useNavigationGuard((attempt) => {
+    // While a FeedbackForm's save runs, browser back and the phone's back gesture stay: leaving now could lose the
+    // input if the save fails. The save's own navigation (a push or replace) still goes ahead.
+    if (
+      attempt.action === 'pop' &&
+      [...savingRef.current].some((form) => form.isConnected)
+    )
+      return false;
     if (!isDirty()) return true;
     if (promptRef.current) return promptRef.current.promise;
     let resolve!: (discard: boolean) => void;
@@ -209,7 +216,9 @@ function DiscardGuard({
   });
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent): void => {
-      if (isDirty()) event.preventDefault();
+      // A reload or leaving the application while a save runs could lose the input if the save fails.
+      if (isDirty() || [...savingRef.current].some((form) => form.isConnected))
+        event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => {

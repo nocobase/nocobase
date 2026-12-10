@@ -1,4 +1,5 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import { isDeepStrictEqual } from 'node:util';
 import type { Tx, TxRunner } from '../../../kernel/tx.js';
 import type { IdSource } from '../../../kernel/ids.js';
 import { asJson, jsonObject } from '../../../kernel/values.js';
@@ -230,7 +231,7 @@ export function createSessionManager(deps: {
     async load(userId, id) {
       return session(await owned(deps.tx.read(), userId, id));
     },
-    async configure(userId, id, config, model) {
+    async configure(userId, id, config, model, expected) {
       await write(userId, id, 'configure', async (conn, row) => {
         const value = metadata(row);
         if (
@@ -239,6 +240,15 @@ export function createSessionManager(deps: {
           value.call?.closing
         )
           throw conflict('This conversation is busy.');
+        if (
+          expected &&
+          (!isDeepStrictEqual(value.config, expected.config) ||
+            row.model !== expected.model.model ||
+            row.modelService !== expected.model.modelService)
+        )
+          throw conflict(
+            'The conversation configuration changed; read it again.',
+          );
         await saveMetadata(
           conn,
           row,

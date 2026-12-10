@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { ModelUsageRecorder } from '../../../core/reports/model-usage.js';
 import type { NativeExecutionRequest } from './types.js';
 import type { OnlineAgentResendOptions } from '../../../../shared/resend.js';
@@ -28,6 +29,8 @@ import type {
   OnlineAgentContext,
   OnlineAgentConfig,
   OnlineAgentOptions,
+  OnlineAgentConfigureOptions,
+  OnlineAgentScopeModelSnapshot,
   OnlineAgentJson,
   OnlineAgentOutcome,
 } from '../types.js';
@@ -54,6 +57,14 @@ function acceptance(): OnlineAgentAcceptance {
     reject = failed;
   });
   return { promise, resolve, reject };
+}
+
+function publicConfiguration(
+  config: OnlineAgentConfig,
+  selectedModel: ModelRef,
+): OnlineAgentConfiguration {
+  const { modelFromScope: _modelFromScope, ...snapshot } = config;
+  return { ...snapshot, selectedModel };
 }
 
 export class NativeOnlineAgentBackend implements OnlineAgentBackend {
@@ -327,31 +338,39 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
   async configure(
     context: OnlineAgentContext,
     id: string,
-    options: OnlineAgentOptions,
+    options: OnlineAgentConfigureOptions,
     selectedModel?: ModelRef,
     boundary?: 'http',
-  ): Promise<OnlineAgentConfig & { selectedModel: ModelRef | null }> {
+  ): Promise<OnlineAgentConfiguration> {
     this.available();
     return this.gate(id, async () => {
       this.available();
       if (this.active.has(id)) throw conflict('This conversation is busy.');
       const session = await this.deps.sessions.load(context.user.id, id);
-      const config = await this.configurator.resolve(
-        context,
-        options,
-        session.config,
-        boundary === 'http',
-      );
+      const refresh = options.refreshModels;
+      const config = refresh
+        ? await this.configurator.refreshModels(context, session.config)
+        : await this.configurator.resolve(
+            context,
+            options,
+            session.config,
+            boundary === 'http',
+          );
       if ((config.agentId ?? 'online') !== (session.config.agentId ?? 'online'))
         throw conflict('Start a new conversation to choose another agent.');
+      const allowed = config.model;
+      const replaceSelection = refresh
+        ? !allowed?.includes(
+            `${session.model.modelService}/${session.model.model}`,
+          )
+        : options.model !== undefined ||
+          JSON.stringify(allowed) !== JSON.stringify(session.config.model);
       const model =
         selectedModel ??
-        (config.model?.length &&
-        (options.model !== undefined ||
-          JSON.stringify(config.model) !== JSON.stringify(session.config.model))
-          ? this.firstModel(config.model)
+        (allowed?.length && replaceSelection
+          ? this.firstModel(allowed)
           : session.model);
-      this.validateModel(config.model, model);
+      this.validateModel(allowed, model);
       const changed =
         model.modelService !== session.model.modelService ||
         model.model !== session.model.model;
@@ -359,12 +378,18 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
         config,
         model,
         this.deps.webSearch,
-        changed && options.webSearch === undefined,
+        !refresh && changed && options.webSearch === undefined,
       );
       await this.deps.model(model, id);
       this.available();
-      await this.deps.sessions.configure(context.user.id, id, config, model);
-      return { ...config, selectedModel: model };
+      await this.deps.sessions.configure(
+        context.user.id,
+        id,
+        config,
+        model,
+        refresh ? session : undefined,
+      );
+      return publicConfiguration(config, model);
     });
   }
   async configuration(
@@ -373,8 +398,41 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
   ): Promise<OnlineAgentConfiguration> {
     this.available();
     const session = await this.deps.sessions.load(context.user.id, id);
-    return { ...session.config, selectedModel: session.model };
+    return publicConfiguration(session.config, session.model);
   }
+
+  async confirmScopeModelSource(
+    context: OnlineAgentContext,
+    id: string,
+    expected: OnlineAgentScopeModelSnapshot,
+  ): Promise<void> {
+    this.available();
+    await this.gate(id, async () => {
+      this.available();
+      if (this.active.has(id)) throw conflict('This conversation is busy.');
+      const session = await this.deps.sessions.load(context.user.id, id);
+      const { config } = session;
+      if (!config.model?.length || config.modelFromScope === false)
+        throw invalid(
+          'This conversation has no eligible model list to confirm.',
+        );
+      if (
+        !isDeepStrictEqual(config.scope, expected.scope) ||
+        !isDeepStrictEqual(config.model, expected.model)
+      )
+        throw conflict('The conversation model list or scopes have changed.');
+      if (config.modelFromScope === true) return;
+      this.available();
+      await this.deps.sessions.configure(
+        context.user.id,
+        id,
+        { ...config, modelFromScope: true },
+        session.model,
+        session,
+      );
+    });
+  }
+
   private firstModel(models: string[]): ModelRef {
     const value = models[0];
     if (!value) throw invalid('No enabled chat model is configured.');

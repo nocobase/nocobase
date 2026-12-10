@@ -141,10 +141,17 @@ export async function lockSettings(
     filter: { id: 'global' },
     values: { lockNonce: nonce },
   });
+  return readSettings(conn);
+}
+
+export async function readSettings(
+  conn: DatabaseConnection,
+): Promise<SettingsRow> {
   const row = await settingsRepo(conn).findOne({ filter: { id: 'global' } });
   if (!row) throw new Error('Knowledge indexing migration is required.');
   return row;
 }
+
 export async function putWork(
   conn: DatabaseConnection,
   generationId: string,

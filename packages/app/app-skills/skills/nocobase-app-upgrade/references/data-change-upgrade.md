@@ -1,6 +1,6 @@
 # Data change source upgrade
 
-The target templates add `client/hooks/use-data-changes.ts` and the `scopes` and `merge` options of `client/hooks/use-list-data.ts`, so a confirmed create, edit or delete updates every mounted view that reads the same data ([keeping views current after a write](../../nocobase-app-development/references/frontend/references/data-changes.md)). Both files are copied application source; updating `@nocobase/app-client` or `@nocobase/app-skills` does not add them. The change has no migration, table, seed or API change.
+The target templates add `client/hooks/use-data-changes.ts` and the `scopes` and `merge` options of `client/hooks/use-list-data.ts`, so a confirmed create, edit or delete updates every mounted view that reads the same data ([keeping views current after a write](../../nocobase-app-development/references/frontend/references/api.md)). Both files are copied application source; updating `@nocobase/app-client` or `@nocobase/app-skills` does not add them. The change has no migration, table, seed or API change.
 
 Follow the normal version-selected upgrade in [the upgrade Skill](../SKILL.md): read BASE and TARGET from the application's template, compare BASE → TARGET with BASE → PROJECT, and keep `defaultTemplateVersion` at BASE until every check below passes.
 
@@ -16,4 +16,4 @@ Never announce before the server confirms a write, and never hard-code another a
 
 ## Verify
 
-Run lint, typecheck and the affected client tests, including `tests/client/data-changes.test.tsx` from the target. For each migrated page, repeat the checks in [keeping views current after a write](../../nocobase-app-development/references/frontend/references/data-changes.md#verify) on retained records, including a list with search, sorting and a later page, and a directly opened detail. Pages left on callbacks must behave as before. Then set the marker to TARGET with the merged source and lockfile in one commit.
+Run lint, typecheck and the affected client tests, including `tests/client/data-changes.test.tsx` from the target. For each migrated page, repeat the checks in [keeping views current after a write](../../nocobase-app-development/references/frontend/references/api.md) on retained records, including a list with search, sorting and a later page, and a directly opened detail. Pages left on callbacks must behave as before. Then set the marker to TARGET with the merged source and lockfile in one commit.

@@ -1,14 +1,14 @@
 # [Feature name] design
 
-Use this as a temporary design document only for the full workflow; durable design records may reuse individual sections when needed. Keep applicable decisions and acceptance criteria; omit irrelevant sections and link existing contracts, shared patterns and design records instead of duplicating them. A routine CRUD page needs no separate design document. Internal review does not imply a user approval step.
+Use this as a temporary design document for a larger feature; durable design records may reuse individual sections. Keep applicable decisions and acceptance criteria; omit irrelevant sections and link existing contracts, shared patterns and design records instead of duplicating them. A routine CRUD page needs no separate design document.
 
-| Item          | Details                                                                                                                                                                                                                                                                                                                                   |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status        | Draft / Pending review / Ready for implementation                                                                                                                                                                                                                                                                                         |
-| Routes        | `/<path>`; child routes: `/<path>/:id` (detail drawer), and on a page with tabs `/<path>/:id/<tab>/edit` under every tab for each overlay its header opens …                                                                                                                                                                              |
-| Navigation    | Sidebar menu "[name]", icon `<LucideIcon>`; or: not shown in navigation                                                                                                                                                                                                                                                                   |
-| Permissions   | All signed-in users (`authz: 'skip'`) / App page: the page grant `page:<id>`, and the business action `composite:<id>` `<action>` its endpoints check (a page grant authorizes no endpoint) / settings page: the settings item `settings:<id>` (`read`; writes check `update`), registered on the server and checked by its endpoints too |
-| Page template | [`ui-guidelines.md`](../ui-guidelines.md) T1 list page / T2 detail view / T3 form / T4 settings page / T5 dashboard; phone layout in section 8                                                                                                                                                                                            |
+| Item         | Details                                                                                                                                                                                                                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status       | Draft / Ready for implementation                                                                                                                                                                                                                                                                                                          |
+| Routes       | `/<path>`; child routes: `/<path>/:id` (detail drawer), and on a page with tabs `/<path>/:id/<tab>/edit` under every tab for each overlay its header opens …                                                                                                                                                                              |
+| Navigation   | Sidebar menu "[name]", icon `<LucideIcon>`; or: not shown in navigation                                                                                                                                                                                                                                                                   |
+| Permissions  | All signed-in users (`authz: 'skip'`) / App page: the page grant `page:<id>`, and the business action `composite:<id>` `<action>` its endpoints check (a page grant authorizes no endpoint) / settings page: the settings item `settings:<id>` (`read`; writes check `update`), registered on the server and checked by its endpoints too |
+| Page pattern | The UI reference page each view copies, from [the page types table](../ui-baseline.md): `list.tsx` / `detail-page.tsx` / `detail-drawer.tsx` / `form-dialog.tsx` / `settings.tsx` / `dashboard.tsx` …                                                                                                                                     |
 
 ## 1. Goals
 
@@ -22,9 +22,9 @@ Read [the shared design contract](../design-contract.md). Link the application's
 
 | Reference ID | Original source and version/screen | Mode: faithful / structure / style | Must-preserve detail | Allowed difference | Viewport/state | Acceptance criterion |
 | ------------ | ---------------------------------- | ---------------------------------- | -------------------- | ------------------ | -------------- | -------------------- |
-| V1           |                                    |                                    |                      |                    |                | D1                   |
+| REF1         |                                    |                                    |                      |                    |                | D1                   |
 
-If there is no UI reference, say so and use the current system design and defaults. If a reference is inaccessible or its intended use is unresolved, state that; do not invent its contents. Give each required detail its own stable V ID. Name where confirmed decisions will be retained after this task, such as `docs/ui/pages/<feature>.md`.
+One row per must-preserve detail, or "No UI reference"; [the design contract](../design-contract.md#decide-what-the-reference-means) covers choosing the mode and an inaccessible or unclear reference. Name where confirmed decisions will be retained after this task, such as `docs/ui/pages/<feature>.md`.
 
 ## 2. Data and endpoints
 
@@ -44,19 +44,7 @@ If an endpoint already exists, link its contract and record only the gaps needed
 
 ## 3. Page structure
 
-Sketch only structure that established patterns and references do not already explain. For example:
-
-```text
-┌ PageHeader ─────────────────────────────────────┐
-│ <Title>                     [+ Primary action]  │
-│ <One-sentence description>                      │
-└─────────────────────────────────────────────────┘
-[Search…] [Filter ▾] [Clear filters]          (phone: [Search…] / [Filters · n] [Sort])
-┌ Table ──────────────────────────────────────────┐
-│ Column 1 │ Column 2 │ Column 3 │ ⋯              │
-└─────────────────────────────────────────────────┘
-                                   [Pagination]
-```
+Sketch only structure that the UI reference page and the design references do not already explain.
 
 ## 4. Component list
 
@@ -64,7 +52,7 @@ Sketch only structure that established patterns and references do not already ex
 | ------------------ | ---------------------------------- | ------------------------------------------- | ---------------------------------- | ----------------------------------------- |
 |                    |                                    |                                             |                                    |                                           |
 
-Follow [component selection](../component-selection.md): reuse existing business components, then installed primitives, then add missing registry items. List the source of local wrappers and their underlying primitives. For custom/native interactions, explain why reuse or composition cannot satisfy the requirement (or cite the explicit user instruction), and map their behavior to acceptance criteria. Use the owning plugin's paths for plugin UI.
+Fill it as [component selection](../component-selection.md#record-and-verify-the-source) describes, listing local wrappers with their underlying primitives and the owning plugin's paths for plugin UI. Map each custom/native interaction's behavior to an acceptance criterion.
 
 ## 5. States
 
@@ -90,21 +78,19 @@ Also state which states are written to the URL, which actions need confirmation,
 
 ## 7. Copy
 
-Link existing copy keys for reused patterns; specify new or changed wording in every language in `client/locales/index.ts` (the template offers these two):
+Link existing copy keys for reused patterns; specify new or changed wording in every language the application offers (`client/locales/index.ts` lists them; the template offers these two). The wording goes in `client/locales/en-US.ts` and `zh-CN.ts`, as [the copy guide](../references/i18n.md) says:
 
 | key | zh-CN | en-US |
 | --- | ----- | ----- |
 |     |       |       |
 
-## 8. Phone layout and adaptation
+## 8. Phone layout
 
-Decide this with the page structure, not after it ([the phone experience](../mobile.md)). One row per page or overlay; say "same as desktop" only where nothing changes:
+The UI reference pages already work at 390 and 375 px. Record only where this feature differs from the page it copies, one row per page or overlay:
 
-| Page / region | Main task on a phone and first screen | Phone pattern (cards, Filters sheet, one-row tabs, stacked fields, steps …) | Card actions: the row's menu items, or M3.1 case (a)/(b)/(c); select all when selectable | What moves into a disclosure, and where | Exceptions kept on purpose (M3.4, M5.4) and why |
-| ------------- | ------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------- |
-|               |                                       |                                                                             |                                                                                          |                                         |                                                 |
-
-For a list, sketch its first screen at 375×667: the title row with the primary action (a list keeps one; several kept buttons on a non-list page take a counted row under the title), view tabs if any, the one search/Filters/Sort row, and where the first card starts (M1.1, M4.1). Also state the dark theme, long Chinese and English text, touch alternatives for any hover, double-click or drag interaction, and keyboard or safe-area concerns for fixed bars and forms near the bottom. Map the phone decisions to acceptance criteria below (checked at 375×667, a 390–412px width and desktop).
+| Page / region | Main task on a phone | Phone pattern (cards, Filters sheet, stacked fields, steps …) | Exceptions kept on purpose and why |
+| ------------- | -------------------- | ------------------------------------------------------------- | ---------------------------------- |
+|               |                      |                                                               |                                    |
 
 ## 9. Acceptance criteria
 
@@ -115,32 +101,24 @@ Each one must be checkable by an action or a screenshot. Cover the requested use
 
 When the design changes, keep existing numbers unchanged and append new criteria at the end.
 
-Every required reference detail, route, navigation entry (including its icon), permission, component and state must map to a criterion above. Review the whole design as well; a missing criterion does not exempt a declared requirement. For an overlay, specify its footer placement, responsive button order, long-content scrolling and pending/error states, using the actual installed component behavior. Include affected cross-module or host integration checks.
+Every required reference detail, route, navigation entry (including its icon), permission and state must map to a criterion above; a missing criterion does not exempt a declared requirement. Include affected cross-module or host integration checks.
 
 ## 10. Open questions
 
-Record reasonable assumptions and unresolved material business or scope decisions. For each necessary question, name the affected work and any prior user answer; do not ask again about resolved decisions. If the user explicitly requested review before implementation, record that here. Otherwise routine design choices and internal review do not require confirmation.
+Record reasonable assumptions and unresolved material business or scope decisions. For each necessary question, name the affected work and any prior user answer; do not ask again about resolved decisions. If the user explicitly requested review before implementation, record that here; routine design choices do not require confirmation.
 
 ## 11. Change log
 
-Record changes made after the design review.
+Record changes made after the design was written.
 
 | Date | Change | Reason | Affected acceptance criteria | Decision / handling |
 | ---- | ------ | ------ | ---------------------------- | ------------------- |
 |      |        |        |                              |                     |
 
-## 12. Guideline trade-offs
+## 12. Rule departures
 
-Give a reason for each Should departure. A replacement for a Must product default needs its scope, reason, exact replacement and authorization under the shared design contract. Record interpretations and deliberate fixed sizes (F7) here too. Usability, correctness and host integration outcomes remain required. Mark unresolved proposals as Pending; do not treat them as approved exceptions.
+One row per rule of [the rules](../ui-rules.md) this feature departs from, authorized as [the design contract](../design-contract.md#resolve-precedence) describes. A Pending row is not an approved exception.
 
-| Guideline | Default and replacement | Scope and reason | Authorization: user instruction / confirmed design / Pending | Acceptance criterion |
-| --------- | ----------------------- | ---------------- | ------------------------------------------------------------ | -------------------- |
-|           |                         |                  |                                                              |                      |
-
-## 13. Review responses
-
-Record how each comment from the design review (`review-design.md`) was handled, and summarize the resolutions when presenting the design.
-
-| ID  | Type                  | Handling                                                | Where changed |
-| --- | --------------------- | ------------------------------------------------------- | ------------- |
-|     | Blocking / Suggestion | Changed / Not adopted (reason) / For the user to decide |               |
+| Rule id | Default and replacement | Scope and reason | Authorization: user instruction / confirmed design / Pending | Acceptance criterion |
+| ------- | ----------------------- | ---------------- | ------------------------------------------------------------ | -------------------- |
+|         |                         |                  |                                                              |                      |
