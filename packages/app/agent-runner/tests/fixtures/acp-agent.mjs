@@ -198,6 +198,38 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     update(`cwd=${process.cwd()} model=${model}`);
     update(params.prompt.map((item) => item.text).join('\n'));
+    if (variant === 'late-tool-details') {
+      const locations = [{ path: '/work/example.txt', line: 2 }];
+      const completed = {
+        status: 'completed',
+        title: 'Read example.txt',
+        rawOutput: 'read result',
+      };
+      for (const update of [
+        {
+          sessionUpdate: 'tool_call',
+          title: 'Opening file',
+          rawInput: { offset: 2 },
+        },
+        { kind: 'read', locations },
+        { status: 'in_progress', kind: 'read', locations },
+        completed,
+        completed,
+      ]) {
+        send({
+          method: 'session/update',
+          params: {
+            sessionId: 'fixture-session',
+            update: {
+              sessionUpdate: 'tool_call_update',
+              toolCallId: 'tool-1',
+              ...update,
+            },
+          },
+        });
+      }
+      return result({ stopReason: 'end_turn' });
+    }
     const command = process.env.ACP_FIXTURE_LONG_COMMAND;
     send({
       method: 'session/update',

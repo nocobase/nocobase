@@ -11,6 +11,12 @@ function: Runner 运行事件上报
     "requires": ["runner"]
   },
   {
+    "key": "runner-event-reporting.acp-tool-category",
+    "title": "查看 ACP 对话中命令与文件操作的分类",
+    "expected": "对话过程按 ACP 报告的操作类型汇总运行命令、读取文件和编辑文件的次数。",
+    "requires": ["runner"]
+  },
+  {
     "key": "runner-event-reporting.rejected-batch",
     "title": "查看服务端拒收运行事件的原因",
     "expected": "服务端拒收事件后，任务在数秒内显示失败及拒收原因，执行机上该任务的 Agent 进程已停止。",
