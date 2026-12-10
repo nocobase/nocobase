@@ -154,8 +154,9 @@ export interface IntegrationDefinition {
   /** Stable id stored on every connection, such as `discord`. */
   readonly id: string;
   /**
-   * The integration this one is a kind of, such as `mail` for `mail-gmail`: the integrations of one family share one
-   * card on the page, titled by the plugin manifest entry whose `id` is the family, and its page has a tab for each.
+   * The external service whose card it is on, such as `google` for `mail-gmail`: the integrations of one family, from
+   * any plugin, share one card on the page, titled by the plugin manifest entries whose `id` is the family, and its
+   * page has a tab for each. It may change; the `id` connections are saved under may not.
    */
   readonly family?: string;
   /** The names of the secret fields, sealed together; write-only in settings. */

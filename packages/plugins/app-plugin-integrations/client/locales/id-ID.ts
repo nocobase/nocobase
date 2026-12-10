@@ -19,6 +19,8 @@ const idID: IntegrationsResource = {
       'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: 'Lainnya',
     purposeSeparator: ' · ',
+    filter: 'Filter by purpose',
+    filterAll: 'All',
     integrationMissing: 'Plugin integration belum terdaftar',
   },
   actions: {
@@ -196,6 +198,8 @@ const idID: IntegrationsResource = {
     entries: 'Connections',
     entriesCount_one: '{{count}}',
     entriesCount_other: '{{count}}',
+    connectionsCount_one: '{{count}} connection',
+    connectionsCount_other: '{{count}} connections',
   },
   source: {
     page: 'Source: saved on this page',

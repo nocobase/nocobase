@@ -19,6 +19,8 @@ const zhTW: IntegrationsResource = {
       '還沒有第三方整合。應用安裝帶整合的外掛（例如郵件）後，這裡就會出現。',
     otherGroup: '其他',
     purposeSeparator: '、',
+    filter: '依用途篩選',
+    filterAll: '全部',
     integrationMissing: '平台外掛未註冊',
   },
   actions: {
@@ -133,7 +135,7 @@ const zhTW: IntegrationsResource = {
     pullRequests: 'PR',
     code: '程式碼',
     notifications: '通知',
-    mail: '郵件',
+    mail: '郵箱',
   },
   capabilities: {
     title: '功能',
@@ -187,6 +189,8 @@ const zhTW: IntegrationsResource = {
     entries: '連線',
     entriesCount_one: '{{count}} 個',
     entriesCount_other: '{{count}} 個',
+    connectionsCount_one: '{{count}} 個連線',
+    connectionsCount_other: '{{count}} 個連線',
   },
   source: {
     page: '來源：頁面儲存',

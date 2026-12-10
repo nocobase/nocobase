@@ -49,7 +49,7 @@ export interface ConnectionRunView {
 
 export interface IntegrationView {
   readonly id: string;
-  /** The integration it is a kind of, sharing its card and page, such as `mail`. */
+  /** The external service whose card and page it shares with the rest of its family, such as `google`. */
   readonly family: string | null;
   readonly secretFields: readonly string[];
   readonly capabilities: readonly ConnectionCapabilityView[];

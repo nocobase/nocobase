@@ -55,12 +55,13 @@ export interface IntegrationFormProps {
 }
 
 /**
- * The service several integrations are kinds of, such as Mail for Gmail, Microsoft 365 and IMAP/SMTP. The server
- * side names it too (`family` on the definition); its card and page are one, titled by the plugin manifest entry whose
- * `id` is the family, or by `title` here for an application's own integration without a manifest.
+ * The external service several integrations belong to, such as Google for Gmail mail and Google sign-in, each brought
+ * by the plugin that uses it. The server side names it too (`family` on the definition); its card and page are one,
+ * titled by the plugin manifest entries whose `id` is the family, or by `title` here for an application's own
+ * integration without a manifest.
  */
 export interface IntegrationFamily {
-  /** Shared by the family's forms, such as `mail`. */
+  /** Shared by the family's forms, such as `google`. */
   readonly id: string;
   readonly title?: IntegrationTitle;
 }
@@ -70,7 +71,7 @@ export interface IntegrationFormDefinition {
   /** The integration id its server side registers, such as `discord`. */
   readonly id: string;
   /**
-   * The integration's name, such as Gmail: a tab's title on a family's page. Its card takes the title the plugin
+   * The integration's name, such as Gmail mail: a tab's title on a family's page. Its card takes the title the plugin
    * manifest declares (`nocobase.integrations`); give one here for an integration without a manifest entry.
    */
   readonly title?: IntegrationTitle;
@@ -82,9 +83,9 @@ export interface IntegrationFormDefinition {
   readonly defaultSettings?: Readonly<Record<string, unknown>>;
   /**
    * What the application does with a connection to this integration, shown as tags on its card: `messaging` (two-way
-   * chat), `issues` (following issues), `pullRequests` (following pull requests), `code` (reading a repository) and
-   * `notifications` (posting notifications) are named by this plugin; any other id shows as written. The manifest's
-   * `purposes` take their place on the card when it declares them.
+   * chat), `issues` (following issues), `pullRequests` (following pull requests), `code` (reading a repository),
+   * `notifications` (posting notifications) and `mail` (mailboxes) are named by this plugin; any other id shows as
+   * written. On a card that holds several kinds, a kind's line and tab are named by its purpose.
    */
   readonly purposes?: readonly string[];
   /**
@@ -198,7 +199,7 @@ export interface IntegrationTabProps {
   readonly connection: ConnectionView;
   /** Every saved connection of the integration, of every kind its card holds. */
   readonly connections: readonly ConnectionView[];
-  /** The integration's id on the page: its family's for a family, such as `mail`. */
+  /** The card's id on the page: its family's for a family, such as `google`. */
   readonly integration: string;
   /** Whether the viewer holds `manage` on the Integrations settings item, so may act on what the tab shows. */
   readonly editable: boolean;
@@ -296,6 +297,11 @@ export interface IntegrationCardDefinition {
   readonly group?: string;
   /** Before the integrations' cards, or after them, the default. Cards on one side keep the order they were added in. */
   readonly position?: 'start' | 'end';
+  /**
+   * What it is for, such as `mail`: it shows when the page is narrowed to one of them, and its purposes are offered
+   * among the page's filters. Without any it shows only under All.
+   */
+  readonly purposes?: readonly string[];
   /** May be `lazy()`: the page waits for it without holding up the other cards. */
   readonly Component: ComponentType;
 }

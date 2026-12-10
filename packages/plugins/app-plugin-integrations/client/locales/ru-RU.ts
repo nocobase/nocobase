@@ -19,6 +19,8 @@ const ruRU: IntegrationsResource = {
       'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: 'Другие',
     purposeSeparator: ' · ',
+    filter: 'Filter by purpose',
+    filterAll: 'All',
     integrationMissing: 'Плагин платформы не зарегистрирован',
   },
   actions: {
@@ -200,6 +202,10 @@ const ruRU: IntegrationsResource = {
     entriesCount_other: '{{count}}',
     entriesCount_few: '{{count}}',
     entriesCount_many: '{{count}}',
+    connectionsCount_one: '{{count}} connection',
+    connectionsCount_other: '{{count}} connections',
+    connectionsCount_few: '{{count}} connections',
+    connectionsCount_many: '{{count}} connections',
   },
   source: {
     page: 'Source: saved on this page',

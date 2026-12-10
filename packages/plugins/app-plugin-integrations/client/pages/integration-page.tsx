@@ -26,8 +26,14 @@ import {
   TabsTrigger,
 } from '../components/ui/tabs.js';
 import { INTEGRATIONS_NS, INTEGRATIONS_SETTINGS } from '../constants.js';
+import { EnableInstructions } from '../components/enable-dialog.js';
 import { integrationFormsToken, integrationTabsToken } from '../registry.js';
-import type { ConnectionView, IntegrationStaticEntryView } from '../types.js';
+import type {
+  ConnectionView,
+  IntegrationCatalogEntryView,
+  IntegrationCatalogMetaView,
+  IntegrationStaticEntryView,
+} from '../types.js';
 import {
   ConnectionBody,
   ConnectionEditor,
@@ -47,8 +53,11 @@ import {
   cardDescription,
   cardPurposes,
   cardTitle,
+  declarationTitle,
+  inactivePurposes,
   isSingle,
   kindTitle,
+  pendingDeclarations,
   type IntegrationCardModel,
   type IntegrationKind,
 } from './model.js';
@@ -66,6 +75,7 @@ function useCard(key: string): {
   readonly reload: () => void;
   readonly title: string | null;
   readonly header: ReactNode;
+  readonly meta: IntegrationCatalogMetaView | undefined;
 } {
   const { t, i18n } = useTranslation(INTEGRATIONS_NS);
   const forms = useService(integrationFormsToken);
@@ -104,6 +114,7 @@ function useCard(key: string): {
         integrationTitle={title}
         description={cardDescription(card, t, i18n.language)}
         purposes={cardPurposes(card)}
+        inactive={inactivePurposes(card)}
       />
     ) : null;
   return {
@@ -113,6 +124,7 @@ function useCard(key: string): {
     reload: data.reload,
     title,
     header,
+    meta: data.catalog.data?.meta,
   };
 }
 
@@ -149,14 +161,15 @@ function PagePlaceholder({
 }
 
 /**
- * Route `/settings/integrations/:integration`: an integration, or a family of them, by the id its card has. One kept as
- * a single connection is that connection's page, or its form until one is saved; a family has a tab for each kind,
- * an integration with named entries a switcher above each form; then the tabs other plugins add.
+ * Route `/settings/integrations/:integration`: an external service by the id its card has. One kept as a single
+ * connection is that connection's page, or its form until one is saved; one used for several things has a tab for each
+ * kind, and one for each plugin that declares it but is not registered, saying how to enable it; an integration with
+ * named entries has a switcher above each form; then the tabs other plugins add.
  */
 export function IntegrationDetailPage(): ReactElement {
   const { integration: key = '' } = useParams();
   const outlet = useOutletContext<IntegrationsOutlet | undefined>();
-  const { card, loading, error, reload, title, header } = useCard(key);
+  const { card, loading, error, reload, title, header, meta } = useCard(key);
   const manage = useCan({
     resource: { type: 'settings', id: INTEGRATIONS_SETTINGS },
     action: 'manage',
@@ -172,7 +185,8 @@ export function IntegrationDetailPage(): ReactElement {
     useResolvedPath('..', { relative: 'path' }).pathname,
     title,
   );
-  if (!card || card.kinds.length === 0 || !title)
+  const pending = card ? pendingDeclarations(card) : [];
+  if (!card || (card.kinds.length === 0 && pending.length === 0) || !title)
     return <PagePlaceholder loading={loading} error={error} onRetry={reload} />;
   const context: PanelContext = {
     card,
@@ -180,12 +194,13 @@ export function IntegrationDetailPage(): ReactElement {
     editable: manage.can,
     runsVersion,
     refresh,
+    meta,
   };
   const [first] = card.kinds;
   return (
     <div className={PAGE}>
       {header}
-      {isSingle(card) && first ? (
+      {isSingle(card) && first && pending.length === 0 ? (
         <KindPanel kind={first} context={context} />
       ) : (
         <KindTabs context={context} />
@@ -235,6 +250,7 @@ interface PanelContext {
   readonly editable: boolean;
   readonly runsVersion: number;
   readonly refresh: () => void;
+  readonly meta: IntegrationCatalogMetaView | undefined;
 }
 
 /** Every saved connection of a card, the first of them what the tabs other plugins add are about. */
@@ -242,9 +258,14 @@ function connectionsOf(card: IntegrationCardModel): readonly ConnectionView[] {
   return card.kinds.flatMap((kind) => kind.connections);
 }
 
+/** A pending declaration's tab: its plugin's package, which no kind's id can be. */
+const pendingTab = (entry: IntegrationCatalogEntryView) =>
+  `enable:${entry.packageName}`;
+
 /**
- * A family's page, or one with named entries: a tab for each kind, titled as the kind, then the tabs other plugins
- * add for this integration, open once something is saved. The open tab is the address's `tab`.
+ * A service's page with several kinds, or one with named entries: a tab for each kind, titled as the kind; one for each
+ * plugin that declares the service but is not registered, marked Not enabled; then the tabs other plugins add for it,
+ * open once something is saved. The open tab is the address's `tab`.
  */
 function KindTabs({
   context,
@@ -256,17 +277,27 @@ function KindTabs({
   const [params, setParams] = useSearchParams();
   const connections = connectionsOf(card);
   const [primary] = connections;
-  const extra = useService(integrationTabsToken)
-    .for(undefined, [card.key, ...card.kinds.map((kind) => kind.id)])
-    .filter((tab) => (tab.integrations ?? []).length > 0);
+  const pending = pendingDeclarations(card);
+  const registered = useService(integrationTabsToken).for(undefined, [
+    card.key,
+    ...card.kinds.map((kind) => kind.id),
+  ]);
+  // A single connection's page lists the tabs added for it itself.
+  const extra = isSingle(card)
+    ? []
+    : registered.filter((tab) => (tab.integrations ?? []).length > 0);
   const ids = [
     ...card.kinds.map((kind) => kind.id),
+    ...pending.map(pendingTab),
     ...extra.map((tab) => tab.id),
   ];
   const [only] = card.kinds;
-  // One kind and nothing added beside it: no tabs to choose between.
-  if (card.kinds.length === 1 && only && extra.length === 0)
+  const [onlyPending] = pending;
+  // One thing to show and nothing added beside it: no tabs to choose between.
+  if (ids.length === 1 && only)
     return <KindPanel kind={only} context={context} />;
+  if (ids.length === 1 && onlyPending)
+    return <PendingPanel entry={onlyPending} context={context} />;
   const requested = params.get('tab');
   const open =
     requested && ids.includes(requested) ? requested : (ids[0] ?? '');
@@ -291,6 +322,18 @@ function KindTabs({
             {kindTitle(kind, t)}
           </TabsTrigger>
         ))}
+        {pending.map((entry) => (
+          <TabsTrigger
+            key={entry.packageName}
+            value={pendingTab(entry)}
+            className='flex-none gap-1.5 px-2'
+          >
+            {declarationTitle(entry, t)}
+            <span className='rounded-sm border border-dashed px-1 text-[0.625rem] leading-4 font-normal text-muted-foreground'>
+              {t('state.notEnabled')}
+            </span>
+          </TabsTrigger>
+        ))}
         {extra.map((tab) => (
           <TabsTrigger
             key={tab.id}
@@ -305,6 +348,11 @@ function KindTabs({
       {card.kinds.map((kind) => (
         <TabsContent key={kind.id} value={kind.id} keepMounted>
           <KindPanel kind={kind} context={context} />
+        </TabsContent>
+      ))}
+      {pending.map((entry) => (
+        <TabsContent key={entry.packageName} value={pendingTab(entry)}>
+          <PendingPanel entry={entry} context={context} />
         </TabsContent>
       ))}
       {primary
@@ -322,6 +370,31 @@ function KindTabs({
           ))
         : null}
     </Tabs>
+  );
+}
+
+/** A plugin that declares the service but is not registered: that it is not enabled, and how to enable it. */
+function PendingPanel({
+  entry,
+  context,
+}: {
+  readonly entry: IntegrationCatalogEntryView;
+  readonly context: PanelContext;
+}): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  return (
+    <div className='flex flex-col gap-4'>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
+        <DisplayStateTag state='notEnabled' t={t} />
+      </div>
+      <DetailCard>
+        <EnableInstructions
+          entry={entry}
+          title={context.title}
+          meta={context.meta}
+        />
+      </DetailCard>
+    </div>
   );
 }
 

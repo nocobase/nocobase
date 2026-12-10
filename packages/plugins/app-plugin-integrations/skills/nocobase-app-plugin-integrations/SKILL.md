@@ -1,11 +1,18 @@
 ---
 name: nocobase-app-plugin-integrations
-description: Use when an App or plugin connects to a third-party service (mail, chat, an identity provider, a vendor API) through System settings › Integrations: declaring an integration card in a plugin manifest with its enable instructions; registering an integration whose settings live in the application configuration (`config`, named entries, fixed values, validation, usage counts); registering its settings form, a family of kinds, extra tabs or cards; keeping connections with sealed credentials, tests, runs and a webhook inbox; applying saved settings through `attachIntegrationsConfig`; or diagnosing why a saved integration does not reach `app.config`, shows as not enabled, or is read-only. Not for what a service does with its data, which belongs to the plugin that uses it.
+description: Use when an App or plugin connects to a third-party service (mail, chat, an identity provider, a vendor API) through System settings › Integrations: choosing the card an integration belongs on (one per external service, shared by every plugin that uses it); declaring that card in a plugin manifest with its enable instructions; registering an integration whose settings live in the application configuration (`config`, named entries, fixed values, validation, usage counts); registering its settings form, a family of kinds, extra tabs or cards; keeping connections with sealed credentials, tests, runs and a webhook inbox; applying saved settings through `attachIntegrationsConfig`; or diagnosing why a saved integration does not reach `app.config`, shows as not enabled, or is read-only. Not for what a service does with its data, which belongs to the plugin that uses it.
 ---
 
 # Integrations
 
-`@nocobase/app-plugin-integrations` gives an application one page, System settings › System › Integrations at `/settings/integrations`, with one card per third-party service. A plugin that brings a service declares its card in its manifest, registers what it keeps on the server and its settings form on the client; all three meet on one `id`. A saved configuration is a connection: one row of the `connections` table with its secrets sealed, its last test, its runs and its webhook inbox.
+`@nocobase/app-plugin-integrations` gives an application one page, System settings › System › Integrations at `/settings/integrations`, with one card per external service. A plugin that uses a service declares the service's card in its manifest, registers what it keeps on the server and its settings form on the client; the integration's `family` is the card's `id`. A saved configuration is a connection: one row of the `connections` table with its secrets sealed, its last test, its runs and its webhook inbox.
+
+## One card per external service
+
+- A card is the platform where an administrator gets the credentials: Google, Microsoft, Feishu. A protocol no vendor owns, such as IMAP/SMTP or SAML, is a card of its own. Never make a card for a feature such as Mail or Sign-in: a feature has no single place to get credentials, and a second plugin using the same service would have nowhere to go.
+- What the service is used for is a purpose: `mail`, `notifications`, `messaging` and so on. Purposes are the card's tags and the page's filter (`?purpose=mail`); on a card used for several things each integration is a tab, and a line on the card with its state.
+- Several plugins can declare the same card. Mail declares `google` for Gmail; a Google sign-in plugin declares `google` too and registers its own integration with `family: 'google'`. The page merges the declarations: title, description and icon from the first by package name that has one, purposes from all of them. While one declaring plugin is registered the card is enabled; a declaring plugin that is not gets a Not enabled tab with how to enable it, and its purposes show muted on the card.
+- Choose integration ids by feature and service (`mail-gmail`, `auth-google`) and never change one once connections are saved: `connections.platform` and the configuration entries refer to it. Moving an integration to another card is only a change of `family`.
 
 ## Prerequisites
 
@@ -18,18 +25,18 @@ description: Use when an App or plugin connects to a third-party service (mail, 
 ```json
 "nocobase": {
   "integrations": [{
-    "id": "mail",
-    "title": { "en-US": "Mail", "zh-CN": "邮箱" },
+    "id": "google",
+    "title": "Google",
     "description": { "en-US": "…", "zh-CN": "…" },
-    "icon": "./assets/mail.svg",
+    "icon": "./assets/google.svg",
     "purposes": ["mail"],
     "enable": { "prompt": { "en-US": "./prompts/enable.en-US.md", "zh-CN": "./prompts/enable.zh-CN.md" } }
   }]
 }
 ```
 
-- The card's title, description, icon and tags come from here before and after the plugin is registered; publish the files it names (add their directory to `files`). Files are read only from inside the package, at most 64 KiB, and the icon only when it is an SVG, shown as an image.
-- A plugin that is installed but not registered gets a dashed Not enabled card. Its How to enable dialog gives `pnpm nocobase plugin register <name>` with the plugins it needs first, as the Plugins page does; with `enable.prompt` it shows that Markdown instead, editable before it is copied, after replacing `{{registerCommand}}`, `{{appName}}`, `{{origin}}` (`app.publicOrigin` or the address being browsed) and `{{basePath}}`. Use a prompt when enabling takes code in the application: say which files to change, what to add and how to verify it. Keep what configuration can express in configuration, and only callbacks in code.
+- The card's title, description, icon and tags come from here before and after the plugin is registered; describe the service, not what this plugin does with it, since another plugin may share the card. Draw the icon as the service's brand mark in its own colours (it is shown as an image, so `currentColor` does not apply). Publish the files it names (add their directory to `files`). Files are read only from inside the package, at most 64 KiB, and the icon only when it is an SVG, shown as an image.
+- A plugin that is installed but not registered gets a dashed Not enabled card, or, on a card another registered plugin declares, a Not enabled tab named by its purposes. Its How to enable dialog gives `pnpm nocobase plugin register <name>` with the plugins it needs first, as the Plugins page does; with `enable.prompt` it shows that Markdown instead, editable before it is copied, after replacing `{{registerCommand}}`, `{{appName}}`, `{{origin}}` (`app.publicOrigin` or the address being browsed) and `{{basePath}}`. Use a prompt when enabling takes code in the application: say which files to change, what to add and how to verify it. Keep what configuration can express in configuration, and only callbacks in code.
 - `GET /api/integrations/catalog` answers the cards; `pnpm build` keeps the cards of development plugins, icons and prompts read, in the deployment's snapshot.
 
 ## Register the integration (server)
@@ -39,7 +46,7 @@ From the plugin's provider `boot()`, resolve `integrationsToken` from `@nocobase
 ```ts
 registry.register({
   id: 'mail-gmail', // lowercase letters, digits and hyphens
-  family: 'mail', // optional: kinds of one service share one card, titled by the manifest entry with this id
+  family: 'google', // the card it is on: the manifest entry with this id, shared with other plugins' integrations
   secretFields: ['clientSecret'], // sealed together, write-only on the page
   settingsSchema: z.strictObject({ clientId: z.string().min(1) }), // validates the non-secret settings
   config: {
@@ -70,8 +77,9 @@ In the plugin's client ServiceProvider `boot()`:
 ```ts
 app.container.resolve(integrationFormsToken).register({
   id: 'mail-gmail',
-  family: 'mail',
-  title: { key: 'integrations.gmail', ns: '@nocobase/app-plugin-mail' }, // the kind's tab title
+  family: 'google',
+  purposes: ['mail'], // names its line on a card used for several things, and tags the card
+  title: { key: 'integrations.gmail', ns: '@nocobase/app-plugin-mail' }, // "Gmail mail": its tab on a card with several
   Form: lazy(() =>
     import('./forms.js').then((m) => ({ default: m.GmailForm })),
   ),
@@ -83,7 +91,7 @@ app.container.resolve(integrationFormsToken).register({
 
 - `title`, `description` and `icon` are optional when the manifest declares the card; give them for an integration an application defines in its own code. `connections({ forms: [...] })` in `client/plugins.ts` registers forms too.
 - The form gets `IntegrationFormProps`: `mode`, `connection`, `settings`/`onSettingsChange`, `secrets`/`onSecretsChange` (only what was typed), `secretsSet`, `capabilities`, `errors` (keyed `settings.<path>`), `disabled`, `name` (a named entry's), `lockedFields` (`{ [path]: VARIABLE }`) and `context` (what `clientContext` answered). Render secret fields with `IntegrationSecretInput`, required marks with `IntegrationRequiredMark`, an address to copy with `IntegrationCopyField`, setup steps with `IntegrationSetupSteps`, and return the fields in one `FieldGroup`.
-- The page owns the name, the enabled switch, saving, testing and deleting. One kind kept as a single entry is that connection's page; a family has a tab per kind; named entries get a switcher with Add another once there is one. Disabling or deleting an entry something depends on asks first, with the form's `usage.warning`.
+- The page owns the name, the enabled switch, saving, testing and deleting. A card with one kind and nothing beside it has no tab bar: one kept as a single entry is that connection's page, named entries get a switcher with Add another. A card with several kinds, or a declaring plugin not registered, has a tab for each. Disabling or deleting an entry something depends on asks first, with the form's `usage.warning`.
 - A dynamic `import('@nocobase/app-plugin-integrations/client')` guarded the same way keeps a plugin working without it; Vite still has to resolve the package when the application builds.
 
 ## Add tabs and cards (client)
@@ -97,14 +105,16 @@ app.container.resolve(integrationTabsToken).register({
 });
 app.container.resolve(integrationsPageToken).addCard({
   id: 'my-app.erp',
+  purposes: ['issues'], // optional: shown under these filters; without any, only under All
   Component: lazy(() => import('./erp-card.js')), // draws IntegrationsPageCard; where it leads is its own
 });
 ```
 
-A tab follows the page's own: after Connection on a single connection's page, after the kinds on a family's. The plugin adds no groups; `addGroup` still gathers cards under headings by purpose, and a card without `group` joins the list (Other once there are groups). `routes: false` leaves the page's routes to the application, which routes the exported `IntegrationsPage`, `IntegrationConnectPage` at `connect/:integration` and `IntegrationDetailPage` at `:integration`.
+A tab follows the page's own: after Connection on a single connection's page, after the kinds and Not enabled tabs on a card's. The plugin adds no groups; `addGroup` still gathers cards under headings by purpose, and a card without `group` joins the list (Other once there are groups). `routes: false` leaves the page's routes to the application, which routes the exported `IntegrationsPage`, `IntegrationConnectPage` at `connect/:integration` and `IntegrationDetailPage` at `:integration`.
 
 ## Verify
 
 - `GET /api/integrations` lists the registered integrations with `family`, `testable`, `context` and `config` (`staticEntries` without secret values, `environmentLocks`, `applied`).
 - `POST /api/integrations/connections` with a configuration-backed integration answers its `name`, and `app.config.get('<path>')` has the value at once; a taken name answers `409 NAME_TAKEN`, a refused value `400 INVALID_SETTINGS` or `INVALID_CONFIG` with the field.
-- The page shows the card Configured (no test) or Connected (tested), its detail page the kinds as tabs, and a not-registered plugin's card Not enabled with its command or prompt.
+- The page shows the card Configured (no test) or Connected (tested), with a line per kind when it has several; its detail page has no tab bar for one kind, otherwise the kinds as tabs; a card no registered plugin declares is Not enabled with its command or prompt, and a declaring plugin not registered beside a registered one is a Not enabled tab.
+- `?purpose=<id>` narrows the cards once they show two purposes or more; a link from a plugin's own settings can use it, or lead straight to a card at `/settings/integrations/<card id>`.

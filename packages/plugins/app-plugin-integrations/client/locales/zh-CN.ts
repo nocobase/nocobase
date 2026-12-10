@@ -18,6 +18,8 @@ const zhCN: IntegrationsResource = {
       '还没有第三方集成。应用装上带集成的插件（比如邮件）后，这里就会出现。',
     otherGroup: '其他',
     purposeSeparator: '、',
+    filter: '按用途筛选',
+    filterAll: '全部',
     integrationMissing: '平台插件未注册',
   },
   actions: {
@@ -132,7 +134,7 @@ const zhCN: IntegrationsResource = {
     pullRequests: 'PR',
     code: '代码',
     notifications: '通知',
-    mail: '邮件',
+    mail: '邮箱',
   },
   capabilities: {
     title: '功能',
@@ -186,6 +188,8 @@ const zhCN: IntegrationsResource = {
     entries: '连接',
     entriesCount_one: '{{count}} 个',
     entriesCount_other: '{{count}} 个',
+    connectionsCount_one: '{{count}} 个连接',
+    connectionsCount_other: '{{count}} 个连接',
   },
   source: {
     page: '来源：页面保存',

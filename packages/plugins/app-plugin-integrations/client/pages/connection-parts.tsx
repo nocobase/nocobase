@@ -201,18 +201,30 @@ export function PurposeTags({
   purposes,
   form,
   missing,
+  inactive,
 }: {
   readonly purposes: readonly string[] | undefined;
   /** The integration's form, for its own names of the purposes. */
   readonly form: IntegrationFormDefinition | undefined;
   readonly missing?: ReadonlySet<string>;
+  /** Purposes only a plugin not registered yet brings, drawn muted. */
+  readonly inactive?: ReadonlySet<string>;
 }): ReactElement | null {
   const { t } = useTranslation(INTEGRATIONS_NS);
   if (!purposes || purposes.length === 0) return null;
   return (
     <div className='flex shrink-0 flex-wrap justify-end gap-1'>
       {purposes.map((purpose) =>
-        missing?.has(purpose) ? (
+        inactive?.has(purpose) ? (
+          <span
+            key={purpose}
+            title={t('state.notEnabled')}
+            className='inline-flex h-6 items-center rounded-md border border-dashed px-2 text-xs whitespace-nowrap text-muted-foreground/70'
+          >
+            {purposeLabel(t, purpose, form)}
+            <span className='sr-only'>{` (${t('state.notEnabled')})`}</span>
+          </span>
+        ) : missing?.has(purpose) ? (
           <span
             key={purpose}
             title={t('capabilities.missingTag')}
@@ -717,6 +729,7 @@ export function IntegrationHeader({
   description,
   purposes = form?.purposes,
   missing,
+  inactive,
 }: {
   /** The integration's form, for its own names of the purposes. */
   readonly form: IntegrationFormDefinition | undefined;
@@ -727,6 +740,7 @@ export function IntegrationHeader({
   /** The tags after the name: a connection's switched-on capabilities, or what the integration is for. */
   readonly purposes?: readonly string[] | undefined;
   readonly missing?: ReadonlySet<string>;
+  readonly inactive?: ReadonlySet<string>;
 }): ReactElement {
   return (
     <header className='flex flex-col gap-2'>
@@ -741,7 +755,12 @@ export function IntegrationHeader({
           <h1 className='min-w-0 truncate text-xl font-semibold'>
             {integrationTitle}
           </h1>
-          <PurposeTags purposes={purposes} form={form} missing={missing} />
+          <PurposeTags
+            purposes={purposes}
+            form={form}
+            missing={missing}
+            inactive={inactive}
+          />
         </div>
       </div>
       {/* What the integration is, from the page's edge rather than under the name. */}

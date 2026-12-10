@@ -246,7 +246,7 @@ export const IntegrationSchema: z.ZodType<IntegrationView> = z
       }),
     family: z.string().nullable().meta({
       description:
-        'The integration it is a kind of, sharing one card with the others of that family, such as `mail`.',
+        'The external service whose card it is on, shared with the other integrations of that family, such as `google`.',
     }),
     webhook: z.boolean().meta({ description: 'Whether it takes webhooks.' }),
     longLived: z.boolean().meta({

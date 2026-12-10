@@ -19,6 +19,8 @@ const koKR: IntegrationsResource = {
       'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: '기타',
     purposeSeparator: ' · ',
+    filter: 'Filter by purpose',
+    filterAll: 'All',
     integrationMissing: '플랫폼 플러그인이 등록되지 않음',
   },
   actions: {
@@ -197,6 +199,8 @@ const koKR: IntegrationsResource = {
     entries: 'Connections',
     entriesCount_one: '{{count}}',
     entriesCount_other: '{{count}}',
+    connectionsCount_one: '{{count}} connection',
+    connectionsCount_other: '{{count}} connections',
   },
   source: {
     page: 'Source: saved on this page',

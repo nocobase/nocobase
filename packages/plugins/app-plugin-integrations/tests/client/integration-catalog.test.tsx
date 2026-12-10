@@ -11,7 +11,7 @@ import {
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ClientApplication } from '@nocobase/app-client';
@@ -65,7 +65,10 @@ function HostForm(props: IntegrationFormProps): ReactElement {
 
 const t = (key: string) => ({ key, ns: INTEGRATIONS_NS });
 
-/** A mail-like family: two kinds keeping named entries under one key, neither with a test. */
+/**
+ * An external service used for two things, as Google is for mail and for sign-in: two kinds keeping named entries under
+ * one key, neither with a test.
+ */
 const definitions: IntegrationView[] = ['svc-oauth', 'svc-server'].map(
   (id) => ({
     id,
@@ -157,19 +160,38 @@ class ApplicationExtensions extends ServiceProvider<ClientApplication> {
         <p>Replies for {connections.length} connections</p>
       ),
     });
-    this.app.container.resolve(integrationsPageToken).addCard({
+    const page = this.app.container.resolve(integrationsPageToken);
+    page.addCard({
       id: 'app.portal',
       Component: () => (
         <IntegrationsPageCard icon='P' title='Customer portal' />
       ),
     });
+    page.addCard({
+      id: 'app.inbox-rules',
+      purposes: ['mail'],
+      Component: () => <IntegrationsPageCard icon='R' title='Inbox rules' />,
+    });
     return Promise.resolve();
   }
 }
 
+/** The address's query, where the page keeps what it is narrowed to. */
+function Search(): ReactElement {
+  return <output aria-label='Search'>{useLocation().search}</output>;
+}
+
 const pages = (
   <Routes>
-    <Route path='/integrations' element={<IntegrationsPage />}>
+    <Route
+      path='/integrations'
+      element={
+        <>
+          <IntegrationsPage />
+          <Search />
+        </>
+      }
+    >
       <Route
         path=':integration'
         element={
@@ -200,6 +222,7 @@ async function render(options: {
           title: t(
             definition.id === 'svc-oauth' ? 'form.name' : 'columns.state',
           ),
+          purposes: [definition.id === 'svc-oauth' ? 'mail' : 'notifications'],
           Form: HostForm,
           usage: {
             title: t('columns.account'),
@@ -244,10 +267,21 @@ async function render(options: {
 }
 
 const cards = async () => within(await screen.findByRole('list'));
+
+/** A card's lines, each term with what it says. */
+const lines = (card: HTMLElement) =>
+  Object.fromEntries(
+    [...card.querySelectorAll('dt')].map((term) => [
+      term.textContent,
+      [...(term.nextElementSibling?.children ?? [])]
+        .map((part) => part.textContent)
+        .join(' '),
+    ]),
+  );
 const childPage = async () => within(await screen.findByTestId('child'));
 
 describe('integrations kept in the application configuration', () => {
-  it('shows a family as one configured card titled by its manifest, counting its services and what depends on them', async () => {
+  it('shows a service used for two things as one card titled by its manifest, a line for each with its state and counts', async () => {
     await render({
       connections: [
         connection('c1', 'imap-sales'),
@@ -257,13 +291,12 @@ describe('integrations kept in the application configuration', () => {
     const list = await cards();
     const [card, own] = await list.findAllByRole('listitem');
     expect(within(card!).getByText('Service')).toBeInTheDocument();
-    // Nothing to test: saved and enabled is configured.
-    expect(within(card!).getByText('Configured')).toBeInTheDocument();
-    // Two saved on the page and one in config.yml; four accounts on each saved one and one on the file's.
-    expect(
-      within(card!).getByText('Connections').nextSibling,
-    ).toHaveTextContent('3');
-    expect(within(card!).getByText('9 failed')).toBeInTheDocument();
+    // A line per kind, named by what it is for. Nothing to test: saved and enabled is configured. One entry in
+    // config.yml with one account on it; two saved on the page with four accounts on each.
+    expect(lines(card!)).toEqual({
+      Mail: 'Configured 1 connection · 1 failed',
+      Notifications: 'Configured 2 connections · 8 failed',
+    });
     expect(card!.querySelector('img')?.getAttribute('src')).toContain(
       'data:image/svg+xml',
     );
@@ -476,5 +509,182 @@ describe('integrations whose plugin is not enabled', () => {
     // It can be edited before it is copied.
     fireEvent.change(prompt, { target: { value: 'Edited' } });
     expect(prompt).toHaveValue('Edited');
+  });
+});
+
+describe('a service several plugins declare', () => {
+  // The service's own plugin is registered; a sign-in plugin that declares the same card is installed but not.
+  const declarations = [
+    catalogEntry({
+      packageName: '@acme/app-plugin-svc-sign-in',
+      title: 'Sign-in service',
+      description: null,
+      icon: null,
+      purposes: ['signIn'],
+      enabled: false,
+      register: ['@acme/app-plugin-svc-sign-in'],
+    }),
+    catalogEntry({ purposes: ['mail', 'notifications'] }),
+  ];
+
+  it('mutes on the card what the plugin not registered brings, and gives it a Not enabled tab saying how to enable it', async () => {
+    await render({ catalog: declarations });
+    const list = await cards();
+    const [card] = await list.findAllByRole('listitem');
+    // Titled by the first declaration by package name, its tags all of theirs.
+    expect(within(card!).getByText('Service')).toBeInTheDocument();
+    expect(
+      within(card!)
+        .getAllByText(/\(Not enabled\)/u)
+        .map((tag) => tag.parentElement?.textContent),
+    ).toEqual(['signIn (Not enabled)']);
+
+    fireEvent.click(
+      within(card!).getByRole('button', { name: 'Manage Service' }),
+    );
+    const page = await childPage();
+    expect(
+      (await page.findAllByRole('tab')).map((tab) => tab.textContent),
+    ).toEqual(['Name', 'State', 'signInNot enabled', 'Other']);
+    fireEvent.click(page.getByRole('tab', { name: /^signIn/u }));
+    const panel = await page.findByRole('tabpanel', { name: /^signIn/u });
+    expect(within(panel).getByText('Not enabled')).toBeInTheDocument();
+    expect(
+      within(panel).getByText(
+        'pnpm nocobase plugin register @acme/app-plugin-svc-sign-in',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('button', { name: 'Copy command' }),
+    ).toBeInTheDocument();
+  });
+
+  it('is one Not enabled card while none of its plugins is registered, saying how to enable each', async () => {
+    await render({
+      catalog: [
+        ...declarations,
+        catalogEntry({
+          id: 'chat',
+          packageName: '@acme/app-plugin-chat-notify',
+          title: 'Chat',
+          purposes: ['notifications'],
+          enabled: false,
+          register: ['@acme/app-plugin-chat-notify'],
+        }),
+        catalogEntry({
+          id: 'chat',
+          packageName: '@acme/app-plugin-chat',
+          title: 'Chat',
+          purposes: ['messaging'],
+          enabled: false,
+          register: ['@acme/app-plugin-chat'],
+        }),
+      ],
+    });
+    const list = await cards();
+    const chat = (await list.findAllByText('Chat'))
+      .map((title) => title.closest('li')!)
+      .filter((item, index, all) => all.indexOf(item) === index);
+    expect(chat).toHaveLength(1);
+    expect(chat[0]).toHaveClass('border-dashed');
+    // Its tags are not singled out: the whole card is not enabled.
+    expect(within(chat[0]!).queryByText(/\(Not enabled\)/u)).toBeNull();
+    fireEvent.click(
+      within(chat[0]!).getByRole('button', { name: 'How to enable Chat' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Enable Chat' });
+    // One section per plugin, by package name, each named by what it brings.
+    expect(
+      within(dialog)
+        .getAllByRole('region')
+        .map((section) => section.getAttribute('aria-label')),
+    ).toEqual(['Chat', 'Notifications']);
+    expect(
+      within(dialog).getByText(
+        'pnpm nocobase plugin register @acme/app-plugin-chat',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'pnpm nocobase plugin register @acme/app-plugin-chat-notify',
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('narrowing the page to one purpose', () => {
+  const catalog = [
+    catalogEntry({ purposes: ['mail', 'notifications'] }),
+    catalogEntry({
+      id: 'chat',
+      packageName: '@acme/app-plugin-chat',
+      title: 'Chat',
+      purposes: ['messaging'],
+      enabled: false,
+      register: ['@acme/app-plugin-chat'],
+    }),
+  ];
+  const names = ['Service', 'Chat', 'Customer portal', 'Inbox rules'];
+  const titles = async () =>
+    (await (await cards()).findAllByRole('listitem')).map((item) =>
+      names.find((name) => item.textContent?.includes(name)),
+    );
+
+  it('offers every purpose its cards show, keeps the one chosen in the address, and shows the application’s cards that name it', async () => {
+    await render({ catalog, route: '/integrations?purpose=mail' });
+    const filter = await screen.findByRole('group', {
+      name: 'Filter by purpose',
+    });
+    expect(
+      within(filter)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['All', 'Mail', 'Notifications', 'Chat']);
+    expect(
+      within(filter).getByRole('button', { name: 'Mail' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    // The application's card that names no purpose shows only under All.
+    expect(await titles()).toEqual(['Service', 'Inbox rules']);
+
+    fireEvent.click(within(filter).getByRole('button', { name: 'Chat' }));
+    await waitFor(() =>
+      expect(screen.getByRole('status', { name: 'Search' })).toHaveTextContent(
+        '?purpose=messaging',
+      ),
+    );
+    expect(await titles()).toEqual(['Chat']);
+
+    fireEvent.click(within(filter).getByRole('button', { name: 'All' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('status', { name: 'Search' }),
+      ).toBeEmptyDOMElement(),
+    );
+    // Enabled first, then by title; the application's cards after them.
+    expect(await titles()).toEqual([
+      'Service',
+      'Chat',
+      'Customer portal',
+      'Inbox rules',
+    ]);
+  });
+
+  it('offers no filter with one purpose to choose, and shows every card whatever the address asks', async () => {
+    await render({
+      catalog: [catalogEntry({ purposes: ['mail'] })],
+      route: '/integrations?purpose=messaging',
+      answer: (call) =>
+        call.method === 'GET' && call.path === 'integrations'
+          ? { data: [definitions[0]], meta: { total: 1 } }
+          : undefined,
+    });
+    expect(await titles()).toEqual([
+      'Service',
+      'Customer portal',
+      'Inbox rules',
+    ]);
+    expect(
+      screen.queryByRole('group', { name: 'Filter by purpose' }),
+    ).toBeNull();
   });
 });

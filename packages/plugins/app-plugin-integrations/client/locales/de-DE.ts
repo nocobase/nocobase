@@ -19,6 +19,8 @@ const deDE: IntegrationsResource = {
       'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: 'Weitere',
     purposeSeparator: ' · ',
+    filter: 'Filter by purpose',
+    filterAll: 'All',
     integrationMissing: 'Plattform-Plugin nicht registriert',
   },
   actions: {
@@ -200,6 +202,8 @@ const deDE: IntegrationsResource = {
     entries: 'Connections',
     entriesCount_one: '{{count}}',
     entriesCount_other: '{{count}}',
+    connectionsCount_one: '{{count}} connection',
+    connectionsCount_other: '{{count}} connections',
   },
   source: {
     page: 'Source: saved on this page',
