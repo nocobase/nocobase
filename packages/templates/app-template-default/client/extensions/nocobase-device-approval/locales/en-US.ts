@@ -6,6 +6,8 @@ export interface DeviceApprovalLocale {
     readonly failed: string;
     readonly network: string;
     readonly denied: string;
+    readonly required: string;
+    readonly invalidValue: string;
   };
   readonly 'deviceApproval.title': string;
   readonly 'deviceApproval.description': string;
@@ -31,6 +33,8 @@ export interface DeviceApprovalLocale {
 
 const enUS: DeviceApprovalLocale = {
   formFeedback: {
+    required: 'Fill in this field.',
+    invalidValue: 'Check this value.',
     field: 'This value was rejected. Check it and try again.',
     invalid: 'Check the highlighted fields and try again.',
     failed: 'Unable to save. Your input has been kept. Try again.',

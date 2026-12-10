@@ -64,6 +64,7 @@ export function RequiredRoleSetup({
                     role: role.title,
                   })}
                   render={<Link to={requiredRoleSetupLink(role, source)} />}
+                  nativeButton={false}
                 >
                   {t('settings.setup.manageMembers')}
                 </Button>

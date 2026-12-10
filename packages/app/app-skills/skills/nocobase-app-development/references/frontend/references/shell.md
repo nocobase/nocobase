@@ -1,10 +1,10 @@
 # Customizing the application shell
 
-The shell is `client/routing/` and `client/layouts/`, with the header, sidebar and account controls in `client/layouts/components/`. It is template scaffolding this application owns: declare business pages, menus and permissions on the routes instead ([`page.md`](page.md)), and change the shell only when they cannot express the requirement. When you do, comment in the code what you changed and why, so that a later template upgrade can judge whether the change is still needed, and record the shell's application-specific behavior in `.agents/rules/` as [application structure](../../app-structure.md#the-rest-is-framework-structure) describes.
+The shell is `client/routing/` and `client/layouts/`, with the header, sidebar and account controls in `client/layouts/components/`. It is template scaffolding this application owns: declare business pages, menus and permissions on the routes instead ([`page.md`](page.md)), and change the shell only when they cannot express the requirement. When you do, comment in the code what you changed and why, so that a later template upgrade can judge whether the change is still needed, and record the shell's application-specific behavior in `.agents/rules/` as [application structure](../../app-structure.md) describes.
 
 ## 1. Behaviors to keep
 
-- There is no separate settings layout: every signed-in page renders inside `AppLayout`, except a page or group that declares `layout: 'none'` (or a contribution's `defineAppRoutes(routes, { layout: 'none' })`), which `AppRouter` renders in `StandalonePageLayout` with no header or sidebar after the same sign-in, session preparation and `authz` checks; it still receives `RouteTreeProvider`, so `BackButton` works in its child pages ([`page.md`](page.md)). Administration pages are System settings routes under `/settings`, shown through one entry at the bottom of the sidebar that opens the first settings page the viewer may open; on any settings page the sidebar shows the settings menu instead of the business menu, and the breadcrumb's System settings level links back to `/settings` ([System settings navigation](../../settings-navigation.md)). Do not add a second layout, a resident settings sidebar or a router split for settings. The shell shares its single page permission check with pages through `RouteTreeProvider`'s `access` (`useRouteAccess`); the settings menu, `/settings` itself and module tabs read it rather than checking again.
+- There is no separate settings layout: every signed-in page renders inside `AppLayout`, except a page or group that declares `layout: 'none'` (or a contribution's `defineAppRoutes(routes, { layout: 'none' })`), which `AppRouter` renders in `StandalonePageLayout` with no header or sidebar after the same sign-in, session preparation and `authz` checks; it still receives `RouteTreeProvider`, so `BackButton` works in its child pages ([`page.md`](page.md#backbutton-only-without-the-shell-header)). Administration pages are System settings routes under `/settings`, shown through one entry at the bottom of the sidebar that opens the first settings page the viewer may open; on any settings page the sidebar shows the settings menu instead of the business menu, and the breadcrumb's System settings level links back to `/settings` ([System settings navigation](../../settings-navigation.md)). Do not add a second layout, a resident settings sidebar or a router split for settings. The shell shares its single page permission check with pages through `RouteTreeProvider`'s `access` (`useRouteAccess`); the settings menu, `/settings` itself and module tabs read it rather than checking again.
 - `AppLayout` wraps the `Outlet` in a full-height container centered within the theme's `--app-content-max-width` ([`theme.md`](theme.md#content-width)), so every page, a plugin's included, shares one maximum width, and a page with `h-full` still fills the content area's height. The container publishes the width it applies as `--app-layout-content-width`; a covering `RouteChildPage` layer spans the content area and centers its page within that width, so outside the shell, on a `layout: 'none'` page, the layer has no limit of its own. A signed-in route that needs the whole column, such as a board or a diagram, declares `layout: 'fullWidth'` (or a contribution's `defineAppRoutes(routes, { layout: 'fullWidth' })`), and so may a system settings page; a page and its children share it. Do not add a maximum width to `PageContainer` or to single pages.
 - The account menu's language control (`client/layouts/components/language-switcher.tsx`) is a submenu with radio items and must stay inside `DropdownMenuContent`, which provides its keyboard navigation and selected state.
 - Collapsible navigation groups keep their expanded or collapsed state while the navigation tree stays mounted; opening a new page expands its ancestor groups without collapsing the others.
@@ -27,7 +27,7 @@ Actions linked to a page through `routeId` and their badges stay hidden while th
 
 ### Navigation entries
 
-Use `Tooltip`, `TooltipTrigger`, and `TooltipContent`, and pass the router's `Link` through the trigger's `render`. The header already provides a `TooltipProvider`; show the tooltip below (`side='bottom'`). Declare the target page in `client/routes.ts` first ([`page.md`](page.md)).
+Use `Tooltip`, `TooltipTrigger`, and `TooltipContent`, and pass the router's `Link` through the trigger's `render`. The header already provides a `TooltipProvider`; show the tooltip below (`side='bottom'`). Declare the target page in `client/routes.ts` first ([`page.md`](page.md#1-declare-the-route)).
 
 ```tsx
 // client/components/help-header-button.tsx, registered in client/header-actions.ts:
@@ -43,7 +43,7 @@ import {
 } from '#components/ui/tooltip';
 
 const ACTION_LINK_CLASS =
-  'inline-flex size-10 items-center justify-center rounded-xl border border-border/70 bg-background/60 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
+  'inline-flex size-10 items-center justify-center rounded-xl border border-border bg-background/60 text-foreground transition-colors hover:bg-muted';
 
 // Goes to the help page and shows a short hint on hover and keyboard focus.
 export function HelpHeaderButton(): ReactElement {
@@ -64,24 +64,17 @@ export function HelpHeaderButton(): ReactElement {
 }
 ```
 
-- Keep every header entry the same size and style (`ACTION_LINK_CLASS` above matches the account trigger).
-- Keep the hint to a few words, such as "Help" or "Notification center"; do not write sentences like "Click here to go to…". It also shows on keyboard focus (Base UI's Tooltip does this by default; do not turn it off).
-- Translate both the tooltip and the `aria-label`; an unread count can be added to the `aria-label`.
-- Do not also write a native `title` attribute, or a second browser tooltip appears. An icon-only trigger must keep an accessible name.
+- `ACTION_LINK_CLASS` above matches the size, radius and border of the header's other icon buttons, such as More in `header-actions.tsx`; keep header entries the same size and style. It sets no focus style: the shared focus rule in `client/styles.css` draws the same 2px focus for links and buttons ([section 11 of `styling.md`](styling.md#11-what-clientstylescss-provides)).
+- Translate both the tooltip and the `aria-label` (an unread count can go in the `aria-label`). The tooltip also shows on keyboard focus; do not turn that off. Do not also set a native `title`, or a second browser tooltip appears.
 
 ### Menus and configuration panels
 
 - Use `DropdownMenu` for action menus and submenus, and `Popover` for configuration panels. Set `openOnHover` and `delay={0}` on the trigger; closing has no delay (`closeDelay` defaults to 0). See `client/layouts/components/user-menu.tsx`.
-- When the pointer moves from the trigger to the panel, or between a menu and the submenu it opens, the controls must stay reachable. Leave this interaction region, positioning, focus, and dismissal to the component.
-- Keep opening by click and touch, keyboard navigation, and closing with Esc.
-- Keep the component's default distinction: a panel opened by hover closes when the pointer leaves; a panel opened by click stays open until an outside click or Esc. Do not use custom mouseleave handlers, coordinate checks, timers, or extra open state to force a click-opened panel to close like a hover-opened one. Prefer the component's existing public options over reimplementing them yourself.
+- Leave the hover region between trigger, panel and submenu, positioning, focus and dismissal (click, touch, keyboard, Esc) to the component, including near the screen edge.
+- Keep the component's default distinction: a panel opened by hover closes when the pointer leaves; a panel opened by click stays open until an outside click or Esc. Do not force a click-opened panel to close like a hover-opened one with mouseleave handlers, coordinate checks, timers or extra open state.
 - When selecting an item completes the action, use the component's built-in dismissal: the language radio items in the account menu have `closeOnClick`, so the menu closes immediately after a selection (`language-switcher.tsx` in the same directory); by default, radio items do not close the menu on selection. The account menu's Theme submenu (`client/theme/theme-settings.tsx`) keeps `closeOnClick={false}` so you can keep adjusting; Escape closes the submenu before the account menu.
 
-### Consistency
-
-- Translate the copy and use tokens for colors. Header icon buttons match the existing entries in size, spacing, focus style, and button styling.
-- Leave overlay positioning to the component, including at the right edge of the screen.
-- Whichever entry you change, reuse its existing interaction tests (for example `tests/client/header-hover.test.tsx`). Do not simulate layout or submenu pointer geometry in jsdom; it does not match how a real browser behaves.
+Whichever entry you change, reuse its existing interaction tests; do not simulate layout or submenu pointer geometry in jsdom, which does not match a real browser.
 
 ## 3. Verify
 

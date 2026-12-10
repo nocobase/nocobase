@@ -35,7 +35,7 @@ export const northDispatcher = definePermissionSet('tms-north-dispatcher')
 
 Persist this value through the normal permission-set seed lifecycle. Then save a name-only edit in the built-in role editor, read the set again, and confirm the `waybills` filter parameters are unchanged. Sign in as the assigned dispatcher and verify scoped Create and Dispatch still succeed. See [code and seeds](../../nocobase-app-plugin-authorization/references/code-and-seeds.md) for the seed lifecycle and stored row shape.
 
-For an executable application-owned implementation of scoped relation choices and batch assignments, see the [customer/contact reference](frontend/references/executable-relation-batch.md). It includes native-authenticated permission tests and separate relation-picker and batch-editor entry points.
+For the client side of relation choices and batch edits, copy the UI reference's [`relation-picker.tsx`](../assets/ui-reference/client/pages/ui-reference/relation-picker.tsx) and [`batch-edit.tsx`](../assets/ui-reference/client/pages/ui-reference/batch-edit.tsx).
 
 Use this reference when a feature distinguishes people, jobs, teams, pages, operations, fields or records. Model access while designing the feature; adding only hidden buttons after building unrestricted endpoints leaves the system incomplete.
 

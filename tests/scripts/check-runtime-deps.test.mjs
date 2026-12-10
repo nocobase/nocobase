@@ -148,24 +148,14 @@ test('treats the declared Skill examples as source material while checking other
     const skill = 'skills/nocobase-app-plugin-development';
     const appSkill = 'skills/nocobase-app-development';
     const sources = {
-      [`${appSkill}/assets/list-edit-example/server/routes/projects.ts`]:
+      [`${appSkill}/assets/ui-reference/client/pages/ui-reference/list.tsx`]:
         'app-example-only',
-      [`${appSkill}/assets/customer-contacts-example/server/providers/customers.ts`]:
-        'customer-example-only',
-      [`${appSkill}/assets/customer-contacts-example-extra/index.ts`]:
-        'customer-other-asset',
-      [`${appSkill}/assets/business-examples/procurement/server/routes/procurement.ts`]:
-        'procurement-example-only',
-      [`${appSkill}/assets/business-examples/procurement-extra/index.ts`]:
-        'procurement-other-asset',
-      [`${appSkill}/assets/business-examples/onboarding/server/routes/onboarding.ts`]:
-        'onboarding-example-only',
-      [`${appSkill}/assets/business-examples/onboarding-extra/index.ts`]:
-        'onboarding-other-asset',
-      [`${appSkill}/assets/business-examples/unlisted/index.ts`]:
-        'unlisted-business-runtime',
-      [`${appSkill}/assets/list-edit-example-extra/index.ts`]:
-        'app-other-asset',
+      [`${appSkill}/assets/ui-reference/server/providers/ui-reference.ts`]:
+        'reference-example-only',
+      [`${appSkill}/assets/ui-reference-extra/index.ts`]: 'app-other-asset',
+      [`${appSkill}/assets/samples/ui-reference/index.ts`]:
+        'nested-other-asset',
+      [`${appSkill}/assets/unlisted/index.ts`]: 'unlisted-runtime',
       [`${appSkill}/scripts/verify.mjs`]: 'app-script-runtime',
       [`${skill}/assets/testing-example/client/index.ts`]: 'example-only',
       [`${skill}/assets/other-example/index.ts`]: 'other-asset',
@@ -187,13 +177,11 @@ test('treats the declared Skill examples as source material while checking other
       [
         'app-other-asset',
         'app-script-runtime',
-        'customer-other-asset',
-        'onboarding-other-asset',
+        'nested-other-asset',
         'other-asset',
         'other-skill-runtime',
-        'procurement-other-asset',
         'script-runtime',
-        'unlisted-business-runtime',
+        'unlisted-runtime',
       ],
     );
 
@@ -209,17 +197,13 @@ test('treats the declared Skill examples as source material while checking other
         'app-example-only',
         'app-other-asset',
         'app-script-runtime',
-        'customer-example-only',
-        'customer-other-asset',
         'example-only',
-        'onboarding-example-only',
-        'onboarding-other-asset',
+        'nested-other-asset',
         'other-asset',
         'other-skill-runtime',
-        'procurement-example-only',
-        'procurement-other-asset',
+        'reference-example-only',
         'script-runtime',
-        'unlisted-business-runtime',
+        'unlisted-runtime',
       ],
     );
   } finally {

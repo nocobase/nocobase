@@ -145,6 +145,7 @@ export function TablesPanel({
                     {item.dialect}
                   </span>
                   {item.isDefault ? (
+                    // ui-component-exception: a connection marker (default), not a status or other enumerated value
                     <Badge variant='secondary' data-size='sm'>
                       {t('databaseExplorer.defaultConnection')}
                     </Badge>
@@ -169,6 +170,7 @@ export function TablesPanel({
                 .join(' · ')}
             </span>
             {summary.isDefault ? (
+              // ui-component-exception: a connection marker (default), not a status or other enumerated value
               <Badge variant='secondary' data-size='sm'>
                 {t('databaseExplorer.defaultConnection')}
               </Badge>
@@ -332,6 +334,7 @@ export function TablesPanel({
                           {primary}
                         </span>
                         {item.kind !== 'table' ? (
+                          // ui-component-exception: labels a view or other object kind beside its name, not a status
                           <Badge variant='outline' className='shrink-0'>
                             {t(`databaseExplorer.kind.${item.kind}`, {
                               defaultValue: item.kind,
