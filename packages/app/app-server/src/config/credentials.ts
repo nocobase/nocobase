@@ -38,6 +38,12 @@ function redactConnectionText(
   value: string,
   remember: (value: string) => void,
 ): string {
+  // JDBC prefixes a driver URL, such as `jdbc:postgresql://user:secret@host/db`, with a scheme of its own.
+  const jdbc = /^\s*jdbc:(?=[a-z][a-z0-9+.-]*:\/\/)/iu.exec(value);
+  if (jdbc) {
+    const rest = redactConnectionText(value.slice(jdbc[0].length), remember);
+    return rest === REDACTED ? REDACTED : jdbc[0] + rest;
+  }
   const url = /^\s*[a-z][a-z0-9+.-]*:\/\/[^?#]*(?:\?([^#]*))?/iu.exec(value);
   // Driver-specific authorities, such as PostgreSQL host lists with ports, can fail WHATWG URL parsing.
   const password =
@@ -49,7 +55,15 @@ function redactConnectionText(
   }
   if (url) {
     const query = url[1];
-    if (query === undefined) return password ? REDACTED : value;
+    if (query === undefined) {
+      if (password) return REDACTED;
+      // SQL Server URLs carry their properties after `;`, as in `sqlserver://host:1433;password=secret`.
+      const properties = url[0].indexOf(';');
+      return properties < 0
+        ? value
+        : value.slice(0, properties) +
+            redactAssignments(value.slice(properties), remember);
+    }
     const redacted = query
       .split('&')
       .map((parameter) => {
@@ -77,8 +91,22 @@ function redactConnectionText(
 // ADO/ODBC accepts quoted or braced values. libpq accepts single quotes and backslash escapes.
 const SEMICOLON_PROPERTY =
   /((?:\s*;)*\s*([\w.-]+(?:[ \t]+[\w.-]+)*)\s*=\s*)("(?:[^"]|"")*"|'(?:[^']|'')*'|\{(?:[^}]|\}\})*\}|[^;"'{][^;]*|)\s*(?=;|$)/uy;
+// A quote only opens a quoted value at its start; `password=my'secret` is a plain value. Double quotes are not libpq
+// syntax, but configuration files carry them, as in `application_name="my app"`.
 const SPACE_PROPERTY =
-  /(\s*([\w.-]+)\s*=\s*)('(?:[^'\\]|\\[\s\S])*'|(?:[^\s'\\]|\\[\s\S])*)(?=\s|$)/uy;
+  /(\s*([\w.-]+)\s*=\s*)('(?:[^'\\]|\\[\s\S])*'|"(?:[^"\\]|\\[\s\S])*"|(?:[^\s'"\\]|\\[\s\S])(?:[^\s\\]|\\[\s\S])*|)(?=\s|$)/uy;
+/**
+ * Any `key=value` pair, for text neither form parses completely, such as `Password=secret;Extra/Flag=1`. A value ends
+ * at `;` when the text has one, and at whitespace otherwise.
+ */
+const LOOSE_PROPERTY = {
+  semicolon:
+    /(?<=^|;)(\s*([\w.-]+(?:[ \t]+[\w.-]+)*)\s*=\s*)("(?:[^"]|"")*"|'(?:[^']|'')*'|\{(?:[^}]|\}\})*\}|[^;]*)/gu,
+  space:
+    /(?<=^|\s)(\s*([\w.-]+)\s*=\s*)("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|\S*)/gu,
+};
+/** An unquoted space-separated value that swallowed further `;`-separated properties is not a libpq value. */
+const SWALLOWED_PROPERTY = /;\s*[^\s;=]+\s*=/u;
 
 function redactAssignments(
   value: string,
@@ -97,6 +125,7 @@ function redactAssignments(
       const match = pattern.exec(value);
       if (!match) break;
       const [assignment, prefix, key, raw] = match;
+      if (!semicolon && SWALLOWED_PROPERTY.test(raw)) break;
       if (isCredentialProperty(key)) {
         replacements.push({
           start: rest + prefix.length,
@@ -123,5 +152,15 @@ function redactAssignments(
     }
     return result + value.slice(end);
   }
-  return value;
+  // Text that neither form parses still loses every credential it visibly assigns.
+  return value.replace(
+    value.includes(';') ? LOOSE_PROPERTY.semicolon : LOOSE_PROPERTY.space,
+    (assignment, prefix: string, key: string, secret: string) => {
+      if (!isCredentialProperty(key) || secret === '') return assignment;
+      const trimmed = secret.trimEnd();
+      remember(trimmed);
+      if (/^["'{]/u.test(trimmed)) remember(trimmed.slice(1, -1));
+      return prefix + REDACTED + secret.slice(trimmed.length);
+    },
+  );
 }

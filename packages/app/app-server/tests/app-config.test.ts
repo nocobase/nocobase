@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,7 +22,11 @@ import {
 } from '@nocobase/config';
 import { Application } from '../src/application/index.js';
 import { createAppPaths } from '../src/config/index.js';
-import { AppConfig, defineAppConfig } from '../src/config/index.js';
+import {
+  AppConfig,
+  defineAppConfig,
+  redactConnection,
+} from '../src/config/index.js';
 
 const directories: string[] = [];
 function directory(): string {
@@ -392,6 +402,110 @@ describe('runtime configuration', () => {
     });
   });
 
+  it('names keys below a secret-looking mapping by their parent in diffs, status, results, audits and issues', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'provider',
+          defineAppConfig({
+            defaults: {},
+            writable: true,
+            validate: (
+              value: { apiKeys: Record<string, unknown> },
+              context,
+            ) => {
+              for (const [key, enabled] of Object.entries(value.apiKeys))
+                if (typeof enabled === 'string')
+                  context.error(`apiKeys.${key}`, 'Use true or false.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    // No default type, so only the validator decides which values the key accepts.
+    config.mergeDefaults({
+      provider: { apiKeys: { 'sk-live-secret': null } },
+    });
+    const audit = vi.fn();
+    config.setRuntimeHooks({ audit });
+    await config.attachStore(memoryStore());
+    const write = await config.update(
+      [{ op: 'set', path: 'provider.apiKeys.sk-live-secret', value: true }],
+      { expectedRevision: config.status().revision },
+    );
+    expect(write).toMatchObject({
+      changed: ['provider.apiKeys'],
+      pendingRestart: ['provider.apiKeys'],
+      takesEffect: 'restart',
+    });
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paths: ['provider.apiKeys'],
+        metadata: expect.objectContaining({
+          ops: { 'provider.apiKeys': 'set' },
+        }),
+      }),
+    );
+    expect(config.status().pendingRestart).toEqual(['provider.apiKeys']);
+    expect(Object.keys(config.provenance())).toContain('provider.apiKeys');
+    await expect(
+      config.update(
+        [{ op: 'set', path: 'provider.apiKeys.sk-live-secret', value: 'on' }],
+        { expectedRevision: write.revision },
+      ),
+    ).rejects.toMatchObject({
+      issues: [expect.objectContaining({ path: 'provider.apiKeys' })],
+    });
+    expect(
+      JSON.stringify([
+        write,
+        audit.mock.calls,
+        config.status(),
+        config.provenance(),
+      ]),
+    ).not.toContain('sk-live-secret');
+  });
+
+  it('seals credential connection strings and masks them and their copies in every layer', async () => {
+    const { config, store, storePath, deployment } = await fixture();
+    writeFileSync(
+      deployment,
+      'feature:\n  count: 2\n  url: redis://:pw-marker-redis@cache.test:6379\n  copy: pw-marker-redis\n',
+    );
+    await config.reload();
+    await config.attachStore(store);
+    // The store seals what carries a credential, even below an ordinary name; a YAML store cannot, so it refuses.
+    expect(
+      config.requiresSealing('feature.url', 'redis://:secret@host:6379'),
+    ).toBe(true);
+    expect(config.requiresSealing('feature.label', 'redis://host:6379')).toBe(
+      false,
+    );
+    await expect(
+      config.update(
+        [
+          {
+            op: 'set',
+            path: 'feature.url',
+            value: 'redis://:pw-marker-next@cache.test:6379',
+          },
+        ],
+        { expectedRevision: config.status().revision },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    expect(
+      existsSync(storePath) ? readFileSync(storePath, 'utf8') : '',
+    ).not.toContain('pw-marker');
+    expect(JSON.stringify([config.desired(), config.layers()])).not.toContain(
+      'pw-marker',
+    );
+    expect(config.desired()).toMatchObject({
+      feature: { url: '[redacted]', copy: '[redacted]' },
+    });
+  });
+
   it('runs afterReload after reload without failing the reload when the hook throws', async () => {
     const { config, store, deployment } = await fixture();
     await config.attachStore(store);
@@ -488,10 +602,11 @@ describe('runtime configuration', () => {
       });
       const issues = await config.validate();
       expect(JSON.stringify(issues)).not.toContain(String(code));
+      // Paths below a secret parent are named by that parent, as the items name them.
       expect(issues).toEqual([
         {
           level: 'error',
-          path: 'feature.credentials.code',
+          path: 'feature.credentials',
           message: 'has an invalid value.',
         },
         {
@@ -502,7 +617,7 @@ describe('runtime configuration', () => {
         },
         {
           level: 'error',
-          path: 'feature.emailAndPassword.disableSignUp',
+          path: 'feature.emailAndPassword',
           message: 'must be true or false.',
         },
       ]);
@@ -1257,3 +1372,51 @@ function memoryStore(): ConfigStore {
     },
   };
 }
+
+describe('connection credentials', () => {
+  it.each([
+    {
+      value: "host=localhost user=app password=my'secret",
+      masked: 'host=localhost user=app password=[redacted]',
+      secret: "my'secret",
+    },
+    {
+      value: 'application_name="my app" password=supersecret',
+      masked: 'application_name="my app" password=[redacted]',
+      secret: 'supersecret',
+    },
+    {
+      value: 'Server=host;Password=secret;Extra/Flag=1',
+      masked: 'Server=host;Password=[redacted];Extra/Flag=1',
+      secret: 'secret',
+    },
+    {
+      value: 'jdbc:postgresql://user:secret@host:5432/db',
+      masked: '[redacted]',
+      secret: 'secret',
+    },
+    {
+      value: 'jdbc:sqlserver://host:1433;databaseName=app;password=secret',
+      masked: 'jdbc:sqlserver://host:1433;databaseName=app;password=[redacted]',
+      secret: 'secret',
+    },
+    {
+      value: 'jdbc:mysql://host/app?user=app&password=secret',
+      masked: 'jdbc:mysql://host/app?user=app&password=[redacted]',
+      secret: 'secret',
+    },
+  ])('masks the credential in $value', ({ value, masked, secret }) => {
+    const remembered: string[] = [];
+    expect(redactConnection(value, (entry) => remembered.push(entry))).toBe(
+      masked,
+    );
+    expect(remembered).toContain(secret);
+  });
+
+  it.each([
+    'host=localhost port=5432',
+    'sqlserver://host:1433;databaseName=app',
+  ])('keeps %s without credentials unchanged', (value) => {
+    expect(redactConnection(value)).toBe(value);
+  });
+});

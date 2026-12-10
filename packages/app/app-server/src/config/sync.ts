@@ -171,7 +171,7 @@ export const configNodeOfflineAfterMs: number = 3 * 60_000;
 
 export interface ConfigNodeView extends ConfigNodeStatus {
   readonly online: boolean;
-  /** Whether the node runs the latest store revision. */
+  /** Whether the node runs the latest store revision; a node that refused it with errors never counts. */
   readonly applied: boolean;
 }
 
@@ -215,7 +215,10 @@ export function summarizeConfigNodes(input: {
       return {
         ...node,
         online,
-        applied: node.storeRevision === input.storeRevision,
+        // A node that refused the latest revision records it with errors and keeps running the previous one.
+        applied:
+          node.storeRevision === input.storeRevision &&
+          node.errors.length === 0,
       };
     });
   const online = items.filter((node) => node.online);

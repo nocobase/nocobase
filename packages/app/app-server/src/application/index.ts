@@ -493,6 +493,8 @@ export class Application<
   /** Attach the store after database startup, or to an already migrated database in a read-only command. */
   public async attachConfigStore(options?: {
     readonly previewRestart?: boolean;
+    /** Attach an invalid configuration too, reporting its errors in status, for commands that repair it. */
+    readonly allowInvalid?: boolean;
   }): Promise<void> {
     if (!this.config.attachStore) return;
     const type = resolveConfigStoreType(this.config, this.managedConfig);

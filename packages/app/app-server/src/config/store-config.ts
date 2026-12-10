@@ -140,6 +140,12 @@ export function appFileConfigStore(
   config.assertSeparateStoreFile?.(filePath);
   return createFileConfigStore(filePath, {
     shared: settings?.shared,
-    isSecret: (key, value) => config.isSensitive?.(key, value) ?? true,
+    // The YAML store cannot seal, so it refuses whatever the database store would seal.
+    isSecret: (key, value) =>
+      (config.requiresSealing ?? config.isSensitive)?.call(
+        config,
+        key,
+        value,
+      ) ?? true,
   });
 }
