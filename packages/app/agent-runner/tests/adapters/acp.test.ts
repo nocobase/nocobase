@@ -168,58 +168,119 @@ it('orders the tool list and defaults new runners to Codex and Claude', () => {
     'vibe',
     'command-code',
     'gemini',
+    'trae',
   ]);
   expect(DEFAULT_AGENT_TOOLS).toEqual(['codex', 'claude']);
   expect(NATIVE_AGENT_TOOLS).toEqual(['claude', 'codex', 'opencode', 'pi']);
 });
 
 it.each([
-  ['antigravity', 'agy', 'agy acp --login'],
-  ['command-code', 'command-code', 'command-code login'],
+  ['antigravity', 'agy', ['acp'], 'agy acp --login'],
+  ['command-code', 'command-code', ['acp'], 'command-code login'],
+  ['trae', 'traecli', ['acp', 'serve'], 'traecli login'],
 ] as const)(
   'detects missing, signed-out and ready %s installations',
-  async (id, command, signIn) => {
-    const spec = acpSpec(id)!;
+  async (tool, command, args, signIn) => {
+    const spec = acpSpec(tool)!;
     const f = await fixture('auth');
     const bin = path.join(f.root, '.local', 'bin');
-    const env = { ...f.env, PATH: bin };
-    await expect(createAcpAdapter(spec, env).detect()).resolves.toEqual({
+    const env = { ...f.env, PATH: tool === 'command-code' ? bin : '' };
+    const adapter = createAcpAdapter(spec, env);
+    await expect(adapter.detect()).resolves.toEqual({
       installed: false,
       authenticated: false,
       status: 'notInstalled',
     });
     await mkdir(bin, { recursive: true });
-    const executable = path.join(bin, command);
     const acpFixture = path.resolve(
       import.meta.dirname,
       '../fixtures/acp-agent.mjs',
     );
     await writeFile(
-      executable,
+      path.join(bin, command),
       `#!${process.execPath}
-if (process.argv[2] !== 'acp') process.exit(1);
+if (JSON.stringify(process.argv.slice(2)) !== ${JSON.stringify(JSON.stringify(args))}) process.exit(1);
 void import(${JSON.stringify(acpFixture)});
 `,
       { mode: 0o755 },
     );
-    const adapter = createAcpAdapter(spec, env);
     await expect(adapter.detect()).resolves.toMatchObject({
       installed: true,
       authenticated: false,
+      version: '1.2.3',
       status: 'needsLogin',
       statusReason: 'notLoggedIn',
       statusDetail: `Run ${signIn} on the runtime as the account that runs the Runner, then detect again.`,
     });
-    env.ACP_FIXTURE_VARIANT = '';
+    env.ACP_FIXTURE_VARIANT = 'permission';
+    env.ACP_FIXTURE_MODES =
+      tool === 'command-code' ? 'default,bypass' : 'default,bypass_permissions';
     await expect(adapter.detect()).resolves.toMatchObject({
       installed: true,
       authenticated: true,
+      version: '1.2.3',
       status: 'ready',
       models: [
         { id: 'one', name: 'Model One' },
         { id: 'two', name: 'Model Two' },
       ],
     });
+    const messages = await f.messages();
+    const methods = messages.map(({ method }) => method);
+    expect(methods).not.toContain('session/prompt');
+    expect(methods).not.toContain('session/set_mode');
+    expect(methods).not.toContain('session/set_config_option');
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        id: 'permission-1',
+        result: { outcome: { outcome: 'cancelled' } },
+      }),
+    );
+  },
+);
+
+it.each([
+  ['default,bypass_permissions', 'bypass_permissions'],
+  ['default,auto', null],
+] as const)(
+  'sets the advertised full-access mode before prompting TRAE (%s)',
+  async (modes, selectedMode) => {
+    const f = await fixture('legacy', {}, { ACP_FIXTURE_MODES: modes });
+    const adapter = createAcpAdapter(
+      {
+        ...acpSpec('trae')!,
+        launchers: [
+          {
+            command: path.basename(process.execPath),
+            dirs: [path.dirname(process.execPath)],
+            args: [
+              path.resolve(import.meta.dirname, '../fixtures/acp-agent.mjs'),
+            ],
+          },
+        ],
+      },
+      f.env,
+    );
+    const result = await adapter.start(f.session).result;
+    expect(result).toMatchObject({ exit: 'completed' });
+    const requests = (await f.messages()).filter(({ method }) =>
+      [
+        'session/set_mode',
+        'session/set_config_option',
+        'session/prompt',
+      ].includes(method),
+    );
+    expect(requests).toMatchObject(
+      selectedMode
+        ? [
+            {
+              method: 'session/set_mode',
+              params: { sessionId: 'fixture-session', modeId: selectedMode },
+            },
+            { method: 'session/prompt' },
+          ]
+        : [{ method: 'session/prompt' }],
+    );
   },
 );
 

@@ -556,6 +556,18 @@ describe('resolveAgent', () => {
     }
   });
 
+  it('configures full access for TRAE CLI through a session mode', () => {
+    expect(AGENTS.find((spec) => spec.id === 'trae')).toEqual({
+      id: 'trae',
+      name: 'TRAE CLI',
+      launchers: [
+        { command: 'traecli', args: ['acp', 'serve'], dirs: ['~/.local/bin'] },
+      ],
+      modes: ['bypass_permissions'],
+      signIn: 'traecli login',
+    });
+  });
+
   it('starts DeepSeek Harness through ACP with full access and its API key setup command', () => {
     const dsh = AGENTS.find((spec) => spec.id === 'dsh');
     expect(dsh).toMatchObject({

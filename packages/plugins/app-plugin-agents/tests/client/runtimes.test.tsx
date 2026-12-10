@@ -1716,9 +1716,10 @@ describe('runtimes page', () => {
   it('adds a runtime that runs only the coding tools checked, with its concurrency', async () => {
     renderRoute(<ConnectPage />, '/runtimes/connect', '/runtimes/connect');
     const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByRole('checkbox', { name: 'tools.command-code' }),
-    ).not.toBeChecked();
+    for (const tool of ['command-code', 'trae'])
+      expect(
+        within(dialog).getByRole('checkbox', { name: `tools.${tool}` }),
+      ).not.toBeChecked();
     for (const tool of ['claude', 'codex'])
       expect(
         within(dialog).getByRole('checkbox', { name: `tools.${tool}` }),

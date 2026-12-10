@@ -21,6 +21,23 @@ let openingId;
 let model = 'one';
 let mode = 'default';
 const commandCode = process.env.ACP_FIXTURE_AGENT_NAME === 'Command Code';
+const modeIds =
+  process.env.ACP_FIXTURE_MODES?.split(',') ??
+  (commandCode
+    ? ['default', 'auto-accept', 'plan', 'dont-ask', 'bypass']
+    : undefined);
+const modes = () =>
+  modeIds && {
+    currentModeId: mode,
+    availableModes: modeIds.map((id) => ({ id, name: id })),
+  };
+const legacyModels = () => ({
+  currentModelId: model,
+  availableModels: [
+    { modelId: 'one', name: 'Model One' },
+    { modelId: 'two', name: 'Model Two' },
+  ],
+});
 const config = () => [
   {
     id: 'model-option',
@@ -51,7 +68,12 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   if (id === 'permission-1' && message.result) {
     send({
       id: openingId,
-      result: { sessionId: 'fixture-session', configOptions: config() },
+      result: {
+        sessionId: 'fixture-session',
+        ...(modeIds
+          ? { modes: modes(), models: legacyModels() }
+          : { configOptions: config() }),
+      },
     });
     return;
   }
@@ -153,32 +175,11 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     return result({
       sessionId: 'fixture-session',
-      ...(commandCode
-        ? {
-            modes: {
-              currentModeId: mode,
-              availableModes: [
-                'default',
-                'auto-accept',
-                'plan',
-                'dont-ask',
-                'bypass',
-              ].map((id) => ({ id, name: id })),
-            },
-          }
-        : {}),
+      modes: modes(),
       ...(variant === 'unsupported'
         ? {}
         : variant === 'legacy'
-          ? {
-              models: {
-                currentModelId: model,
-                availableModels: [
-                  { modelId: 'one', name: 'Model One' },
-                  { modelId: 'two', name: 'Model Two' },
-                ],
-              },
-            }
+          ? { models: legacyModels() }
           : { configOptions: config() }),
     });
   }
@@ -194,6 +195,7 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     return result({ configOptions: config() });
   }
   if (method === 'session/set_mode') {
+    if (!modeIds?.includes(params.modeId)) return error(-32602);
     mode = params.modeId;
     return result({});
   }

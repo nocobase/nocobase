@@ -93,6 +93,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     pi: 'Pi',
     antigravity: 'Antigravity CLI',
     'command-code': 'Command Code',
+    trae: 'TRAE CLI',
     gemini: 'Gemini CLI',
     copilot: 'GitHub Copilot',
     cursor: 'Cursor',
