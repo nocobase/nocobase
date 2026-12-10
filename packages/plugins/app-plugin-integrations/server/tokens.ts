@@ -123,9 +123,12 @@ export interface ConnectionWebhookHandler {
 
 /** What an integration plugin registers. */
 /**
- * Where an integration's saved connections live in the application configuration (`app.config`). A connection saved and
- * enabled on the page is laid over the configuration files at once, so whatever reads `app.config` sees it without a
- * restart; environment variables still win over it.
+ * Where an integration's saved connections live in the application configuration (`app.config`). A connection saved on
+ * the page is laid over the configuration files at once, so whatever reads `app.config` sees it without a restart;
+ * environment variables still win over it. Every value the page writes carries `enabled`, `true` or `false`: a disabled
+ * connection keeps its entry, with its settings and secrets, as `enabled: false`, and whatever reads the configuration
+ * treats `enabled: false` as not configured (and an entry without `enabled`, as one written by hand, as enabled). The
+ * application's rules for the section must accept `enabled` on every entry.
  */
 export interface IntegrationConfigDefinition {
   /** The configuration key, such as `mail.providers`; dot-separated segments of letters, digits, `_` and `-`. */
@@ -139,7 +142,8 @@ export interface IntegrationConfigDefinition {
   readonly defaultName?: string;
   /**
    * Values every connection of this integration carries in the configuration, such as `{ type: 'gmail' }`. An entry the
-   * configuration files hold under `path` belongs to this integration when it has these values.
+   * configuration files hold under `path` belongs to this integration when it has these values. Never `enabled`, which
+   * is each connection's own: registering one that names it throws.
    */
   readonly fixed?: Readonly<Record<string, unknown>>;
 }
@@ -169,8 +173,9 @@ export interface IntegrationDefinition {
    */
   readonly config?: IntegrationConfigDefinition;
   /**
-   * Validates the whole configuration value a connection becomes (`{ ...fixed, ...settings, ...secrets }`) before it is
-   * saved, answering its problems, such as a secret it cannot work without. Only for an integration with `config`.
+   * Validates the whole configuration value a connection becomes (`{ ...fixed, ...settings, ...secrets }`, without the
+   * `enabled` the page adds) before it is saved, enabled or not, answering its problems, such as a secret it cannot work
+   * without. Only for an integration with `config`.
    */
   validateConfig?(
     value: Readonly<Record<string, unknown>>,

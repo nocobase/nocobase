@@ -80,6 +80,10 @@ const deDE: IntegrationsResource = {
       'Gespeichert und verbunden, aber einigen Funktionen fehlen Berechtigungen.',
     saveBeforeTest: 'Ungespeicherte Änderungen. Zum Testen zuerst speichern.',
     saveFailed: 'Die Verbindung konnte nicht gespeichert werden.',
+    enabledSaved: 'Aktiviert.',
+    disabledSaved: 'Deaktiviert.',
+    enableFailed: 'Sie konnte nicht aktiviert werden.',
+    disableFailed: 'Sie konnte nicht deaktiviert werden.',
     forbidden: 'Sie dürfen Verbindungen nicht ändern.',
     invalidSettings: 'Einige Einstellungen sind ungültig.',
     secretsNotConfigured:

@@ -228,8 +228,12 @@ async function renderPage(
       if (
         call.method === 'PATCH' &&
         call.path === 'integrations/connections/c1'
-      )
+      ) {
+        // What the switch saves is what the page reads next.
+        if (typeof call.json?.enabled === 'boolean')
+          connection = { ...connection, enabled: call.json.enabled };
         return { data: connection };
+      }
       if (
         call.method === 'DELETE' &&
         call.path === 'integrations/connections/c1'
@@ -417,6 +421,10 @@ describe('Connections settings page', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save connection' }));
     });
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    // From the form holding the fields, which a leave guard then takes as saved until the next change.
+    expect((saved.mock.calls[0]![0] as Event).target).toBe(
+      token.closest('form'),
+    );
     await waitFor(() => expect(phases).toEqual(['start', 'end']));
     document.removeEventListener('nocobase:form-saved', saved);
     document.removeEventListener('nocobase:form-submit', submit);
@@ -427,8 +435,8 @@ describe('Connections settings page', () => {
     );
     expect(page.queryByText('Unsaved changes. Save to test them.')).toBeNull();
     await waitFor(() =>
+      // Whether it is enabled is the switch's to save, not the form's.
       expect(calls.find((call) => call.method === 'PATCH')?.json).toEqual({
-        enabled: true,
         settings: { team: 'support' },
         secrets: { token: 'new-token' },
       }),
@@ -443,6 +451,53 @@ describe('Connections settings page', () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it('saves the Enabled switch on its own as soon as it is switched, leaving what is typed unsaved and unsent', async () => {
+    const calls: ApiCall[] = [];
+    const view = await renderPage(true, calls);
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'Manage Connections' }),
+    );
+    const page = await childPage();
+    const enabled = await page.findByRole('switch', { name: 'Enabled' });
+    // Not part of the form, so neither the form nor a host's leave guard takes switching it for unsaved input.
+    expect(enabled.closest('form')).toBeNull();
+    const patches = () =>
+      calls.filter((call) => call.method === 'PATCH').map((call) => call.json);
+
+    fireEvent.click(enabled);
+    await waitFor(() => expect(patches()).toEqual([{ enabled: false }]));
+    await waitFor(() =>
+      expect(view.toasts().map((toast) => toast.title)).toContain('Disabled.'),
+    );
+    await waitFor(() => expect(enabled).not.toBeChecked());
+    expect(page.queryByText('Unsaved changes. Save to test them.')).toBeNull();
+
+    // With a secret typed and not saved, switching sends the switch alone and keeps what is typed.
+    const token = page.getByLabelText(/Bot token/u);
+    fireEvent.change(token, { target: { value: 'typed-token' } });
+    fireEvent.click(enabled);
+    await waitFor(() =>
+      expect(patches()).toEqual([{ enabled: false }, { enabled: true }]),
+    );
+    // Enabled again, it is checked at once, as a save that enables it is.
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.method === 'POST' &&
+            call.path === 'integrations/connections/c1/test',
+        ),
+      ).toBe(true),
+    );
+    await waitFor(() => expect(enabled).toBeChecked());
+    expect(token).toHaveValue('typed-token');
+    expect(
+      page.getByText('Unsaved changes. Save to test them.'),
+    ).toBeInTheDocument();
   });
 
   it('shows a reader View, and a page with no test, form or disconnect', async () => {

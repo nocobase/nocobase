@@ -78,6 +78,10 @@ const koKR: IntegrationsResource = {
     saveBeforeTest:
       '저장하지 않은 변경 사항이 있습니다. 저장한 후 테스트할 수 있습니다.',
     saveFailed: '연결을 저장하지 못했습니다.',
+    enabledSaved: '사용하도록 설정했습니다.',
+    disabledSaved: '사용하지 않도록 설정했습니다.',
+    enableFailed: '사용하도록 설정하지 못했습니다.',
+    disableFailed: '사용하지 않도록 설정하지 못했습니다.',
     forbidden: '연결을 변경할 권한이 없습니다.',
     invalidSettings: '일부 설정이 올바르지 않습니다.',
     secretsNotConfigured:

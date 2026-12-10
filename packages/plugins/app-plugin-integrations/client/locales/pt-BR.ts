@@ -78,6 +78,10 @@ const ptBR: IntegrationsResource = {
       'Salvo e conectado, mas faltam permissões para algumas funções.',
     saveBeforeTest: 'Há alterações não salvas. Salve para testá-las.',
     saveFailed: 'Não foi possível salvar a conexão.',
+    enabledSaved: 'Ativada.',
+    disabledSaved: 'Desativada.',
+    enableFailed: 'Não foi possível ativar.',
+    disableFailed: 'Não foi possível desativar.',
     forbidden: 'Você não tem permissão para alterar conexões.',
     invalidSettings: 'Algumas configurações não são válidas.',
     secretsNotConfigured:

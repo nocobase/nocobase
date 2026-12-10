@@ -10,6 +10,7 @@ import {
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailAutomaticSyncIntervalMinutes,
   resolveMailConfig,
+  resolveMailProviderConfig,
   resolveMailOAuthCallbackPath,
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
@@ -101,6 +102,54 @@ describe('mail namespace configuration', () => {
     expect(resolveMailConfig({ jobs: 'mail' })).toMatchObject({
       jobs: 'mail',
     });
+  });
+});
+
+describe('a mail service switched off in mail.providers', () => {
+  it('is unavailable to new connections and existing accounts until it is switched on again', () => {
+    // Starting and completing an authorization and every account's adapter read the service's configuration here.
+    const google = { type: 'gmail', name: 'google' };
+    const providers = (enabled?: boolean) =>
+      resolveMailConfig({
+        providers: {
+          google: {
+            type: 'gmail',
+            clientId: 'client',
+            clientSecret: 'secret',
+            ...(enabled === undefined ? {} : { enabled }),
+          },
+        },
+      });
+    const unavailable = expect.objectContaining({
+      reason: 'MAIL_PROVIDER_UNAVAILABLE',
+    });
+    expect(() => resolveMailProviderConfig(providers(false), google)).toThrow(
+      unavailable,
+    );
+    // Its client and secret were kept: switched on again, it is what it was.
+    expect(resolveMailProviderConfig(providers(true), google)).toEqual({
+      type: 'gmail',
+      clientId: 'client',
+      clientSecret: 'secret',
+      enabled: true,
+      name: 'google',
+    });
+    // Written by hand without `enabled`, it is in use.
+    expect(resolveMailProviderConfig(providers(), google)).toMatchObject({
+      name: 'google',
+    });
+    expect(() =>
+      resolveMailProviderConfig(providers(true), {
+        type: 'imap-smtp',
+        name: 'google',
+      }),
+    ).toThrow(unavailable);
+    expect(() =>
+      resolveMailProviderConfig(providers(true), {
+        type: 'gmail',
+        name: 'other',
+      }),
+    ).toThrow(unavailable);
   });
 });
 

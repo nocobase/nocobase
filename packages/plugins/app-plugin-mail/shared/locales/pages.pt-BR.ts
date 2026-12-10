@@ -137,6 +137,7 @@ const pagesPtBR: MailPagesResource = {
         accounts: 'Contas',
         source: 'Origem',
         attention: '{{count}} precisam de reautorização',
+        disabled: 'Desativado',
         howTo: 'Como adicionar um provedor',
         howToDescription:
           'Adicione uma entrada em mail.providers na configuração da aplicação e mantenha os segredos em variáveis de ambiente. Reinicie a aplicação para aplicá-la.',

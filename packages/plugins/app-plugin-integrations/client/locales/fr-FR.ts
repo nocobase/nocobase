@@ -79,6 +79,10 @@ const frFR: IntegrationsResource = {
     saveBeforeTest:
       'Modifications non enregistrées. Enregistrez pour les tester.',
     saveFailed: 'Impossible d’enregistrer la connexion.',
+    enabledSaved: 'Activée.',
+    disabledSaved: 'Désactivée.',
+    enableFailed: 'Impossible de l’activer.',
+    disableFailed: 'Impossible de la désactiver.',
     forbidden: 'Vous n’êtes pas autorisé à modifier les connexions.',
     invalidSettings: 'Certains réglages ne sont pas valides.',
     secretsNotConfigured:

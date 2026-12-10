@@ -78,6 +78,10 @@ const esES: IntegrationsResource = {
       'Guardado y conectado, pero a algunas funciones les faltan permisos.',
     saveBeforeTest: 'Hay cambios sin guardar. Guárdalos para probarlos.',
     saveFailed: 'No se ha podido guardar la conexión.',
+    enabledSaved: 'Activada.',
+    disabledSaved: 'Desactivada.',
+    enableFailed: 'No se ha podido activar.',
+    disableFailed: 'No se ha podido desactivar.',
     forbidden: 'No tienes permiso para cambiar conexiones.',
     invalidSettings: 'Algunos ajustes no son válidos.',
     secretsNotConfigured:

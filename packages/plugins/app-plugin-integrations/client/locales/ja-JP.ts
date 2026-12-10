@@ -77,6 +77,10 @@ const jaJP: IntegrationsResource = {
       '保存して接続しましたが、一部の機能に権限が不足しています。',
     saveBeforeTest: '未保存の変更があります。保存するとテストできます。',
     saveFailed: '接続を保存できませんでした。',
+    enabledSaved: '有効にしました。',
+    disabledSaved: '無効にしました。',
+    enableFailed: '有効にできませんでした。',
+    disableFailed: '無効にできませんでした。',
     forbidden: '接続を変更する権限がありません。',
     invalidSettings: '一部の設定が無効です。',
     secretsNotConfigured:

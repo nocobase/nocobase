@@ -230,6 +230,24 @@ function ProviderAttention({
   );
 }
 
+/** Says a service `mail.providers` keeps switched off: nobody can connect it, and its accounts cannot use it. */
+function ProviderDisabled({
+  provider,
+}: {
+  readonly provider: MailSettingsProvider;
+}): ReactElement | null {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  if (provider.enabled) return null;
+  return (
+    <MailStatusBadge
+      label={t('pages.settings.providers.disabled', {
+        defaultValue: 'Disabled',
+      })}
+      tone='neutral'
+    />
+  );
+}
+
 /** A service's name, leading to the Integrations card it is set up on when the application has that page. */
 function ProviderName({
   provider,
@@ -295,8 +313,9 @@ function ProvidersTab({
             key={`${provider.type}:${provider.name}`}
           >
             <div className='min-w-0 space-y-1'>
-              <p className='break-words font-medium'>
+              <p className='flex flex-wrap items-center gap-2 break-words font-medium'>
                 <ProviderName provider={provider} integrations={integrations} />
+                <ProviderDisabled provider={provider} />
               </p>
               <p className='text-muted-foreground'>
                 <ProviderTypeLabel provider={provider} />
@@ -351,10 +370,13 @@ function ProvidersTab({
                 key={`${provider.type}:${provider.name}`}
               >
                 <td className='px-4 py-3 font-medium'>
-                  <ProviderName
-                    provider={provider}
-                    integrations={integrations}
-                  />
+                  <span className='inline-flex flex-wrap items-center gap-2'>
+                    <ProviderName
+                      provider={provider}
+                      integrations={integrations}
+                    />
+                    <ProviderDisabled provider={provider} />
+                  </span>
                 </td>
                 <td className='px-4 py-3 text-muted-foreground'>
                   <ProviderTypeLabel provider={provider} />

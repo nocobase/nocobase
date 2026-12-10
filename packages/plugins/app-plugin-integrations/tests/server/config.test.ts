@@ -108,11 +108,11 @@ const providers = (config: AppConfig) =>
   config.get<Record<string, Record<string, unknown>>>('mail.providers');
 
 describe('configuration kept by the integrations page', () => {
-  test('applies a saved connection to app.config at once and takes it away when disabled or deleted', async ({
+  test('applies a saved connection to app.config at once, keeps it as enabled: false when disabled, and takes it away when deleted', async ({
     connection,
   }) => {
     const config = await configWithFile();
-    const { config: integrations } = setUp(connection, config);
+    const { config: integrations, registry } = setUp(connection, config);
     const created = await integrations.create({
       integration: 'svc-oauth',
       enabled: true,
@@ -126,13 +126,31 @@ describe('configuration kept by the integrations page', () => {
         type: 'gmail',
         clientId: 'page-id',
         clientSecret: 'page-secret',
+        enabled: true,
       },
     });
 
+    // Disabled, the whole entry stays, its client and secret with it, so whatever reads it can tell it is switched off.
     await integrations.update(created.id, { enabled: false });
-    expect(providers(config)?.google).toBeUndefined();
+    expect(providers(config)?.google).toEqual({
+      type: 'gmail',
+      clientId: 'page-id',
+      clientSecret: 'page-secret',
+      enabled: false,
+    });
     await integrations.update(created.id, { enabled: true });
-    expect(providers(config)?.google).toMatchObject({ clientId: 'page-id' });
+    expect(providers(config)?.google).toMatchObject({
+      clientId: 'page-id',
+      enabled: true,
+    });
+    // `enabled` is each connection's own, never a fixed value.
+    expect(() =>
+      registry.register({
+        ...kinds[1]!,
+        id: 'svc-fixed',
+        config: { ...kinds[1]!.config!, fixed: { enabled: true } },
+      }),
+    ).toThrow(/fixes "enabled"/u);
 
     await integrations.remove(created.id);
     expect(Object.keys(providers(config) ?? {})).toEqual(['microsoft-365']);
@@ -157,6 +175,7 @@ describe('configuration kept by the integrations page', () => {
       type: 'imap-smtp',
       host: 'imap.example.com',
       port: 993,
+      enabled: true,
     });
   });
 

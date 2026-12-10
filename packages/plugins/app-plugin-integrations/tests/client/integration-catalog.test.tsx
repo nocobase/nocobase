@@ -254,6 +254,17 @@ async function render(options: {
             publicBasePath: '/main',
           },
         };
+      if (
+        call.method === 'PATCH' &&
+        call.path.startsWith('integrations/connections/')
+      ) {
+        const index = list.findIndex(
+          (item) => call.path === `integrations/connections/${item.id}`,
+        );
+        if (index < 0) return new Response(null, { status: 404 });
+        list[index] = { ...list[index]!, ...call.json } as ConnectionView;
+        return { data: list[index] };
+      }
       if (call.method === 'POST' && call.path === 'integrations/connections') {
         const created = connection('c9', String(call.json?.name), {
           usage: 0,
@@ -349,6 +360,9 @@ describe('integrations kept in the application configuration', () => {
     // The default name is offered while no entry has it.
     expect(name).toHaveValue('imap-smtp');
     fireEvent.change(name, { target: { value: 'imap-billing' } });
+    // A new entry's switch is part of its form: switched off, nothing is sent until its first save, which carries it.
+    fireEvent.click(within(panel).getByRole('switch', { name: 'Enabled' }));
+    expect(calls.some((call) => call.method !== 'GET')).toBe(false);
     await act(async () => {
       fireEvent.click(
         within(panel).getByRole('button', { name: 'Save connection' }),
@@ -358,7 +372,7 @@ describe('integrations kept in the application configuration', () => {
       expect(calls.find((call) => call.method === 'POST')?.json).toMatchObject({
         integration: 'svc-server',
         name: 'imap-billing',
-        enabled: true,
+        enabled: false,
       }),
     );
     // Nothing to test, so nothing is tested.
@@ -451,35 +465,124 @@ describe('integrations kept in the application configuration', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks before disabling an entry that accounts depend on', async () => {
-    const calls: ApiCall[] = [];
+  it('shows a file’s entry switched off there as disabled, on its card and its tab, with no switch to change it', async () => {
+    const switchedOff = definitions.map((definition) =>
+      definition.config?.staticEntries.length
+        ? {
+            ...definition,
+            config: {
+              ...definition.config,
+              staticEntries: definition.config.staticEntries.map((entry) => ({
+                ...entry,
+                enabled: false,
+              })),
+            },
+          }
+        : definition,
+    );
     await render({
+      route: '/integrations/svc',
+      answer: (call) =>
+        call.method === 'GET' && call.path === 'integrations'
+          ? { data: switchedOff, meta: { total: switchedOff.length } }
+          : undefined,
+    });
+    const page = await childPage();
+    const panel = await page.findByRole('tabpanel', { name: 'Mail' });
+    expect(
+      await within(panel).findByText('Source: configuration file'),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText('Disabled')).toBeInTheDocument();
+    expect(within(panel).queryByText('Configured')).toBeNull();
+    expect(within(panel).queryByRole('switch')).toBeNull();
+    const [card] = await (await cards()).findAllByRole('listitem');
+    expect(lines(card!).Mail).toMatch(/^Disabled /u);
+  });
+
+  it('switches an entry off on its own once asked, as accounts depend on it, leaving what is typed unsaved', async () => {
+    const calls: ApiCall[] = [];
+    const view = await render({
       route: '/integrations/svc?tab=svc-server',
-      connections: [connection('c1', 'imap-sales')],
+      connections: [connection('c1', 'imap-support')],
       calls,
     });
     const page = await childPage();
     const panel = await page.findByRole('tabpanel', { name: 'Notifications' });
-    fireEvent.click(within(panel).getByRole('switch', { name: 'Enabled' }));
-    await act(async () => {
-      fireEvent.click(
-        within(panel).getByRole('button', { name: 'Save connection' }),
-      );
-    });
-    const confirm = await screen.findByRole('dialog', { name: 'Disable it?' });
-    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+    const host = within(panel).getByLabelText('Host');
+    fireEvent.change(host, { target: { value: 'typed.example.com' } });
+    const enabled = within(panel).getByRole('switch', { name: 'Enabled' });
+    const patches = () =>
+      calls.filter((call) => call.method === 'PATCH').map((call) => call.json);
+
+    // Cancelled, nothing is sent and the switch stays on.
+    fireEvent.click(enabled);
+    let confirm = await screen.findByRole('dialog', { name: 'Disable it?' });
     expect(
       within(confirm).getByText(/This cannot be undone/u),
     ).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(enabled).toBeChecked();
+    expect(patches()).toEqual([]);
+
+    fireEvent.click(enabled);
+    confirm = await screen.findByRole('dialog', { name: 'Disable it?' });
     await act(async () => {
       fireEvent.click(within(confirm).getByRole('button', { name: 'Disable' }));
     });
+    // The switch alone: the host typed above is neither sent nor lost.
+    await waitFor(() => expect(patches()).toEqual([{ enabled: false }]));
     await waitFor(() =>
-      expect(calls.find((call) => call.method === 'PATCH')?.json).toMatchObject(
-        {
-          enabled: false,
-        },
-      ),
+      expect(view.toasts().map((toast) => toast.title)).toContain('Disabled.'),
+    );
+    expect(host).toHaveValue('typed.example.com');
+  });
+
+  it('cannot be switched again while it saves, and is put back with the reason when the switch is refused', async () => {
+    let refuse: (response: Response) => void = () => undefined;
+    const view = await render({
+      route: '/integrations/svc?tab=svc-server',
+      // Nothing depends on it, so nothing is asked.
+      connections: [connection('c1', 'imap-support', { usage: 0 })],
+      answer: (call) =>
+        call.method === 'PATCH'
+          ? new Promise<Response>((resolve) => {
+              refuse = resolve;
+            })
+          : undefined,
+    });
+    const page = await childPage();
+    const panel = await page.findByRole('tabpanel', { name: 'Notifications' });
+    const enabled = within(panel).getByRole('switch', { name: 'Enabled' });
+    fireEvent.click(enabled);
+    await waitFor(() =>
+      expect(enabled).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => {
+      refuse(
+        Response.json(
+          {
+            error: {
+              code: 400,
+              status: 'INVALID_ARGUMENT',
+              reason: 'INVALID_CONFIG',
+              domain: 'integrations',
+              message: 'Refused',
+            },
+          },
+          { status: 400 },
+        ),
+      );
+    });
+    await waitFor(() => expect(enabled).toBeChecked());
+    expect(enabled).not.toHaveAttribute('aria-disabled', 'true');
+    expect(view.toasts()).toContainEqual(
+      expect.objectContaining({
+        type: 'error',
+        title: 'It could not be disabled.',
+        description: 'Some settings are not valid.',
+      }),
     );
   });
 });

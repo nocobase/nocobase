@@ -106,9 +106,10 @@ function sameSettings(
 }
 
 /**
- * The DOM event the connection form dispatches, bubbling, once a save succeeds. A host application whose leave guard
- * asks about any changed `<form>` (NocoBase templates' "Discard changes?") listens for it, so a saved connection is not
- * taken for unsaved input; an application without such a guard ignores it.
+ * The DOM event the connection form dispatches on itself, bubbling, once a save succeeds. A host application whose leave
+ * guard asks about any changed `<form>` (NocoBase templates' "Discard changes?", `discard-guard`) takes what the form
+ * shows then as saved until the next change, so a saved connection is not taken for unsaved input; an application
+ * without such a guard ignores it.
  */
 export const FORM_SAVED_EVENT = 'nocobase:form-saved';
 
@@ -447,7 +448,6 @@ export function ConnectionBody({
     [],
   );
   const [params, setParams] = useSearchParams();
-  const [enabled, setEnabled] = useState(connection.enabled);
   const paused = connection.state === 'error' ? connection.pausedUntil : null;
   const account = accountOf(connection, form, t);
   // Where the connection stands in one line, above the tabs; failures and a pause show only when there are any. When it
@@ -483,10 +483,16 @@ export function ConnectionBody({
           {t('detail.pausedUntil')} {formatTime(paused, i18n.language)}
         </span>
       ) : null}
-      {/* On every tab, and saved with the form, on the Connection tab, like any other change. */}
+      {/* On every tab, and saved as soon as it is switched, on its own: not part of the form below. */}
       {editable ? (
         <div className='ms-auto'>
-          <EnabledSwitch checked={enabled} onCheckedChange={setEnabled} />
+          <SavedEnabledSwitch
+            connection={connection}
+            form={form}
+            testable={testable}
+            warning={usageWarning}
+            onChanged={onChanged}
+          />
         </div>
       ) : null}
     </div>
@@ -509,11 +515,9 @@ export function ConnectionBody({
   const editor = editable ? (
     <ConnectionEditor
       mode='edit'
-      enabled={enabled}
       connection={connection}
       form={form}
       definition={definition}
-      disableWarning={usageWarning}
       frame={(content, actions) => (
         <DetailCard footer={actions}>
           {lastError}
@@ -789,23 +793,201 @@ export function IntegrationHeader({
   );
 }
 
-/** Whether the connection is enabled, on its card's title line; it is saved with the form. */
+/**
+ * Whether the connection is enabled, on its state line: a new connection's is saved with its form, a saved one's by
+ * `SavedEnabledSwitch` as soon as it is switched.
+ */
 export function EnabledSwitch({
   checked,
   onCheckedChange,
+  disabled = false,
 }: {
   readonly checked: boolean;
   readonly onCheckedChange: (checked: boolean) => void;
+  readonly disabled?: boolean;
 }): ReactElement {
   const id = useId();
   const { t } = useTranslation(INTEGRATIONS_NS);
   return (
     <div className='flex shrink-0 items-center gap-2'>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+      />
       <Label htmlFor={id} className='text-sm font-normal'>
         {t('form.enabled')}
       </Label>
     </div>
+  );
+}
+
+/**
+ * Tests a connection just saved enabled, so it shows connected or its error rather than not checked, and says how it
+ * went; `saved` is what to say when nothing is tested.
+ */
+function useCheckSaved(
+  form: IntegrationFormDefinition | undefined,
+): (id: string, test: boolean, saved: string) => Promise<void> {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const api = useApiClient();
+  const toaster = useToaster();
+  return async (id, test, saved) => {
+    if (!test) {
+      toaster.show({ type: 'success', title: saved });
+      return;
+    }
+    const outcome = await api
+      .request<{
+        data: {
+          state: string;
+          error: string | null;
+          connection?: ConnectionView;
+        };
+      }>({
+        path: `integrations/connections/${encodeURIComponent(id)}/test`,
+        method: 'POST',
+      })
+      .then(({ data }) => data)
+      .catch(() => ({
+        state: 'failed',
+        error: null,
+        connection: undefined,
+      }));
+    const missing = outcome.connection
+      ? missingOf(outcome.connection)
+      : new Set<string>();
+    if (outcome.state === 'succeeded' && missing.size > 0)
+      toaster.show({
+        type: 'warning',
+        title: t('form.savedCapabilitiesMissing'),
+        description: [...missing]
+          .map((capability) => purposeLabel(t, capability, form))
+          .join(t('capabilities.separator')),
+      });
+    else if (outcome.state === 'succeeded')
+      toaster.show({ type: 'success', title: t('form.savedConnected') });
+    else
+      toaster.show({
+        type: 'error',
+        title: t('form.savedTestFailed'),
+        ...(outcome.error ? { description: outcome.error } : {}),
+      });
+  };
+}
+
+/**
+ * A saved connection's Enabled switch, which saves itself: switching it sends whether the connection is enabled and
+ * nothing else, so what is typed in the form stays unsaved and is not sent. Disabling one that records depend on asks
+ * first. While it saves it cannot be switched again; a refusal puts it back and says why.
+ */
+export function SavedEnabledSwitch({
+  connection,
+  form,
+  testable,
+  warning,
+  onChanged,
+}: {
+  readonly connection: ConnectionView;
+  readonly form: IntegrationFormDefinition | undefined;
+  readonly testable: boolean;
+  /** Asked before disabling a connection something depends on; null when nothing does. */
+  readonly warning: string | null;
+  readonly onChanged: () => void;
+}): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const api = useApiClient();
+  const toaster = useToaster();
+  const checkSaved = useCheckSaved(form);
+  // What it shows: what was switched, until the page reads the connection again and says otherwise.
+  const [checked, setChecked] = useState(connection.enabled);
+  const [read, setRead] = useState(connection.enabled);
+  if (read !== connection.enabled) {
+    setRead(connection.enabled);
+    setChecked(connection.enabled);
+  }
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  async function save(enabled: boolean): Promise<void> {
+    setChecked(enabled);
+    setBusy(true);
+    try {
+      await api.request({
+        path: `integrations/connections/${encodeURIComponent(connection.id)}`,
+        method: 'PATCH',
+        json: { enabled },
+      });
+      await checkSaved(
+        connection.id,
+        enabled && testable,
+        t(enabled ? 'form.enabledSaved' : 'form.disabledSaved'),
+      );
+      onChanged();
+    } catch (failure: unknown) {
+      setChecked(!enabled);
+      const reason = reasonOf(failure);
+      toaster.show({
+        type: 'error',
+        title: t(enabled ? 'form.enableFailed' : 'form.disableFailed'),
+        description:
+          reason === 'INVALID_SETTINGS' || reason === 'INVALID_CONFIG'
+            ? t('form.invalidSettings')
+            : reason === 'SECRET_UNAVAILABLE'
+              ? t('form.secretUnavailable')
+              : statusOf(failure) === 403
+                ? t('form.forbidden')
+                : t('form.saveFailed'),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <EnabledSwitch
+        checked={checked}
+        disabled={busy}
+        onCheckedChange={(enabled) => {
+          if (!enabled && warning !== null) setConfirming(true);
+          else void save(enabled);
+        }}
+      />
+      {confirming ? (
+        <Dialog
+          open
+          onOpenChange={(open) => (open ? undefined : setConfirming(false))}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('disable.title')}</DialogTitle>
+              <DialogDescription>{warning}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => setConfirming(false)}
+              >
+                {t('actions.cancel')}
+              </Button>
+              <Button
+                type='button'
+                variant='destructive'
+                onClick={() => {
+                  setConfirming(false);
+                  void save(false);
+                }}
+              >
+                {t('disable.confirm')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
   );
 }
 
@@ -816,13 +998,12 @@ export function ConnectionEditor({
   form,
   definition,
   integrationId,
-  enabled,
+  enabled = true,
   frame,
   moreActions,
   onCancel,
   onSaved,
   defaultName,
-  disableWarning = null,
 }: {
   readonly mode: 'create' | 'edit';
   readonly connection: ConnectionView | null;
@@ -831,8 +1012,11 @@ export function ConnectionEditor({
   readonly definition: IntegrationView | undefined;
   /** The integration a new connection is of, when there is no form to say. */
   readonly integrationId?: string;
-  /** Whether the connection is enabled; the page shows the switch on its card's title line. */
-  readonly enabled: boolean;
+  /**
+   * Whether a new connection is enabled, sent with its first save; the page shows the switch on its state line. A saved
+   * connection's switch saves itself (`SavedEnabledSwitch`), so the form never sends it.
+   */
+  readonly enabled?: boolean;
   /** Puts the form and its buttons in a card, with the connection's state above them. */
   readonly frame: (form: ReactElement, actions: ReactElement) => ReactNode;
   /** Shown after Save connection, such as Test connection and Disconnect, told whether the form has unsaved changes. */
@@ -842,15 +1026,12 @@ export function ConnectionEditor({
   readonly onSaved: (id: string) => void;
   /** The name a new entry of an integration with named entries is offered. */
   readonly defaultName?: string;
-  /** Asked before a save that disables a connection something depends on. */
-  readonly disableWarning?: string | null;
 }): ReactElement {
   const formId = useId();
   const nameId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const { t } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
-  const toaster = useToaster();
   const declared = definition?.capabilities ?? [];
   const testable = definition?.testable !== false;
   const named = definition?.config?.entries === 'named';
@@ -871,20 +1052,19 @@ export function ConnectionEditor({
   );
   // What was last saved, so a change is told apart from what the server already holds; it is what was sent rather than
   // what the server answers, which may put the same settings in another order or add their defaults.
+  // Whether the connection is enabled is not among them: a saved one's switch saves itself.
   const [saved, setSaved] = useState(() => ({
     settings: connection?.settings ?? {},
-    enabled: connection?.enabled ?? enabled,
     capabilities: connection?.capabilities ?? [],
   }));
   const unsaved =
     mode === 'edit' &&
     (Object.keys(secrets).length > 0 ||
-      enabled !== saved.enabled ||
       !sameList(capabilities, saved.capabilities) ||
       !sameSettings(settings, saved.settings));
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const checkSaved = useCheckSaved(form);
   const lockedFields = lockedFieldsOf(definition, named ? name : null);
 
   async function save(): Promise<void> {
@@ -896,7 +1076,8 @@ export function ConnectionEditor({
     announceSubmit(formElement, 'start');
     try {
       const body = {
-        enabled,
+        // A new connection's switch is part of its form; a saved one's saves itself and is not sent again.
+        ...(mode === 'create' ? { enabled } : {}),
         ...(declared.length > 0 ? { capabilities } : {}),
         ...(form ? { settings } : {}),
         ...(Object.keys(secrets).length > 0 ? { secrets } : {}),
@@ -914,48 +1095,15 @@ export function ConnectionEditor({
               json: body,
             });
       // An enabled connection is checked as soon as it is saved, so it shows connected or its error, not "not checked".
-      // An integration with nothing to test is configured once saved.
-      if (enabled && testable) {
-        const outcome = await api
-          .request<{
-            data: {
-              state: string;
-              error: string | null;
-              connection?: ConnectionView;
-            };
-          }>({
-            path: `integrations/connections/${encodeURIComponent(saved.data.id)}/test`,
-            method: 'POST',
-          })
-          .then(({ data }) => data)
-          .catch(() => ({
-            state: 'failed',
-            error: null,
-            connection: undefined,
-          }));
-        const missing = outcome.connection
-          ? missingOf(outcome.connection)
-          : new Set<string>();
-        if (outcome.state === 'succeeded' && missing.size > 0)
-          toaster.show({
-            type: 'warning',
-            title: t('form.savedCapabilitiesMissing'),
-            description: [...missing]
-              .map((id) => purposeLabel(t, id, form))
-              .join(t('capabilities.separator')),
-          });
-        else if (outcome.state === 'succeeded')
-          toaster.show({ type: 'success', title: t('form.savedConnected') });
-        else
-          toaster.show({
-            type: 'error',
-            title: t('form.savedTestFailed'),
-            ...(outcome.error ? { description: outcome.error } : {}),
-          });
-      } else toaster.show({ type: 'success', title: t('form.saved') });
+      // An integration with nothing to test is configured once saved. A saved connection is as enabled as it was.
+      await checkSaved(
+        saved.data.id,
+        (mode === 'create' ? enabled : connection!.enabled) && testable,
+        t('form.saved'),
+      );
       // An edited connection's page stays open, so typed secrets are cleared once they are stored.
       setSecrets({});
-      setSaved({ settings, enabled, capabilities });
+      setSaved({ settings, capabilities });
       // Tells a host's leave guard that what is typed here is saved now, before any navigation the save makes.
       formRef.current?.dispatchEvent(
         new CustomEvent(FORM_SAVED_EVENT, { bubbles: true }),
@@ -1002,16 +1150,6 @@ export function ConnectionEditor({
         const element = event.currentTarget;
         if (!element.checkValidity()) {
           element.querySelector<HTMLElement>(':invalid')?.focus();
-          return;
-        }
-        // Switching off what records depend on asks first.
-        if (
-          mode === 'edit' &&
-          saved.enabled &&
-          !enabled &&
-          disableWarning !== null
-        ) {
-          setConfirming(true);
           return;
         }
         void save();
@@ -1086,38 +1224,6 @@ export function ConnectionEditor({
           <FieldError errors={[{ message: errors.root }]} />
         ) : null}
       </FieldGroup>
-      {confirming ? (
-        <Dialog
-          open
-          onOpenChange={(open) => (open ? undefined : setConfirming(false))}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{t('disable.title')}</DialogTitle>
-              <DialogDescription>{disableWarning}</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button
-                type='button'
-                variant='outline'
-                onClick={() => setConfirming(false)}
-              >
-                {t('actions.cancel')}
-              </Button>
-              <Button
-                type='button'
-                variant='destructive'
-                onClick={() => {
-                  setConfirming(false);
-                  void save();
-                }}
-              >
-                {t('disable.confirm')}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      ) : null}
     </form>
   );
   // At the card's foot, from its start: Save connection, then what the page adds (Test connection, Disconnect), then

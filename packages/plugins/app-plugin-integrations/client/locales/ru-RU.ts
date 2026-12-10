@@ -78,6 +78,10 @@ const ruRU: IntegrationsResource = {
     saveBeforeTest:
       'Есть несохранённые изменения. Сохраните, чтобы проверить их.',
     saveFailed: 'Не удалось сохранить подключение.',
+    enabledSaved: 'Включено.',
+    disabledSaved: 'Отключено.',
+    enableFailed: 'Не удалось включить.',
+    disableFailed: 'Не удалось отключить.',
     forbidden: 'У вас нет прав на изменение подключений.',
     invalidSettings: 'Некоторые настройки недопустимы.',
     secretsNotConfigured:

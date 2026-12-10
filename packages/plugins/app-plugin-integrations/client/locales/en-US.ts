@@ -77,6 +77,10 @@ const enUS = {
       'Saved and connected, but some capabilities lack permissions.',
     saveBeforeTest: 'Unsaved changes. Save to test them.',
     saveFailed: 'The connection could not be saved.',
+    enabledSaved: 'Enabled.',
+    disabledSaved: 'Disabled.',
+    enableFailed: 'It could not be enabled.',
+    disableFailed: 'It could not be disabled.',
     forbidden: 'You may not change connections.',
     invalidSettings: 'Some settings are not valid.',
     secretsNotConfigured:

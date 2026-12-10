@@ -78,6 +78,10 @@ const idID: IntegrationsResource = {
     saveBeforeTest:
       'Ada perubahan yang belum disimpan. Simpan untuk mengujinya.',
     saveFailed: 'Koneksi tidak dapat disimpan.',
+    enabledSaved: 'Diaktifkan.',
+    disabledSaved: 'Dinonaktifkan.',
+    enableFailed: 'Tidak dapat diaktifkan.',
+    disableFailed: 'Tidak dapat dinonaktifkan.',
     forbidden: 'Anda tidak boleh mengubah koneksi.',
     invalidSettings: 'Beberapa pengaturan tidak valid.',
     secretsNotConfigured:

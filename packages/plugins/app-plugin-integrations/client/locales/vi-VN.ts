@@ -77,6 +77,10 @@ const viVN: IntegrationsResource = {
       'Đã lưu và kết nối, nhưng một số chức năng thiếu quyền.',
     saveBeforeTest: 'Có thay đổi chưa lưu. Hãy lưu để kiểm tra.',
     saveFailed: 'Không thể lưu kết nối.',
+    enabledSaved: 'Đã bật.',
+    disabledSaved: 'Đã tắt.',
+    enableFailed: 'Không thể bật.',
+    disableFailed: 'Không thể tắt.',
     forbidden: 'Bạn không có quyền thay đổi kết nối.',
     invalidSettings: 'Một số cài đặt không hợp lệ.',
     secretsNotConfigured:

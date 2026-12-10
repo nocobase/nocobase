@@ -429,7 +429,7 @@ describe('connections routes', () => {
     ).toBe(403);
   });
 
-  test('save a configuration-backed connection into app.config, list the file entries without secrets and refuse a taken name', async ({
+  test('save a configuration-backed connection into app.config, list the file entries without secrets, disabled ones as such, and refuse a taken name', async ({
     connection,
   }) => {
     const config = new AppConfig();
@@ -442,6 +442,7 @@ describe('connections routes', () => {
             mail: {
               providers: {
                 'from-file': { type: 'gmail', clientId: 'f', secret: 's' },
+                'off-file': { type: 'gmail', clientId: 'o', enabled: false },
               },
             },
           },
@@ -493,6 +494,15 @@ describe('connections routes', () => {
             secretsSet: ['secret'],
             usage: 2,
           },
+          // Switched off in the file: shown disabled, `enabled` not among its settings.
+          {
+            name: 'off-file',
+            source: 'config',
+            enabled: false,
+            settings: { clientId: 'o' },
+            secretsSet: [],
+            usage: 2,
+          },
         ],
         environmentLocks: [],
       },
@@ -517,6 +527,7 @@ describe('connections routes', () => {
       type: 'gmail',
       clientId: 'page',
       secret: 'hidden',
+      enabled: true,
     });
 
     const taken = await app.request('/api/integrations/connections', {

@@ -208,9 +208,11 @@ export function createConnectionsRoutes(
       integration,
       entries.map((entry) => entry.name),
     );
+    // Not settings: the secrets, the fixed values, and whether the entry is enabled, which the page shows as its state.
     const hidden = new Set([
       ...integration.secretFields,
       ...Object.keys(integration.config?.fixed ?? {}),
+      'enabled',
     ]);
     return {
       id: integration.id,

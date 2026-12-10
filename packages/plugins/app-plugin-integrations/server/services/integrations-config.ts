@@ -71,8 +71,9 @@ function matchesFixed(
 }
 
 /**
- * Keeps the connections of integrations with a `config` in the application configuration: every enabled one is laid
- * over the configuration files through the overlay `attachIntegrationsConfig()` added, and every change reloads the
+ * Keeps the connections of integrations with a `config` in the application configuration: every one is laid over the
+ * configuration files through the overlay `attachIntegrationsConfig()` added, a disabled one as its whole entry with
+ * `enabled: false` so it keeps its settings and secrets, and every change reloads the
  * configuration, so whatever reads `app.config` sees it at once. A change the configuration's rules refuse is put back
  * and answered with the problems by field.
  */
@@ -197,8 +198,11 @@ export class IntegrationsConfigService {
     }
   }
 
-  /** The configuration value a connection becomes: its integration's fixed values, its settings and its secrets. */
-  public valueOf(
+  /**
+   * What a connection holds for its integration's configuration: its fixed values, its settings and its secrets. What
+   * `validateConfig` checks, enabled or not.
+   */
+  public entryOf(
     definition: IntegrationDefinition,
     connection: Pick<OpenConnection, 'settings' | 'secrets'>,
   ): Record<string, unknown> {
@@ -206,6 +210,20 @@ export class IntegrationsConfigService {
       ...definition.config?.fixed,
       ...connection.settings,
       ...connection.secrets,
+    };
+  }
+
+  /**
+   * The configuration value a connection becomes: its entry and whether it is enabled, always written, so a disabled
+   * one keeps its entry as `enabled: false`. The connection's switch wins over an `enabled` among its settings.
+   */
+  public valueOf(
+    definition: IntegrationDefinition,
+    connection: Pick<OpenConnection, 'settings' | 'secrets' | 'enabled'>,
+  ): Record<string, unknown> {
+    return {
+      ...this.entryOf(definition, connection),
+      enabled: connection.enabled,
     };
   }
 
@@ -356,12 +374,12 @@ export class IntegrationsConfigService {
     return name;
   }
 
-  /** The overlay: every enabled connection of an integration with a `config`, its value at its path. */
+  /** The overlay: every connection of an integration with a `config`, disabled ones included, its value at its path. */
   private async build(without?: string): Promise<ConfigTree> {
     const tree: Record<string, unknown> = {};
     for (const definition of this.configIntegrations()) {
       for (const record of await this.options.store.list(definition.id)) {
-        if (!record.enabled || record.id === without) continue;
+        if (record.id === without) continue;
         let connection: OpenConnection | undefined;
         try {
           connection = await this.options.store.open(record.id);
@@ -454,6 +472,6 @@ export class IntegrationsConfigService {
     if (!definition.validateConfig) return [];
     const connection = await this.options.store.open(id);
     if (!connection) return [];
-    return definition.validateConfig(this.valueOf(definition, connection));
+    return definition.validateConfig(this.entryOf(definition, connection));
   }
 }

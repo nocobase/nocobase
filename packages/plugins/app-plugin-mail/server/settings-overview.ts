@@ -96,6 +96,7 @@ export function buildMailSettingsOverview(
           ),
         ),
         source: provider.configured === false ? 'code' : 'config',
+        enabled: provider.enabled !== false,
         accountCount: counts.reduce((sum, count) => sum + count.count, 0),
         attentionCount: counts
           .filter((count) => ATTENTION_STATUSES.has(count.status))

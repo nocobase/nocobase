@@ -48,6 +48,10 @@ export class DefaultIntegrationRegistry implements IntegrationRegistry {
         throw new Error(
           `Integration "${integration.id}" offers the name "${config.defaultName}", which is not a configuration key segment.`,
         );
+      if (config.fixed && Object.hasOwn(config.fixed, 'enabled'))
+        throw new Error(
+          `Integration "${integration.id}" fixes "enabled", which is each connection's own: leave it out of config.fixed.`,
+        );
       const clash = [...this.integrations.values()].find(
         (other) =>
           other.config?.path === config.path &&
