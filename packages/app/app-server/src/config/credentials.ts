@@ -144,10 +144,10 @@ function redactAssignments(
     (LIBPQ_SIGN.test(value) || libpqCredentialSpansSemicolon(value))
   )
     return redactAmbiguous(value, remember);
-  const patterns = value.includes(';')
-    ? [SEMICOLON_PROPERTY, SPACE_PROPERTY]
-    : [SPACE_PROPERTY, SEMICOLON_PROPERTY];
-  for (const pattern of patterns) {
+  // Each form that parses the whole text is a valid reading: `Password=alpha dbname=beta` is one `;`-separated
+  // password `alpha dbname=beta` as much as two space-separated options, so every reading's credentials are masked.
+  const spans: Span[] = [];
+  for (const pattern of [SEMICOLON_PROPERTY, SPACE_PROPERTY]) {
     const semicolon = pattern === SEMICOLON_PROPERTY;
     const replacements: { start: number; secret: string }[] = [];
     let rest = 0;
@@ -167,14 +167,13 @@ function redactAssignments(
     }
     const trailing = semicolon ? /^[;\s]*$/u : /^\s*$/u;
     if (!trailing.test(value.slice(rest))) continue;
-    const spans = replacements.map(({ start, secret }) => {
+    for (const { start, secret } of replacements) {
       rememberReadings(secret, remember);
-      return { start, end: start + secret.length };
-    });
-    return maskSpans(value, [...spans, ...libpqSpans(value, remember)]);
+      spans.push({ start, end: start + secret.length });
+    }
   }
-  // Text that neither form parses still loses every credential it visibly assigns.
-  const spans: Span[] = [];
+  // A credential every form misses still goes when the text visibly assigns it, as in `host=db Password=a b`, which the
+  // `;`-separated form reads as one `host` value, and in text neither form parses completely.
   for (const match of value.matchAll(
     value.includes(';') ? LOOSE_PROPERTY.semicolon : LOOSE_PROPERTY.space,
   )) {

@@ -578,7 +578,9 @@ describe('runtime configuration', () => {
         // libpq keeps the double quotes and drops the backslash, so the password is `"pw-marker-libpq copy;end"`.
         '  libpq: \'password="pw-marker-libpq\\ copy;end"\'\n  libpqCopy: \'"pw-marker-libpq copy;end"\'\n' +
         // libpq ends the password at the first unescaped space, so it is `"pw-marker-split`, followed by `dbname`.
-        "  split: 'password=\"pw-marker-split dbname=demo\"'\n  splitCopy: '\"pw-marker-split'\n",
+        "  split: 'password=\"pw-marker-split dbname=demo\"'\n  splitCopy: '\"pw-marker-split'\n" +
+        // A single `;`-separated property may omit the `;`, so the ADO password is `pw-marker-ado dbname=beta`.
+        '  ado: Password=pw-marker-ado dbname=beta\n  adoCopy: pw-marker-ado dbname=beta\n',
     );
     await config.reload();
     await config.attachStore(store);
@@ -618,6 +620,8 @@ describe('runtime configuration', () => {
         quoted: '[redacted]',
         libpqCopy: '[redacted]',
         splitCopy: '[redacted]',
+        ado: 'Password=[redacted]',
+        adoCopy: '[redacted]',
       },
     });
   });
@@ -1608,6 +1612,23 @@ describe('connection credentials', () => {
       value: 'dbname=app;password=sample;suffix=tail',
       masked: 'dbname=app;password=[redacted]',
       secret: 'sample;suffix=tail',
+    },
+    // A single `;`-separated property may omit the `;`, so ADO's password is all of `alpha dbname=beta`.
+    {
+      value: 'Password=alpha dbname=beta',
+      masked: 'Password=[redacted]',
+      secret: ['alpha dbname=beta', 'alpha'],
+    },
+    {
+      value: 'Password=alpha dbname=beta;',
+      masked: 'Password=[redacted];',
+      secret: ['alpha dbname=beta', 'alpha'],
+    },
+    // The `;`-separated form reads this as one `host` value, but the visible assignment still loses its credential.
+    {
+      value: 'host=db Password=alpha beta',
+      masked: 'host=db Password=[redacted] beta',
+      secret: 'alpha',
     },
     {
       value: 'Server=.\\SQL;Password=secret;Database=app',
