@@ -312,6 +312,7 @@ function FieldName({ row }: FieldCellProps): ReactElement {
           <Name value={row.name} />
         </span>
         {row.primaryKey ? (
+          // ui-component-exception: a field marker (primary key), not a status or other enumerated value
           <Badge variant='secondary' data-size='sm'>
             <KeyRound aria-hidden='true' />
             {t('databaseExplorer.primaryKey')}
@@ -447,6 +448,7 @@ function FieldTable({
       className='w-full table-fixed caption-bottom text-sm'
     >
       {/* On a narrow page the headings stick below the back bar (h-11); in the panel, to its top. */}
+      {/* ui-component-exception: the sticky header draws its bottom border as an inset shadow in the border token, since a sticky row loses its border */}
       <TableHeader className='sticky top-11 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)] lg:top-0'>
         <TableRow className='hover:bg-transparent'>
           <TableHead className='w-[32%] pl-4'>

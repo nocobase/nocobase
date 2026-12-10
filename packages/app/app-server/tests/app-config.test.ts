@@ -1,5 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { objectProvider } from '@nocobase/config/providers/object';
@@ -7,7 +14,19 @@ import {
   environmentProvider,
   envInteger,
 } from '@nocobase/config/providers/env';
-import { AppConfig } from '../src/config/index.js';
+import { createFileConfigStore } from '@nocobase/config/file-store';
+import {
+  applyConfigStoreChanges,
+  type ConfigStore,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
+import { Application } from '../src/application/index.js';
+import { createAppPaths } from '../src/config/index.js';
+import {
+  AppConfig,
+  defineAppConfig,
+  redactConnection,
+} from '../src/config/index.js';
 
 const directories: string[] = [];
 function directory(): string {
@@ -57,6 +76,27 @@ describe('AppConfig', () => {
     const config = new AppConfig().loadFile(file);
     await config.loadAll();
     expect(config.get('feature.label')).toBe('file');
+  });
+
+  it('keeps a runtime replacement above file values, defaults and reloads', async () => {
+    const file = path.join(directory(), 'config.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        database: { filename: 'development.sqlite', host: 'db' },
+      }),
+    );
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.overrideRuntimeValues({
+      database: { filename: 'temporary.sqlite' },
+    });
+    config.mergeDefaults({ database: { dialect: 'postgres' } });
+    await config.reload();
+    expect(config.get('database')).toEqual({ filename: 'temporary.sqlite' });
+    expect(config.layers().overrides).toEqual({
+      database: { filename: 'development.sqlite', host: 'db' },
+    });
   });
 
   it('prefers YAML when resolving an extensionless filename', async () => {
@@ -113,6 +153,11 @@ describe('AppConfig', () => {
     config.mergeDefaults({
       feature: { port: 1000, label: 'code', callback, items: ['a'] },
     });
+    config.defineSections(
+      new Map([
+        ['feature', defineAppConfig({ defaults: {}, apply: 'live' }).rules!],
+      ]),
+    );
     expect(config.get('feature.port')).toBe(3000);
     expect(config.get('feature.label')).toBe('file');
     const listener = vi.fn();
@@ -120,7 +165,9 @@ describe('AppConfig', () => {
     delete env.APP_TEST_PORT;
     writeFileSync(file, '[feature]\nitems=["b"]');
     expect(await config.reload()).toEqual({ changedNamespaces: ['feature'] });
-    expect(config.get('feature.port')).toBe(1000);
+    expect(config.get('feature.port')).toBe(3000);
+    expect(config.desired()).toMatchObject({ feature: { port: 1000 } });
+    expect(config.status().pendingRestart).toEqual(['feature.port']);
     expect(config.get('feature.label')).toBe('code');
     expect(config.get('feature.items')).toEqual(['b']);
     expect(config.get('feature.callback')).toBe(callback);
@@ -154,5 +201,1477 @@ describe('AppConfig', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('runtime configuration', () => {
+  async function fixture() {
+    const root = directory();
+    const deployment = path.join(root, 'config.yml');
+    const storePath = path.join(root, 'store.yml');
+    writeFileSync(deployment, 'feature:\n  count: 2\n  label: deployment\n');
+    const config = new AppConfig()
+      .loadFile(deployment)
+      .loadDeployment(
+        { kind: 'host', name: 'host settings' },
+        objectProvider({ feature: { label: 'host' } }),
+      )
+      .load(
+        environmentProvider(
+          { APP_LABEL: 'environment' },
+          { mappings: { APP_LABEL: { path: 'feature.env' } } },
+        ),
+      );
+    await config.loadAll();
+    const feature = defineAppConfig({
+      defaults: { count: 1 },
+      writable: true,
+      apply: { '*': 'restart', count: 'live', cluster: 'restart-all' },
+      secret: ['key'],
+      validate: (value: { count: number }, context) => {
+        if (value.count < 0)
+          context.error('count', 'Use a nonnegative number.');
+      },
+      variants: { 'profiles.*': { by: 'driver', fields: { local: ['size'] } } },
+    });
+    config.defineSections(new Map([['feature', feature.rules!]]));
+    config.mergeDefaults({
+      config: { store: { type: 'database' }, locked: ['feature.locked'] },
+      feature: {
+        count: 1,
+        label: 'code',
+        env: 'code',
+        cluster: false,
+        key: 'private',
+        locked: true,
+        profiles: { main: { driver: 'local', size: 3 } },
+      },
+    });
+    const store = createFileConfigStore(storePath, {
+      isSecret: (key) => config.isSensitive(key),
+    });
+    return { config, store, deployment, storePath };
+  }
+
+  it('combines named sources, ignores orphaned entries and isolates subscribers', async () => {
+    const { config, store, storePath } = await fixture();
+    writeFileSync(storePath, 'feature:\n  count: 3\n  missing: ignored\n');
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    expect(config.get('feature.count')).toBe(2);
+    await config.attachStore(store);
+    expect(config.get('feature.count')).toBe(3);
+    expect(config.layers()).toMatchObject({
+      file: { feature: { label: 'deployment' } },
+      deployment: [
+        { name: 'config.yml', kind: 'file' },
+        { name: 'host settings', kind: 'host' },
+      ],
+      store: { feature: { count: 3 } },
+      env: { feature: { env: 'environment' } },
+    });
+    expect(config.provenance()).toMatchObject({
+      'feature.count': { source: 'store' },
+      'feature.label': { source: 'deployment', sourceName: 'host settings' },
+      'feature.env': { source: 'env', variable: 'APP_LABEL' },
+      'feature.cluster': { source: 'defaults' },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_READ_BEFORE_STORE'),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_STORE_ORPHAN'),
+    );
+    config.subscribe('feature', () => {
+      throw new Error('private');
+    });
+    const observer = vi.fn();
+    config.subscribe('feature', observer);
+    const { revision } = config.status();
+    const changes = [
+      { op: 'set', path: 'feature.count', value: 4 },
+      { op: 'set', path: 'feature.label', value: 'saved' },
+      { op: 'set', path: 'feature.cluster', value: true },
+    ] as const;
+    const preview = await config.update(changes, {
+      expectedRevision: revision,
+      dryRun: true,
+    });
+    expect(preview).toMatchObject({
+      applied: ['feature.count'],
+      pendingRestart: ['feature.label'],
+      pendingRestartAll: ['feature.cluster'],
+    });
+    expect(config.status().revision).toBe(revision);
+    expect(config.get('feature.count')).toBe(3);
+    const update = await config.update(changes, { expectedRevision: revision });
+    expect(update).toMatchObject({
+      applied: ['feature.count'],
+      pendingRestart: ['feature.label'],
+      pendingRestartAll: ['feature.cluster'],
+    });
+    expect(observer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        current: expect.objectContaining({ count: 4, label: 'host' }),
+      }),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_SUBSCRIBER_FAILED'),
+    );
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('private');
+    expect(config.desired()).toMatchObject({
+      feature: { label: 'saved', key: '[redacted]' },
+    });
+
+    await config.update([{ op: 'unset', path: 'feature.count' }], {
+      expectedRevision: update.revision,
+    });
+    expect(config.get('feature.count')).toBe(2);
+    expect(config.provenance('feature.count')).toEqual({
+      source: 'deployment',
+      sourceName: 'config.yml',
+    });
+  });
+
+  it('previews a replacement deployment file with how each change would apply, without applying it', async () => {
+    const { config, store, deployment, storePath } = await fixture();
+    writeFileSync(storePath, 'feature:\n  cluster: true\n');
+    await config.attachStore(store);
+    const candidate = path.join(path.dirname(deployment), 'candidate.yml');
+    writeFileSync(
+      candidate,
+      'feature:\n  count: 5\n  cluster: false\n  env: file\n  profiles:\n    main:\n      size: 4\n',
+    );
+    const preview = await config.preview(candidate);
+    expect(preview).toMatchObject({
+      applied: ['feature.count'],
+      pendingRestart: ['feature.profiles.main.size'],
+      pendingRestartAll: [],
+    });
+    expect(preview.issues.filter((issue) => issue.level === 'error')).toEqual(
+      [],
+    );
+    expect(preview.shadowed).toEqual(
+      expect.arrayContaining([
+        { path: 'feature.cluster', by: 'store' },
+        { path: 'feature.env', by: 'env', variable: 'APP_LABEL' },
+      ]),
+    );
+    expect(config.get('feature.count')).toBe(2);
+    writeFileSync(candidate, 'feature:\n  count: -1\n');
+    expect((await config.preview(candidate)).issues).toContainEqual(
+      expect.objectContaining({ path: 'feature.count', level: 'error' }),
+    );
+    expect(config.get('feature.count')).toBe(2);
+  });
+
+  it('redacts secret-looking mapping keys in preview shadowed paths', async () => {
+    const dir = directory();
+    const deployment = path.join(dir, 'config.yml');
+    const storePath = path.join(dir, 'config-store.yml');
+    writeFileSync(
+      deployment,
+      'feature:\n  apiKeys:\n    sk-marker-secret: true\n',
+    );
+    const config = new AppConfig().loadFile(deployment);
+    await config.loadAll();
+    const feature = defineAppConfig({
+      defaults: { apiKeys: { 'sk-marker-secret': false } },
+      writable: true,
+    });
+    config.defineSections(new Map([['feature', feature.rules!]]));
+    config.mergeDefaults({
+      feature: { apiKeys: { 'sk-marker-secret': false } },
+    });
+    const store = createFileConfigStore(storePath, { isSecret: () => false });
+    writeFileSync(
+      storePath,
+      'feature:\n  apiKeys:\n    sk-marker-secret: true\n',
+    );
+    await config.attachStore(store);
+    const candidate = path.join(dir, 'candidate.yml');
+    writeFileSync(
+      candidate,
+      'feature:\n  apiKeys:\n    sk-marker-secret: false\n',
+    );
+    const preview = await config.preview(candidate);
+    expect(JSON.stringify(preview.shadowed)).not.toContain('sk-marker-secret');
+    expect(preview.shadowed).toContainEqual({
+      path: 'feature.apiKeys',
+      by: 'store',
+    });
+  });
+
+  it('names keys below a secret-looking mapping by their parent in diffs, status, results, audits and issues', async () => {
+    // The key comes from a deployment, as a credential would, not from the code defaults.
+    const config = new AppConfig().loadDeployment(
+      { kind: 'host', name: 'host settings' },
+      objectProvider({
+        provider: {
+          apiKeys: {
+            'sk-live-marker': null,
+            // Keys grouped by tenant fold to the same public root.
+            'tenant-marker': { 'sk-nested-marker': null },
+          },
+        },
+      }),
+    );
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'provider',
+          defineAppConfig({
+            defaults: {},
+            writable: true,
+            validate: (
+              value: { apiKeys: Record<string, unknown> },
+              context,
+            ) => {
+              const check = (key: string, enabled: unknown): void => {
+                if (enabled === false)
+                  context.error(`apiKeys.${key}`, `Key ${key} is turned off.`, {
+                    fix: `Set apiKeys.${key} to true.`,
+                  });
+                else if (enabled && typeof enabled === 'object')
+                  for (const [inner, flag] of Object.entries(enabled))
+                    check(`${key}.${inner}`, flag);
+              };
+              for (const [key, enabled] of Object.entries(value.apiKeys))
+                check(key, enabled);
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    const audit = vi.fn();
+    config.setRuntimeHooks({ audit });
+    await config.attachStore(memoryStore());
+    const write = await config.update(
+      [
+        { op: 'set', path: 'provider.apiKeys.sk-live-marker', value: true },
+        {
+          op: 'set',
+          path: 'provider.apiKeys.tenant-marker.sk-nested-marker',
+          value: true,
+        },
+      ],
+      { expectedRevision: config.status().revision },
+    );
+    expect(write).toMatchObject({
+      changed: ['provider.apiKeys'],
+      pendingRestart: ['provider.apiKeys'],
+      takesEffect: 'restart',
+    });
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paths: ['provider.apiKeys'],
+        metadata: expect.objectContaining({
+          ops: { 'provider.apiKeys': 'set' },
+        }),
+      }),
+    );
+    expect(config.status().pendingRestart).toEqual(['provider.apiKeys']);
+    expect(Object.keys(config.provenance())).toContain('provider.apiKeys');
+    // The validator quotes the key in its message and fix, so both are masked too, even for a boolean value.
+    const rejected = await config
+      .update(
+        [
+          { op: 'set', path: 'provider.apiKeys.sk-live-marker', value: false },
+          {
+            op: 'set',
+            path: 'provider.apiKeys.tenant-marker.sk-nested-marker',
+            value: false,
+          },
+        ],
+        { expectedRevision: write.revision },
+      )
+      .catch((error: unknown) => error);
+    expect(rejected).toMatchObject({
+      issues: [
+        expect.objectContaining({ path: 'provider.apiKeys' }),
+        expect.objectContaining({ path: 'provider.apiKeys' }),
+      ],
+    });
+    const shown = JSON.stringify([
+      (rejected as { issues: unknown }).issues,
+      write,
+      audit.mock.calls,
+      config.status(),
+      config.provenance(),
+    ]);
+    expect(shown).not.toContain('sk-live-marker');
+    expect(shown).not.toContain('sk-nested-marker');
+  });
+
+  it('masks keys of and inside list items below a secret name but keeps declared item fields in issues', async () => {
+    const config = new AppConfig().loadDeployment(
+      { kind: 'host', name: 'host settings' },
+      objectProvider({
+        provider: {
+          accounts: [{ label: 'main', apiKeys: { 'sk-listed-marker': false } }],
+          // A list item below a secret-looking name whose own key is a credential.
+          tokens: [{ label: 'ci', version: 3, 'sk-direct-marker': false }],
+        },
+      }),
+    );
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'provider',
+          defineAppConfig({
+            defaults: {},
+            public: ['tokens.*.label'],
+            validate: (
+              value: {
+                accounts: { label: string; apiKeys: Record<string, unknown> }[];
+                tokens: Record<string, unknown>[];
+              },
+              context,
+            ) => {
+              value.accounts.forEach((account, index) => {
+                for (const [key, enabled] of Object.entries(account.apiKeys))
+                  if (enabled === false)
+                    context.error(
+                      `accounts.${index}.apiKeys.${key}`,
+                      `Key ${key} of label ${account.label} is turned off.`,
+                      { fix: `Set apiKeys.${key} to true.` },
+                    );
+              });
+              value.tokens.forEach((token, index) => {
+                for (const [key, enabled] of Object.entries(token))
+                  if (enabled === false)
+                    context.error(
+                      `tokens.${index}.${key}`,
+                      `Token ${key} of label ${String(token.label)} at version ${String(token.version)} is turned off.`,
+                      { fix: `Remove ${key} from tokens.${index}.` },
+                    );
+              });
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    expect(await config.validate()).toEqual([
+      {
+        level: 'error',
+        path: 'provider.accounts.0.apiKeys',
+        message: 'Key [redacted] of label main is turned off.',
+        fix: 'Set apiKeys.[redacted] to true.',
+      },
+      {
+        level: 'error',
+        path: 'provider.tokens',
+        message: 'Token [redacted] of label ci at version 3 is turned off.',
+        fix: 'Remove [redacted] from tokens.0.',
+      },
+    ]);
+  });
+
+  it('seals credential connection strings and masks them and their copies in every layer', async () => {
+    const { config, store, storePath, deployment } = await fixture();
+    writeFileSync(
+      deployment,
+      'feature:\n  count: 2\n  url: redis://:pw-marker-redis@cache.test:6379\n  copy: pw-marker-redis\n' +
+        '  dsn: host=db password="pw-marker-quoted value"\n  quoted: pw-marker-quoted value\n' +
+        // libpq keeps the double quotes and drops the backslash, so the password is `"pw-marker-libpq copy;end"`.
+        '  libpq: \'password="pw-marker-libpq\\ copy;end"\'\n  libpqCopy: \'"pw-marker-libpq copy;end"\'\n' +
+        // libpq ends the password at the first unescaped space, so it is `"pw-marker-split`, followed by `dbname`.
+        "  split: 'password=\"pw-marker-split dbname=demo\"'\n  splitCopy: '\"pw-marker-split'\n" +
+        // A single `;`-separated property may omit the `;`, so the ADO password is `pw-marker-ado dbname=beta`.
+        '  ado: Password=pw-marker-ado dbname=beta\n  adoCopy: pw-marker-ado dbname=beta\n',
+    );
+    await config.reload();
+    await config.attachStore(store);
+    // The store seals what carries a credential, even below an ordinary name; a YAML store cannot, so it refuses.
+    expect(
+      config.requiresSealing('feature.url', 'redis://:secret@host:6379'),
+    ).toBe(true);
+    expect(config.requiresSealing('feature.label', 'redis://host:6379')).toBe(
+      false,
+    );
+    // A libpq password may contain `;`, so a trailing one does not hide the assignment before it.
+    expect(
+      config.requiresSealing('feature.label', 'host=db password=sample;'),
+    ).toBe(true);
+    await expect(
+      config.update(
+        [
+          {
+            op: 'set',
+            path: 'feature.url',
+            value: 'redis://:pw-marker-next@cache.test:6379',
+          },
+        ],
+        { expectedRevision: config.status().revision },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    expect(
+      existsSync(storePath) ? readFileSync(storePath, 'utf8') : '',
+    ).not.toContain('pw-marker');
+    expect(JSON.stringify([config.desired(), config.layers()])).not.toContain(
+      'pw-marker',
+    );
+    expect(config.desired()).toMatchObject({
+      feature: {
+        url: '[redacted]',
+        copy: '[redacted]',
+        quoted: '[redacted]',
+        libpqCopy: '[redacted]',
+        splitCopy: '[redacted]',
+        ado: 'Password=[redacted]',
+        adoCopy: '[redacted]',
+      },
+    });
+  });
+
+  it('runs afterReload after reload without failing the reload when the hook throws', async () => {
+    const { config, store, deployment } = await fixture();
+    await config.attachStore(store);
+    const afterReload = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('hook boom'));
+    config.setRuntimeHooks({ afterReload });
+
+    writeFileSync(deployment, 'feature:\n  count: 6\n');
+    await expect(config.reload()).resolves.toMatchObject({
+      changedNamespaces: ['feature'],
+    });
+    expect(afterReload).toHaveBeenCalledTimes(1);
+
+    writeFileSync(deployment, 'feature:\n  count: 7\n');
+    await expect(config.reload()).resolves.toMatchObject({
+      changedNamespaces: ['feature'],
+    });
+    expect(afterReload).toHaveBeenCalledTimes(2);
+    expect(config.get('feature.count')).toBe(7);
+  });
+
+  it('keeps runtime replacements above stored values and reports writes they shadow', async () => {
+    const { config, store, storePath } = await fixture();
+    writeFileSync(storePath, 'feature:\n  count: 3\n');
+    config.overrideRuntimeValues({ 'feature.count': 7 });
+    await config.attachStore(store);
+    expect(config.get('feature.count')).toBe(7);
+    expect(config.layers().store).toEqual({ feature: { count: 3 } });
+    expect(config.provenance('feature.count')).toEqual({ source: 'runtime' });
+
+    const update = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 4 }],
+      { expectedRevision: config.status().revision },
+    );
+    expect(update).toMatchObject({
+      changed: ['feature.count'],
+      applied: [],
+      shadowed: [{ path: 'feature.count', variable: 'runtimeOverride' }],
+    });
+    expect(config.layers().store).toEqual({ feature: { count: 4 } });
+    expect(config.get('feature.count')).toBe(7);
+    await config.reload();
+    expect(config.get('feature.count')).toBe(7);
+    expect(() => config.overrideRuntimeValues({ 'feature.count': 8 })).toThrow(
+      'before the application starts',
+    );
+  });
+
+  it.each(['x9z', 456, 7, 0])(
+    'hides the short value %s below a declared secret object but keeps messages below secret-looking names',
+    async (code) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      config.defineSections(
+        new Map([
+          [
+            'feature',
+            defineAppConfig({
+              defaults: {},
+              secret: ['credentials'],
+              validate: (
+                value: {
+                  credentials: { code: string | number; version: number };
+                  emailAndPassword: { disableSignUp: unknown };
+                },
+                context,
+              ) => {
+                const { code } = value.credentials;
+                context.error('credentials.code', `code ${code} is rejected.`, {
+                  fix: `Replace ${code}.`,
+                });
+                context.warning(
+                  '',
+                  `ref-${code}! looks reused at version ${value.credentials.version}.`,
+                  { fix: `Rotate key${code}.` },
+                );
+                if (typeof value.emailAndPassword.disableSignUp !== 'boolean')
+                  context.error(
+                    'emailAndPassword.disableSignUp',
+                    'must be true or false.',
+                  );
+              },
+            }).rules!,
+          ],
+        ]),
+      );
+      config.mergeDefaults({
+        feature: {
+          credentials: { code, version: 2 },
+          emailAndPassword: { disableSignUp: 'yes' },
+        },
+      });
+      const issues = await config.validate();
+      expect(JSON.stringify(issues)).not.toContain(String(code));
+      // Paths below a secret parent are named by that parent, as the items name them.
+      expect(issues).toEqual([
+        {
+          level: 'error',
+          path: 'feature.credentials',
+          message: 'has an invalid value.',
+        },
+        {
+          level: 'warning',
+          path: 'feature',
+          message: 'ref-[redacted]! looks reused at version 2.',
+          fix: 'Rotate key[redacted].',
+        },
+        {
+          level: 'error',
+          path: 'feature.emailAndPassword',
+          message: 'must be true or false.',
+        },
+      ]);
+    },
+  );
+
+  it('shows only published leaves below a secret-looking name, even beside extra fields', async () => {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(
+      file,
+      'auth:\n  emailAndPassword:\n    minPasswordLength: 12\n    pepper: private-pepper\n',
+    );
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'auth',
+          defineAppConfig({
+            defaults: {},
+            writable: true,
+            public: [
+              'emailAndPassword.enabled',
+              'emailAndPassword.disableSignUp',
+            ],
+            secret: ['oauth'],
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      auth: {
+        emailAndPassword: { enabled: true, disableSignUp: false, strict: true },
+        apiKeys: { main: 'private-key' },
+        passwords: ['private-a'],
+        oauth: { enabled: true },
+      },
+    });
+    const expected = {
+      auth: {
+        emailAndPassword: { enabled: true, disableSignUp: false },
+        apiKeys: '[redacted]',
+        passwords: '[redacted]',
+        oauth: '[redacted]',
+      },
+    };
+    expect(config.desired()).toEqual(expected);
+    expect((await config.preview(file)).desired).toEqual(expected);
+    expect(config.layers().file).toEqual({
+      auth: { emailAndPassword: '[redacted]' },
+    });
+    const layers = JSON.stringify(config.layers());
+    expect(layers).not.toContain('private-');
+    expect(layers).not.toContain('pepper');
+    expect(config.publicValues()).toEqual({
+      auth: { emailAndPassword: { enabled: true, disableSignUp: false } },
+    });
+    expect(config.isSensitive('auth.emailAndPassword.enabled')).toBe(false);
+    expect(config.isSensitive('auth.emailAndPassword.strict', true)).toBe(true);
+    expect(config.isSensitive('auth.emailAndPassword.pepper', 'x')).toBe(true);
+    expect(config.isSensitive('auth.emailAndPassword')).toBe(true);
+    expect(config.isSensitive('auth.oauth.enabled', true)).toBe(true);
+  });
+
+  it.each(['defaults', 'file'] as const)(
+    'never shows credential keys of a secret-looking map from %s',
+    async (source) => {
+      const credentials = { apiKeys: { 'synthetic-key-for-test': true } };
+      const file = path.join(directory(), 'config.yml');
+      writeFileSync(
+        file,
+        source === 'file'
+          ? 'provider:\n  apiKeys:\n    synthetic-key-for-test: true\n'
+          : 'provider: {}\n',
+      );
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      config.defineSections(
+        new Map([['provider', defineAppConfig({ defaults: {} }).rules!]]),
+      );
+      config.mergeDefaults({
+        provider: source === 'defaults' ? credentials : { apiKeys: {} },
+      });
+      expect(config.desired()).toEqual({ provider: { apiKeys: '[redacted]' } });
+      for (const view of [
+        config.desired(),
+        config.layers(),
+        await config.preview(file),
+      ])
+        expect(JSON.stringify(view)).not.toContain('synthetic-key-for-test');
+      expect(config.isSensitive('provider.apiKeys')).toBe(true);
+      expect(
+        config.isSensitive('provider.apiKeys.synthetic-key-for-test', true),
+      ).toBe(true);
+    },
+  );
+
+  it.each([7654321, 123])(
+    'never echoes the numeric secret %s in validation diagnostics',
+    async (pin) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      config.defineSections(
+        new Map([
+          [
+            'feature',
+            defineAppConfig({
+              defaults: { pin: 1000, version: 2 },
+              writable: true,
+              secret: ['pin'],
+              validate: (value: { pin: number; version: number }, context) => {
+                if (value.pin < 1000 || value.pin > 9999) {
+                  context.error('pin', `pin ${value.pin} needs four digits.`, {
+                    fix: `Replace ${value.pin}.`,
+                  });
+                  // Section-level text that joins the secret to other characters.
+                  context.warning(
+                    '',
+                    `PIN${value.pin} is unusual after version ${value.version}.`,
+                    { fix: `Review code-${value.pin}x.` },
+                  );
+                }
+              },
+            }).rules!,
+          ],
+        ]),
+      );
+      config.mergeDefaults({ feature: { pin: 1000, version: 2 } });
+      await config.attachStore(memoryStore());
+      const failure = await config
+        .update([{ op: 'set', path: 'feature.pin', value: pin }], {
+          expectedRevision: '0',
+        })
+        .catch((error: unknown) => error);
+      expect(failure).toMatchObject({ code: 'CONFIG_INVALID' });
+      const { issues } = failure as {
+        issues: { level: string; message: string; fix?: string }[];
+      };
+      expect(issues.map(({ level }) => level).sort()).toEqual([
+        'error',
+        'warning',
+      ]);
+      expect(issues.find(({ level }) => level === 'warning')).toEqual(
+        expect.objectContaining({
+          message: 'PIN[redacted] is unusual after version 2.',
+          fix: 'Review code-[redacted]x.',
+        }),
+      );
+      const output = JSON.stringify({
+        message: (failure as Error).message,
+        ...(failure as object),
+      });
+      expect(output).not.toContain(String(pin));
+    },
+  );
+
+  it('lets a subscriber that waits for a reload fail without blocking updates', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ feature: { count: 1 } });
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    await config.attachStore(memoryStore());
+    const reentry = vi.fn(() => config.reload());
+    config.subscribe('feature', reentry);
+    const first = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 2 }],
+      { expectedRevision: '0' },
+    );
+    expect(first).toMatchObject({ revision: '1', applied: ['feature.count'] });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_SUBSCRIBER_FAILED'),
+    );
+    await expect(reentry.mock.results[0]!.value).rejects.toThrow(
+      'cannot reload, update or attach',
+    );
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).resolves.toMatchObject({ revision: '2' });
+    expect(config.get('feature.count')).toBe(3);
+  });
+
+  it('refuses a subscriber that waits for a reload already queued from outside', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ feature: { count: 1 } });
+    config.setLogger({ debug: vi.fn(), warn: vi.fn() });
+    await config.attachStore(memoryStore());
+    const reentry = vi.fn(() => config.reload());
+    const unsubscribe = config.subscribe('feature', reentry);
+    const update = config.update(
+      [{ op: 'set', path: 'feature.count', value: 2 }],
+      { expectedRevision: '0' },
+    );
+    const outside = config.reload();
+    await expect(update).resolves.toMatchObject({ revision: '1' });
+    await expect(outside).resolves.toEqual({ changedNamespaces: [] });
+    await expect(reentry.mock.results[0]!.value).rejects.toThrow(
+      'cannot reload, update or attach',
+    );
+    unsubscribe();
+    // The refusal is not cached: independent reloads and updates still run.
+    await expect(config.reload()).resolves.toEqual({ changedNamespaces: [] });
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).resolves.toMatchObject({ revision: '2', applied: ['feature.count'] });
+  });
+
+  it('lets a stored value satisfy a read-only section that validates it', async () => {
+    const root = directory();
+    writeFileSync(path.join(root, 'config.yml'), 'feature:\n  count: 20\n');
+    writeFileSync(path.join(root, 'store.yml'), 'feature:\n  count: 7\n');
+    const config = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({ defaults: { count: 1 }, writable: true }).rules!,
+        ],
+        [
+          'limits',
+          defineAppConfig({
+            defaults: { max: 10 },
+            validate: (value: { max: number }, context) => {
+              if ((context.get('feature.count') as number) > value.max)
+                context.error('max', 'is below feature.count.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+      limits: { max: 10 },
+    });
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await app.start();
+      expect(config.get('feature.count')).toBe(7);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it('starts with a valid stored value above an invalid deployment value', async () => {
+    const root = directory();
+    writeFileSync(path.join(root, 'config.yml'), 'feature:\n  count: -1\n');
+    const config = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            validate: (value: { count: number }, context) => {
+              if (value.count < 0)
+                context.error('count', 'Use a nonnegative number.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+    });
+    writeFileSync(path.join(root, 'store.yml'), 'feature:\n  count: 7\n');
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await app.start();
+      expect(config.get('feature.count')).toBe(7);
+    } finally {
+      await app.shutdown();
+    }
+    // Without the stored value the deployment value still stops startup, after the store is read.
+    writeFileSync(path.join(root, 'store.yml'), '{}\n');
+    const invalid = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await invalid.loadAll();
+    invalid.defineSections(config.sectionRules());
+    invalid.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+    });
+    const failing = new Application({
+      config: invalid,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await expect(failing.start()).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+      });
+    } finally {
+      await failing.shutdown();
+    }
+  });
+
+  it('rejects forbidden changes before writing and keeps the running snapshot on invalid reload', async () => {
+    const { config, store, deployment } = await fixture();
+    const { revision } = await store.read();
+    await config.attachStore(store);
+    const update = (key: string, value: string | number | object) =>
+      config.update([{ op: 'set', path: key, value }], {
+        expectedRevision: revision,
+      });
+    await expect(update('feature.locked', 'wrong')).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'locked' }],
+    });
+    await expect(
+      update('feature.profiles.main.driver', 'remote'),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'variantKey' }],
+    });
+    await expect(update('feature.absent', 5)).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'unknownPath' }],
+    });
+    // An environment variable hides a stored value without refusing it.
+    await expect(
+      config.update([{ op: 'set', path: 'feature.env', value: 'override' }], {
+        expectedRevision: revision,
+        dryRun: true,
+      }),
+    ).resolves.toMatchObject({
+      dryRun: true,
+      takesEffect: 'shadowed',
+      shadowed: [{ path: 'feature.env', variable: 'APP_LABEL' }],
+      hint: expect.stringContaining('APP_LABEL'),
+    });
+    await expect(update('feature.count', {})).rejects.toMatchObject({
+      code: 'CONFIG_VALUE_NOT_LEAF',
+    });
+    await expect(
+      update('feature.count', 'different type'),
+    ).rejects.toMatchObject({ code: 'CONFIG_TYPE_MISMATCH' });
+    await expect(
+      update('feature.key', 'different secret'),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    await expect(update('feature.count', -1)).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    await expect(update('feature.key', '[redacted]')).resolves.toMatchObject({
+      changed: [],
+      revision,
+    });
+    expect(await store.read()).toEqual({ revision, entries: {} });
+    writeFileSync(deployment, 'feature:\n  count: -1\n');
+    await expect(config.reload()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    expect(config.status().errors).toEqual([
+      {
+        level: 'error',
+        path: 'feature.count',
+        message: 'Use a nonnegative number.',
+      },
+    ]);
+    expect(config.get('feature.count')).toBe(2);
+  });
+
+  it('keeps the accepted store snapshot after a refused reload and lets a write repair it', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'sample',
+          defineAppConfig({
+            defaults: { count: 0 },
+            writable: true,
+            apply: 'live',
+            validate: (value: { count: number }, context) => {
+              if (value.count < 0)
+                context.error('count', 'Use a nonnegative number.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ sample: { count: 0 } });
+    config.setLogger({ debug: vi.fn(), warn: vi.fn() });
+    const store = memoryStore();
+    await config.attachStore(store);
+    await config.update([{ op: 'set', path: 'sample.count', value: 1 }], {
+      expectedRevision: '0',
+    });
+    // Another writer stores a value the validator refuses.
+    await store.write([{ op: 'set', path: 'sample.count', value: -1 }], {
+      expectedRevision: '1',
+    });
+    await expect(config.reload()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    expect(config.status()).toMatchObject({
+      revision: '2',
+      errors: [expect.objectContaining({ path: 'sample.count' })],
+    });
+    expect(config.get('sample.count')).toBe(1);
+    expect(config.desired()).toMatchObject({ sample: { count: 1 } });
+    // Merging another section's defaults rebuilds from the accepted snapshot, not the refused one.
+    config.mergeDefaults({ other: { enabled: true } });
+    expect(config.desired()).toMatchObject({ sample: { count: 1 } });
+    expect(config.layers().store).toEqual({ sample: { count: 1 } });
+    // The reported revision is the store's, so a correction passes the revision check and a stale one does not.
+    await expect(
+      config.update([{ op: 'set', path: 'sample.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    await expect(
+      config.update([{ op: 'set', path: 'sample.count', value: 3 }], {
+        expectedRevision: config.status().revision,
+      }),
+    ).resolves.toMatchObject({ revision: '3', applied: ['sample.count'] });
+    expect(config.get('sample.count')).toBe(3);
+    expect(config.status()).toMatchObject({ revision: '3', errors: [] });
+  });
+
+  it('runs a single trailing reconcile for concurrent reload requests', async () => {
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    let reads = 0;
+    const config = new AppConfig().load({
+      name: 'controlled deployment',
+      async read() {
+        reads++;
+        if (reads === 2) {
+          started.resolve();
+          await gate.promise;
+        }
+        return { kind: 'map', value: { feature: { count: reads } } };
+      },
+    });
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        ['feature', defineAppConfig({ defaults: {}, apply: 'live' }).rules!],
+      ]),
+    );
+    const first = config.reload();
+    await started.promise;
+    const second = config.reload();
+    expect(config.reload()).toBe(second);
+    gate.resolve();
+    await Promise.all([first, second]);
+    expect(reads).toBe(3);
+    expect(config.get('feature.count')).toBe(3);
+  });
+
+  it('reports disabled writes when a database store is absent', async () => {
+    const { config } = await fixture();
+    await config.attachStore();
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '0',
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_STORE_DISABLED',
+      details: [{ reason: 'storeDisabled' }],
+    });
+    // The selection comes from code defaults, where database is the default store: nothing to warn about.
+    expect(config.status().warnings).toEqual([]);
+  });
+
+  it('describes each item with its default, status and the effect of a write', async () => {
+    const { config, store } = await fixture();
+    await config.attachStore(store);
+    const item = (key: string) =>
+      config.items().find(({ path }) => path === key);
+    expect(item('feature.count')).toMatchObject({
+      value: 2,
+      source: 'deployment',
+      sourceName: 'config.yml',
+      baseValue: 2,
+      baseSource: { source: 'deployment', sourceName: 'config.yml' },
+      status: 'default',
+      editable: true,
+      apply: 'live',
+    });
+    expect(item('feature.key')).toMatchObject({
+      value: '[redacted]',
+      baseValue: '[redacted]',
+      secret: true,
+    });
+    expect(item('feature.locked')).toMatchObject({
+      status: 'readonly',
+      readonlyReason: 'locked',
+      editable: false,
+    });
+    const before = config.revisions();
+
+    const write = await config.update(
+      [
+        { op: 'set', path: 'feature.count', value: 4 },
+        { op: 'set', path: 'feature.env', value: 'stored' },
+      ],
+      { expectedRevision: config.status().revision },
+    );
+    expect(write).toMatchObject({
+      changed: ['feature.count', 'feature.env'],
+      applied: ['feature.count'],
+      takesEffect: 'shadowed',
+      shadowed: [{ path: 'feature.env', variable: 'APP_LABEL' }],
+    });
+    expect(config.get('feature.env')).toBe('environment');
+    expect(item('feature.count')).toMatchObject({
+      value: 4,
+      source: 'store',
+      baseValue: 2,
+      status: 'customized',
+    });
+    expect(item('feature.env')).toMatchObject({
+      value: 'environment',
+      source: 'env',
+      variable: 'APP_LABEL',
+      storeValue: 'stored',
+      shadowedBy: 'APP_LABEL',
+      status: 'lockedByEnv',
+      readonlyReason: 'shadowedByEnv',
+      editable: false,
+      storeWritable: true,
+    });
+    expect(config.revisions()).toEqual({
+      ...before,
+      store: write.revision,
+    });
+
+    // Writing the stored value again changes nothing; writing the default keeps the entry and warns.
+    const again = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 4 }],
+      { expectedRevision: write.revision },
+    );
+    expect(again).toMatchObject({
+      changed: [],
+      revision: write.revision,
+      takesEffect: 'now',
+    });
+    const equal = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 2 }],
+      { expectedRevision: write.revision },
+    );
+    expect(equal.warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'CONFIG_STORE_EQUALS_BASE',
+        path: 'feature.count',
+      }),
+    );
+    expect(item('feature.count')).toMatchObject({ status: 'customized' });
+    const reset = await config.update(
+      [{ op: 'unset', path: 'feature.count' }],
+      { expectedRevision: equal.revision },
+    );
+    expect(reset.changed).toEqual(['feature.count']);
+    expect(item('feature.count')).toMatchObject({
+      status: 'default',
+      value: 2,
+    });
+    const restart = await config.update(
+      [{ op: 'set', path: 'feature.label', value: 'next' }],
+      { expectedRevision: reset.revision, dryRun: true },
+    );
+    expect(restart).toMatchObject({
+      takesEffect: 'restart',
+      hint: expect.stringContaining('feature.label'),
+    });
+  });
+
+  it('keeps credential keys and values out of items and exports, and shows running values until a restart', async () => {
+    const { config, store, deployment } = await fixture();
+    writeFileSync(
+      deployment,
+      [
+        'feature:',
+        '  count: 2',
+        '  label: deployment',
+        '  apiKeys:',
+        '    sk-marker-key-name: true',
+        '  url: postgres://reader:pw-marker-url@db.example.test/app',
+        '  endpoint: https://api.example.test/v1?token=tk-marker-query&region=eu',
+        '  copy: pw-marker-url',
+        '  targets:',
+        '    - name: primary',
+        '      url: mysql://writer:pw-marker-list@db.example.test/app',
+        '',
+      ].join('\n'),
+    );
+    await config.reload();
+    await config.attachStore(store);
+    const items = config.items();
+    expect(JSON.stringify(items)).not.toMatch(/marker/u);
+    // An object inside a list keeps its ordinary fields but loses the credential in its connection string.
+    expect(items.find(({ path }) => path === 'feature.targets')).toMatchObject({
+      value: [{ name: 'primary', url: '[redacted]' }],
+    });
+    expect(items.find(({ path }) => path === 'feature.apiKeys')).toMatchObject({
+      type: 'object',
+      value: '[redacted]',
+      secret: true,
+    });
+    expect(items.find(({ path }) => path === 'feature.endpoint')).toMatchObject(
+      {
+        value: 'https://api.example.test/v1?token=[redacted]&region=eu',
+      },
+    );
+    // Store exports share the judgment: a credential in an ordinary field or a copy of one is concealed.
+    expect(config.conceals('feature.url', config.get('feature.url'))).toBe(
+      true,
+    );
+    expect(config.conceals('feature.copy', 'pw-marker-url')).toBe(true);
+    expect(
+      config.conceals('feature.endpoint', config.get('feature.endpoint')),
+    ).toBe(true);
+    expect(config.conceals('feature.label', 'deployment')).toBe(false);
+
+    const afterUpdate = vi.fn();
+    config.setRuntimeHooks({ afterUpdate });
+    const revision = config.status().revision;
+    const write = await config.update(
+      [{ op: 'set', path: 'feature.label', value: 'next' }],
+      { expectedRevision: revision },
+    );
+    expect(afterUpdate).toHaveBeenLastCalledWith({
+      revision: write.revision,
+      changed: ['feature.label'],
+    });
+    // The running instance keeps its value until it restarts; the value after the restart is reported apart.
+    expect(config.get('feature.label')).toBe('host');
+    expect(
+      config.items().find(({ path }) => path === 'feature.label'),
+    ).toMatchObject({
+      value: 'host',
+      pendingValue: 'next',
+      source: 'store',
+      status: 'pendingRestart',
+    });
+    await config.update([{ op: 'set', path: 'feature.label', value: 'next' }], {
+      expectedRevision: write.revision,
+    });
+    expect(afterUpdate).toHaveBeenLastCalledWith({
+      revision: write.revision,
+      changed: [],
+    });
+    // A stale condition fails before a preview, and the conflict carries the revision the store holds.
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 5 }], {
+        expectedRevision: revision,
+        dryRun: true,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_REVISION_CONFLICT',
+      current: write.revision,
+    });
+    expect(afterUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses a file lock and rejects stale writes from independent file store handles', async () => {
+    const { config, store, storePath } = await fixture();
+    const peer = createFileConfigStore(storePath, {
+      isSecret: (key) => config.isSensitive(key),
+    });
+    const { revision } = await store.read();
+    writeFileSync(storePath + '.lock', '');
+    await expect(
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    // A lock left by an exited process on this host is reported with its recovery step instead of a conflict.
+    const exited = spawnSync(process.execPath, ['-e', '']).pid;
+    writeFileSync(
+      storePath + '.lock',
+      JSON.stringify({ host: hostname(), pid: exited }),
+    );
+    await expect(
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_STORE_UNAVAILABLE',
+      message: expect.stringContaining('Remove that file'),
+    });
+    rmSync(storePath + '.lock');
+    const [first, second] = await Promise.allSettled([
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+      peer.write([{ op: 'set', path: 'feature.count', value: 5 }], {
+        expectedRevision: revision,
+      }),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+  });
+
+  it('reports the revision a store holds when it refuses a write it detected as stale', async () => {
+    const { config, store, storePath } = await fixture();
+    await config.attachStore(store);
+    const { revision } = config.status();
+    // The lock stands in for a writer that won the race between this write's check and its commit.
+    writeFileSync(storePath + '.lock', '');
+    writeFileSync(storePath, 'feature:\n  count: 9\n');
+    const holds = (await store.read()).revision;
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: holds,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_REVISION_CONFLICT',
+      current: holds,
+    });
+    expect(holds).not.toBe(revision);
+  });
+});
+
+function memoryStore(): ConfigStore {
+  let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+  return {
+    name: 'memory',
+    shared: false,
+    read: async () => snapshot,
+    write: async (changes) => {
+      snapshot = {
+        revision: String(Number(snapshot.revision) + 1),
+        entries: applyConfigStoreChanges(snapshot.entries, changes),
+      };
+      return snapshot;
+    },
+  };
+}
+
+describe('connection credentials', () => {
+  it.each([
+    {
+      value: "host=localhost user=app password=my'secret",
+      masked: 'host=localhost user=app password=[redacted]',
+      secret: "my'secret",
+    },
+    {
+      value: 'application_name="my app" password=supersecret',
+      masked: 'application_name="my app" password=[redacted]',
+      secret: 'supersecret',
+    },
+    {
+      value: 'Server=host;Password=secret;Extra/Flag=1',
+      masked: 'Server=host;Password=[redacted];Extra/Flag=1',
+      secret: 'secret',
+    },
+    // libpq reads `;` as part of an unquoted value, so the password runs to the next unescaped whitespace.
+    {
+      value: 'host=localhost password=sample;',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample',
+    },
+    {
+      value: 'host=localhost password=sample;port=5432',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample;port=5432',
+    },
+    {
+      value: 'host=localhost password=sample\\ phrase;',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample phrase',
+    },
+    {
+      value: 'host=localhost password=sample\\ phrase;suffix=tail',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample phrase;suffix=tail',
+    },
+    {
+      value: 'password=sample;suffix=tail',
+      masked: 'password=[redacted]',
+      secret: 'sample;suffix=tail',
+    },
+    // A double quote is an ordinary libpq character, so libpq's password is the whole `"sample";suffix=tail`, while a
+    // `;`-separated reading gives `"sample"` or `sample`. Every reading is remembered.
+    {
+      value: 'password="sample";suffix=tail',
+      masked: 'password=[redacted]',
+      secret: ['"sample";suffix=tail', '"sample"', 'sample'],
+    },
+    {
+      value: 'host=db password="sample phrase";suffix=tail',
+      masked: 'host=db password=[redacted];suffix=tail',
+      secret: ['"sample phrase"', 'sample phrase', '"sample'],
+    },
+    {
+      value: 'password="sample\\ phrase;end"',
+      masked: 'password=[redacted]',
+      secret: ['"sample phrase;end"', 'sample phrase;end'],
+    },
+    // libpq ends an unquoted value at the first unescaped space, so its password is `"sample` and `dbname` is an option.
+    {
+      value: 'password="sample dbname=demo"',
+      masked: 'password=[redacted]',
+      secret: ['"sample', '"sample dbname=demo"', 'sample dbname=demo'],
+    },
+    {
+      value: 'Server=host;password="sample phrase"',
+      masked: 'Server=host;password=[redacted]',
+      secret: ['"sample', 'sample phrase'],
+    },
+    {
+      value: 'host=db password="sample""phrase"',
+      masked: 'host=db password=[redacted]',
+      secret: ['"sample""phrase"', 'sample"phrase'],
+    },
+    {
+      value: "host=db;password='it\\'s sample'",
+      masked: 'host=db;password=[redacted]',
+      secret: ["it's sample"],
+    },
+    {
+      value: 'Server=host;Password="sample "" phrase";Database=app',
+      masked: 'Server=host;Password=[redacted];Database=app',
+      secret: ['sample " phrase'],
+    },
+    {
+      value: "password='sample phrase';suffix=tail",
+      masked: 'password=[redacted];suffix=tail',
+      secret: ["'sample phrase'", 'sample phrase'],
+    },
+    {
+      value: "password=it\\'s;suffix=tail",
+      masked: 'password=[redacted]',
+      secret: ["it's;suffix=tail", "it\\'s"],
+    },
+    {
+      value: 'dbname=app;password=sample;suffix=tail',
+      masked: 'dbname=app;password=[redacted]',
+      secret: 'sample;suffix=tail',
+    },
+    // A single `;`-separated property may omit the `;`, so ADO's password is all of `alpha dbname=beta`.
+    {
+      value: 'Password=alpha dbname=beta',
+      masked: 'Password=[redacted]',
+      secret: ['alpha dbname=beta', 'alpha'],
+    },
+    {
+      value: 'Password=alpha dbname=beta;',
+      masked: 'Password=[redacted];',
+      secret: ['alpha dbname=beta', 'alpha'],
+    },
+    // The `;`-separated form reads this as one `host` value, but the visible assignment still loses its credential.
+    {
+      value: 'host=db Password=alpha beta',
+      masked: 'host=db Password=[redacted] beta',
+      secret: 'alpha',
+    },
+    {
+      value: 'Server=.\\SQL;Password=secret;Database=app',
+      masked: 'Server=.\\SQL;Password=[redacted];Database=app',
+      secret: 'secret',
+    },
+    {
+      value: 'Server=host; User ID=sa; Password=secret; Database=app',
+      masked: 'Server=host; User ID=sa; Password=[redacted]; Database=app',
+      secret: 'secret',
+    },
+    {
+      value: 'host=localhost password="sample phrase"',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample phrase',
+    },
+    {
+      value: 'jdbc:postgresql://user:secret@host:5432/db',
+      masked: '[redacted]',
+      secret: 'secret',
+    },
+    {
+      value: 'jdbc:sqlserver://host:1433;databaseName=app;password=secret',
+      masked: 'jdbc:sqlserver://host:1433;databaseName=app;password=[redacted]',
+      secret: 'secret',
+    },
+    {
+      value: 'jdbc:mysql://host/app?user=app&password=secret',
+      masked: 'jdbc:mysql://host/app?user=app&password=[redacted]',
+      secret: 'secret',
+    },
+  ])('masks the credential in $value', ({ value, masked, secret }) => {
+    const remembered: string[] = [];
+    expect(redactConnection(value, (entry) => remembered.push(entry))).toBe(
+      masked,
+    );
+    for (const copy of [secret].flat()) expect(remembered).toContain(copy);
+  });
+
+  it.each([
+    'host=localhost port=5432',
+    'sqlserver://host:1433;databaseName=app',
+  ])('keeps %s without credentials unchanged', (value) => {
+    expect(redactConnection(value)).toBe(value);
   });
 });

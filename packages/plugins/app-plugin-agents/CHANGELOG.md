@@ -1,5 +1,33 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.28
+
+### Minor Changes
+
+- 7dcca87: Let applications eject and customize the Agents pages and API endpoints, and ship their source in the plugin package.
+
+  Update any application overrides or exclusions that use `runtimes-connect`, `skills-new`, or `skills-detail` to use `runtimesConnect`, `skillsNew`, or `skillsDetail`, respectively.
+
+  Tests that mounted the Agents route factories can import the production `routes` array from `@nocobase/app-plugin-agents/testing` and call each contribution’s `createRouter(app)` in mounting order.
+
+- 22ca428: Add a `hideEmptyIntro` option to `openChat`, so a page that hands over only its context can open the chat panel on a new conversation without the empty conversation's introduction.
+
+### Patch Changes
+
+- 5b76191: Make the UI component check pass on the Default template: the checker accepts a concealed file input opened by a Button, a native element in either branch of a primitive's conditional `render`, a click handler that only stops propagation, pointer dragging on a separator and a key-delegating canvas; the template's and the agents panel's attachment file name, filter condition remove button and flow diagram note rows use `Button`, and its thumbnail, long text and home capability cards carry reviewed exceptions.
+- Updated dependencies [ba83269]
+- Updated dependencies [0709d4e]
+- Updated dependencies [f4e2488]
+- Updated dependencies [c48fc3c]
+- Updated dependencies [10b7ca8]
+  - @nocobase/app-cli@1.0.0-beta.47
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/app-plugin-file@1.0.0-beta.38
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+  - @nocobase/app-cli-distribution@0.1.0-beta.4
+
 ## 2.0.0-beta.27
 
 ### Minor Changes

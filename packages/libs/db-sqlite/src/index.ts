@@ -12,7 +12,10 @@ import { SqliteSchemaInspector } from './inspectors/sqlite.js';
 import { compileSqliteJsonCondition } from './json.js';
 
 import type { SqliteConnectionConfig } from './config.js';
-export type { SqliteConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type SqliteConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const BetterSqlite3: unknown = require('better-sqlite3') as unknown;
@@ -262,3 +265,5 @@ function compactObject(
 }
 
 export { sqliteTypes } from './inspectors/sqlite.js';
+
+export { connectionConfigAliases } from './config.js';

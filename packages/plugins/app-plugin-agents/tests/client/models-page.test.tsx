@@ -26,8 +26,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
-const { default: ModelsPage } =
-  await import('../../client/pages/models/index.js');
+const { ModelsPage } = await import('../../client/pages/models/index.js');
 
 const ALL = [
   'agents.services/read',

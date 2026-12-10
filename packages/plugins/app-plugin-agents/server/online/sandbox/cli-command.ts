@@ -318,12 +318,16 @@ async function call(
   if (!response.ok) {
     const error = readErrorBody(answer);
     const reason = error?.reason ?? `HTTP_${response.status}`;
+    const message =
+      reason === 'CREDENTIAL_NOT_ACCEPTED'
+        ? 'This endpoint is not open to the built-in agent. It refused the agent credential before returning any data.'
+        : (error?.message ??
+          `${filled.method} ${filled.path.split('?')[0]} answered ${response.status}`);
     throw new Failure(
       {
         code: reason,
         message:
-          (error?.message ??
-            `${filled.method} ${filled.path.split('?')[0]} answered ${response.status}`) +
+          message +
           (filled.method !== 'GET' && response.status >= 500
             ? ' The write result may be unknown; query the record before retrying. Cancellation does not imply rollback.'
             : ''),

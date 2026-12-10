@@ -1,5 +1,32 @@
 # @nocobase/app-skills
 
+## 0.1.0-beta.82
+
+### Minor Changes
+
+- c48fc3c: An application can take over a page or an API route it does not own. `nocobase plugin eject <package> <unit...>` copies a plugin's page or endpoint into `client/overrides/<package>/` or `server/overrides/<package>/`, at the path it has in the plugin, and generates the registrations in `client/overrides/index.ts` and `server/overrides/index.ts`; `--list`, `--status`, `--merged`, `--check`, `--sync` and `--remove` list, compare, record, verify, regenerate and undo. A route that cannot be ejected is overridden by a module written by hand under `server/overrides/_app/`.
+
+  The server runtime definition accepts `apiRouteOverrides`: each route takes the place of the plugin or framework route with the same method and path, in place, or takes a single path under a catch-all route such as `/auth/*`. Start fails when an override matches nothing and when an endpoint is overridden twice, and `Application#overriddenApiRoutes` lists what was taken over. A client route component override keeps the route's presentation with `presentation: 'inherit'`.
+
+  User management is the first plugin written this way: every endpoint is one route file built from `@nocobase/app-plugin-users/server/route-kit`, the Users list and the user form are thin pages built from exported hooks and components, the client is published as TypeScript source with declarations, and the package ships its server source. On a phone the Users list now keeps its table rather than showing a card per user. An anonymous request to a path under `/api/users/` that no route answers is now `404` instead of `401`.
+
+  The Default template wires both registration modules into its runtime and tests that every overridden route requires sign-in and that the directories match their registrations, with `requestOverriddenApiRoutesAnonymously()` and the `application` option of `renderWithApp()` from `@nocobase/app-testing`. The application, upgrade, plugin development and Users Skills describe the workflow.
+
+### Patch Changes
+
+- 5b76191: Make the UI component check pass on the Default template: the checker accepts a concealed file input opened by a Button, a native element in either branch of a primitive's conditional `render`, a click handler that only stops propagation, pointer dragging on a separator and a key-delegating canvas; the template's and the agents panel's attachment file name, filter condition remove button and flow diagram note rows use `Button`, and its thumbnail, long text and home capability cards carry reviewed exceptions.
+- c6726f3: Draw every badge at one compact size close to shadcn's (22px high, 6px side padding, extra-small text), and draw status badges as a light ground with coloured text, without an outline. `size='sm'` is still accepted and draws the same badge.
+- ba83269: Add a comment-preserving YAML editor at `@nocobase/config/yaml-editor` and expose `ConfigChange` from `@nocobase/config`.
+
+  Add `config get` to inspect effective values with redacted secrets and `config unset` to remove YAML keys. Both write commands now support `--dry-run` and `--if-revision`. Under `--json`, the shared envelope is unchanged and configuration commands report their structured fields under `result.data`. For compatibility, `config set` also retains `result.configFile` and `result.changed`. Its data adds `revision`, `created`, `unchanged`, `unknownToDefaults`, `shadowed` and `unconfirmed`. The new unset data carries `configFile`, `revision`, `removed`, `missing`, `fallback`, `shadowed` and `unconfirmed`. Both writes add `planned` on a dry run. Get returns `revision`, `items` and `missing`. A dry run or a command that changes no file reports `success-noop`.
+
+  `config get` redacts URLs with passwords, including those inside lists. A write blocked by an existing lock reports `CONFIG_FILE_LOCKED` with `error.details.lockPath`.
+
+  Document configuration inspection, previews, revision checks and fallbacks in the application development and deployment Skills.
+
+- 9ef3abd: Make the invitation page (`invite`) ejectable: its state and form are exported from `@nocobase/app-plugin-users/client` as `useInvitationPage`, `InvitationAcceptForm`, `InvitationLanguageSelect`, `InvitationLoginLink` and `InvitationProblem`. The plugin development Skill now says how a route that is public on purpose fits the ejectable route rules.
+- 79dccfb: Add `createWorker` to the jobs service to run CPU-heavy jobs in Node.js worker threads. Declare an ordinary job as a `WorkerJob` subclass or a schedule job as a `WorkerScheduleJob` object from `@nocobase/jobs/worker`; `await jobs.createWorker<typeof Declaration>(moduleUrl, { rpc })` returns a job class or schedule job for the existing executors, and each execution runs in a new worker thread that can call main-thread methods supplied with `createWorkerRpc`. `mode: 'native'` adapts any `new Worker` entry built with `defineWorker` from `@nocobase/worker-thread`.
+
 ## 0.1.0-beta.81
 
 ### Patch Changes

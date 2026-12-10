@@ -1,0 +1,5 @@
+# Application configuration plugin
+
+This server plugin owns the database store for runtime configuration values, the `/api/config` routes, the `config.application` settings item and the `configNodes` node status table. The application server owns configuration precedence, update semantics, the notifier and restart extension points (`configNotifierRegistryToken`, `configNotifierToken`, `restartOrchestratorToken`) and `summarizeConfigNodes`, which `config status` in `@nocobase/app-cli` shares with the status route.
+
+The store is off by default (`config.store.type: none`; enable with `config.store.type: database` or `APP_CONFIG_STORE=database`). The application's default connection owns the tables. Follow the repository's migration, HTTP API and testing rules: routes declare themselves with `describeRoute`, check permission before validation, keep GET routes closed to the built-in Agent with `x-agent-read-opt-out`, and never put a configuration value in a response unredacted, in an audit record, a log line or a notifier event. In a managed deployment, Main owns deployment YAML and environment variables; this plugin owns the application's stored values.

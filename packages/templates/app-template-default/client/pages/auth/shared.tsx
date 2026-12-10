@@ -73,6 +73,7 @@ function BrandPanel(): ReactElement {
   ];
 
   return (
+    // ui-component-exception: the sign-in brand panel stays dark in every theme, so its text is white on purpose
     <div className='auth-brand-panel relative grid h-full place-items-center overflow-hidden p-12 text-white'>
       <div className='relative w-full max-w-md'>
         <p className='text-xs font-semibold tracking-[0.16em] text-(--auth-brand-highlight) uppercase'>
@@ -101,6 +102,7 @@ function BrandPanel(): ReactElement {
             </div>
           ))}
         </div>
+        {/* ui-component-exception: a faint divider on the always-dark sign-in brand panel */}
         <div className='mt-12 flex items-center gap-2.5 border-t border-white/8 pt-6 text-xs text-(--auth-brand-muted)'>
           <Blocks aria-hidden='true' className='size-4' />
           <span>{t('auth.marketingFooter')}</span>

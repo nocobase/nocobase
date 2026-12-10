@@ -42,8 +42,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
-const { default: AgentsPage } =
-  await import('../../client/pages/agents/index.js');
+const { AgentsPage } = await import('../../client/pages/agents/index.js');
 const { useNotify } = await import('../../client/hooks/use-notify.js');
 
 let agents: AgentView[] = [];
@@ -1791,7 +1790,9 @@ describe('the Agent page', () => {
     const sheet = await openAdd('coding');
     const form = await within(sheet).findByTestId('add-agent-runtime-form');
     fireEvent.click(
-      within(form).getByText('agents.add.runtime.moreTools(count=14)'),
+      within(form).getByRole('button', {
+        name: /^agents\.add\.runtime\.moreTools\(count=\d+\)$/u,
+      }),
     );
     fireEvent.click(within(form).getByTestId('add-agent-tool-gemini'));
     fireEvent.click(within(form).getByTestId('add-agent-runtime-generate'));

@@ -156,6 +156,11 @@ export interface HostDeploymentStatus {
   app: AppSnapshot | null;
   error: string | null;
   errorCode?: string;
+  /**
+   * The App may run with a configuration other than its file: a publish failed and putting the previous file back
+   * could not be reloaded either. Cleared by the App's next deployment or restart.
+   */
+  needsAttention?: boolean;
   /** Where the App's runtime stands (`running`, `starting`, `stopped`, `dormant`) and when it was last requested. */
   lifecycle?: AppLifecycleView | null;
 }
@@ -278,6 +283,13 @@ export interface HostBackup {
   version: string | null;
   /** That release's archive checksum, or the image digest an external service ran. */
   artifact: string | null;
+  /**
+   * The revision of the configuration the App ran with: the last one published to it (`publishAppConfig`), otherwise
+   * its deployment's. Absent when the App has no configuration file.
+   */
+  configRevision?: string;
+  /** The SHA-256 of that configuration file: a restore needs a deployment with the same configuration. */
+  configSha256?: string;
 }
 
 export interface HostBackupOptions {
@@ -323,6 +335,11 @@ export interface HostBackendCapabilities {
   keepBackupsOnPurge?: boolean;
   logs: boolean;
   urlModes: ('path' | 'subdomain')[];
+  /**
+   * Whether a published configuration takes effect in the running App without a restart. Without it, a `live-only`
+   * publish is refused with `CONFIG_REQUIRES_RESTART` and any other publish restarts the App.
+   */
+  liveConfigReload?: boolean;
 }
 
 export interface HostBackendDescription {
@@ -341,7 +358,112 @@ export interface HostDescription {
   /** Identifies this Host process; changes when it restarts. */
   hostId: string;
   backends: HostBackendDescription[];
-  capabilities?: { partialRestore?: boolean };
+  capabilities?: {
+    partialRestore?: boolean;
+    /** `2`: `publishAppConfig` checks configuration before writing it, takes a revision and a mode, and answers a result. */
+    configPublish?: number;
+    /** `getAppConfigStatus` is offered. */
+    configStatus?: boolean;
+    /** `restartApp` takes a reason, and an in-process App can ask its Host to restart it. */
+    appRestart?: boolean;
+  };
+}
+
+/**
+ * `live-only`: publish only when every change takes effect without a restart, otherwise refuse with
+ * `CONFIG_REQUIRES_RESTART` and change nothing. `any`: also publish changes that wait for a restart; an App whose
+ * backend cannot reload configuration is restarted.
+ */
+export type HostConfigPublishMode = 'live-only' | 'any';
+
+export interface PublishAppConfigOptions {
+  /** The control plane's revision of this configuration: a publish never moves an App back to an older one. */
+  readonly revision?: string;
+  /** `any` by default. */
+  readonly mode?: HostConfigPublishMode;
+}
+
+/** A problem found in published configuration. Paths only, never values. */
+export interface HostConfigIssue {
+  readonly path: string;
+  readonly message: string;
+  readonly level: 'error' | 'warning';
+}
+
+/** A configuration path whose deployment value is not what the App uses, because the store or the environment sets it. */
+export interface HostConfigShadowedPath {
+  readonly path: string;
+  readonly by: 'store' | 'env';
+  readonly variable?: string;
+}
+
+export type PublishAppConfigFailure =
+  | 'CONFIG_INVALID'
+  | 'CONFIG_REQUIRES_RESTART'
+  | 'CONFIG_PUBLISH_FAILED'
+  | 'APP_NOT_RUNNING'
+  | 'CONFIG_NOT_HOST_MANAGED'
+  | 'REVISION_NOT_NEWER';
+
+/** What a publish did. A refusal changes neither the file nor the running App. Never carries configuration values. */
+export type PublishAppConfigResult =
+  | {
+      readonly ok: true;
+      /** The published revision: the requested one, or the content's SHA-256 when none was given. */
+      readonly revision: string;
+      /** Paths that took effect at once; `*` when the App was restarted to take the whole file. */
+      readonly applied: readonly string[];
+      readonly pendingRestart: readonly string[];
+      readonly pendingRestartAll: readonly string[];
+      readonly shadowed: readonly HostConfigShadowedPath[];
+      /** The App was restarted to take the configuration (a backend without live reload). */
+      readonly restarted?: boolean;
+      /** The configuration namespaces that changed, as `reloadAppConfig` answers them, for older callers. */
+      readonly changedNamespaces: readonly string[];
+    }
+  | {
+      readonly ok: false;
+      readonly reason: PublishAppConfigFailure;
+      readonly issues?: readonly HostConfigIssue[];
+      /** For `CONFIG_REQUIRES_RESTART`: the paths that need a restart. */
+      readonly paths?: readonly string[];
+    };
+
+/** Where an App's configuration stands, without values. */
+export interface AppConfigHostStatus {
+  readonly appId: string;
+  readonly backend: string;
+  /** Whether a publish can take effect without a restart. */
+  readonly liveReload: boolean;
+  /** The last configuration published since the App was deployed. */
+  readonly published?: {
+    readonly revision?: string;
+    readonly publishedAt: string;
+  };
+  /** The configuration store's revision in the App. */
+  readonly storeRevision?: string;
+  /** The SHA-256 of the deployment configuration file the App runs with. */
+  readonly deploymentRevision?: string;
+  readonly pendingRestart: readonly string[];
+  readonly pendingRestartAll: readonly string[];
+  /** Paths the deployment sets whose effective value comes from the store or the environment. */
+  readonly shadowedDeploymentPaths: readonly HostConfigShadowedPath[];
+  /** Store entries the App ignores because no deployment path takes them. */
+  readonly orphans: readonly string[];
+  readonly errors: readonly {
+    readonly path: string;
+    readonly reason: string;
+  }[];
+}
+
+export interface HostRestartAppOptions {
+  /** Why the App restarts, for the Host's log; never configuration values. */
+  readonly reason?: string;
+  /**
+   * For a runtime that asked for its own restart: its version. A restart that waited behind a deployment which
+   * replaced that runtime does nothing.
+   */
+  readonly runtimeVersion?: number;
 }
 
 export interface HostScopeCheck {

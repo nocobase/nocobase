@@ -66,7 +66,7 @@ function options(current, model = 'first', effort = 'low') {
       },
     ];
   return [
-    ...(variant === 'dependent'
+    ...(['dependent', 'mixed-modes'].includes(variant)
       ? [
           {
             id: 'model',
@@ -92,17 +92,21 @@ function options(current, model = 'first', effort = 'low') {
           },
         ]
       : []),
-    {
-      id: 'mode',
-      name: 'Mode',
-      category: 'mode',
-      type: 'select',
-      currentValue: current,
-      options: [
-        { value: 'ask', name: 'Ask' },
-        { value: 'full', name: 'Full access' },
-      ],
-    },
+    ...(variant === 'mixed-modes'
+      ? []
+      : [
+          {
+            id: 'mode',
+            name: 'Mode',
+            category: 'mode',
+            type: 'select',
+            currentValue: current,
+            options: [
+              { value: 'ask', name: 'Ask' },
+              { value: 'full', name: 'Full access' },
+            ],
+          },
+        ]),
   ];
 }
 
@@ -164,9 +168,10 @@ acp
       trace('permission', reply);
     }
     if (variant === 'unsupported') return { sessionId };
-    if (variant === 'modes')
+    if (variant === 'modes' || variant === 'mixed-modes')
       return {
         sessionId,
+        ...(variant === 'mixed-modes' ? { configOptions: options('ask') } : {}),
         modes: {
           currentModeId: 'ask',
           availableModes: [
@@ -203,7 +208,7 @@ acp
     if (variant === 'reject')
       throw new acp.RequestError(-32602, 'Rejected setting');
     if (variant === 'ignore') return { configOptions: options(session.mode) };
-    if (variant === 'dependent') {
+    if (variant === 'dependent' || variant === 'mixed-modes') {
       if (params.configId === 'model') {
         session.model = params.value;
         session.effort = 'high';

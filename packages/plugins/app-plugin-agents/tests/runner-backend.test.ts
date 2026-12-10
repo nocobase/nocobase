@@ -652,3 +652,155 @@ it('streams the run’s tool calls and results as tool parts, before the text th
     1,
   );
 });
+
+it('updates ACP calls in place and streams each completion from a later batch before the turn ends', async () => {
+  const f = await fixture();
+  const agent = await f.create();
+  await agent.send(userMessage);
+  const [payload] = await claim(h, f.runner);
+  const runId = payload.run.id;
+  const report = async (action: string, body: unknown) => {
+    expect(
+      (
+        await h.request('POST', `/agents/runners/runs/${runId}/${action}`, {
+          runnerKey: f.runner.key,
+          body,
+        })
+      ).status,
+    ).toBe(200);
+    await agent.retryFinalization();
+  };
+  await report('start', {
+    workDir: '/fixture',
+    adapter: { kind: 'gemini' },
+    acceptsInput: false,
+  });
+  const [raw, sdk] = (await agent.receive())!.tee();
+  const startedAt = h.clock.now().toISOString();
+  const metaA = { toolUseId: 'a' };
+  const metaB = { toolUseId: 'b' };
+  await report('events', {
+    events: [
+      { seq: 1, at: startedAt, type: 'toolUse', tool: 'Opening', meta: metaA },
+    ],
+  });
+  h.clock.advance(1000);
+  const at = h.clock.now().toISOString();
+  const input = {
+    kind: 'read',
+    title: 'Read example.txt',
+    path: '/fixture/example.txt',
+  };
+  await report('events', {
+    events: [
+      { seq: 2, at, type: 'toolUse', tool: input.title, input, meta: metaA },
+      {
+        seq: 3,
+        at,
+        type: 'toolUse',
+        tool: 'Bash',
+        input: { command: 'ls' },
+        meta: metaB,
+      },
+    ],
+  });
+  await report('events', {
+    events: [
+      { seq: 4, at, type: 'toolResult', output: 'file contents', meta: metaA },
+      {
+        seq: 5,
+        at,
+        type: 'toolResult',
+        output: 'failed',
+        meta: { ...metaB, isError: true },
+      },
+    ],
+  });
+  // This marker lets us distinguish results streamed while running from the final history projection.
+  await report('events', {
+    events: [
+      {
+        seq: 6,
+        at,
+        type: 'status',
+        content: 'plan',
+        meta: { plan: [{ content: 'Review results', status: 'pending' }] },
+      },
+    ],
+  });
+  await report('complete', {
+    summary: 'Done',
+    handledInputIds: (await h.services.runs.detail(runId)).inputs.map(
+      (item) => item.id,
+    ),
+  });
+
+  const streamed = await chunks(raw);
+  const marker = streamed.findIndex((chunk) => chunk.type === 'data-plan');
+  expect(marker).toBeGreaterThan(0);
+  const outputs = (items: NativeUIChunk[]) =>
+    items.filter(
+      (item) =>
+        item.type === 'tool-output-available' ||
+        item.type === 'tool-output-error',
+    );
+  const expectedResults = [
+    { type: 'tool-output-available', toolCallId: 'a', output: 'file contents' },
+    { type: 'tool-output-error', toolCallId: 'b', errorText: 'failed' },
+  ];
+  expect(outputs(streamed.slice(0, marker))).toMatchObject(expectedResults);
+  expect(outputs(streamed)).toMatchObject(expectedResults);
+  expect(
+    streamed.filter((chunk) => chunk.type === 'tool-input-available'),
+  ).toMatchObject([
+    { toolCallId: 'a', toolName: 'Opening' },
+    { toolCallId: 'a', toolName: input.title, input },
+    { toolCallId: 'b', toolName: 'Bash' },
+  ]);
+
+  let live: AppUIMessage | undefined;
+  for await (const message of readUIMessageStream<AppUIMessage>({
+    stream: sdk,
+  }))
+    live = message;
+  const saved = (await agent.history()).find(
+    (message) => message.role === 'assistant',
+  );
+  const toolParts = (message?: AppUIMessage) =>
+    message?.parts
+      .filter((part) => part.type === 'dynamic-tool')
+      .map((part) => ({
+        toolCallId: part.toolCallId,
+        toolName: part.toolName,
+        input: part.input,
+        state: part.state,
+        result:
+          part.state === 'output-available'
+            ? part.output
+            : part.state === 'output-error'
+              ? part.errorText
+              : undefined,
+      }));
+  expect(toolParts(live)).toEqual(toolParts(saved));
+  expect(toolParts(saved)).toMatchObject([
+    {
+      toolCallId: 'a',
+      toolName: input.title,
+      input,
+      state: 'output-available',
+      result: 'file contents',
+    },
+    {
+      toolCallId: 'b',
+      toolName: 'Bash',
+      state: 'output-error',
+      result: 'failed',
+    },
+  ]);
+  for (const message of [live, saved])
+    expect(
+      message?.metadata?.sourceRecords?.find(
+        (source) => source.partId === 'tool:a',
+      ),
+    ).toMatchObject({ createdAt: startedAt });
+});

@@ -461,9 +461,16 @@ export function FeedbackForm({
           event.preventDefault();
           focusPendingRef.current = true;
           feedback.invalid(
+            // In the interface language, never the browser's own wording (which follows the browser, not the app).
             invalid.map((control) => ({
               field: control.dataset.fieldPath ?? control.name,
-              message: control.validationMessage,
+              message: control.validity.valueMissing
+                ? t('formFeedback.required', {
+                    defaultValue: 'Fill in this field.',
+                  })
+                : t('formFeedback.invalidValue', {
+                    defaultValue: 'Check this value.',
+                  }),
             })),
             current,
           );

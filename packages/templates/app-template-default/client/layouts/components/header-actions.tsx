@@ -340,6 +340,7 @@ function CornerBadge({
   readonly attention: boolean;
 }): ReactElement {
   return (
+    // ui-component-exception: an 11 px count badge on an icon button; text-xs would overflow its 18 px circle
     <span
       aria-hidden
       data-slot='header-action-badge'

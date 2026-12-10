@@ -78,6 +78,8 @@ const systemZhCN: SystemResource = {
   ...deviceApprovalZhCN,
   // Shared form wording overrides the defaults included by composed blocks.
   formFeedback: {
+    required: '请填写此字段。',
+    invalidValue: '请检查此值。',
     field: '此字段的值未通过校验，请检查并修改后重试。',
     invalid: '请检查标记的字段后重试。',
     failed: '保存失败，已保留您的输入，请重试。',

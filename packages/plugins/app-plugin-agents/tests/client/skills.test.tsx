@@ -27,12 +27,10 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
-const { default: SkillsPage } =
-  await import('../../client/pages/skills/index.js');
-const { default: SkillDetailPage } =
+const { SkillsPage } = await import('../../client/pages/skills/index.js');
+const { SkillDetailPage } =
   await import('../../client/pages/skills/detail/index.js');
-const { default: NewSkillPage } =
-  await import('../../client/pages/skills/new.js');
+const { NewSkillPage } = await import('../../client/pages/skills/new.js');
 
 const AT = '2026-10-01T08:00:00.000Z';
 const CONTENT =

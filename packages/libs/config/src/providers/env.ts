@@ -1,6 +1,5 @@
 import { setConfigValue, splitConfigPath } from '../path.js';
 import type {
-  ConfigMap,
   ConfigProvider,
   ConfigProviderResult,
   ConfigValue,
@@ -57,10 +56,8 @@ export function environmentProvider(
 ): ConfigProvider {
   return {
     name: options.name ?? 'environment',
-    read: async (): Promise<ConfigProviderResult> => ({
-      kind: 'map',
-      value: readEnvironment(environment, options),
-    }),
+    kind: 'environment',
+    read: async () => readEnvironment(environment, options),
   };
 }
 
@@ -188,21 +185,29 @@ export function isSecretPath(path: string): boolean {
 function readEnvironment(
   environment: Environment,
   options: EnvironmentProviderOptions,
-): ConfigMap {
+): ConfigProviderResult {
+  const variables = new Map<string, string>();
   const output = createConfigRecord();
   const pathDelimiter = options.pathDelimiter ?? '.';
+
+  const record = (key: string, path: string, value: ConfigValue): void => {
+    const segments = splitConfigPath(path, pathDelimiter);
+    variables.set(segments.join('.'), key);
+    setConfigValue(output, segments, value);
+  };
+  const result = (): ConfigProviderResult => ({
+    kind: 'map',
+    value: output,
+    metadata: { environmentVariables: Object.fromEntries(variables) },
+  });
 
   if (options.mappings) {
     for (const [key, mapping] of Object.entries(options.mappings)) {
       const value = environment[key];
       if (value === undefined) continue;
-      setConfigValue(
-        output,
-        splitConfigPath(mapping.path, pathDelimiter),
-        mapping.parse ? mapping.parse(value) : value,
-      );
+      record(key, mapping.path, mapping.parse ? mapping.parse(value) : value);
     }
-    return output;
+    return result();
   }
 
   const prefix = options.prefix ?? '';
@@ -211,11 +216,7 @@ function readEnvironment(
     if (value === undefined || !key.startsWith(prefix)) continue;
     const transformed = options.transform?.(key, value);
     if (transformed) {
-      setConfigValue(
-        output,
-        splitConfigPath(transformed[0], pathDelimiter),
-        transformed[1],
-      );
+      record(key, transformed[0], transformed[1]);
       continue;
     }
     const path = key
@@ -224,7 +225,7 @@ function readEnvironment(
       .split(keyDelimiter)
       .join(pathDelimiter);
     if (!path) continue;
-    setConfigValue(output, splitConfigPath(path, pathDelimiter), value);
+    record(key, path, value);
   }
-  return output;
+  return result();
 }

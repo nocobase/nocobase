@@ -2,6 +2,7 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useTranslation } from '@nocobase/i18n/client';
 import { XIcon } from 'lucide-react';
 import {
+  useEffect,
   createContext,
   useCallback,
   useContext,
@@ -15,7 +16,7 @@ import {
 } from 'react';
 import { useLocation, useNavigate, type To } from 'react-router';
 
-import { DiscardScope } from '#components/discard-guard';
+import { DiscardScope, FORM_SUBMIT_EVENT } from '#components/discard-guard';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -242,6 +243,24 @@ function RouteOverlayFrame({
   const isClosing = closingScope === closeScope;
   const pendingRef = useRef<Promise<void> | null>(null);
   const generationRef = useRef(0);
+  // The forms of this panel whose FeedbackForm save is running: until it settles, Esc, the backdrop, × and Cancel
+  // (`close()`) keep the panel open, so a failed save still finds its input. A page needs no `beforeClose` for it.
+  const savingRef = useRef(new Set<Element>());
+  useEffect(() => {
+    const submit = (event: Event): void => {
+      const form = event.target;
+      if (
+        !(form instanceof Element) ||
+        form.closest('[data-slot=route-overlay-content]') !== popupRef.current
+      )
+        return;
+      const { phase } = (event as CustomEvent<{ phase?: string }>).detail ?? {};
+      if (phase === 'start') savingRef.current.add(form);
+      else if (phase === 'end') savingRef.current.delete(form);
+    };
+    document.addEventListener(FORM_SUBMIT_EVENT, submit);
+    return () => document.removeEventListener(FORM_SUBMIT_EVENT, submit);
+  }, []);
 
   // A location change or concealment invalidates pending closes. Activity cleanup can resolve a form's old
   // confirmation, but that result must never navigate, including after permission is restored.
@@ -256,6 +275,8 @@ function RouteOverlayFrame({
 
   const close = useCallback((): Promise<void> => {
     if (closeBlocked) return Promise.resolve();
+    if ([...savingRef.current].some((form) => form.isConnected))
+      return Promise.resolve();
     if (pendingRef.current) return pendingRef.current;
     const requestGeneration = generationRef.current;
     setClosingScope(closeScope);

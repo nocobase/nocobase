@@ -106,6 +106,18 @@ function: Agent conversations
     "expected": "The send request returns the error reason MODEL_UNAVAILABLE."
   },
   {
+    "key": "agent-chat.business-data-read",
+    "title": "A user asks the built-in agent to look up business data",
+    "expected": "The answer identifies the requested record from the business data available to the signed-in user.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.business-endpoint-closed",
+    "title": "A user asks the built-in agent about data behind a closed endpoint",
+    "expected": "The reply explains that the endpoint is closed to the agent and gives no result for the requested data.",
+    "permission": true
+  },
+  {
     "key": "agent-chat.usage",
     "title": "A user checks usage for a resumed agent conversation",
     "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices.",
@@ -146,6 +158,11 @@ function: Agent conversations
     "expected": "The completed work is reflected as finished in the conversation.",
     "permission": true,
     "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.ollama-cloud-search",
+    "title": "A user researches a topic with an Ollama Cloud Chat Agent",
+    "expected": "With web search enabled for a Chat Agent using an Ollama Cloud service configured at https://ollama.com/api with a valid service key, the conversation shows search findings and source links for a public query."
   },
   {
     "key": "agent-chat.switch-chat-agent-search",

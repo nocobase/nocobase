@@ -28,10 +28,7 @@ import { RUNNER_PRODUCT } from '@nocobase/agent-protocol';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import {
-  createInstallRoutes,
-  installScript,
-} from '../../server/routes/runners/install.js';
+import { installScript } from '../../server/route-support/install.js';
 import { createHarness, type Harness } from './harness.js';
 
 const execFileAsync = promisify(execFile);
@@ -197,7 +194,6 @@ async function serve(dist: string): Promise<Served> {
   const harness = await createHarness({ dist: { dir: dist, npm: NPM } });
   const app = new Hono();
   app.route('/api', harness.app);
-  app.route('/api/agents/dist', createInstallRoutes({ cli: () => 'acme' }));
   const server = createServer((request, response) => {
     void (async () => {
       const answer = await app.fetch(

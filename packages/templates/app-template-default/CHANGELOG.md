@@ -1,5 +1,61 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.0
+
+## 2.0.0-beta.13
+
+### Minor Changes
+
+- c48fc3c: An application can take over a page or an API route it does not own. `nocobase plugin eject <package> <unit...>` copies a plugin's page or endpoint into `client/overrides/<package>/` or `server/overrides/<package>/`, at the path it has in the plugin, and generates the registrations in `client/overrides/index.ts` and `server/overrides/index.ts`; `--list`, `--status`, `--merged`, `--check`, `--sync` and `--remove` list, compare, record, verify, regenerate and undo. A route that cannot be ejected is overridden by a module written by hand under `server/overrides/_app/`.
+
+  The server runtime definition accepts `apiRouteOverrides`: each route takes the place of the plugin or framework route with the same method and path, in place, or takes a single path under a catch-all route such as `/auth/*`. Start fails when an override matches nothing and when an endpoint is overridden twice, and `Application#overriddenApiRoutes` lists what was taken over. A client route component override keeps the route's presentation with `presentation: 'inherit'`.
+
+  User management is the first plugin written this way: every endpoint is one route file built from `@nocobase/app-plugin-users/server/route-kit`, the Users list and the user form are thin pages built from exported hooks and components, the client is published as TypeScript source with declarations, and the package ships its server source. On a phone the Users list now keeps its table rather than showing a card per user. An anonymous request to a path under `/api/users/` that no route answers is now `404` instead of `401`.
+
+  The Default template wires both registration modules into its runtime and tests that every overridden route requires sign-in and that the directories match their registrations, with `requestOverriddenApiRoutesAnonymously()` and the `application` option of `renderWithApp()` from `@nocobase/app-testing`. The application, upgrade, plugin development and Users Skills describe the workflow.
+
+### Patch Changes
+
+- 5b76191: Make the UI component check pass on the Default template: the checker accepts a concealed file input opened by a Button, a native element in either branch of a primitive's conditional `render`, a click handler that only stops propagation, pointer dragging on a separator and a key-delegating canvas; the template's and the agents panel's attachment file name, filter condition remove button and flow diagram note rows use `Button`, and its thumbnail, long text and home capability cards carry reviewed exceptions.
+- c6726f3: Draw every badge at one compact size close to shadcn's (22px high, 6px side padding, extra-small text), and draw status badges as a light ground with coloured text, without an outline. `size='sm'` is still accepted and draws the same badge.
+- Updated dependencies [7dcca87]
+- Updated dependencies [22ca428]
+- Updated dependencies [5b76191]
+- Updated dependencies [c6726f3]
+- Updated dependencies [ba83269]
+- Updated dependencies [0709d4e]
+- Updated dependencies [f4e2488]
+- Updated dependencies [9ef3abd]
+- Updated dependencies [79dccfb]
+- Updated dependencies [c48fc3c]
+- Updated dependencies [853f73f]
+- Updated dependencies [a783550]
+  - @nocobase/app-plugin-agents@2.0.0-beta.28
+  - @nocobase/app-plugin-users@2.0.0-beta.28
+  - @nocobase/config@0.1.0-beta.4
+  - @nocobase/app-cli@1.0.0-beta.47
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.34
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.26
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.25
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.23
+  - @nocobase/app-plugin-file@1.0.0-beta.38
+  - @nocobase/app-plugin-foundation@0.1.0-beta.25
+  - @nocobase/app-plugin-i18n@1.0.0-beta.27
+  - @nocobase/app-plugin-notification@2.0.0-beta.16
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.13
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.31
+  - @nocobase/jobs@1.0.0-beta.9
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/queue@1.0.0-beta.14
+  - @nocobase/app-plugin-mail@1.0.0-beta.34
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+
 ## 2.0.0-beta.12
 
 ### Patch Changes

@@ -31,6 +31,41 @@ const dateTypes = new Map([
 ]);
 // Primitive exports that render a native <input> and pass `type` through to it.
 const inputPrimitives = new Set(['Input', 'InputGroupInput']);
+// Styling the rules of ui-rules.md keep to the theme (F1–F5): a hard-coded color, an arbitrary size, spacing, radius
+// or shadow value, and an icon library other than lucide-react.
+const palette =
+  'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
+const colorUtilities =
+  'bg|text|border|border-[trblxyse]|ring|ring-offset|fill|stroke|from|via|to|outline|decoration|divide|placeholder|caret|accent|shadow';
+const fixedColorClass = new RegExp(
+  `^-?(?:${colorUtilities})-(?:(?:${palette})-\\d{2,3}|white|black)(?:/\\d+)?$`,
+  'u',
+);
+const literalColor =
+  /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/iu;
+// Arbitrary values of the scales F2 (font size), F3 (spacing) and F4 (radius, shadow): `text-[13px]`, `p-[7px]`,
+// `gap-[5px]`, `rounded-[5px]`, `shadow-[0_1px_2px_…]`. Widths, heights and CSS variables (`w-[…]`, `text-(--x)`)
+// are left alone.
+const arbitraryScale =
+  /^-?(?:(text)-\[(?:\d|\.)[^\]]*(?:px|rem|em)\]|(p[trblxyse]?|m[trblxyse]?|gap(?:-[xy])?|space-[xy])-\[[^\]]+\]|(rounded(?:-[trblse]{1,2})?)-\[[^\]]+\]|(shadow)-\[[^\]]+\])$/u;
+const scaleRules = ['F2 font size', 'F3 spacing', 'F4 radius', 'F4 shadow'];
+const iconLibraries =
+  /^(?:@heroicons\/|react-icons(?:\/|$)|@radix-ui\/react-icons$|@tabler\/icons|phosphor-react$|@phosphor-icons\/|@ant-design\/icons|@mui\/icons-material|@fortawesome\/|react-feather$|@iconify\/|lucide$|@remixicon\/|ionicons)/u;
+// Native browser validation (V1): its message follows the browser's language, not the interface's.
+const nativeValidation = new Set([
+  'required',
+  'pattern',
+  'min',
+  'max',
+  'minLength',
+]);
+const validatedPrimitives = new Set([
+  'Input',
+  'InputGroupInput',
+  'Textarea',
+  'InputGroupTextarea',
+  'NativeSelect',
+]);
 const widgetRoles = new Set([
   'button',
   'checkbox',
@@ -46,19 +81,19 @@ const widgetRoles = new Set([
   'tab',
   'tree',
 ]);
-// Unsaved input in a create or edit form (mobile.md M7.4): the route overlay asks "Discard changes?" before every way
+// Unsaved input in a create or edit form (T3.9 in references/frontend/ui-rules.md): the route overlay asks "Discard changes?" before every way
 // out. A FeedbackForm with values and savedValues lets it compare with what is saved, a restored draft included.
 const formReplacement =
-  "FeedbackForm (#components/feedback-form) with values={form.getValues} and savedValues={the stored or blank values}, so its route overlay asks before discarding the input, a restored draft included (mobile.md M7.4); a search form takes role='search'";
+  "FeedbackForm (#components/feedback-form) with values={form.getValues} and savedValues={the stored or blank values}, so its route overlay asks before discarding the input, a restored draft included (T3.9 in references/frontend/ui-rules.md); a search form takes role='search'";
 const feedbackFormValues =
-  'values={form.getValues} (or values={() => values} for a form kept in useState) and savedValues={the stored or blank values, never the restored draft} on this FeedbackForm, so its route overlay asks before discarding the input, a restored draft or a changed Select included (mobile.md M7.4)';
+  'values={form.getValues} (or values={() => values} for a form kept in useState) and savedValues={the stored or blank values, never the restored draft} on this FeedbackForm, so its route overlay asks before discarding the input, a restored draft or a changed Select included (T3.9 in references/frontend/ui-rules.md)';
 const feedbackFormSpread =
-  'values={form.getValues} and savedValues={the stored or blank values} written on this FeedbackForm itself: a spread whose contents this file does not show cannot confirm them, so its route overlay may not ask before discarding the input (mobile.md M7.4)';
+  'values={form.getValues} and savedValues={the stored or blank values} written on this FeedbackForm itself: a spread whose contents this file does not show cannot confirm them, so its route overlay may not ask before discarding the input (T3.9 in references/frontend/ui-rules.md)';
 const draftDirty =
-  'a dirty that only adds what the form cannot show; never derive it from a draft, storage or saved flag: a stored draft never replaces the discard question (mobile.md M7.4)';
+  'a dirty that only adds what the form cannot show; never derive it from a draft, storage or saved flag: a stored draft never replaces the discard question (T3.9 in references/frontend/ui-rules.md)';
 const overlays = new Set(['RouteDialog', 'RouteDrawer']);
 const ownQuestion =
-  "the layer's own discard question: OwnDiscardQuestion only declares that this file asks about unsaved input itself through useNavigationGuard from @nocobase/app-client, and no guard here reads an unsaved state (dirty, unsaved, changed); a guard that only blocks during a save, or a kept draft, never replaces the question (mobile.md M7.4)";
+  "the layer's own discard question: OwnDiscardQuestion only declares that this file asks about unsaved input itself through useNavigationGuard from @nocobase/app-client, and no guard here reads an unsaved state (dirty, unsaved, changed); a guard that only blocks during a save, or a kept draft, never replaces the question (T3.9 in references/frontend/ui-rules.md)";
 // What a guard of a form's own reads when it asks about unsaved input, matched against identifiers, never comments or strings.
 const unsavedState = /dirty|unsaved|changed|modified/i;
 const passiveTags = new Set([
@@ -201,6 +236,12 @@ export function inspectSource(parser, text, file, root) {
   const definesFeedbackForm = /\bfunction FeedbackForm\b/.test(text);
   // Local names bound to an input primitive, including aliases.
   const inputs = new Set();
+  // Local names of the Badge primitive and of input primitives that render a native field (T1.4, V1).
+  const badges = new Set();
+  const validatingInputs = new Set();
+  // A business page: under a `pages` directory. Shared components (StatusBadge itself) may use Badge.
+  const onPage = relative(root, file).split(sep).includes('pages');
+  const definesStatusBadge = /\bfunction StatusBadge\b/.test(text);
   for (const statement of program.body) {
     if (statement.type !== 'ImportDeclaration') continue;
     const specifier = statement.source.value;
@@ -236,6 +277,8 @@ export function inspectSource(parser, text, file, root) {
         ) {
           primitives.add(name);
           if (inputPrimitives.has(imported)) inputs.add(name);
+          if (imported === 'Badge') badges.add(name);
+          if (validatedPrimitives.has(imported)) validatingInputs.add(name);
         }
       } else if (item.type === 'ImportNamespaceSpecifier') {
         if (specifier === '@nocobase/app-client') guardNamespaces.add(name);
@@ -377,7 +420,7 @@ export function inspectSource(parser, text, file, root) {
 
   const findings = [];
   const accepted = [];
-  // `exemptable` is false for the unsaved-input rules (mobile.md M7.4): no marker waives a create or edit form's
+  // `exemptable` is false for the unsaved-input rules (T3.9 in references/frontend/ui-rules.md): no marker waives a create or edit form's
   // discard question.
   function report(node, tag, replacement, type, exemptable = true) {
     const position = positionOf(node.start);
@@ -748,7 +791,7 @@ export function inspectSource(parser, text, file, root) {
     while (parentOf(node) && parentOf(node) !== program) node = parentOf(node);
     return node;
   }
-  // A table's actions column (ui-guidelines.md T1.5): one RowActions "⋮" menu, no visible header text, not pinned.
+  // A table's actions column (T1.5 in references/frontend/ui-rules.md): one RowActions "⋮" menu, no visible header text, not pinned.
   // What its cell renders is read from the column and the units of this file it names; a cell built only from
   // components of other files is left alone.
   function inspectActionColumns() {
@@ -964,7 +1007,131 @@ export function inspectSource(parser, text, file, root) {
       (downward && reach(unit, (from) => renders.get(from) ?? []))
     );
   }
+
+  // F1–F5, T1.4 and V1 of ui-rules.md. Class lists are read where styling is written: `className` and `style`, and the
+  // arguments of `cn`, `clsx`, `cva`, `cx` and `twMerge`; any other string is content, never a class list.
+  function inspectStyling() {
+    const styleCalls = new Set(['cn', 'clsx', 'cva', 'cx', 'twMerge']);
+    // Reported at the element that carries the class, so an exception marker sits where it does for a control.
+    const at = (node) => {
+      for (let item = node; item; item = parentOf(item))
+        if (item.type === 'JSXOpeningElement') return item;
+      return node;
+    };
+    const checkString = (node, value, inStyle) => {
+      if (inStyle) {
+        if (literalColor.test(value))
+          report(
+            at(node),
+            'style',
+            'a semantic token such as var(--primary) or a theme class (F1)',
+            'color',
+          );
+        return;
+      }
+      for (const token of value.split(/\s+/u)) {
+        if (!token) continue;
+        const utility = token
+          .slice(token.lastIndexOf(':') + 1)
+          .replace(/^!/u, '');
+        if (
+          fixedColorClass.test(utility) ||
+          (utility.includes('[') && literalColor.test(utility))
+        )
+          report(
+            at(node),
+            'class',
+            'a semantic token class such as bg-muted, text-muted-foreground or border-border (F1)',
+            token,
+          );
+        const scale = arbitraryScale.exec(utility);
+        if (scale) {
+          const rule = scaleRules[scale.slice(1).findIndex(Boolean)];
+          report(
+            at(node),
+            'class',
+            `a value from the scale instead of an arbitrary one (${rule})`,
+            token,
+          );
+        }
+      }
+    };
+    const strings = (node, inStyle) => {
+      if (!node) return;
+      if (node.type === 'Literal' && typeof node.value === 'string')
+        checkString(node, node.value, inStyle);
+      else if (node.type === 'TemplateElement')
+        checkString(node, node.value.cooked ?? node.value.raw, inStyle);
+      else if (node.type === 'JSXText') return;
+      forEachChild(node, (child) => strings(child, inStyle));
+    };
+    (function walk(node) {
+      if (
+        node.type === 'ImportDeclaration' &&
+        iconLibraries.test(node.source.value)
+      )
+        report(
+          node,
+          'import',
+          'icons from lucide-react (F5)',
+          node.source.value,
+        );
+      if (node.type === 'JSXAttribute' && isIdentifier(node.name)) {
+        const name = node.name.name;
+        if (name === 'className' || name === 'class')
+          return strings(node.value, false);
+        if (name === 'style') return strings(node.value, true);
+      }
+      if (
+        node.type === 'CallExpression' &&
+        isIdentifier(node.callee) &&
+        styleCalls.has(node.callee.name)
+      ) {
+        for (const argument of node.arguments) strings(argument, false);
+        return;
+      }
+      if (node.type === 'JSXOpeningElement') {
+        const tag = sourceText(node.name);
+        // T1.4: a business page shows an enumerated value through StatusBadge, never the Badge primitive directly.
+        if (
+          onPage &&
+          !definesStatusBadge &&
+          isIdentifier(node.name) &&
+          badges.has(node.name.name)
+        )
+          report(
+            node,
+            tag,
+            'StatusBadge (#components/status-badge) with a tone for a status or other enumerated value (T1.4)',
+          );
+        // V1: no browser validation on inputs; rules go in the form's own validation and show in FieldError.
+        const validated =
+          ['input', 'textarea', 'select'].includes(tag) ||
+          (isIdentifier(node.name) && validatingInputs.has(node.name.name));
+        if (validated)
+          for (const item of node.attributes)
+            if (
+              item.type === 'JSXAttribute' &&
+              isIdentifier(item.name) &&
+              nativeValidation.has(item.name.name) &&
+              !(
+                item.value?.type === 'JSXExpressionContainer' &&
+                item.value.expression.type === 'Literal' &&
+                item.value.expression.value === false
+              )
+            )
+              report(
+                item,
+                tag,
+                `a rule in the form's validation shown by FieldError in the interface language instead of the native ${item.name.name} (V1)`,
+                item.name.name,
+              );
+      }
+      forEachChild(node, walk);
+    })(program);
+  }
   inspectActionColumns();
+  inspectStyling();
   visit(program);
   for (const exception of exceptions.values()) {
     if (!exception.used)

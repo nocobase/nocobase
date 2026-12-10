@@ -6,7 +6,10 @@ import { prepareRuntimeDatabaseDrivers } from '@nocobase/app-server/runtime';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { isPlaceholderSecret } from '@nocobase/app-server/config';
+import {
+  isPlaceholderSecret,
+  type ConfigIssue,
+} from '@nocobase/app-server/config';
 import {
   checkConnections,
   MissingDatabaseDriversError,
@@ -14,7 +17,8 @@ import {
   type ConnectionCheckResult,
 } from '@nocobase/app-server/database';
 
-import type { AppCommandRuntime } from '../context.ts';
+import { inspectConfigStore } from './config-store.ts';
+import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
 import {
   detectConfigInitMode,
   installCommand,
@@ -39,7 +43,13 @@ export type ConfigCheckCode =
   | 'unknown-key'
   | 'unexpanded-reference'
   | 'invalid'
-  | 'connection-failed';
+  | 'connection-failed'
+  | 'CONFIG_STORE_ORPHAN'
+  | 'CONFIG_STORE_UNSEALABLE'
+  | 'CONFIG_STORE_DISABLED'
+  | 'CONFIG_STORE_UNAVAILABLE'
+  | 'CONFIG_STORE_FILE_UNDER_HOST'
+  | 'CONFIG_READ_BEFORE_STORE';
 
 export type ConfigCheckFinding =
   | DriverDependencyFinding
@@ -67,6 +77,7 @@ export interface ConfigCheckOptions {
   readonly rootDir: string;
   /** Loads the application exactly as a start would, without starting it. */
   readonly loadRuntime: () => Promise<AppCommandRuntime>;
+  readonly createApp?: AppCommandContext['createApp'];
   readonly connect?: ConfigCheckConnectMode;
   readonly connectTimeoutMs?: number;
   readonly retry?: string;
@@ -80,6 +91,13 @@ export interface ConfigCheckResult {
   readonly configFile?: string;
   readonly findings: readonly ConfigCheckFinding[];
   readonly connections: readonly ConnectionCheckResult[];
+  /**
+   * Saved settings that differ from the deployment configuration and take effect on the next restart (of all instances
+   * for `pendingRestartAll`). The check starts its own instance, so it cannot tell whether a running instance has
+   * already restarted with them.
+   */
+  readonly pendingRestart?: readonly string[];
+  readonly pendingRestartAll?: readonly string[];
   /**
    * What the browser receives through `config.public`, nested under section names. Lets a change be checked without
    * opening the application.
@@ -125,18 +143,8 @@ export async function runConfigCheck(
     );
 
     findings.push(...secretFindings(runtime, configFile));
-    // The rules each section declares with defineAppConfig, the same ones a start enforces.
-    for (const issue of await runtime.config.validate()) {
-      findings.push({
-        level: issue.level,
-        code: 'invalid',
-        key: issue.path,
-        message: `${issue.path} ${issue.message}`,
-        ...(issue.fix ? { fix: issue.fix } : {}),
-      });
-    }
 
-    const layers = runtime.config.layers();
+    const layers = runtime.config.layers({ redacted: false });
     const known = new Set([
       ...Object.keys(layers.defaults),
       ...(await exampleSections(runtime.paths.deploymentRootDir)),
@@ -167,6 +175,80 @@ export async function runConfigCheck(
     }
     const database = runtime.config.get<AppDatabaseConfig>('database');
     const connectMode = options.connect ?? 'auto';
+    // Startup validates the configuration with the store's values applied, so a valid stored value can correct a
+    // deployment value. Validate after reading the store; a store that cannot be read leaves the deployment values.
+    let storeRejected = false;
+    try {
+      const warnings = await inspectConfigStore(
+        runtime,
+        options.createApp,
+        connectMode !== 'never',
+        { reportInvalid: true, previewRestart: true },
+      );
+      for (const warning of warnings) {
+        const code =
+          warning.code === 'CONFIG_STORE_ORPHAN' ||
+          warning.code === 'CONFIG_STORE_UNSEALABLE' ||
+          warning.code === 'CONFIG_STORE_DISABLED' ||
+          warning.code === 'CONFIG_STORE_UNAVAILABLE' ||
+          warning.code === 'CONFIG_READ_BEFORE_STORE'
+            ? warning.code
+            : 'invalid';
+        findings.push({
+          level: warning.level,
+          code,
+          key: warning.path,
+          message: warning.message,
+          // The value cannot be read, so only setting it again or returning to the default resolves it.
+          ...(code === 'CONFIG_STORE_UNSEALABLE'
+            ? {
+                fix: `pnpm nocobase config unset ${warning.path} --target store`,
+              }
+            : {}),
+        });
+      }
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'CONFIG_INVALID' &&
+        'issues' in error
+      ) {
+        // Attaching the store refused the configuration as startup would. Its errors are in status() below.
+        storeRejected = true;
+        for (const issue of error.issues as readonly ConfigIssue[]) {
+          if (issue.level === 'error') continue;
+          findings.push(validationFinding(issue));
+        }
+      } else if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'CONFIG_STORE_FILE_UNDER_HOST'
+      ) {
+        findings.push({
+          level: 'error',
+          code: error.code,
+          key: 'config.store.type',
+          message: error.message,
+        });
+      } else throw error;
+    }
+    // The rules each section declares with defineAppConfig, the same ones a start enforces.
+    if (!storeRejected) {
+      for (const issue of await runtime.config.validate())
+        findings.push(validationFinding(issue));
+    }
+    const { pendingRestart, pendingRestartAll, errors } =
+      runtime.config.status();
+    for (const issue of errors) {
+      findings.push({
+        level: 'error',
+        code: 'invalid',
+        key: issue.path,
+        message: issue.message,
+        fix: issue.fix,
+      });
+    }
     const connections =
       database === undefined ||
       database.default === 'none' ||
@@ -194,11 +276,23 @@ export async function runConfigCheck(
       configFile: existsSync(configFile) ? configFile : undefined,
       findings,
       connections,
+      pendingRestart,
+      pendingRestartAll,
       public: runtime.config.publicValues(),
     };
   } finally {
     await runtime.scope.destroy();
   }
+}
+
+function validationFinding(issue: ConfigIssue): ConfigCheckFinding {
+  return {
+    level: issue.level,
+    code: 'invalid',
+    key: issue.path,
+    message: `${issue.path} ${issue.message}`,
+    ...(issue.fix ? { fix: issue.fix } : {}),
+  };
 }
 
 /** Turns a failed load into findings, one per missing driver when that is what failed. */

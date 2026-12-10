@@ -19,6 +19,25 @@ const variant = process.env.ACP_FIXTURE_VARIANT;
 let pending;
 let openingId;
 let model = 'one';
+let mode = 'default';
+const commandCode = process.env.ACP_FIXTURE_AGENT_NAME === 'Command Code';
+const modeIds =
+  process.env.ACP_FIXTURE_MODES?.split(',') ??
+  (commandCode
+    ? ['default', 'auto-accept', 'plan', 'dont-ask', 'bypass']
+    : undefined);
+const modes = () =>
+  modeIds && {
+    currentModeId: mode,
+    availableModes: modeIds.map((id) => ({ id, name: id })),
+  };
+const legacyModels = () => ({
+  currentModelId: model,
+  availableModels: [
+    { modelId: 'one', name: 'Model One' },
+    { modelId: 'two', name: 'Model Two' },
+  ],
+});
 const config = () => [
   {
     id: 'model-option',
@@ -49,7 +68,12 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   if (id === 'permission-1' && message.result) {
     send({
       id: openingId,
-      result: { sessionId: 'fixture-session', configOptions: config() },
+      result: {
+        sessionId: 'fixture-session',
+        ...(modeIds
+          ? { modes: modes(), models: legacyModels() }
+          : { configOptions: config() }),
+      },
     });
     return;
   }
@@ -151,18 +175,11 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     return result({
       sessionId: 'fixture-session',
+      modes: modes(),
       ...(variant === 'unsupported'
         ? {}
         : variant === 'legacy'
-          ? {
-              models: {
-                currentModelId: model,
-                availableModels: [
-                  { modelId: 'one', name: 'Model One' },
-                  { modelId: 'two', name: 'Model Two' },
-                ],
-              },
-            }
+          ? { models: legacyModels() }
           : { configOptions: config() }),
     });
   }
@@ -173,14 +190,25 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
       if (variant === 'modelServiceOutage')
         return error(-32603, 'HTTP 503: Model service temporarily unavailable');
     }
-    if (variant !== 'misapply') model = params.value;
+    if (params.configId === 'model-option' && variant !== 'misapply')
+      model = params.value;
     return result({ configOptions: config() });
+  }
+  if (method === 'session/set_mode') {
+    if (!modeIds?.includes(params.modeId)) return error(-32602);
+    mode = params.modeId;
+    return result({});
   }
   if (method === 'session/set_model') {
     model = params.modelId;
     return result({});
   }
   if (method === 'session/prompt') {
+    if (
+      process.env.ACP_FIXTURE_AGENT_NAME === 'Command Code' &&
+      mode !== 'bypass'
+    )
+      return error(-32603, 'Expected bypass mode before prompting');
     if (variant === 'promptAuth') return error(-32000);
     if (variant === 'hang') {
       pending = id;
@@ -198,6 +226,38 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     update(`cwd=${process.cwd()} model=${model}`);
     update(params.prompt.map((item) => item.text).join('\n'));
+    if (variant === 'late-tool-details') {
+      const locations = [{ path: '/work/example.txt', line: 2 }];
+      const completed = {
+        status: 'completed',
+        title: 'Read example.txt',
+        rawOutput: 'read result',
+      };
+      for (const update of [
+        {
+          sessionUpdate: 'tool_call',
+          title: 'Opening file',
+          rawInput: { offset: 2 },
+        },
+        { kind: 'read', locations },
+        { status: 'in_progress', kind: 'read', locations },
+        completed,
+        completed,
+      ]) {
+        send({
+          method: 'session/update',
+          params: {
+            sessionId: 'fixture-session',
+            update: {
+              sessionUpdate: 'tool_call_update',
+              toolCallId: 'tool-1',
+              ...update,
+            },
+          },
+        });
+      }
+      return result({ stopReason: 'end_turn' });
+    }
     const command = process.env.ACP_FIXTURE_LONG_COMMAND;
     send({
       method: 'session/update',

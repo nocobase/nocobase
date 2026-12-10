@@ -8,6 +8,7 @@ import type { AppUIPhase } from '../../../../shared/ui-message.js';
 import type { ConversationService } from '../../../core/conversations/ports.js';
 import type { TxRunner } from '../../../kernel/tx.js';
 import type { OnlineAgentConfigurator } from '../configuration.js';
+import type { RunnerToolStep } from './projection.js';
 
 export type Execution = {
   id: string;
@@ -23,11 +24,12 @@ export type Execution = {
     {
       index: number;
       type: 'text' | 'reasoning' | 'tool';
+      createdAt?: string;
       toolResultSeq?: number;
     }
   >;
-  /** Each tool part written to the stream, and whether its result was too. */
-  toolStates: Map<string, 'input' | 'done'>;
+  /** Latest input written for each pending tool, or a marker once the result is written. */
+  toolStates: Map<string, RunnerToolStep | 'done'>;
   /** The last run event seq whose tool step was read. */
   stepSeq: number;
   ready: boolean;

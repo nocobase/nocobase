@@ -186,6 +186,26 @@ describe('the catalog', () => {
     expect(find(source, 'app sync-orders')).not.toHaveProperty('package');
   });
 
+  it('lists the config file commands in source and deployment', () => {
+    for (const catalog of [source, deployment]) {
+      for (const operation of ['set', 'unset']) {
+        expect(find(catalog, `config ${operation}`)).toMatchObject({
+          source: 'builtin',
+          json: true,
+          dryRun: true,
+          flags: expect.arrayContaining([
+            expect.objectContaining({ name: 'if-revision' }),
+          ]),
+        });
+      }
+      expect(find(catalog, 'config get')).toMatchObject({
+        source: 'builtin',
+        json: true,
+        dryRun: false,
+      });
+    }
+  });
+
   it('describes arguments, flags and examples', () => {
     expect(find(source, 'app sync-orders')).toEqual({
       id: 'app sync-orders',

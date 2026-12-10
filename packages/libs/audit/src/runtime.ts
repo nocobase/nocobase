@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   Application,
   ApplicationConfig,
@@ -41,6 +42,25 @@ export class AuditProvider<
     // the service during composition so audit can shut down before those providers.
     app.container.instance(auditServiceToken, this.coordinator);
     const { config, paths } = app;
+    config.setRuntimeHooks?.({
+      audit: ({ action, paths: keys, actor, metadata }) =>
+        this.coordinator.record({
+          requestId: randomUUID(),
+          resource: 'config',
+          action,
+          operationName: `config.${action}`,
+          targets: keys.map((key) => ({ collection: 'configEntries', key })),
+          ...(metadata ? { metadata } : {}),
+          actor: actor
+            ? { type: 'user', userId: actor }
+            : { type: 'anonymous' },
+          roles: [],
+          outcome: 'success',
+          status: 200,
+          durationMs: 0,
+          occurredAt: new Date().toISOString(),
+        }),
+    });
     app.addApiMiddleware({
       name: namespace,
       register: async (router) => {

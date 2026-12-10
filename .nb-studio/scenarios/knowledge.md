@@ -71,6 +71,12 @@ function: Knowledge spaces and documents
     "permission": true
   },
   {
+    "key": "knowledge.demo-index-status",
+    "title": "A demo visitor checks a document's indexing status",
+    "expected": "The knowledge space and the open document show current indexing status without a refresh error.",
+    "permission": true
+  },
+  {
     "key": "knowledge.verify",
     "title": "An authorized reviewer verifies a document",
     "expected": "The document shows the recorded verification.",

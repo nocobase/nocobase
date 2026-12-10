@@ -1,0 +1,824 @@
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import {
+  configNotifierRegistryToken,
+  restartOrchestratorToken,
+  summarizeConfigNodes,
+  type ConfigChangeListener,
+  type RestartOrchestrator,
+} from '@nocobase/app-server/config';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { databaseManagerToken } from '@nocobase/db';
+import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
+import {
+  ApiError,
+  findApiDocumentSchemaProblems,
+  findUndeclaredApiRoutes,
+  generateApiDocument,
+} from '@nocobase/app-server/router';
+import { ServiceContainer, ServiceProvider } from '@nocobase/service-provider';
+import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { configAccess } from '../../shared/access.js';
+import { configSyncToken } from '../../server/tokens.js';
+import configRoutes from '../../server/routes/config.js';
+import { start } from '../helpers/app.js';
+
+type Identity = 'anonymous' | 'none' | 'read' | 'update';
+
+const secret = 'test-fixture-value';
+const secretsKeys = `1:${randomBytes(32).toString('hex')}`;
+const cleanups: (() => Promise<unknown>)[] = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+/** A notifier adapter whose instances in this process all reach each other, as a shared broker would. */
+const bus = new Set<ConfigChangeListener>();
+class SharedBusProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name: string = 'test/shared-bus';
+  public override register(): void {
+    this.app.container.resolve(configNotifierRegistryToken).register(
+      'testBus',
+      () => {
+        const own = new Set<ConfigChangeListener>();
+        return {
+          async publish(event) {
+            for (const listener of [...bus]) await listener(event);
+          },
+          subscribe(listener) {
+            own.add(listener);
+            bus.add(listener);
+            return () => {
+              own.delete(listener);
+              bus.delete(listener);
+            };
+          },
+          shutdown() {
+            for (const listener of own) bus.delete(listener);
+            return Promise.resolve();
+          },
+        };
+      },
+      { sharing: 'shared' },
+    );
+  }
+}
+
+async function application(
+  options: {
+    readonly env?: Record<string, string>;
+    readonly adapter?: string;
+    readonly providers?: readonly (typeof SharedBusProvider)[];
+    readonly restartOrchestrator?: AppRestartOrchestrator;
+  } = {},
+): Promise<TestApp> {
+  const env = { SECRETS_KEYS: secretsKeys, ...options.env };
+  const fixture = await createTestApp({
+    createServer: (server) =>
+      start(
+        server,
+        options.providers ?? [],
+        options.restartOrchestrator
+          ? { restartOrchestrator: options.restartOrchestrator }
+          : undefined,
+      ),
+    server: { env },
+    config: {
+      config: {
+        store: { type: 'database' },
+        notifier: { adapter: options.adapter ?? 'inProcess' },
+        sync: { pollIntervalMs: 0 },
+      },
+    },
+  });
+  cleanups.push(() => fixture.close());
+  return fixture;
+}
+
+/** The test application started with `database.default: none`, as an application without a database runs. */
+async function withoutDatabase(env: Record<string, string>) {
+  const directory = mkdtempSync(path.join(tmpdir(), 'config-no-database-'));
+  cleanups.push(() => rm(directory, { recursive: true, force: true }));
+  const configPath = path.join(directory, 'config.yml');
+  writeFileSync(configPath, 'database:\n  default: none\n');
+  const server = await start({
+    configPath,
+    env: {
+      SECRETS_KEYS: secretsKeys,
+      APP_STORAGE_DIR: path.join(directory, 'storage'),
+      ...env,
+    },
+    viteDevUrl: false,
+  });
+  cleanups.push(() => server.close());
+  return server;
+}
+
+/**
+ * The configuration routes of `fixture`, behind stand-ins for authentication and authorization, with the node status
+ * service the application registered. Without `sync` that service is left out.
+ */
+async function routerFor(
+  fixture: Pick<TestApp, 'application'>,
+  identity: () => Identity,
+  { sync = true }: { readonly sync?: boolean } = {},
+) {
+  const required = vi.fn();
+  const container = new ServiceContainer();
+  container.singleton(authenticationToken, () => ({
+    required:
+      () =>
+      async (
+        context: { json: (body: unknown, status: number) => unknown },
+        next: () => Promise<void>,
+      ) => {
+        if (identity() === 'anonymous')
+          return context.json({ code: 'UNAUTHENTICATED' }, 401);
+        await next();
+        return undefined;
+      },
+  }));
+  const allowed = (access: { action: string }) =>
+    identity() === 'update' ||
+    (identity() === 'read' && access.action === 'read');
+  container.singleton(authorizationToken, () => ({
+    middleware:
+      () =>
+      async (
+        context: { set: (key: string, value: unknown) => void },
+        next: () => Promise<void>,
+      ) => {
+        context.set('authz', {
+          identity: { principal: { type: 'user', id: 'admin-1' } },
+          can: (access: { action: string }) => Promise.resolve(allowed(access)),
+          require: (access: { action: string }) => {
+            required(access);
+            if (!allowed(access))
+              throw new ApiError({
+                status: 'PERMISSION_DENIED',
+                reason: 'AUTHORIZATION_DENIED',
+                domain: 'authorization',
+                message: 'Denied.',
+              });
+            return Promise.resolve();
+          },
+        });
+        await next();
+      },
+  }));
+  if (sync && fixture.application.container.has(configSyncToken))
+    container.instance(
+      configSyncToken,
+      fixture.application.container.resolve(configSyncToken),
+    );
+  const router = await configRoutes.createRouter({
+    container,
+    config: fixture.application.config,
+  } as unknown as AppPluginApplication);
+  const call = async (
+    method: string,
+    url: string,
+    body?: unknown,
+  ): Promise<{ status: number; body: any }> => {
+    const response = await router.request(url, {
+      method,
+      ...(body === undefined
+        ? {}
+        : {
+            body: JSON.stringify(body),
+            headers: { 'content-type': 'application/json' },
+          }),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  return { router, required, call, container };
+}
+
+describe('configuration API', () => {
+  it('lists items with sources, defaults and permissions, and refuses callers without a grant', async () => {
+    let identity: Identity = 'update';
+    const fixture = await application({
+      env: { APP_FEATURE_LEVEL: 'warn' },
+    });
+    const { call, required } = await routerFor(fixture, () => identity);
+
+    const write = await call('PATCH', '/config', {
+      expectedRevision: '0',
+      changes: [
+        { op: 'set', path: 'feature.label', value: 'stored' },
+        { op: 'set', path: 'feature.key', value: secret },
+        { op: 'set', path: 'feature.level', value: 'debug' },
+      ],
+    });
+    expect(write).toMatchObject({
+      status: 200,
+      body: {
+        data: {
+          revision: '1',
+          changed: true,
+          changedPaths: ['feature.label', 'feature.key', 'feature.level'],
+          takesEffect: 'shadowed',
+          shadowed: [{ path: 'feature.level', variable: 'APP_FEATURE_LEVEL' }],
+          hint: expect.stringContaining('APP_FEATURE_LEVEL'),
+        },
+      },
+    });
+    expect(JSON.stringify(write.body)).not.toContain(secret);
+
+    const list = await call('GET', '/config?section=feature');
+    expect(list.status).toBe(200);
+    expect(JSON.stringify(list.body)).not.toContain(secret);
+    const items = Object.fromEntries(
+      (list.body.data as { path: string }[]).map((item) => [item.path, item]),
+    );
+    expect(list.body.meta).toMatchObject({
+      total: 3,
+      revision: { store: '1', deployment: expect.any(String) },
+      status: { store: { name: 'database' } },
+    });
+    // A restart setting keeps its running value until the restart.
+    expect(fixture.application.config.get('feature.label')).toBe('deployment');
+    expect(items['feature.label']).toMatchObject({
+      value: 'deployment',
+      pendingValue: 'stored',
+      source: 'store',
+      baseValue: 'deployment',
+      baseSource: { source: 'defaults' },
+      status: 'pendingRestart',
+      actions: ['set', 'reset'],
+      editable: true,
+    });
+    expect(items['feature.key']).toMatchObject({
+      value: '[redacted]',
+      secret: true,
+    });
+    expect(items['feature.level']).toMatchObject({
+      value: 'warn',
+      source: 'env',
+      variable: 'APP_FEATURE_LEVEL',
+      storeValue: 'debug',
+      shadowedBy: 'APP_FEATURE_LEVEL',
+      status: 'lockedByEnv',
+      readonlyReason: 'shadowedByEnv',
+      editable: false,
+      actions: ['set', 'reset'],
+    });
+    const filtered = await call(
+      'GET',
+      '/config?path=feature.level&path=feature.key&status=lockedByEnv',
+    );
+    expect(filtered.body.meta.total).toBe(1);
+    expect(required).toHaveBeenCalledWith(configAccess('read'));
+
+    identity = 'read';
+    // Without update permission the permission is the reason for every item, whatever else would also stop a write.
+    const readOnly = await call('GET', '/config?section=feature');
+    expect(readOnly.body.data).toHaveLength(3);
+    for (const item of readOnly.body.data)
+      expect(item).toMatchObject({
+        editable: false,
+        readonlyReason: 'noPermission',
+        actions: [],
+      });
+    expect(
+      (
+        await call('PATCH', '/config', {
+          expectedRevision: '1',
+          changes: [{ op: 'unset', path: 'feature.label' }],
+        })
+      ).status,
+    ).toBe(403);
+    identity = 'none';
+    expect((await call('GET', '/config')).status).toBe(403);
+    identity = 'anonymous';
+    expect((await call('GET', '/config')).status).toBe(401);
+  });
+
+  it('previews without writing, keeps redacted secrets, maps refusals and conflicts', async () => {
+    const fixture = await application({
+      env: { APP_CONFIG_STORE: 'database' },
+    });
+    const { call } = await routerFor(fixture, () => 'update');
+    const audit = vi.fn();
+    fixture.application.config.setRuntimeHooks!({ audit });
+
+    const preview = await call('PATCH', '/config', {
+      expectedRevision: '0',
+      dryRun: true,
+      changes: [{ op: 'set', path: 'feature.level', value: 'debug' }],
+    });
+    expect(preview.body.data).toMatchObject({
+      dryRun: true,
+      revision: '0',
+      takesEffect: 'now',
+      changed: true,
+      changedPaths: ['feature.level'],
+    });
+    expect(fixture.application.config.get('feature.level')).toBe('info');
+    expect(audit).not.toHaveBeenCalled();
+
+    const live = await call('PATCH', '/config', {
+      expectedRevision: '0',
+      changes: [
+        { op: 'set', path: 'feature.level', value: 'debug' },
+        { op: 'set', path: 'feature.key', value: secret },
+      ],
+    });
+    expect(live.body.data).toMatchObject({
+      revision: '1',
+      applied: ['feature.level'],
+      takesEffect: 'restart',
+    });
+    expect(fixture.application.config.get('feature.level')).toBe('debug');
+    expect(audit).toHaveBeenCalledWith({
+      action: 'update',
+      paths: ['feature.level', 'feature.key'],
+      actor: 'admin-1',
+      metadata: {
+        ops: { 'feature.level': 'set', 'feature.key': 'set' },
+        revision: { before: '0', after: '1' },
+      },
+    });
+    expect(JSON.stringify(audit.mock.calls)).not.toContain(secret);
+
+    // The second write based on the same revision loses.
+    const stale = await call('PATCH', '/config', {
+      expectedRevision: '0',
+      changes: [{ op: 'set', path: 'feature.level', value: 'warn' }],
+    });
+    expect(stale).toMatchObject({
+      status: 409,
+      body: {
+        error: {
+          reason: 'CONFIG_REVISION_CONFLICT',
+          domain: 'config',
+          metadata: { current: '1' },
+        },
+      },
+    });
+    const unchanged = await call('PATCH', '/config', {
+      expectedRevision: '1',
+      changes: [
+        { op: 'set', path: 'feature.key', value: '[redacted]' },
+        { op: 'set', path: 'feature.level', value: 'debug' },
+      ],
+    });
+    expect(unchanged.body.data).toMatchObject({
+      changed: false,
+      changedPaths: [],
+      revision: '1',
+    });
+    expect(audit).toHaveBeenCalledTimes(1);
+    const refused = await call('PATCH', '/config', {
+      expectedRevision: '1',
+      changes: [{ op: 'set', path: 'secrets.keys', value: 'x' }],
+    });
+    expect(refused).toMatchObject({
+      status: 400,
+      body: {
+        error: {
+          reason: 'CONFIG_PATH_NOT_WRITABLE',
+          metadata: { paths: [{ path: 'secrets.keys' }] },
+        },
+      },
+    });
+    const mismatch = await call('PATCH', '/config', {
+      expectedRevision: '1',
+      changes: [{ op: 'set', path: 'feature.level', value: 3 }],
+    });
+    expect(mismatch).toMatchObject({
+      status: 400,
+      body: { error: { reason: 'CONFIG_TYPE_MISMATCH' } },
+    });
+    expect(
+      (
+        await call('PATCH', '/config', {
+          expectedRevision: '1',
+          changes: [],
+        })
+      ).status,
+    ).toBe(400);
+  });
+
+  it('restarts through a registered orchestrator only when something waits', async () => {
+    const fixture = await application();
+    const { call } = await routerFor(fixture, () => 'update');
+    expect(
+      await call('POST', '/config/restart', { scope: 'auto' }),
+    ).toMatchObject({
+      status: 400,
+      body: { error: { reason: 'CONFIG_RESTART_UNAVAILABLE' } },
+    });
+    const orchestrator: RestartOrchestrator = { restart: vi.fn() };
+    fixture.application.container.instance(
+      restartOrchestratorToken,
+      orchestrator,
+    );
+    expect(
+      await call('POST', '/config/restart', { scope: 'auto' }),
+    ).toMatchObject({
+      status: 409,
+      body: { error: { reason: 'CONFIG_RESTART_NOT_NEEDED' } },
+    });
+    await call('PATCH', '/config', {
+      expectedRevision: '0',
+      changes: [{ op: 'set', path: 'feature.label', value: 'next' }],
+    });
+    const status = await call('GET', '/config/status');
+    expect(status.body.data).toMatchObject({
+      storeRevision: '1',
+      nodes: { total: 1, online: 1, applied: 1, pendingRestart: 1 },
+      items: [{ pendingRestart: ['feature.label'] }],
+    });
+    const restart = await call('POST', '/config/restart', { scope: 'auto' });
+    expect(restart).toMatchObject({
+      status: 202,
+      body: { data: { scope: 'rolling', paths: ['feature.label'] } },
+    });
+    expect(orchestrator.restart).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'rolling', paths: ['feature.label'] }),
+    );
+  });
+
+  it('wires scope.restartOrchestrator from the Host into POST /api/config/restart', async () => {
+    const restart = vi.fn(async () => ({ accepted: true as const }));
+    const fixture = await application({
+      restartOrchestrator: { restart },
+    });
+    const { call } = await routerFor(fixture, () => 'update');
+    await call('PATCH', '/config', {
+      expectedRevision: '0',
+      changes: [{ op: 'set', path: 'feature.label', value: 'hosted-next' }],
+    });
+    const response = await call('POST', '/config/restart', { scope: 'auto' });
+    expect(response).toMatchObject({
+      status: 202,
+      body: { data: { scope: 'rolling', paths: ['feature.label'] } },
+    });
+    expect(restart).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'rolling', paths: ['feature.label'] }),
+    );
+  });
+
+  it.each([
+    { store: 'file', sync: true, database: undefined },
+    { store: 'none', sync: true, database: undefined },
+    { store: 'database', sync: false, database: undefined },
+    { store: 'database', sync: true, database: 'none' as const },
+  ])(
+    'serves the $store store without node status (node service: $sync, database: $database) and restarts this instance',
+    async ({ store, sync, database }) => {
+      const env = { APP_CONFIG_STORE: store };
+      const fixture = database
+        ? await withoutDatabase(env)
+        : await application({ env });
+      if (database)
+        expect(fixture.application.container.has(configSyncToken)).toBe(false);
+      const { call, container } = await routerFor(fixture, () => 'update', {
+        sync,
+      });
+      const list = await call('GET', '/config');
+      expect(list.status).toBe(200);
+      expect(await call('GET', '/config/status')).toMatchObject({
+        status: 400,
+        body: { error: { reason: 'CONFIG_NODE_STATUS_UNAVAILABLE' } },
+      });
+      const orchestrator: RestartOrchestrator = { restart: vi.fn() };
+      container.instance(restartOrchestratorToken, orchestrator);
+      expect(
+        await call('POST', '/config/restart', { scope: 'auto', force: true }),
+      ).toMatchObject({ status: 202, body: { data: { scope: 'rolling' } } });
+      if (store !== 'file') return;
+      // A conflict reports the YAML store's own revision, not the database's.
+      const revision = list.body.meta.revision.store as string;
+      const write = await call('PATCH', '/config', {
+        expectedRevision: revision,
+        changes: [{ op: 'set', path: 'feature.label', value: 'next' }],
+      });
+      expect(write.status).toBe(200);
+      expect(
+        await call('PATCH', '/config', {
+          expectedRevision: revision,
+          changes: [{ op: 'set', path: 'feature.label', value: 'again' }],
+        }),
+      ).toMatchObject({
+        status: 409,
+        body: { error: { metadata: { current: write.body.data.revision } } },
+      });
+      expect(write.body.data.revision).not.toBe('1');
+    },
+  );
+
+  it('declares every route in the API document', async () => {
+    const fixture = await application();
+    const { router } = await routerFor(fixture, () => 'update');
+    expect(findUndeclaredApiRoutes(router)).toEqual([]);
+    const document = await generateApiDocument(router, {
+      info: { title: 'Test', version: '1.0.0' },
+    });
+    expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+    expect(
+      Object.values(document.paths ?? {}).flatMap((item) =>
+        ['get', 'patch', 'post'].flatMap(
+          (method) =>
+            (item as Record<string, { operationId?: string } | undefined>)[
+              method
+            ]?.operationId ?? [],
+        ),
+      ),
+    ).toEqual(['configGet', 'configUpdate', 'configStatus', 'configRestart']);
+  });
+});
+
+describe('configuration synchronization', () => {
+  it('converges two instances through the notifier and records their node status', async () => {
+    const first = await application({
+      adapter: 'testBus',
+      providers: [SharedBusProvider],
+    });
+    const second = await start(
+      {
+        configPath: first.config.path,
+        env: {
+          SECRETS_KEYS: secretsKeys,
+          APP_STORAGE_DIR: path.join(first.config.directory, 'second'),
+          APP_CONFIG_NODE_ID: 'second',
+        },
+        viteDevUrl: false,
+      },
+      [SharedBusProvider],
+    );
+    cleanups.push(() => second.close());
+    const sync = first.application.container.resolve(configSyncToken);
+    const events: unknown[] = [];
+    bus.add((event) => {
+      events.push(event);
+    });
+    cleanups.push(async () => bus.clear());
+    // The application's own update, not a route, announces the write; polling is off.
+    const result = await first.application.config.update!(
+      [{ op: 'set', path: 'feature.level', value: 'debug' }],
+      { expectedRevision: '0' },
+    );
+    expect(result.takesEffect).toBe('now');
+    expect(second.application.config.get('feature.level')).toBe('debug');
+    expect(events).toHaveLength(1);
+    // Writing the same value again changes nothing and announces nothing.
+    const again = await first.application.config.update!(
+      [{ op: 'set', path: 'feature.level', value: 'debug' }],
+      { expectedRevision: '1' },
+    );
+    expect(again).toMatchObject({ changed: [], revision: '1' });
+    expect(events).toHaveLength(1);
+
+    const status = await sync.status();
+    expect(status).toMatchObject({
+      storeRevision: '1',
+      notifier: { adapter: 'testBus', sharing: 'shared' },
+      nodes: { total: 2, online: 2, applied: 2, pendingRestart: 0 },
+      deploymentRevisionDiverged: false,
+      envRevisionDiverged: false,
+      warnings: [],
+    });
+    expect(status.items.map(({ nodeId }) => nodeId)).toContain('second');
+
+    await second.close();
+    expect((await sync.status()).nodes.total).toBe(1);
+  });
+
+  it('converges by polling without a shared notifier and reports divergent layers', async () => {
+    const first = await application();
+    const second = await start({
+      configPath: first.config.path,
+      env: {
+        SECRETS_KEYS: secretsKeys,
+        APP_STORAGE_DIR: path.join(first.config.directory, 'second'),
+        APP_CONFIG_NODE_ID: 'second',
+        APP_FEATURE_LEVEL: 'warn',
+      },
+      viteDevUrl: false,
+    });
+    cleanups.push(() => second.close());
+    const sync = first.application.container.resolve(configSyncToken);
+    await first.application.config.update!(
+      [{ op: 'set', path: 'feature.label', value: 'next' }],
+      { expectedRevision: '0' },
+    );
+    // The in-process notifier reaches only the first instance's own process listeners.
+    const peer = second.application.container.resolve(configSyncToken);
+    expect(second.application.config.status!().revision).toBe('0');
+    await peer.reconcile('poll');
+    expect(second.application.config.status!()).toMatchObject({
+      revision: '1',
+      pendingRestart: ['feature.label'],
+    });
+    const status = await sync.status();
+    expect(status).toMatchObject({
+      notifier: { sharing: 'local' },
+      nodes: { online: 2, applied: 2, pendingRestart: 2 },
+      envRevisionDiverged: true,
+      deploymentRevisionDiverged: false,
+      warnings: [{ code: 'CONFIG_NOTIFIER_LOCAL' }],
+    });
+  });
+
+  it('refreshes node status when an external reload changes the deployment file', async () => {
+    const fixture = await application();
+    const sync = fixture.application.container.resolve(configSyncToken);
+    const before = await sync.status();
+    const initialDeployment = before.items[0].deploymentRevision;
+    expect(before.nodes.pendingRestart).toBe(0);
+
+    // Simulate a Host config publish that replaces the deployment file and calls config.reload() without writing the store.
+    const existing = JSON.parse(
+      readFileSync(fixture.config.path, 'utf8'),
+    ) as Record<string, unknown>;
+    writeFileSync(
+      fixture.config.path,
+      JSON.stringify({
+        ...existing,
+        feature: {
+          ...((existing.feature as Record<string, unknown> | undefined) ?? {}),
+          label: 'reloaded-from-host',
+        },
+      }),
+    );
+    await fixture.application.config.reload();
+
+    const after = await sync.status();
+    expect(after.storeRevision).toBe('0');
+    expect(after.nodes.pendingRestart).toBe(1);
+    expect(after.items[0].deploymentRevision).not.toBe(initialDeployment);
+    expect(after.items[0].pendingRestart).toEqual(['feature.label']);
+  });
+
+  it('writes its node row one at a time and never brings it back after shutdown', async () => {
+    const fixture = await application();
+    const sync = fixture.application.container.resolve(configSyncToken);
+    const rows = async () => (await sync.status()).items.length;
+    expect(await rows()).toBe(1);
+    // Two reconciles while the row is missing each fall back to an insert; one at a time, the second updates instead.
+    await fixture.application.container
+      .resolve(databaseManagerToken)
+      .connection()
+      .query.deleteFrom('configNodes')
+      .allowAllRows()
+      .execute();
+    await Promise.all([sync.reconcile('poll'), sync.reconcile('poll')]);
+    expect(await rows()).toBe(1);
+
+    // A reconcile still reading the store when the node stops must not record the row again.
+    let release!: () => void;
+    const reading = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(fixture.application.config, 'reload').mockImplementationOnce(
+      async () => {
+        await reading;
+        return { changedNamespaces: [] };
+      },
+    );
+    const inFlight = sync.reconcile('notify');
+    await sync.shutdown();
+    release();
+    await inFlight;
+    expect(await rows()).toBe(0);
+  });
+
+  it('counts a node online and removes day-old nodes from another time zone', async () => {
+    const zone = process.env.TZ;
+    cleanups.push(async () => {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    });
+    // The nodes record their heartbeats in UTC-8; a reader in UTC sees the same instants.
+    process.env.TZ = 'America/Los_Angeles';
+    const fixture = await application();
+    const db = fixture.application.container
+      .resolve(databaseManagerToken)
+      .connection();
+    const [own] = await db.query
+      .selectFrom('configNodes')
+      .selectAll()
+      .execute();
+    const dayAgo = Date.now() - 24 * 60 * 60_000;
+    for (const [nodeId, at] of [
+      ['stale', dayAgo - 5 * 60_000],
+      ['recent', dayAgo + 5 * 60_000],
+    ] as const)
+      await db.query
+        .insertInto('configNodes')
+        .values({ ...own, nodeId, heartbeatAt: new Date(at) })
+        .execute();
+    process.env.TZ = 'UTC';
+    const sync = fixture.application.container.resolve(configSyncToken);
+    expect((await sync.status()).nodes).toMatchObject({ total: 3, online: 1 });
+    // The next heartbeat removes only the node silent for more than a day.
+    await (sync as unknown as { heartbeat(): Promise<void> }).heartbeat();
+    const status = await sync.status();
+    expect(status.nodes).toMatchObject({ total: 2, online: 1 });
+    expect(status.items.map((node) => node.nodeId)).toContain('recent');
+  });
+
+  it('never counts a node that refused the latest revision as applied', () => {
+    const node = {
+      nodeId: 'refused',
+      storeRevision: '2',
+      deploymentRevision: 'd',
+      envRevision: 'e',
+      pendingRestart: [],
+      pendingRestartAll: [],
+      shadowed: [],
+      startedAt: new Date().toISOString(),
+      reconciledAt: new Date().toISOString(),
+      heartbeatAt: new Date().toISOString(),
+    };
+    const status = summarizeConfigNodes({
+      storeRevision: '2',
+      nodes: [
+        { ...node, errors: [{ reason: 'CONFIG_INVALID', path: 'feature' }] },
+        { ...node, nodeId: 'running', errors: [] },
+      ],
+      notifier: { adapter: 'inProcess', sharing: 'local' },
+    });
+    expect(status.nodes).toMatchObject({ online: 2, applied: 1, errors: 1 });
+    expect(
+      status.items.map(({ nodeId, applied }) => [nodeId, applied]),
+    ).toEqual([
+      ['refused', false],
+      ['running', true],
+    ]);
+  });
+
+  it('answers a conflict with the revision the store holds, even when this instance is behind', async () => {
+    const first = await application();
+    const second = await start({
+      configPath: first.config.path,
+      env: {
+        SECRETS_KEYS: secretsKeys,
+        APP_STORAGE_DIR: path.join(first.config.directory, 'second'),
+        APP_CONFIG_NODE_ID: 'second',
+      },
+      viteDevUrl: false,
+    });
+    cleanups.push(() => second.close());
+    await second.application.config.update!(
+      [{ op: 'set', path: 'feature.level', value: 'debug' }],
+      { expectedRevision: '0' },
+    );
+    // Polling is off and the notifier reaches only its own process, so the first instance still runs revision 0.
+    expect(first.application.config.status!().revision).toBe('0');
+    const { call } = await routerFor(first, () => 'update');
+    for (const dryRun of [true, false])
+      expect(
+        await call('PATCH', '/config', {
+          expectedRevision: '0',
+          dryRun,
+          changes: [{ op: 'set', path: 'feature.level', value: 'warn' }],
+        }),
+      ).toMatchObject({
+        status: 409,
+        body: {
+          error: {
+            reason: 'CONFIG_REVISION_CONFLICT',
+            metadata: { current: '1' },
+          },
+        },
+      });
+  });
+});
+
+describe('configuration redaction', () => {
+  it('never returns a credential, a key below a secret-looking mapping, or a copy of a secret', async () => {
+    const fixture = await createTestApp({
+      createServer: (server) => start(server),
+      server: { env: { SECRETS_KEYS: secretsKeys } },
+      config: {
+        config: { sync: { pollIntervalMs: 0 } },
+        feature: {
+          apiKeys: { 'sk-marker-key-name': true },
+          url: 'postgres://reader:pw-marker-url@db.example.test/app',
+          note: 'pw-marker-url',
+        },
+      },
+    });
+    cleanups.push(() => fixture.close());
+    const { call } = await routerFor(fixture, () => 'update');
+    const list = await call('GET', '/config?section=feature');
+    expect(list.status).toBe(200);
+    expect(JSON.stringify(list.body)).not.toMatch(/marker/u);
+    expect(
+      list.body.data.find(
+        (item: { path: string }) => item.path === 'feature.apiKeys',
+      ),
+    ).toMatchObject({ type: 'object', value: '[redacted]' });
+  });
+});

@@ -633,7 +633,7 @@ test('rejects a plain form that bypasses the route overlay discard question, a F
   );
   assert.match(
     result.findings[1].replacement,
-    /FeedbackForm.*savedValues.*M7\.4/,
+    /FeedbackForm.*savedValues.*T3\.9/,
   );
   assert.match(
     result.findings[2].replacement,
@@ -1071,4 +1071,102 @@ test('accepts links passed as a RowAction render, built inline or in a function 
         cell: ({ row }) => <RowActions label='x' exposed={['open']} actions={[{ key: 'open', label: 'Open', render: (<a href={row.original.url} />) }]} /> },
     ];`);
   assert.deepEqual(result.findings, []);
+});
+
+test('reports hard-coded colors in class lists and styles, never in content strings (F1)', () => {
+  const result = inspect(`const label = 'bg-red-100 #fff';
+    export const Page = () => <div className='bg-red-100 hover:text-white bg-[#fafafa] bg-muted text-muted-foreground border-border'
+      style={{ color: 'rgb(0 0 0)', background: 'var(--card)' }}>
+      <span className={cn('text-blue-600/80', active && 'ring-primary')}>{label}</span><p>text-red-500</p>
+    </div>`);
+  assert.deepEqual(
+    result.findings.map((item) => `${item.tag}:${item.type}`),
+    [
+      'class:bg-red-100',
+      'class:hover:text-white',
+      'class:bg-[#fafafa]',
+      'style:color',
+      'class:text-blue-600/80',
+    ],
+  );
+  assert.match(result.findings[0].replacement, /F1/u);
+});
+
+test('reports arbitrary font size, spacing, radius and shadow values, not widths or variables (F2, F3, F4)', () => {
+  const result = inspect(
+    `export const Page = () => <div className='text-[13px] p-[7px] gap-x-[5px] rounded-t-[5px] shadow-[0_1px_2px_black] w-[320px] max-w-[min(var(--a),10px)] text-(--x) text-sm p-4 rounded-lg'/>`,
+  );
+  assert.deepEqual(
+    result.findings.map((item) => item.type),
+    [
+      'text-[13px]',
+      'p-[7px]',
+      'gap-x-[5px]',
+      'rounded-t-[5px]',
+      'shadow-[0_1px_2px_black]',
+    ],
+  );
+  assert.match(result.findings[0].replacement, /F2/u);
+  assert.match(result.findings[2].replacement, /F3/u);
+  assert.match(result.findings[3].replacement, /F4/u);
+});
+
+test('reports icon libraries other than lucide-react (F5)', () => {
+  const result = inspect(`import { HomeIcon } from '@heroicons/react/24/solid';
+    import { FaUser } from 'react-icons/fa';
+    import { HomeIcon as Home } from 'lucide-react';
+    export const Page = () => <Home/>;`);
+  assert.deepEqual(
+    result.findings.map((item) => `${item.tag}:${item.type}`),
+    ['import:@heroicons/react/24/solid', 'import:react-icons/fa'],
+  );
+});
+
+test('reports the Badge primitive on a business page, but not in a shared StatusBadge (T1.4)', () => {
+  const page = inspect(`import { Badge } from '#components/ui/badge';
+    export const Page = () => <Badge variant='default'>Active</Badge>;`);
+  assert.deepEqual(
+    page.findings.map((item) => item.tag),
+    ['Badge'],
+  );
+  assert.match(page.findings[0].replacement, /StatusBadge/u);
+  const shared = inspectSource(
+    parser,
+    `import { Badge } from '#components/ui/badge';
+    export function StatusBadge(props) { return <Badge {...props}/>; }`,
+    resolve(root, 'client/components/status-badge.tsx'),
+    root,
+  );
+  assert.deepEqual(shared.findings, []);
+});
+
+test('reports native browser validation on inputs, keeping aria-required and an explicit false (V1)', () => {
+  const result = inspect(`import { Input } from '#components/ui/input';
+    import { Textarea } from '#components/ui/textarea';
+    export const Page = () => <>
+      <Input required/><Input pattern='[0-9]+'/><Textarea minLength={2}/><input type='number' min={1} max={9}/>
+      <Input aria-required='true'/><Input required={false}/><Input maxLength={100}/>
+    </>;`);
+  assert.deepEqual(
+    result.findings
+      .filter((item) => item.type)
+      .map((item) => `${item.tag}:${item.type}`),
+    [
+      'Input:required',
+      'Input:pattern',
+      'Textarea:minLength',
+      'input:min',
+      'input:max',
+    ],
+  );
+  assert.match(result.findings.find((item) => item.type).replacement, /V1/u);
+});
+
+test('accepts an exception marker for a styling finding, as for a native control', () => {
+  const result = inspect(`export const Page = () => (
+    // ui-component-exception: brand color required by the customer's printed form
+    <div className='bg-[#c8102e]'/>
+  );`);
+  assert.deepEqual(result.findings, []);
+  assert.equal(result.accepted.length, 1);
 });

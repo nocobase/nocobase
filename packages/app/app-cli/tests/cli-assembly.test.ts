@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { Command } from '@oclif/core';
@@ -312,7 +312,20 @@ describe('topic collisions', () => {
     expect(names).toEqual(
       expect.arrayContaining(['agents', 'i18n', 'scheduler']),
     );
-    expect(names.filter((name) => RESERVED_TOPICS.includes(name))).toEqual([]);
+    // The configuration store plugin backs the built-in `config` commands and declares no CLI of its own, so its
+    // package name claims no topic.
+    const storePlugin = JSON.parse(
+      readFileSync(
+        path.join(packagesRoot, 'plugins', 'app-plugin-config', 'package.json'),
+        'utf8',
+      ),
+    ) as { nocobase?: { cli?: unknown } };
+    expect(storePlugin.nocobase?.cli).toBeUndefined();
+    expect(
+      names.filter(
+        (name) => RESERVED_TOPICS.includes(name) && name !== 'config',
+      ),
+    ).toEqual([]);
   });
 });
 
