@@ -23,6 +23,11 @@ function: App Host deployment set recovery
     "key": "app-host-restore.legacy",
     "title": "An older control plane submits an invalid deployment set for recovery",
     "expected": "The App Host returns the original whole-set error and leaves the deployments unchanged."
+  },
+  {
+    "key": "app-host-restore.keep-published-config",
+    "title": "An operator restarts the App Host and an application with published configuration fails to recover",
+    "expected": "The deployment is reported as failed, and once the fault is fixed the next recovery runs the application with the configuration published last, with its earlier versions still kept as backups."
   }
 ]
 ```

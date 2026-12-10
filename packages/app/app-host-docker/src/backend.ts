@@ -249,8 +249,9 @@ export class DockerBackend implements ServiceBackend {
 
   /**
    * Runs the definition's container and answers once the Host can reach it: an existing one is adopted (running and
-   * healthy) or started, a missing one is created from the release's image. A container that fails its health check
-   * is removed and the activation fails, which leaves the running version, if any, serving.
+   * healthy) or started, a missing one is created from the release's image. A new container that fails its health
+   * check is removed and the activation fails, which leaves the running version, if any, serving; an existing one is
+   * stopped and kept, so starting it again (as a rollback does) finds it.
    */
   async activate(request: AppActivationRequest): Promise<DockerAppHandle> {
     const { definition } = request;
@@ -276,7 +277,7 @@ export class DockerBackend implements ServiceBackend {
         await this.ensureInfrastructure(scope, definition.id);
         await this.copyConfig(docker, container.Id, definition, config);
         await docker.startContainer(container.Id);
-        container = await this.healthy(docker, container.Id, config);
+        container = await this.healthy(docker, container.Id, config, 'stop');
       } else {
         deploymentLog('verifying', 'Preparing the network and volume');
         await this.ensureInfrastructure(scope, definition.id);
@@ -305,7 +306,7 @@ export class DockerBackend implements ServiceBackend {
           'health_check',
           `Waiting for ${config.healthCheck.path} to answer`,
         );
-        container = await this.healthy(docker, id, config);
+        container = await this.healthy(docker, id, config, 'remove');
       }
       const containerId = container.Id;
       const endpoint = await this.endpointOf(scope, config, container);
@@ -333,7 +334,13 @@ export class DockerBackend implements ServiceBackend {
               containerId,
               config.stopTimeoutSeconds,
             );
-            const restarted = await this.healthy(docker, containerId, config);
+            // The App's only container: kept when it fails, so putting the previous configuration back can restart it.
+            const restarted = await this.healthy(
+              docker,
+              containerId,
+              config,
+              'stop',
+            );
             return await this.endpointOf(scope, config, restarted);
           }),
       });
@@ -761,11 +768,15 @@ export class DockerBackend implements ServiceBackend {
     );
   }
 
-  /** Waits for the container's health check; a container that does not pass is removed with its last log lines. */
+  /**
+   * Waits for the container's health check and logs the last lines of one that does not pass. A new container that
+   * fails is removed (`remove`); an existing one, which may be the App's only container, is stopped and kept (`stop`).
+   */
   private async healthy(
     docker: DockerApi,
     id: string,
     config: DockerSettings,
+    onFailure: 'remove' | 'stop',
   ): Promise<ContainerInspect> {
     const failure = await this.waitHealthy(
       docker,
@@ -775,11 +786,18 @@ export class DockerBackend implements ServiceBackend {
     if (failure) {
       for (const line of await this.logTail(docker, id))
         deploymentLog('health_check', line, { level: 'warn' });
-      await docker.removeContainer(id).catch(() => undefined);
-      deploymentLog(
-        'health_check',
-        'The new container was removed; a running version keeps serving',
-      );
+      if (onFailure === 'remove') {
+        await docker.removeContainer(id).catch(() => undefined);
+        deploymentLog(
+          'health_check',
+          'The new container was removed; a running version keeps serving',
+        );
+      } else {
+        await docker
+          .stopContainer(id, config.stopTimeoutSeconds)
+          .catch(() => undefined);
+        deploymentLog('health_check', 'The container was stopped and kept');
+      }
       throw new DeploymentFailure(failure);
     }
     const container = await docker.inspectContainer(id);

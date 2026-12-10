@@ -49,6 +49,11 @@ import type { Logger } from '@nocobase/logging';
 export interface ReloadAppOptions {
   reason?: string;
   destroyTimeoutMs?: number;
+  /**
+   * Restart only the runtime of this version (one that asked for its own restart): once another runtime replaced it,
+   * nothing restarts and the App's current snapshot is answered.
+   */
+  runtimeVersion?: number;
 }
 
 export interface DestroyAppOptions extends AppDestroyOptions {
@@ -201,7 +206,12 @@ export class AppRuntimeRegistry {
   private evictionLoop: NodeJS.Timeout | null = null;
   private dormancy: AppDormancyHooks | undefined;
   private restartHandler:
-    ((appId: string, reason: string) => Promise<unknown>) | undefined;
+    | ((
+        appId: string,
+        reason: string,
+        runtimeVersion: number,
+      ) => Promise<unknown>)
+    | undefined;
   /** The last request (or activation, or registration) per App; it outlives the runtime. */
   private readonly lastAccess = new Map<string, number>();
   private readonly dormantApps = new Set<string>();
@@ -510,6 +520,11 @@ export class AppRuntimeRegistry {
     return this.withAppLock(id, async () => {
       const definition = this.requireDefinition(id);
       const oldRuntime = this.runtimes.get(id);
+      if (
+        options.runtimeVersion !== undefined &&
+        oldRuntime?.version !== options.runtimeVersion
+      )
+        return this.requireSnapshot(id);
 
       try {
         const newRuntime = await this.replaceRuntimeStopFirst({
@@ -1200,7 +1215,7 @@ export class AppRuntimeRegistry {
         ...(this.restartHandler
           ? {
               restart: (reason: string) =>
-                this.restartHandler!(definition.id, reason),
+                this.restartHandler!(definition.id, reason, version),
             }
           : {}),
       });
@@ -1473,8 +1488,15 @@ export class AppRuntimeRegistry {
    * How an App asks its Host to restart it (`AppScope.restartOrchestrator`). Runtimes activated afterwards get it; a
    * backend that runs its Apps elsewhere ignores it.
    */
+  /** `runtimeVersion` is the version of the runtime that asked to be restarted. */
   setRestartHandler(
-    handler: ((appId: string, reason: string) => Promise<unknown>) | undefined,
+    handler:
+      | ((
+          appId: string,
+          reason: string,
+          runtimeVersion: number,
+        ) => Promise<unknown>)
+      | undefined,
   ): void {
     this.restartHandler = handler;
   }

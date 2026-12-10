@@ -19,6 +19,7 @@ import {
   readFile,
   readdir,
   rm,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
@@ -27,6 +28,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { c as createTar } from 'tar';
 import { DeploymentCatalog } from '../dist/deployment/catalog.js';
 import { AppVolumeManager } from '../dist/deployment/volume-manager.js';
+import {
+  compareRevisions,
+  readPublishedRecord,
+} from '../dist/management/config-publish.js';
 import {
   createAppHost,
   type AppHost,
@@ -2123,6 +2128,70 @@ describe('configuration publishing', () => {
     });
   });
 
+  it('orders revisions and backups, trusts only valid records and keeps configuration copies in use', async () => {
+    // Counted revisions compare as numbers and are newer than a deployment id a spec without a revision falls back to.
+    expect(compareRevisions('10', '9')).toBe(1);
+    expect(compareRevisions('1', 'dep-1')).toBe(1);
+    expect(compareRevisions('dep-1', '1')).toBe(-1);
+    expect(compareRevisions('dep-2', 'dep-1')).toBe(1);
+    expect(compareRevisions('dep-1', 'dep-1')).toBe(0);
+
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'config-publish-'));
+    try {
+      const volumes = new AppVolumeManager(dir);
+      const file = await volumes.writeConfig('customer', '15', BASE_CONFIG);
+      // Backups written within the same clock tick keep their revision order.
+      const tick = new Date('2026-01-01T00:00:00Z');
+      for (const revision of ['8', '9', '10', '10-2']) {
+        await writeFile(`${file}.bak.${revision}`, revision);
+        await utimes(`${file}.bak.${revision}`, tick, tick);
+      }
+      await volumes.pruneConfigBackups('customer', file, 3);
+      expect(
+        (await readdir(path.dirname(file)))
+          .filter((name) => name.includes('.bak.'))
+          .sort(),
+      ).toEqual([
+        'config.15.yml.bak.10',
+        'config.15.yml.bak.10-2',
+        'config.15.yml.bak.9',
+      ]);
+
+      const record = path.join(dir, 'customer', 'config-published.json');
+      const published = {
+        formatVersion: 1,
+        sha256: 'x',
+        configPath: file,
+        publishedAt: tick.toISOString(),
+        baseSpecRevision: '15',
+      };
+      await writeFile(record, JSON.stringify({ ...published, revision: '16' }));
+      expect(await readPublishedRecord(dir, 'customer')).toMatchObject({
+        revision: '16',
+      });
+      await writeFile(
+        record,
+        JSON.stringify({ ...published, revision: '../16' }),
+      );
+      expect(await readPublishedRecord(dir, 'customer')).toBeNull();
+
+      // A restore clears leftover copies, never one a backup still uses.
+      const preflight = path.join(dir, 'customer', 'preflight');
+      const inUse = await volumes.writeIsolatedConfig('customer', 'a: 1\n');
+      const leftover = path.join(
+        preflight,
+        'config.00000000-0000-0000-0000-000000000000.yml',
+      );
+      await writeFile(leftover, 'a: 0\n');
+      await volumes.removeIsolatedConfigs('customer');
+      expect(await readdir(preflight)).toEqual([path.basename(inUse)]);
+      await volumes.releaseIsolatedConfig(inUse);
+      expect(await readdir(preflight)).toEqual([]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('checks configuration with an App from before changes were classified', async () => {
     // An App whose check only validates: it guards a publish, but cannot tell live changes from ones needing a restart.
     const older = await configHost(undefined, { CONFIG_RUNTIME: 'pr2b' });
@@ -2332,6 +2401,12 @@ describe('configuration publishing', () => {
       needsAttention: true,
       errorCode: 'CONFIG_ROLLBACK_FAILED',
     });
+    // A stopped App reads its file when it starts again: nothing needs attention any more.
+    const [stopped] = (await host.management.stopDeployment('customer'))
+      .deployments;
+    expect(stopped).toMatchObject({ observedState: 'stopped', error: null });
+    expect(stopped?.needsAttention).toBeUndefined();
+    expect(stopped?.errorCode).toBeUndefined();
   });
 
   it('keeps a published file it reused when the App fails to start after a Host restart', async () => {
@@ -2462,19 +2537,73 @@ describe('configuration publishing', () => {
     // The App asks its Host to restart it, is answered at once, and comes back with the pending change applied.
     const before = await app();
     const reload = vi.spyOn(host.registry, 'reload');
-    const answer = await host.registry.dispatch(
-      'customer',
-      new Request('http://localhost/customer/restart', { method: 'POST' }),
-    );
-    expect(await answer.json()).toEqual({ accepted: true });
+    const ask = async () =>
+      (
+        await host.registry.dispatch(
+          'customer',
+          new Request('http://localhost/customer/restart', { method: 'POST' }),
+        )
+      ).json();
+    // Asked twice at once, the App is restarted once.
+    expect(await Promise.all([ask(), ask()])).toEqual([
+      { accepted: true },
+      { accepted: true },
+    ]);
     await vi.waitFor(async () =>
       expect((await app()).runtimeId).not.toBe(before.runtimeId),
     );
+    expect(reload).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledWith('customer', {
       reason: 'host app restart: config: database.default, mail.transport',
+      runtimeVersion: expect.any(Number),
     });
     expect(
       (await host.management.getAppConfigStatus('customer'))?.pendingRestart,
     ).toEqual([]);
+  });
+
+  it('never restarts the runtime that replaced the one asking for a restart', async () => {
+    const { host, set, app } = await configHost();
+    await host.management.applyDeploymentSet(set);
+    const before = await app();
+    // The next deployment waits while preparing, with the previous runtime still serving.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const preparing = vi
+      .spyOn(AppVolumeManager.prototype, 'prepareStorageDir')
+      .mockImplementationOnce(async function (
+        this: AppVolumeManager,
+        appId: string,
+      ) {
+        await gate;
+        preparing.mockRestore();
+        return this.prepareStorageDir(appId);
+      });
+    const deployed = host.management.applyDeployment({
+      ...set.deployments[0]!,
+      config: { provider: 'file', revision: '16', content: BASE_CONFIG },
+    });
+    await vi.waitFor(() => expect(preparing).toHaveBeenCalled());
+    const restart = vi.spyOn(host.management, 'restartApp');
+    // The previous runtime asks; its restart queues behind the deployment.
+    expect(
+      await (
+        await host.registry.dispatch(
+          'customer',
+          new Request('http://localhost/customer/restart', { method: 'POST' }),
+        )
+      ).json(),
+    ).toEqual({ accepted: true });
+    await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
+    let started = 0;
+    host.registry.onLifecycle((event) => {
+      if (event.kind === 'activated') started += 1;
+    });
+    release();
+    await deployed;
+    await restart.mock.results[0]!.value;
+    // Only the deployment started a runtime: the queued restart found its runtime replaced and did nothing.
+    expect(started).toBe(1);
+    expect((await app()).runtimeId).not.toBe(before.runtimeId);
   });
 });

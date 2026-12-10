@@ -296,8 +296,8 @@ export class HostManager implements HostManagementService {
       };
     }
     // An in-process App restarts itself through this Host (`AppScope.restartOrchestrator`).
-    this.registry.setRestartHandler((appId, reason) =>
-      this.restartApp(appId, { reason }),
+    this.registry.setRestartHandler((appId, reason, runtimeVersion) =>
+      this.restartApp(appId, { reason, runtimeVersion }),
     );
   }
 
@@ -549,6 +549,9 @@ export class HostManager implements HostManagementService {
       reason: options.reason
         ? `host app restart: ${options.reason}`
         : 'host app restart',
+      ...(options.runtimeVersion !== undefined
+        ? { runtimeVersion: options.runtimeVersion }
+        : {}),
     });
     return this.getStatus();
   }

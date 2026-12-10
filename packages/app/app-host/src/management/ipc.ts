@@ -325,6 +325,8 @@ export class IpcHostManagementServer {
     let result: unknown;
     switch (request.method as IpcMethod) {
       case 'publishAppConfig':
+        // Queued behind the App's deployments, and a backend without live reload restarts it: longer than a call waits.
+        this.accept(request);
         result = await this.service.publishAppConfig(
           payloadAppId(request),
           (request.payload as { content: string }).content,
@@ -401,6 +403,7 @@ export class IpcHostManagementServer {
         break;
       }
       case 'reloadAppConfig':
+        this.accept(request);
         result = await this.service.reloadAppConfig(payloadAppId(request));
         break;
       case 'restoreDeploymentSet':

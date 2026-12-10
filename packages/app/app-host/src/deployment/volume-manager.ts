@@ -20,8 +20,13 @@ import { randomUUID } from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';
 import path from 'node:path';
 
+/** Orders backup file names with their numbers as numbers. */
+const BACKUP_ORDER = new Intl.Collator('en', { numeric: true });
+
 export class AppVolumeManager {
   readonly volumesDir: string;
+  /** The files `writeIsolatedConfig` handed out and nobody released yet: in use, never leftovers. */
+  private readonly isolated = new Set<string>();
 
   constructor(volumesDir: string) {
     this.volumesDir = path.resolve(volumesDir);
@@ -55,23 +60,43 @@ export class AppVolumeManager {
     );
   }
 
-  /** Removes every file `writeIsolatedConfig` left for an App, such as when its Host stopped while one was in use. */
+  /**
+   * Removes every file `writeIsolatedConfig` left for an App, such as when its Host stopped while one was in use. A
+   * file handed out and not yet released (a backup running beside a restore) is in use and stays.
+   */
   async removeIsolatedConfigs(appId: string): Promise<void> {
     this.assertAppId(appId);
     const directory = path.join(this.volumesDir, appId, 'preflight');
-    for (const entry of await readdir(directory).catch(() => []))
-      if (/^config\.[0-9a-f-]+\.yml$/.test(entry))
-        await rm(path.join(directory, entry), { force: true });
+    for (const entry of await readdir(directory).catch(() => [])) {
+      const file = path.join(directory, entry);
+      if (/^config\.[0-9a-f-]+\.yml$/.test(entry) && !this.isolated.has(file))
+        await rm(file, { force: true });
+    }
   }
 
-  /** Writes configuration to a file of its own under `<appId>/preflight/`, which the caller removes. */
+  /** Writes configuration to a file of its own under `<appId>/preflight/`, which the caller releases. */
   async writeIsolatedConfig(appId: string, content: string): Promise<string> {
     this.assertAppId(appId);
     const directory = path.join(this.volumesDir, appId, 'preflight');
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const target = path.join(directory, `config.${randomUUID()}.yml`);
-    await writeFile(target, content, { mode: 0o600, flag: 'wx' });
+    this.isolated.add(target);
+    try {
+      await writeFile(target, content, { mode: 0o600, flag: 'wx' });
+    } catch (error) {
+      this.isolated.delete(target);
+      throw error;
+    }
     return target;
+  }
+
+  /** Removes a file `writeIsolatedConfig` handed out. */
+  async releaseIsolatedConfig(file: string): Promise<void> {
+    try {
+      await rm(file, { force: true });
+    } finally {
+      this.isolated.delete(file);
+    }
   }
 
   async writeConfig(
@@ -173,7 +198,10 @@ export class AppVolumeManager {
         time: (await stat(file).catch(() => undefined))?.mtimeMs ?? 0,
       })),
     );
-    dated.sort((a, b) => b.time - a.time || b.file.localeCompare(a.file));
+    // Backups written within the same clock tick keep their revision order: `bak.10` after `bak.9`, `bak.3-2` after `bak.3`.
+    dated.sort(
+      (a, b) => b.time - a.time || BACKUP_ORDER.compare(b.file, a.file),
+    );
     for (const { file } of dated.slice(keep)) await rm(file, { force: true });
   }
 
