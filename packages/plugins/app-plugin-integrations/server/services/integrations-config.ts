@@ -121,6 +121,7 @@ export class IntegrationsConfigService {
     this.overlay.set(await this.build());
     try {
       await this.options.config.reload();
+      this.warnPendingRestart();
     } catch (error) {
       this.options.logger?.error(
         'The configuration the Integrations page saved was refused; the application keeps running on its configuration files.',
@@ -412,6 +413,7 @@ export class IntegrationsConfigService {
     this.overlay.set(tree);
     try {
       await this.options.config.reload();
+      this.warnPendingRestart();
     } catch (error) {
       this.overlay.set(previous);
       const invalid = findAppConfigInvalid(error);
@@ -431,6 +433,28 @@ export class IntegrationsConfigService {
         { issues },
       );
     }
+  }
+
+  /**
+   * Says when what the page saved waits for a restart: the configuration applies a change at once only where the
+   * section's rules declare it live (`apply`), as Mail does for `providers.**`.
+   */
+  private warnPendingRestart(): void {
+    const status = this.options.config.status?.();
+    if (!status) return;
+    const paths = [
+      ...new Set(
+        this.configIntegrations().map((definition) => definition.config!.path),
+      ),
+    ];
+    const held = [...status.pendingRestart, ...status.pendingRestartAll].filter(
+      (key) => paths.some((path) => key === path || key.startsWith(`${path}.`)),
+    );
+    if (held.length === 0) return;
+    this.options.logger?.warn(
+      'What the Integrations page saved takes effect only after a restart: the application configuration does not apply these paths live. Declare them live in their section, such as apply: { "providers.**": "live" } for mail.providers.',
+      { paths: held },
+    );
   }
 
   private async write(

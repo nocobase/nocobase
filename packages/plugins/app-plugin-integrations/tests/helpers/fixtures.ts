@@ -11,7 +11,10 @@ import type { AppConfigAccessor } from '@nocobase/app-server/config';
 
 import { DatabaseIntegrationConfigStore } from '../../server/services/config-store.js';
 import { DefaultConnectionsService } from '../../server/services/connections.js';
-import { IntegrationsConfigService } from '../../server/services/integrations-config.js';
+import {
+  IntegrationsConfigService,
+  type IntegrationsConfigLogger,
+} from '../../server/services/integrations-config.js';
 import { DefaultIntegrationRegistry } from '../../server/services/registry.js';
 import type {
   IntegrationDefinition,
@@ -133,6 +136,7 @@ const emptyConfig = {
 export function createService(
   connection: DatabaseConnection,
   appConfig: AppConfigAccessor = emptyConfig,
+  logger?: IntegrationsConfigLogger,
 ): ServiceFixture {
   const registry = new DefaultIntegrationRegistry();
   const integration = new FakeIntegration();
@@ -149,6 +153,7 @@ export function createService(
     store: new DatabaseIntegrationConfigStore(service),
     integrations: registry,
     config: appConfig,
+    ...(logger ? { logger } : {}),
   });
   service.onChange((change) => config.changed(change.integration));
   return { service, config, integration, registry, secrets, clock };

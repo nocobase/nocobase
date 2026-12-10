@@ -104,6 +104,9 @@ export const mailEnvironmentMappings: Readonly<
 export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
   defaults: DEFAULT_MAIL_CONFIG,
   env: mailSectionEnvironmentMappings,
+  // Mail reads its services on every use, so a service the Integrations page saves, enables or disables applies at
+  // once; every other Mail setting waits for a restart.
+  apply: { 'providers.**': 'live' },
 });
 
 /**

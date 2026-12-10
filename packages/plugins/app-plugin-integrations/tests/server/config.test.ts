@@ -1,6 +1,7 @@
 import {
   AppConfig,
   envString,
+  type AppConfigRuleInput,
   type AppConfigRules,
 } from '@nocobase/app-server/config';
 import { createDatabaseTest } from '@nocobase/app-testing/server';
@@ -53,7 +54,7 @@ const kinds: readonly IntegrationDefinition[] = [
 ];
 
 /** A `mail` section whose rule refuses a port above 65535, as a section's validator would. */
-const mailRules: AppConfigRules = {
+const mailRules: AppConfigRuleInput = {
   validators: [
     ((value: { providers?: Record<string, { port?: number }> }, context) => {
       for (const [name, provider] of Object.entries(value.providers ?? {}))
@@ -63,11 +64,14 @@ const mailRules: AppConfigRules = {
   ],
   public: [],
   env: { MAIL_GOOGLE_ID: envString('providers.google.clientId') },
+  // As Mail declares it: its services apply at once, every other setting after a restart.
+  apply: [{ 'providers.**': 'live' }],
 };
 
 /** An application configuration with a file that already holds one entry, the overlay attached after it. */
 async function configWithFile(
   environment: Record<string, string> = {},
+  rules: AppConfigRuleInput = mailRules,
 ): Promise<AppConfig> {
   const config = new AppConfig();
   config.load({
@@ -90,7 +94,7 @@ async function configWithFile(
   });
   attachIntegrationsConfig(config);
   await config.loadAll();
-  config.defineSections(new Map([['mail', mailRules]]));
+  config.defineSections(new Map([['mail', rules]]));
   await config.loadSectionEnvironment(environment);
   return config;
 }
@@ -98,8 +102,9 @@ async function configWithFile(
 function setUp(
   connection: Parameters<typeof createService>[0],
   config: AppConfig,
+  logger?: Parameters<typeof createService>[2],
 ) {
-  const fixture = createService(connection, config);
+  const fixture = createService(connection, config, logger);
   for (const kind of kinds) fixture.registry.register(kind);
   return fixture;
 }
@@ -154,6 +159,30 @@ describe('configuration kept by the integrations page', () => {
 
     await integrations.remove(created.id);
     expect(Object.keys(providers(config) ?? {})).toEqual(['microsoft-365']);
+  });
+
+  test('says when a section holds what is saved for a restart, not applying it live', async ({
+    connection,
+  }) => {
+    const { apply: _live, ...restartOnly } = mailRules;
+    const config = await configWithFile({}, { ...restartOnly, apply: [] });
+    const warn = vi.fn();
+    const { config: integrations } = setUp(connection, config, {
+      info: () => undefined,
+      warn,
+      error: () => undefined,
+    });
+    await integrations.create({
+      integration: 'svc-server',
+      name: 'imap-sales',
+      enabled: true,
+      settings: { host: 'imap.example.com', port: 993 },
+    });
+    expect(providers(config)?.['imap-sales']).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('only after a restart'),
+      { paths: expect.arrayContaining(['mail.providers.imap-sales.host']) },
+    );
   });
 
   test('fills the overlay from what is saved when the application starts', async ({

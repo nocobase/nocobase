@@ -450,6 +450,19 @@ describe('connections routes', () => {
     });
     attachIntegrationsConfig(config);
     await config.loadAll();
+    // Mail's services apply at once, as its section declares.
+    config.defineSections(
+      new Map([
+        [
+          'mail',
+          {
+            validators: [],
+            public: [],
+            apply: [{ 'providers.**': 'live' }],
+          },
+        ],
+      ]),
+    );
     const fixture = createService(connection, config);
     fixture.registry.register({
       id: 'mail-oauth',
