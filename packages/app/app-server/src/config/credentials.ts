@@ -109,11 +109,20 @@ const LOOSE_PROPERTY = {
 /** An unquoted space-separated value that swallowed further `;`-separated properties is not a libpq value. */
 const SWALLOWED_PROPERTY = /;\s*[^\s;=]+\s*=/u;
 
+/**
+ * Whether text with `;` may be libpq key-value syntax, where an unquoted value runs to the next unescaped whitespace
+ * and `;` is an ordinary character: it has a backslash escape, or a value followed by whitespace and another
+ * assignment, as in `host=db password=…`. A key with spaces, as in ADO's `User ID=sa`, is not such a sign.
+ */
+const LIBPQ_SIGN = /\\|(?:=[^;\s]*|["'])\s+[\w.-]+\s*=/u;
+
 function redactAssignments(
   value: string,
   remember: (value: string) => void,
 ): string {
   if (!value.includes('=')) return value;
+  if (value.includes(';') && LIBPQ_SIGN.test(value))
+    return redactAmbiguous(value, remember);
   const patterns = value.includes(';')
     ? [SEMICOLON_PROPERTY, SPACE_PROPERTY]
     : [SPACE_PROPERTY, SEMICOLON_PROPERTY];
@@ -135,18 +144,6 @@ function redactAssignments(
           secret: semicolon ? raw.trimEnd() : raw,
           libpq: !semicolon,
         });
-      } else if (semicolon && !/^["'{]/u.test(raw)) {
-        // libpq allows `;` inside an unquoted value, so `host=db password=secret;` reads here as one `host` property
-        // whose value holds the password. Mask any credential assigned after whitespace inside such a value.
-        for (const inner of raw.matchAll(LOOSE_PROPERTY.space)) {
-          const [, innerPrefix, innerKey, innerSecret] = inner;
-          if (innerSecret === '' || !isCredentialProperty(innerKey)) continue;
-          replacements.push({
-            start: rest + prefix.length + inner.index + innerPrefix.length,
-            secret: innerSecret,
-            libpq: true,
-          });
-        }
       }
       rest += assignment.length;
     }
@@ -179,6 +176,46 @@ function redactAssignments(
       return prefix + REDACTED + secret.slice(trimmed.length);
     },
   );
+}
+
+/**
+ * Masks text that reads both as libpq and as `;`-separated properties, such as `host=db password=my\ secret;x=1`,
+ * where libpq's password is `my secret;x=1`. Every credential either reading finds is masked over its widest extent,
+ * and each reading of it is remembered.
+ */
+function redactAmbiguous(
+  value: string,
+  remember: (value: string) => void,
+): string {
+  const spans: { start: number; end: number }[] = [];
+  for (const [pattern, libpq] of [
+    [LOOSE_PROPERTY.semicolon, false],
+    [LOOSE_PROPERTY.space, true],
+  ] as const) {
+    for (const match of value.matchAll(pattern)) {
+      const [, prefix, key, raw] = match;
+      const secret = libpq ? raw : raw.trimEnd();
+      if (secret === '' || !isCredentialProperty(key)) continue;
+      const start = match.index + prefix.length;
+      spans.push({ start, end: start + secret.length });
+      remember(secret);
+      remember(decodeLibpq(secret));
+      if (!libpq && /^["'{]/u.test(secret)) remember(secret.slice(1, -1));
+      // A copy may stop where a `;`-separated reading would, as in `sample` of `password=sample;`.
+      if (libpq && /^[^"'][^;]*;/u.test(secret))
+        remember(decodeLibpq(secret.slice(0, secret.indexOf(';'))));
+    }
+  }
+  spans.sort((left, right) => left.start - right.start);
+  let result = '';
+  let end = 0;
+  for (const span of spans) {
+    if (span.end <= end) continue;
+    result += value.slice(end, Math.max(end, span.start));
+    if (span.start >= end) result += REDACTED;
+    end = span.end;
+  }
+  return result + value.slice(end);
 }
 
 /** A libpq value as the driver reads it: without its surrounding quotes and with backslash escapes resolved. */

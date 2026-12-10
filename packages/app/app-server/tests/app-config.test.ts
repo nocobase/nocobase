@@ -504,6 +504,52 @@ describe('runtime configuration', () => {
     expect(shown).not.toContain('sk-nested-marker');
   });
 
+  it('masks the keys of a secret mapping inside a list item but keeps the item fields in issues', async () => {
+    const config = new AppConfig().loadDeployment(
+      { kind: 'host', name: 'host settings' },
+      objectProvider({
+        provider: {
+          accounts: [{ label: 'main', apiKeys: { 'sk-listed-marker': false } }],
+        },
+      }),
+    );
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'provider',
+          defineAppConfig({
+            defaults: {},
+            validate: (
+              value: {
+                accounts: { label: string; apiKeys: Record<string, unknown> }[];
+              },
+              context,
+            ) => {
+              value.accounts.forEach((account, index) => {
+                for (const [key, enabled] of Object.entries(account.apiKeys))
+                  if (enabled === false)
+                    context.error(
+                      `accounts.${index}.apiKeys.${key}`,
+                      `Key ${key} of label ${account.label} is turned off.`,
+                      { fix: `Set apiKeys.${key} to true.` },
+                    );
+              });
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    expect(await config.validate()).toEqual([
+      {
+        level: 'error',
+        path: 'provider.accounts.0.apiKeys',
+        message: 'Key [redacted] of label main is turned off.',
+        fix: 'Set apiKeys.[redacted] to true.',
+      },
+    ]);
+  });
+
   it('seals credential connection strings and masks them and their copies in every layer', async () => {
     const { config, store, storePath, deployment } = await fixture();
     writeFileSync(
@@ -1450,20 +1496,36 @@ describe('connection credentials', () => {
       masked: 'Server=host;Password=[redacted];Extra/Flag=1',
       secret: 'secret',
     },
+    // libpq reads `;` as part of an unquoted value, so the password runs to the next unescaped whitespace.
     {
       value: 'host=localhost password=sample;',
-      masked: 'host=localhost password=[redacted];',
+      masked: 'host=localhost password=[redacted]',
       secret: 'sample',
     },
     {
       value: 'host=localhost password=sample;port=5432',
-      masked: 'host=localhost password=[redacted];port=5432',
-      secret: 'sample',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample;port=5432',
     },
     {
       value: 'host=localhost password=sample\\ phrase;',
-      masked: 'host=localhost password=[redacted];',
+      masked: 'host=localhost password=[redacted]',
       secret: 'sample phrase',
+    },
+    {
+      value: 'host=localhost password=sample\\ phrase;suffix=tail',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample phrase;suffix=tail',
+    },
+    {
+      value: 'Server=.\\SQL;Password=secret;Database=app',
+      masked: 'Server=.\\SQL;Password=[redacted];Database=app',
+      secret: 'secret',
+    },
+    {
+      value: 'Server=host; User ID=sa; Password=secret; Database=app',
+      masked: 'Server=host; User ID=sa; Password=[redacted]; Database=app',
+      secret: 'secret',
     },
     {
       value: 'host=localhost password="sample phrase"',

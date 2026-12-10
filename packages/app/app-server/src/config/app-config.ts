@@ -923,7 +923,7 @@ export class AppConfig {
       entry: unknown,
       key: string,
       sensitive = false,
-      listed = false,
+      listItem = false,
     ): void => {
       const [section, ...parts] = key.split('.');
       const declared = this.sections.get(section);
@@ -936,17 +936,17 @@ export class AppConfig {
           const childKey = key ? `${key}.${part}` : part;
           // A key an issue path folds into its public parent can be a credential itself, such as
           // `apiKeys['sk-…']` or `apiKeys.tenant['sk-…']`, so a message that quotes it is masked too, whatever value
-          // it holds. Keys the code defaults declare and the fields of list items, such as `keys[].version`, are field
-          // names and stay readable.
+          // it holds. Keys the code defaults declare and the own fields of a list item, such as `keys[].version`, are
+          // field names and stay readable; keys of a mapping inside the item, such as `accounts[].apiKeys`, are not.
           if (
             isConfigMapping(entry) &&
-            !listed &&
+            !listItem &&
             key !== '' &&
             this.publicPath(childKey) !== childKey &&
             !this.defaults.has(childKey)
           )
             rememberText(part);
-          collect(child, childKey, hidden, listed || Array.isArray(entry));
+          collect(child, childKey, hidden, Array.isArray(entry));
         }
         return;
       }
