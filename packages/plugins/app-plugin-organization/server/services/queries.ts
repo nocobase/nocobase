@@ -14,6 +14,7 @@ interface UserRow {
   username: string | null;
   email: string;
   deletedAt: Date | null;
+  kind: 'person' | 'service';
 }
 
 export interface OrganizationUser {
@@ -53,7 +54,7 @@ function userView({
   name,
   username,
   email,
-}: Omit<UserRow, 'deletedAt'>): OrganizationUser {
+}: Pick<UserRow, 'id' | 'name' | 'username' | 'email'>): OrganizationUser {
   return { id, nickname: name, username, email };
 }
 
@@ -74,6 +75,7 @@ export async function findUsers(
         );
         return filter.and([
           selected,
+          filter.string('kind').eq('person'),
           ...(excludeDeleted ? [filter.date('deletedAt').empty()] : []),
           ...(q
             ? [
@@ -229,6 +231,7 @@ export async function searchOrganization(
   const users = await connection.repository<UserRow>('user').findMany({
     filter: (filter) =>
       filter.and([
+        filter.string('kind').eq('person'),
         filter.date('deletedAt').empty(),
         filter.or([
           filter.string('name').includes(q, { mode: 'insensitive' }),

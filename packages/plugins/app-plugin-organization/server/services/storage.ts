@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { withDatabaseTaskLock, type DatabaseConnection } from '@nocobase/db';
+import type { DatabaseConnection } from '@nocobase/db';
 import {
   groupBy,
   type Assignment,
@@ -9,7 +8,12 @@ import {
   type OrganizationRecord,
   type Position,
 } from '../../shared/index.js';
-import type { OrganizationCollection, OrganizationStorage } from '../tokens.js';
+import type {
+  OrganizationCollection,
+  OrganizationStorage,
+  OrganizationStorageTransaction,
+} from '../tokens.js';
+import { lockOrganization } from './write-lock.js';
 
 type CoreRow = Department | Position | Assignment;
 type StoredRow<T> = Omit<T, 'createdAt'> & {
@@ -155,9 +159,8 @@ function parentOrder(
 export function createLiveStorage(
   connection: DatabaseConnection,
   collections: readonly OrganizationCollection<OrganizationRecord>[],
+  inTransaction = false,
 ): OrganizationStorage {
-  let pending: Promise<unknown> = Promise.resolve();
-
   async function load(session: DatabaseConnection): Promise<OrganizationModel> {
     const model: OrganizationModel = {
       departments: [],
@@ -203,36 +206,18 @@ export function createLiveStorage(
         run({ connection: session, load: () => load(session) }),
       );
     },
-    transaction(run) {
-      // The framework lock coordinates processes; the local queue lets concurrent requests wait in-process.
-      const result = pending.then(async () => {
-        const departmentTable = await connection.collections.getPhysical(
-          'organizationDepartments',
-        );
-        if (!departmentTable)
-          throw new Error('The organization migration has not run.');
-        const key = createHash('sha256')
-          .update(
-            JSON.stringify([departmentTable.schema, departmentTable.tableName]),
-          )
-          .digest('hex')
-          .slice(0, 16);
-        return withDatabaseTaskLock(
-          connection,
-          { label: 'Organization', tableName: `nb_org_lock_${key}` },
-          () =>
-            connection.transaction((session) =>
-              run({
-                connection: session,
-                load: () => load(session),
-                save: (model, changes, now) =>
-                  save(session, model, changes, now),
-              }),
-            ),
-        );
-      });
-      pending = result.catch(() => {});
-      return result;
+    transaction<T>(
+      run: (transaction: OrganizationStorageTransaction) => Promise<T>,
+    ): Promise<T> {
+      const write = async (session: DatabaseConnection): Promise<T> => {
+        await lockOrganization(session);
+        return run({
+          connection: session,
+          load: () => load(session),
+          save: (model, changes, now) => save(session, model, changes, now),
+        });
+      };
+      return inTransaction ? write(connection) : connection.transaction(write);
     },
   };
 }

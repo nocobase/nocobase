@@ -57,6 +57,8 @@ export interface OrganizationProblem {
   /** Stable identity for this violation, independent of its presentation. */
   key: string;
   message: string;
+  /** Optional API reason for a new blocking validation error. */
+  reason?: string;
   severity: 'error' | 'warning';
 }
 

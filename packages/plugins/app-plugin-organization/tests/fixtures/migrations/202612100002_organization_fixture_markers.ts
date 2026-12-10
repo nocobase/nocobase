@@ -6,6 +6,16 @@ export default defineMigration({
     await builder.createCollection('organizationFixtureMarkers', (table) => {
       table.string('id', { length: 36 }).primary();
       table.string('label', { length: 100 }).notNull();
+      table.string('departmentId', { length: 36 }).nullable();
+      table.string('positionId', { length: 36 }).nullable();
+      table.foreignKey('departmentId', {
+        name: 'org_fixture_department_fk',
+        references: { collection: 'organizationDepartments', fields: ['id'] },
+      });
+      table.foreignKey('positionId', {
+        name: 'org_fixture_position_fk',
+        references: { collection: 'organizationPositions', fields: ['id'] },
+      });
     });
   },
   async down({ builder }) {

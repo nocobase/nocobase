@@ -122,6 +122,7 @@ async function seedOrganization(
     await insert(session, 'organizationAssignments', assignments);
   });
   return {
+    organizationWriteLock: [{ id: '1' }],
     departments: departments.map(({ id, parentId, name }) => ({
       id,
       parentId,

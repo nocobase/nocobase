@@ -49,11 +49,11 @@ export function renameDepartmentRoute(
       const { departmentId } = context.req.valid('param');
       const data = await kit.change(
         context,
-        (model) => {
+        (model, _change, actor) => {
           const department = renameDepartment(model, departmentId, input.name);
           return {
             data: department,
-            summary: `Rename department to “${department.name}”`,
+            summary: actor.summaries.renameDepartment(department.name),
           };
         },
         { operation: 'RenameDepartment', input },

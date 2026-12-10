@@ -9,6 +9,7 @@ import {
   emptyResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { getRequestLocale } from '@nocobase/i18n/server';
 import { Hono } from 'hono';
 import {
   actorOf,
@@ -52,6 +53,10 @@ const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
             'The application has not configured user deletion (`USER_DELETION_NOT_CONFIGURED`), the caller deletes their own account (`SELF_DELETE_NOT_ALLOWED`), a role scope refuses, or the user is the last assignment of a Permission Set that must stay in use (`LAST_ASSIGNMENT`); all `FAILED_PRECONDITION`.',
           ),
           404: apiErrorResponse(404),
+          409: apiErrorResponse(
+            409,
+            'Account cleanup is busy. Retry the deletion.',
+          ),
         },
       }),
       apiValidator('param', UserParams),
@@ -64,7 +69,11 @@ const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
           context,
           context.req.valid('query'),
           async (users) => {
-            await users.remove(userId, actorOf(context));
+            await users.remove(
+              userId,
+              actorOf(context),
+              getRequestLocale(context),
+            );
             return null;
           },
         );

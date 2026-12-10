@@ -70,6 +70,20 @@ export interface UpdateAdministratedUserInput {
   readonly email?: string;
 }
 
+export interface UserRemoval {
+  readonly connection: DatabaseConnection;
+  readonly user: {
+    readonly id: string;
+    readonly name: string;
+    readonly kind: UserKind;
+  };
+  readonly actorId: string;
+  readonly locale?: string;
+}
+
+/** Runs inside the deletion transaction before the account is soft-deleted. */
+export type UserRemovalHook = (removal: UserRemoval) => Promise<void>;
+
 export interface UserAdministrationService {
   withConnection(connection: DatabaseConnection): UserAdministrationService;
   /** People by default; `kind` lists service accounts instead, or both. */
@@ -96,7 +110,7 @@ export interface UserAdministrationService {
   enable(userId: string): Promise<AdministratedUser>;
   resetPassword(userId: string, password: string): Promise<void>;
   revokeSessions(userId: string): Promise<void>;
-  remove(userId: string, actorId: string): Promise<void>;
+  remove(userId: string, actorId: string, locale?: string): Promise<void>;
 }
 
 export class UserAdministrationError extends Error {
@@ -120,6 +134,7 @@ export interface CreateUserAdministrationServiceOptions {
   readonly auth: Auth;
   readonly connection: DatabaseConnection;
   readonly realtime?: RealtimeService;
+  readonly beforeRemove?: ReadonlySet<UserRemovalHook>;
 }
 
 export function createUserAdministrationService(
@@ -376,30 +391,54 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     await this.options.realtime?.disconnectUser(userId);
   }
 
-  async remove(userId: string, actorId: string): Promise<void> {
+  async remove(
+    userId: string,
+    actorId: string,
+    locale?: string,
+  ): Promise<void> {
     if (userId === actorId)
       throw new TypeError('You cannot delete your own account.');
-    await lockUserForAdministration(this.options.connection, userId);
-    // A user deleted already, whose cleanup was interrupted, has the rest done again: every step below is safe to repeat.
-    const row = await this.options.connection.query
-      .selectFrom('user')
-      .select(['id', 'deletedAt'])
-      .where('id', '=', userId)
-      .executeTakeFirst<{ id: string; deletedAt: unknown }>();
-    if (!row) return;
-    const context = await this.options.auth.administrationContext();
-    if (row.deletedAt === null || row.deletedAt === undefined)
-      await context.internalAdapter.updateUser(userId, {
-        disabledAt: new Date(),
-        deletedAt: new Date(),
-        deletedBy: actorId,
+    await this.options.connection.transaction(async (connection) => {
+      if (this.options.beforeRemove?.size) {
+        const user = await connection.query
+          .selectFrom('user')
+          .select(['id', 'name', 'kind'])
+          .where('id', '=', userId)
+          .where('deletedAt', 'is', null)
+          .executeTakeFirst<UserRemoval['user']>();
+        if (user) {
+          for (const hook of this.options.beforeRemove)
+            await hook({ connection, user, actorId, locale });
+        }
+      }
+      await lockUserForAdministration(connection, userId);
+      // Repeat account and session cleanup if a prior deletion left work behind.
+      const row = await connection.query
+        .selectFrom('user')
+        .select(['id', 'deletedAt'])
+        .where('id', '=', userId)
+        .executeTakeFirst<{ id: string; deletedAt: unknown }>();
+      if (!row) return;
+      const context = await this.options.auth
+        .forConnection(connection)
+        .administrationContext();
+      if (row.deletedAt == null) {
+        const now = new Date();
+        await context.internalAdapter.updateUser(userId, {
+          disabledAt: now,
+          deletedAt: now,
+          deletedBy: actorId,
+        });
+      }
+      await context.internalAdapter.deleteUserSessions(userId);
+      await connection.query
+        .deleteFrom('account')
+        .where('userId', '=', userId)
+        .execute();
+      connection.afterCommit(async () => {
+        await this.options.realtime?.disconnectUser(userId);
       });
-    await context.internalAdapter.deleteUserSessions(userId);
-    await this.options.connection.query
-      .deleteFrom('account')
-      .where('userId', '=', userId)
-      .execute();
-    await this.options.realtime?.disconnectUser(userId);
+    });
   }
 
   private async requireUser(userId: string): Promise<AdministratedUser> {

@@ -50,6 +50,7 @@ import { createAuthStorage } from '../auth-storage.js';
 import {
   authenticationToken,
   signInMethodsToken,
+  beforeUserRemovalToken,
   userAdministrationServiceToken,
 } from '../tokens.js';
 import { createSignInMethodRegistry } from '../sign-in-methods.js';
@@ -139,6 +140,10 @@ export class AuthenticationProvider<
             container.resolve(secretsServiceToken).ready,
         }),
     );
+    const beforeRemove = new Set<
+      import('../user-administration.js').UserRemovalHook
+    >();
+    this.app.container.instance(beforeUserRemovalToken, beforeRemove);
     this.app.container.singleton(
       userAdministrationServiceToken,
       (container) => {
@@ -146,6 +151,7 @@ export class AuthenticationProvider<
         return createUserAdministrationService({
           auth: container.resolve(authenticationToken),
           connection: database.connection(),
+          beforeRemove,
           ...(container.has(realtimeServiceToken)
             ? { realtime: container.resolve(realtimeServiceToken) }
             : {}),

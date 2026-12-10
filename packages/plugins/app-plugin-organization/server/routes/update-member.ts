@@ -72,7 +72,7 @@ export function updateMemberRoute(
         context,
         async (model, { connection }, actor) => {
           const users = await requireUsers(connection, [userId], {
-            excludeDeleted: true,
+            excludeDeleted: input.isHead !== false,
           });
           const user = users.get(userId)!;
           if (input.isHead === undefined)
@@ -83,10 +83,10 @@ export function updateMemberRoute(
           const department = requireDepartment(index, departmentId);
           const summary =
             input.isHead === undefined
-              ? `Set “${department.name}” as ${user.nickname}’s primary department`
+              ? actor.summaries.setMain(department.name, user.nickname)
               : input.isHead
-                ? `Set ${user.nickname} as head of “${department.name}”`
-                : `Remove ${user.nickname} as head of “${department.name}”`;
+                ? actor.summaries.setHead(department.name, user.nickname)
+                : actor.summaries.clearHead(department.name, user.nickname);
           return {
             data: memberView(
               index,

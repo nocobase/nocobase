@@ -40,7 +40,7 @@ export function deleteDepartmentRoute(
     apiValidator('param', kit.params({ departmentId })),
     async (context) => {
       const { departmentId } = context.req.valid('param');
-      await kit.change(context, (model) => {
+      await kit.change(context, (model, _change, actor) => {
         if (kit.preserveAssignmentHistory) {
           const positions = new Set(
             model.positions
@@ -59,7 +59,7 @@ export function deleteDepartmentRoute(
         const department = removeDepartment(model, departmentId);
         return {
           data: undefined,
-          summary: `Delete department “${department.name}”`,
+          summary: actor.summaries.deleteDepartment(department.name),
         };
       });
       return context.body(null, 204);

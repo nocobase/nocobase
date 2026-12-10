@@ -21,6 +21,7 @@ import type {
   OrganizationService,
   OrganizationStorage,
   OrganizationStorageRegistration,
+  OrganizationValidationContext,
   OrganizationValidator,
 } from '../tokens.js';
 import { coreCollections, createLiveStorage } from './storage.js';
@@ -69,6 +70,9 @@ export class DefaultOrganizationService implements OrganizationService {
       ...collection,
       id: (row) => collection.id(row as T),
       fields: collection.fields as never[],
+      references: collection.references
+        ? (row) => collection.references!(row as T)
+        : undefined,
       load: (connection) => collection.load(connection),
       write: (connection, changes, rows, now) =>
         collection.write(connection, changes, rows as T[], now),
@@ -230,33 +234,102 @@ export class DefaultOrganizationService implements OrganizationService {
     return changes;
   }
 
+  private removeReferences(
+    before: Readonly<OrganizationModel>,
+    after: OrganizationModel,
+  ): OrganizationValidationContext['removed'] {
+    const departmentIds = new Set(after.departments.map(({ id }) => id));
+    const positionIds = new Set(after.positions.map(({ id }) => id));
+    const departments = before.departments.filter(
+      ({ id }) => !departmentIds.has(id),
+    );
+    const positions = before.positions.filter(({ id }) => !positionIds.has(id));
+    if (!departments.length && !positions.length)
+      return { departments, positions };
+
+    const removedDepartmentIds = new Set(departments.map(({ id }) => id));
+    const removedPositionIds = new Set(positions.map(({ id }) => id));
+    for (const collection of this.collections) {
+      const { name } = collection;
+      if (!collection.references || !after[name]) continue;
+      after[name] = after[name].filter((row) => {
+        const links = collection.references!(row);
+        return (
+          !links.departmentIds?.some((id) => removedDepartmentIds.has(id)) &&
+          !links.positionIds?.some((id) => removedPositionIds.has(id))
+        );
+      });
+    }
+    return { departments, positions };
+  }
+
   mutate<T>(
     operation: OrganizationOperation,
     change: (
       model: OrganizationModel,
       context: OrganizationMutationContext,
     ) => T | Promise<T>,
-    {
-      storage = this.live,
-      force = false,
-    }: { storage?: OrganizationStorage; force?: boolean } = {},
+    options: { storage?: OrganizationStorage; force?: boolean } = {},
+  ): Promise<OrganizationMutationResult<T>> {
+    return this.runMutation(
+      operation,
+      change,
+      options.storage ?? this.live,
+      options.force ?? false,
+    );
+  }
+
+  /** Join the authentication service's active deletion transaction. */
+  mutateDuringUserRemoval(
+    connection: DatabaseConnection,
+    operation: OrganizationOperation,
+    change: (
+      model: OrganizationModel,
+      context: OrganizationMutationContext,
+    ) => void,
+  ): Promise<OrganizationMutationResult<void>> {
+    return this.runMutation(
+      operation,
+      change,
+      createLiveStorage(connection, this.collections, true),
+      false,
+      true,
+    );
+  }
+
+  private runMutation<T>(
+    operation: OrganizationOperation,
+    change: (
+      model: OrganizationModel,
+      context: OrganizationMutationContext,
+    ) => T | Promise<T>,
+    storage: OrganizationStorage,
+    force: boolean,
+    live = storage === this.live,
   ): Promise<OrganizationMutationResult<T>> {
     return storage.transaction(async (transaction) => {
       const context = { connection: transaction.connection, now: new Date() };
       const before = await transaction.load();
       const after = structuredClone(before);
       const result = await change(after, context);
+      const removed = this.removeReferences(before, after);
+      const beforeContext = {
+        ...context,
+        before,
+        removed: { departments: [], positions: [] },
+      };
+      const afterContext = { ...context, before, removed };
       const priorErrors = new Set<string>();
       const problems = [];
       const signature = (problem: { category: string; key: string }): string =>
         JSON.stringify([problem.category, problem.key]);
       for (const validator of this.validators) {
-        for (const problem of await validator(before, context)) {
+        for (const problem of await validator(before, beforeContext)) {
           if (problem.severity === 'error') priorErrors.add(signature(problem));
         }
       }
       for (const validator of this.validators) {
-        for (const problem of await validator(after, context)) {
+        for (const problem of await validator(after, afterContext)) {
           if (
             problem.severity === 'error' &&
             !priorErrors.has(signature(problem))
@@ -265,11 +338,14 @@ export class DefaultOrganizationService implements OrganizationService {
         }
       }
       if (problems.length && !force) {
+        const specific = problems.find(({ reason }) => reason);
         throw new ApiError({
           status: 'INVALID_ARGUMENT',
           domain: 'organization',
-          reason: 'VALIDATION_FAILED',
-          message: 'The organization change introduces validation errors.',
+          reason: specific?.reason ?? 'VALIDATION_FAILED',
+          message:
+            specific?.message ??
+            'The organization change introduces validation errors.',
           metadata: { problems },
         });
       }
@@ -277,7 +353,7 @@ export class DefaultOrganizationService implements OrganizationService {
       const changes = this.compare(before, after);
       if (!changes.length) return { result, changed: false, changes };
       await transaction.save(after, changes, context.now);
-      if (storage === this.live) {
+      if (live) {
         for (const hook of this.hooks)
           await hook({ ...context, ...operation, before, after, changes });
       }

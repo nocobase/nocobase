@@ -32,7 +32,12 @@ import {
   type AssignmentDefaults,
   type OrganizationModel,
 } from '../shared/index.js';
-import { labelsFor, type OrganizationLabels } from './locales.js';
+import {
+  labelsFor,
+  summariesFor,
+  type OrganizationLabels,
+  type OrganizationSummaries,
+} from './locales.js';
 import type { DefaultOrganizationService } from './services/pipeline.js';
 import {
   organizationServiceToken,
@@ -51,6 +56,7 @@ export interface OrganizationRouteEnv {
 export interface OrganizationRouteActor extends AssignmentDefaults {
   id: string;
   locale: OrganizationLabels;
+  summaries: OrganizationSummaries;
 }
 
 export interface OrganizationRouteKit {
@@ -149,21 +155,27 @@ export function createOrganizationRouteKit(
         : operation;
       return describeRoute({
         ...spec,
-        responses: options.plan
-          ? {
-              ...spec.responses,
-              404: apiErrorResponse(
-                404,
-                'The plan or the requested organization record was not found.',
+        responses: {
+          ...spec.responses,
+          ...(action === 'manage' && {
+            409: apiErrorResponse(
+              409,
+              'The organization is busy, or the requested change conflicts with another department.',
+            ),
+          }),
+          ...(options.plan && {
+            404: apiErrorResponse(
+              404,
+              'The plan or the requested organization record was not found.',
+            ),
+            ...(action === 'manage' && {
+              400: apiErrorResponse(
+                400,
+                'The plan does not allow edits, or the organization change is invalid.',
               ),
-              ...(action === 'manage' && {
-                400: apiErrorResponse(
-                  400,
-                  'The plan does not allow edits, or the organization change is invalid.',
-                ),
-              }),
-            }
-          : spec.responses,
+            }),
+          }),
+        },
         tags: ['Organization'],
         operationId: `organization${name}`,
         description:
@@ -198,17 +210,17 @@ export function createOrganizationRouteKit(
           reason: 'SIGN_IN_REQUIRED',
           message: 'Sign in to change the organization.',
         });
-      const locale = labelsFor(
+      const locale =
         getRequestLocale(context) ??
-          (i18n && (await resolveRequestLocale(i18n, context))),
-      );
+        (i18n && (await resolveRequestLocale(i18n, context)));
       const operation = { actorId, summary: '' };
       const result = await service.mutate(
         operation,
         async (model, change) => {
           const actor = {
             id: actorId,
-            locale,
+            locale: labelsFor(locale),
+            summaries: summariesFor(locale),
             today: serverBusinessDate(change.now),
             createdAt: change.now.toISOString(),
             newId: randomUUID,

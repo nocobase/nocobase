@@ -126,7 +126,7 @@ test('drives the live API, checks permissions first and serializes competing wri
   ).toMatchObject({ label: 'Engineering marker' });
   expect(commits.at(-1)).toMatchObject({
     actorId: manager.user.id,
-    summary: 'Create department “Platform”',
+    summary: '新建部门「Platform」',
   });
   const positions = await testApp.connection
     .repository('organizationPositions')
@@ -162,43 +162,6 @@ test('drives the live API, checks permissions first and serializes competing wri
   ).toEqual([]);
 
   const members = `${live}/departments/${team.id}/members`;
-  const deleted = await person(testApp, 'FormerEmployee', []);
-  const nestedMembers = `${live}/departments/${nested.id}/members`;
-  await read(
-    await manager.fetch(
-      nestedMembers,
-      json('POST', { userIds: [deleted.user.id] }),
-    ),
-  );
-  const search = `${live}/search?q=FormerEmployee`;
-  expect(await read(await reader.fetch(search))).toMatchObject({
-    data: { users: [expect.objectContaining({ id: deleted.user.id })] },
-  });
-  await testApp.application.container
-    .resolve(userAdministrationServiceToken)
-    .remove(deleted.user.id, manager.user.id);
-  expect(await read(await reader.fetch(search))).toMatchObject({
-    data: { users: [] },
-  });
-  expect(
-    await read(
-      await manager.fetch(
-        members,
-        json('POST', { userIds: [deleted.user.id] }),
-      ),
-      404,
-    ),
-  ).toMatchObject({ error: { reason: 'USER_NOT_FOUND' } });
-  expect(
-    await read(
-      await manager.fetch(
-        `${nestedMembers}/${deleted.user.id}`,
-        json('PATCH', { isHead: true }),
-      ),
-      404,
-    ),
-  ).toMatchObject({ error: { reason: 'USER_NOT_FOUND' } });
-
   expect(
     await read(
       await manager.fetch(
@@ -313,6 +276,274 @@ test('drives the live API, checks permissions first and serializes competing wri
       json('PATCH', { name: 'Infrastructure' }),
     ),
   );
+});
+
+test('returns ORGANIZATION_BUSY when another transaction holds the write lock', async ({
+  testApp,
+  skip,
+}) => {
+  if (testApp.connection.dialect === 'sqlite') skip();
+
+  const manager = await person(testApp, 'LockManager', ['read', 'manage']);
+  const root = await getRoot(manager);
+  const service = testApp.application.container.resolve(
+    organizationServiceToken,
+  );
+  const locked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const holder = service.mutate(
+    { actorId: manager.user.id, summary: 'Hold organization lock' },
+    async () => {
+      locked.resolve();
+      await release.promise;
+    },
+  );
+  try {
+    await Promise.race([locked.promise, holder]);
+    const candidate = { name: 'Write after lock release', parentId: root.id };
+    expect(
+      await read(
+        await manager.fetch(`${live}/departments`, json('POST', candidate)),
+        409,
+      ),
+    ).toMatchObject({ error: { reason: 'ORGANIZATION_BUSY' } });
+  } finally {
+    release.resolve();
+    await holder;
+  }
+  expect(
+    await addDepartment(manager, 'Write after lock release', root.id),
+  ).toMatchObject({
+    parentId: root.id,
+  });
+}, 15_000);
+
+test('R31 limits new organization assignments to current person accounts and ends all assignments on deletion', async ({
+  testApp,
+}) => {
+  const manager = await person(testApp, 'AccountManager', ['read', 'manage']);
+  const employee = await person(testApp, 'FormerEmployee', []);
+  const legacy = await person(testApp, 'LegacyEmployee', []);
+  const auth = testApp.application.container.resolve(
+    userAdministrationServiceToken,
+  );
+  const service = await auth.createServiceAccount({
+    name: 'FormerEmployee Service',
+  });
+  const root = await getRoot(manager);
+  const team = await addDepartment(manager, 'Account Team', root.id);
+  const nested = await addDepartment(manager, 'Account Subteam', team.id);
+  const members = `${live}/departments/${team.id}/members`;
+  const nestedMembers = `${live}/departments/${nested.id}/members`;
+  const forbidden = { error: { reason: 'USER_NOT_FOUND' } };
+  const expectIneligible = async (userId: string) => {
+    expect(
+      await read(
+        await manager.fetch(members, json('POST', { userIds: [userId] })),
+        404,
+      ),
+    ).toMatchObject(forbidden);
+    for (const change of [{ isHead: true }, { isMain: true }])
+      expect(
+        await read(
+          await manager.fetch(`${members}/${userId}`, json('PATCH', change)),
+          404,
+        ),
+      ).toMatchObject(forbidden);
+  };
+
+  await expectIneligible(service.id);
+  for (const path of [members, nestedMembers]) {
+    await read(
+      await manager.fetch(path, json('POST', { userIds: [employee.user.id] })),
+    );
+    await read(
+      await manager.fetch(
+        `${path}/${employee.user.id}`,
+        json('PATCH', { isHead: true }),
+      ),
+    );
+  }
+  const search = `${live}/search?q=FormerEmployee`;
+  expect(await read(await manager.fetch(search))).toMatchObject({
+    data: { users: [expect.objectContaining({ id: employee.user.id })] },
+  });
+
+  const before = commits.length;
+  const assignments = testApp.connection.repository<Assignment>(
+    'organizationAssignments',
+  );
+  const employeeAssignments = () =>
+    assignments.findMany({ filter: { userId: employee.user.id } });
+  await expect(
+    testApp.connection.transaction(async (connection) => {
+      await auth
+        .withConnection(connection)
+        .remove(employee.user.id, manager.user.id, 'zh-CN');
+      throw new Error('Roll back the user deletion');
+    }),
+  ).rejects.toThrow('Roll back the user deletion');
+  expect(await auth.get(employee.user.id)).toBeDefined();
+  expect(
+    (await employeeAssignments()).filter(({ status }) => status === 'active'),
+  ).toHaveLength(2);
+  expect(commits).toHaveLength(before);
+
+  await auth.remove(employee.user.id, manager.user.id, 'zh-CN');
+  expect(commits).toHaveLength(before + 1);
+  expect(commits.at(-1)).toMatchObject({
+    actorId: manager.user.id,
+    summary: '删除账号 FormerEmployee，移出所有部门',
+  });
+  expect(await read(await manager.fetch(search))).toMatchObject({
+    data: { users: [] },
+  });
+  expect(await read(await manager.fetch(`${live}/departments`))).toMatchObject({
+    data: expect.arrayContaining([
+      expect.objectContaining({ id: team.id, head: null, memberCount: 0 }),
+      expect.objectContaining({ id: nested.id, head: null, memberCount: 0 }),
+    ]),
+  });
+  const history = await employeeAssignments();
+  expect(history.filter(({ status }) => status === 'active')).toEqual([]);
+  expect(history.every(({ endDate }) => endDate != null)).toBe(true);
+  await expectIneligible(employee.user.id);
+
+  // Restore the soft-deleted record without creating any new assignments.
+  await testApp.connection.query
+    .updateTable('user')
+    .set({ deletedAt: null, deletedBy: null, disabledAt: null })
+    .where('id', '=', employee.user.id)
+    .execute();
+  expect(
+    await read(
+      await manager.fetch(`${live}/users/${employee.user.id}/departments`),
+    ),
+  ).toEqual({ data: [], meta: { total: 0 } });
+
+  await read(
+    await manager.fetch(members, json('POST', { userIds: [legacy.user.id] })),
+  );
+  await read(
+    await manager.fetch(
+      `${members}/${legacy.user.id}`,
+      json('PATCH', { isHead: true }),
+    ),
+  );
+  // Simulate a user removed while the organization plugin was disabled.
+  await testApp.connection.query
+    .updateTable('user')
+    .set({ deletedAt: new Date() })
+    .where('id', '=', legacy.user.id)
+    .execute();
+  expect(
+    await read(
+      await manager.fetch(
+        `${members}/${legacy.user.id}`,
+        json('PATCH', { isHead: false }),
+      ),
+    ),
+  ).toMatchObject({
+    data: { isHead: false, user: { id: legacy.user.id } },
+  });
+  expect(
+    (await manager.fetch(`${members}/${legacy.user.id}`, json('DELETE')))
+      .status,
+  ).toBe(204);
+});
+
+async function getRoot(manager: Session): Promise<Department> {
+  const { data } = await read<{ data: Department[] }>(
+    await manager.fetch(`${live}/departments`),
+  );
+  return (
+    data.find(({ parentId }) => parentId === null) ??
+    addDepartment(manager, 'Organization root', null)
+  );
+}
+
+test('removes registered department and position references and lets validators reject deletion with a custom reason', async ({
+  testApp,
+}) => {
+  const manager = await person(testApp, 'ExtensionManager', ['read', 'manage']);
+  const organization = testApp.application.container.resolve(
+    organizationServiceToken,
+  );
+  const root = await getRoot(manager);
+  const removable = await addDepartment(manager, 'Without history', root.id, {
+    label: 'Department settings',
+  });
+  const markers = testApp.connection.repository('organizationFixtureMarkers');
+  const positionId = randomUUID();
+  const markerId = randomUUID();
+  const operation = { actorId: manager.user.id, summary: 'Adjust position' };
+  await organization.mutate(operation, (model) => {
+    model.positions.push({
+      id: positionId,
+      departmentId: removable.id,
+      name: 'Extra',
+      isHead: false,
+      isDefault: false,
+      sort: 2,
+      status: 'active',
+    });
+    model.markers.push({
+      id: markerId,
+      label: 'Position settings',
+      departmentId: null,
+      positionId,
+    });
+  });
+  await organization.mutate(operation, (model) => {
+    model.positions = model.positions.filter(({ id }) => id !== positionId);
+  });
+  expect(await markers.findOne({ filter: { id: markerId } })).toBeUndefined();
+  expect(commits.at(-1)?.changes).toContainEqual(
+    expect.objectContaining({
+      collection: 'markers',
+      id: markerId,
+      op: 'remove',
+    }),
+  );
+  expect(
+    (await manager.fetch(`${live}/departments/${removable.id}`, json('DELETE')))
+      .status,
+  ).toBe(204);
+  expect(
+    await markers.findOne({ filter: { id: removable.id } }),
+  ).toBeUndefined();
+
+  const protectedDepartment = await addDepartment(
+    manager,
+    'With history',
+    root.id,
+    { label: 'Keep history' },
+  );
+  const members = `${live}/departments/${protectedDepartment.id}/members`;
+  const english = json('POST', { userIds: [manager.user.id] });
+  english.headers = { ...english.headers, 'accept-language': 'en-US' };
+  await read(await manager.fetch(members, english));
+  expect(commits.at(-1)?.summary).toBe('Add 1 member to “With history”');
+  expect(
+    (await manager.fetch(`${members}/${manager.user.id}`, json('DELETE')))
+      .status,
+  ).toBe(204);
+  const before = commits.length;
+  expect(
+    await read(
+      await manager.fetch(
+        `${live}/departments/${protectedDepartment.id}`,
+        json('DELETE'),
+      ),
+      400,
+    ),
+  ).toMatchObject({
+    error: { reason: 'DEPARTMENT_HAS_HISTORY' },
+  });
+  expect(
+    await markers.findOne({ filter: { id: protectedDepartment.id } }),
+  ).toMatchObject({ label: 'Keep history' });
+  expect(commits).toHaveLength(before);
 });
 
 test('uses all six extension points, rejects new errors, and rolls back when a commit hook fails', async ({

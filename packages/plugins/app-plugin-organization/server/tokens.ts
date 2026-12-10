@@ -6,6 +6,8 @@ import {
 import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import type {
+  Department,
+  Position,
   OrganizationChange,
   OrganizationModel,
   OrganizationProblem,
@@ -29,6 +31,11 @@ export interface OrganizationCollection<T extends OrganizationRecord> {
   id(record: T): string;
   /** Compared fields, excluding bookkeeping timestamps. */
   fields: readonly (keyof T & string)[];
+  /** Rows referring to a department or position removed by the change are removed with it. */
+  references?(record: T): {
+    departmentIds?: readonly string[];
+    positionIds?: readonly string[];
+  };
   load(connection: DatabaseConnection): Promise<T[]>;
   /** Called by live storage once per phase with only this collection's changes. */
   write(
@@ -67,9 +74,19 @@ export interface OrganizationStorageRegistration {
   ): OrganizationStorage | undefined | Promise<OrganizationStorage | undefined>;
 }
 
+export interface OrganizationValidationContext extends OrganizationMutationContext {
+  /** Original model, including assignment history that a deletion would remove. */
+  before: Readonly<OrganizationModel>;
+  /** Empty when measuring pre-existing errors. */
+  removed: {
+    departments: readonly Department[];
+    positions: readonly Position[];
+  };
+}
+
 export type OrganizationValidator = (
   model: Readonly<OrganizationModel>,
-  context: OrganizationMutationContext,
+  context: OrganizationValidationContext,
 ) => readonly OrganizationProblem[] | Promise<readonly OrganizationProblem[]>;
 
 export interface OrganizationCommit
@@ -79,6 +96,7 @@ export interface OrganizationCommit
   changes: readonly OrganizationChange[];
 }
 
+/** Writes belong on commit.connection. Calling mutate again would reacquire the organization lock. */
 export type OrganizationCommitHook = (
   commit: OrganizationCommit,
 ) => void | Promise<void>;

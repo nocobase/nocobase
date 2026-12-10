@@ -304,7 +304,7 @@ export interface UserManagementService {
     actorId?: string,
   ): Promise<void>;
   revokeSessions(userId: string, actorId?: string): Promise<void>;
-  remove(userId: string, actorId: string): Promise<void>;
+  remove(userId: string, actorId: string, locale?: string): Promise<void>;
   /** Invites each address; one without an account gets a link by email. */
   invite(input: InviteUsersInput): Promise<UserInvitationResult[]>;
   /** Pending and expired invitations, newest first; only `invitedBy`'s when given. */

@@ -6,7 +6,10 @@ import type { MiddlewareHandler } from 'hono';
 
 import type { Auth } from './auth.js';
 import type { SignInMethodRegistry } from './sign-in-methods.js';
-import type { UserAdministrationService } from './user-administration.js';
+import type {
+  UserAdministrationService,
+  UserRemovalHook,
+} from './user-administration.js';
 
 export const authenticationToken: ServiceToken<Auth> = createServiceToken<Auth>(
   '@nocobase/app/authentication',
@@ -15,6 +18,12 @@ export const authenticationToken: ServiceToken<Auth> = createServiceToken<Auth>(
 export const userAdministrationServiceToken: ServiceToken<UserAdministrationService> =
   createServiceToken<UserAdministrationService>(
     '@nocobase/app/authentication/user-administration',
+  );
+
+/** Register account deletion cleanup at plugin boot. */
+export const beforeUserRemovalToken: ServiceToken<Set<UserRemovalHook>> =
+  createServiceToken<Set<UserRemovalHook>>(
+    '@nocobase/app/authentication/before-user-removal',
   );
 
 /**

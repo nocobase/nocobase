@@ -71,7 +71,10 @@ export function addMembersRoute(
           const added = addMembers(model, departmentId, input.userIds, actor);
           return {
             data: added,
-            summary: `Add ${added.added.length} members to “${department.name}”`,
+            summary: actor.summaries.addMembers(
+              department.name,
+              added.added.length,
+            ),
           };
         },
         { operation: 'AddMembers', input },

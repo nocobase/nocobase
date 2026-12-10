@@ -60,7 +60,7 @@ export function createDepartmentRoute(
           });
           return {
             data: department,
-            summary: `Create department “${department.name}”`,
+            summary: actor.summaries.createDepartment(department.name),
           };
         },
         { operation: 'CreateDepartment', input },

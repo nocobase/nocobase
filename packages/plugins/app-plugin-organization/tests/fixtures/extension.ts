@@ -18,6 +18,8 @@ import type { Department, OrganizationModel } from '../../shared/index.js';
 interface Marker {
   id: string;
   label: string;
+  departmentId: string | null;
+  positionId: string | null;
 }
 
 export const planId = 'ddf0453a-1c84-4dd1-8db3-ab698ed07cdc';
@@ -46,7 +48,11 @@ class OrganizationFixture extends ServiceProvider<AppPluginApplication> {
     service.registerCollection<Marker>({
       name: 'markers',
       id: (record) => record.id,
-      fields: ['label'],
+      fields: ['label', 'departmentId', 'positionId'],
+      references: ({ departmentId, positionId }) => ({
+        departmentIds: departmentId ? [departmentId] : [],
+        positionIds: positionId ? [positionId] : [],
+      }),
       async load(session) {
         return session.repository<Marker>(table).findMany();
       },
@@ -79,6 +85,33 @@ class OrganizationFixture extends ServiceProvider<AppPluginApplication> {
           : [],
       ),
     );
+    service.registerValidator((_model, { removed, before }) => {
+      const protectedDepartments = new Set(
+        (before.markers as Marker[])
+          .filter(({ label }) => label === 'Keep history')
+          .map(({ departmentId }) => departmentId),
+      );
+      const formerPositions = new Set(
+        before.assignments.map(({ positionId }) => positionId),
+      );
+      return removed.departments.flatMap(({ id }) =>
+        protectedDepartments.has(id) &&
+        removed.positions.some(
+          (position) =>
+            position.departmentId === id && formerPositions.has(position.id),
+        )
+          ? [
+              {
+                category: 'fixture',
+                key: id,
+                reason: 'DEPARTMENT_HAS_HISTORY',
+                message: 'The department has assignment history.',
+                severity: 'error' as const,
+              },
+            ]
+          : [],
+      );
+    });
     service.registerCommitHook(async (commit) => {
       if (
         commit.after.departments.some(({ name }) => name === 'Reject in hook')
@@ -128,8 +161,15 @@ class OrganizationFixture extends ServiceProvider<AppPluginApplication> {
           .meta({ description: 'A fixture marker.' }),
       },
       apply({ label }, model, { result }) {
-        if (label !== undefined)
-          model.markers?.push({ id: (result as Department).id, label });
+        if (label !== undefined) {
+          const departmentId = (result as Department).id;
+          model.markers?.push({
+            id: departmentId,
+            label,
+            departmentId,
+            positionId: null,
+          });
+        }
       },
     });
     service.registerRoutes('/plans/:planId', ({ createRoutes }) =>

@@ -271,6 +271,18 @@ function endAssignment(row: Assignment, today: string): void {
   row.endDate = today;
 }
 
+/** R31 ends all current assignments as one change when a person is deleted. */
+export function endUserAssignments(
+  model: OrganizationModel,
+  userId: string,
+  today: string,
+): void {
+  for (const row of model.assignments) {
+    if (row.userId === userId && row.status === 'active')
+      endAssignment(row, today);
+  }
+}
+
 export interface AddMembersResult {
   added: string[];
   skipped: string[];

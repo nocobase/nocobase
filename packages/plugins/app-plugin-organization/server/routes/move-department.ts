@@ -55,7 +55,7 @@ export function moveDepartmentRoute(
       const { departmentId } = context.req.valid('param');
       const data = await kit.change(
         context,
-        (model) => {
+        (model, _change, actor) => {
           const department = moveDepartment(
             model,
             departmentId,
@@ -67,7 +67,10 @@ export function moveDepartmentRoute(
           );
           return {
             data: department,
-            summary: `Move department “${department.name}” under “${parent.name}”`,
+            summary: actor.summaries.moveDepartment(
+              department.name,
+              parent.name,
+            ),
           };
         },
         { operation: 'MoveDepartment', input },

@@ -51,7 +51,10 @@ export function deleteMemberRoute(
         removeMember(model, departmentId, userId, actor.today);
         return {
           data: undefined,
-          summary: `Remove ${user?.nickname ?? userId} from “${department.name}”`,
+          summary: actor.summaries.removeMember(
+            department.name,
+            user?.nickname ?? userId,
+          ),
         };
       });
       return context.body(null, 204);

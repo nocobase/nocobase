@@ -43,7 +43,7 @@ function: Organization departments and members
   {
     "key": "organization.add-members",
     "title": "A manager adds existing users to a department",
-    "expected": "The member list keeps existing members and shows newly added members only for accounts that have not been deleted.",
+    "expected": "The member list keeps existing members and shows newly added members only for person accounts that have not been deleted.",
     "permission": true
   },
   {
@@ -73,7 +73,13 @@ function: Organization departments and members
   {
     "key": "organization.search",
     "title": "A reader searches for a department or person",
-    "expected": "Search results show matching departments with their hierarchy and matching users with their department memberships, excluding deleted accounts.",
+    "expected": "Search results show matching departments with their hierarchy and matching users with their department memberships, excluding deleted accounts and service accounts.",
+    "permission": true
+  },
+  {
+    "key": "organization.remove-deleted-account",
+    "title": "An administrator deletes a person’s account",
+    "expected": "The deleted person no longer holds any department memberships or head positions.",
     "permission": true
   }
 ]
