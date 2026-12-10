@@ -30,3 +30,18 @@ export {
 } from './ui-registry.js';
 
 export { startupLocales, default as pageLocales } from './locales/index.js';
+
+// Host shells can provide chat state and launch the panel before downloading its streaming runtime.
+export { AIFormRegistryProvider } from './chat/ai-form.js';
+export {
+  AIToolRendererProvider,
+  type AIToolRendererMap,
+} from './chat/tool-renderer.js';
+export {
+  ChatExtensionsContext,
+  type ChatExtensions,
+} from './chat/extensions.js';
+export { CHAT_MOBILE_QUERY } from './chat/panel-state.js';
+export { ChatProvider, useChatPanel } from './chat/provider.js';
+export { loadChatRuntime } from './chat/controller-context.js';
+export { agentsQueryClient } from './query.js';

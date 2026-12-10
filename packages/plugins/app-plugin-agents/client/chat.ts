@@ -1,3 +1,6 @@
+// Static consumers of the full chat entry have the streaming runtime before their first render.
+import './chat/controller.js';
+
 export { useSetting } from './hooks/use-access.js';
 export { useResendMessage } from './chat/use-chat.js';
 export type { ResendResult } from './chat/controller.js';

@@ -25,15 +25,18 @@ type Runtime = Pick<
 let loaded: Runtime | undefined;
 let pending: Promise<Runtime> | undefined;
 
+/** The full chat entry can also be imported directly by a host that renders its own chat. */
+export function registerChatRuntime(runtime: Runtime): void {
+  loaded = runtime;
+}
+
 /** Load the streaming SDK when a chat surface is opened. Keep failed downloads retryable. */
 export function loadChatRuntime(): Promise<Runtime> {
-  pending ??= import('./controller.js').then(
-    (runtime) => (loaded = runtime),
-    (error: unknown) => {
-      pending = undefined;
-      throw error;
-    },
-  );
+  if (loaded) return Promise.resolve(loaded);
+  pending ??= import('./controller.js').catch((error: unknown) => {
+    pending = undefined;
+    throw error;
+  });
   return pending;
 }
 

@@ -22,7 +22,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CONVERSATIONS_TOPIC,
@@ -58,6 +58,12 @@ const {
   useSendMessage,
 } = await import('../../client/chat/use-chat.js');
 const { agentsQueryClient } = await import('../../client/query.js');
+const { loadChatRuntime } =
+  await import('../../client/chat/controller-context.js');
+
+beforeAll(async () => {
+  await loadChatRuntime();
+});
 
 /** The chat's hooks read this plugin's shared cache whatever is above them, so each test starts it empty. */
 function chatClient(): QueryClient {

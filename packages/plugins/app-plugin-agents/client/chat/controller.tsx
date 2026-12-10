@@ -24,7 +24,10 @@ type HistoryReplacement = Extract<
 import { CancelledError, hashKey } from '@tanstack/react-query';
 import { isToolUIPart } from 'ai';
 import { Chat, useChat as useSDKChat } from '@ai-sdk/react';
-import { ChatClientProvider as ScopedChatClientProvider } from './controller-context.js';
+import {
+  ChatClientProvider as ScopedChatClientProvider,
+  registerChatRuntime,
+} from './controller-context.js';
 import type { ReactElement, ReactNode } from 'react';
 
 export { useSDKChat };
@@ -1942,6 +1945,7 @@ export function ChatClientProvider({
   );
 }
 const streamingRuntime = { ChatController, createChatApi, useSDKChat };
+registerChatRuntime(streamingRuntime);
 
 export {
   useChatController,

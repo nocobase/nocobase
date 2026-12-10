@@ -24,7 +24,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import * as prettier from 'prettier';
 
@@ -123,6 +123,38 @@ async function format(source, target) {
   return prettier.format(source, { ...options, filepath: target });
 }
 
+/** Inline shared startup wording so the installed locale needs only the block's own files. */
+async function blockLocale(locale) {
+  const directory = path.join(pluginRoot, 'client/locales');
+  const startupFile = `startup-strings.${locale}`;
+  const startupImport = `import startup from './${startupFile}.js';\n`;
+  const source = readFileSync(
+    path.join(directory, `panel.${locale}.ts`),
+    'utf8',
+  );
+  if (!source.startsWith(startupImport))
+    throw new Error(`panel.${locale}.ts: expected the startup strings import.`);
+  const { default: startup } = await import(
+    pathToFileURL(path.join(directory, `${startupFile}.ts`)).href
+  );
+  const result = source
+    .slice(startupImport.length)
+    .replaceAll('./panel.en-US.js', './en-US.js')
+    .replace(/\bstartup\.chat\.(\w+)/gu, (_, key) => {
+      const value = startup.chat[key];
+      if (typeof value !== 'string')
+        throw new Error(
+          `panel.${locale}.ts: missing startup wording for chat.${key}.`,
+        );
+      return JSON.stringify(value);
+    });
+  if (/\bstartup\./u.test(result))
+    throw new Error(
+      `panel.${locale}.ts: unsupported startup strings reference.`,
+    );
+  return result;
+}
+
 /** Every file the block holds, by its path in the block, as generated from the plugin. */
 async function generate() {
   const files = new Map();
@@ -137,16 +169,9 @@ async function generate() {
   }
   for (const locale of ['en-US', 'zh-CN']) {
     const name = `locales/${locale}.ts`;
-    const source = readFileSync(
-      path.join(pluginRoot, `client/locales/panel.${locale}.ts`),
-      'utf8',
-    );
     files.set(
       name,
-      await format(
-        source.replaceAll('./panel.en-US.js', './en-US.js'),
-        path.join(blockRoot, name),
-      ),
+      await format(await blockLocale(locale), path.join(blockRoot, name)),
     );
   }
   return files;

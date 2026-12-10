@@ -181,7 +181,10 @@
       }
     }
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./client/chat.ts",
+    "./client/chat/controller.tsx"
+  ],
   "exports": {
     "./server": {
       "types": "./server/index.ts",

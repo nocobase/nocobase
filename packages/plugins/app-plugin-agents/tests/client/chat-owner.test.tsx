@@ -86,12 +86,13 @@ it('moves every mounted surface to one fresh SDK owner for a full-prefix replay 
       </MemoryRouter>
     </ClientApplicationContext>,
   );
+  // The public chat entry already includes the controller, so the surfaces commit on first render.
+  expect(owners).toHaveLength(2);
   await act(async () => {
     for (const [, options] of host.realtime.watch.mock.calls)
       options?.onReady?.();
   });
   await waitFor(() => expect(output.attached).toBe(true));
-  expect(owners).toHaveLength(2);
   expect(owners[0]).toBe(owners[1]);
   const previous = owners[0].chat('c1');
   output.emit({
