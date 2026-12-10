@@ -84,6 +84,16 @@ function: Runtime configuration API and store commands
     "key": "configuration-api.renamed-field-migration",
     "title": "An operator upgrades to a plugin version that renamed a writable setting",
     "expected": "After the upgrade the value saved under the old name, secrets included, applies under the new name, a value already saved under the new name is kept, and `config check` reports no orphaned store entry."
+  },
+  {
+    "key": "configuration-api.cli-clear-cloned-store",
+    "title": "An operator cleans up a store cloned from an environment with other secrets keys",
+    "expected": "`config store export` names the entries it cannot open, and `config store clear` removes them together with entries no setting uses any more, so `config check` reports neither CONFIG_STORE_UNSEALABLE nor CONFIG_STORE_ORPHAN."
+  },
+  {
+    "key": "configuration-api.cli-repair-invalid-store",
+    "title": "An operator repairs a stored value that keeps the application from starting",
+    "expected": "`config status` lists the invalid path, and after `config set <path>=<value> --target store` or `config store clear` the application starts."
   }
 ]
 ```
