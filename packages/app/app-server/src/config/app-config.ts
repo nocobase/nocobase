@@ -557,6 +557,19 @@ export class AppConfig {
     );
   }
 
+  /** Whether a public or secret pattern of the section names `key`'s last part literally, as `keys.*.key` does. */
+  private namesField(key: string): boolean {
+    const [section, ...parts] = key.split('.');
+    const rules = this.sections.get(section);
+    if (!rules || parts.length === 0) return false;
+    const relative = parts.join('.');
+    return [...rules.public, ...rules.secret].some(
+      (pattern) =>
+        pattern.split('.').at(-1) === parts.at(-1) &&
+        matchesConfigPath(pattern, relative),
+    );
+  }
+
   private isPublicPath(key: string): boolean {
     const [section, ...parts] = key.split('.');
     const relative = parts.join('.');
@@ -931,19 +944,27 @@ export class AppConfig {
         sensitive ||
         (declared && isSecret(declared, parts.join('.'))) ||
         isSecretPath(key);
+      // A published leaf reaches the browser anyway, so its value stays readable in messages.
+      if (
+        !isConfigMapping(entry) &&
+        !Array.isArray(entry) &&
+        this.isPublicPath(key)
+      )
+        return;
       if (isConfigMapping(entry) || Array.isArray(entry)) {
         for (const [part, child] of Object.entries(entry)) {
           const childKey = key ? `${key}.${part}` : part;
           // A key an issue path folds into its public parent can be a credential itself, such as
-          // `apiKeys['sk-…']` or `apiKeys.tenant['sk-…']`, so a message that quotes it is masked too, whatever value
-          // it holds. Keys the code defaults declare and the own fields of a list item, such as `keys[].version`, are
-          // field names and stay readable; keys of a mapping inside the item, such as `accounts[].apiKeys`, are not.
+          // `apiKeys['sk-…']`, `apiKeys.tenant['sk-…']` or `tokens[0]['sk-…']`, so a message that quotes it is masked
+          // too, whatever value it holds. Only a declared field name stays readable: a key the code defaults hold, one
+          // a public or secret pattern of the section names, or the numeric `version` that identifies a list item.
           if (
             isConfigMapping(entry) &&
-            !listItem &&
             key !== '' &&
             this.publicPath(childKey) !== childKey &&
-            !this.defaults.has(childKey)
+            !this.defaults.has(childKey) &&
+            !this.namesField(childKey) &&
+            !(listItem && part === 'version' && typeof child === 'number')
           )
             rememberText(part);
           collect(child, childKey, hidden, Array.isArray(entry));

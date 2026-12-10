@@ -504,12 +504,14 @@ describe('runtime configuration', () => {
     expect(shown).not.toContain('sk-nested-marker');
   });
 
-  it('masks the keys of a secret mapping inside a list item but keeps the item fields in issues', async () => {
+  it('masks keys of and inside list items below a secret name but keeps declared item fields in issues', async () => {
     const config = new AppConfig().loadDeployment(
       { kind: 'host', name: 'host settings' },
       objectProvider({
         provider: {
           accounts: [{ label: 'main', apiKeys: { 'sk-listed-marker': false } }],
+          // A list item below a secret-looking name whose own key is a credential.
+          tokens: [{ label: 'ci', version: 3, 'sk-direct-marker': false }],
         },
       }),
     );
@@ -520,9 +522,11 @@ describe('runtime configuration', () => {
           'provider',
           defineAppConfig({
             defaults: {},
+            public: ['tokens.*.label'],
             validate: (
               value: {
                 accounts: { label: string; apiKeys: Record<string, unknown> }[];
+                tokens: Record<string, unknown>[];
               },
               context,
             ) => {
@@ -533,6 +537,15 @@ describe('runtime configuration', () => {
                       `accounts.${index}.apiKeys.${key}`,
                       `Key ${key} of label ${account.label} is turned off.`,
                       { fix: `Set apiKeys.${key} to true.` },
+                    );
+              });
+              value.tokens.forEach((token, index) => {
+                for (const [key, enabled] of Object.entries(token))
+                  if (enabled === false)
+                    context.error(
+                      `tokens.${index}.${key}`,
+                      `Token ${key} of label ${String(token.label)} at version ${String(token.version)} is turned off.`,
+                      { fix: `Remove ${key} from tokens.${index}.` },
                     );
               });
             },
@@ -546,6 +559,12 @@ describe('runtime configuration', () => {
         path: 'provider.accounts.0.apiKeys',
         message: 'Key [redacted] of label main is turned off.',
         fix: 'Set apiKeys.[redacted] to true.',
+      },
+      {
+        level: 'error',
+        path: 'provider.tokens',
+        message: 'Token [redacted] of label ci at version 3 is turned off.',
+        fix: 'Remove [redacted] from tokens.0.',
       },
     ]);
   });
