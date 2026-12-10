@@ -29,6 +29,10 @@ interface StoredEntry {
 interface StoreOptions {
   readonly connection: () => DatabaseConnection;
   readonly secrets: () => SecretsService | undefined;
+  /**
+   * Whether a value is sealed. Writes seal by it and reads expect a sealed value by it, so the two always agree: a
+   * sensitive path or a connection string with a credential, never a mere copy of a secret held elsewhere.
+   */
   readonly isSensitive: (path: string, value?: unknown) => boolean;
 }
 
@@ -67,7 +71,12 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
     const unsealable: ConfigStoreUnsealableEntry[] = [];
     for (const { path, value, sealedValue } of rows) {
       if (sealedValue === null && !options.isSensitive(path, value)) {
-        entries[path] = configStoreValue(value);
+        // A damaged plain row, such as one edited by hand, falls back alone so startup and its removal still work.
+        try {
+          entries[path] = configStoreValue(value);
+        } catch {
+          unsealable.push({ path, reason: 'corrupted' });
+        }
         continue;
       }
       // Plain text where a sealed value belongs, as after a migration moved a value to a path that is now secret, is

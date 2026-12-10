@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  AppConfigInvalidError,
   summarizeConfigNodes,
   type AppConfigAccessor,
   type ConfigChangeNotifier,
@@ -85,6 +86,84 @@ export class ConfigRestartError extends Error {
   }
 }
 
+export interface ConfigRestartRequest {
+  readonly scope: ConfigRestartScope;
+  readonly force?: boolean;
+  readonly actor?: string;
+}
+
+export interface ConfigRestartResult {
+  readonly scope: Exclude<ConfigRestartScope, 'auto'>;
+  readonly paths: readonly string[];
+}
+
+/**
+ * Asks the orchestrator to restart for the settings this instance and the given online nodes wait for, and records
+ * the request with its outcome once the orchestrator answered. Without node status, as with a YAML store or no store,
+ * only this instance's own settings count.
+ */
+export async function requestConfigRestart(
+  {
+    config,
+    orchestrator,
+    nodes,
+  }: {
+    readonly config: Pick<Config, 'status' | 'recordAudit'>;
+    readonly orchestrator: RestartOrchestrator | undefined;
+    readonly nodes: readonly Pick<
+      ConfigNodeStatus,
+      'pendingRestart' | 'pendingRestartAll'
+    >[];
+  },
+  request: ConfigRestartRequest,
+): Promise<ConfigRestartResult> {
+  if (!orchestrator)
+    throw new ConfigRestartError(
+      'CONFIG_RESTART_UNAVAILABLE',
+      'No restart orchestrator is registered. Restart the application instances by hand.',
+    );
+  const local = config.status();
+  const restart = new Set([
+    ...local.pendingRestart,
+    ...nodes.flatMap((node) => node.pendingRestart),
+  ]);
+  const restartAll = new Set([
+    ...local.pendingRestartAll,
+    ...nodes.flatMap((node) => node.pendingRestartAll),
+  ]);
+  const paths = [...new Set([...restart, ...restartAll])].sort();
+  if (paths.length === 0 && !request.force)
+    throw new ConfigRestartError(
+      'CONFIG_RESTART_NOT_NEEDED',
+      'No instance has settings waiting for a restart. Pass force to restart anyway.',
+    );
+  const scope =
+    request.scope === 'auto'
+      ? restartAll.size > 0
+        ? 'all'
+        : 'rolling'
+      : request.scope;
+  const audit = (outcome: 'requested' | 'failed') =>
+    config.recordAudit({
+      action: 'restart',
+      paths,
+      actor: request.actor,
+      metadata: { scope, force: request.force === true, outcome },
+    });
+  try {
+    await orchestrator.restart({
+      scope,
+      reason: 'Configuration settings are waiting for a restart.',
+      paths,
+    });
+  } catch (error) {
+    await audit('failed');
+    throw error;
+  }
+  await audit('requested');
+  return { scope, paths };
+}
+
 export interface ConfigSyncOptions {
   readonly config: Config;
   readonly connection: () => DatabaseConnection;
@@ -112,8 +191,11 @@ export class ConfigSyncService {
   private readonly reader: ConfigNodeStatusReader;
   private timers: ReturnType<typeof setInterval>[] = [];
   private unsubscribe?: () => void;
-  private reconciling = false;
+  /** Reconciles in progress; overlapping reloads each count, so the first to finish does not end the others. */
+  private reconciling = 0;
   private stopped = false;
+  /** Writes of this node's row run one at a time, so they never race each other or the row's removal. */
+  private writes: Promise<unknown> = Promise.resolve();
 
   public constructor(private readonly options: ConfigSyncOptions) {
     this.nodeId = options.nodeId ?? randomUUID();
@@ -129,7 +211,11 @@ export class ConfigSyncService {
     this.unsubscribe = this.options.notifier().subscribe(async (event) => {
       // An event never carries values; it only says that another instance wrote.
       if (event.nodeId === this.nodeId) return;
-      await this.reconcile('notify');
+      await this.reconcile('notify').catch(() => {
+        this.options.logger?.warn(
+          'Could not record the configuration node status after a change notice.',
+        );
+      });
     });
     const every = (ms: number, run: () => Promise<void>) => {
       const timer = setInterval(() => {
@@ -167,7 +253,7 @@ export class ConfigSyncService {
 
   /** Runs after an external `config.reload()`, such as a Host config publish, so node status reflects new deployment state. */
   public async afterReload(): Promise<void> {
-    if (this.stopped || this.reconciling) return;
+    if (this.stopped || this.reconciling > 0) return;
     this.reconciledAt = new Date().toISOString();
     await this.record().catch(() => undefined);
   }
@@ -175,15 +261,23 @@ export class ConfigSyncService {
   /** Reads the store again after another instance's write. A refused snapshot is recorded as this node's errors. */
   public async reconcile(reason: 'notify' | 'poll'): Promise<void> {
     if (this.stopped) return;
-    this.reconciling = true;
+    this.reconciling += 1;
+    let reconciled = true;
     try {
       await this.options.config.reload();
-    } catch {
-      // The configuration keeps its running values and reports the issues through status().errors.
+    } catch (error) {
+      // A refused snapshot keeps the running values and reports its issues through status().errors. Any other failure,
+      // such as an unreachable store, means this node has not reconciled.
+      if (!(error instanceof AppConfigInvalidError)) {
+        reconciled = false;
+        this.options.logger?.warn(
+          'Could not read the configuration store; this instance keeps its running configuration and retries at the next notice or poll.',
+        );
+      }
     } finally {
-      this.reconciling = false;
+      this.reconciling -= 1;
     }
-    this.reconciledAt = new Date().toISOString();
+    if (reconciled) this.reconciledAt = new Date().toISOString();
     this.options.logger?.debug(
       { reason, revision: this.options.config.status().revision },
       'Configuration reconciled',
@@ -200,68 +294,41 @@ export class ConfigSyncService {
     });
   }
 
-  public async restart(request: {
-    readonly scope: ConfigRestartScope;
-    readonly force?: boolean;
-    readonly actor?: string;
-  }): Promise<{
-    readonly scope: Exclude<ConfigRestartScope, 'auto'>;
-    readonly paths: readonly string[];
-  }> {
-    const orchestrator = this.options.orchestrator();
-    if (!orchestrator)
-      throw new ConfigRestartError(
-        'CONFIG_RESTART_UNAVAILABLE',
-        'No restart orchestrator is registered. Restart the application instances by hand.',
-      );
+  public async restart(
+    request: ConfigRestartRequest,
+  ): Promise<ConfigRestartResult> {
     const status = await this.status();
-    const online = status.items.filter((node) => node.online);
-    const local = this.options.config.status();
-    const restart = new Set([
-      ...local.pendingRestart,
-      ...online.flatMap((node) => node.pendingRestart),
-    ]);
-    const restartAll = new Set([
-      ...local.pendingRestartAll,
-      ...online.flatMap((node) => node.pendingRestartAll),
-    ]);
-    const paths = [...new Set([...restart, ...restartAll])].sort();
-    if (paths.length === 0 && !request.force)
-      throw new ConfigRestartError(
-        'CONFIG_RESTART_NOT_NEEDED',
-        'No instance has settings waiting for a restart. Pass force to restart anyway.',
-      );
-    const scope =
-      request.scope === 'auto'
-        ? restartAll.size > 0
-          ? 'all'
-          : 'rolling'
-        : request.scope;
-    await this.options.config.recordAudit({
-      action: 'restart',
-      paths,
-      actor: request.actor,
-      metadata: { scope, force: request.force === true },
-    });
-    await orchestrator.restart({
-      scope,
-      reason: 'Configuration settings are waiting for a restart.',
-      paths,
-    });
-    return { scope, paths };
+    return requestConfigRestart(
+      {
+        config: this.options.config,
+        orchestrator: this.options.orchestrator(),
+        nodes: status.items.filter((node) => node.online),
+      },
+      request,
+    );
   }
 
   public async shutdown(): Promise<void> {
     this.stopped = true;
     for (const timer of this.timers.splice(0)) clearInterval(timer);
     this.unsubscribe?.();
-    // A node that stops cleanly leaves no row; an abandoned row ages out as offline and is deleted after a day.
-    await this.options
-      .connection()
-      .query.deleteFrom(configNodesTable)
-      .where('nodeId', '=', this.nodeId)
-      .execute()
-      .catch(() => undefined);
+    // A node that stops cleanly leaves no row; an abandoned row ages out as offline and is deleted after a day. The
+    // removal queues behind writes already running, and every write queued later sees `stopped` and skips, so an
+    // in-flight reconcile, poll or heartbeat cannot bring the row back.
+    await this.exclusive(() =>
+      this.options
+        .connection()
+        .query.deleteFrom(configNodesTable)
+        .where('nodeId', '=', this.nodeId)
+        .execute(),
+    ).catch(() => undefined);
+  }
+
+  /** Runs `write` after every earlier write of this node's row has settled. */
+  private exclusive<T>(write: () => Promise<T>): Promise<T> {
+    const next = this.writes.then(write);
+    this.writes = next.catch(() => undefined);
+    return next;
   }
 
   private async poll(): Promise<void> {
@@ -280,19 +347,19 @@ export class ConfigSyncService {
     const updated =
       this.recordedRevisions !== this.revisionKey()
         ? { updatedCount: 0 }
-        : await db.query
-            .updateTable(configNodesTable)
-            .set({ heartbeatAt: now.toISOString() })
-            .where('nodeId', '=', this.nodeId)
-            .execute();
+        : await this.exclusive(async () =>
+            this.stopped
+              ? { updatedCount: 1 }
+              : db.query
+                  .updateTable(configNodesTable)
+                  .set({ heartbeatAt: now })
+                  .where('nodeId', '=', this.nodeId)
+                  .execute(),
+          );
     if (updated.updatedCount === 0) await this.record();
     await db.query
       .deleteFrom(configNodesTable)
-      .where(
-        'heartbeatAt',
-        '<',
-        new Date(now.getTime() - nodeRetentionMs).toISOString(),
-      )
+      .where('heartbeatAt', '<', new Date(now.getTime() - nodeRetentionMs))
       .execute();
   }
 
@@ -301,12 +368,21 @@ export class ConfigSyncService {
     return `${revisions.store}:${revisions.deployment}:${revisions.env}`;
   }
 
-  /** Upserts this node's row. Only this node writes it, so an update falling back to an insert cannot race. */
-  private async record(): Promise<void> {
+  /**
+   * Upserts this node's row. Only this node writes it and its writes run one at a time, so an update falling back to
+   * an insert cannot race; after shutdown nothing is written.
+   */
+  private record(): Promise<void> {
+    return this.exclusive(async () => {
+      if (!this.stopped) await this.writeRow();
+    });
+  }
+
+  private async writeRow(): Promise<void> {
     const { config } = this.options;
     const status = config.status();
     const revisions = config.revisions();
-    const now = new Date().toISOString();
+    const now = new Date();
     const data = {
       storeRevision: revisions.store,
       deploymentRevision: revisions.deployment,
@@ -322,7 +398,7 @@ export class ConfigSyncService {
         reason: (issue as { code?: string }).code ?? 'CONFIG_INVALID',
         path: issue.path,
       })),
-      reconciledAt: this.reconciledAt,
+      reconciledAt: new Date(this.reconciledAt),
       heartbeatAt: now,
     };
     const db = this.options.connection();
@@ -334,7 +410,11 @@ export class ConfigSyncService {
     if (updated.updatedCount === 0)
       await db.query
         .insertInto(configNodesTable)
-        .values({ nodeId: this.nodeId, startedAt: this.startedAt, ...data })
+        .values({
+          nodeId: this.nodeId,
+          startedAt: new Date(this.startedAt),
+          ...data,
+        })
         .execute();
     this.recordedRevisions = `${revisions.store}:${revisions.deployment}:${revisions.env}`;
   }

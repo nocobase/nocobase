@@ -1127,7 +1127,8 @@ export class AppConfig {
         op === 'unset' && ignored.has(path)
           ? undefined
           : this.refusalFor(path, known, Boolean(store));
-      if (reason) refusals.push({ path: this.publicPath(path), reason });
+      // A refusal echoes the path the caller sent.
+      if (reason) refusals.push({ path, reason });
       else if (configValueAt(sources.env, path) !== undefined) {
         const origin = provenanceFor(path, sources, {});
         shadowedByEnv.set(
@@ -1161,14 +1162,14 @@ export class AppConfig {
         throw new ConfigStoreError(
           'CONFIG_TYPE_MISMATCH',
           'The configuration value must keep its type.',
-          { path: this.publicPath(change.path) },
+          { path: change.path },
         );
       }
       if (store.name === 'file' && this.requiresSealing(change.path, value)) {
         throw new ConfigStoreError(
           'CONFIG_SECRET_REQUIRES_SEALED_STORE',
           'Use a sealed configuration store for sensitive values.',
-          { path: this.publicPath(change.path) },
+          { path: change.path },
         );
       }
     }
@@ -1266,6 +1267,18 @@ export class AppConfig {
           options,
         );
       } catch (error) {
+        // Another writer won the race: report the revision this store now holds, whichever kind of store it is.
+        if (
+          error instanceof ConfigRevisionConflictError &&
+          !(error instanceof AppConfigRevisionConflictError)
+        ) {
+          const current = await this.readStore(store).then(
+            ({ revision }) => revision,
+            () => undefined,
+          );
+          if (current !== undefined)
+            throw new AppConfigRevisionConflictError(current);
+        }
         if (error instanceof ConfigStoreError) throw error;
         throw new ConfigStoreUnavailableError();
       }

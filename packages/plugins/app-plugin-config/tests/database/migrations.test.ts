@@ -53,10 +53,12 @@ describeMigration('202612100001_config_nodes', {
       nullable: false,
       length: 100,
     });
-    await expectCollection('configNodes').toHaveField('heartbeatAt', {
-      type: 'datetime',
-      nullable: false,
-    });
+    // Instants, so instances in different time zones agree on who is online and which rows are stale.
+    for (const field of ['startedAt', 'reconciledAt', 'heartbeatAt'])
+      await expectCollection('configNodes').toHaveField(field, {
+        type: 'datetimeTz',
+        nullable: false,
+      });
   },
   async down({ expectCollection }) {
     await expectCollection('configNodes').not.toExist();

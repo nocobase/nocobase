@@ -1355,6 +1355,25 @@ describe('runtime configuration', () => {
       'rejected',
     ]);
   });
+
+  it('reports the revision a store holds when it refuses a write it detected as stale', async () => {
+    const { config, store, storePath } = await fixture();
+    await config.attachStore(store);
+    const { revision } = config.status();
+    // The lock stands in for a writer that won the race between this write's check and its commit.
+    writeFileSync(storePath + '.lock', '');
+    writeFileSync(storePath, 'feature:\n  count: 9\n');
+    const holds = (await store.read()).revision;
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: holds,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_REVISION_CONFLICT',
+      current: holds,
+    });
+    expect(holds).not.toBe(revision);
+  });
 });
 
 function memoryStore(): ConfigStore {

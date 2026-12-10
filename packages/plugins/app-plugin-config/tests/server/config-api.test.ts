@@ -7,10 +7,12 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
   configNotifierRegistryToken,
   restartOrchestratorToken,
+  summarizeConfigNodes,
   type ConfigChangeListener,
   type RestartOrchestrator,
 } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { databaseManagerToken } from '@nocobase/db';
 import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
 import {
   ApiError,
@@ -98,8 +100,15 @@ async function application(
   return fixture;
 }
 
-/** The configuration routes of `fixture`, behind stand-ins for authentication and authorization. */
-async function routerFor(fixture: TestApp, identity: () => Identity) {
+/**
+ * The configuration routes of `fixture`, behind stand-ins for authentication and authorization. Without `sync` the
+ * node status service is left out, as when the application has no database.
+ */
+async function routerFor(
+  fixture: TestApp,
+  identity: () => Identity,
+  { sync = true }: { readonly sync?: boolean } = {},
+) {
   const required = vi.fn();
   const container = new ServiceContainer();
   container.singleton(authenticationToken, () => ({
@@ -143,10 +152,11 @@ async function routerFor(fixture: TestApp, identity: () => Identity) {
         await next();
       },
   }));
-  container.instance(
-    configSyncToken,
-    fixture.application.container.resolve(configSyncToken),
-  );
+  if (sync)
+    container.instance(
+      configSyncToken,
+      fixture.application.container.resolve(configSyncToken),
+    );
   const router = await configRoutes.createRouter({
     container,
     config: fixture.application.config,
@@ -167,7 +177,7 @@ async function routerFor(fixture: TestApp, identity: () => Identity) {
     });
     return { status: response.status, body: await response.json() };
   };
-  return { router, required, call };
+  return { router, required, call, container };
 }
 
 describe('configuration API', () => {
@@ -436,6 +446,51 @@ describe('configuration API', () => {
     );
   });
 
+  it.each([
+    { store: 'file', sync: true },
+    { store: 'none', sync: true },
+    { store: 'database', sync: false },
+  ])(
+    'serves the $store store without node status (node service: $sync) and restarts this instance',
+    async ({ store, sync }) => {
+      const fixture = await application({
+        env: { APP_CONFIG_STORE: store },
+      });
+      const { call, container } = await routerFor(fixture, () => 'update', {
+        sync,
+      });
+      const list = await call('GET', '/config');
+      expect(list.status).toBe(200);
+      expect(await call('GET', '/config/status')).toMatchObject({
+        status: 400,
+        body: { error: { reason: 'CONFIG_NODE_STATUS_UNAVAILABLE' } },
+      });
+      const orchestrator: RestartOrchestrator = { restart: vi.fn() };
+      container.instance(restartOrchestratorToken, orchestrator);
+      expect(
+        await call('POST', '/config/restart', { scope: 'auto', force: true }),
+      ).toMatchObject({ status: 202, body: { data: { scope: 'rolling' } } });
+      if (store !== 'file') return;
+      // A conflict reports the YAML store's own revision, not the database's.
+      const revision = list.body.meta.revision.store as string;
+      const write = await call('PATCH', '/config', {
+        expectedRevision: revision,
+        changes: [{ op: 'set', path: 'feature.label', value: 'next' }],
+      });
+      expect(write.status).toBe(200);
+      expect(
+        await call('PATCH', '/config', {
+          expectedRevision: revision,
+          changes: [{ op: 'set', path: 'feature.label', value: 'again' }],
+        }),
+      ).toMatchObject({
+        status: 409,
+        body: { error: { metadata: { current: write.body.data.revision } } },
+      });
+      expect(write.body.data.revision).not.toBe('1');
+    },
+  );
+
   it('declares every route in the API document', async () => {
     const fixture = await application();
     const { router } = await routerFor(fixture, () => 'update');
@@ -577,6 +632,85 @@ describe('configuration synchronization', () => {
     expect(after.nodes.pendingRestart).toBe(1);
     expect(after.items[0].deploymentRevision).not.toBe(initialDeployment);
     expect(after.items[0].pendingRestart).toEqual(['feature.label']);
+  });
+
+  it('writes its node row one at a time and never brings it back after shutdown', async () => {
+    const fixture = await application();
+    const sync = fixture.application.container.resolve(configSyncToken);
+    const rows = async () => (await sync.status()).items.length;
+    expect(await rows()).toBe(1);
+    // Two reconciles while the row is missing each fall back to an insert; one at a time, the second updates instead.
+    await fixture.application.container
+      .resolve(databaseManagerToken)
+      .connection()
+      .query.deleteFrom('configNodes')
+      .allowAllRows()
+      .execute();
+    await Promise.all([sync.reconcile('poll'), sync.reconcile('poll')]);
+    expect(await rows()).toBe(1);
+
+    // A reconcile still reading the store when the node stops must not record the row again.
+    let release!: () => void;
+    const reading = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(fixture.application.config, 'reload').mockImplementationOnce(
+      async () => {
+        await reading;
+        return { changedNamespaces: [] };
+      },
+    );
+    const inFlight = sync.reconcile('notify');
+    await sync.shutdown();
+    release();
+    await inFlight;
+    expect(await rows()).toBe(0);
+  });
+
+  it('counts a node online from another time zone', async () => {
+    const zone = process.env.TZ;
+    cleanups.push(async () => {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    });
+    // The node records its heartbeat in UTC-8; a reader in UTC sees the same instant.
+    process.env.TZ = 'America/Los_Angeles';
+    const fixture = await application();
+    process.env.TZ = 'UTC';
+    const status = await fixture.application.container
+      .resolve(configSyncToken)
+      .status();
+    expect(status.nodes).toMatchObject({ total: 1, online: 1 });
+  });
+
+  it('never counts a node that refused the latest revision as applied', () => {
+    const node = {
+      nodeId: 'refused',
+      storeRevision: '2',
+      deploymentRevision: 'd',
+      envRevision: 'e',
+      pendingRestart: [],
+      pendingRestartAll: [],
+      shadowed: [],
+      startedAt: new Date().toISOString(),
+      reconciledAt: new Date().toISOString(),
+      heartbeatAt: new Date().toISOString(),
+    };
+    const status = summarizeConfigNodes({
+      storeRevision: '2',
+      nodes: [
+        { ...node, errors: [{ reason: 'CONFIG_INVALID', path: 'feature' }] },
+        { ...node, nodeId: 'running', errors: [] },
+      ],
+      notifier: { adapter: 'inProcess', sharing: 'local' },
+    });
+    expect(status.nodes).toMatchObject({ online: 2, applied: 1, errors: 1 });
+    expect(
+      status.items.map(({ nodeId, applied }) => [nodeId, applied]),
+    ).toEqual([
+      ['refused', false],
+      ['running', true],
+    ]);
   });
 
   it('answers a conflict with the revision the store holds, even when this instance is behind', async () => {
