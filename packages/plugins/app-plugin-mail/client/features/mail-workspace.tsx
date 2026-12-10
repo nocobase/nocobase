@@ -1012,8 +1012,10 @@ export function MailWorkspaceView({
       >
         {/* One line, as high as the list's title bar below: each field says what it is by its icon and placeholder, and
             to assistive technology by its name. A participant that is not an address or @domain says so on a line of
-            its own, only while it is wrong. */}
-        <div className='flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-1.5'>
+            its own, only while it is wrong. It starts where the content of the pane below it starts: the message
+            list's px-4, and the mailbox sidebar's p-3 once that shows beside it; its end keeps the list's, the pane
+            its stretched fields reach. */}
+        <div className='flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-1.5 @min-[56rem]/mail:ps-3'>
           {accounts.length > 0 ? (
             <Button
               ref={navigationButtonRef}
