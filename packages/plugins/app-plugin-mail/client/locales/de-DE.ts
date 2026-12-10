@@ -7,8 +7,8 @@ import pagesDeDE from '../../shared/locales/pages.de-DE.js';
 const deDE: LocaleResource<typeof enUS> = {
   ...pagesDeDE,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Gmail-E-Mail',
+    microsoft: 'Microsoft 365-E-Mail',
     imapSmtp: 'IMAP / SMTP',
     services: 'Services',
     servicesCount_one: '{{count}} service',
@@ -40,6 +40,7 @@ const deDE: LocaleResource<typeof enUS> = {
     secure: 'Use TLS from the start',
     lockedBy: 'Set by the environment variable {{variable}}',
     manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
   },
   content: {
     tooLarge:

@@ -4,8 +4,8 @@ import pagesEnUS from '../../shared/locales/pages.en-US.js';
 
 const ownEnUS = {
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Gmail mail',
+    microsoft: 'Microsoft 365 mail',
     imapSmtp: 'IMAP / SMTP',
     services: 'Services',
     servicesCount_one: '{{count}} service',
@@ -37,6 +37,7 @@ const ownEnUS = {
     secure: 'Use TLS from the start',
     lockedBy: 'Set by the environment variable {{variable}}',
     manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
   },
   content: {
     tooLarge:

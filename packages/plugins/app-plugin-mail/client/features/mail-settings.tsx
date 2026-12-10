@@ -15,7 +15,10 @@ import {
   MailSyncRunsTable,
 } from '../components/mail-log-tables.js';
 import { useMailCursorLogPage } from '../hooks/use-mail-log-page.js';
-import { useMailIntegrationsHref } from '../hooks/use-mail-integrations-href.js';
+import {
+  useMailIntegrationsLinks,
+  type MailIntegrationsLinks,
+} from '../hooks/use-mail-integrations-links.js';
 import { MailPageTabs } from '../components/mail-page-tabs.js';
 import {
   MAIL_SETTINGS_TABS,
@@ -227,13 +230,35 @@ function ProviderAttention({
   );
 }
 
+/** A service's name, leading to the Integrations card it is set up on when the application has that page. */
+function ProviderName({
+  provider,
+  integrations,
+}: {
+  readonly provider: MailSettingsProvider;
+  readonly integrations: MailIntegrationsLinks | undefined;
+}): ReactNode {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const href = integrations?.card(provider.type);
+  if (!href) return provider.name;
+  return (
+    <a
+      className='text-primary underline-offset-4 hover:underline'
+      href={href}
+      title={t('integrations.serviceLink', { name: provider.name })}
+    >
+      {provider.name}
+    </a>
+  );
+}
+
 function ProvidersTab({
   overview,
 }: {
   readonly overview?: MailSettingsOverview;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const integrationsHref = useMailIntegrationsHref();
+  const integrations = useMailIntegrationsLinks();
   const callbackUrl = overview?.runtime.oauthCallbackUrl.value ?? '';
   const providers = overview?.providers ?? [];
   const empty =
@@ -250,12 +275,12 @@ function ProvidersTab({
   });
   return (
     <Card className='overflow-hidden'>
-      {/* Where services are set up, when the application has the Integrations plugin. */}
-      {integrationsHref ? (
+      {/* Where services are set up, when the application has the Integrations plugin: its cards that serve mail. */}
+      {integrations ? (
         <div className='border-b px-4 py-3 text-sm'>
           <a
             className='font-medium text-primary underline-offset-4 hover:underline'
-            href={integrationsHref}
+            href={integrations.page}
           >
             {t('integrations.manageLink')}
           </a>
@@ -270,7 +295,9 @@ function ProvidersTab({
             key={`${provider.type}:${provider.name}`}
           >
             <div className='min-w-0 space-y-1'>
-              <p className='break-words font-medium'>{provider.name}</p>
+              <p className='break-words font-medium'>
+                <ProviderName provider={provider} integrations={integrations} />
+              </p>
               <p className='text-muted-foreground'>
                 <ProviderTypeLabel provider={provider} />
               </p>
@@ -323,7 +350,12 @@ function ProvidersTab({
                 data-slot='mail-provider-row'
                 key={`${provider.type}:${provider.name}`}
               >
-                <td className='px-4 py-3 font-medium'>{provider.name}</td>
+                <td className='px-4 py-3 font-medium'>
+                  <ProviderName
+                    provider={provider}
+                    integrations={integrations}
+                  />
+                </td>
                 <td className='px-4 py-3 text-muted-foreground'>
                   <ProviderTypeLabel provider={provider} />
                 </td>

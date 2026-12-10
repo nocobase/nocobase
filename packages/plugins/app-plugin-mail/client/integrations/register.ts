@@ -1,6 +1,10 @@
 import type { ServiceContainer } from '@nocobase/service-provider';
 import { lazy } from 'react';
 
+import {
+  MAIL_INTEGRATION_CARDS,
+  MAIL_INTEGRATION_PURPOSE,
+} from '../../shared/integrations.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 
 const title = (key: string) => ({
@@ -8,9 +12,12 @@ const title = (key: string) => ({
   ns: MAIL_PLUGIN_NS,
 });
 
-/** What every kind of mail service shows on the Mail card and page: services, and the accounts connected through them. */
+/**
+ * What every kind of mail service shows on its service's card and page: that it is for mail, its services, and the
+ * accounts connected through them.
+ */
 const shared = {
-  family: 'mail',
+  purposes: [MAIL_INTEGRATION_PURPOSE],
   runs: false,
   entries: { title: title('services'), count: title('servicesCount') },
   usage: {
@@ -22,8 +29,9 @@ const shared = {
 
 /**
  * Registers the settings forms of Gmail, Microsoft 365 and IMAP/SMTP services with the Integrations plugin, when the
- * application has it: its page then sets them up under System settings › Integrations › Mail. Without the plugin
- * nothing is registered and Mail is as it was.
+ * application has it: its page then sets them up under System settings › Integrations, each on the card of the service
+ * its credentials come from (Google, Microsoft, IMAP / SMTP). Without the plugin nothing is registered and Mail is as
+ * it was.
  */
 export async function registerMailIntegrationForms(
   container: ServiceContainer,
@@ -40,12 +48,14 @@ export async function registerMailIntegrationForms(
   forms.register({
     ...shared,
     id: 'mail-gmail',
+    family: MAIL_INTEGRATION_CARDS.gmail,
     title: title('gmail'),
     Form: lazy(() => load().then((module) => ({ default: module.GmailForm }))),
   });
   forms.register({
     ...shared,
     id: 'mail-microsoft',
+    family: MAIL_INTEGRATION_CARDS.microsoft,
     title: title('microsoft'),
     Form: lazy(() =>
       load().then((module) => ({ default: module.MicrosoftForm })),
@@ -54,6 +64,7 @@ export async function registerMailIntegrationForms(
   forms.register({
     ...shared,
     id: 'mail-imap-smtp',
+    family: MAIL_INTEGRATION_CARDS['imap-smtp'],
     title: title('imapSmtp'),
     defaultSettings: {
       imap: { port: 993, secure: true },

@@ -59,11 +59,13 @@ test('saves mail services on the Integrations page into mail.providers without a
       config: { staticEntries: { name: string; source: string }[] } | null;
     }[];
   };
-  const kinds = listed.data.filter((kind) => kind.family === 'mail');
-  expect(kinds.map((kind) => kind.id)).toEqual([
-    'mail-gmail',
-    'mail-microsoft',
-    'mail-imap-smtp',
+  // Each kind of mail service on the card of the service its credentials come from, under the ids saved
+  // connections refer to.
+  const kinds = listed.data.filter((kind) => kind.id.startsWith('mail-'));
+  expect(kinds.map(({ id, family }) => ({ id, family }))).toEqual([
+    { id: 'mail-gmail', family: 'google' },
+    { id: 'mail-microsoft', family: 'microsoft' },
+    { id: 'mail-imap-smtp', family: 'imap-smtp' },
   ]);
   expect(
     kinds.find((kind) => kind.id === 'mail-microsoft')?.config?.staticEntries,
@@ -77,12 +79,28 @@ test('saves mail services on the Integrations page into mail.providers without a
   const catalog = (await (
     await admin.fetch('/integrations/catalog')
   ).json()) as {
-    data: { id: string; enabled: boolean; icon: string | null }[];
+    data: {
+      id: string;
+      packageName: string;
+      enabled: boolean;
+      icon: string | null;
+      purposes: string[];
+    }[];
   };
-  expect(catalog.data.find((entry) => entry.id === 'mail')).toMatchObject({
-    enabled: true,
-    icon: expect.stringContaining('<svg'),
-  });
+  expect(
+    catalog.data.filter(
+      (entry) => entry.packageName === '@nocobase/app-plugin-mail',
+    ),
+  ).toEqual(
+    ['google', 'microsoft', 'imap-smtp'].map((id) =>
+      expect.objectContaining({
+        id,
+        enabled: true,
+        icon: expect.stringContaining('<svg'),
+        purposes: ['mail'],
+      }),
+    ),
+  );
   expect((await providers()).map((provider) => provider.name)).toEqual([
     'microsoft-365',
   ]);
@@ -101,6 +119,12 @@ test('saves mail services on the Integrations page into mail.providers without a
   const saved = ((await gmail.json()) as { data: { id: string; name: string } })
     .data;
   expect(saved.name).toBe('google');
+  // Where it has always been kept, so connections saved before the cards moved still reach Mail.
+  expect(
+    testApp.application.config.get<Record<string, unknown>>(
+      'mail.providers.google',
+    ),
+  ).toMatchObject({ type: 'gmail', clientId: 'page-client' });
   expect(await providers()).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ name: 'google', type: 'gmail' }),

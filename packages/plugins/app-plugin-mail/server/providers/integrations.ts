@@ -7,9 +7,9 @@ import {
 } from '../integrations.js';
 
 /**
- * Registers Gmail, Microsoft 365 and IMAP/SMTP services as integrations of the `mail` family when the application has
- * the Integrations plugin, so they are set up under System settings › Integrations › Mail. Without it Mail reads
- * `mail.providers` from the configuration files as before.
+ * Registers Gmail, Microsoft 365 and IMAP/SMTP services as integrations when the application has the Integrations
+ * plugin, so they are set up under System settings › Integrations on the Google, Microsoft and IMAP / SMTP cards.
+ * Without it Mail reads `mail.providers` from the configuration files as before.
  */
 export class MailIntegrationsProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-mail/integrations';

@@ -81,16 +81,40 @@
     },
     "integrations": [
       {
-        "id": "mail",
-        "title": {
-          "en-US": "Mail",
-          "zh-CN": "邮箱"
-        },
+        "id": "google",
+        "title": "Google",
         "description": {
-          "en-US": "The mail services team mail and personal mailboxes connect through: Gmail, Microsoft 365 and IMAP/SMTP.",
-          "zh-CN": "团队邮件和个人邮箱用到的邮箱服务：Gmail、Microsoft 365 和 IMAP/SMTP。"
+          "en-US": "Google Workspace and Gmail accounts, through an OAuth client created in Google Cloud.",
+          "zh-CN": "Google Workspace 和 Gmail 账户，使用在 Google Cloud 创建的 OAuth 客户端。",
+          "zh-TW": "Google Workspace 和 Gmail 帳戶，使用在 Google Cloud 建立的 OAuth 用戶端。"
         },
-        "icon": "./assets/mail.svg",
+        "icon": "./assets/google.svg",
+        "purposes": [
+          "mail"
+        ]
+      },
+      {
+        "id": "microsoft",
+        "title": "Microsoft",
+        "description": {
+          "en-US": "Microsoft 365 and Outlook accounts, through an app registered in Microsoft Entra ID.",
+          "zh-CN": "Microsoft 365 和 Outlook 账户，使用在 Microsoft Entra ID 注册的应用。",
+          "zh-TW": "Microsoft 365 和 Outlook 帳戶，使用在 Microsoft Entra ID 註冊的應用程式。"
+        },
+        "icon": "./assets/microsoft.svg",
+        "purposes": [
+          "mail"
+        ]
+      },
+      {
+        "id": "imap-smtp",
+        "title": "IMAP / SMTP",
+        "description": {
+          "en-US": "Any mail server that speaks IMAP and SMTP, such as a company's own or a hosting provider's.",
+          "zh-CN": "任何支持 IMAP 和 SMTP 的邮件服务器，比如公司自建的或托管服务商的。",
+          "zh-TW": "任何支援 IMAP 和 SMTP 的郵件伺服器，例如公司自建的或代管服務商的。"
+        },
+        "icon": "./assets/imap-smtp.svg",
         "purposes": [
           "mail"
         ]

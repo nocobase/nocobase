@@ -7,8 +7,8 @@ import pagesViVN from '../../shared/locales/pages.vi-VN.js';
 const viVN: LocaleResource<typeof enUS> = {
   ...pagesViVN,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Thư Gmail',
+    microsoft: 'Thư Microsoft 365',
     imapSmtp: 'IMAP / SMTP',
     services: 'Services',
     servicesCount_one: '{{count}} service',
@@ -40,6 +40,7 @@ const viVN: LocaleResource<typeof enUS> = {
     secure: 'Use TLS from the start',
     lockedBy: 'Set by the environment variable {{variable}}',
     manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
   },
   content: {
     tooLarge:

@@ -5,8 +5,8 @@ import pagesZhCN from '../../shared/locales/pages.zh-CN.js';
 const zhCN: MailResource = {
   ...pagesZhCN,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Gmail 邮箱',
+    microsoft: 'Microsoft 365 邮箱',
     imapSmtp: 'IMAP / SMTP',
     services: '服务',
     servicesCount_one: '{{count}} 个',
@@ -35,6 +35,7 @@ const zhCN: MailResource = {
     secure: '从连接开始使用 TLS 加密',
     lockedBy: '由环境变量 {{variable}} 设置',
     manageLink: '在第三方集成里配置邮箱服务',
+    serviceLink: '在第三方集成里打开 {{name}}',
   },
   content: {
     tooLarge: '正文超过 16 MiB 查看上限，请在原邮箱查看。附件仍可下载。',

@@ -7,8 +7,8 @@ import pagesZhTW from '../../shared/locales/pages.zh-TW.js';
 const zhTW: LocaleResource<typeof enUS> = {
   ...pagesZhTW,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Gmail 郵箱',
+    microsoft: 'Microsoft 365 郵箱',
     imapSmtp: 'IMAP / SMTP',
     services: '服務',
     servicesCount_one: '{{count}} 個',
@@ -37,6 +37,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     secure: '從連線開始使用 TLS 加密',
     lockedBy: '由環境變數 {{variable}} 設定',
     manageLink: '在第三方整合裡設定郵箱服務',
+    serviceLink: '在第三方整合裡開啟 {{name}}',
   },
   content: {
     tooLarge:

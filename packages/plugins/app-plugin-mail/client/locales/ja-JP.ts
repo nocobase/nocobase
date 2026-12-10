@@ -7,8 +7,8 @@ import pagesJaJP from '../../shared/locales/pages.ja-JP.js';
 const jaJP: LocaleResource<typeof enUS> = {
   ...pagesJaJP,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Gmail メール',
+    microsoft: 'Microsoft 365 メール',
     imapSmtp: 'IMAP / SMTP',
     services: 'Services',
     servicesCount_one: '{{count}} service',
@@ -40,6 +40,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     secure: 'Use TLS from the start',
     lockedBy: 'Set by the environment variable {{variable}}',
     manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
   },
   content: {
     tooLarge:

@@ -7,8 +7,8 @@ import pagesEsES from '../../shared/locales/pages.es-ES.js';
 const esES: LocaleResource<typeof enUS> = {
   ...pagesEsES,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Correo de Gmail',
+    microsoft: 'Correo de Microsoft 365',
     imapSmtp: 'IMAP / SMTP',
     services: 'Services',
     servicesCount_one: '{{count}} service',
@@ -44,6 +44,7 @@ const esES: LocaleResource<typeof enUS> = {
     secure: 'Use TLS from the start',
     lockedBy: 'Set by the environment variable {{variable}}',
     manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
   },
   content: {
     tooLarge:

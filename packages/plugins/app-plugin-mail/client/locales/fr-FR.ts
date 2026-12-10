@@ -7,8 +7,8 @@ import pagesFrFR from '../../shared/locales/pages.fr-FR.js';
 const frFR: LocaleResource<typeof enUS> = {
   ...pagesFrFR,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Messagerie Gmail',
+    microsoft: 'Messagerie Microsoft 365',
     imapSmtp: 'IMAP / SMTP',
     services: 'Services',
     servicesCount_one: '{{count}} service',
@@ -44,6 +44,7 @@ const frFR: LocaleResource<typeof enUS> = {
     secure: 'Use TLS from the start',
     lockedBy: 'Set by the environment variable {{variable}}',
     manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
   },
   content: {
     tooLarge:

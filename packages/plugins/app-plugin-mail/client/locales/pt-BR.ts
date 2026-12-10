@@ -7,8 +7,8 @@ import pagesPtBR from '../../shared/locales/pages.pt-BR.js';
 const ptBR: LocaleResource<typeof enUS> = {
   ...pagesPtBR,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'E-mail do Gmail',
+    microsoft: 'E-mail do Microsoft 365',
     imapSmtp: 'IMAP / SMTP',
     services: 'Services',
     servicesCount_one: '{{count}} service',
@@ -44,6 +44,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     secure: 'Use TLS from the start',
     lockedBy: 'Set by the environment variable {{variable}}',
     manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
   },
   content: {
     tooLarge:

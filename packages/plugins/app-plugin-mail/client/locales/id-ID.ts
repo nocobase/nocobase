@@ -7,8 +7,8 @@ import pagesIdID from '../../shared/locales/pages.id-ID.js';
 const idID: LocaleResource<typeof enUS> = {
   ...pagesIdID,
   integrations: {
-    gmail: 'Gmail',
-    microsoft: 'Microsoft 365',
+    gmail: 'Email Gmail',
+    microsoft: 'Email Microsoft 365',
     imapSmtp: 'IMAP / SMTP',
     services: 'Services',
     servicesCount_one: '{{count}} service',
@@ -40,6 +40,7 @@ const idID: LocaleResource<typeof enUS> = {
     secure: 'Use TLS from the start',
     lockedBy: 'Set by the environment variable {{variable}}',
     manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
   },
   content: {
     tooLarge:

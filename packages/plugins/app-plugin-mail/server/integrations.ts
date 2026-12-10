@@ -14,6 +14,7 @@ import {
   resolveMailOAuthOrigin,
   type MailConfig,
 } from './config.js';
+import { MAIL_INTEGRATION_CARDS } from '../shared/integrations.js';
 import type { MailProviderAccountCount } from './contracts/persistence.js';
 import { mailStoreToken } from './tokens.js';
 
@@ -32,7 +33,8 @@ interface Issue {
  */
 export interface MailIntegrationDefinition {
   readonly id: string;
-  readonly family: 'mail';
+  /** The external service's card it is on: Google, Microsoft, or IMAP/SMTP, which no vendor owns. */
+  readonly family: string;
   readonly secretFields: readonly string[];
   readonly settingsSchema: z.ZodType<Record<string, unknown>>;
   readonly config: {
@@ -113,9 +115,14 @@ function oauthIssues(
   return adapterIssues(() => check(value as never));
 }
 
+/**
+ * Each kind of mail service, on the card of the service its credentials come from. The ids and configuration entries
+ * are what saved connections refer to, so they never change; only the card a kind is on may.
+ */
 const KINDS = [
   {
     id: 'mail-gmail',
+    family: MAIL_INTEGRATION_CARDS['gmail'],
     type: 'gmail',
     defaultName: 'google',
     secretFields: ['clientSecret'],
@@ -127,6 +134,7 @@ const KINDS = [
   },
   {
     id: 'mail-microsoft',
+    family: MAIL_INTEGRATION_CARDS['microsoft'],
     type: 'microsoft',
     defaultName: 'microsoft-365',
     secretFields: ['clientSecret'],
@@ -138,6 +146,7 @@ const KINDS = [
   },
   {
     id: 'mail-imap-smtp',
+    family: MAIL_INTEGRATION_CARDS['imap-smtp'],
     type: 'imap-smtp',
     defaultName: 'imap-smtp',
     secretFields: [],
@@ -170,8 +179,9 @@ export function countAccountsUsing(
 }
 
 /**
- * The three kinds of mail service as integrations of the `mail` family, each a named entry under `mail.providers`
- * carrying its `type`, so a service saved on the Integrations page is read by Mail exactly as one in `config.yml`.
+ * The three kinds of mail service as integrations, each on its service's card (`google`, `microsoft`, `imap-smtp`) and
+ * each a named entry under `mail.providers` carrying its `type`, so a service saved on the Integrations page is read by
+ * Mail exactly as one in `config.yml`.
  */
 export function mailIntegrationDefinitions(
   app: Pick<AppPluginApplication, 'config' | 'publicBasePath'>,
@@ -179,7 +189,7 @@ export function mailIntegrationDefinitions(
 ): readonly MailIntegrationDefinition[] {
   return KINDS.map((kind) => ({
     id: kind.id,
-    family: 'mail',
+    family: kind.family,
     secretFields: kind.secretFields,
     settingsSchema: settingsSchemas[kind.type] as z.ZodType<
       Record<string, unknown>

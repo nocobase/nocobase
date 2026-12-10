@@ -54,7 +54,7 @@ function setUp(config: Record<string, unknown> = {}) {
 }
 
 describe('Mail services as integrations', () => {
-  it('keeps each kind as named entries under mail.providers carrying its type', () => {
+  it('keeps each kind as named entries under mail.providers carrying its type, on the card of its service', () => {
     const { definitions } = setUp();
     expect(
       definitions.map(({ id, family, config, secretFields }) => ({
@@ -66,7 +66,7 @@ describe('Mail services as integrations', () => {
     ).toEqual([
       {
         id: 'mail-gmail',
-        family: 'mail',
+        family: 'google',
         secretFields: ['clientSecret'],
         config: {
           path: 'mail.providers',
@@ -77,7 +77,7 @@ describe('Mail services as integrations', () => {
       },
       {
         id: 'mail-microsoft',
-        family: 'mail',
+        family: 'microsoft',
         secretFields: ['clientSecret'],
         config: {
           path: 'mail.providers',
@@ -88,7 +88,7 @@ describe('Mail services as integrations', () => {
       },
       {
         id: 'mail-imap-smtp',
-        family: 'mail',
+        family: 'imap-smtp',
         secretFields: [],
         config: {
           path: 'mail.providers',
