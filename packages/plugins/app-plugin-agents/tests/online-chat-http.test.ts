@@ -18,6 +18,7 @@ import {
 import { OnlineAgentService } from '../server/online/agent/service.js';
 import { createSessionManager } from '../server/online/agent/persistence/manager.js';
 import { createChatAttachments } from '../server/core/conversations/attachments.js';
+import { startMockOpenAI } from './mock-openai.js';
 
 let h: Harness;
 let service: OnlineAgentService;
@@ -450,6 +451,119 @@ it.each(['static', 'provider'])(
           measurements: f.measurements,
         }) + '\n',
       );
+  },
+);
+
+it.each(['deleted', 'disabled', 'exhausted', 'available'] as const)(
+  'selects a model when sending to an existing scoped conversation (%s)',
+  async (state) => {
+    h = await createHarness({ chatAgents: false });
+    const upstream = await startMockOpenAI();
+    try {
+      const services = h.services.models.services;
+      for (const [title, value] of [
+        ['current', 'chat'],
+        ['skipped', 'chat'],
+        ['backup', 'org/first'],
+        ['another', 'second'],
+        ['outside', 'unlisted'],
+      ]) {
+        await services.create({
+          title,
+          provider: 'openai-compatible',
+          baseUrl: upstream.url,
+          models: [{ value }],
+        });
+      }
+      const selectedModel = { modelService: 'current', model: 'chat' };
+      const allowed = [
+        'skipped/chat',
+        'backup/org/first',
+        'another/second',
+        'current/chat',
+      ];
+      h.services.onlineAgent.configurator.registerOnlineAgentScope('scoped', {
+        model: allowed,
+      });
+      const created = await h.request('POST', '/agents/conversations', {
+        user: 'alice',
+        body: { config: { scope: ['scoped'] }, selectedModel },
+      });
+      expect(created.status).toBe(201);
+      const path = `/agents/conversations/${created.body.data.id}`;
+      const send = (id: string, text: string, model?: typeof selectedModel) =>
+        h.request('POST', `${path}/messages`, {
+          user: 'alice',
+          body: {
+            message: { id, role: 'user', parts: [{ type: 'text', text }] },
+            ...(model ? { selectedModel: model } : {}),
+          },
+        });
+      const initial = await send('initial', 'Start the conversation.');
+      expect(initial.status).toBe(200);
+      expect(initial.body).toContain('Hello.');
+
+      await services.update('skipped', { enabled: false });
+      if (state === 'deleted') await services.remove('current');
+      if (state === 'disabled' || state === 'exhausted')
+        await services.update('current', { enabled: false });
+      if (state === 'exhausted') {
+        await services.remove('backup');
+        await services.update('another', { enabled: false });
+      }
+
+      const reply = await send(
+        'continue',
+        'Continue the conversation.',
+        state === 'disabled' ? selectedModel : undefined,
+      );
+      const config = await h.request('GET', `${path}/config`, {
+        user: 'alice',
+      });
+      expect(config.body.data.model).toEqual(allowed);
+      if (state === 'exhausted') {
+        expect(reply.status).toBe(400);
+        expect(reply.body).toMatchObject({
+          error: {
+            status: 'FAILED_PRECONDITION',
+            reason: 'MODEL_UNAVAILABLE',
+            domain: 'agents',
+          },
+        });
+        expect(config.body.data.selectedModel).toEqual(selectedModel);
+        expect(upstream.requests.map((request) => request.model)).toEqual([
+          'chat',
+        ]);
+        const history = await h.request('GET', `${path}/messages`, {
+          user: 'alice',
+        });
+        expect(JSON.stringify(history.body)).not.toContain(
+          'Continue the conversation.',
+        );
+      } else {
+        expect(reply.status).toBe(200);
+        expect(reply.body).toContain('Hello.');
+        const expected =
+          state === 'available'
+            ? selectedModel
+            : { modelService: 'backup', model: 'org/first' };
+        expect(config.body.data.selectedModel).toEqual(expected);
+        expect(upstream.requests.map((request) => request.model)).toEqual([
+          'chat',
+          expected.model,
+        ]);
+        expect(upstream.requests[1].messages).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              role: 'user',
+              content: 'Start the conversation.',
+            }),
+          ]),
+        );
+      }
+    } finally {
+      await upstream.close();
+    }
   },
 );
 

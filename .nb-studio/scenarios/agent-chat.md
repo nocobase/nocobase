@@ -96,6 +96,16 @@ function: Agent conversations
     "requires": ["runner"]
   },
   {
+    "key": "agent-chat.send-with-backup-model",
+    "title": "A user continues a conversation after its selected model service becomes unavailable",
+    "expected": "The first available model in the conversation’s allowed list replies in the existing thread."
+  },
+  {
+    "key": "agent-chat.send-without-available-model",
+    "title": "A user sends a message when none of the conversation’s allowed models are available",
+    "expected": "The send request returns the error reason MODEL_UNAVAILABLE."
+  },
+  {
     "key": "agent-chat.business-data-read",
     "title": "A user asks the built-in agent to look up business data",
     "expected": "The answer identifies the requested record from the business data available to the signed-in user.",

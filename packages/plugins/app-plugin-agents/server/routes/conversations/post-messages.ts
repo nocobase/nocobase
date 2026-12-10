@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import {
   defineApiRoutes,
   type AppApiRouteContribution,
+  apiErrorResponse,
   apiErrorResponses,
   apiValidator,
   cliRoute,
@@ -80,6 +81,10 @@ const agentsSendConversationMessage: AppApiRouteContribution<AppPluginApplicatio
               'Native AI SDK UI message stream. Finish closes this response; query execution for durable business state.',
             content: { 'text/event-stream': { schema: { type: 'string' } } },
           },
+          400: apiErrorResponse(
+            400,
+            'Invalid input or no available model in the conversation’s allowed list (`MODEL_UNAVAILABLE`).',
+          ),
           404: noConversation,
           ...apiErrorResponses,
         },
