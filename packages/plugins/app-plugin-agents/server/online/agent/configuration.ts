@@ -104,6 +104,43 @@ export class OnlineAgentConfigurator {
     return this.scopes.has(name);
   }
 
+  async refreshModels(
+    context: OnlineAgentContext,
+    previous: OnlineAgentConfig,
+  ): Promise<OnlineAgentConfig> {
+    if (previous.modelFromScope !== true || !previous.model?.length)
+      throw invalid(
+        'Only a model list recorded as scope-derived can be refreshed.',
+      );
+
+    const layers = [
+      ...this.globals,
+      ...previous.scope.flatMap((name) => this.scopeLayers(name)),
+    ];
+    let models: string[] | undefined;
+    for (const layer of layers) {
+      const scope =
+        typeof layer === 'function'
+          ? await layer({
+              ...context,
+              systemPrompt: previous.systemPrompt,
+              variable: structuredClone(previous.variable),
+            })
+          : layer;
+      supported(scope);
+      if (scope.model !== undefined) models = [...scope.model];
+    }
+    if (!models?.length)
+      throw invalid('The conversation scopes returned no allowed models.');
+    return { ...structuredClone(previous), model: models };
+  }
+
+  private scopeLayers(name: string) {
+    const found = this.scopes.get(name);
+    if (!found) throw invalid(`Scope ${name} is not registered.`);
+    return found;
+  }
+
   registerTool<I, O extends OnlineAgentJson, C = OnlineAgentToolContext>(
     name: string,
     options: {
@@ -214,6 +251,13 @@ export class OnlineAgentConfigurator {
           toolVersions: {},
         };
     result.skill ??= [];
+    // A retained list no longer belongs to the selected scopes when they change without supplying models.
+    if (
+      result.model?.length &&
+      options.scope !== undefined &&
+      !isDeepStrictEqual(options.scope, result.scope)
+    )
+      result.modelFromScope = false;
     const layers: {
       value: OnlineAgentScope | OnlineAgentScopeProvider;
       selected: boolean;
@@ -226,12 +270,14 @@ export class OnlineAgentConfigurator {
     for (const name of options.scope ??
       (supplied !== undefined ? previous?.scope : undefined) ??
       []) {
-      const found = this.scopes.get(name);
-      if (!found) throw invalid(`Scope ${name} is not registered.`);
       const revisited =
         previous?.thinking !== undefined && previous.scope.includes(name);
       layers.push(
-        ...found.map((value) => ({ value, selected: true, revisited })),
+        ...this.scopeLayers(name).map((value) => ({
+          value,
+          selected: true,
+          revisited,
+        })),
       );
     }
     layers.push({ value: options, selected: false });
@@ -270,6 +316,8 @@ export class OnlineAgentConfigurator {
       if (scope.skill !== undefined) result.skill = [...new Set(scope.skill)];
       if (scope.model !== undefined) {
         result.model = [...scope.model];
+        if (result.model.length) result.modelFromScope = layer !== options;
+        else delete result.modelFromScope;
         hasModel = true;
       }
       if (layer === options) {

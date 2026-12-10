@@ -274,6 +274,9 @@ it('implements the full backend contract and rejects unsupported capabilities be
       { modelService: 'native', model: 'fixture' },
     ),
   ).rejects.toMatchObject(unsupported('native models'));
+  await expect(
+    contract.configure(context(), agent.sessionId, { refreshModels: true }),
+  ).rejects.toMatchObject(unsupported('native models'));
   expect(await agent.history()).toEqual([]);
   expect(await contract.configuration(context(), agent.sessionId)).toEqual({
     ...f.config,
