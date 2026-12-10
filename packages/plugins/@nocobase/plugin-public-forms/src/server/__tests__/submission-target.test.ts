@@ -17,9 +17,13 @@ describe('public form submission target', () => {
   const collection = { name: 'submissions', fields: [{ type: 'string', name: 'label' }] };
 
   beforeAll(async () => {
-    app = await createMockServer({ acl: true, resourcer: { prefix: '/api/' }, plugins: ['public-forms'] });
+    app = await createMockServer({
+      acl: true,
+      resourcer: { prefix: '/api/' },
+      plugins: ['field-sort', 'users', 'public-forms'],
+    });
     externalDb = await createMockDatabase({ tablePrefix: 'external_' });
-    await app.db.collection(collection).sync();
+    await app.db.collection({ ...collection, createdBy: true, updatedBy: true }).sync();
     await externalDb.collection(collection).sync({ force: true });
     await app.dataSourceManager.add(
       new SequelizeDataSource({
@@ -67,6 +71,30 @@ describe('public form submission target', () => {
     const filter = { label: key };
     expect(await app.db.getRepository('submissions').count({ filter })).toBe(allowed === 'main' ? 1 : 0);
     expect(await externalDb.getRepository('submissions').count({ filter })).toBe(allowed === 'external' ? 1 : 0);
+  });
+
+  it.each(['publicSubmit', 'create'])('keeps an anonymous submission unattributed via %s', async (action) => {
+    const { token, key } = await issueFormToken('main:submissions');
+    const users = app.db.getRepository('users');
+    const reviewer = await users.create({ values: { nickname: 'Reviewer' } });
+    const userCount = await users.count();
+    const response = await app
+      .agent()
+      .post(`/api/submissions:${action}`)
+      .set('X-Form-Token', token)
+      .query({ updateAssociationValues: ['createdBy', 'updatedBy'] })
+      .send({
+        label: key,
+        createdById: reviewer.id,
+        updatedById: reviewer.id,
+        createdBy: { nickname: 'Form value' },
+        updatedBy: { id: reviewer.id, nickname: 'Form value' },
+      });
+    expect(response.status).toBe(200);
+    const submission = await app.db.getRepository('submissions').findOne({ filter: { label: key } });
+    expect(submission.get()).toMatchObject({ label: key, createdById: null, updatedById: null });
+    expect((await reviewer.reload()).get('nickname')).toBe('Reviewer');
+    expect(await users.count()).toBe(userCount);
   });
 
   it('rejects a previously issued token for the original collection after a form is rebound', async () => {
