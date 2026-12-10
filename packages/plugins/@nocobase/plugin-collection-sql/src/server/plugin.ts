@@ -13,9 +13,15 @@ import { Plugin } from '@nocobase/server';
 import { cloneDeep } from 'lodash';
 import sqlResourcer from './resources/sql';
 import { SQLCollection } from './sql-collection';
-import { checkSQL } from './utils';
+import { checkSQL, hasSQLDefinition } from './utils';
 
-function validateCollectionSQL(ctx: ResourcerActionContext, sql: unknown, submittedSQL: unknown) {
+function validateCollectionSQL(ctx: ResourcerActionContext, template: unknown, sql: unknown, submittedSQL: unknown) {
+  if (template !== 'sql') {
+    if (hasSQLDefinition(sql) || hasSQLDefinition(submittedSQL)) {
+      ctx.throw(400);
+    }
+    return;
+  }
   if (typeof sql !== 'string' || sql !== submittedSQL) {
     return ctx.throw(400);
   }
@@ -56,9 +62,10 @@ export class PluginCollectionSQLServer extends Plugin {
         const model = ctx.db.getModel('collections');
         const guard = UpdateGuard.fromOptions(model, { ...params, action: 'create' });
         for (const row of params.values) {
-          const sql = model.build(guard.sanitize(cloneDeep(row))).get('sql');
+          const definition = model.build(guard.sanitize(cloneDeep(row)));
+          const sql = definition.get('sql');
           if (sql !== undefined || row?.sql !== undefined) {
-            validateCollectionSQL(ctx, sql, row?.sql);
+            validateCollectionSQL(ctx, definition.get('template'), sql, row?.sql);
           }
         }
       }
@@ -78,6 +85,7 @@ export class PluginCollectionSQLServer extends Plugin {
       const values = isApply ? params.values || ctx.request.body : recordValues;
       const submittedSQL = isApply && values?.sql === undefined ? values?.settings?.sql : values?.sql;
       const sql = model.get('sql');
+      const template = model.get('template');
       if (!model.isNewRecord) {
         if (!model.changed('options')) {
           return;
@@ -88,7 +96,12 @@ export class PluginCollectionSQLServer extends Plugin {
           transaction,
           lock: true,
         });
-        if (sql === stored?.get('sql')) {
+        const previousSQL = stored?.get('sql');
+        const wasSQLCollection = stored?.get('template') === 'sql';
+        if (wasSQLCollection !== (template === 'sql')) {
+          ctx.throw(isApply ? 400 : 403);
+        }
+        if (sql === previousSQL || (!wasSQLCollection && !hasSQLDefinition(sql) && !hasSQLDefinition(previousSQL))) {
           return;
         }
       } else if (sql === undefined && submittedSQL === undefined) {
@@ -98,7 +111,7 @@ export class PluginCollectionSQLServer extends Plugin {
       if (!isCreate && !isApply) {
         ctx.throw(403);
       }
-      validateCollectionSQL(ctx, sql, submittedSQL);
+      validateCollectionSQL(ctx, template, sql, submittedSQL);
     });
   }
 }

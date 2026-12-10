@@ -11,7 +11,7 @@ import { Context, Next } from '@nocobase/actions';
 import { Transaction } from '@nocobase/database';
 import { cloneDeep, has, isPlainObject, pick, toPath } from 'lodash';
 import { SQLCollection, SQLModel } from '../sql-collection';
-import { checkSQL } from '../utils';
+import { checkSQL, hasSQLDefinition } from '../utils';
 
 type CollectionValues = {
   fields?: { name: string; key?: string }[];
@@ -29,6 +29,13 @@ const updateCollection = async (ctx: Context, transaction: Transaction, values: 
     transaction,
     lock: true,
   });
+
+  if (!collection) {
+    ctx.throw(404);
+  }
+  if (hasSQLDefinition(values.sql) && collection.get('template') !== 'sql') {
+    ctx.throw(400);
+  }
 
   const optionPaths = Object.keys(values)
     .map(toPath)
@@ -146,6 +153,9 @@ export default {
       try {
         const { collection: stored, upRes } = await updateCollection(ctx, transaction, values);
         const [collection] = upRes;
+        if ((stored.get('template') === 'sql') !== (collection.get('template') === 'sql')) {
+          ctx.throw(400);
+        }
         if (collection.get('sql') !== (sql ?? stored.get('sql'))) {
           ctx.throw(400);
         }
