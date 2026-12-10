@@ -1,5 +1,7 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.0
+
 ## 2.0.0-beta.13
 
 ### Minor Changes
