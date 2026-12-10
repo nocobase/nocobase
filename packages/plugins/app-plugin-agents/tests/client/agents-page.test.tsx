@@ -1790,7 +1790,9 @@ describe('the Agent page', () => {
     const sheet = await openAdd('coding');
     const form = await within(sheet).findByTestId('add-agent-runtime-form');
     fireEvent.click(
-      within(form).getByText('agents.add.runtime.moreTools(count=14)'),
+      within(form).getByRole('button', {
+        name: /^agents\.add\.runtime\.moreTools\(count=\d+\)$/u,
+      }),
     );
     fireEvent.click(within(form).getByTestId('add-agent-tool-gemini'));
     fireEvent.click(within(form).getByTestId('add-agent-runtime-generate'));

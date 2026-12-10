@@ -145,7 +145,7 @@ it('resolves native adapters first, deduplicates catalog identities and refuses 
   expect(loadAdapters({}, [], {}, [])).toEqual(new Map());
 });
 
-it('orders the tool list without adding Antigravity to any default selection', () => {
+it('orders the tool list and defaults new runners to Codex and Claude', () => {
   expect(AGENT_TOOLS).toEqual([
     'claude',
     'codex',
@@ -166,56 +166,62 @@ it('orders the tool list without adding Antigravity to any default selection', (
     'cline',
     'amp',
     'vibe',
+    'command-code',
     'gemini',
   ]);
   expect(DEFAULT_AGENT_TOOLS).toEqual(['codex', 'claude']);
   expect(NATIVE_AGENT_TOOLS).toEqual(['claude', 'codex', 'opencode', 'pi']);
 });
 
-it('distinguishes a missing Antigravity CLI from an installed one that needs login', async () => {
-  const spec = acpSpec('antigravity')!;
-  const f = await fixture('auth');
-  const env = { ...f.env, PATH: '' };
-  await expect(createAcpAdapter(spec, env).detect()).resolves.toEqual({
-    installed: false,
-    authenticated: false,
-    status: 'notInstalled',
-  });
-  const bin = path.join(f.root, '.local', 'bin');
-  await mkdir(bin, { recursive: true });
-  const executable = path.join(bin, 'agy');
-  const acpFixture = path.resolve(
-    import.meta.dirname,
-    '../fixtures/acp-agent.mjs',
-  );
-  await writeFile(
-    executable,
-    `#!${process.execPath}
+it.each([
+  ['antigravity', 'agy', 'agy acp --login'],
+  ['command-code', 'command-code', 'command-code login'],
+] as const)(
+  'detects missing, signed-out and ready %s installations',
+  async (id, command, signIn) => {
+    const spec = acpSpec(id)!;
+    const f = await fixture('auth');
+    const bin = path.join(f.root, '.local', 'bin');
+    const env = { ...f.env, PATH: bin };
+    await expect(createAcpAdapter(spec, env).detect()).resolves.toEqual({
+      installed: false,
+      authenticated: false,
+      status: 'notInstalled',
+    });
+    await mkdir(bin, { recursive: true });
+    const executable = path.join(bin, command);
+    const acpFixture = path.resolve(
+      import.meta.dirname,
+      '../fixtures/acp-agent.mjs',
+    );
+    await writeFile(
+      executable,
+      `#!${process.execPath}
 if (process.argv[2] !== 'acp') process.exit(1);
 void import(${JSON.stringify(acpFixture)});
 `,
-    { mode: 0o755 },
-  );
-  const adapter = createAcpAdapter(spec, env);
-  await expect(adapter.detect()).resolves.toMatchObject({
-    installed: true,
-    authenticated: false,
-    status: 'needsLogin',
-    statusReason: 'notLoggedIn',
-    statusDetail:
-      'Run agy acp --login on the runtime as the account that runs the Runner, then detect again.',
-  });
-  env.ACP_FIXTURE_VARIANT = '';
-  await expect(adapter.detect()).resolves.toMatchObject({
-    installed: true,
-    authenticated: true,
-    status: 'ready',
-    models: [
-      { id: 'one', name: 'Model One' },
-      { id: 'two', name: 'Model Two' },
-    ],
-  });
-});
+      { mode: 0o755 },
+    );
+    const adapter = createAcpAdapter(spec, env);
+    await expect(adapter.detect()).resolves.toMatchObject({
+      installed: true,
+      authenticated: false,
+      status: 'needsLogin',
+      statusReason: 'notLoggedIn',
+      statusDetail: `Run ${signIn} on the runtime as the account that runs the Runner, then detect again.`,
+    });
+    env.ACP_FIXTURE_VARIANT = '';
+    await expect(adapter.detect()).resolves.toMatchObject({
+      installed: true,
+      authenticated: true,
+      status: 'ready',
+      models: [
+        { id: 'one', name: 'Model One' },
+        { id: 'two', name: 'Model Two' },
+      ],
+    });
+  },
+);
 
 it.each(['', 'legacy', 'unsupported', 'auth', 'initializeAuth', 'permission'])(
   'detects %s without a prompt and distinguishes authentication from authMethods',
@@ -712,7 +718,15 @@ it('starts dsh with the full-access permission environment', async () => {
 it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
   'runs %s in the task directory, applies the model and suppresses load replay',
   async (variant) => {
-    const f = await fixture(variant);
+    const commandCode = acpSpec('command-code')!;
+    const f =
+      variant === '' || variant === 'resume'
+        ? await fixture(
+            variant,
+            { id: commandCode.id, modes: commandCode.modes, allowAll: false },
+            { ACP_FIXTURE_AGENT_NAME: commandCode.name },
+          )
+        : await fixture(variant);
     const handle = f.adapter.start({
       ...f.session,
       resumeSessionId: 'fixture-session',
@@ -731,7 +745,9 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
     const transcript = JSON.stringify(events);
     expect(transcript).toContain('Task instructions');
     expect(transcript).toContain('Task input');
-    expect(transcript).toContain(`cwd=${f.root}`);
+    expect(transcript).toContain(
+      `cwd=${f.root} model=${variant === 'unsupported' ? 'one' : 'two'}`,
+    );
     expect(transcript).not.toContain('REPLAY MUST NOT APPEAR');
     expect(events.filter((event) => event.type === 'toolUse')).toMatchObject([
       {
