@@ -146,8 +146,7 @@ const idID: LocaleResource<typeof enUS> = {
     allMail: 'Semua surat',
     search: 'Cari email',
     participant: 'Peserta',
-    participantHint:
-      'Alamat email lengkap atau @domain. Cocok Dari, Ke, dan Cc saja.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid:
       'Masukkan alamat email lengkap atau @domain yang valid.',
     unreadOnly: 'Belum dibaca',

@@ -151,8 +151,7 @@ const esES: LocaleResource<typeof enUS> = {
     allMail: 'Todo el correo',
     search: 'Buscar correo',
     participant: 'Participante',
-    participantHint:
-      'Dirección de correo electrónico completa o @dominio. Coincide únicamente con Desde, Hasta y Cc.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid:
       'Ingrese una dirección de correo electrónico completa válida o @dominio.',
     unreadOnly: 'No leído',

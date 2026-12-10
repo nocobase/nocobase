@@ -149,8 +149,7 @@ const deDE: LocaleResource<typeof enUS> = {
     allMail: 'Alle Post',
     search: 'E-Mails durchsuchen',
     participant: 'Teilnehmer',
-    participantHint:
-      'Vollständige E-Mail-Adresse oder @domain. Entspricht nur „From“, „To“ und „Cc“.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid:
       'Geben Sie eine gültige vollständige E-Mail-Adresse oder @domain ein.',
     unreadOnly: 'Ungelesen',

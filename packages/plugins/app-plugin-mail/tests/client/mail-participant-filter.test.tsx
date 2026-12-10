@@ -257,12 +257,17 @@ describe('participant workspace filter through the application API client', () =
   });
 
   it.each(['en-US', 'zh-CN'] as const)(
-    'exposes localized hint and field errors without issuing broad queries in %s',
+    'names the participant field and its errors in %s without issuing broad queries',
     async (locale) => {
       const { list } = await setup(locale);
       const labels = (await locales[locale]()).default.workspace;
       const input = screen.getByLabelText(labels.participant);
-      expect(input).toHaveAccessibleDescription(labels.participantHint);
+      // Its placeholder says what it takes, with no paragraph under it.
+      expect(input).toHaveAttribute(
+        'placeholder',
+        labels.participantPlaceholder,
+      );
+      expect(input).not.toHaveAccessibleDescription();
       const count = list.mock.calls.length;
       for (const invalid of [
         '   ',

@@ -147,8 +147,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     allMail: 'すべてのメール',
     search: 'メール検索',
     participant: '参加者',
-    participantHint:
-      '完全な電子メール アドレスまたは @ドメイン。 From、To、Cc のみに一致します。',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid:
       '有効な完全な電子メール アドレスまたは @ドメインを入力してください。',
     unreadOnly: '未読',
