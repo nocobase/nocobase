@@ -1537,6 +1537,16 @@ describe('connection credentials', () => {
       secret: 'sample phrase;suffix=tail',
     },
     {
+      value: 'password=sample;suffix=tail',
+      masked: 'password=[redacted]',
+      secret: 'sample;suffix=tail',
+    },
+    {
+      value: 'dbname=app;password=sample;suffix=tail',
+      masked: 'dbname=app;password=[redacted]',
+      secret: 'sample;suffix=tail',
+    },
+    {
       value: 'Server=.\\SQL;Password=secret;Database=app',
       masked: 'Server=.\\SQL;Password=[redacted];Database=app',
       secret: 'secret',

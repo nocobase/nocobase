@@ -115,13 +115,31 @@ const SWALLOWED_PROPERTY = /;\s*[^\s;=]+\s*=/u;
  * assignment, as in `host=db password=…`. A key with spaces, as in ADO's `User ID=sa`, is not such a sign.
  */
 const LIBPQ_SIGN = /\\|(?:=[^;\s]*|["'])\s+[\w.-]+\s*=/u;
+/**
+ * A libpq option, whose name is lowercase as libpq requires, with an unquoted value that runs to the next unescaped
+ * whitespace. Wherever it starts, `password=sample;suffix=tail` is a libpq password `sample;suffix=tail` as much as a
+ * `;`-separated `password`, so a credential read this way is masked over its whole libpq extent. The match is
+ * zero-width so that options overlap: `dbname=app;password=…` yields both.
+ */
+const LIBPQ_OPTION =
+  /(?<=^|[;\s])(?=(\s*([a-z_]+)\s*=\s*)((?:[^\s'"\\]|\\[\s\S])(?:[^\s\\]|\\[\s\S])*))/gu;
+
+/** Whether a lowercase credential option's libpq value runs past a `;`. */
+function libpqCredentialSpansSemicolon(value: string): boolean {
+  for (const [, , key, raw] of value.matchAll(LIBPQ_OPTION))
+    if (raw.includes(';') && isCredentialProperty(key)) return true;
+  return false;
+}
 
 function redactAssignments(
   value: string,
   remember: (value: string) => void,
 ): string {
   if (!value.includes('=')) return value;
-  if (value.includes(';') && LIBPQ_SIGN.test(value))
+  if (
+    value.includes(';') &&
+    (LIBPQ_SIGN.test(value) || libpqCredentialSpansSemicolon(value))
+  )
     return redactAmbiguous(value, remember);
   const patterns = value.includes(';')
     ? [SEMICOLON_PROPERTY, SPACE_PROPERTY]
@@ -179,8 +197,8 @@ function redactAssignments(
 }
 
 /**
- * Masks text that reads both as libpq and as `;`-separated properties, such as `host=db password=my\ secret;x=1`,
- * where libpq's password is `my secret;x=1`. Every credential either reading finds is masked over its widest extent,
+ * Masks text that reads both as libpq and as `;`-separated properties, such as `host=db password=my\ secret;x=1` or
+ * `password=sample;x=1`, where libpq's password is `my secret;x=1` or `sample;x=1`. Every credential either reading finds is masked over its widest extent,
  * and each reading of it is remembered.
  */
 function redactAmbiguous(
@@ -191,6 +209,7 @@ function redactAmbiguous(
   for (const [pattern, libpq] of [
     [LOOSE_PROPERTY.semicolon, false],
     [LOOSE_PROPERTY.space, true],
+    [LIBPQ_OPTION, true],
   ] as const) {
     for (const match of value.matchAll(pattern)) {
       const [, prefix, key, raw] = match;
