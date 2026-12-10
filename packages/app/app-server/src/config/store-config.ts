@@ -55,6 +55,7 @@ export const defineConfigStoreSettings: AppConfigFactory<AppConfigStoreSettings>
           'How often each instance checks the configuration store for changes, in milliseconds. 0 turns the check off.',
       }),
       APP_CONFIG_NODE_ID: envString('node.id', {
+        required: false,
         description:
           "This instance's id in the configuration node status. Generated when unset.",
       }),
