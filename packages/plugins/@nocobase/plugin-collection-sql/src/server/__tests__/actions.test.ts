@@ -361,6 +361,63 @@ describe('sql collection', () => {
     expect((await repo.findOne({ filterByTk: name })).get('sql')).toBe(sql);
   });
 
+  it('creates each SQL definition in a batch and leaves a rejected batch retryable', async () => {
+    const collections = agent.resource('collections');
+    const definitions = [1, 2].map((total) => ({
+      name: `batchReport${total}`,
+      template: 'sql',
+      sql: `select ${total} as total`,
+      fields: [{ name: 'total', type: 'integer', interface: 'integer' }],
+    }));
+
+    const rejected = await collections.create({
+      values: [definitions[0], { ...definitions[1], sql: 'not a query' }],
+    });
+    expect(rejected.status).toBe(400);
+    for (const { name } of definitions) {
+      expect(await db.getRepository('collections').findOne({ filterByTk: name })).toBeFalsy();
+      expect(db.hasCollection(name)).toBe(false);
+    }
+
+    const nested = await collections.create({
+      values: [definitions[0], { name: definitions[1].name, options: { sql: definitions[0].sql } }],
+    });
+    expect(nested.status).toBe(400);
+    expect(db.hasCollection(definitions[0].name)).toBe(false);
+
+    const created = await collections.create({ values: definitions });
+    expect(created.status).toBe(200);
+    for (const [index, { name, sql }] of definitions.entries()) {
+      expect((await db.getRepository('collections').findOne({ filterByTk: name })).get('sql')).toBe(sql);
+      expect((await agent.resource(name).list()).body.data).toEqual([{ total: index + 1 }]);
+    }
+  });
+
+  it('edits ordinary options with or without an explicit SQL query', async () => {
+    const name = 'reportRows';
+    const sql = 'select 1 as total';
+    const fields = [{ name: 'total', type: 'integer', interface: 'integer' }];
+    const created = await agent.resource('collections').create({ values: { name, sql, template: 'sql', fields } });
+    expect(created.status).toBe(200);
+    const resource = agent.resource('sqlCollection');
+    const edit = (values: Record<string, unknown>) => resource.update({ filterByTk: name, values });
+    const stored = () => db.getRepository('collections').findOne({ filterByTk: name });
+
+    expect((await edit({ sql, 'options.note': 'Q1', fields })).status).toBe(200);
+    expect((await stored()).get()).toMatchObject({ sql, note: 'Q1', template: 'sql' });
+    expect((await edit({ options: { label: 'Quarterly' } })).status).toBe(200);
+    expect((await stored()).get()).toMatchObject({ sql, note: 'Q1', label: 'Quarterly', template: 'sql' });
+    expect((await edit({ 'options.note': 'Q2' })).status).toBe(200);
+    expect((await stored()).get()).toMatchObject({ sql, note: 'Q2' });
+
+    const updatedSQL = 'select 3 as total';
+    expect((await edit({ options: { label: 'Updated' }, sql: updatedSQL })).status).toBe(200);
+    expect((await edit({ 'options.sql': 'select 4 as total', 'options.note': 'discard' })).status).toBe(400);
+    expect((await edit({ sql: 'not a query', options: { note: 'discard' } })).status).toBe(400);
+    expect((await stored()).get()).toMatchObject({ sql: updatedSQL, note: 'Q2', label: 'Updated' });
+    expect((await agent.resource(name).list()).body.data).toEqual([{ total: 3 }]);
+  });
+
   it('preserves SQL across general collection updates and field sync', async () => {
     const name = 'reportRows';
     const sql = 'select 1 as total';
@@ -452,6 +509,7 @@ describe('sql collection', () => {
       { settings: { sql: invalid } },
       { options: { sql: 'select 3 as total' } },
       { sql: null },
+      { options: {} },
     ]) {
       const edit = await collections.apply({ values: { name, ...values } });
       expect(edit.status).toBe(400);

@@ -9,7 +9,7 @@
 
 import { Context, Next } from '@nocobase/actions';
 import { Transaction } from '@nocobase/database';
-import { pick } from 'lodash';
+import { cloneDeep, has, isPlainObject, pick, toPath } from 'lodash';
 import { SQLCollection, SQLModel } from '../sql-collection';
 import { checkSQL } from '../utils';
 
@@ -29,6 +29,24 @@ const updateCollection = async (ctx: Context, transaction: Transaction, values: 
     transaction,
     lock: true,
   });
+
+  const optionPaths = Object.keys(values)
+    .map(toPath)
+    .filter(([root]) => root === 'options');
+  if (optionPaths.length) {
+    const { options, ...attributes } = values;
+    if (options !== undefined && !isPlainObject(options)) {
+      ctx.throw(400);
+    }
+    if (has(options, 'sql') || optionPaths.some(([, field]) => field === 'sql')) {
+      ctx.throw(400);
+    }
+    // The repository expands dotted keys into a replacement JSON object. Start with the locked row's options.
+    values = {
+      options: { ...cloneDeep(collection.get('options')), ...(options as Record<string, unknown>) },
+      ...attributes,
+    };
+  }
 
   const existFields = await collection.getFields({ transaction });
 
@@ -114,10 +132,6 @@ export default {
     update: async (ctx: Context, next: Next) => {
       const values = ctx.action.params.values || {};
       const { sql } = values;
-      // Only the top-level SQL value checked below may be passed to the collection model.
-      if (Object.keys(values).some((key) => key === 'options' || key.startsWith('options.'))) {
-        ctx.throw(400);
-      }
       if (sql !== undefined) {
         if (typeof sql !== 'string') {
           ctx.throw(400);
@@ -130,8 +144,11 @@ export default {
       }
       const transaction = await ctx.app.db.sequelize.transaction();
       try {
-        const { upRes } = await updateCollection(ctx, transaction, values);
+        const { collection: stored, upRes } = await updateCollection(ctx, transaction, values);
         const [collection] = upRes;
+        if (collection.get('sql') !== (sql ?? stored.get('sql'))) {
+          ctx.throw(400);
+        }
         await collection.load({ transaction, resetFields: true });
         await transaction.commit();
         ctx.body = upRes;
