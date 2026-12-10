@@ -45,6 +45,7 @@
   },
   "i18n": { "en": "Languages", "zh": "多语言", "ja": "多言語" },
   "users": { "en": "Users", "zh": "用户", "ja": "ユーザー" },
+  "organization": { "en": "Organization", "zh": "组织", "ja": "組織" },
   "authentication": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "auth": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "session": { "en": "Authentication", "zh": "认证", "ja": "認証" },

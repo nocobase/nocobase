@@ -1,0 +1,1 @@
+This plugin's migration creates the department, position, and assignment collections on the application's default connection. Authentication's user table must exist before this migration. Apply and roll back migrations through the application CLI.

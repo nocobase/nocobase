@@ -1,0 +1,119 @@
+{
+  "name": "@nocobase/app-plugin-organization",
+  "displayName": "Organization",
+  "description": "Department and member management for NocoBase applications.",
+  "version": "0.0.1",
+  "type": "module",
+  "prettier": "@nocobase/dev-config/prettier",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
+    "./server/tokens": {
+      "types": "./server/tokens.ts",
+      "import": "./server/tokens.ts"
+    },
+    "./package.json": "./package.json",
+    "./shared": {
+      "types": "./shared/index.ts",
+      "import": "./shared/index.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "server",
+    "shared"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./server/tokens": {
+        "types": "./dist/server/tokens.d.ts",
+        "import": "./dist/server/tokens.js"
+      },
+      "./package.json": "./package.json",
+      "./shared": {
+        "types": "./dist/shared/index.d.ts",
+        "import": "./dist/shared/index.js"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && nocobase-db-manifests",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "dependencies": {
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@nocobase/app-server": "workspace:^",
+    "@nocobase/db": "workspace:^",
+    "@nocobase/service-provider": "workspace:^",
+    "@nocobase/app-plugin-authentication": "workspace:^",
+    "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/i18n": "workspace:^"
+  },
+  "devDependencies": {
+    "@nocobase/app-testing": "workspace:*",
+    "@nocobase/dev-config": "workspace:*",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "@hono/node-server": "catalog:"
+  },
+  "nocobase": {
+    "pluginPolicy": "do-not-preinstall",
+    "title": {
+      "en-US": "Organization",
+      "zh-CN": "组织"
+    },
+    "description": {
+      "en-US": "Manage departments and members",
+      "zh-CN": "管理部门和成员"
+    },
+    "ejectable": {
+      "server": {
+        "organizationListDepartments": "server/routes/list-departments.ts",
+        "organizationCreateDepartment": "server/routes/create-department.ts",
+        "organizationRenameDepartment": "server/routes/rename-department.ts",
+        "organizationMoveDepartment": "server/routes/move-department.ts",
+        "organizationDeleteDepartment": "server/routes/delete-department.ts",
+        "organizationListMembers": "server/routes/list-members.ts",
+        "organizationAddMembers": "server/routes/add-members.ts",
+        "organizationUpdateMember": "server/routes/update-member.ts",
+        "organizationDeleteMember": "server/routes/delete-member.ts",
+        "organizationSearch": "server/routes/search.ts",
+        "organizationListUserDepartments": "server/routes/user-departments.ts"
+      }
+    }
+  }
+}
