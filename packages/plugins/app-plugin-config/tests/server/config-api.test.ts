@@ -558,6 +558,10 @@ describe('configuration synchronization', () => {
     );
     cleanups.push(() => second.close());
     const sync = first.application.container.resolve(configSyncToken);
+    expect(first.application.config.get('config.node.id')).toBeUndefined();
+    expect(sync.nodeId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+    );
     const events: unknown[] = [];
     bus.add((event) => {
       events.push(event);
@@ -589,6 +593,7 @@ describe('configuration synchronization', () => {
       warnings: [],
     });
     expect(status.items.map(({ nodeId }) => nodeId)).toContain('second');
+    expect(status.items.map(({ nodeId }) => nodeId)).toContain(sync.nodeId);
 
     await second.close();
     expect((await sync.status()).nodes.total).toBe(1);
