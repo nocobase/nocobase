@@ -9,6 +9,14 @@ export interface HostMemoryUsage {
   available: number;
 }
 
+/** Capacity for a new in-process App without reclaiming an existing App. */
+export interface HostStartCapacity {
+  canStart: boolean;
+  reason: 'memory' | 'maxActiveApps' | null;
+  /** Bytes of headroom after the configured reserve, before budgeting for a cold start. */
+  availableMemoryBytes: number;
+}
+
 /** Native availableMemory accounts for OS/cgroup limits; MemAvailable also protects the whole machine. */
 export function sampleHostMemory(): HostMemoryUsage {
   const memory = process.memoryUsage();

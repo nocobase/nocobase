@@ -170,6 +170,8 @@ export interface HostRuntimeCounters {
   capacityStops?: number;
   startupTimeouts?: number;
   memory?: import('../memory.js').HostMemoryUsage;
+  /** Capacity for one additional cold in-process App, when reported by the Host. */
+  startCapacity?: import('../memory.js').HostStartCapacity;
   rotationPending?: boolean;
   /** How many Apps may run or start at once (`maxActiveApps`); null when nothing limits it. */
   maxActiveApps?: number | null;
@@ -358,6 +360,8 @@ export interface HostDescription {
   /** Identifies this Host process; changes when it restarts. */
   hostId: string;
   backends: HostBackendDescription[];
+  /** Present when the managed Host supports reading and persisting the capacity policy. */
+  capacityPolicy?: HostCapacityPolicy;
   capabilities?: {
     partialRestore?: boolean;
     /** `2`: `publishAppConfig` checks configuration before writing it, takes a revision and a mode, and answers a result. */
@@ -367,6 +371,11 @@ export interface HostDescription {
     /** `restartApp` takes a reason, and an in-process App can ask its Host to restart it. */
     appRestart?: boolean;
   };
+}
+
+export interface HostCapacityPolicy {
+  /** Whether admission may stop an eligible idle App to make room. */
+  evictIdleOnCapacity: boolean;
 }
 
 /**

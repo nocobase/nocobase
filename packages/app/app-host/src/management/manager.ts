@@ -21,8 +21,13 @@ import {
 import type { AppHostMode } from '../host-mode.ts';
 import { ManagedReconciler } from './managed-reconciler.ts';
 import type { OperationLog } from './operation-log.ts';
-import { ManagedScopes, UNSCOPED } from './scopes.ts';
+import { HostManagementError, ManagedScopes, UNSCOPED } from './scopes.ts';
 import { readHostRuntime } from './runtime.ts';
+import {
+  isHostCapacityPolicy,
+  readCapacityPolicy,
+  writeCapacityPolicy,
+} from './capacity-policy.ts';
 import type {
   ApplyDeploymentSetResult,
   HostBackup,
@@ -31,6 +36,7 @@ import type {
   HostRestoreResult,
   HostDeploymentSpec,
   HostDeploymentSet,
+  HostCapacityPolicy,
   HostDescription,
   HostOperation,
   AppConfigHostStatus,
@@ -124,6 +130,8 @@ export interface HostManagementService {
   ): Promise<HostOperation | null>;
   /** The Host's identity and the backends its Apps can run on. */
   describeHost(): Promise<HostDescription>;
+  /** Replace the policy for this managed Host and persist it before returning. */
+  setCapacityPolicy?(policy: HostCapacityPolicy): Promise<HostCapacityPolicy>;
   /** Whether a scope's backend settings and credentials work, without changing the scope. */
   checkScope(scope: HostScope): Promise<HostScopeCheck>;
   /** An App's runtime log. */
@@ -162,6 +170,7 @@ export interface HostManagerOptions {
   artifactResolver: ArtifactResolver;
   /** Where a managed Host records deployment outcomes; in memory when omitted. */
   operations?: OperationLog;
+  controlDir?: string;
 }
 
 type HostModeState =
@@ -173,6 +182,8 @@ type HostModeState =
     };
 
 export class HostManager implements HostManagementService {
+  private readonly controlDir?: string;
+  private capacityPolicyWrite?: Promise<HostCapacityPolicy>;
   private readonly admissions = new Map<
     string,
     {
@@ -268,6 +279,7 @@ export class HostManager implements HostManagementService {
   constructor(options: HostManagerOptions) {
     this.registry = options.registry;
     this.closeRequests = options.closeRequests;
+    this.controlDir = options.controlDir;
     if (options.mode === 'standalone')
       this.state = {
         mode: 'standalone',
@@ -301,10 +313,14 @@ export class HostManager implements HostManagementService {
     );
   }
 
-  initialize(): Promise<StandaloneReconcileResult | null> {
-    return this.state.mode === 'standalone'
-      ? this.state.reconciler.reconcile()
-      : Promise.resolve(null);
+  async initialize(): Promise<StandaloneReconcileResult | null> {
+    if (this.state.mode === 'standalone')
+      return this.state.reconciler.reconcile();
+    if (this.controlDir) {
+      const policy = await readCapacityPolicy(this.controlDir);
+      if (policy) this.registry.setCapacityEviction(policy.evictIdleOnCapacity);
+    }
+    return null;
   }
 
   rescan(): Promise<StandaloneReconcileResult> {
@@ -419,7 +435,48 @@ export class HostManager implements HostManagementService {
   describeHost(): Promise<HostDescription> {
     if (this.state.mode !== 'managed')
       throw new Error('Host description requires managed host mode');
-    return Promise.resolve(this.state.scopes.describe('managed'));
+    return Promise.resolve({
+      ...this.state.scopes.describe('managed'),
+      ...(this.controlDir
+        ? {
+            capacityPolicy: {
+              evictIdleOnCapacity: this.registry.getCapacityEviction(),
+            },
+          }
+        : {}),
+    });
+  }
+
+  async setCapacityPolicy(
+    policy: HostCapacityPolicy,
+  ): Promise<HostCapacityPolicy> {
+    if (this.state.mode !== 'managed' || !this.controlDir)
+      throw new HostManagementError(
+        'Host capacity policy cannot be changed on this Host',
+        'HOST_CAPACITY_POLICY_UNSUPPORTED',
+      );
+    this.state.scopes.assertAccepting();
+    if (!isHostCapacityPolicy(policy))
+      throw new HostManagementError(
+        'Invalid Host capacity policy',
+        'HOST_CAPACITY_POLICY_INVALID',
+      );
+    const value = { evictIdleOnCapacity: policy.evictIdleOnCapacity };
+    const directory = this.controlDir;
+    const write = Promise.resolve(this.capacityPolicyWrite)
+      .catch(() => undefined)
+      .then(async () => {
+        await writeCapacityPolicy(directory, value);
+        this.registry.setCapacityEviction(value.evictIdleOnCapacity);
+        return value;
+      });
+    this.capacityPolicyWrite = write;
+    try {
+      return await write;
+    } finally {
+      if (this.capacityPolicyWrite === write)
+        this.capacityPolicyWrite = undefined;
+    }
   }
 
   checkScope(scope: HostScope): Promise<HostScopeCheck> {
@@ -483,6 +540,7 @@ export class HostManager implements HostManagementService {
     }
     if (
       this.admissions.size ||
+      this.capacityPolicyWrite ||
       (this.state.mode === 'managed' &&
         (this.state.reconciler.isBusy() || this.state.scopes.isBusy()))
     )
@@ -508,7 +566,7 @@ export class HostManager implements HostManagementService {
    */
   async drain(timeoutMs: number): Promise<void> {
     if (this.state.mode === 'managed') {
-      await this.state.scopes.drain(timeoutMs);
+      await this.state.scopes.drain(timeoutMs, this.capacityPolicyWrite);
       await this.state.scopes.close();
     }
   }

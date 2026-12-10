@@ -672,11 +672,15 @@ export class ManagedScopes {
    * Stops taking changes and waits (bounded) for the deployments under way, so that they record their outcome before
    * the process exits. Reads keep working.
    */
-  async drain(timeoutMs: number): Promise<void> {
+  async drain(
+    timeoutMs: number,
+    pendingHostChange?: Promise<unknown>,
+  ): Promise<void> {
     this.draining = true;
     const running = [...this.running.values()].map(
-      (operation) => operation.promise,
+      (operation): Promise<unknown> => operation.promise,
     );
+    if (pendingHostChange) running.push(pendingHostChange);
     if (!running.length) return;
     await Promise.race([
       Promise.allSettled(running),
