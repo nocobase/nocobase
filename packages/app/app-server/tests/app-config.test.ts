@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,7 +22,11 @@ import {
 } from '@nocobase/config';
 import { Application } from '../src/application/index.js';
 import { createAppPaths } from '../src/config/index.js';
-import { AppConfig, defineAppConfig } from '../src/config/index.js';
+import {
+  AppConfig,
+  defineAppConfig,
+  redactConnection,
+} from '../src/config/index.js';
 
 const directories: string[] = [];
 function directory(): string {
@@ -392,6 +402,230 @@ describe('runtime configuration', () => {
     });
   });
 
+  it('names keys below a secret-looking mapping by their parent in diffs, status, results, audits and issues', async () => {
+    // The key comes from a deployment, as a credential would, not from the code defaults.
+    const config = new AppConfig().loadDeployment(
+      { kind: 'host', name: 'host settings' },
+      objectProvider({
+        provider: {
+          apiKeys: {
+            'sk-live-marker': null,
+            // Keys grouped by tenant fold to the same public root.
+            'tenant-marker': { 'sk-nested-marker': null },
+          },
+        },
+      }),
+    );
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'provider',
+          defineAppConfig({
+            defaults: {},
+            writable: true,
+            validate: (
+              value: { apiKeys: Record<string, unknown> },
+              context,
+            ) => {
+              const check = (key: string, enabled: unknown): void => {
+                if (enabled === false)
+                  context.error(`apiKeys.${key}`, `Key ${key} is turned off.`, {
+                    fix: `Set apiKeys.${key} to true.`,
+                  });
+                else if (enabled && typeof enabled === 'object')
+                  for (const [inner, flag] of Object.entries(enabled))
+                    check(`${key}.${inner}`, flag);
+              };
+              for (const [key, enabled] of Object.entries(value.apiKeys))
+                check(key, enabled);
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    const audit = vi.fn();
+    config.setRuntimeHooks({ audit });
+    await config.attachStore(memoryStore());
+    const write = await config.update(
+      [
+        { op: 'set', path: 'provider.apiKeys.sk-live-marker', value: true },
+        {
+          op: 'set',
+          path: 'provider.apiKeys.tenant-marker.sk-nested-marker',
+          value: true,
+        },
+      ],
+      { expectedRevision: config.status().revision },
+    );
+    expect(write).toMatchObject({
+      changed: ['provider.apiKeys'],
+      pendingRestart: ['provider.apiKeys'],
+      takesEffect: 'restart',
+    });
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paths: ['provider.apiKeys'],
+        metadata: expect.objectContaining({
+          ops: { 'provider.apiKeys': 'set' },
+        }),
+      }),
+    );
+    expect(config.status().pendingRestart).toEqual(['provider.apiKeys']);
+    expect(Object.keys(config.provenance())).toContain('provider.apiKeys');
+    // The validator quotes the key in its message and fix, so both are masked too, even for a boolean value.
+    const rejected = await config
+      .update(
+        [
+          { op: 'set', path: 'provider.apiKeys.sk-live-marker', value: false },
+          {
+            op: 'set',
+            path: 'provider.apiKeys.tenant-marker.sk-nested-marker',
+            value: false,
+          },
+        ],
+        { expectedRevision: write.revision },
+      )
+      .catch((error: unknown) => error);
+    expect(rejected).toMatchObject({
+      issues: [
+        expect.objectContaining({ path: 'provider.apiKeys' }),
+        expect.objectContaining({ path: 'provider.apiKeys' }),
+      ],
+    });
+    const shown = JSON.stringify([
+      (rejected as { issues: unknown }).issues,
+      write,
+      audit.mock.calls,
+      config.status(),
+      config.provenance(),
+    ]);
+    expect(shown).not.toContain('sk-live-marker');
+    expect(shown).not.toContain('sk-nested-marker');
+  });
+
+  it('masks keys of and inside list items below a secret name but keeps declared item fields in issues', async () => {
+    const config = new AppConfig().loadDeployment(
+      { kind: 'host', name: 'host settings' },
+      objectProvider({
+        provider: {
+          accounts: [{ label: 'main', apiKeys: { 'sk-listed-marker': false } }],
+          // A list item below a secret-looking name whose own key is a credential.
+          tokens: [{ label: 'ci', version: 3, 'sk-direct-marker': false }],
+        },
+      }),
+    );
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'provider',
+          defineAppConfig({
+            defaults: {},
+            public: ['tokens.*.label'],
+            validate: (
+              value: {
+                accounts: { label: string; apiKeys: Record<string, unknown> }[];
+                tokens: Record<string, unknown>[];
+              },
+              context,
+            ) => {
+              value.accounts.forEach((account, index) => {
+                for (const [key, enabled] of Object.entries(account.apiKeys))
+                  if (enabled === false)
+                    context.error(
+                      `accounts.${index}.apiKeys.${key}`,
+                      `Key ${key} of label ${account.label} is turned off.`,
+                      { fix: `Set apiKeys.${key} to true.` },
+                    );
+              });
+              value.tokens.forEach((token, index) => {
+                for (const [key, enabled] of Object.entries(token))
+                  if (enabled === false)
+                    context.error(
+                      `tokens.${index}.${key}`,
+                      `Token ${key} of label ${String(token.label)} at version ${String(token.version)} is turned off.`,
+                      { fix: `Remove ${key} from tokens.${index}.` },
+                    );
+              });
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    expect(await config.validate()).toEqual([
+      {
+        level: 'error',
+        path: 'provider.accounts.0.apiKeys',
+        message: 'Key [redacted] of label main is turned off.',
+        fix: 'Set apiKeys.[redacted] to true.',
+      },
+      {
+        level: 'error',
+        path: 'provider.tokens',
+        message: 'Token [redacted] of label ci at version 3 is turned off.',
+        fix: 'Remove [redacted] from tokens.0.',
+      },
+    ]);
+  });
+
+  it('seals credential connection strings and masks them and their copies in every layer', async () => {
+    const { config, store, storePath, deployment } = await fixture();
+    writeFileSync(
+      deployment,
+      'feature:\n  count: 2\n  url: redis://:pw-marker-redis@cache.test:6379\n  copy: pw-marker-redis\n' +
+        '  dsn: host=db password="pw-marker-quoted value"\n  quoted: pw-marker-quoted value\n' +
+        // libpq keeps the double quotes and drops the backslash, so the password is `"pw-marker-libpq copy;end"`.
+        '  libpq: \'password="pw-marker-libpq\\ copy;end"\'\n  libpqCopy: \'"pw-marker-libpq copy;end"\'\n' +
+        // libpq ends the password at the first unescaped space, so it is `"pw-marker-split`, followed by `dbname`.
+        "  split: 'password=\"pw-marker-split dbname=demo\"'\n  splitCopy: '\"pw-marker-split'\n" +
+        // A single `;`-separated property may omit the `;`, so the ADO password is `pw-marker-ado dbname=beta`.
+        '  ado: Password=pw-marker-ado dbname=beta\n  adoCopy: pw-marker-ado dbname=beta\n',
+    );
+    await config.reload();
+    await config.attachStore(store);
+    // The store seals what carries a credential, even below an ordinary name; a YAML store cannot, so it refuses.
+    expect(
+      config.requiresSealing('feature.url', 'redis://:secret@host:6379'),
+    ).toBe(true);
+    expect(config.requiresSealing('feature.label', 'redis://host:6379')).toBe(
+      false,
+    );
+    // A libpq password may contain `;`, so a trailing one does not hide the assignment before it.
+    expect(
+      config.requiresSealing('feature.label', 'host=db password=sample;'),
+    ).toBe(true);
+    await expect(
+      config.update(
+        [
+          {
+            op: 'set',
+            path: 'feature.url',
+            value: 'redis://:pw-marker-next@cache.test:6379',
+          },
+        ],
+        { expectedRevision: config.status().revision },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    expect(
+      existsSync(storePath) ? readFileSync(storePath, 'utf8') : '',
+    ).not.toContain('pw-marker');
+    expect(JSON.stringify([config.desired(), config.layers()])).not.toContain(
+      'pw-marker',
+    );
+    expect(config.desired()).toMatchObject({
+      feature: {
+        url: '[redacted]',
+        copy: '[redacted]',
+        quoted: '[redacted]',
+        libpqCopy: '[redacted]',
+        splitCopy: '[redacted]',
+        ado: 'Password=[redacted]',
+        adoCopy: '[redacted]',
+      },
+    });
+  });
+
   it('runs afterReload after reload without failing the reload when the hook throws', async () => {
     const { config, store, deployment } = await fixture();
     await config.attachStore(store);
@@ -488,10 +722,11 @@ describe('runtime configuration', () => {
       });
       const issues = await config.validate();
       expect(JSON.stringify(issues)).not.toContain(String(code));
+      // Paths below a secret parent are named by that parent, as the items name them.
       expect(issues).toEqual([
         {
           level: 'error',
-          path: 'feature.credentials.code',
+          path: 'feature.credentials',
           message: 'has an invalid value.',
         },
         {
@@ -502,7 +737,7 @@ describe('runtime configuration', () => {
         },
         {
           level: 'error',
-          path: 'feature.emailAndPassword.disableSignUp',
+          path: 'feature.emailAndPassword',
           message: 'must be true or false.',
         },
       ]);
@@ -1240,6 +1475,25 @@ describe('runtime configuration', () => {
       'rejected',
     ]);
   });
+
+  it('reports the revision a store holds when it refuses a write it detected as stale', async () => {
+    const { config, store, storePath } = await fixture();
+    await config.attachStore(store);
+    const { revision } = config.status();
+    // The lock stands in for a writer that won the race between this write's check and its commit.
+    writeFileSync(storePath + '.lock', '');
+    writeFileSync(storePath, 'feature:\n  count: 9\n');
+    const holds = (await store.read()).revision;
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: holds,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_REVISION_CONFLICT',
+      current: holds,
+    });
+    expect(holds).not.toBe(revision);
+  });
 });
 
 function memoryStore(): ConfigStore {
@@ -1257,3 +1511,167 @@ function memoryStore(): ConfigStore {
     },
   };
 }
+
+describe('connection credentials', () => {
+  it.each([
+    {
+      value: "host=localhost user=app password=my'secret",
+      masked: 'host=localhost user=app password=[redacted]',
+      secret: "my'secret",
+    },
+    {
+      value: 'application_name="my app" password=supersecret',
+      masked: 'application_name="my app" password=[redacted]',
+      secret: 'supersecret',
+    },
+    {
+      value: 'Server=host;Password=secret;Extra/Flag=1',
+      masked: 'Server=host;Password=[redacted];Extra/Flag=1',
+      secret: 'secret',
+    },
+    // libpq reads `;` as part of an unquoted value, so the password runs to the next unescaped whitespace.
+    {
+      value: 'host=localhost password=sample;',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample',
+    },
+    {
+      value: 'host=localhost password=sample;port=5432',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample;port=5432',
+    },
+    {
+      value: 'host=localhost password=sample\\ phrase;',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample phrase',
+    },
+    {
+      value: 'host=localhost password=sample\\ phrase;suffix=tail',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample phrase;suffix=tail',
+    },
+    {
+      value: 'password=sample;suffix=tail',
+      masked: 'password=[redacted]',
+      secret: 'sample;suffix=tail',
+    },
+    // A double quote is an ordinary libpq character, so libpq's password is the whole `"sample";suffix=tail`, while a
+    // `;`-separated reading gives `"sample"` or `sample`. Every reading is remembered.
+    {
+      value: 'password="sample";suffix=tail',
+      masked: 'password=[redacted]',
+      secret: ['"sample";suffix=tail', '"sample"', 'sample'],
+    },
+    {
+      value: 'host=db password="sample phrase";suffix=tail',
+      masked: 'host=db password=[redacted];suffix=tail',
+      secret: ['"sample phrase"', 'sample phrase', '"sample'],
+    },
+    {
+      value: 'password="sample\\ phrase;end"',
+      masked: 'password=[redacted]',
+      secret: ['"sample phrase;end"', 'sample phrase;end'],
+    },
+    // libpq ends an unquoted value at the first unescaped space, so its password is `"sample` and `dbname` is an option.
+    {
+      value: 'password="sample dbname=demo"',
+      masked: 'password=[redacted]',
+      secret: ['"sample', '"sample dbname=demo"', 'sample dbname=demo'],
+    },
+    {
+      value: 'Server=host;password="sample phrase"',
+      masked: 'Server=host;password=[redacted]',
+      secret: ['"sample', 'sample phrase'],
+    },
+    {
+      value: 'host=db password="sample""phrase"',
+      masked: 'host=db password=[redacted]',
+      secret: ['"sample""phrase"', 'sample"phrase'],
+    },
+    {
+      value: "host=db;password='it\\'s sample'",
+      masked: 'host=db;password=[redacted]',
+      secret: ["it's sample"],
+    },
+    {
+      value: 'Server=host;Password="sample "" phrase";Database=app',
+      masked: 'Server=host;Password=[redacted];Database=app',
+      secret: ['sample " phrase'],
+    },
+    {
+      value: "password='sample phrase';suffix=tail",
+      masked: 'password=[redacted];suffix=tail',
+      secret: ["'sample phrase'", 'sample phrase'],
+    },
+    {
+      value: "password=it\\'s;suffix=tail",
+      masked: 'password=[redacted]',
+      secret: ["it's;suffix=tail", "it\\'s"],
+    },
+    {
+      value: 'dbname=app;password=sample;suffix=tail',
+      masked: 'dbname=app;password=[redacted]',
+      secret: 'sample;suffix=tail',
+    },
+    // A single `;`-separated property may omit the `;`, so ADO's password is all of `alpha dbname=beta`.
+    {
+      value: 'Password=alpha dbname=beta',
+      masked: 'Password=[redacted]',
+      secret: ['alpha dbname=beta', 'alpha'],
+    },
+    {
+      value: 'Password=alpha dbname=beta;',
+      masked: 'Password=[redacted];',
+      secret: ['alpha dbname=beta', 'alpha'],
+    },
+    // The `;`-separated form reads this as one `host` value, but the visible assignment still loses its credential.
+    {
+      value: 'host=db Password=alpha beta',
+      masked: 'host=db Password=[redacted] beta',
+      secret: 'alpha',
+    },
+    {
+      value: 'Server=.\\SQL;Password=secret;Database=app',
+      masked: 'Server=.\\SQL;Password=[redacted];Database=app',
+      secret: 'secret',
+    },
+    {
+      value: 'Server=host; User ID=sa; Password=secret; Database=app',
+      masked: 'Server=host; User ID=sa; Password=[redacted]; Database=app',
+      secret: 'secret',
+    },
+    {
+      value: 'host=localhost password="sample phrase"',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample phrase',
+    },
+    {
+      value: 'jdbc:postgresql://user:secret@host:5432/db',
+      masked: '[redacted]',
+      secret: 'secret',
+    },
+    {
+      value: 'jdbc:sqlserver://host:1433;databaseName=app;password=secret',
+      masked: 'jdbc:sqlserver://host:1433;databaseName=app;password=[redacted]',
+      secret: 'secret',
+    },
+    {
+      value: 'jdbc:mysql://host/app?user=app&password=secret',
+      masked: 'jdbc:mysql://host/app?user=app&password=[redacted]',
+      secret: 'secret',
+    },
+  ])('masks the credential in $value', ({ value, masked, secret }) => {
+    const remembered: string[] = [];
+    expect(redactConnection(value, (entry) => remembered.push(entry))).toBe(
+      masked,
+    );
+    for (const copy of [secret].flat()) expect(remembered).toContain(copy);
+  });
+
+  it.each([
+    'host=localhost port=5432',
+    'sqlserver://host:1433;databaseName=app',
+  ])('keeps %s without credentials unchanged', (value) => {
+    expect(redactConnection(value)).toBe(value);
+  });
+});

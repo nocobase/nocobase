@@ -1,7 +1,12 @@
 import { type Command, Flags, type Interfaces } from '@oclif/core';
 
+import { AppConfigRevisionConflictError } from '@nocobase/app-server/config';
+import { isConfigPath } from '@nocobase/config/yaml-editor';
+
+import { CommandError } from '../../../command/errors.ts';
 import { AppCommand, appContextOf } from '../../../context.ts';
 import {
+  configStoreCommandError,
   storedPaths,
   withConfigStore,
   writeConfigStore,
@@ -13,7 +18,7 @@ export default class AppConfigStoreClear extends AppCommand {
   static override summary =
     'Remove stored values from the runtime configuration store.';
   static override description =
-    'Remove every stored value, or those at or below each --path, in one store revision, so each path follows its default again: the deployment file or the code default. Use it after copying a database to another environment to drop the runtime changes that came with it.';
+    "Remove every stored value, or those at or below each --path, in one store revision, so each path follows its default again: the deployment file or the code default. Entries the application ignores and entries the store cannot open, such as values sealed with another environment's keys, are removed too. Use it after copying a database to another environment to drop the runtime changes that came with it.";
 
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %> --dry-run',
@@ -38,10 +43,25 @@ export default class AppConfigStoreClear extends AppCommand {
 
   public async run(): Promise<{ readonly data: ConfigStoreWriteResult }> {
     const { flags } = await this.parse(AppConfigStoreClear);
+    const prefixes = flags.path ?? [];
+    if (prefixes.some((path) => !isConfigPath(path)))
+      throw new CommandError('Pass valid dotted configuration paths.', {
+        code: 'CONFIG_PATH_INVALID',
+        exit: 2,
+        suggestions: [
+          'Pass a dotted path that config get lists, such as logging.level.',
+        ],
+      });
     const result = await withConfigStore(appContextOf(this), async (app) => {
-      const paths = storedPaths(app, flags.path ?? []);
+      const paths = storedPaths(app, prefixes);
       if (paths.length === 0) {
         const { revision } = app.config.status!();
+        // Nothing to remove still answers a stale revision the way a write would.
+        const expected = flags['if-revision'];
+        if (expected !== undefined && expected !== revision)
+          throw configStoreCommandError(
+            new AppConfigRevisionConflictError(revision),
+          );
         return {
           revision,
           changed: false,

@@ -138,35 +138,38 @@ function storeDisabled(): CommandError {
       code: 'CONFIG_STORE_DISABLED',
       exit: 2,
       suggestions: [
+        // A command holding a placeholder would not run as given, so the message names it instead.
         {
-          message: 'Write the deployment configuration file instead:',
-          run: nocobaseCommand([
-            'config',
-            'set',
-            '<path>=<value>',
-            '--target',
-            'file',
-          ]),
+          message:
+            'Write the deployment configuration file instead: config set <path>=<value> --target file. Its options:',
+          run: nocobaseCommand(['config', 'set', '--help']),
         },
       ],
     },
   );
 }
 
-/** Loads the application, attaches its configuration store and runs `fn`; the application is never started. */
+/**
+ * Loads the application, attaches its configuration store and runs `fn`; the application is never started. An invalid
+ * configuration still attaches, so a store write, `config store clear` or `config status` can repair it or report it;
+ * a write is still refused when the configuration it leaves does not pass validation. Every path an error reports is
+ * named by its public part, as the configuration API names it.
+ */
 export async function withConfigStore<T>(
   context: Context,
   fn: (app: Application) => Promise<T>,
 ): Promise<T> {
+  let showPath: ((path: string) => string) | undefined;
   try {
     return await withAppInstance(context, async (app) => {
+      showPath = (path) => publicStorePath(app, path);
       app.registerProviders();
-      await app.attachConfigStore();
+      await app.attachConfigStore({ allowInvalid: true });
       if (configOf(app).status().store.name === 'none') throw storeDisabled();
       return fn(app);
     });
   } catch (error) {
-    throw configStoreCommandError(error);
+    throw configStoreCommandError(error, showPath);
   }
 }
 
@@ -266,6 +269,11 @@ export async function writeConfigStore(
 
 export interface ConfigStatusResult {
   readonly store: { readonly name: string; readonly shared: boolean };
+  /** Validation errors of the configuration with the store applied; an instance would refuse to start with them. */
+  readonly errors?: readonly {
+    readonly path: string;
+    readonly message: string;
+  }[];
   /** Shared node status from the store tables; absent when the store plugin is not registered or the store is off. */
   readonly cluster?: ConfigClusterStatus;
   readonly hint?: string;
@@ -275,17 +283,24 @@ export interface ConfigStatusResult {
 export async function readConfigStatus(
   context: Context,
 ): Promise<ConfigStatusResult> {
+  let showPath: ((path: string) => string) | undefined;
   try {
     return await withAppInstance(context, async (app) => {
+      showPath = (path) => publicStorePath(app, path);
       app.registerProviders();
-      await app.attachConfigStore();
-      const store = configOf(app).status().store;
+      // Status is what an operator reads to repair an invalid configuration, so it reports the errors instead.
+      await app.attachConfigStore({ allowInvalid: true });
+      const { store, errors: issues } = configOf(app).status();
+      // Issue messages pass the configuration's redaction; the issue's fix is left out, as the configuration API does.
+      const errors = issues.map(({ path, message }) => ({ path, message }));
+      const reported = errors.length ? { errors } : {};
       if (
         store.name !== 'database' ||
         !app.container.has(configNodeStatusReaderToken)
       )
         return {
           store,
+          ...reported,
           hint:
             store.name === 'none'
               ? 'The configuration store is off or its plugin is not registered, so there is no shared node status. Register @nocobase/app-plugin-config and leave config.store.type at database.'
@@ -295,6 +310,7 @@ export async function readConfigStatus(
       const notifier = app.container.resolve(configNotifierToken);
       return {
         store,
+        ...reported,
         cluster: summarizeConfigNodes({
           storeRevision: await reader.storeRevision(),
           nodes: await reader.nodes(),
@@ -303,7 +319,7 @@ export async function readConfigStatus(
       };
     });
   } catch (error) {
-    throw configStoreCommandError(error);
+    throw configStoreCommandError(error, showPath);
   }
 }
 
@@ -323,21 +339,19 @@ export interface ConfigStoreExport {
   readonly sealed: Readonly<Record<string, string>>;
   /** Public parent paths of concealed values left out because no secrets keys could seal them. */
   readonly omitted: readonly string[];
+  /**
+   * Public paths of stored entries left out because the store could not open them, such as values sealed with other
+   * keys. `config store clear` removes them.
+   */
+  readonly unsealable: readonly string[];
 }
 
 /**
- * The part of a stored path that may be shown: the path up to the first segment whose name is sensitive, such as
- * `auth.apiKeys` for `auth.apiKeys.sk-…`, or the whole path when no segment is.
+ * The part of a stored path that may be shown: the path up to the nearest secret parent, such as `auth.apiKeys` for
+ * `auth.apiKeys.sk-…`, or the whole path when no parent is secret. The configuration API names paths the same way.
  */
 export function publicStorePath(app: Application, path: string): string {
-  // A published leaf, such as a flag below `emailAndPassword`, and an ordinary path keep their full path.
-  if (!configOf(app).isSensitive(path)) return path;
-  const parts = path.split('.');
-  for (let length = 1; length < parts.length; length += 1) {
-    const prefix = parts.slice(0, length).join('.');
-    if (configOf(app).isSensitive(prefix)) return prefix;
-  }
-  return path;
+  return configOf(app).publicPath(path);
 }
 
 function storedEntries(app: Application): [string, unknown][] {
@@ -389,6 +403,13 @@ export function exportConfigStore(app: Application): ConfigStoreExport {
     entries,
     sealed,
     omitted: secrets?.ready ? [] : [...concealed.keys()],
+    unsealable: [
+      ...new Set(
+        (configOf(app).status().warnings ?? [])
+          .filter(({ code }) => code === 'CONFIG_STORE_UNSEALABLE')
+          .map(({ path }) => path),
+      ),
+    ].sort(),
   };
 }
 
@@ -447,13 +468,16 @@ export function importChanges(
   return changes;
 }
 
-/** The stored paths at or below `prefixes`, or all of them. */
+/**
+ * The stored paths at or below `prefixes`, or all of them, including entries the configuration ignores (orphans) and
+ * entries the store could not open, so a store copied from another environment can be cleaned up.
+ */
 export function storedPaths(
   app: Application,
   prefixes: readonly string[],
 ): string[] {
-  return storedEntries(app)
-    .map(([path]) => path)
+  return configOf(app)
+    .storePaths()
     .filter(
       (path) =>
         prefixes.length === 0 ||

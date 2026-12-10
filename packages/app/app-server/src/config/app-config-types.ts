@@ -42,7 +42,10 @@ export interface AppConfigAccessor {
   ): void;
   attachStore?(
     store?: ConfigStore,
-    options?: { readonly previewRestart?: boolean },
+    options?: {
+      readonly previewRestart?: boolean;
+      readonly allowInvalid?: boolean;
+    },
   ): Promise<void>;
   desired?(): ConfigMap;
   status?(): AppConfigStatus;
@@ -62,6 +65,10 @@ export interface AppConfigAccessor {
   preview?(filePath: string): Promise<AppConfigPreview>;
   isSensitive?(path: string, value?: unknown): boolean;
   conceals?(path: string, value: unknown): boolean;
+  /** Whether a stored value must be sealed: a sensitive path or a connection string with a credential. */
+  requiresSealing?(path: string, value?: unknown): boolean;
+  /** The part of a path that may be shown, up to the nearest secret parent. */
+  publicPath?(path: string): string;
   assertSeparateStoreFile?(filePath: string): void;
   setRuntimeHooks?(hooks: AppConfigRuntimeHooks): void;
   overrideRuntimeValues?(values: ConfigMap): void;

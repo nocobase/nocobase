@@ -57,6 +57,7 @@ export { resolveChannelType } from './channel-type.js';
 export {
   isSecret,
   matchApply,
+  matchesConfigPath,
   readonlyReason,
   variantOf,
   type ConfigApplyMode,

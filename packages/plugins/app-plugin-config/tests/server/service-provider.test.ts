@@ -184,6 +184,36 @@ const restart = (
     appRuntime,
   );
 
+it('seals a connection string with a credential at an ordinary path and reads it back', async () => {
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    const url = `redis://:${secret}@cache.test:6379`;
+    await config.update!([{ op: 'set', path: 'feature.label', value: url }], {
+      expectedRevision: config.status!().revision,
+    });
+    const entry = await fixture.connection.query
+      .selectFrom('configEntries')
+      .select(['value', 'sealedValue'])
+      .where('path', '=', 'feature.label')
+      .executeTakeFirst();
+    expect(entry).toMatchObject({
+      value: null,
+      sealedValue: expect.any(String),
+    });
+    expect(JSON.stringify(entry)).not.toContain(secret);
+    // Reading applies the same judgment, so the sealed value opens instead of falling back as misplaced plain text.
+    const snapshot = await fixture.application.container
+      .resolve(configStoreToken)
+      .read();
+    expect(snapshot.entries['feature.label']).toBe(url);
+    expect(snapshot.unsealable).toBeUndefined();
+  } finally {
+    await fixture.close();
+  }
+});
+
 it('starts with the default for a sealed value the current keys cannot open, until it is set again or unset', async () => {
   const sealedWith = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
   const fixture = await createTestApp({
@@ -277,7 +307,7 @@ it('starts with the default for a sealed value the current keys cannot open, unt
   }
 });
 
-it('starts and unsets an entry whose sealed value is empty', async () => {
+it('starts and unsets an entry whose sealed value is empty or whose plain value is damaged', async () => {
   const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
@@ -295,21 +325,46 @@ it('starts and unsets an entry whose sealed value is empty', async () => {
       .set({ sealedValue: '' })
       .where('path', '=', 'feature.key')
       .execute();
+    // A plain row edited by hand into something the store cannot hold falls back alone too.
+    await fixture.connection.query
+      .insertInto('configEntries')
+      .values({
+        path: 'feature.level',
+        value: { nested: true },
+        sealedValue: null,
+        updatedAt: new Date(),
+      })
+      .execute();
     const restarted = await restart(fixture, env);
     try {
       const restartedConfig = restarted.application.config;
       expect(restartedConfig.get('feature.key')).toBeNull();
       expect(restartedConfig.get('feature.label')).toBe('stored');
+      expect(restartedConfig.get('feature.level')).toBe('info');
       expect(restartedConfig.status!().warnings).toEqual([
         expect.objectContaining({
           code: 'CONFIG_STORE_UNSEALABLE',
           path: 'feature.key',
           message: expect.stringContaining('damaged sealed data'),
         }),
+        expect.objectContaining({
+          code: 'CONFIG_STORE_UNSEALABLE',
+          path: 'feature.level',
+        }),
       ]);
-      await restartedConfig.update!([{ op: 'unset', path: 'feature.key' }], {
-        expectedRevision: restartedConfig.status!().revision,
-      });
+      // The configuration API offers to reset what the store holds but cannot use.
+      expect(
+        restartedConfig.items!()
+          .filter(({ path }) => path === 'feature.key')
+          .map(({ stored }) => stored),
+      ).toEqual([true]);
+      await restartedConfig.update!(
+        [
+          { op: 'unset', path: 'feature.key' },
+          { op: 'unset', path: 'feature.level' },
+        ],
+        { expectedRevision: restartedConfig.status!().revision },
+      );
       expect(restartedConfig.status!().warnings).toEqual([]);
       await expect(
         fixture.connection.query

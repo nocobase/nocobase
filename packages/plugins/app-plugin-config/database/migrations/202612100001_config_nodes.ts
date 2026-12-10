@@ -13,9 +13,9 @@ const migration: MigrationDefinition = defineMigration({
       collection.json('pendingRestartAll').nullable();
       collection.json('shadowed').nullable();
       collection.json('errors').nullable();
-      collection.datetime('startedAt', { nullable: false });
-      collection.datetime('reconciledAt', { nullable: false });
-      collection.datetime('heartbeatAt', { nullable: false });
+      collection.datetimeTz('startedAt', { nullable: false });
+      collection.datetimeTz('reconciledAt', { nullable: false });
+      collection.datetimeTz('heartbeatAt', { nullable: false });
     });
   },
 

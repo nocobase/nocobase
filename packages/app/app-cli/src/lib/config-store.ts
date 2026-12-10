@@ -17,7 +17,14 @@ export async function inspectConfigStore(
   connect = true,
   {
     reportInvalid = false,
+    previewRestart = false,
   }: {
+    /**
+     * Report the stored values that differ from the deployment configuration as waiting for a restart, as an instance
+     * that started from the deployment configuration alone would. Only `config check` asks for it: other commands show
+     * the values an instance starting now would run with.
+     */
+    readonly previewRestart?: boolean;
     /**
      * Rethrow the configuration error attaching the store raises, as startup would. Only `config check` asks for it;
      * commands that edit the file must still run when the current configuration is invalid, so they can fix it.
@@ -77,7 +84,7 @@ export async function inspectConfigStore(
     const app = await createApp(runtime);
     try {
       app.registerProviders();
-      await app.attachConfigStore({ previewRestart: true });
+      await app.attachConfigStore({ previewRestart });
       return config
         .status()
         .warnings.filter((warning) => warning.code !== undefined);

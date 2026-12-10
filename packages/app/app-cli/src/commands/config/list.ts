@@ -2,7 +2,11 @@ import { type Command, Flags, type Interfaces } from '@oclif/core';
 
 import { AppCommand, appContextOf } from '../../context.ts';
 import { configFileCommandError } from '../../lib/config-edit.ts';
-import { runConfigGet, type ConfigGetItem } from '../../lib/config-get.ts';
+import {
+  runConfigGet,
+  type ConfigGetItem,
+  type ConfigGetResult,
+} from '../../lib/config-get.ts';
 
 const STATUSES = [
   'default',
@@ -32,7 +36,10 @@ export default class AppConfigList extends AppCommand {
   };
 
   public async run(): Promise<{
-    readonly data: { readonly items: readonly ConfigGetItem[] };
+    readonly data: {
+      readonly items: readonly ConfigGetItem[];
+      readonly warnings?: ConfigGetResult['warnings'];
+    };
   }> {
     const { flags } = await this.parse(AppConfigList);
     try {
@@ -51,7 +58,13 @@ export default class AppConfigList extends AppCommand {
           `${item.path} = ${JSON.stringify(item.value)} [${item.status ?? 'unknown'}]${item.baseValue !== undefined && item.status === 'customized' ? ` (default ${JSON.stringify(item.baseValue)})` : ''}`,
         );
       if (items.length === 0) this.log('No values in that state.');
-      return { data: { items } };
+      for (const warning of result.warnings ?? []) this.warn(warning.message);
+      return {
+        data: {
+          items,
+          ...(result.warnings ? { warnings: result.warnings } : {}),
+        },
+      };
     } catch (error) {
       throw configFileCommandError(error, 'get');
     }
