@@ -114,6 +114,7 @@
   "deprecated": [
     "@nocobase/plugin-audit-logs",
     "@nocobase/plugin-charts",
+    "@nocobase/plugin-collection-fdw",
     "@nocobase/plugin-comments",
     "@nocobase/plugin-mobile-client",
     "@nocobase/plugin-snapshot-field"
