@@ -10,6 +10,7 @@ const ownEnUS = {
     services: 'Services',
     servicesCount_one: '{{count}} service',
     servicesCount_other: '{{count}} services',
+    connectMailbox: 'Connect my mailbox',
     accounts: 'Accounts',
     accountsCount_one: '{{count}} connected',
     accountsCount_other: '{{count}} connected',

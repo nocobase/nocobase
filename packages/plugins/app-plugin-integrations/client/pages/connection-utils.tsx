@@ -251,3 +251,40 @@ export function markOf(
   const Icon = form?.icon;
   return Icon ? <Icon className='size-5' /> : title.slice(0, 1).toUpperCase();
 }
+
+/** Save's name: the form's own, else Save for a configuration entry and Save connection for a connection. */
+export function saveLabelOf(
+  form: IntegrationFormDefinition | undefined,
+  definition: IntegrationView | undefined,
+  t: T,
+): string {
+  const save = form?.actions?.save;
+  if (save && 'label' in save) return t(save.label.key, { ns: save.label.ns });
+  return t(definition?.config ? 'actions.save' : 'actions.saveConnection');
+}
+
+/** Delete's name: the form's own, else Delete for a configuration entry and Disconnect for a connection. */
+export function removeLabelOf(
+  form: IntegrationFormDefinition | undefined,
+  definition: IntegrationView | undefined,
+  t: T,
+): string {
+  const remove = form?.actions?.remove;
+  if (remove && 'label' in remove)
+    return t(remove.label.key, { ns: remove.label.ns });
+  return t(definition?.config ? 'actions.remove' : 'actions.delete');
+}
+
+const actionKeys = new WeakMap<object, string>();
+let nextActionKey = 0;
+
+/** A stable key for a component a form lists among its actions. */
+export function actionKeyOf(component: object): string {
+  let key = actionKeys.get(component);
+  if (key === undefined) {
+    nextActionKey += 1;
+    key = `action-${nextActionKey}`;
+    actionKeys.set(component, key);
+  }
+  return key;
+}

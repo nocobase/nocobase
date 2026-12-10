@@ -13,6 +13,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     services: '服務',
     servicesCount_one: '{{count}} 個',
     servicesCount_other: '{{count}} 個',
+    connectMailbox: '連接我的郵箱',
     accounts: '帳戶',
     accountsCount_one: '{{count}} 個已連接',
     accountsCount_other: '{{count}} 個已連接',

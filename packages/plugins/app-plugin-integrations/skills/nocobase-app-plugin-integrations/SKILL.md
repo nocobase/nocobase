@@ -96,6 +96,52 @@ app.container.resolve(integrationFormsToken).register({
 - The tab says what the form is for and the Enabled switch whether it is on, so the form of an integration with `config` shows no Capabilities section; do not draw one in the form either. An integration without `config` and without `capabilities` still lists its form's purposes as capabilities locked on.
 - A dynamic `import('@nocobase/app-plugin-integrations/client')` guarded the same way keeps a plugin working without it; Vite still has to resolve the package when the application builds.
 
+## The foot of the card (client)
+
+The page draws the foot of every entry's card: Save, Test where the integration tests, Delete, then your actions, and Cancel for a new entry. Without `actions` it is Save and Delete for an integration with `config` (Delete removes the entry from the configuration) and Save connection and Disconnect otherwise. Rename either, replace it with a component, leave Delete out, or add actions after them:
+
+```tsx
+import {
+  IntegrationActionLink,
+  type IntegrationActionProps,
+} from '@nocobase/app-plugin-integrations/client';
+
+// Shown once the service is saved and enabled, also to readers and on a config.yml entry; null draws nothing.
+function ConnectMine({ saved, enabled, name }: IntegrationActionProps) {
+  if (!saved || !enabled || !name) return null;
+  return (
+    <IntegrationActionLink
+      to={`/me/things?connect=${encodeURIComponent(name)}`}
+    >
+      Connect mine
+    </IntegrationActionLink>
+  );
+}
+
+// A Save of your own still saves through the page: the form's checks, secrets and the leave guard.
+function SaveAndContinue({ save, busy }: IntegrationActionProps) {
+  return (
+    <Button disabled={busy || !save} onClick={save ?? undefined}>
+      Save and continue
+    </Button>
+  );
+}
+
+forms.register({
+  id: 'things-acme',
+  // …
+  actions: {
+    save: { Component: SaveAndContinue }, // or { label: { key, ns } }
+    remove: { label: { key: 'acme.removeService', ns: 'my-plugin' } }, // or false to leave Delete out
+    extra: [ConnectMine], // after the page's buttons, in this order
+  },
+});
+```
+
+- Every component gets `IntegrationActionProps`: `mode` (`create`, `edit`, or `view` for a reader or a configuration file's entry), `integration`, `connection`, `entry` (the file's entry), `name`, `saved`, `enabled`, `editable`, `unsaved`, `busy`, and `save()` and `remove()`, the page's own, null where the entry cannot be saved or deleted there. Call them rather than sending requests yourself: `remove()` asks the page's question first.
+- `IntegrationActionLink` is only a convenience for a text link that looks like the page's: `to` routes within the application (leaving with unsaved input asks first), `href` opens a new window with `noopener`. Draw anything else instead if it suits.
+- `@nocobase/app-plugin-mail` ends each mail service's card with Connect my mailbox, leading to the personal Mail accounts page with Connect account open on that service.
+
 ## Add tabs and cards (client)
 
 ```ts

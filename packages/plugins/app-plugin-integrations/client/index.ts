@@ -30,6 +30,9 @@ export {
   type IntegrationTabDefinition,
   type IntegrationTabProps,
   type IntegrationTabRegistry,
+  type IntegrationActionButton,
+  type IntegrationActionProps,
+  type IntegrationFormActions,
   type IntegrationFormDefinition,
   type IntegrationFormProps,
   type IntegrationFormRegistry,
@@ -52,6 +55,10 @@ export {
   type IntegrationSetupStepsProps,
 } from './components/setup-steps.js';
 export { linkWithin } from './components/link-within.js';
+export {
+  IntegrationActionLink,
+  type IntegrationActionLinkProps,
+} from './components/action-link.js';
 export {
   IntegrationsPageCard,
   type IntegrationsPageCardProps,

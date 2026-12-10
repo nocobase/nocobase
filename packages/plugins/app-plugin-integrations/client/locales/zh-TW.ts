@@ -34,6 +34,8 @@ const zhTW: IntegrationsResource = {
     manage: '管理',
     view: '檢視',
     saveConnection: '儲存連接',
+    save: '儲存',
+    remove: '刪除',
     howToEnable: '啟用方法',
     addAnother: '再加一個',
   },
@@ -183,6 +185,11 @@ const zhTW: IntegrationsResource = {
     lastError: '最近失敗原因',
   },
   delete: {
+    entryTitle: '刪除 {{name}}？',
+    entryDescription:
+      '它的設定和儲存的密鑰會從應用程式設定中移除，使用它的功能將無法運作。此操作無法復原。',
+    entryDone: '已刪除。',
+    entryFailed: '無法刪除。',
     title: '中斷 {{name}}？',
     description:
       '將清除儲存的憑證、執行紀錄和 Webhook 收件匣，平台會回到未連線狀態，且無法復原。',

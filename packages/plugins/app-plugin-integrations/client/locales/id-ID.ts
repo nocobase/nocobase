@@ -34,6 +34,8 @@ const idID: IntegrationsResource = {
     manage: 'Kelola',
     view: 'Lihat',
     saveConnection: 'Simpan koneksi',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -192,6 +194,11 @@ const idID: IntegrationsResource = {
     lastError: 'Kegagalan terakhir',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: 'Putuskan {{name}}?',
     description:
       'Kredensial tersimpan, riwayat proses, dan kotak masuk webhook dihapus, dan integration kembali tidak terhubung. Tindakan ini tidak dapat dibatalkan.',

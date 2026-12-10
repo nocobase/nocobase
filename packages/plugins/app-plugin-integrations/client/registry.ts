@@ -4,12 +4,66 @@ import {
 } from '@nocobase/service-provider';
 import type { ComponentType } from 'react';
 
-import type { ConnectionView } from './types.js';
+import type { ConnectionView, IntegrationStaticEntryView } from './types.js';
 
 /** A translation key in a namespace, such as the integration plugin's package name. */
 export interface IntegrationTitle {
   readonly key: string;
   readonly ns: string;
+}
+
+/**
+ * What the foot of an entry's card gives every action drawn there: a custom Save or Delete button, and the actions a
+ * form adds after them.
+ */
+export interface IntegrationActionProps {
+  /** `create` for a new entry, `edit` for a saved one an editor changes, `view` for one shown read-only. */
+  readonly mode: 'create' | 'edit' | 'view';
+  /** The integration, such as `mail-gmail`. */
+  readonly integration: string;
+  /** The connection saved on the page; null for a new entry and for a configuration file's. */
+  readonly connection: ConnectionView | null;
+  /** The configuration file's or code's entry shown read-only; null otherwise. */
+  readonly entry: IntegrationStaticEntryView | null;
+  /** The entry's name: a named entry's, else the connection's; null for a new entry. */
+  readonly name: string | null;
+  /** Whether there is a saved entry, on the page or in the configuration. */
+  readonly saved: boolean;
+  /** Whether it is saved and enabled. */
+  readonly enabled: boolean;
+  /** Whether the viewer may change it here: false to a reader and for a configuration file's entry. */
+  readonly editable: boolean;
+  /** Whether the form holds changes not saved yet. */
+  readonly unsaved: boolean;
+  /** Whether a save runs. */
+  readonly busy: boolean;
+  /**
+   * Saves as Save does: the form's checks, its secrets and the events a leave guard listens for. Null where nothing can
+   * be saved here.
+   */
+  readonly save: (() => void) | null;
+  /** Asks and deletes as Delete does. Null where there is nothing this viewer can delete here. */
+  readonly remove: (() => void) | null;
+}
+
+/** A Save or Delete button of the page, renamed, or replaced by a component drawn in its place. */
+export type IntegrationActionButton =
+  | { readonly label: IntegrationTitle }
+  | { readonly Component: ComponentType<IntegrationActionProps> };
+
+/**
+ * How a form's card ends. Without it, Save and Delete as the page names them for the integration (Save and Delete with
+ * `config`, Save connection and Disconnect without).
+ */
+export interface IntegrationFormActions {
+  readonly save?: IntegrationActionButton;
+  /** `false` leaves Delete out. */
+  readonly remove?: IntegrationActionButton | false;
+  /**
+   * Drawn after the page's buttons, in this order, also to readers and on a configuration file's read-only entry. Each
+   * decides what to draw and whether: `null` draws nothing. `IntegrationActionLink` is a text link for them.
+   */
+  readonly extra?: readonly ComponentType<IntegrationActionProps>[];
 }
 
 /** Secret fields to set: a field left out keeps its value, `null` clears it. */
@@ -119,6 +173,8 @@ export interface IntegrationFormDefinition {
    * already shows the last of.
    */
   readonly runs?: boolean;
+  /** What the foot of its card shows beside or instead of the page's Save and Delete. */
+  readonly actions?: IntegrationFormActions;
   /**
    * Whether the form places the Webhook section itself, with `IntegrationWebhookSection` and the secrets the webhook is
    * signed or verified with inside it. The page then shows no Webhook section of its own below an editor's form; a

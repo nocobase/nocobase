@@ -15,6 +15,8 @@ import {
   Loader2Icon,
   TriangleAlertIcon,
   RefreshCwIcon,
+  Trash2Icon,
+  UnplugIcon,
 } from 'lucide-react';
 import {
   type ReactElement,
@@ -59,6 +61,7 @@ import { INTEGRATIONS_NS } from '../constants.js';
 import {
   integrationFormsToken,
   integrationTabsToken,
+  type IntegrationActionProps,
   type IntegrationFormDefinition,
   type IntegrationSecretsDraft,
 } from '../registry.js';
@@ -83,6 +86,9 @@ import {
   tagsOf,
   useLoad,
   useUsageWarning,
+  actionKeyOf,
+  removeLabelOf,
+  saveLabelOf,
   type DisplayState,
   type T,
 } from './connection-utils.js';
@@ -383,6 +389,7 @@ export function ConnectionBody({
   editable,
   runsVersion,
   moreActions,
+  onRemove,
   onChanged,
   layout = 'page',
 }: {
@@ -395,8 +402,10 @@ export function ConnectionBody({
   /** The integration's server side: what a connection can be switched on for, whether it takes webhooks and tests. */
   readonly definition: IntegrationView | undefined;
   readonly editable: boolean;
-  /** Shown after an editor's Save connection: Test connection and Disconnect, told whether the form has unsaved changes. */
+  /** Shown after an editor's Save: Test connection, told whether the form has unsaved changes. */
   readonly moreActions: (unsaved: boolean) => ReactNode;
+  /** Asks and deletes the connection, from an editor's Delete. */
+  readonly onRemove?: () => void;
   /** Changes whenever the runs are to be read again. */
   readonly runsVersion: number;
   readonly onChanged: () => void;
@@ -526,10 +535,31 @@ export function ConnectionBody({
         </DetailCard>
       )}
       moreActions={moreActions}
+      onRemove={onRemove}
       onSaved={onChanged}
     />
   ) : (
-    <DetailCard>
+    <DetailCard
+      footer={
+        <ExtraActions
+          form={form}
+          props={{
+            mode: 'view',
+            integration: connection.integration,
+            connection,
+            entry: null,
+            name: connection.name,
+            saved: true,
+            enabled: connection.enabled,
+            editable: false,
+            unsaved: false,
+            busy: false,
+            save: null,
+            remove: null,
+          }}
+        />
+      }
+    >
       {lastError}
       <CapabilityList
         connection={connection}
@@ -737,7 +767,10 @@ export function DetailCard({
         {children}
       </div>
       {footer ? (
-        <div className='border-t bg-muted/40 px-4 py-3'>{footer}</div>
+        // Left out when what it holds draws nothing, such as actions that each return null.
+        <div className='flex flex-wrap items-center gap-2 border-t bg-muted/40 px-4 py-3 empty:hidden'>
+          {footer}
+        </div>
       ) : null}
     </section>
   );
@@ -991,6 +1024,29 @@ export function SavedEnabledSwitch({
   );
 }
 
+/** The actions a form adds after the page's buttons, in the order it lists them; each may draw nothing. */
+export function ExtraActions({
+  form,
+  props,
+}: {
+  readonly form: IntegrationFormDefinition | undefined;
+  readonly props: IntegrationActionProps;
+}): ReactElement | null {
+  const extra = form?.actions?.extra ?? [];
+  if (extra.length === 0) return null;
+  // Keyed by the component, and by how many times it came before where a form lists one twice.
+  const seen = new Map<object, number>();
+  return (
+    <>
+      {extra.map((Action) => {
+        const count = seen.get(Action) ?? 0;
+        seen.set(Action, count + 1);
+        return <Action key={`${actionKeyOf(Action)}:${count}`} {...props} />;
+      })}
+    </>
+  );
+}
+
 /** A connection's form, for a new one or an existing one, with its Save button for the page to frame. */
 export function ConnectionEditor({
   mode,
@@ -1001,6 +1057,7 @@ export function ConnectionEditor({
   enabled = true,
   frame,
   moreActions,
+  onRemove,
   onCancel,
   onSaved,
   defaultName,
@@ -1019,8 +1076,10 @@ export function ConnectionEditor({
   readonly enabled?: boolean;
   /** Puts the form and its buttons in a card, with the connection's state above them. */
   readonly frame: (form: ReactElement, actions: ReactElement) => ReactNode;
-  /** Shown after Save connection, such as Test connection and Disconnect, told whether the form has unsaved changes. */
+  /** Shown after Save, such as Test connection, told whether the form has unsaved changes. */
   readonly moreActions?: (unsaved: boolean) => ReactNode;
+  /** Asks and deletes the saved connection; Delete is shown only with it. */
+  readonly onRemove?: () => void;
   /** Cancel, where the page offers one. */
   readonly onCancel?: () => void;
   readonly onSaved: (id: string) => void;
@@ -1226,17 +1285,60 @@ export function ConnectionEditor({
       </FieldGroup>
     </form>
   );
-  // At the card's foot, from its start: Save connection, then what the page adds (Test connection, Disconnect), then
-  // Cancel where there is one.
+  // What the actions at the card's foot are told; a custom Save submits the form as the page's own does.
+  const actionProps: IntegrationActionProps = {
+    mode,
+    integration: integration ?? '',
+    connection,
+    entry: null,
+    name: connection?.name ?? null,
+    saved: connection !== null,
+    enabled: connection?.enabled ?? false,
+    editable: true,
+    unsaved,
+    busy,
+    save: () => formRef.current?.requestSubmit(),
+    remove: onRemove ?? null,
+  };
+  const custom = form?.actions;
+  const CustomSave =
+    custom?.save && 'Component' in custom.save ? custom.save.Component : null;
+  const CustomRemove =
+    custom?.remove && 'Component' in custom.remove
+      ? custom.remove.Component
+      : null;
+  const RemoveIcon = definition?.config ? Trash2Icon : UnplugIcon;
+  // At the card's foot, from its start: Save, then what the page adds (Test connection), Delete, the form's own actions,
+  // and Cancel where there is one.
   const actions = (
     <div className='flex flex-wrap items-center gap-2'>
-      <Button type='submit' form={formId} disabled={busy}>
-        {busy ? (
-          <Loader2Icon data-icon='inline-start' className='animate-spin' />
-        ) : null}
-        {t('actions.saveConnection')}
-      </Button>
+      {CustomSave ? (
+        <CustomSave {...actionProps} />
+      ) : (
+        <Button type='submit' form={formId} disabled={busy}>
+          {busy ? (
+            <Loader2Icon data-icon='inline-start' className='animate-spin' />
+          ) : null}
+          {saveLabelOf(form, definition, t)}
+        </Button>
+      )}
       {moreActions?.(unsaved)}
+      {onRemove && custom?.remove !== false ? (
+        CustomRemove ? (
+          <CustomRemove {...actionProps} />
+        ) : (
+          <Button
+            type='button'
+            variant='ghost'
+            className='ms-3 px-0 text-destructive hover:bg-transparent hover:text-destructive/70'
+            onClick={onRemove}
+          >
+            <RemoveIcon data-icon='inline-start' />
+            {removeLabelOf(form, definition, t)}
+          </Button>
+        )
+      ) : null}
+      <ExtraActions form={form} props={actionProps} />
       {unsaved && moreActions && testable ? (
         <span className='text-sm text-muted-foreground'>
           {t('form.saveBeforeTest')}
@@ -1884,12 +1986,18 @@ export function DeleteDialog({
   form,
   integrationTitle,
   entryName = null,
+  configured = false,
+  confirmLabel,
   onClose,
   onDeleted,
 }: {
   readonly connection: ConnectionView;
   readonly form: IntegrationFormDefinition | undefined;
   readonly integrationTitle: string;
+  /** Whether it is a configuration entry, which deleting removes, rather than a connection, which it disconnects. */
+  readonly configured?: boolean;
+  /** The confirming button's name, the Delete button's. */
+  readonly confirmLabel?: string;
   /** The name of a named configuration entry, which tells it apart from the others of its kind. */
   readonly entryName?: string | null;
   readonly onClose: () => void;
@@ -1907,10 +2015,16 @@ export function DeleteDialog({
         path: `integrations/connections/${encodeURIComponent(connection.id)}`,
         method: 'DELETE',
       });
-      toaster.show({ type: 'success', title: t('delete.done') });
+      toaster.show({
+        type: 'success',
+        title: t(configured ? 'delete.entryDone' : 'delete.done'),
+      });
       onDeleted();
     } catch {
-      toaster.show({ type: 'error', title: t('delete.failed') });
+      toaster.show({
+        type: 'error',
+        title: t(configured ? 'delete.entryFailed' : 'delete.failed'),
+      });
       setBusy(false);
     }
   }
@@ -1919,13 +2033,15 @@ export function DeleteDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {t('delete.title', {
+            {t(configured ? 'delete.entryTitle' : 'delete.title', {
               name: entryName
                 ? `${integrationTitle} · ${entryName}`
                 : labelOf(connection, integrationTitle, form, t),
             })}
           </DialogTitle>
-          <DialogDescription>{t('delete.description')}</DialogDescription>
+          <DialogDescription>
+            {t(configured ? 'delete.entryDescription' : 'delete.description')}
+          </DialogDescription>
         </DialogHeader>
         {usageWarning ? (
           <p
@@ -1944,7 +2060,8 @@ export function DeleteDialog({
             disabled={busy}
             onClick={() => void remove()}
           >
-            {t('actions.delete')}
+            {confirmLabel ??
+              t(configured ? 'actions.remove' : 'actions.delete')}
           </Button>
         </DialogFooter>
       </DialogContent>

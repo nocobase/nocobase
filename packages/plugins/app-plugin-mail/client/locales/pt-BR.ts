@@ -13,6 +13,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     services: 'Services',
     servicesCount_one: '{{count}} service',
     servicesCount_other: '{{count}} services',
+    connectMailbox: 'Conectar minha caixa de correio',
     servicesCount_many: '{{count}} services',
     accounts: 'Accounts',
     accountsCount_one: '{{count}} connected',

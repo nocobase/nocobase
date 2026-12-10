@@ -34,6 +34,8 @@ const koKR: IntegrationsResource = {
     manage: '관리',
     view: '보기',
     saveConnection: '연결 저장',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -193,6 +195,11 @@ const koKR: IntegrationsResource = {
     lastError: '마지막 실패 사유',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: '{{name}} 연결을 해제할까요?',
     description:
       '저장된 자격 증명, 실행 기록, 웹훅 수신함이 삭제되고 플랫폼은 다시 연결되지 않은 상태가 됩니다. 되돌릴 수 없습니다.',

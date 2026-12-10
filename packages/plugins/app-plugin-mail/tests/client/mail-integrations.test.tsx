@@ -85,7 +85,7 @@ const gmail = {
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
 
-function render(route: string) {
+function render(route: string, connections: readonly unknown[] = [gmail]) {
   return renderWithApp(
     <Routes>
       <Route path='/integrations' element={<IntegrationsPage />} />
@@ -124,7 +124,7 @@ function render(route: string) {
             meta: { total: 3 },
           };
         if (call.path === 'integrations/connections')
-          return { data: [gmail], meta: { total: 1 } };
+          return { data: connections, meta: { total: connections.length } };
         if (call.path === 'integrations/catalog')
           return {
             data: catalog,
@@ -192,6 +192,35 @@ describe('Mail services on the Integrations page', () => {
     // Its name is taken, so a new one is offered none.
     expect(await screen.findByLabelText(/^Name/u)).toHaveValue('');
   });
+
+  it.each([
+    {
+      card: 'google',
+      connections: [gmail],
+      href: '/me/mail?connect=gmail%3Agoogle',
+    },
+    // A service config.yml holds, enabled, reads the same.
+    {
+      card: 'microsoft',
+      connections: [gmail],
+      href: '/me/mail?connect=microsoft%3Amicrosoft-365',
+    },
+    { card: 'google', connections: [{ ...gmail, enabled: false }], href: null },
+  ])(
+    'ends the $card card with Connect my mailbox while its service is saved and enabled: $href',
+    async ({ card, connections, href }) => {
+      await render(`/integrations/${card}`, connections);
+      await screen.findByLabelText(/^Client ID/u);
+      if (href)
+        expect(
+          await screen.findByRole('link', { name: 'Connect my mailbox' }),
+        ).toHaveAttribute('href', href);
+      else
+        expect(
+          screen.queryByRole('link', { name: 'Connect my mailbox' }),
+        ).toBeNull();
+    },
+  );
 
   it('starts an IMAP / SMTP service on the usual ports', async () => {
     await render('/integrations/imap-smtp');

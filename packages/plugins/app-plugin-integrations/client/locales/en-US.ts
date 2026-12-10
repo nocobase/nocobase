@@ -34,6 +34,8 @@ const enUS = {
     manage: 'Manage',
     view: 'View',
     saveConnection: 'Save connection',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -191,6 +193,11 @@ const enUS = {
     lastError: 'Last failure',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: 'Disconnect {{name}}?',
     description:
       'The saved credentials, runs and webhook inbox are removed and the integration shows as not connected again. This cannot be undone.',

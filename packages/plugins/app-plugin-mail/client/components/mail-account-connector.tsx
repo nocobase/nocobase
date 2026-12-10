@@ -33,6 +33,8 @@ export interface MailAccountCredentials {
 
 export interface MailAccountConnectorProps {
   readonly providers: readonly MailProviderView[];
+  /** The service chosen when it opens, as `<type>:<name>`; nothing is chosen without it. */
+  readonly defaultProviderKey?: string;
   readonly credentialDefaults?: Pick<
     MailAccountCredentials,
     'username' | 'password'
@@ -53,6 +55,7 @@ export interface MailAccountConnectorProps {
 
 export function MailAccountConnector({
   providers,
+  defaultProviderKey = '',
   credentialDefaults,
   connectedAccountCount,
   connectingProviderName,
@@ -66,7 +69,7 @@ export function MailAccountConnector({
   const titleOf = (provider: MailProviderView): string =>
     providerTypes.get(provider.type)?.title ?? provider.label;
   const usernameDescriptionId = useId();
-  const [selectedKey, setSelectedKey] = useState('');
+  const [selectedKey, setSelectedKey] = useState(defaultProviderKey);
   const [address, setAddress] = useState('');
   const [username, setUsername] = useState(credentialDefaults?.username ?? '');
   const [password, setPassword] = useState(credentialDefaults?.password ?? '');

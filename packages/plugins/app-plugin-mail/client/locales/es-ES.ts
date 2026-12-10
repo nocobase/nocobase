@@ -13,6 +13,7 @@ const esES: LocaleResource<typeof enUS> = {
     services: 'Services',
     servicesCount_one: '{{count}} service',
     servicesCount_other: '{{count}} services',
+    connectMailbox: 'Conectar mi buzón',
     servicesCount_many: '{{count}} services',
     accounts: 'Accounts',
     accountsCount_one: '{{count}} connected',

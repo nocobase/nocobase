@@ -1,7 +1,7 @@
 import { useService } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Loader2Icon, PlusIcon, UnplugIcon } from 'lucide-react';
+import { Loader2Icon, PlusIcon } from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
@@ -43,12 +43,17 @@ import {
   SECTION_PARAM,
   DisplayStateTag,
   EnabledSwitch,
+  ExtraActions,
   IntegrationHeader,
   PageMessage,
   TestButton,
   UsageLine,
 } from './connection-parts.js';
-import { markOf, useIntegrationCrumb } from './connection-utils.js';
+import {
+  markOf,
+  removeLabelOf,
+  useIntegrationCrumb,
+} from './connection-utils.js';
 import type { IntegrationsOutlet } from './integrations-page.js';
 import {
   buildCards,
@@ -592,26 +597,16 @@ function SavedPanel({
         runsVersion={context.runsVersion}
         onChanged={context.refresh}
         layout={layout}
-        moreActions={(unsaved) => (
-          <>
-            {testable ? (
-              <TestButton
-                connection={connection}
-                unsaved={unsaved}
-                onChanged={context.refresh}
-              />
-            ) : null}
-            <Button
-              type='button'
-              variant='ghost'
-              className='ms-3 px-0 text-destructive hover:bg-transparent hover:text-destructive/70'
-              onClick={() => setDeleting(true)}
-            >
-              <UnplugIcon data-icon='inline-start' />
-              {t('actions.delete')}
-            </Button>
-          </>
-        )}
+        moreActions={(unsaved) =>
+          testable ? (
+            <TestButton
+              connection={connection}
+              unsaved={unsaved}
+              onChanged={context.refresh}
+            />
+          ) : null
+        }
+        onRemove={() => setDeleting(true)}
       />
       {deleting ? (
         <DeleteDialog
@@ -625,6 +620,8 @@ function SavedPanel({
               ? connection.name
               : null
           }
+          configured={Boolean(kind.definition?.config)}
+          confirmLabel={removeLabelOf(kind.form, kind.definition, t)}
           onClose={() => setDeleting(false)}
           onDeleted={() => {
             setDeleting(false);
@@ -724,7 +721,27 @@ function StaticEntryPanel({
         </span>
         <UsageLine form={kind.form} usage={entry.usage} />
       </div>
-      <DetailCard>
+      <DetailCard
+        footer={
+          <ExtraActions
+            form={kind.form}
+            props={{
+              mode: 'view',
+              integration: kind.id,
+              connection: null,
+              entry,
+              name: entry.name,
+              saved: true,
+              enabled: entry.enabled,
+              editable: false,
+              unsaved: false,
+              busy: false,
+              save: null,
+              remove: null,
+            }}
+          />
+        }
+      >
         <p className='text-sm text-muted-foreground'>
           {t(
             entry.source === 'config'

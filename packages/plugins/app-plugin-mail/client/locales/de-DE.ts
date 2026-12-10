@@ -13,6 +13,7 @@ const deDE: LocaleResource<typeof enUS> = {
     services: 'Services',
     servicesCount_one: '{{count}} service',
     servicesCount_other: '{{count}} services',
+    connectMailbox: 'Mein Postfach verbinden',
     accounts: 'Accounts',
     accountsCount_one: '{{count}} connected',
     accountsCount_other: '{{count}} connected',

@@ -6,6 +6,7 @@ import {
   MAIL_INTEGRATION_PURPOSE,
 } from '../../shared/integrations.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
+import { connectMailboxAction } from './actions.js';
 
 const title = (key: string) => ({
   key: `integrations.${key}`,
@@ -45,11 +46,16 @@ export async function registerMailIntegrationForms(
   if (!container.has(integrations.integrationFormsToken)) return;
   const forms = container.resolve(integrations.integrationFormsToken);
   const load = () => import('./forms.js');
+  // Each service's card ends with Connect my mailbox, opening Connect account on that service.
+  const actions = (type: string) => ({
+    extra: [connectMailboxAction(type, integrations.IntegrationActionLink)],
+  });
   forms.register({
     ...shared,
     id: 'mail-gmail',
     family: MAIL_INTEGRATION_CARDS.gmail,
     title: title('gmail'),
+    actions: actions('gmail'),
     Form: lazy(() => load().then((module) => ({ default: module.GmailForm }))),
   });
   forms.register({
@@ -57,6 +63,7 @@ export async function registerMailIntegrationForms(
     id: 'mail-microsoft',
     family: MAIL_INTEGRATION_CARDS.microsoft,
     title: title('microsoft'),
+    actions: actions('microsoft'),
     Form: lazy(() =>
       load().then((module) => ({ default: module.MicrosoftForm })),
     ),
@@ -66,6 +73,7 @@ export async function registerMailIntegrationForms(
     id: 'mail-imap-smtp',
     family: MAIL_INTEGRATION_CARDS['imap-smtp'],
     title: title('imapSmtp'),
+    actions: actions('imap-smtp'),
     defaultSettings: {
       imap: { port: 993, secure: true },
       smtp: { port: 465, secure: true },

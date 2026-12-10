@@ -33,6 +33,8 @@ const zhCN: IntegrationsResource = {
     manage: '管理',
     view: '查看',
     saveConnection: '保存连接',
+    save: '保存',
+    remove: '删除',
     howToEnable: '启用方法',
     addAnother: '再加一个',
   },
@@ -182,6 +184,11 @@ const zhCN: IntegrationsResource = {
     lastError: '最近失败原因',
   },
   delete: {
+    entryTitle: '删除 {{name}}？',
+    entryDescription:
+      '它的设置和保存的密钥会从应用配置中移除，使用它的功能将无法工作。此操作无法撤销。',
+    entryDone: '已删除。',
+    entryFailed: '无法删除。',
     title: '断开 {{name}}？',
     description:
       '将清除保存的凭据、运行记录和 Webhook 收件箱，平台会回到未连接状态，且无法恢复。',

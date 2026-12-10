@@ -20,10 +20,13 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import connections, {
   INTEGRATIONS_NS,
+  IntegrationActionLink,
   IntegrationSecretInput,
   IntegrationsPageCard,
   integrationsPageToken,
   integrationTabsToken,
+  type IntegrationActionProps,
+  type IntegrationFormActions,
   type IntegrationFormProps,
   type ConnectionView,
 } from '../../client/index.js';
@@ -153,6 +156,7 @@ async function renderPage(
   webhook = false,
   purposes: readonly string[] = PURPOSES,
   route = '/integrations',
+  actions?: IntegrationFormActions,
 ) {
   grants.manage = manage;
   return renderWithApp(pages, {
@@ -167,6 +171,7 @@ async function renderPage(
             Form: FakeForm,
             purposes,
             ...(runs === undefined ? {} : { runs }),
+            ...(actions ? { actions } : {}),
           },
         ],
       }),
@@ -498,6 +503,123 @@ describe('Connections settings page', () => {
     expect(
       page.getByText('Unsaved changes. Save to test them.'),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      actions: undefined,
+      save: 'Save connection',
+      remove: 'Disconnect',
+    },
+    {
+      actions: {
+        save: { label: { key: 'actions.retry', ns: INTEGRATIONS_NS } },
+        remove: { label: { key: 'actions.howToEnable', ns: INTEGRATIONS_NS } },
+      },
+      save: 'Retry',
+      remove: 'How to enable',
+    },
+    {
+      actions: { remove: false as const },
+      save: 'Save connection',
+      remove: null,
+    },
+  ])(
+    'names a connection’s Save and Delete as its form says: $save and $remove',
+    async ({ actions, save, remove }) => {
+      await renderPage(
+        true,
+        [],
+        undefined,
+        false,
+        PURPOSES,
+        '/integrations/fake',
+        actions,
+      );
+      const page = await childPage();
+      expect(await page.findByRole('button', { name: save })).toHaveAttribute(
+        'type',
+        'submit',
+      );
+      if (remove) {
+        fireEvent.click(page.getByRole('button', { name: remove }));
+        // The question is a connection's, its confirming button named as the button that asked it.
+        const confirm = await screen.findByRole('dialog', {
+          name: /^Disconnect /u,
+        });
+        expect(
+          within(confirm).getByRole('button', { name: remove }),
+        ).toBeInTheDocument();
+      } else
+        expect(page.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+    },
+  );
+
+  it('hands a form’s own Save and Delete the page’s state and its save and delete', async () => {
+    const calls: ApiCall[] = [];
+    const seen: IntegrationActionProps[] = [];
+    await renderPage(
+      true,
+      calls,
+      undefined,
+      false,
+      PURPOSES,
+      '/integrations/fake',
+      {
+        save: {
+          Component: (props) => {
+            seen.push(props);
+            return (
+              <button type='button' onClick={props.save ?? undefined}>
+                Keep it
+              </button>
+            );
+          },
+        },
+        remove: {
+          Component: (props) => (
+            <button type='button' onClick={props.remove ?? undefined}>
+              Drop it
+            </button>
+          ),
+        },
+      },
+    );
+    const page = await childPage();
+    await page.findByRole('button', { name: 'Keep it' });
+    expect(page.queryByRole('button', { name: 'Save connection' })).toBeNull();
+    expect(seen.at(-1)).toMatchObject({
+      mode: 'edit',
+      integration: 'fake',
+      connection: expect.objectContaining({ id: 'c1' }),
+      entry: null,
+      name: 'Community bot',
+      saved: true,
+      enabled: true,
+      editable: true,
+      unsaved: false,
+      busy: false,
+    });
+    fireEvent.change(page.getByLabelText(/Bot token/u), {
+      target: { value: 'typed' },
+    });
+    expect(seen.at(-1)).toMatchObject({ unsaved: true });
+    // Its save is the page's: the form's checks, then what is typed.
+    await act(async () => {
+      fireEvent.click(page.getByRole('button', { name: 'Keep it' }));
+    });
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.json).toEqual({
+        settings: { team: 'support' },
+        secrets: { token: 'typed' },
+      }),
+    );
+    // Its delete asks the page's question first.
+    fireEvent.click(page.getByRole('button', { name: 'Drop it' }));
+    expect(
+      await screen.findByRole('dialog', { name: /^Disconnect / }),
+    ).toBeInTheDocument();
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
   });
 
   it('shows a reader View, and a page with no test, form or disconnect', async () => {
@@ -1213,5 +1335,29 @@ describe('IntegrationSecretInput', () => {
     expect(input).toHaveAttribute('type', 'password');
     expect(screen.queryByRole('button', { name: /Copy/u })).toBeNull();
     expect(screen.getByText('Signs each delivery.')).toBeInTheDocument();
+  });
+});
+
+describe('IntegrationActionLink', () => {
+  it('routes within the application with to, and opens an outside address in a new window', async () => {
+    await renderWithApp(
+      <>
+        <IntegrationActionLink to='/me/mail?connect=gmail%3Agoogle'>
+          Connect my mailbox
+        </IntegrationActionLink>
+        <IntegrationActionLink href='https://console.cloud.google.com/'>
+          Open the console
+        </IntegrationActionLink>
+      </>,
+      { namespace: INTEGRATIONS_NS, plugins: [connections()] },
+    );
+    const inside = await screen.findByRole('link', {
+      name: 'Connect my mailbox',
+    });
+    expect(inside).toHaveAttribute('href', '/me/mail?connect=gmail%3Agoogle');
+    expect(inside).not.toHaveAttribute('target');
+    const outside = screen.getByRole('link', { name: 'Open the console' });
+    expect(outside).toHaveAttribute('target', '_blank');
+    expect(outside.getAttribute('rel')).toContain('noopener');
   });
 });

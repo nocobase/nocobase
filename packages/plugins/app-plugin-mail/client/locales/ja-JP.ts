@@ -13,6 +13,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     services: 'Services',
     servicesCount_one: '{{count}} service',
     servicesCount_other: '{{count}} services',
+    connectMailbox: '自分のメールボックスを接続',
     accounts: 'Accounts',
     accountsCount_one: '{{count}} connected',
     accountsCount_other: '{{count}} connected',

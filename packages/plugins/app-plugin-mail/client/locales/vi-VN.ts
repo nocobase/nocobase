@@ -13,6 +13,7 @@ const viVN: LocaleResource<typeof enUS> = {
     services: 'Services',
     servicesCount_one: '{{count}} service',
     servicesCount_other: '{{count}} services',
+    connectMailbox: 'Kết nối hộp thư của tôi',
     accounts: 'Accounts',
     accountsCount_one: '{{count}} connected',
     accountsCount_other: '{{count}} connected',

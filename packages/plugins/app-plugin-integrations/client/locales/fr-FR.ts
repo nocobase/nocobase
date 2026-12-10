@@ -34,6 +34,8 @@ const frFR: IntegrationsResource = {
     manage: 'Gérer',
     view: 'Voir',
     saveConnection: 'Enregistrer la connexion',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -195,6 +197,11 @@ const frFR: IntegrationsResource = {
     lastError: 'Dernier échec',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: 'Déconnecter {{name}} ?',
     description:
       'Les identifiants enregistrés, les exécutions et la boîte de réception des webhooks sont supprimés, et la plateforme redevient non connectée. Cette action est irréversible.',

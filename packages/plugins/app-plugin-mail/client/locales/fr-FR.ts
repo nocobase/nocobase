@@ -13,6 +13,7 @@ const frFR: LocaleResource<typeof enUS> = {
     services: 'Services',
     servicesCount_one: '{{count}} service',
     servicesCount_other: '{{count}} services',
+    connectMailbox: 'Connecter ma boîte mail',
     servicesCount_many: '{{count}} services',
     accounts: 'Accounts',
     accountsCount_one: '{{count}} connected',

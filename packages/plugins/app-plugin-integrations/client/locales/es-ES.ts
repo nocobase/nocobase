@@ -34,6 +34,8 @@ const esES: IntegrationsResource = {
     manage: 'Gestionar',
     view: 'Ver',
     saveConnection: 'Guardar conexión',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -194,6 +196,11 @@ const esES: IntegrationsResource = {
     lastError: 'Último fallo',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: '¿Desconectar {{name}}?',
     description:
       'Se eliminan las credenciales guardadas, las ejecuciones y la bandeja de webhooks, y la plataforma vuelve a mostrarse sin conectar. No se puede deshacer.',

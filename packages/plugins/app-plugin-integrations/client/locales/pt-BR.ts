@@ -34,6 +34,8 @@ const ptBR: IntegrationsResource = {
     manage: 'Gerenciar',
     view: 'Ver',
     saveConnection: 'Salvar conexão',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -194,6 +196,11 @@ const ptBR: IntegrationsResource = {
     lastError: 'Última falha',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: 'Desconectar {{name}}?',
     description:
       'As credenciais salvas, as execuções e a caixa de webhooks são removidas, e a plataforma volta a aparecer como não conectada. Isso não pode ser desfeito.',

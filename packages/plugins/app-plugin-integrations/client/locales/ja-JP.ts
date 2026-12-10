@@ -34,6 +34,8 @@ const jaJP: IntegrationsResource = {
     manage: '管理',
     view: '表示',
     saveConnection: '接続を保存',
+    save: '保存',
+    remove: '削除',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -191,6 +193,11 @@ const jaJP: IntegrationsResource = {
     lastError: '直近の失敗理由',
   },
   delete: {
+    entryTitle: '{{name}} を削除しますか？',
+    entryDescription:
+      '設定と保存済みのシークレットがアプリケーションの構成から削除され、これを使う機能は動作しなくなります。この操作は元に戻せません。',
+    entryDone: '削除しました。',
+    entryFailed: '削除できませんでした。',
     title: '{{name}} の接続を解除しますか？',
     description:
       '保存された認証情報、実行履歴、Webhook の受信箱が削除され、プラットフォームは未接続に戻ります。元に戻せません。',

@@ -24,6 +24,8 @@ import integrations, {
   integrationsPageToken,
   integrationTabsToken,
   type ConnectionView,
+  type IntegrationActionProps,
+  type IntegrationFormActions,
   type IntegrationCatalogEntryView,
   type IntegrationFormProps,
   type IntegrationView,
@@ -210,6 +212,7 @@ async function render(options: {
   readonly catalog?: IntegrationCatalogEntryView[];
   readonly calls?: ApiCall[];
   readonly answer?: (call: ApiCall) => unknown;
+  readonly actions?: IntegrationFormActions;
 }) {
   const list = [...(options.connections ?? [])];
   return renderWithApp(pages, {
@@ -224,6 +227,7 @@ async function render(options: {
           ),
           purposes: [definition.id === 'svc-oauth' ? 'mail' : 'notifications'],
           Form: HostForm,
+          ...(options.actions ? { actions: options.actions } : {}),
           usage: {
             title: t('columns.account'),
             count: t('detail.tabFailures'),
@@ -364,9 +368,7 @@ describe('integrations kept in the application configuration', () => {
     fireEvent.click(within(panel).getByRole('switch', { name: 'Enabled' }));
     expect(calls.some((call) => call.method !== 'GET')).toBe(false);
     await act(async () => {
-      fireEvent.click(
-        within(panel).getByRole('button', { name: 'Save connection' }),
-      );
+      fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     });
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'POST')?.json).toMatchObject({
@@ -446,17 +448,13 @@ describe('integrations kept in the application configuration', () => {
     expect(within(panel).getByLabelText('Host')).toHaveValue(
       'file.example.com',
     );
-    expect(
-      within(panel).queryByRole('button', { name: 'Save connection' }),
-    ).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
 
     fireEvent.click(within(panel).getByRole('button', { name: 'Add another' }));
     const name = await within(panel).findByLabelText(/^Name/u);
     fireEvent.change(name, { target: { value: 'from-file' } });
     await act(async () => {
-      fireEvent.click(
-        within(panel).getByRole('button', { name: 'Save connection' }),
-      );
+      fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     });
     expect(
       await within(panel).findByText(
@@ -497,6 +495,93 @@ describe('integrations kept in the application configuration', () => {
     expect(within(panel).queryByRole('switch')).toBeNull();
     const [card] = await (await cards()).findAllByRole('listitem');
     expect(lines(card!).Mail).toMatch(/^Disabled /u);
+  });
+
+  it('names a configuration entry’s buttons Save and Delete, and says deleting removes it from the configuration', async () => {
+    await render({
+      route: '/integrations/svc?tab=svc-server',
+      connections: [connection('c1', 'imap-support')],
+    });
+    const page = await childPage();
+    const panel = await page.findByRole('tabpanel', { name: 'Notifications' });
+    expect(
+      within(panel).getByRole('button', { name: 'Save' }),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).queryByRole('button', { name: /Disconnect/u }),
+    ).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Delete' }));
+    const confirm = await screen.findByRole('dialog', {
+      name: 'Delete State · imap-support?',
+    });
+    expect(
+      within(confirm).getByText(/removed from the application configuration/u),
+    ).toBeInTheDocument();
+    expect(
+      within(confirm).getByRole('button', { name: 'Delete' }),
+    ).toBeInTheDocument();
+  });
+
+  // An action a form adds that shows only for an entry saved and enabled, saying what it was told.
+  const told = {
+    extra: [
+      (props: IntegrationActionProps) =>
+        props.saved && props.enabled ? (
+          <span>
+            {`Told ${props.mode} ${props.name} ${props.editable ? 'editable' : 'read-only'}`}
+          </span>
+        ) : null,
+    ],
+  };
+
+  it('draws a form’s own actions after the buttons, on a saved entry, a file’s entry and not on a new one', async () => {
+    await render({
+      route: '/integrations/svc',
+      connections: [connection('c1', 'imap-support')],
+      actions: told,
+    });
+    const page = await childPage();
+    // The file's entry, read-only even to an editor.
+    let panel = await page.findByRole('tabpanel', { name: 'Mail' });
+    expect(
+      await within(panel).findByText('Told view from-file read-only'),
+    ).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add another' }));
+    await within(panel).findByLabelText(/^Name/u);
+    expect(within(panel).queryByText(/^Told/u)).toBeNull();
+
+    fireEvent.click(page.getByRole('tab', { name: 'Notifications' }));
+    panel = await page.findByRole('tabpanel', { name: 'Notifications' });
+    const action = await within(panel).findByText(
+      'Told edit imap-support editable',
+    );
+    // After the page's own buttons.
+    expect(
+      within(panel)
+        .getByRole('button', { name: 'Delete' })
+        .compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('draws a form’s own actions for a reader too', async () => {
+    grants.manage = false;
+    try {
+      await render({
+        route: '/integrations/svc?tab=svc-server',
+        connections: [connection('c1', 'imap-support')],
+        actions: told,
+      });
+      const page = await childPage();
+      const panel = await page.findByRole('tabpanel', {
+        name: 'Notifications',
+      });
+      expect(
+        await within(panel).findByText('Told view imap-support read-only'),
+      ).toBeInTheDocument();
+      expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
+    } finally {
+      grants.manage = true;
+    }
   });
 
   it('switches an entry off on its own once asked, as accounts depend on it, leaving what is typed unsaved', async () => {

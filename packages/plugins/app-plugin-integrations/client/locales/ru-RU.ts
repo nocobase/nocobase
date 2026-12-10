@@ -34,6 +34,8 @@ const ruRU: IntegrationsResource = {
     manage: 'Управлять',
     view: 'Открыть',
     saveConnection: 'Сохранить подключение',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -194,6 +196,11 @@ const ruRU: IntegrationsResource = {
     lastError: 'Последний сбой',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: 'Отключить {{name}}?',
     description:
       'Сохранённые учётные данные, запуски и входящие вебхуки будут удалены, а платформа снова станет неподключённой. Это действие нельзя отменить.',

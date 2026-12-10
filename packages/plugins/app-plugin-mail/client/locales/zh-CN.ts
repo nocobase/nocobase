@@ -11,6 +11,7 @@ const zhCN: MailResource = {
     services: '服务',
     servicesCount_one: '{{count}} 个',
     servicesCount_other: '{{count}} 个',
+    connectMailbox: '连接我的邮箱',
     accounts: '账户',
     accountsCount_one: '{{count}} 个已连接',
     accountsCount_other: '{{count}} 个已连接',

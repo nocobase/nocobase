@@ -34,6 +34,8 @@ const deDE: IntegrationsResource = {
     manage: 'Verwalten',
     view: 'Ansehen',
     saveConnection: 'Verbindung speichern',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -196,6 +198,11 @@ const deDE: IntegrationsResource = {
     lastError: 'Letzter Fehler',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: '{{name}} trennen?',
     description:
       'Gespeicherte Zugangsdaten, Läufe und der Webhook-Eingang werden entfernt, die Plattform gilt wieder als nicht verbunden. Dies kann nicht rückgängig gemacht werden.',

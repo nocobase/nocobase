@@ -34,6 +34,8 @@ const viVN: IntegrationsResource = {
     manage: 'Quản lý',
     view: 'Xem',
     saveConnection: 'Lưu kết nối',
+    save: 'Save',
+    remove: 'Delete',
     howToEnable: 'How to enable',
     addAnother: 'Add another',
   },
@@ -191,6 +193,11 @@ const viVN: IntegrationsResource = {
     lastError: 'Lỗi gần nhất',
   },
   delete: {
+    entryTitle: 'Delete {{name}}?',
+    entryDescription:
+      'Its settings and saved secrets are removed from the application configuration, and whatever uses it stops working. This cannot be undone.',
+    entryDone: 'Deleted.',
+    entryFailed: 'It could not be deleted.',
     title: 'Ngắt kết nối {{name}}?',
     description:
       'Thông tin xác thực đã lưu, lịch sử chạy và hộp thư webhook sẽ bị xóa, nền tảng trở lại trạng thái chưa kết nối. Không thể hoàn tác.',
