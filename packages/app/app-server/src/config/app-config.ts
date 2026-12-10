@@ -16,6 +16,7 @@ import {
   type ConfigMap,
   type ConfigStore,
   type ConfigStoreSnapshot,
+  type ConfigStoreUnsealableReason,
   type ConfigValue,
 } from '@nocobase/config';
 import { jsonParser } from '@nocobase/config/parsers/json';
@@ -109,6 +110,13 @@ export class AppConfigRevisionConflictError extends ConfigRevisionConflictError 
   }
 }
 const noRules = normalizeAppConfigRules();
+const unsealableReasons: Record<ConfigStoreUnsealableReason, string> = {
+  keyMismatch:
+    'Could not decrypt the stored value (sealed with another secrets key)',
+  corrupted: 'Could not decrypt the stored value (damaged sealed data)',
+  plaintext:
+    'Ignored a stored value kept unencrypted for a setting that must be encrypted',
+};
 const redacted = '[redacted]';
 /** How a secret value is matched in diagnostic text, from the widest match to the narrowest. */
 type SecretMatch = 'anywhere' | 'number' | 'word';
@@ -807,6 +815,15 @@ export class AppConfig {
       }
       store.set(key, value);
     }
+    for (const { path, reason } of snapshot.unsealable ?? []) {
+      warnings.push(
+        warning(
+          'CONFIG_STORE_UNSEALABLE',
+          path,
+          `${unsealableReasons[reason]}, so the value below the store applies. Set it again, or unset it to restore the default.`,
+        ),
+      );
+    }
     const desired = mergedConfig(beforeEnv, store.raw(), sources.env);
     for (const [key, value] of this.runtimeOverrides) desired.set(key, value);
     normalizeNotificationChannelAliases(desired);
@@ -1061,7 +1078,17 @@ export class AppConfig {
       }
     }
     const entries = applyConfigStoreChanges(snapshot.entries, requested);
-    const proposed = this.compose(sources, { ...snapshot, entries });
+    // A write replaces or removes an entry the store could not decrypt without opening it.
+    const unsealable = new Set(
+      snapshot.unsealable?.map(({ path }) => path) ?? [],
+    );
+    const proposed = this.compose(sources, {
+      ...snapshot,
+      entries,
+      unsealable: snapshot.unsealable?.filter(
+        ({ path }) => !requested.some((change) => change.path === path),
+      ),
+    });
     const preview = this.diff(proposed);
     const issues = await this.validateTransition(proposed, preview);
     if (issues.some((issue) => issue.level === 'error'))
@@ -1069,7 +1096,9 @@ export class AppConfig {
     const changed = requested
       .map(({ path }) => path)
       .filter(
-        (path) => !isDeepStrictEqual(snapshot.entries[path], entries[path]),
+        (path) =>
+          unsealable.has(path) ||
+          !isDeepStrictEqual(snapshot.entries[path], entries[path]),
       );
     const shadowed = requested.flatMap(({ path }) =>
       shadowedByEnv.has(path)

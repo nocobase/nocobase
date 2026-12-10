@@ -204,6 +204,27 @@ test('model service updates select their PostgreSQL lock race', () => {
   }
 });
 
+const configStoreRace = {
+  dialect: 'postgres',
+  filter: '@nocobase/app-plugin-config',
+  tests: 'tests/server/store-concurrency.test.ts',
+};
+
+test('configuration store writes and migrations select their PostgreSQL lock race', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-config/server/migration.ts',
+    'packages/plugins/app-plugin-config/server/store.ts',
+    'packages/plugins/app-plugin-config/tests/server/store-concurrency.test.ts',
+  ]) {
+    assert.deepEqual(selectPackageSuites([file]), [configStoreRace], file);
+    assert.deepEqual(selectDatabases([file]), [], file);
+  }
+  assert.deepEqual(
+    selectPackageSuites(['packages/plugins/app-plugin-config/server/sync.ts']),
+    [],
+  );
+});
+
 test('claim pagination changes select the PostgreSQL boundary and competition suite', () => {
   for (const file of [
     'packages/plugins/app-plugin-agents/server/core/runs/claim.ts',
@@ -377,6 +398,7 @@ test('missing or unavailable comparison commits conservatively select every data
       chatRolesRace,
       servicesRace,
       claimPagination,
+      configStoreRace,
       ...replacementRace,
     ]);
   }

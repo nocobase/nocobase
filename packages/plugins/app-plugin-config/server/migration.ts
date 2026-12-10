@@ -1,0 +1,199 @@
+import { checkConfigStorePath, ConfigStoreError } from '@nocobase/config';
+import {
+  isSecretsError,
+  secretsServiceToken,
+  type SecretsService,
+} from '@nocobase/app-server/secrets';
+import type { MigrationContext } from '@nocobase/db';
+
+import { configEntriesTable, configSealingPurpose } from './store.js';
+
+/**
+ * What a store migration did: `renamed` or `removed` changed the store, `skipped` left both entries because the new
+ * path already has a value, and `missing` found nothing to move (no entry, or no store tables yet).
+ */
+export type ConfigStoreMigrationResult =
+  'renamed' | 'removed' | 'skipped' | 'missing';
+
+export interface RenameConfigStoreEntryOptions {
+  /** Replace a value already stored at the new path. By default that value is kept and the rename is skipped. */
+  readonly overwrite?: boolean;
+}
+
+interface EntryRow {
+  readonly path: string;
+  readonly value: unknown;
+  readonly sealedValue: string | null;
+  readonly updatedBy: string | null;
+}
+
+type MigrationQuery = Pick<MigrationContext, 'builder' | 'container' | 'query'>;
+
+/**
+ * Moves the value an operator stored for a writable configuration path to its new path, from a plugin's own migration.
+ *
+ * Call it in the same change that renames a writable field, so the stored value keeps applying instead of becoming an
+ * ignored orphan. It works on the store tables directly and needs no configuration declaration. A sealed value is
+ * opened with the old path and sealed again for the new one, which needs the application's secrets keys; without them
+ * the migration fails and both entries stay as they were. Running instances reload once the store revision changes.
+ */
+export async function renameConfigStoreEntry(
+  context: MigrationQuery,
+  oldPath: string,
+  newPath: string,
+  { overwrite = false }: RenameConfigStoreEntryOptions = {},
+): Promise<Exclude<ConfigStoreMigrationResult, 'removed'>> {
+  checkConfigStorePath(oldPath);
+  checkConfigStorePath(newPath);
+  if (oldPath === newPath)
+    throw new ConfigStoreError(
+      'CONFIG_PATH_INVALID',
+      'Rename a configuration store entry to a different path.',
+    );
+  if (!(await context.builder.hasCollection(configEntriesTable)))
+    return 'missing';
+  const { query } = context;
+  const read = async () => {
+    const rows = await query
+      .selectFrom(configEntriesTable)
+      .select(['path', 'value', 'sealedValue', 'updatedBy'])
+      .where('path', 'in', [oldPath, newPath])
+      .execute<EntryRow>();
+    return {
+      source: rows.find(({ path }) => path === oldPath),
+      target: rows.find(({ path }) => path === newPath),
+    };
+  };
+  // Nothing to move, or nothing to change, needs no lock: both answers leave the entries as they are.
+  const unlocked = await read();
+  if (!unlocked.source) return 'missing';
+  if (unlocked.target && !overwrite) return 'skipped';
+
+  const updatedAt = new Date().toISOString();
+  // Lock the revision row first, as a store write does, then read again: a value another instance saved before the lock
+  // is the one moved, and a save after it waits and then fails its revision check instead of being lost.
+  await lockRevision(context, updatedAt);
+  const { source, target } = await read();
+  if (!source) return 'missing';
+  if (target && !overwrite) return 'skipped';
+  const data = {
+    value: source.sealedValue === null ? source.value : null,
+    sealedValue:
+      source.sealedValue === null
+        ? null
+        : reseal(context, source.sealedValue, oldPath, newPath),
+    updatedAt,
+    updatedBy: source.updatedBy,
+  };
+  if (target)
+    await query
+      .updateTable(configEntriesTable)
+      .set(data)
+      .where('path', '=', newPath)
+      .execute();
+  else
+    await query
+      .insertInto(configEntriesTable)
+      .values({ path: newPath, ...data })
+      .execute();
+  await query
+    .deleteFrom(configEntriesTable)
+    .where('path', '=', oldPath)
+    .execute();
+  return 'renamed';
+}
+
+/**
+ * Deletes the value stored for a writable configuration path, from a plugin's own migration, when the field is removed
+ * or its old value no longer applies. Sealed values are deleted without being opened.
+ */
+export async function removeConfigStoreEntry(
+  context: MigrationQuery,
+  path: string,
+): Promise<Extract<ConfigStoreMigrationResult, 'removed' | 'missing'>> {
+  checkConfigStorePath(path);
+  if (!(await context.builder.hasCollection(configEntriesTable)))
+    return 'missing';
+  const exists = async () =>
+    (await context.query
+      .selectFrom(configEntriesTable)
+      .select(['path'])
+      .where('path', '=', path)
+      .executeTakeFirst()) !== undefined;
+  if (!(await exists())) return 'missing';
+  await lockRevision(context, new Date().toISOString());
+  const { deletedCount } = await context.query
+    .deleteFrom(configEntriesTable)
+    .where('path', '=', path)
+    .execute();
+  return deletedCount ? 'removed' : 'missing';
+}
+
+/** A sealed value names its path as additional data, so a moved value is sealed again for its new path. */
+function reseal(
+  { container }: MigrationQuery,
+  sealedValue: string,
+  oldPath: string,
+  newPath: string,
+): string {
+  const secrets: SecretsService | undefined = container.has(secretsServiceToken)
+    ? container.resolve(secretsServiceToken)
+    : undefined;
+  if (!secrets?.ready)
+    throw new ConfigStoreError(
+      'CONFIG_SECRET_REQUIRES_SEALED_STORE',
+      `Cannot move the sealed configuration value at ${oldPath} without the application secrets keys. Configure the keys that sealed it and run the migration again.`,
+    );
+  let plaintext: string;
+  try {
+    plaintext = secrets.open(sealedValue, {
+      purpose: configSealingPurpose,
+      aad: [oldPath],
+    });
+  } catch (error) {
+    if (!isSecretsError(error)) throw error;
+    throw new ConfigStoreError(
+      'CONFIG_STORE_UNSEALABLE',
+      `Cannot decrypt the sealed configuration value at ${oldPath} with the configured secrets keys. Configure the keys that sealed it, or remove the entry with removeConfigStoreEntry, and run the migration again.`,
+    );
+  }
+  return secrets.seal(plaintext, {
+    purpose: configSealingPurpose,
+    aad: [newPath],
+  });
+}
+
+/**
+ * Raises the store revision before the migration reads the entries it changes, which takes the revision row's lock for
+ * the rest of the migration's transaction, the same order a store write follows. A write that committed meanwhile
+ * changed the revision, so the revision is read again; a write that starts later waits and then fails its revision
+ * check. Running instances reload once the migration commits.
+ */
+async function lockRevision(
+  { query }: MigrationQuery,
+  updatedAt: string,
+): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const meta = await query
+      .selectFrom('configMeta')
+      .select(['revision'])
+      .where('id', '=', 'store')
+      .executeTakeFirst<{ revision: number }>();
+    if (!meta)
+      throw new ConfigStoreError(
+        'CONFIG_STORE_UNAVAILABLE',
+        'The configuration store migration has not been applied.',
+      );
+    const { updatedCount } = await query
+      .updateTable('configMeta')
+      .set({ revision: meta.revision + 1, updatedAt })
+      .where('id', '=', 'store')
+      .where('revision', '=', meta.revision)
+      .execute();
+    if (updatedCount === 1) return;
+  }
+  throw new ConfigStoreError(
+    'CONFIG_REVISION_CONFLICT',
+    'The configuration store kept changing during the migration. Run it again.',
+  );
+}

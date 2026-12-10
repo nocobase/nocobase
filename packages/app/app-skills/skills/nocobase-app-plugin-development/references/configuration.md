@@ -91,3 +91,48 @@ The runtime's bootstrap `config` section selects `store.type` with `database` (d
 Deployment sources are read in order. The store overlays deployment sources and environment variables win over the store. Code that runs one process against other backends, such as an offline command, calls `app.config.overrideRuntimeValues(values)` before the application starts instead of writing the store: the replacements stay above every layer, survive reload, are validated with the rest of the configuration and are never persisted, and a store write they cover is reported in `shadowed` with `runtimeOverride`. `config get` prints the source, and `config check` reports ignored store entries and saved restart settings relative to the deployment configuration. While a CLI check can read a shared store, each running instance owns its effective values until it reloads or restarts.
 
 The built-in `caching.providers.*` declaration describes the accepted fields of the `memory` driver. A declaration for that same variant must agree on fields and aliases or configuration validation reports a conflicting variant. Keep the built-in memory shape and use a distinct driver name and declaration for your custom provider.
+
+## Rename or remove a writable field
+
+Values an administrator saved at runtime live in the configuration store under their full path, such as `readingList.pageSize`. When a plugin renames or removes a field it declared writable, the saved value no longer matches a declared path: it stops applying and `config check` reports it as `CONFIG_STORE_ORPHAN`. A pull request that renames or removes a writable field must therefore include a store migration in the same pull request. Call `renameConfigStoreEntry(context, oldPath, newPath)` or `removeConfigStoreEntry(context, path)` from `@nocobase/app-plugin-config/server` in one of the plugin's own migrations, and declare `@nocobase/app-plugin-config` as a `peerDependency`. The helpers work on the store tables of the default connection without reading configuration declarations, so the migration stays self-contained:
+
+```ts
+// Plugin database/migrations/202701150001_rename_reading_list_page_size.ts
+import {
+  removeConfigStoreEntry,
+  renameConfigStoreEntry,
+} from '@nocobase/app-plugin-config/server';
+import { defineMigration, type MigrationDefinition } from '@nocobase/db';
+
+const migration: MigrationDefinition = defineMigration({
+  name: '202701150001_rename_reading_list_page_size',
+
+  async up(context) {
+    // `pageSize` became `defaultPageSize`; a value already saved under the new name wins.
+    if (
+      (await renameConfigStoreEntry(
+        context,
+        'readingList.pageSize',
+        'readingList.defaultPageSize',
+      )) === 'skipped'
+    )
+      await removeConfigStoreEntry(context, 'readingList.pageSize');
+    // `legacyMode` was removed.
+    await removeConfigStoreEntry(context, 'readingList.legacyMode');
+  },
+
+  async down(context) {
+    await renameConfigStoreEntry(
+      context,
+      'readingList.defaultPageSize',
+      'readingList.pageSize',
+    );
+  },
+});
+
+export default migration;
+```
+
+Use the full path the application registers the section under. `renameConfigStoreEntry` answers `renamed`, `missing` (nothing stored, or no store tables yet, as on a fresh installation) or `skipped`: by default it keeps a value already stored at the new path and leaves both entries; pass `{ overwrite: true }` to replace it. A sealed value is opened with the old path and sealed again for the new one, which needs the application's secrets keys; without them, or when those keys cannot open it, the migration fails and both entries stay as they were. Both helpers raise the store revision so running instances reload. Keep the default transaction for a migration that calls them, never `transaction: false`: a helper locks the store revision before it reads the entry, as a store write does, so the move and the revision change commit together and a running instance that saves the same entry meanwhile has its save moved or refused, never lost, while without a transaction an interrupted rename can leave the old entry behind and a rerun then answers `skipped`. The helpers cannot tell whether the new path is secret; when a plain value moves to a secret path, startup ignores it as `CONFIG_STORE_UNSEALABLE` (stored unencrypted) and the path falls back until it is set again, so rename a plain field only to another plain field. They do not move values in the YAML store (`config.store.type: file`); an operator moves those by editing its file. Cover the migration with a test that stores a value under the old path, runs the migration and reads it under the new path.
+
+A sealed value that the configured keys cannot open, for example after restoring the database into an environment with other secrets keys, or plain text stored at a secret path, does not stop the application: startup leaves that path at the value below the store, logs `CONFIG_STORE_UNSEALABLE` with the path and the reason only (`keyMismatch`, `corrupted` or `plaintext`), and `config check` lists it. Setting the path again or `config unset <path> --target store` replaces the entry without opening it.
