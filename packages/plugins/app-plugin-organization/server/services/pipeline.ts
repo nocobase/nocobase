@@ -254,6 +254,8 @@ export class DefaultOrganizationService implements OrganizationService {
         for (const problem of await validator(before, context)) {
           if (problem.severity === 'error') priorErrors.add(signature(problem));
         }
+      }
+      for (const validator of this.validators) {
         for (const problem of await validator(after, context)) {
           if (
             problem.severity === 'error' &&

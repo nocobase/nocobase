@@ -12,6 +12,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   ApiError,
   apiErrorHandler,
+  apiErrorResponse,
   cliRoute,
   describeRoute,
   type DescribeRouteOptions,
@@ -148,6 +149,21 @@ export function createOrganizationRouteKit(
         : operation;
       return describeRoute({
         ...spec,
+        responses: options.plan
+          ? {
+              ...spec.responses,
+              404: apiErrorResponse(
+                404,
+                'The plan or the requested organization record was not found.',
+              ),
+              ...(action === 'manage' && {
+                400: apiErrorResponse(
+                  400,
+                  'The plan does not allow edits, or the organization change is invalid.',
+                ),
+              }),
+            }
+          : spec.responses,
         tags: ['Organization'],
         operationId: `organization${name}`,
         description:

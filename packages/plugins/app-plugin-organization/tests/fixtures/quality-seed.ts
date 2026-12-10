@@ -145,46 +145,47 @@ async function seedOrganization(
 
 async function qualityAccounts(app: TestApp, password: string) {
   const authz = app.application.container.resolve(authorizationToken);
+  await authz.permissionSets.create({ key: 'member', grants: [] });
   const accounts = [
     { key: 'manager', actions: ['read', 'manage'] },
     { key: 'reader', actions: ['read'] },
     { key: 'outsider', actions: [] },
     { key: 'spare', actions: [] },
   ];
-  return Promise.all(
-    accounts.map(async ({ key, actions }) => {
-      const email = `organization-${key}@example.test`;
-      const response = await app.request('/auth/sign-up/email', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          origin: 'http://localhost',
-        },
-        body: JSON.stringify({ email, name: `Organization ${key}`, password }),
+  const identities = [];
+  for (const { key, actions } of accounts) {
+    const email = `organization-${key}@example.com`;
+    const response = await app.request('/auth/sign-up/email', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost',
+      },
+      body: JSON.stringify({ email, name: `Organization ${key}`, password }),
+    });
+    if (!response.ok)
+      throw new Error(
+        `Fixture account creation failed for ${key} (${response.status}): ${await response.text()}`,
+      );
+    const { user } = (await response.json()) as { user: { id: string } };
+    const grants = actions.length
+      ? [authz.settings.grant('organization', actions)]
+      : [];
+    if (grants.length) {
+      await authz.permissionSets.create({ key, grants });
+      await authz.permissionSets.assign({
+        subject: { type: 'user', id: user.id },
+        permissionSet: key,
       });
-      if (!response.ok)
-        throw new Error(
-          `Fixture account creation failed for ${key} (${response.status}).`,
-        );
-      const { user } = (await response.json()) as { user: { id: string } };
-      const grants = actions.length
-        ? [authz.settings.grant('organization', actions)]
-        : [];
-      if (grants.length) {
-        await authz.permissionSets.create({ key, grants });
-        await authz.permissionSets.assign({
-          subject: { type: 'user', id: user.id },
-          permissionSet: key,
-        });
-      }
-      return {
-        key,
-        id: user.id,
-        grants,
-        signIn: { email, passwordEnv: 'ORGANIZATION_QUALITY_PASSWORD' },
-      };
-    }),
-  );
+    }
+    identities.push({
+      key,
+      id: user.id,
+      grants,
+      signIn: { email, passwordEnv: 'ORGANIZATION_QUALITY_PASSWORD' },
+    });
+  }
+  return identities;
 }
 
 async function main(): Promise<void> {
@@ -206,7 +207,7 @@ async function main(): Promise<void> {
     );
   }
   const app = await createTestApp({
-    createServer: organizationServer(),
+    createServer: organizationServer([], tier === 'quality'),
     config: {
       database: { connections: { main: { seeds: { autoRun: false } } } },
     },
@@ -229,7 +230,7 @@ async function main(): Promise<void> {
       app.connection,
       tier === 'perf'
         ? { departments: 2000, users: 20000 }
-        : { departments: 3, users: 1 },
+        : { departments: 3, users: 0 },
       identityIds,
     );
     const directory = path.join(

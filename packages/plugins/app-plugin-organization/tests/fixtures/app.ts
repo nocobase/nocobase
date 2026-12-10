@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import authentication, {
   defineAuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
@@ -28,7 +29,11 @@ import {
 import organization from '../../server/index.js';
 import type { AppServerPlugin } from '@nocobase/app-server/plugins';
 
-export function organizationServer(plugins: readonly AppServerPlugin[] = []) {
+export function organizationServer(
+  plugins: readonly AppServerPlugin[] = [],
+  stableFixtureUsers = false,
+) {
+  let nextUser = 0;
   const appRuntime = defineAppRuntime({
     createAppConfig(context) {
       const config = new AppConfig();
@@ -48,9 +53,21 @@ export function organizationServer(plugins: readonly AppServerPlugin[] = []) {
       }),
       auth: defineAuthConfig({
         defaults: {
-          secret: 'organization-fixture-secret-at-least-32-characters',
+          secret: randomUUID(),
           trustedOrigins: ['http://localhost'],
           emailAndPassword: { enabled: true, autoSignIn: false },
+          ...(stableFixtureUsers
+            ? {
+                advanced: {
+                  database: {
+                    generateId: ({ model }) =>
+                      model === 'user'
+                        ? `organization-fixture-identity-${++nextUser}`
+                        : randomUUID(),
+                  },
+                },
+              }
+            : {}),
         },
       }),
       logging: defineAppConfig({

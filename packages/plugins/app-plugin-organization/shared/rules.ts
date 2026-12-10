@@ -284,13 +284,14 @@ export function addMembers(
 ): AddMembersResult {
   const index = new OrganizationIndex(model);
   activeDepartment(index, departmentId);
-  const position = requirePosition(index, departmentId, false);
+  let position: Position | undefined;
   const added: string[] = [];
   const skipped: string[] = [];
   for (const userId of new Set(userIds)) {
     if (index.assignmentsIn(departmentId, userId).length) {
       skipped.push(userId);
     } else {
+      position ??= requirePosition(index, departmentId, false);
       addAssignment(
         model,
         userId,

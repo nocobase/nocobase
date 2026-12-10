@@ -134,6 +134,32 @@ test('drives the live API, checks permissions first and serializes competing wri
     expect.arrayContaining(['负责人', '成员']),
   );
 
+  const retired = await addDepartment(manager, 'Retired Team', root.id);
+  const retiredMembers = `${live}/departments/${retired.id}/members`;
+  await read(
+    await manager.fetch(
+      retiredMembers,
+      json('POST', { userIds: [outsider.user.id] }),
+    ),
+  );
+  expect(
+    (
+      await manager.fetch(
+        `${retiredMembers}/${outsider.user.id}`,
+        json('DELETE'),
+      )
+    ).status,
+  ).toBe(204);
+  expect(
+    (await manager.fetch(`${live}/departments/${retired.id}`, json('DELETE')))
+      .status,
+  ).toBe(204);
+  expect(
+    await testApp.connection
+      .repository('organizationPositions')
+      .findMany({ filter: { departmentId: retired.id } }),
+  ).toEqual([]);
+
   const members = `${live}/departments/${team.id}/members`;
   expect(
     await read(
