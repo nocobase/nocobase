@@ -75,6 +75,8 @@ export type HostManagementErrorCode =
   | 'BACKUP_FAILED'
   | 'BACKUP_INCOMPLETE'
   | 'BACKUP_ARTIFACT_MISMATCH'
+  | 'BACKUP_CONFIG_MISMATCH'
+  | 'RESTORE_CONFIG_MISSING'
   | 'OPERATION_CONFLICT';
 
 /** An operation under way, by scope and operation ID. */
@@ -221,6 +223,7 @@ export class ManagedScopes {
             keepBackupsOnPurge: true,
             logs: true,
             urlModes: ['path'],
+            liveConfigReload: true,
           },
           configSchema: {
             type: 'object',
@@ -243,7 +246,12 @@ export class ManagedScopes {
       mode,
       hostId: this.hostId,
       backends,
-      capabilities: { partialRestore: true },
+      capabilities: {
+        partialRestore: true,
+        configPublish: 2,
+        configStatus: true,
+        appRestart: true,
+      },
     };
   }
 
@@ -533,6 +541,7 @@ export class ManagedScopes {
           backupId: options.backupId,
           sha256: options.sha256,
           deployment,
+          operationId: options.operationId,
           checkpoint,
           deploy: async (spec) => {
             if (options.scope) this.owners.set(appId, options.scope.id);

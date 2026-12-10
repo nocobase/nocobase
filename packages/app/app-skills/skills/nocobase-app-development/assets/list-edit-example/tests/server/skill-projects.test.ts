@@ -43,6 +43,22 @@ test('persists validated projects, replays receipts and gates reads and writes w
     401,
   );
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const manifest = await admin.fetch('/cli/manifest');
+  expect(manifest.status).toBe(200);
+  expect(await manifest.json()).toMatchObject({
+    data: {
+      commands: expect.arrayContaining([
+        expect.objectContaining({
+          id: 'projects:list',
+          action: 'skillProjects/read',
+        }),
+        expect.objectContaining({
+          id: 'projects:get',
+          action: 'skillProjects/read',
+        }),
+      ]),
+    },
+  });
   const member = {
     email: 'project-member@example.test',
     password: 'test-member-password',
@@ -65,7 +81,6 @@ test('persists validated projects, replays receipts and gates reads and writes w
   expect((await denied.fetch('/skillProjects', write('Denied'))).status).toBe(
     403,
   );
-  expect((await request('/example')).status).toBe(200);
   expect((await admin.fetch('/skillProjects', write('   '))).status).toBe(400);
   expect(
     (await admin.fetch('/skillProjects', write('a'.repeat(101)))).status,

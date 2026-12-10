@@ -1,0 +1,295 @@
+import type { ApiResponseObject } from '@nocobase/app-server/router';
+/** Shared schemas and request helpers for the Agents runnerAdmin API. */
+import { getRequestTranslator } from '@nocobase/i18n/server';
+import {
+  MIN_PROTOCOL_VERSION,
+  PROTOCOL_VERSION,
+} from '@nocobase/agent-protocol';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+} from '@nocobase/app-server/router';
+import { type Context } from 'hono';
+import { type SettingsAction, type SettingsItem } from '../../shared/access.js';
+import {
+  type Runner,
+  type RunnerSummary,
+  type RunnerWorkTarget,
+} from '../../shared/runners.js';
+import { type Agents } from '../composition.js';
+import { runnerForViewer } from '../core/runs/runner-view.js';
+import { upgradeFor } from '../distribution/index.js';
+import { forbidden, notFound } from '../kernel/errors.js';
+import { RunnerParams } from './schemas.js';
+/** Who is asking, and whether one of this plugin's settings grants is theirs. */
+export interface AdminCaller {
+  readonly userId: string;
+  can(item: SettingsItem, action: SettingsAction): Promise<boolean>;
+}
+
+export interface AdminEnv {
+  Variables: { caller: AdminCaller; runnerToManage: Runner };
+}
+
+/** caller shared by the Agents HTTP routes. */
+export function caller(context: Context<AdminEnv>): AdminCaller {
+  return context.get('caller');
+}
+
+/** Where a manager revoking someone else's runner is recorded: the application's logger. */
+export interface AdminAuditLogger {
+  info(details: Readonly<Record<string, unknown>>, message: string): void;
+}
+
+export interface AdminRoutesOptions {
+  /** Without one, the record goes to the console. */
+  readonly logger?: AdminAuditLogger;
+}
+
+/** conversationLabel shared by the Agents HTTP routes. */
+export function conversationLabel(
+  context: Context,
+): (title: string | null) => string {
+  const t = getRequestTranslator(context, '@nocobase/app-plugin-agents');
+  return (title) =>
+    title === null
+      ? t('runnerConversation.other')
+      : t('runnerConversation.title', {
+          title: title || t('runnerConversation.untitled'),
+        });
+}
+/** Shared request helpers for runnerAdmin endpoints. */
+export function runnerAdminRequestHelpers(services: Agents): {
+  runnerParam: ReturnType<typeof apiValidator<typeof RunnerParams, 'param'>>;
+  notVisible: ApiResponseObject;
+  revokeErrors: Readonly<Record<string, ApiResponseObject>>;
+  can: (
+    who: AdminCaller,
+    item: SettingsItem,
+    action: SettingsAction,
+  ) => Promise<boolean>;
+  runnerRights: (
+    context: Context<AdminEnv>,
+    runner: Runner,
+    inactive?: ReadonlySet<string>,
+  ) => Promise<{
+    readonly see: boolean;
+    readonly edit: boolean;
+    readonly revoke: boolean;
+    readonly machine: boolean;
+  }>;
+  takesOf: (
+    runners: readonly Runner[],
+  ) => Promise<ReadonlyMap<string, readonly RunnerWorkTarget[]>>;
+  summarizeRunner: (
+    context: Context<AdminEnv>,
+    runner: Runner,
+    takes: ReadonlyMap<string, readonly RunnerWorkTarget[]>,
+    prefetched?: {
+      readonly held: ReadonlyMap<
+        string,
+        {
+          runs: number;
+          jobs: number;
+          byTool: Record<string, number>;
+        }
+      >;
+      readonly inactive: ReadonlySet<string>;
+    },
+  ) => Promise<Omit<RunnerSummary, 'recentRunsCount'>>;
+  revocableRunner: (context: Context<AdminEnv>) => Promise<Runner>;
+  visibleRunner: (context: Context<AdminEnv>) => Promise<Runner>;
+} {
+  const runnerParam = apiValidator('param', RunnerParams);
+  const notVisible = apiErrorResponse(
+    404,
+    'The runner does not exist, or the caller may not see it.',
+  );
+  const revokeErrors = {
+    ...apiErrorResponses,
+    403: apiErrorResponse(
+      403,
+      "Only the runner's owner or a manager of runners (`agents.runners` manage) may revoke or delete it.",
+    ),
+    404: notVisible,
+  };
+  const grants = new WeakMap<AdminCaller, Map<string, Promise<boolean>>>();
+  const can = (
+    who: AdminCaller,
+    item: SettingsItem,
+    action: SettingsAction,
+  ): Promise<boolean> => {
+    let cached = grants.get(who);
+    if (!cached) {
+      cached = new Map();
+      grants.set(who, cached);
+    }
+    const key = `${item}/${action}`;
+    let value = cached.get(key);
+    if (!value) {
+      value = who.can(item, action);
+      cached.set(key, value);
+    }
+    return value;
+  };
+  /** Whether the caller sees every runner: `agents.runners` read, or `agents.agents` read (to pick where one runs). */
+  const seesEveryRunner = async (who: AdminCaller): Promise<boolean> =>
+    (await can(who, 'agents.runners', 'read')) ||
+    (await can(who, 'agents.agents', 'read'));
+  /** Whether the caller may wake at least one agent; asked once per request. */
+  const usesAgents = new WeakMap<AdminCaller, Promise<boolean>>();
+  const mayUseAgents = (who: AdminCaller): Promise<boolean> => {
+    let found = usesAgents.get(who);
+    if (!found) {
+      found = services.agents
+        .list()
+        .then((agents) =>
+          agents.some((agent) => services.agents.mayInvoke(agent, who.userId)),
+        );
+      usesAgents.set(who, found);
+    }
+    return found;
+  };
+  /** Whether nobody can act as the runner's owner: none recorded, or one the directory reports disabled or deleted. */
+  const ownerGone = async (runner: Runner): Promise<boolean> =>
+    runner.ownerUserId === null ||
+    (
+      await services.people.inactive(services.tx.read(), [runner.ownerUserId])
+    ).has(runner.ownerUserId);
+  /** What the caller may do with a runner, or 404 when they may not see it. */
+  const runnerRights = async (
+    context: Context<AdminEnv>,
+    runner: Runner,
+    inactive?: ReadonlySet<string>,
+  ): Promise<{
+    readonly see: boolean;
+    readonly edit: boolean;
+    readonly revoke: boolean;
+    readonly machine: boolean;
+  }> => {
+    const who = caller(context);
+    const own = runner.ownerUserId === who.userId;
+    const revoke = own || (await can(who, 'agents.runners', 'manage'));
+    const edit =
+      own ||
+      (revoke &&
+        (inactive
+          ? !runner.ownerUserId || inactive.has(runner.ownerUserId)
+          : await ownerGone(runner)));
+    const see = revoke || (await seesEveryRunner(who));
+    const machine = revoke || (see && (await mayUseAgents(who)));
+    return { see, edit, revoke, machine };
+  };
+  /** The agents each runner takes. */
+  const takesOf = async (
+    runners: readonly Runner[],
+  ): Promise<ReadonlyMap<string, readonly RunnerWorkTarget[]>> =>
+    runners.length > 0
+      ? services.runnerView.takes(runners)
+      : new Map<string, readonly RunnerWorkTarget[]>();
+  const summarizeRunner = async (
+    context: Context<AdminEnv>,
+    runner: Runner,
+    takes: ReadonlyMap<string, readonly RunnerWorkTarget[]>,
+    prefetched?: {
+      readonly held: ReadonlyMap<
+        string,
+        { runs: number; jobs: number; byTool: Record<string, number> }
+      >;
+      readonly inactive: ReadonlySet<string>;
+    },
+  ): Promise<Omit<RunnerSummary, 'recentRunsCount'>> => {
+    const rights = await runnerRights(context, runner, prefetched?.inactive);
+    const held =
+      prefetched?.held.get(runner.id) ??
+      (await services.slots.held(services.tx.read(), runner.id));
+    const visible = runnerForViewer(runner, rights.machine);
+    return {
+      ...visible,
+      activeRuns: held.runs,
+      activeJobs: held.jobs,
+      activeByTool: held.byTool ?? {},
+      takes: takes.get(runner.id) ?? [],
+      canManage: rights.edit,
+      canManageTools:
+        runner.ownerUserId === caller(context).userId ||
+        (runner.trust === 'team' &&
+          (await can(caller(context), 'agents.runners', 'manage'))),
+      canChangeTrust: rights.edit,
+      canRevoke: rights.revoke,
+      canClearQuota: rights.revoke,
+      updateVersion:
+        (await upgradeFor(services.dist, runner))?.latestVersion ?? null,
+      requiredProtocol: { min: MIN_PROTOCOL_VERSION, max: PROTOCOL_VERSION },
+      offersJobs: services.jobs.kinds().length > 0,
+    };
+  };
+  /** The runner named in the path if the caller may revoke or delete it: 404 when they may not see it, else 403. */
+  const revocableRunner = async (
+    context: Context<AdminEnv>,
+  ): Promise<Runner> => {
+    const runner = await services.runners.get(
+      context.req.param('runnerId') ?? '',
+    );
+    const rights = await runnerRights(context, runner);
+    if (!rights.see) throw notFound('Runner');
+    if (!rights.revoke)
+      throw forbidden(
+        "Only the runner's owner or a manager of runners may revoke or delete it.",
+      );
+    return runner;
+  };
+  // Runners.
+  /** The runner named in the path, or 404 when the caller may not see it. */
+  const visibleRunner = async (context: Context<AdminEnv>): Promise<Runner> => {
+    const runner = await services.runners.get(
+      context.req.param('runnerId') ?? '',
+    );
+    if (!(await runnerRights(context, runner)).see) throw notFound('Runner');
+    return runner;
+  };
+  return {
+    runnerParam,
+    notVisible,
+    revokeErrors,
+    can,
+    runnerRights,
+    takesOf,
+    summarizeRunner,
+    revocableRunner,
+    visibleRunner,
+  };
+}
+
+export { requestToolDetection } from '../runners/tool-detection.js';
+export { runnerListItem } from '../../shared/runners.js';
+export { workspaceCategory } from '../../shared/runners.js';
+export { workspaceSummary } from '../../shared/runners.js';
+export { AgentToolSchema } from '@nocobase/agent-protocol';
+export type { Runner } from '../../shared/runners.js';
+export type { RunnerHeldItem } from '../../shared/runners.js';
+export type { RunnerListItem } from '../../shared/runners.js';
+export type { Agents } from '../composition.js';
+export { runnerForViewer } from '../core/runs/runner-view.js';
+export { runnerPublicData } from '../core/runs/runner-view.js';
+export { forbidden } from '../kernel/errors.js';
+export { notFound } from '../kernel/errors.js';
+export { domainRouter } from '../kernel/http.js';
+export { ACTIVE } from '../core/runs/run.store.js';
+export { runsRepo } from '../core/runs/run.store.js';
+export { tags } from './openapi.js';
+export { RegistrationTokenInputSchema } from './schemas.js';
+export { RegistrationTokenSchema } from './schemas.js';
+export { RegistrationTokenListQuery } from './schemas.js';
+export { RegistrationTokenSummarySchema } from './schemas.js';
+export { RunnerHeldItemSchema } from './schemas.js';
+export { RunnerPatchInput } from './schemas.js';
+export { RunnerRecentRunSchema } from './schemas.js';
+export { RunnerRunsQuery } from './schemas.js';
+export { RunnerRunsPageMetaSchema } from './schemas.js';
+export { RunnerSchema } from './schemas.js';
+export { RunnerSummarySchema } from './schemas.js';
+export { RunnerWorkspaceSchema } from './schemas.js';
+export { RunnerWorkspacePageMetaSchema } from './schemas.js';
+export { RunnerListItemSchema } from './schemas.js';

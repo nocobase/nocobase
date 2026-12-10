@@ -14,13 +14,14 @@ import {
   apiErrorResponses,
   apiErrorResponse,
   apiValidator,
+  cliRoute,
   dataResponse,
   defineApiRoutes,
   describeRoute,
   executeIdempotentMutation,
   listResponse,
 } from '@nocobase/app-server/router';
-import { Hono } from 'hono';
+import { Hono, type Context, type Next } from 'hono';
 import { z } from 'zod';
 import { SkillProjectsService } from '../providers/skill-projects.js';
 
@@ -37,6 +38,12 @@ const access = {
   resource: { type: 'page', id: 'skill-projects' },
   action: 'access',
 } as const;
+const agentReadSecurity = [
+  { cookieAuth: [] },
+  { apiKeyAuth: [] },
+  { runToken: [] },
+];
+const agentReadAction = 'skillProjects/read';
 
 // The page grant manages this learning dataset; no role receives it automatically.
 export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
@@ -58,21 +65,26 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
   }
   const connection = app.container.resolve(databaseManagerToken).connection();
   const service = new SkillProjectsService(connection);
-  router.use(
-    '*',
-    app.container.resolve(authenticationToken).required({ scopedKeys: false }),
+  const auth = app.container.resolve(authenticationToken);
+  const read = auth.required({ scopedKeys: true });
+  const write = auth.required({ scopedKeys: false });
+  const authorize = [
     app.container.resolve(authorizationToken).middleware(),
-    async (c, next) => {
+    async (c: Context<AuthEnv & AuthorizationEnv>, next: Next) => {
       await c.get('authz').require(access);
       await next();
     },
-  );
+  ] as const;
   router.get(
     '/',
+    read,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'skillProjectsList',
       summary: 'List projects',
+      security: agentReadSecurity,
+      ...cliRoute({ command: 'projects list', action: agentReadAction }),
       description:
         'Requires skill-projects page access. Returns at most 100 records whose name contains `q`, ordered by ascending ID or by `sort=name` and `order`, with the matching total.',
       responses: { 200: listResponse(Project), ...apiErrorResponses },
@@ -82,10 +94,15 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/summary',
+    write,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'skillProjectsSummary',
       summary: 'Count projects',
+      'x-agent-read-opt-out':
+        'The dashboard uses this count. The agent can read the same total from the project list.',
+      ...cliRoute({ command: 'projects summary' }),
       description:
         'Requires skill-projects page access. Returns the total number of projects regardless of any list search.',
       responses: {
@@ -97,10 +114,14 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/:id',
+    read,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'skillProjectsGet',
       summary: 'Read a project',
+      security: agentReadSecurity,
+      ...cliRoute({ command: 'projects get', action: agentReadAction }),
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -108,6 +129,8 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.post(
     '/',
+    write,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'skillProjectsCreate',
@@ -140,6 +163,8 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.patch(
     '/:id',
+    write,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'skillProjectsUpdate',
@@ -223,6 +248,8 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.delete(
     '/:id',
+    write,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'skillProjectsDelete',

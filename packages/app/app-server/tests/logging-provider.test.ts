@@ -10,7 +10,11 @@ import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { readJournal } from '@nocobase/logging';
 import { Application } from '../src/application/index.js';
-import { AppConfig, createAppPaths } from '../src/config/index.js';
+import {
+  AppConfig,
+  createAppPaths,
+  defineAppConfig,
+} from '../src/config/index.js';
 import {
   LoggingProvider,
   loggingToken,
@@ -324,6 +328,95 @@ it('sends console records to the stream the scope names, keeping the configured 
   } finally {
     stdout.mockRestore();
     stderr.mockRestore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it.each([undefined, 'warn'])(
+  'applies live logging or reports Host policy shadowing (%s)',
+  async (level) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'app-log-reconcile-'));
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { name: 'live-logging' },
+      config: { store: { type: 'file' } },
+      logging: {
+        level: 'info',
+        file: { enabled: true },
+        console: { enabled: false },
+      },
+    });
+    config.defineSections(
+      new Map([
+        [
+          'logging',
+          defineAppConfig({
+            defaults: {},
+            writable: ['level'],
+            apply: { level: 'live' },
+          }).rules!,
+        ],
+      ]),
+    );
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+      runtimeLogging: level ? { level, console: false } : undefined,
+    });
+    app.addServiceProvider(LoggingProvider);
+    try {
+      await app.start();
+      const logging = app.container.resolve(loggingToken);
+      const logger = logging.getLogger('system');
+      logger.debug('before-update');
+      const result = await config.update(
+        [{ op: 'set', path: 'logging.level', value: 'debug' }],
+        { expectedRevision: config.status().revision },
+      );
+      expect(result.shadowed).toEqual(
+        level ? [{ path: 'logging.level', variable: 'hostedPolicy' }] : [],
+      );
+      expect(result.applied).toEqual(level ? [] : ['logging.level']);
+      expect(logger.level).toBe(level ?? 'debug');
+      expect(logging.getLogger('later').level).toBe(level ?? 'debug');
+      logger.debug('after-update');
+      await app.shutdown();
+      const output = await readJournal(app.paths.storage('logs'), {
+        fromStart: true,
+      });
+      expect(
+        output.entries.filter(({ msg }) => msg === 'after-update'),
+      ).toHaveLength(level ? 0 : 1);
+      expect(output.entries.some(({ msg }) => msg === 'before-update')).toBe(
+        false,
+      );
+    } finally {
+      await app.shutdown();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+it('refuses file stores when the Host owns the configuration', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'app-host-config-store-'));
+  const config = new AppConfig();
+  await config.loadAll();
+  config.mergeDefaults({
+    app: { name: 'hosted' },
+    config: { store: { type: 'file' } },
+  });
+  const app = new Application({
+    config,
+    paths: createAppPaths({ rootDir: root }),
+    managedConfig: true,
+  });
+  try {
+    await expect(app.start()).rejects.toMatchObject({
+      code: 'CONFIG_STORE_FILE_UNDER_HOST',
+    });
+  } finally {
+    await app.shutdown();
     await rm(root, { recursive: true, force: true });
   }
 });

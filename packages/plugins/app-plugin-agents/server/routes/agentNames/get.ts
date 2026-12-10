@@ -1,0 +1,47 @@
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { Hono } from 'hono';
+import {
+  defineApiRoutes,
+  type AppApiRouteContribution,
+  apiErrorResponses,
+  cliRoute,
+  describeRoute,
+  listResponse,
+} from '@nocobase/app-server/router';
+
+import {
+  errorHandler,
+  adminRoutes,
+  agentsGuards,
+} from '@nocobase/app-plugin-agents/server/route-kit';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+const { tags, AgentNameSchema } = adminRoutes;
+
+/** GET /api/agents/agentNames. */
+const agentsListAgentNames: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes(({ container }) => {
+    const services = container.resolve(agentsToken);
+    return new Hono().onError(errorHandler).get(
+      '/agents/agentNames',
+      agentsGuards(container).person,
+      describeRoute({
+        tags,
+        summary: 'List the names of agents',
+        operationId: 'agentsListAgentNames',
+        // UI-only: the names runs show.
+        ...cliRoute(false),
+        description:
+          'Every agent there has been, removed ones and the application’s own included, by id and name: what the runs that name them show.',
+        responses: {
+          200: listResponse(AgentNameSchema),
+          ...apiErrorResponses,
+        },
+      }),
+      async (context) => {
+        const data = await services.agents.directory(services.tx.read());
+        return context.json({ data, meta: { total: data.length } });
+      },
+    );
+  });
+
+export default agentsListAgentNames;

@@ -1,4 +1,9 @@
-import { readMaxFileSizeMb, type AppDriveConfig } from '@nocobase/drive';
+import {
+  driveDiskConfigAliases,
+  driveDiskConfigFields,
+  readMaxFileSizeMb,
+  type AppDriveConfig,
+} from '@nocobase/drive';
 import type {
   AppConfig,
   AppConfigAccessor,
@@ -22,7 +27,31 @@ export const validateDriveConfig: ConfigValidator<AppDriveConfig> = (
 /** Register Drive's built-in rules before application configuration is validated. */
 export function registerDriveConfig(config: AppConfig): void {
   config.defineSections(
-    new Map([['drive', { validators: [validateDriveConfig], public: [] }]]),
+    new Map([
+      [
+        'drive',
+        {
+          validators: [validateDriveConfig],
+          public: [],
+          secret: [
+            'disks.*.**.credentials',
+            'disks.*.**.accessKey',
+            'disks.*.**.accessKeyId',
+            'disks.*.**.accessKeySecret',
+            'disks.*.**.secretKey',
+            'disks.*.**.secretAccessKey',
+            'disks.*.**.sessionToken',
+          ],
+          variants: {
+            'disks.*': {
+              by: 'driver',
+              fields: driveDiskConfigFields,
+              aliases: driveDiskConfigAliases,
+            },
+          },
+        },
+      ],
+    ]),
   );
 }
 

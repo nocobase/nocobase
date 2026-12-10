@@ -18,6 +18,25 @@ function: Agent runtime administration
     "requires": ["runner"]
   },
   {
+    "key": "agent-runtimes.enable-trae",
+    "title": "在执行机上启用 TRAE CLI",
+    "expected": "执行机的工具列表显示已启用的 TRAE CLI。",
+    "permission": true,
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.trae-login",
+    "title": "找到执行机上 TRAE CLI 的登录方法",
+    "expected": "新增编码 Agent 时，未登录的 TRAE CLI 显示 traecli login 指引。",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.trae-unattended-run",
+    "title": "用已登录并支持全权限模式的 TRAE CLI 执行无人值守任务",
+    "expected": "任务完成并显示命令执行结果，期间无需人工确认。",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-runtimes.identify-processes",
     "title": "An operator identifies the Runner processes on a shared Linux host",
     "expected": "The process list shows distinct titles for the Runner launcher, daemon, and worker without exposing their versioned executable paths.",

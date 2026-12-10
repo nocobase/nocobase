@@ -1,4 +1,7 @@
-import type { BaseConnectionConfig } from '@nocobase/db';
+import {
+  databaseConnectionConfigFields,
+  type BaseConnectionConfig,
+} from '@nocobase/db';
 
 export type MysqlConnectionConfig = BaseConnectionConfig & {
   dialect: 'mysql';
@@ -26,3 +29,6 @@ interface SocketConnectionConfig {
   username?: string;
   password?: string;
 }
+
+export const connectionConfigFields: typeof databaseConnectionConfigFields.mysql =
+  databaseConnectionConfigFields.mysql;

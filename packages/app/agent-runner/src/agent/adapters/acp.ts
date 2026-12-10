@@ -1,6 +1,7 @@
 import { StreamOutput } from './stream-output.ts';
 /** Drives a catalog agent through the same ACP client used by personal sessions. */
 import { execFile } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 import { AGENTS } from '@nocobase/acp-bridge/catalog';
 import {
   requireRecoverableSession,
@@ -47,6 +48,37 @@ import {
 } from '../../protocol/index.ts';
 
 const CLIENT = { name: 'nocobase-runner', version: '1' };
+
+type ToolUpdate = Extract<
+  SessionNotification['update'],
+  { sessionUpdate: 'tool_call' | 'tool_call_update' }
+>;
+
+type ToolCall = Pick<
+  ToolUpdate,
+  'title' | 'kind' | 'locations' | 'rawInput'
+> & {
+  finished: boolean;
+};
+
+function callInput({ rawInput, title, kind, locations }: ToolCall): unknown {
+  if (title == null && kind == null && locations == null) return rawInput;
+  const fields =
+    rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)
+      ? rawInput
+      : rawInput == null
+        ? {}
+        : { rawInput };
+  const display = {
+    ...(kind == null ? {} : { kind }),
+    ...(title == null ? {} : { title }),
+    ...(locations == null
+      ? {}
+      : { locations: locations.map(({ path, line }) => ({ path, line })) }),
+  };
+  // Keep display fields first for bounded previews and prefer them over similarly named raw arguments.
+  return { ...display, ...fields, ...display };
+}
 
 /** Some agents send the command as the title alone, which the event spool shortens. */
 function toolInput(
@@ -246,6 +278,7 @@ async function inspect(
           ? await dshVersion(resolved.command, guardedEnv, signal)
           : undefined;
       let process: AgentProcess | undefined;
+      let safeVersion: string | undefined;
       try {
         process = await AgentProcess.start(resolved, {
           cwd,
@@ -260,6 +293,16 @@ async function inspect(
               Promise.resolve({ outcome: { outcome: 'cancelled' } }),
           },
         });
+        const version =
+          spec.id === 'dsh'
+            ? cliVersion
+            : process.initialize.agentInfo?.version;
+        safeVersion =
+          version &&
+          version.length <= 64 &&
+          createRedactor().text(version) === version
+            ? version
+            : undefined;
         const opened = await process.agent.request(methods.agent.session.new, {
           cwd,
           mcpServers: [],
@@ -285,16 +328,6 @@ async function inspect(
                   }),
                 ).values(),
               ];
-        const version =
-          spec.id === 'dsh'
-            ? cliVersion
-            : process.initialize.agentInfo?.version;
-        const safeVersion =
-          version &&
-          version.length <= 64 &&
-          createRedactor().text(version) === version
-            ? version
-            : undefined;
         // Amp v0.9.0 initializes and opens sessions without checking credentials. Its authenticate implementation
         // acknowledges a configured adapter key, but AUTH_REQUIRED says nothing about the native CLI's accounts.
         // See https://github.com/tao12345666333/amp-acp/blob/v0.9.0/src/server.ts#L218 and src/index.ts#L171.
@@ -348,7 +381,10 @@ async function inspect(
       } catch (error) {
         const classified = classifyHandshakeFailure(error);
         const detail = statusDetailOf(
-          spec.id === 'antigravity' && classified.status === 'needsLogin'
+          classified.status === 'needsLogin' &&
+            (spec.id === 'antigravity' ||
+              spec.id === 'command-code' ||
+              spec.id === 'trae')
             ? `Run ${spec.signIn} on the runtime as the account that runs the Runner, then detect again.`
             : error instanceof Error
               ? error.message
@@ -357,6 +393,9 @@ async function inspect(
         return {
           installed: true,
           path: resolved.command,
+          ...(classified.status === 'needsLogin' && safeVersion
+            ? { version: safeVersion }
+            : {}),
           authenticated: false,
           status: classified.status,
           ...(classified.reason ? { statusReason: classified.reason } : {}),
@@ -385,10 +424,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
   let finished = false;
   let summary = '';
   const opening = new AbortController();
-  const toolCalls = new Map<
-    string,
-    { name: string; input: unknown; finished: boolean }
-  >();
+  const toolCalls = new Map<string, ToolCall>();
   const emit = (event: Omit<AdapterEvent, 'at'>): void => {
     if (replaying || finished) return;
     const content =
@@ -488,22 +524,24 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
     ) {
       flushPendingChunk();
       const previous = toolCalls.get(update.toolCallId);
-      const call = {
-        name: update.title ?? previous?.name ?? 'Tool',
-        input: toolInput(update.title, update.rawInput ?? previous?.input),
-        finished: previous?.finished ?? false,
+      if (previous?.finished) return;
+      const call: ToolCall = {
+        title: update.title ?? previous?.title,
+        kind: update.kind ?? previous?.kind,
+        locations: update.locations ?? previous?.locations,
+        rawInput: update.rawInput ?? previous?.rawInput,
+        finished: false,
       };
-      if (!previous)
+      const name = call.title ?? 'Tool';
+      // Updates may fill in display details after the call starts. Keep the same call id.
+      if (!previous || !isDeepStrictEqual(previous, call))
         emit({
           type: 'toolUse',
-          tool: call.name,
-          input: call.input,
+          tool: name,
+          input: callInput(call),
           meta: { toolUseId: update.toolCallId },
         });
-      if (
-        !call.finished &&
-        (update.status === 'completed' || update.status === 'failed')
-      ) {
+      if (update.status === 'completed' || update.status === 'failed') {
         call.finished = true;
         const output =
           update.rawOutput === undefined
@@ -513,7 +551,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
               : JSON.stringify(update.rawOutput);
         emit({
           type: 'toolResult',
-          tool: call.name,
+          tool: name,
           output,
           meta: {
             toolUseId: update.toolCallId,

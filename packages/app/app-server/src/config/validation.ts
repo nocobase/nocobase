@@ -1,5 +1,8 @@
 import type { ConfigMap } from '@nocobase/config';
 
+import { overlapsSecret } from './config-rules.js';
+import { declarationIssues } from './declaration-issues.js';
+
 import type {
   AppConfigRules,
   ConfigIssueOptions,
@@ -22,6 +25,7 @@ export interface ConfigIssue {
  * Recognised by `name` as well as by class, so a second copy of this package in the process is still recognised.
  */
 export class AppConfigInvalidError extends Error {
+  public readonly code = 'CONFIG_INVALID';
   public readonly issues: readonly ConfigIssue[];
 
   public constructor(issues: readonly ConfigIssue[]) {
@@ -64,12 +68,23 @@ export function formatConfigIssues(issues: readonly ConfigIssue[]): string {
 export async function validateConfigSections(
   current: ConfigMap,
   overrides: ConfigMap,
+  defaults: ConfigMap,
   sections: ReadonlyMap<string, AppConfigRules>,
+  explicitValues: ConfigMap = overrides,
 ): Promise<ConfigIssue[]> {
   const issues: ConfigIssue[] = [];
   for (const [section, rules] of sections) {
     issues.push(...publicPathIssues(current, section, rules.public));
     const value = readPath(current, [section]);
+    issues.push(
+      ...declarationIssues(
+        section,
+        rules,
+        value,
+        readPath(defaults, [section]),
+        readPath(explicitValues, [section]),
+      ),
+    );
     const context = createValidationContext(
       section,
       overrides,
@@ -102,7 +117,12 @@ export function collectPublicConfig(
   const output: Record<string, unknown> = {};
   for (const [section, rules] of sections) {
     for (const relative of rules.public) {
-      if (!relative || !isValidPublicPath(relative)) continue;
+      if (
+        !relative ||
+        !isValidPublicPath(relative) ||
+        overlapsSecret(rules, relative)
+      )
+        continue;
       const segments = [section, ...splitPath(relative)];
       const value = readPath(current, segments);
       if (value === undefined || !isPublishableLeaf(value)) continue;

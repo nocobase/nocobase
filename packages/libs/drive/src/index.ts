@@ -11,3 +11,7 @@ export {
   withDriveBackup,
 } from './backup-deletions.js';
 export { tryStorageLock, type ReleaseStorageLock } from './storage-lock.js';
+export {
+  driveDiskConfigFields,
+  driveDiskConfigAliases,
+} from './config-fields.js';

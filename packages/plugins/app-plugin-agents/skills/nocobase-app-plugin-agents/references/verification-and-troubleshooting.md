@@ -2,7 +2,7 @@
 
 ## What to test
 
-Test what the App builds on the plugin, not the plugin itself. `@nocobase/app-plugin-agents/testing` assembles the services against a test database (`createAgents`, `AGENTS_MIGRATIONS`), and mounts the run and runner routes on a test server; use it with `createAppTest()` from `@nocobase/app-testing/server`.
+Use `createAppTest()` from `@nocobase/app-testing/server` to test what the App builds on Agents. The `@nocobase/app-plugin-agents/testing` entry provides `createAgents` and `AGENTS_MIGRATIONS` for a test database, plus the production `routes` array. To mount the routes in a standalone test, supply the test application and mount each contribution with `router.route('/', await contribution.createRouter(app))` in array order.
 
 - Each subject kind: `assemble` returns the task, context and working directories for a sample subject, reads only the database, and `sink.onRunFinished` does what the App expects for completed and failed runs.
 - The gate: a person holds exactly their actions; a run holds only the waking person's actions its agent is configured with; an API key's scope narrows a person.

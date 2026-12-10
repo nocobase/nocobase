@@ -1,4 +1,9 @@
-export { AppConfig, resolveDefaultAppConfigFile } from './app-config.js';
+export {
+  AppConfig,
+  AppConfigRevisionConflictError,
+  configItemActions,
+  resolveDefaultAppConfigFile,
+} from './app-config.js';
 export {
   envBoolean,
   envInteger,
@@ -24,6 +29,7 @@ export {
   type AppConfigDefinition,
   type AppConfigFactory,
   type AppConfigRules,
+  type AppConfigRuleInput,
   type AppIdentityConfig,
   type ConfigIssueOptions,
   type ConfigValidationContext,
@@ -47,3 +53,34 @@ export {
 export type * from './types.js';
 
 export { resolveChannelType } from './channel-type.js';
+
+export {
+  isSecret,
+  matchApply,
+  matchesConfigPath,
+  readonlyReason,
+  variantOf,
+  type ConfigApplyMode,
+  type ConfigApplyPolicy,
+  type ConfigLiveMode,
+  type ConfigReadonlyContext,
+  type ConfigReadonlyReason,
+  type ConfigRuleDeclarations,
+  type ConfigRules,
+  type ConfigVariantMatch,
+  type ConfigVariantRule,
+} from './config-rules.js';
+export {
+  buildConfigManifest,
+  type ConfigManifest,
+  type ConfigManifestSection,
+  type ConfigManifestPath,
+} from './config-manifest.js';
+export * from './sync.js';
+export { isCredentialProperty, redactConnection } from './credentials.js';
+export { ConfigNotifierProvider } from './notifier-provider.js';
+export {
+  configStoreToken,
+  defineConfigStoreSettings,
+  type AppConfigStoreSettings,
+} from './store-config.js';

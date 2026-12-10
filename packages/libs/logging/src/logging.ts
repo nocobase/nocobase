@@ -36,6 +36,8 @@ export class Logging {
     string,
     ReturnType<typeof createLogOutput>
   >();
+  private levelOverride?: string;
+  private readonly levelOverrides = new Map<string, string>();
   private closePromise: Promise<void> | undefined;
 
   constructor(config: LoggingConfig = createDefaultLoggingConfig()) {
@@ -97,7 +99,11 @@ export class Logging {
         this.destinations.set(key, destination);
       }
     }
-    const logger = createLogger(config, destination).child({ logger: name });
+    const level = this.levelOverrides.get(name) ?? this.levelOverride;
+    const logger = createLogger(
+      level !== undefined ? { ...config, level } : config,
+      destination,
+    ).child({ logger: name });
     if (destination) {
       this.transportLoggers.add(logger);
       this.transportStreams.add(destination);
@@ -108,6 +114,28 @@ export class Logging {
     }
     this.loggers.set(name, logger);
     return logger;
+  }
+
+  /** Set the level on existing and future loggers. A global change replaces previous named changes. */
+  setLevel(level: string, loggerName?: string): void {
+    if (loggerName === undefined) {
+      this.levelOverride = level;
+      this.levelOverrides.clear();
+      for (const [name, logger] of this.loggers) {
+        if (this.loggerEnabled(name)) logger.level = level;
+      }
+    } else {
+      this.levelOverrides.set(loggerName, level);
+      const logger = this.loggers.get(loggerName);
+      if (logger && this.loggerEnabled(loggerName)) logger.level = level;
+    }
+  }
+
+  private loggerEnabled(name: string): boolean {
+    return (
+      (this.loggerConfigs[name]?.enabled ?? this.defaultConfig.enabled) !==
+      false
+    );
   }
 
   async flush(): Promise<void> {

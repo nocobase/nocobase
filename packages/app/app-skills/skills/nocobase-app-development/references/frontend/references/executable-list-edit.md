@@ -19,6 +19,14 @@ Once the example is integrated as described below, follow the application's norm
 
 In an existing application, copy the required source files into the matching application-owned directories, merge `enUS`/`zhCN` from the example's `locales.ts` as `skillProjects` in your locale resources, and register `skillProjectsRoutes` in `server/routes/index.ts`. Register a parent page named `skill-projects` at `/skill-projects`, requiring authentication and `{ resource: { type: 'page', id: 'skill-projects' }, action: 'access' }`, loading `client/pages/skill-projects/index.tsx`. Its `new` and `:projectId/edit` child routes both load `edit.tsx`. Add the `:projectId/details` child loading `detail.tsx`, with `breadcrumb: { title: 'skillProjects.detail' }`, and its `edit` child loading `edit.tsx`. The detail inherits the parent page grant; its edit is a dialog and declares no breadcrumb. Give the parent navigation the `skillProjects.title` key, and give the overlay permission titles the `skillProjects.create` and `skillProjects.edit` keys, including the detail's edit child. Use your own feature's identifiers when adapting it. The source imports template components through `#components` and hooks through `#hooks`; it is application code, not a standalone React package. The client tests use the template's authenticated rendering helper and locale resources; adapt those imports to your application's test harness.
 
+For the built-in Agent's `projects list` and `projects get <id>` commands, add this entry to the existing `CLI_ACTIONS` in `server/providers/cli-action-gate.ts`. The route still checks the same page grant when executing the command.
+
+```ts
+'skillProjects/read': { resource: { type: 'page', id: 'skill-projects' }, action: 'access' },
+```
+
+The project list includes the total, so the separate dashboard count stays closed to the Agent. Create, rename and delete keep their existing person authentication. See [agent read access](../../http-api.md#let-the-built-in-agent-read-business-data) when adapting the example to another dataset.
+
 ```ts
 // Children of the protected skill-projects list route.
 children: [

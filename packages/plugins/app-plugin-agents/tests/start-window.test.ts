@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { TIMINGS } from '@nocobase/agent-protocol';
-import { RunExecutionSnapshotSchema } from '../server/routes/schemas.js';
+import { RunExecutionSnapshotSchema } from '../server/route-support/schemas.js';
 import {
   claim,
   claimRepeatedly,

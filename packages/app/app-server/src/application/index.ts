@@ -1,12 +1,19 @@
+import {
+  appFileConfigStore,
+  configStoreToken,
+  resolveConfigStoreType,
+} from '../config/store-config.js';
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
 import { MailSenderFactoryProvider } from '../mailers/index.js';
+import { ConfigNotifierProvider } from '../config/notifier-provider.js';
 import type { AppRuntimeLogging } from '../logging/config.js';
 import { loggingToken } from '../logging/token.js';
 import { Hono, type ExecutionContext } from 'hono';
 import type { AppConfigAccessor } from '../config/index.js';
 import {
   AppConfigInvalidError,
+  type ConfigIssue,
   type AppIdentityConfig,
 } from '../config/index.js';
 
@@ -98,6 +105,7 @@ export interface ApplicationOptions<
   readonly configurationFile?: string;
   readonly websocket?: ApplicationWebSocketFactory;
   readonly runtimeLogging?: AppRuntimeLogging;
+  readonly managedConfig?: boolean;
   /** Where console log records go; see `AppScope.consoleLogStream`. */
   readonly consoleLogStream?: 'stdout' | 'stderr';
   readonly strictStartup?: boolean;
@@ -141,6 +149,7 @@ export class Application<
 > {
   public readonly strictStartup: boolean;
   public readonly runtimeLogging: AppRuntimeLogging | undefined;
+  private readonly managedConfig: boolean;
   public readonly consoleLogStream: 'stdout' | 'stderr' | undefined;
   public readonly config: TConfig;
   public readonly mode: 'standalone' | 'embedded';
@@ -164,6 +173,7 @@ export class Application<
   private serviceProvidersRegistered = false;
   private routesRegistered = false;
   private apiRouterValue: Hono | undefined;
+  private ownApiRoutersValue: readonly Hono[] = [];
   private readonly httpMiddleware: AppHttpMiddleware<Application<TConfig>>[] =
     [];
   private readonly apiMiddleware: AppHttpMiddleware<Application<TConfig>>[] =
@@ -201,6 +211,10 @@ export class Application<
   public constructor(options: ApplicationOptions<TConfig>) {
     this.strictStartup = options.strictStartup ?? false;
     this.runtimeLogging = options.runtimeLogging;
+    this.managedConfig = options.managedConfig ?? false;
+    options.config.setRuntimeHooks?.({
+      hostedLoggingLevel: Boolean(options.runtimeLogging?.level),
+    });
     this.consoleLogStream = options.consoleLogStream;
     this.config = options.config;
     this.mode = options.mode ?? 'embedded';
@@ -222,6 +236,7 @@ export class Application<
       return dispatch(request, env);
     };
     this.addServiceProvider(MailSenderFactoryProvider);
+    this.addServiceProvider(ConfigNotifierProvider);
     this.addServiceProvider(RouterProvider);
     if (this.usesDefaultWebSocket) {
       this.addServiceProvider(RealtimeProvider);
@@ -248,6 +263,11 @@ export class Application<
    */
   public get apiRouter(): Hono | undefined {
     return this.apiRouterValue;
+  }
+
+  /** Routers contributed by the application's runtime definition, available once it has started. */
+  public get ownApiRouters(): readonly Hono[] {
+    return this.ownApiRoutersValue;
   }
 
   /**
@@ -445,18 +465,46 @@ export class Application<
   }
 
   private async startServiceProviders(): Promise<void> {
-    await this.validateConfig();
+    if (this.config.attachStore)
+      resolveConfigStoreType(this.config, this.managedConfig);
+    const configIssues = await this.validateConfig();
     if (this.config.get('drive') || this.config.get('database')) {
       this.releaseStorage = await enterRunningApplication(this.paths);
     }
     this.registerProviders();
-    this.reportQueueJobPlugins();
     await this.registerLocales();
-    await this.providerRegistry.bootAll();
+    await this.providerRegistry.bootAll(
+      this.config.attachStore
+        ? {
+            first: '@nocobase/app-server/database',
+            afterFirst: () => this.attachConfigStore(),
+          }
+        : undefined,
+    );
+    this.reportConfigWarnings(configIssues);
+    this.reportQueueJobPlugins();
     await this.registerRoutes();
     await this.providerRegistry.startAll();
     await this.providerRegistry.readyAll();
+    this.reportConfigWarnings(this.config.subscriptionIssues?.() ?? []);
     await this.buildSampleData();
+  }
+
+  /** Attach the store after database startup, or to an already migrated database in a read-only command. */
+  public async attachConfigStore(options?: {
+    readonly previewRestart?: boolean;
+    /** Attach an invalid configuration too, reporting its errors in status, for commands that repair it. */
+    readonly allowInvalid?: boolean;
+  }): Promise<void> {
+    if (!this.config.attachStore) return;
+    const type = resolveConfigStoreType(this.config, this.managedConfig);
+    const store =
+      type === 'file'
+        ? appFileConfigStore(this.config, this.paths)
+        : type === 'database' && this.container.has(configStoreToken)
+          ? this.container.resolve(configStoreToken)
+          : undefined;
+    await this.config.attachStore(store, options);
   }
 
   /**
@@ -497,10 +545,29 @@ export class Application<
    * runtime is resolved, so commands that only read the configuration, such as `config init` and `config check`, still
    * load it and can report what is wrong.
    */
-  private async validateConfig(): Promise<void> {
-    const issues = (await this.config.validate?.()) ?? [];
+  private async validateConfig(): Promise<readonly ConfigIssue[]> {
+    // With a store, only settings the store cannot change are checked here. Attaching the store after the database
+    // starts validates the complete configuration, stored values included, and reports its warnings.
+    const issues =
+      (await this.config.validate?.({
+        storeIndependent: 'attachStore' in this.config,
+      })) ?? [];
     if (issues.some((issue) => issue.level === 'error')) {
       throw new AppConfigInvalidError(issues);
+    }
+    return issues;
+  }
+
+  private reportConfigWarnings(issues: readonly ConfigIssue[]): void {
+    if (issues.length === 0) return;
+    const logger = this.container.has(loggingToken)
+      ? this.container.resolve(loggingToken).getLogger('config')
+      : undefined;
+    for (const issue of issues) {
+      if (issue.level !== 'warning') continue;
+      const message = `${issue.path} ${issue.message}`;
+      if (logger) logger.warn(message);
+      else console.warn(message);
     }
   }
 
@@ -637,6 +704,9 @@ export class Application<
     this.router.route('/api', api);
     for (const router of roots) this.router.route('/', router);
     this.apiRouterValue = api;
+    this.ownApiRoutersValue = Object.freeze(
+      apiRouters.filter(({ own }) => own).map(({ router }) => router),
+    );
     apiDocs?.attach({
       api,
       describe: () => this.describeApiDocument(),

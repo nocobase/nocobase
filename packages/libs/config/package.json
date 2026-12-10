@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/config",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-beta.4",
   "description": "Composable configuration providers and parsers for NocoBase.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -15,6 +15,10 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./yaml-editor": {
+      "types": "./src/yaml-editor.ts",
+      "import": "./src/yaml-editor.ts"
+    },
     "./providers/*": {
       "types": "./src/providers/*.ts",
       "import": "./src/providers/*.ts"
@@ -22,6 +26,10 @@
     "./parsers/*": {
       "types": "./src/parsers/*.ts",
       "import": "./src/parsers/*.ts"
+    },
+    "./file-store": {
+      "types": "./src/file-store.ts",
+      "import": "./src/file-store.ts"
     }
   },
   "files": [
@@ -33,6 +41,10 @@
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
       },
+      "./yaml-editor": {
+        "types": "./dist/yaml-editor.d.ts",
+        "import": "./dist/yaml-editor.js"
+      },
       "./providers/*": {
         "types": "./dist/providers/*.d.ts",
         "import": "./dist/providers/*.js"
@@ -40,6 +52,10 @@
       "./parsers/*": {
         "types": "./dist/parsers/*.d.ts",
         "import": "./dist/parsers/*.js"
+      },
+      "./file-store": {
+        "types": "./dist/file-store.d.ts",
+        "import": "./dist/file-store.js"
       }
     },
     "access": "public"

@@ -95,10 +95,10 @@ describe('Mail section environment integration', () => {
       logRetentionDays: 30,
     });
     expect(config.get('mail.mail')).toBeUndefined();
-    expect(Object.keys(config.sectionEnvironmentVariables()).sort()).toEqual(
+    expect(Object.keys(mailVariables(config)).sort()).toEqual(
       [...packageMetadata.nocobase.appConfig.environmentVariables].sort(),
     );
-    expect(config.sectionEnvironmentVariables()).toEqual(
+    expect(mailVariables(config)).toEqual(
       Object.fromEntries(
         Object.entries(mailEnvironmentMappings).map(([name, mapping]) => [
           name,
@@ -200,7 +200,7 @@ describe('Mail section environment integration', () => {
     const wrapper = defineAppConfig((runtime) => mailConfig(runtime));
     const result = await configuration(environment, {}, { mail: wrapper });
     expect(result.get('mail')).toEqual(DEFAULT_MAIL_CONFIG);
-    expect(result.sectionEnvironmentVariables()).toEqual({});
+    expect(mailVariables(result)).toEqual({});
   });
   it.each(['', ' ', '1.5', 'invalid'])(
     'rejects invalid or empty integer values: %j',
@@ -240,3 +240,14 @@ describe('Mail section environment integration', () => {
     },
   );
 });
+
+/** The mail section's variables; the runtime also declares its own sections, such as `config`. */
+function mailVariables(config: {
+  sectionEnvironmentVariables(): Readonly<Record<string, string>>;
+}): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(config.sectionEnvironmentVariables()).filter(([, path]) =>
+      path.startsWith('mail.'),
+    ),
+  );
+}

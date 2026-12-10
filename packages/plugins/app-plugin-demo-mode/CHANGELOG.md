@@ -1,5 +1,29 @@
 # @nocobase/app-plugin-demo-mode
 
+## 0.2.0-beta.18
+
+### Patch Changes
+
+- f4e2488: Publish source and support ejecting pages and API routes from the database explorer, demo mode, file, foundation, i18n, notification, in-app notification, web push, scheduler, table views and verification plugins. The eject command also accepts hyphenated client route names.
+- Updated dependencies [7dcca87]
+- Updated dependencies [22ca428]
+- Updated dependencies [5b76191]
+- Updated dependencies [c6726f3]
+- Updated dependencies [ba83269]
+- Updated dependencies [0709d4e]
+- Updated dependencies [f4e2488]
+- Updated dependencies [9ef3abd]
+- Updated dependencies [79dccfb]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-plugin-agents@2.0.0-beta.28
+  - @nocobase/app-plugin-users@2.0.0-beta.28
+  - @nocobase/app-cli@1.0.0-beta.47
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/jobs@1.0.0-beta.9
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
 ## 0.2.0-beta.17
 
 ### Patch Changes

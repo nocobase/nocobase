@@ -1,5 +1,28 @@
 # @nocobase/app-plugin-knowledge
 
+## 0.1.0-beta.28
+
+### Minor Changes
+
+- a783550: Publish Knowledge and Mail page and API route sources so applications can eject and customize them with the NocoBase CLI.
+
+### Patch Changes
+
+- Updated dependencies [7dcca87]
+- Updated dependencies [22ca428]
+- Updated dependencies [5b76191]
+- Updated dependencies [0709d4e]
+- Updated dependencies [f4e2488]
+- Updated dependencies [79dccfb]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-plugin-agents@2.0.0-beta.28
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/app-plugin-file@1.0.0-beta.38
+  - @nocobase/jobs@1.0.0-beta.9
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
 ## 0.1.0-beta.27
 
 ### Patch Changes

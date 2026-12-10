@@ -11,7 +11,10 @@ import { MysqlSchemaInspector } from './inspectors/mysql.js';
 import { compileMysqlJsonCondition } from './json.js';
 
 import type { MysqlConnectionConfig } from './config.js';
-export type { MysqlConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type MysqlConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const Mysql2: unknown = require('mysql2') as unknown;

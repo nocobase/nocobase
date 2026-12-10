@@ -46,7 +46,7 @@ export async function runConfigEnv(
     const environment = runtime.env;
     const isSet = (name: string): boolean =>
       environment[name] !== undefined && environment[name] !== '';
-    const defaults = runtime.config.layers().defaults;
+    const defaults = runtime.config.layers({ redacted: false }).defaults;
     const example = await readConfigExample(runtime.paths.deploymentRootDir);
     const declared = Object.entries(
       runtime.config.environmentVariableMappings(),

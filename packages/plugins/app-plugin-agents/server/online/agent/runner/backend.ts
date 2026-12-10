@@ -10,7 +10,7 @@ import {
   runnerUIPage,
   runnerMessageId,
   runnerPlan,
-  type RunnerToolPart,
+  type RunnerToolStep,
 } from './projection.js';
 import type { UIStreamChannel } from '../transport/streams.js';
 import type { AppUIMessage } from '../../../../shared/online-agent.js';
@@ -754,37 +754,14 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
       execution.published.add(planId);
       this.writeSources(execution);
     }
-    // A result whose call was read earlier still needs the call's input: read the calls of these results too.
-    const earlier = events
-      .filter((event) => event.type === 'toolResult')
-      .map((event) => jsonObject(event.meta).toolUseId)
-      .filter(
-        (id): id is string =>
-          typeof id === 'string' && execution.toolStates.has(`tool:${id}`),
-      );
-    const calls = earlier.length
-      ? await eventsRepo(this.deps.tx.read()).findMany({
-          filter: (f) =>
-            f.and([
-              f.string('runId').eq(execution.runId!),
-              f.string('type').eq('toolUse'),
-              f.or(
-                earlier.map((id) => f.json('meta').path(['toolUseId']).eq(id)),
-              ),
-            ]),
-          sort: (s) => s.field('seq').asc(),
-          limit: earlier.length,
-        })
-      : [];
-    const parts = runnerToolParts([
-      ...calls.filter((call) =>
-        earlier.includes(String(jsonObject(call.meta).toolUseId)),
-      ),
-      ...events,
-    ]);
+    // Results in a later batch use the latest input already sent for their own call.
+    const parts = runnerToolParts(events, (id) => {
+      const state = execution.toolStates.get(id);
+      return state === 'done' ? undefined : state;
+    });
     let wrote = false;
-    for (const [id, { part, toolResultSeq }] of parts)
-      wrote = this.writeTool(execution, id, part, toolResultSeq) || wrote;
+    for (const [id, step] of parts)
+      wrote = this.writeTool(execution, id, step) || wrote;
     if (wrote) this.writeSources(execution);
   }
   /**
@@ -841,20 +818,30 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
   private writeTool(
     execution: Execution,
     id: string,
-    part: RunnerToolPart,
-    toolResultSeq?: number,
+    step: RunnerToolStep,
   ): boolean {
-    let state = execution.toolStates.get(id);
+    const state = execution.toolStates.get(id);
     if (state === 'done') return false;
+    const { part, toolResultSeq } = step;
     let source = execution.previewParts.get(id);
     let wrote = false;
     if (!state) {
       if (!source) {
         if (execution.previewParts.size >= MAX_STREAM_PARTS) return false;
-        source = { index: execution.previewParts.size, type: 'tool' };
+        source = {
+          index: execution.previewParts.size,
+          type: 'tool',
+          createdAt: step.at,
+        };
         execution.previewParts.set(id, source);
       }
       this.ensureStarted(execution);
+    }
+    if (
+      !state ||
+      state.part.toolName !== part.toolName ||
+      !isDeepStrictEqual(state.part.input, part.input)
+    ) {
       execution.writer.write({
         type: 'tool-input-available',
         toolCallId: part.toolCallId,
@@ -862,8 +849,6 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
         input: part.input,
         dynamic: true,
       });
-      state = 'input';
-      execution.toolStates.set(id, state);
       wrote = true;
     }
     if (part.state === 'output-available' || part.state === 'output-error') {
@@ -887,7 +872,7 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
       if (source && toolResultSeq !== undefined)
         source.toolResultSeq = toolResultSeq;
       wrote = true;
-    }
+    } else execution.toolStates.set(id, step);
     return wrote;
   }
   private ensureStarted(execution: Execution): void {
@@ -920,7 +905,7 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
           partId,
           partIndex: part.index,
           seq: execution.cursor + 1,
-          createdAt: this.deps.now(),
+          createdAt: part.createdAt ?? this.deps.now(),
           ...(part.toolResultSeq === undefined
             ? {}
             : { toolResultSeq: part.toolResultSeq }),
@@ -1046,6 +1031,8 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
           }
           if (source.toolResultSeq !== undefined)
             part.toolResultSeq = source.toolResultSeq;
+          if (part.type === 'tool' && source.createdAt !== undefined)
+            part.createdAt = source.createdAt;
           source.partIndex = part.index;
         }
         const canonical = new Set(
@@ -1058,7 +1045,7 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
               partId,
               partIndex: part.index,
               seq: execution.cursor + 1,
-              createdAt: this.deps.now(),
+              createdAt: part.createdAt ?? this.deps.now(),
               ...(part.toolResultSeq === undefined
                 ? {}
                 : { toolResultSeq: part.toolResultSeq }),
@@ -1117,7 +1104,12 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
               execution.previewDigests.delete(source.partId);
             }
           } else if (part.type === 'dynamic-tool') {
-            this.writeTool(execution, source.partId, part);
+            this.writeTool(execution, source.partId, {
+              seq: source.seq,
+              at: source.createdAt,
+              part,
+              toolResultSeq: source.toolResultSeq,
+            });
             continue;
           } else if (part.type === 'file')
             execution.writer.write({

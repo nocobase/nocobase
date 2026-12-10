@@ -85,18 +85,19 @@ describe('createSecretsService', () => {
 describe('secrets configuration', () => {
   it('reads SECRETS_KEYS and rejects weak, placeholder and duplicate keys', async () => {
     const config = await createConfig({
-      SECRETS_KEYS: `2:${v2.key},1:short,2:${PLACEHOLDER_SECRET}`,
+      SECRETS_KEYS: `2:${v2.key},1:abc123,2:${PLACEHOLDER_SECRET}`,
     });
     expect(config.get('secrets.keys')).toEqual([
       v2,
-      { version: 1, key: 'short' },
+      { version: 1, key: 'abc123' },
       { version: 2, key: PLACEHOLDER_SECRET },
     ]);
     const issues = await config.validate();
+    // Issues below a secret-looking name are named by that name, as every configuration output names them.
     expect(issues.map((issue) => [issue.path, issue.message])).toEqual([
-      ['secrets.keys.1', expect.stringContaining('too short')],
-      ['secrets.keys.2', 'version 2 appears twice.'],
-      ['secrets.keys.2', expect.stringContaining('placeholder')],
+      ['secrets', expect.stringContaining('too short')],
+      ['secrets', 'version 2 appears twice.'],
+      ['secrets', expect.stringContaining('placeholder')],
     ]);
   });
 

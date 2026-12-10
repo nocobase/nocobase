@@ -162,8 +162,11 @@
             },
             {
               "context": "Server · deployment account",
-              "code": "docker run --rm -e INITIAL_ADMIN_PASSWORD \\\n  --mount type=bind,src=/srv/apps/purchase/config.yml,dst=/app/config.yml \\\n  registry.example.com/purchase:release-001 \\\n  node dist/cli/index.js config set --from-env \\\n  users.initialAdmin.password=INITIAL_ADMIN_PASSWORD",
+              "code": "docker run --rm -e INITIAL_ADMIN_PASSWORD -e APP_CONFIG_FILE=/config/config.yml \\\n  --mount type=bind,src=/srv/apps/purchase,dst=/config \\\n  registry.example.com/purchase:release-001 \\\n  node dist/cli/index.js config set --from-env \\\n  users.initialAdmin.password=INITIAL_ADMIN_PASSWORD",
               "language": "bash"
+            },
+            {
+              "text": "In the same container command, use config get --json to inspect effective values and their sources with secrets redacted. Use config unset logging.level to remove a YAML key, or add --entry to remove an entire map. Preview either write command with --dry-run."
             },
             {
               "text": "Keep config.yml and storage/ on the host and reuse them across image updates. The project’s .env is not passed to the container automatically; supply any additional variables with the same -e or --env-file options for configuration checks and startup."

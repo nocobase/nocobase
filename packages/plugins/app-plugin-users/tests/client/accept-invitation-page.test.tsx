@@ -104,6 +104,8 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
 
 const { default: AcceptInvitationPage } =
   await import('../../client/pages/accept-invitation-page.js');
+const { default: EjectedAcceptInvitationPage } =
+  await import('../fixtures/ejected-invite/accept-invitation-page.js');
 
 afterEach(() => {
   cleanup();
@@ -490,6 +492,36 @@ it('hides account fields for the signed-in invited account', async () => {
   expect(mocks.request).toHaveBeenLastCalledWith(
     expect.objectContaining({
       json: { token: 'token-1', name: 'Nia', password: '' },
+    }),
+  );
+});
+
+it('accepts from an ejected copy with its own layout', async () => {
+  lookupAndAccept(null);
+  render(
+    <MemoryRouter initialEntries={['/invite/token-1']}>
+      <Routes>
+        <Route
+          path='/invite/:token'
+          element={<EjectedAcceptInvitationPage />}
+        />
+        <Route path='/' element={<div>Joined</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.change(await screen.findByLabelText('accept.name'), {
+    target: { value: 'Kei' },
+  });
+  fireEvent.change(screen.getByLabelText('accept.password'), {
+    target: { value: 'kei-password' },
+  });
+  expect(screen.getByText('Acme terms apply.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'accept.submit' }));
+  await screen.findByText('Joined');
+  expect(mocks.request).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: 'users/invitations/accept',
+      json: expect.objectContaining({ token: 'token-1', name: 'Kei' }),
     }),
   );
 });

@@ -396,11 +396,11 @@ it('pairs a run’s tool events into calls with their times, exit codes and sub-
     },
     {
       seq: 3,
-      at: at(1),
+      at: at(2),
       type: 'toolUse',
-      tool: 'Bash',
-      input: { command: 'ls' },
-      meta: { toolUseId: 'a', parentToolUseId: 'task' },
+      tool: 'List files',
+      input: { command: 'ls -a', kind: 'execute' },
+      meta: { toolUseId: 'a' },
     },
     {
       seq: 4,
@@ -434,6 +434,9 @@ it('pairs a run’s tool events into calls with their times, exit codes and sub-
   ]);
   expect(activity.children).toEqual({ task: ['a'] });
   expect(activity.calls.a).toMatchObject({
+    tool: 'List files',
+    input: { command: 'ls -a', kind: 'execute' },
+    startedAt: at(1),
     durationMs: 2000,
     exitCode: 2,
     isError: true,

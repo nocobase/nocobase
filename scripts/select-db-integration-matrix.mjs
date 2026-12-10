@@ -100,6 +100,18 @@ export const packageSuites = [
     filter: '@nocobase/app-plugin-agents',
     tests: ['tests/claim-pagination.test.ts'],
   },
+  {
+    // A configuration store migration locks the store revision before reading the entry it moves, as a store write
+    // does, so a value another instance saves meanwhile is moved or refused, never deleted.
+    paths: [
+      'packages/plugins/app-plugin-config/server/migration.ts',
+      'packages/plugins/app-plugin-config/server/store.ts',
+      'packages/plugins/app-plugin-config/tests/server/store-concurrency.test.ts',
+    ],
+    dialect: 'postgres',
+    filter: '@nocobase/app-plugin-config',
+    tests: ['tests/server/store-concurrency.test.ts'],
+  },
   ...['postgres', 'mysql'].map((dialect) => ({
     // A replacement that read an older REPEATABLE READ snapshot before the agent lock must not also take a retried run.
     paths: [

@@ -29,9 +29,8 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
-const { default: RuntimesPage } =
-  await import('../../client/pages/runtimes/index.js');
-const { default: ConnectPage } =
+const { RuntimesPage } = await import('../../client/pages/runtimes/index.js');
+const { ConnectRuntimePage: ConnectPage } =
   await import('../../client/pages/runtimes/connect.js');
 
 const workspacePage = (usage: RunnerSummary['workspaceUsage']) => ({
@@ -1717,6 +1716,10 @@ describe('runtimes page', () => {
   it('adds a runtime that runs only the coding tools checked, with its concurrency', async () => {
     renderRoute(<ConnectPage />, '/runtimes/connect', '/runtimes/connect');
     const dialog = await screen.findByRole('dialog');
+    for (const tool of ['command-code', 'trae'])
+      expect(
+        within(dialog).getByRole('checkbox', { name: `tools.${tool}` }),
+      ).not.toBeChecked();
     for (const tool of ['claude', 'codex'])
       expect(
         within(dialog).getByRole('checkbox', { name: `tools.${tool}` }),
