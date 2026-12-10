@@ -26,8 +26,8 @@ function: Agent runtime administration
   },
   {
     "key": "agent-runtimes.trae-login",
-    "title": "确认执行机上的 TRAE CLI 登录状态",
-    "expected": "对于已安装且未登录的 TRAE CLI，执行机显示版本、待登录状态和 traecli login 指引。",
+    "title": "找到执行机上 TRAE CLI 的登录方法",
+    "expected": "新增编码 Agent 时，未登录的 TRAE CLI 显示 traecli login 指引。",
     "requires": ["runner"]
   },
   {
