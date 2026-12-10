@@ -167,25 +167,62 @@ function redactAssignments(
     }
     const trailing = semicolon ? /^[;\s]*$/u : /^\s*$/u;
     if (!trailing.test(value.slice(rest))) continue;
-    let result = '';
-    let end = 0;
-    for (const { start, secret } of replacements) {
+    const spans = replacements.map(({ start, secret }) => {
       rememberReadings(secret, remember);
-      result += value.slice(end, start) + REDACTED;
-      end = start + secret.length;
-    }
-    return result + value.slice(end);
+      return { start, end: start + secret.length };
+    });
+    return maskSpans(value, [...spans, ...libpqSpans(value, remember)]);
   }
   // Text that neither form parses still loses every credential it visibly assigns.
-  return value.replace(
+  const spans: Span[] = [];
+  for (const match of value.matchAll(
     value.includes(';') ? LOOSE_PROPERTY.semicolon : LOOSE_PROPERTY.space,
-    (assignment, prefix: string, key: string, secret: string) => {
-      if (!isCredentialProperty(key) || secret === '') return assignment;
-      const trimmed = secret.trimEnd();
-      rememberReadings(trimmed, remember);
-      return prefix + REDACTED + secret.slice(trimmed.length);
-    },
-  );
+  )) {
+    const [, prefix, key, raw] = match;
+    const secret = raw.trimEnd();
+    if (secret === '' || !isCredentialProperty(key)) continue;
+    rememberReadings(secret, remember);
+    const start = match.index + prefix.length;
+    spans.push({ start, end: start + secret.length });
+  }
+  return maskSpans(value, [...spans, ...libpqSpans(value, remember)]);
+}
+
+type Span = { start: number; end: number };
+
+/**
+ * The credentials libpq itself reads in the text, wherever they start and whatever the other readings decide. libpq
+ * ends an unquoted value at the first unescaped whitespace, so in `password="marker dbname=demo"` its password is
+ * `"marker` while a configuration-file reading gives `marker dbname=demo`; each reading's extent is masked and each
+ * reading's value remembered.
+ */
+function libpqSpans(value: string, remember: (value: string) => void): Span[] {
+  const spans: Span[] = [];
+  for (const match of value.matchAll(LIBPQ_OPTION)) {
+    const [, prefix, key, secret] = match;
+    if (!isCredentialProperty(key)) continue;
+    const start = match.index + prefix.length;
+    spans.push({ start, end: start + secret.length });
+    rememberReadings(secret, remember);
+    // A copy may stop where a `;`-separated reading would, as in `sample` of `password=sample;`.
+    if (!secret.startsWith("'") && secret.includes(';'))
+      rememberReadings(secret.slice(0, secret.indexOf(';')), remember);
+  }
+  return spans;
+}
+
+/** Replaces the union of the spans with `[redacted]`, once per run of overlapping spans. */
+function maskSpans(value: string, spans: Span[]): string {
+  spans.sort((left, right) => left.start - right.start);
+  let result = '';
+  let end = 0;
+  for (const span of spans) {
+    if (span.end <= end) continue;
+    result += value.slice(end, Math.max(end, span.start));
+    if (span.start >= end) result += REDACTED;
+    end = span.end;
+  }
+  return result + value.slice(end);
 }
 
 /**
@@ -197,12 +234,9 @@ function redactAmbiguous(
   value: string,
   remember: (value: string) => void,
 ): string {
-  const spans: { start: number; end: number }[] = [];
-  for (const [pattern, libpq] of [
-    [LOOSE_PROPERTY.semicolon, false],
-    [LOOSE_PROPERTY.space, true],
-    [LIBPQ_OPTION, true],
-  ] as const) {
+  const spans: Span[] = [];
+  for (const pattern of [LOOSE_PROPERTY.semicolon, LOOSE_PROPERTY.space]) {
+    const libpq = pattern === LOOSE_PROPERTY.space;
     for (const match of value.matchAll(pattern)) {
       const [, prefix, key, raw] = match;
       const secret = libpq ? raw : raw.trimEnd();
@@ -210,21 +244,9 @@ function redactAmbiguous(
       const start = match.index + prefix.length;
       spans.push({ start, end: start + secret.length });
       rememberReadings(secret, remember);
-      // A copy may stop where a `;`-separated reading would, as in `sample` of `password=sample;`.
-      if (libpq && !secret.startsWith("'") && secret.includes(';'))
-        rememberReadings(secret.slice(0, secret.indexOf(';')), remember);
     }
   }
-  spans.sort((left, right) => left.start - right.start);
-  let result = '';
-  let end = 0;
-  for (const span of spans) {
-    if (span.end <= end) continue;
-    result += value.slice(end, Math.max(end, span.start));
-    if (span.start >= end) result += REDACTED;
-    end = span.end;
-  }
-  return result + value.slice(end);
+  return maskSpans(value, [...spans, ...libpqSpans(value, remember)]);
 }
 
 /**

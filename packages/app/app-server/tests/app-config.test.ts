@@ -576,7 +576,9 @@ describe('runtime configuration', () => {
       'feature:\n  count: 2\n  url: redis://:pw-marker-redis@cache.test:6379\n  copy: pw-marker-redis\n' +
         '  dsn: host=db password="pw-marker-quoted value"\n  quoted: pw-marker-quoted value\n' +
         // libpq keeps the double quotes and drops the backslash, so the password is `"pw-marker-libpq copy;end"`.
-        '  libpq: \'password="pw-marker-libpq\\ copy;end"\'\n  libpqCopy: \'"pw-marker-libpq copy;end"\'\n',
+        '  libpq: \'password="pw-marker-libpq\\ copy;end"\'\n  libpqCopy: \'"pw-marker-libpq copy;end"\'\n' +
+        // libpq ends the password at the first unescaped space, so it is `"pw-marker-split`, followed by `dbname`.
+        "  split: 'password=\"pw-marker-split dbname=demo\"'\n  splitCopy: '\"pw-marker-split'\n",
     );
     await config.reload();
     await config.attachStore(store);
@@ -615,6 +617,7 @@ describe('runtime configuration', () => {
         copy: '[redacted]',
         quoted: '[redacted]',
         libpqCopy: '[redacted]',
+        splitCopy: '[redacted]',
       },
     });
   });
@@ -1564,6 +1567,17 @@ describe('connection credentials', () => {
       value: 'password="sample\\ phrase;end"',
       masked: 'password=[redacted]',
       secret: ['"sample phrase;end"', 'sample phrase;end'],
+    },
+    // libpq ends an unquoted value at the first unescaped space, so its password is `"sample` and `dbname` is an option.
+    {
+      value: 'password="sample dbname=demo"',
+      masked: 'password=[redacted]',
+      secret: ['"sample', '"sample dbname=demo"', 'sample dbname=demo'],
+    },
+    {
+      value: 'Server=host;password="sample phrase"',
+      masked: 'Server=host;password=[redacted]',
+      secret: ['"sample', 'sample phrase'],
     },
     {
       value: 'host=db password="sample""phrase"',
