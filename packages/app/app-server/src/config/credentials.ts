@@ -102,8 +102,9 @@ const SPACE_PROPERTY =
 const LOOSE_PROPERTY = {
   semicolon:
     /(?<=^|;)(\s*([\w.-]+(?:[ \t]+[\w.-]+)*)\s*=\s*)("(?:[^"]|"")*"|'(?:[^']|'')*'|\{(?:[^}]|\}\})*\}|[^;]*)/gu,
+  // A libpq value ends at unescaped whitespace, so `password=my\ secret` is one value.
   space:
-    /(?<=^|\s)(\s*([\w.-]+)\s*=\s*)("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|\S*)/gu,
+    /(?<=^|\s)(\s*([\w.-]+)\s*=\s*)("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|(?:[^\s\\]|\\[\s\S])*)/gu,
 };
 /** An unquoted space-separated value that swallowed further `;`-separated properties is not a libpq value. */
 const SWALLOWED_PROPERTY = /;\s*[^\s;=]+\s*=/u;
@@ -118,7 +119,9 @@ function redactAssignments(
     : [SPACE_PROPERTY, SEMICOLON_PROPERTY];
   for (const pattern of patterns) {
     const semicolon = pattern === SEMICOLON_PROPERTY;
-    const replacements: { start: number; secret: string }[] = [];
+    // `libpq` marks a value in libpq syntax, whose quotes and backslash escapes are decoded to find its copies.
+    const replacements: { start: number; secret: string; libpq: boolean }[] =
+      [];
     let rest = 0;
     while (rest < value.length) {
       pattern.lastIndex = rest;
@@ -130,6 +133,7 @@ function redactAssignments(
         replacements.push({
           start: rest + prefix.length,
           secret: semicolon ? raw.trimEnd() : raw,
+          libpq: !semicolon,
         });
       } else if (semicolon && !/^["'{]/u.test(raw)) {
         // libpq allows `;` inside an unquoted value, so `host=db password=secret;` reads here as one `host` property
@@ -140,6 +144,7 @@ function redactAssignments(
           replacements.push({
             start: rest + prefix.length + inner.index + innerPrefix.length,
             secret: innerSecret,
+            libpq: true,
           });
         }
       }
@@ -149,11 +154,10 @@ function redactAssignments(
     if (!trailing.test(value.slice(rest))) continue;
     let result = '';
     let end = 0;
-    for (const { start, secret } of replacements) {
+    for (const { start, secret, libpq } of replacements) {
       remember(secret);
-      if (!semicolon || !/^["'{]/u.test(secret)) {
-        const content = /^["']/u.test(secret) ? secret.slice(1, -1) : secret;
-        remember(content.replace(/\\([\s\S])/gu, '$1'));
+      if (libpq || !/^["'{]/u.test(secret)) {
+        remember(decodeLibpq(secret));
       } else {
         const quote = secret.startsWith('{') ? '}' : secret[0];
         remember(secret.slice(1, -1).replaceAll(quote + quote, quote));
@@ -171,7 +175,14 @@ function redactAssignments(
       const trimmed = secret.trimEnd();
       remember(trimmed);
       if (/^["'{]/u.test(trimmed)) remember(trimmed.slice(1, -1));
+      remember(decodeLibpq(trimmed));
       return prefix + REDACTED + secret.slice(trimmed.length);
     },
   );
+}
+
+/** A libpq value as the driver reads it: without its surrounding quotes and with backslash escapes resolved. */
+function decodeLibpq(value: string): string {
+  const content = /^["']/u.test(value) ? value.slice(1, -1) : value;
+  return content.replace(/\\([\s\S])/gu, '$1');
 }

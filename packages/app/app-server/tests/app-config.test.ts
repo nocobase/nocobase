@@ -406,7 +406,15 @@ describe('runtime configuration', () => {
     // The key comes from a deployment, as a credential would, not from the code defaults.
     const config = new AppConfig().loadDeployment(
       { kind: 'host', name: 'host settings' },
-      objectProvider({ provider: { apiKeys: { 'sk-live-marker': null } } }),
+      objectProvider({
+        provider: {
+          apiKeys: {
+            'sk-live-marker': null,
+            // Keys grouped by tenant fold to the same public root.
+            'tenant-marker': { 'sk-nested-marker': null },
+          },
+        },
+      }),
     );
     await config.loadAll();
     config.defineSections(
@@ -420,11 +428,17 @@ describe('runtime configuration', () => {
               value: { apiKeys: Record<string, unknown> },
               context,
             ) => {
-              for (const [key, enabled] of Object.entries(value.apiKeys))
+              const check = (key: string, enabled: unknown): void => {
                 if (enabled === false)
                   context.error(`apiKeys.${key}`, `Key ${key} is turned off.`, {
                     fix: `Set apiKeys.${key} to true.`,
                   });
+                else if (enabled && typeof enabled === 'object')
+                  for (const [inner, flag] of Object.entries(enabled))
+                    check(`${key}.${inner}`, flag);
+              };
+              for (const [key, enabled] of Object.entries(value.apiKeys))
+                check(key, enabled);
             },
           }).rules!,
         ],
@@ -434,7 +448,14 @@ describe('runtime configuration', () => {
     config.setRuntimeHooks({ audit });
     await config.attachStore(memoryStore());
     const write = await config.update(
-      [{ op: 'set', path: 'provider.apiKeys.sk-live-marker', value: true }],
+      [
+        { op: 'set', path: 'provider.apiKeys.sk-live-marker', value: true },
+        {
+          op: 'set',
+          path: 'provider.apiKeys.tenant-marker.sk-nested-marker',
+          value: true,
+        },
+      ],
       { expectedRevision: config.status().revision },
     );
     expect(write).toMatchObject({
@@ -455,22 +476,32 @@ describe('runtime configuration', () => {
     // The validator quotes the key in its message and fix, so both are masked too, even for a boolean value.
     const rejected = await config
       .update(
-        [{ op: 'set', path: 'provider.apiKeys.sk-live-marker', value: false }],
+        [
+          { op: 'set', path: 'provider.apiKeys.sk-live-marker', value: false },
+          {
+            op: 'set',
+            path: 'provider.apiKeys.tenant-marker.sk-nested-marker',
+            value: false,
+          },
+        ],
         { expectedRevision: write.revision },
       )
       .catch((error: unknown) => error);
     expect(rejected).toMatchObject({
-      issues: [expect.objectContaining({ path: 'provider.apiKeys' })],
+      issues: [
+        expect.objectContaining({ path: 'provider.apiKeys' }),
+        expect.objectContaining({ path: 'provider.apiKeys' }),
+      ],
     });
-    expect(
-      JSON.stringify([
-        (rejected as { issues: unknown }).issues,
-        write,
-        audit.mock.calls,
-        config.status(),
-        config.provenance(),
-      ]),
-    ).not.toContain('sk-live-marker');
+    const shown = JSON.stringify([
+      (rejected as { issues: unknown }).issues,
+      write,
+      audit.mock.calls,
+      config.status(),
+      config.provenance(),
+    ]);
+    expect(shown).not.toContain('sk-live-marker');
+    expect(shown).not.toContain('sk-nested-marker');
   });
 
   it('seals credential connection strings and masks them and their copies in every layer', async () => {
@@ -1428,6 +1459,11 @@ describe('connection credentials', () => {
       value: 'host=localhost password=sample;port=5432',
       masked: 'host=localhost password=[redacted];port=5432',
       secret: 'sample',
+    },
+    {
+      value: 'host=localhost password=sample\\ phrase;',
+      masked: 'host=localhost password=[redacted];',
+      secret: 'sample phrase',
     },
     {
       value: 'host=localhost password="sample phrase"',

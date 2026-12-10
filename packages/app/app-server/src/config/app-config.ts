@@ -919,7 +919,12 @@ export class AppConfig {
       if (!previous || secretMatchRank[mode] > secretMatchRank[previous])
         secrets.set(text, mode);
     };
-    const collect = (entry: unknown, key: string, sensitive = false): void => {
+    const collect = (
+      entry: unknown,
+      key: string,
+      sensitive = false,
+      listed = false,
+    ): void => {
       const [section, ...parts] = key.split('.');
       const declared = this.sections.get(section);
       const hidden =
@@ -929,17 +934,19 @@ export class AppConfig {
       if (isConfigMapping(entry) || Array.isArray(entry)) {
         for (const [part, child] of Object.entries(entry)) {
           const childKey = key ? `${key}.${part}` : part;
-          // The first key an issue path folds into its public parent can be a credential itself, such as
-          // `apiKeys['sk-…']`, so a message that quotes it is masked too, whatever value it holds. Keys the code
-          // defaults declare are field names, such as `version`, and stay readable.
+          // A key an issue path folds into its public parent can be a credential itself, such as
+          // `apiKeys['sk-…']` or `apiKeys.tenant['sk-…']`, so a message that quotes it is masked too, whatever value
+          // it holds. Keys the code defaults declare and the fields of list items, such as `keys[].version`, are field
+          // names and stay readable.
           if (
             isConfigMapping(entry) &&
+            !listed &&
             key !== '' &&
-            this.publicPath(childKey) === key &&
+            this.publicPath(childKey) !== childKey &&
             !this.defaults.has(childKey)
           )
             rememberText(part);
-          collect(child, childKey, hidden);
+          collect(child, childKey, hidden, listed || Array.isArray(entry));
         }
         return;
       }
