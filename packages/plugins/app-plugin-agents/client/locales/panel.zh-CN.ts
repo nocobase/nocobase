@@ -1,3 +1,4 @@
+import startup from './startup-strings.zh-CN.js';
 import type { AgentChatLocale } from './panel.en-US.js';
 const agentChatZhCN: AgentChatLocale = {
   openAgentSettings: '前往 Agent 设置',
@@ -97,10 +98,10 @@ const agentChatZhCN: AgentChatLocale = {
       '连接已中断，结果待确认。请刷新已保存历史后决定是否再次发送。',
     allowAnother: '允许再次发送（可能重复）',
     refreshHistory: '刷新历史',
-    title: 'Agent 对话',
-    ask: '问 Agent',
-    launcher: '打开 Agent',
-    closeLauncher: '关闭 Agent',
+    title: startup.chat.title as string,
+    ask: startup.chat.ask as string,
+    launcher: startup.chat.launcher as string,
+    closeLauncher: startup.chat.closeLauncher as string,
     close: '关闭',
     expand: '全屏',
     restoreSize: '恢复为侧栏',
@@ -505,7 +506,7 @@ const agentChatZhCN: AgentChatLocale = {
       failed: '出错了',
       confirm: '等你回答',
     },
-    loading: '加载中',
+    loading: startup.chat.loading as string,
     retry: '重试',
     errors: {
       forbidden: '你没有权限执行此操作。',

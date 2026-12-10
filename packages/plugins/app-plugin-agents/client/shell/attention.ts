@@ -4,20 +4,22 @@
  * conversations changed state (`conversation.changed` on `agents:conversations`, bursts read once). It never polls, and
  * streamed messages do not read it.
  */
+import { useApiClient } from '@nocobase/app-client';
 import type { AppClientBadge } from '@nocobase/app-client/plugins';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
 import { CONVERSATIONS_TOPIC } from '../../shared/conversations.js';
 import { coalescedInvalidation } from '../chat/coalesced-invalidation.js';
-import { useChatApi } from '../chat/use-chat.js';
+import { ChatDataApi } from '../chat/data-api.js';
 import { useRealtimeTopic } from '../hooks/use-realtime-topic.js';
 import { agentsQueryClient } from '../query.js';
 
 export const ATTENTION_KEY = ['agents', 'chat', 'attention'] as const;
 
 export function useAgentAttention(): AppClientBadge | undefined {
-  const api = useChatApi();
+  const host = useApiClient();
+  const api = useMemo(() => new ChatDataApi(host), [host]);
   const client = agentsQueryClient();
   const counts = useQuery(
     {

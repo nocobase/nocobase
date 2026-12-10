@@ -16,4 +16,14 @@ const locales: LocaleLoaders = {
   'ko-KR': () => import('./ko-KR.js'),
 };
 
+/**
+ * A host that preloads page dictionaries can register these shell strings at startup.
+ * The default registration still provides complete dictionaries to existing hosts.
+ */
+export const startupLocales: LocaleLoaders = {
+  ...locales,
+  'en-US': () => import('./startup.en-US.js'),
+  'zh-CN': () => import('./startup.zh-CN.js'),
+};
+
 export default locales;

@@ -545,11 +545,12 @@ function View(): null {
 }
 
 describe('ChatProvider realtime', () => {
-  it('subscribes once, whichever chat views are rendered', () => {
+  it('subscribes once, whichever chat views are rendered', async () => {
     window.sessionStorage.setItem(
       CHAT_PANEL_STORAGE_KEY,
       JSON.stringify({ open: true, mode: 'docked', view: 'chat' }),
     );
+    await chat.loadChatRuntime();
     const view = render(
       <Provider>
         <View />

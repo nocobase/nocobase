@@ -1,3 +1,4 @@
+import startup from './startup-strings.zh-CN.js';
 import type shellEnUS from './shell.en-US.js';
 
 const shellZhCN: typeof shellEnUS = {
@@ -349,7 +350,7 @@ const shellZhCN: typeof shellEnUS = {
   },
   usage: { tabs: { usage: '用量', prices: '价格' } },
   me: {
-    navigation: 'Agent',
+    navigation: startup.me.navigation as string,
     title: 'Agent',
     description:
       '你自己的 Agent 设置：新会话交给谁、你添加的运行环境，以及你的运行用量。',

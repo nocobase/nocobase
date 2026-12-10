@@ -28,3 +28,5 @@ export {
   type AgentToolRenderers,
   type AgentsUi,
 } from './ui-registry.js';
+
+export { startupLocales, default as pageLocales } from './locales/index.js';

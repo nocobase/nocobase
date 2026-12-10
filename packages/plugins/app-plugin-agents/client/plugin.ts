@@ -23,12 +23,14 @@ import {
   definePersonalSettingsRoutes,
   PERSONAL_SETTINGS_CATEGORIES,
   type AppClientPluginFactory,
+  type AppClientPluginDefinition,
   type AppClientRoutePageDefinition,
 } from '@nocobase/app-client/plugins';
 import { Bot } from 'lucide-react';
 
+import { loadChatRuntime } from './chat/controller-context.js';
 import { AgentHeaderButton } from './launchers/agent-header-button.js';
-import locales from './locales/index.js';
+import locales, { startupLocales } from './locales/index.js';
 import { agentsSettingsRoutes } from './routes.js';
 import { useAgentAttention } from './shell/attention.js';
 import { agentsLayoutExtension } from './shell/layout.js';
@@ -47,7 +49,13 @@ function chatRoute(chatPath: string): AppClientRoutePageDefinition {
     path: `${chatPath}/:conversationId`,
     auth: 'required',
     authz: 'skip',
-    componentLoader: () => import('./pages/chat/index.js'),
+    componentLoader: async () => {
+      const [page] = await Promise.all([
+        import('./pages/chat/index.js'),
+        loadChatRuntime(),
+      ]);
+      return page;
+    },
   };
 }
 
@@ -63,9 +71,8 @@ const preferencesRoutes = definePersonalSettingsRoutes([
   },
 ]);
 
-const factory = defineClientPlugin<AgentsClientOptions>({
+const definition: AppClientPluginDefinition<AgentsClientOptions> = {
   packageName: '@nocobase/app-plugin-agents',
-  locales,
   routes: (options) => {
     const { chatPath } = resolveAgentsOptions(options);
     return [
@@ -79,7 +86,13 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             auth: 'required',
             authz: 'skip',
             breadcrumb: { title: 'myConversations' },
-            componentLoader: () => import('./pages/chat/sessions.js'),
+            componentLoader: async () => {
+              const [page] = await Promise.all([
+                import('./pages/chat/sessions.js'),
+                loadChatRuntime(),
+              ]);
+              return page;
+            },
           },
           chatRoute(chatPath),
         ],
@@ -102,7 +115,12 @@ const factory = defineClientPlugin<AgentsClientOptions>({
   layoutExtensions: (options) => [
     agentsLayoutExtension(resolveAgentsOptions(options)),
   ],
-});
+};
+
+const full = defineClientPlugin({ ...definition, locales });
+const deferred = defineClientPlugin({ ...definition, locales: startupLocales });
+const factory: AppClientPluginFactory<AgentsClientOptions> = (options) =>
+  (options?.deferPageLocales ? deferred : full)(options);
 
 /**
  * `agents(options)` registers the plugin; `agents.toolRenderers`, `agents.slots`, `agents.components` and

@@ -1,3 +1,4 @@
+import startup from './startup-strings.zh-CN.js';
 import type skillsEnUS from './skills.en-US.js';
 
 const skillsZhCN: typeof skillsEnUS = {
@@ -9,7 +10,7 @@ const skillsZhCN: typeof skillsEnUS = {
     mountRetry: '无法加载设置，重试',
     unavailableTarget: '不可用的挂载位置',
     noAttachments: '尚未挂载。',
-    title: '技能',
+    title: startup.skills.title as string,
     description: '可复用的说明与配套文件，可挂为全局、项目或工作目录默认技能。',
     new: '新建技能',
     newTitle: '新建技能',

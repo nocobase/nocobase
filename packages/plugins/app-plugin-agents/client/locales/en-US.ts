@@ -1,3 +1,4 @@
+import startup from './startup-strings.en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
 import accessEnUS from '../../shared/locales/access.en-US.js';
@@ -12,7 +13,7 @@ import runtimesEnUS from './runtimes.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
 
 const pages = {
-  myConversations: 'My conversations',
+  myConversations: startup.myConversations as string,
   fileUsage: 'Chat attachments',
   modelSuggestions: {
     design:
@@ -61,8 +62,8 @@ const pages = {
     forbidden: 'You are not allowed to do this.',
     loading: 'Loading',
     notFound: 'It no longer exists.',
-    requestFailed: 'The request failed. Try again.',
-    retry: 'Retry',
+    requestFailed: startup.common.requestFailed as string,
+    retry: startup.common.retry as string,
     secretKept: 'Set — leave empty to keep it',
   },
   status: { loading: 'Loading' },
@@ -122,7 +123,7 @@ const pages = {
   },
   agents: {
     unavailableNow: 'Unavailable now',
-    title: 'Agents',
+    title: startup.agents.title as string,
     display: {
       search: 'Search models or providers',
       select: 'Select {{name}}',
@@ -333,7 +334,7 @@ const pages = {
         text: 'Text generation',
       },
     },
-    title: 'Usage',
+    title: startup.usage.title as string,
     description:
       'What agent runs used and what they cost at the current model prices.',
     loadFailed: 'Could not load the usage',

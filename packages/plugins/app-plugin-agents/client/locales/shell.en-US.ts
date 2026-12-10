@@ -4,6 +4,7 @@
  * `agents` and `usage` and added as `me`;
  * the other languages fall back to English for these keys until they are translated.
  */
+import startup from './startup-strings.en-US.js';
 const shellEnUS = {
   agents: {
     filters: { disabled: 'Disabled', enabledOnly: 'Enabled' },
@@ -377,7 +378,7 @@ const shellEnUS = {
   },
   usage: { tabs: { usage: 'Usage', prices: 'Prices' } },
   me: {
-    navigation: 'Agent',
+    navigation: startup.me.navigation as string,
     title: 'Agent',
     description:
       'Your own Agent settings: where your new conversations go, the runtimes you added and what your runs used.',

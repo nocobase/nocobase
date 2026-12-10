@@ -1,4 +1,5 @@
 /** The skill library (`client/pages/skills/`): the list, a skill's workbench and its versions. */
+import startup from './startup-strings.en-US.js';
 const skillsEnUS = {
   skills: {
     attachments: 'Attachments',
@@ -9,7 +10,7 @@ const skillsEnUS = {
     mountRetry: 'Could not load settings. Retry',
     unavailableTarget: 'Unavailable target',
     noAttachments: 'Not attached anywhere.',
-    title: 'Skills',
+    title: startup.skills.title as string,
     description:
       'Reusable instructions with supporting files. Attach team defaults globally or to a project or working directory.',
     new: 'New skill',

@@ -266,10 +266,11 @@ export {
   type SubmissionInput,
 } from './chat/submissions.js';
 export {
-  ChatController,
+  loadChatRuntime,
   useChatController,
   useChatStream,
-} from './chat/controller.js';
+} from './chat/controller-context.js';
+export { ChatController } from './chat/controller.js';
 
 export {
   chatFeedback,

@@ -33,14 +33,16 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
 
 // The panel's code arrives when a test says so.
 let arrive: (component: ChatPanelComponent) => void = () => {};
+let fail: (error: Error) => void = () => {};
 vi.mock('../../../client/shell/panel-preload.js', async (original) => ({
   ...(await original<
     typeof import('../../../client/shell/panel-preload.js')
   >()),
   loadedChatPanel: () => undefined,
   loadChatPanel: () =>
-    new Promise<ChatPanelComponent>((resolve) => {
+    new Promise<ChatPanelComponent>((resolve, reject) => {
       arrive = resolve;
+      fail = reject;
     }),
 }));
 
@@ -143,6 +145,19 @@ describe('the panel aside', () => {
     await act(async () => arrive(RealPanel));
     expect(screen.getByTestId('chat-panel')).toHaveTextContent('380');
     expect(screen.queryByTestId('chat-panel-placeholder')).toBeNull();
+  });
+
+  it('keeps download failure inside the panel and can retry', async () => {
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+    await act(async () => fail(new Error('Download failed')));
+    expect(screen.getByRole('alert')).toHaveTextContent('The request failed');
+    expect(screen.getByRole('button', { name: 'Close Agent' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await act(async () => arrive(RealPanel));
+    expect(screen.getByTestId('chat-panel')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('is the panel for the keyboard: ⌘J / Ctrl+J and Escape close it and give the focus back', () => {

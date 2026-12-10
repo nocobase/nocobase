@@ -16,21 +16,25 @@ import {
   CHAT_PANEL_ID,
   useChatPanel,
 } from '../chat/provider.js';
+import { Button } from '../components/ui/button.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import { useMediaQuery } from '../hooks/use-media-query.js';
 
 export function ChatPanelPlaceholder({
   width,
+  onRetry,
 }: {
   readonly width: number;
+  readonly onRetry?: (() => void) | undefined;
 }): ReactElement | null {
   const { open, mode, closeChat } = useChatPanel();
   const mobile = useMediaQuery(CHAT_MOBILE_QUERY);
   const { t } = useTranslation(ACCESS_NAMESPACE);
   const ref = useRef<HTMLDivElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (open) ref.current?.focus();
-  }, [open]);
+    if (open) (retryRef.current ?? ref.current)?.focus();
+  }, [open, onRetry]);
   if (!open) return null;
   const expanded = !mobile && mode === 'expanded';
   return (
@@ -49,7 +53,7 @@ export function ChatPanelPlaceholder({
       role={mobile ? 'dialog' : 'complementary'}
       aria-modal={mobile ? true : undefined}
       aria-label={t('chat.title', { defaultValue: 'Agent chat' })}
-      aria-busy='true'
+      aria-busy={!onRetry}
       data-testid='chat-panel-placeholder'
       className={cn(
         'flex min-h-0 min-w-0 flex-col overflow-hidden bg-background outline-none',
@@ -65,15 +69,29 @@ export function ChatPanelPlaceholder({
         <Skeleton className='h-4 w-32' />
         <Skeleton className='h-4 w-20' />
       </div>
-      <div
-        role='status'
-        aria-label={t('chat.loading', { defaultValue: 'Loading' })}
-        className='flex min-h-0 flex-1 flex-col justify-center gap-3 px-6'
-      >
-        <Skeleton className='mx-auto size-8 rounded-full' />
-        <Skeleton className='mx-auto h-4 w-2/5' />
-        <Skeleton className='mx-auto h-3 w-3/5' />
-      </div>
+      {onRetry ? (
+        <div className='flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6'>
+          <p role='alert'>{t('common.requestFailed')}</p>
+          <Button
+            ref={retryRef}
+            type='button'
+            variant='outline'
+            onClick={onRetry}
+          >
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : (
+        <div
+          role='status'
+          aria-label={t('chat.loading', { defaultValue: 'Loading' })}
+          className='flex min-h-0 flex-1 flex-col justify-center gap-3 px-6'
+        >
+          <Skeleton className='mx-auto size-8 rounded-full' />
+          <Skeleton className='mx-auto h-4 w-2/5' />
+          <Skeleton className='mx-auto h-3 w-3/5' />
+        </div>
+      )}
       <div className='shrink-0 p-3'>
         <div className='flex h-24 flex-col justify-between rounded-lg border p-3'>
           <Skeleton className='h-4 w-1/2' />

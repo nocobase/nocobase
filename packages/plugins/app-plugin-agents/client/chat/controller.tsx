@@ -6,7 +6,11 @@ import type {
   ConversationPage,
   ConversationListQuery,
 } from '../../shared/conversations.js';
-import { ApiClientError } from '@nocobase/app-client';
+import { ApiClientError, type ApiClient } from '@nocobase/app-client';
+
+export function createChatApi(host: ApiClient): ChatApi {
+  return new ChatApi(host);
+}
 
 export type ResendResult = {
   outcome: 'accepted' | 'rejected' | 'unknown';
@@ -20,22 +24,11 @@ type HistoryReplacement = Extract<
 import { CancelledError, hashKey } from '@tanstack/react-query';
 import { isToolUIPart } from 'ai';
 import { Chat, useChat as useSDKChat } from '@ai-sdk/react';
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import { useApiClient, useRealtimeReadiness } from '@nocobase/app-client';
-import {
-  CONVERSATIONS_TOPIC,
-  type ConversationDetail,
-} from '../../shared/conversations.js';
+import { ChatClientProvider as ScopedChatClientProvider } from './controller-context.js';
+import type { ReactElement, ReactNode } from 'react';
+
+export { useSDKChat };
+import type { ConversationDetail } from '../../shared/conversations.js';
 import type {
   AppUIMessage,
   AppUIToolApprovalInput,
@@ -1935,65 +1928,23 @@ export class ChatController {
     this.listeners.clear();
   }
 }
-const ControllerContext = createContext<ChatController | null>(null);
+
+/** The full controller entry already has the SDK available. */
 export function ChatClientProvider({
   children,
 }: {
-  children?: ReactNode;
+  readonly children?: ReactNode;
 }): ReactElement {
-  const host = useApiClient();
-  const controller = useMemo(
-    () => new ChatController(new ChatApi(host)),
-    [host],
-  );
-  const lifetimesRef = useRef(new Map<ChatController, number>());
-  useLayoutEffect(() => {
-    controller.activate();
-    const lifetimes = lifetimesRef.current;
-    lifetimes.set(controller, (lifetimes.get(controller) ?? 0) + 1);
-    return () => {
-      controller.invalidate();
-      lifetimes.set(controller, (lifetimes.get(controller) ?? 1) - 1);
-      queueMicrotask(() => {
-        if (lifetimes.get(controller) === 0) {
-          controller.dispose();
-          lifetimes.delete(controller);
-        }
-      });
-    };
-  }, [controller]);
   return (
-    <ControllerContext.Provider value={controller}>
+    <ScopedChatClientProvider runtime={streamingRuntime}>
       {children}
-    </ControllerContext.Provider>
+    </ScopedChatClientProvider>
   );
 }
-export function useChatController(): ChatController {
-  const controller = useContext(ControllerContext);
-  if (!controller) throw new Error('ChatProvider is required.');
-  return controller;
-}
-export function useChatStream(id: string | null): StreamState | undefined {
-  const controller = useChatController();
-  const ready = useRealtimeReadiness([CONVERSATIONS_TOPIC]);
-  useSDKChat({ chat: controller.chat(id ?? 'draft') });
-  useSyncExternalStore(
-    controller.subscribe,
-    controller.snapshot,
-    controller.snapshot,
-  );
-  useEffect(() => {
-    if (ready && id) return controller.followStream(id);
-  }, [controller, id, ready]);
-  return id ? controller.state(id) : undefined;
-}
-export function useChatStreamState(id: string | null): StreamState | undefined {
-  const controller = useChatController();
-  useSDKChat({ chat: controller.chat(id ?? 'draft') });
-  useSyncExternalStore(
-    controller.subscribe,
-    controller.snapshot,
-    controller.snapshot,
-  );
-  return id ? controller.state(id) : undefined;
-}
+const streamingRuntime = { ChatController, createChatApi, useSDKChat };
+
+export {
+  useChatController,
+  useChatStream,
+  useChatStreamState,
+} from './controller-context.js';

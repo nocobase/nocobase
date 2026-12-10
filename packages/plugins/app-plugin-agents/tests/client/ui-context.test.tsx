@@ -15,8 +15,10 @@ import {
   useChatUIContextSource,
 } from '../../client/chat/provider.js';
 
-vi.mock('../../client/chat/use-chat.js', () => ({ useChatRealtime: () => {} }));
-vi.mock('../../client/chat/controller.js', () => ({
+vi.mock('../../client/chat/use-chat-realtime.js', () => ({
+  useChatRealtime: () => {},
+}));
+vi.mock('../../client/chat/controller-context.js', () => ({
   ChatClientProvider: ({ children }: { children: ReactNode }) => children,
 }));
 

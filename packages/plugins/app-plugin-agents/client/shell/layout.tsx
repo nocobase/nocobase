@@ -3,8 +3,7 @@
  * What the plugin adds to the application's signed-in layout (`layoutExtensions`): a provider around it, holding the
  * panel's state for the signed-in person (`ChatProvider`, the AI form registry), and the panel beside the content. The
  * provider is small and always there, so the ✦ button, "Ask Agent" and the pages' context reach it; the panel itself is
- * a separate chunk (`client/panel/`), downloaded once the page is idle after sign-in, or earlier when the Agent button
- * is hovered or focused or the panel opens. Until it arrives, a placeholder of the same size stands in for it.
+ * a separate chunk (`client/panel/`), downloaded when the panel opens. The data can prefetch without loading the streaming SDK. Until it arrives, a placeholder of the same size stands in for it.
  */
 import { useApiClient, useRealtimeReadiness } from '@nocobase/app-client';
 import type { AppClientLayoutExtensionDefinition } from '@nocobase/app-client/plugins';
@@ -87,7 +86,7 @@ function whenPageSettles(callback: () => void): () => void {
 }
 
 /**
- * Loads the panel ahead of its first opening: once the page has loaded and settled and the browser is idle, then the conversation
+ * Prefetches the panel's data ahead of its first opening: once the page has loaded and settled and the browser is idle, then the conversation
  * list once the realtime topic is subscribed. Children reach `preload` through `useChatPanelPreload()`.
  */
 function PanelPreload({ children }: PropsWithChildren): ReactElement {
@@ -204,7 +203,8 @@ function OpenOnce(): null {
 function LoadedPanel({ width }: { readonly width: number }): ReactElement {
   // oxlint-disable-next-line react/hook-use-state -- the state holds a component, rendered by its name.
   const [Panel, setPanel] = useState(loadedChatPanel);
-  const [error, setError] = useState<Error | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (Panel) return undefined;
     let active = true;
@@ -212,20 +212,28 @@ function LoadedPanel({ width }: { readonly width: number }): ReactElement {
       (loaded) => {
         if (active) setPanel(() => loaded);
       },
-      (reason: unknown) => {
-        if (active)
-          setError(
-            reason instanceof Error ? reason : new Error(String(reason)),
-          );
+      () => {
+        if (active) setFailed(true);
       },
     );
     return () => {
       active = false;
     };
-  }, [Panel]);
-  // As `lazy()` did: the application's error boundary shows a failed download.
-  if (error) throw error;
-  if (!Panel) return <ChatPanelPlaceholder width={width} />;
+  }, [Panel, attempt]);
+  if (!Panel)
+    return (
+      <ChatPanelPlaceholder
+        width={width}
+        onRetry={
+          failed
+            ? () => {
+                setFailed(false);
+                setAttempt((value) => value + 1);
+              }
+            : undefined
+        }
+      />
+    );
   return <Panel width={width} />;
 }
 

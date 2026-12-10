@@ -1,3 +1,4 @@
+import startup from './startup-strings.en-US.js';
 export interface AgentChatLocale {
   readonly openAgentSettings: string;
   readonly chat: {
@@ -656,10 +657,10 @@ const agentChatEnUS: AgentChatLocale = {
       'Connection interrupted. The result is unknown. Refresh saved history before deciding to send again.',
     allowAnother: 'Allow another send (may duplicate)',
     refreshHistory: 'Refresh history',
-    title: 'Agent chat',
-    ask: 'Ask Agent',
-    launcher: 'Open Agent',
-    closeLauncher: 'Close Agent',
+    title: startup.chat.title as string,
+    ask: startup.chat.ask as string,
+    launcher: startup.chat.launcher as string,
+    closeLauncher: startup.chat.closeLauncher as string,
     close: 'Close',
     expand: 'Full width',
     restoreSize: 'Back to side panel',
@@ -1085,7 +1086,7 @@ const agentChatEnUS: AgentChatLocale = {
       failed: 'Failed',
       confirm: 'Question for you',
     },
-    loading: 'Loading',
+    loading: startup.chat.loading as string,
     retry: 'Retry',
     errors: {
       forbidden: 'You are not allowed to do this.',

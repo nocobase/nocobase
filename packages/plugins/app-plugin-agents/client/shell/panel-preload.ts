@@ -1,8 +1,7 @@
 /**
- * Loading the panel before it opens: its code (the `client/panel/` chunk) and the queries its first screen reads, into
+ * Prefetching the queries the panel first reads into
  * `agentsQueryClient()`. The layout starts it once the page is idle after sign-in, the header button when it is
- * hovered or focused, and the panel itself when it opens (a click, ⌘J / Ctrl+J or a `?chat=` link), so the code and
- * the data download together instead of one after the other.
+ * hovered or focused, and the panel itself when it opens (a click, ⌘J / Ctrl+J or a `?chat=` link), so data can arrive while the panel downloads.
  */
 import type { ApiClient } from '@nocobase/app-client';
 import { withNamespace } from '@nocobase/i18n/client';
@@ -18,7 +17,8 @@ import type {
   ConversationListQuery,
   ConversationPage,
 } from '../../shared/conversations.js';
-import { ChatApi } from '../chat/api.js';
+import { ChatDataApi } from '../chat/data-api.js';
+import { loadChatRuntime } from '../chat/controller-context.js';
 import { chatKeys } from '../chat/keys.js';
 import { agentsQueryClient } from '../query.js';
 
@@ -33,8 +33,11 @@ let loading: Promise<ChatPanelComponent> | undefined;
  * rather than the `client/panel/` entry, which would also bring the conversation page and the workspace.
  */
 export function loadChatPanel(): Promise<ChatPanelComponent> {
-  loading ??= import('../panel/chat-panel.js').then(
-    (module) => {
+  loading ??= Promise.all([
+    import('../panel/chat-panel.js'),
+    loadChatRuntime(),
+  ]).then(
+    ([module]) => {
       loaded = withNamespace(
         ACCESS_NAMESPACE,
         module.ChatPanel as ComponentType<object>,
@@ -67,7 +70,7 @@ export function prefetchChatPanelData(
   { conversations }: { readonly conversations: boolean },
 ): void {
   const client = agentsQueryClient();
-  const chat = new ChatApi(api);
+  const chat = new ChatDataApi(api);
   // A prefetch never throws: a failure is left for the panel's own query to show and retry.
   void client.prefetchQuery({
     queryKey: chatKeys.agents,
@@ -93,8 +96,8 @@ export function prefetchChatPanelData(
 }
 
 /**
- * Preloads the panel for one signed-in person: the code, and the data once, plus the conversation list once the
- * realtime topic is `subscribed`. Later calls (a hover, an opening) issue no request: the panel's own queries keep its
+ * Prefetches data for one signed-in person, plus the conversation list once the
+ * realtime topic is `subscribed`. Later calls issue no request: the panel's own queries keep its
  * data current from then on.
  */
 export function chatPanelPreloader(
@@ -108,8 +111,6 @@ export function chatPanelPreloader(
       // The data first: a few small requests, which would otherwise queue behind the code's many files.
       prefetchChatPanelData(api, { conversations: subscribed });
     }
-    // The panel shows its own error when it opens; a failed download here is tried again then.
-    loadChatPanel().catch(() => {});
   };
 }
 

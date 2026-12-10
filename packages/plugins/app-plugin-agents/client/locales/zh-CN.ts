@@ -1,3 +1,4 @@
+import startup from './startup-strings.zh-CN.js';
 import accessZhCN from '../../shared/locales/access.zh-CN.js';
 import chatZhCN from './chat.zh-CN.js';
 import { mergeLocale } from './merge.js';
@@ -12,7 +13,7 @@ import type { AgentsResource } from './en-US.js';
 
 const zhCN: AgentsResource = {
   openAgentSettings: panelZhCN.openAgentSettings,
-  myConversations: '我的会话',
+  myConversations: startup.myConversations as string,
   fileUsage: '会话附件',
   modelSuggestions: {
     design:
@@ -57,8 +58,8 @@ const zhCN: AgentsResource = {
     forbidden: '你没有权限执行此操作。',
     loading: '加载中',
     notFound: '它已不存在。',
-    requestFailed: '请求失败，请重试。',
-    retry: '重试',
+    requestFailed: startup.common.requestFailed as string,
+    retry: startup.common.retry as string,
     secretKept: '已设置，留空则保持不变',
   },
   status: { loading: '加载中' },
@@ -118,7 +119,7 @@ const zhCN: AgentsResource = {
   },
   agents: {
     unavailableNow: '当前不可用',
-    title: 'Agent',
+    title: startup.agents.title as string,
     display: {
       search: '搜索模型或服务商',
       select: '选择 {{name}}',
@@ -323,7 +324,7 @@ const zhCN: AgentsResource = {
         text: '文本生成',
       },
     },
-    title: '用量',
+    title: startup.usage.title as string,
     description: 'Agent 运行消耗的 token，以及按当前模型价格估算的费用。',
     loadFailed: '无法加载用量',
     groupBy: '汇总方式',

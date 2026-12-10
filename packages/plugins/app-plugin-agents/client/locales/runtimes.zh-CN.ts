@@ -1,3 +1,4 @@
+import startup from './startup-strings.zh-CN.js';
 import type { RuntimesLocale } from './runtimes.en-US.js';
 
 const runtimesZhCN: RuntimesLocale = {
@@ -132,7 +133,7 @@ const runtimesZhCN: RuntimesLocale = {
         gitFailed: '仍保留：Git 检查失败',
       },
     },
-    title: '运行环境',
+    title: startup.runtimes.title as string,
     description: '运行 Agent 的运行环境，以及各自上报的编码工具。',
     add: '添加运行环境',
     loadFailed: '无法加载运行环境',
@@ -316,7 +317,7 @@ const runtimesZhCN: RuntimesLocale = {
     },
   },
   connect: {
-    title: '添加运行环境',
+    title: startup.connect.title as string,
     description: '选择编码工具和使用范围，然后在目标机器上安装运行环境。',
     createCredential: '生成安装命令',
     advanced: '高级：按编码工具限制',

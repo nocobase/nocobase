@@ -1,4 +1,5 @@
 /** The runtimes page's and the "Add runtime" dialog's words, merged into this plugin's locale (`en-US.ts`). */
+import startup from './startup-strings.en-US.js';
 const runtimesEnUS = {
   runtimes: {
     quota: {
@@ -139,7 +140,7 @@ const runtimesEnUS = {
         gitFailed: 'Retained: Git check failed',
       },
     },
-    title: 'Runtimes',
+    title: startup.runtimes.title as string,
     description:
       'The runtimes that run agents, and the coding tools each one reported.',
     add: 'Add runtime',
@@ -328,7 +329,7 @@ const runtimesEnUS = {
     },
   },
   connect: {
-    title: 'Add runtime',
+    title: startup.connect.title as string,
     description:
       'Choose the coding tools and usage scope, then set up the runtime on the target machine.',
     createCredential: 'Generate install command',

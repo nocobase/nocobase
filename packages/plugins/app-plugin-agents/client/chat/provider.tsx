@@ -53,8 +53,8 @@ import {
   type ChatPanelView,
 } from './panel-state.js';
 import { readLastAgent, rememberLastAgent } from './agent-mode.js';
-import { ChatClientProvider } from './controller.js';
-import { useChatRealtime } from './use-chat.js';
+import { ChatClientProvider } from './controller-context.js';
+import { useChatRealtime } from './use-chat-realtime.js';
 
 export const CHAT_PANEL_ID = 'agents-chat-panel';
 /** Marks the panel's DOM: a selection inside it is not page context, and focus inside it means "in the panel". */

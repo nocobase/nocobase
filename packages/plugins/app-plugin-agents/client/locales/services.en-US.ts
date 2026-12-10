@@ -1,7 +1,8 @@
 /** The Models page (`client/pages/models/`) and its model services UI (`client/online/`). */
+import startup from './startup-strings.en-US.js';
 const servicesEnUS = {
   models: {
-    title: 'Model services',
+    title: startup.models.title as string,
     description:
       'The model services Chat Agents call, and the models each one offers: chat models for Chat Agents, embedding and rerank models for search.',
   },
