@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { format, parseISO } from 'date-fns';
 import { describe, expect, it, vi } from 'vitest';
@@ -60,16 +67,30 @@ function selectCalendarDate(label: string, date: string): void {
   );
 }
 
-/** Opens the account type list and chooses one, as a person does with the Select. */
-async function chooseAccountType(name: string | RegExp): Promise<void> {
+/** Opens a Select by its name and chooses an option, as a person does. */
+async function choose(select: string, option: string | RegExp): Promise<void> {
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('combobox', {
-      name: 'Mail account type',
-      expanded: false,
-    }),
+    await screen.findByRole('combobox', { name: select, expanded: false }),
   );
-  await user.click(await screen.findByRole('option', { name }));
+  await user.click(await screen.findByRole('option', { name: option }));
+}
+
+const chooseAccountType = (name: string | RegExp): Promise<void> =>
+  choose('Mail account type', name);
+
+/** What a Select offers: opens it, reads its options and closes it again. */
+async function optionsOf(select: string): Promise<(string | null)[]> {
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('combobox', { name: select, expanded: false }),
+  );
+  const names = within(await screen.findByRole('listbox'))
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+  return names;
 }
 
 describe('[UI][SEC] mail client components and capability states', () => {
@@ -94,9 +115,9 @@ describe('[UI][SEC] mail client components and capability states', () => {
     );
     const editor = screen.getByRole('textbox', { name: 'Heading body' });
     for (const [selector, expected] of [
-      ['h2 b', 'h2'],
-      ['h5', 'h5'],
-      ['p', 'p'],
+      ['h2 b', 'Heading 2'],
+      ['h5', 'Heading 5'],
+      ['p', 'Normal'],
     ]) {
       act(() => {
         const range = document.createRange();
@@ -106,7 +127,9 @@ describe('[UI][SEC] mail client components and capability states', () => {
         window.getSelection()!.addRange(range);
         document.dispatchEvent(new Event('selectionchange'));
       });
-      expect(screen.getByLabelText('Heading level')).toHaveValue(expected);
+      expect(
+        screen.getByRole('combobox', { name: 'Heading level' }),
+      ).toHaveTextContent(expected);
     }
   });
 
@@ -143,8 +166,13 @@ describe('[UI][SEC] mail client components and capability states', () => {
     }
   });
 
-  it('supports rich text size, heading, link, and image controls', () => {
-    const execCommand = vi.fn(() => true);
+  it('supports rich text size, heading, link, and image controls', async () => {
+    // What was selected each time a command ran: choosing in a toolbar list keeps the editor's selection.
+    const selected: [string, string | undefined][] = [];
+    const execCommand = vi.fn((command: string) => {
+      selected.push([command, window.getSelection()?.toString()]);
+      return true;
+    });
     const originalExecCommand = document.execCommand;
     const prompt = vi
       .spyOn(window, 'prompt')
@@ -179,20 +207,34 @@ describe('[UI][SEC] mail client components and capability states', () => {
         />,
       );
 
+      expect(await optionsOf('Font size')).toEqual([
+        '10',
+        '12',
+        '14',
+        '16',
+        '18',
+        '24',
+        '32',
+        '48',
+      ]);
       expect(
-        within(screen.getByLabelText('Font size'))
-          .getAllByRole('option')
-          .filter((option) => !option.hasAttribute('disabled'))
-          .map((option) => option.textContent),
-      ).toEqual(['10', '12', '14', '16', '18', '24', '32', '48']);
-      expect(screen.getByLabelText('Font size')).toHaveValue('14');
+        screen.getByRole('combobox', { name: 'Font size' }),
+      ).toHaveTextContent('14');
 
-      fireEvent.change(screen.getByLabelText('Font size'), {
-        target: { value: '12' },
+      const editor = screen.getByRole('textbox', { name: 'Message body' });
+      act(() => {
+        const range = document.createRange();
+        range.selectNodeContents(editor.querySelector('p')!);
+        window.getSelection()!.removeAllRanges();
+        window.getSelection()!.addRange(range);
       });
-      fireEvent.change(screen.getByLabelText('Heading level'), {
-        target: { value: 'h2' },
-      });
+      await choose('Font size', '12');
+      expect(
+        screen.getByRole('combobox', { name: 'Font size' }),
+      ).toHaveTextContent('12');
+      expect(selected).toContainEqual(['fontSize', 'Message']);
+      await choose('Heading level', 'Heading 2');
+      expect(selected).toContainEqual(['formatBlock', 'Message']);
       fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
       fireEvent.click(screen.getByRole('button', { name: 'Insert image' }));
 

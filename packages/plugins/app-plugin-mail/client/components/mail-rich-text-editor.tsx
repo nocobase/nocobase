@@ -24,7 +24,7 @@ import { htmlToPlainText, sanitizeMailHtml } from '../lib/mail-template.js';
 import { setMailEditorHeading } from '../lib/mail-editor-headings.js';
 import { MailImageResizer } from './mail-image-resizer.js';
 import { Button } from './ui/button.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailSelect } from './mail-select.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,6 +109,10 @@ const COMMANDS = [
   ['removeFormat', Eraser, 'clearFormatting'],
 ] as const;
 
+/** A list in the editor's toolbar: as compact as its buttons. */
+const TOOLBAR_SELECT =
+  'w-auto gap-1 rounded-md border-0 bg-transparent px-2 text-xs data-[size=default]:h-8';
+
 const FONT_SIZES = [10, 12, 14, 16, 18, 24, 32, 48] as const;
 
 export function MailRichTextEditor({
@@ -127,6 +131,26 @@ export function MailRichTextEditor({
   const selectionRef = useRef<Range | undefined>(undefined);
   const pendingFontSizeRef = useRef('14');
   const [heading, setHeading] = useState('p');
+  const [fontSize, setFontSize] = useState('14');
+  // The selection in the editor when a toolbar list opens, put back before what is chosen there applies to it.
+  const rememberSelection = (): void => {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    if (!editor || !selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (editor.contains(range.commonAncestorContainer))
+      selectionRef.current = range.cloneRange();
+  };
+  const restoreSelection = (): void => {
+    const editor = editorRef.current;
+    const range = selectionRef.current;
+    if (!editor || !range || !editor.contains(range.commonAncestorContainer))
+      return;
+    editor.focus();
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  };
 
   useEffect(() => {
     const syncHeading = (): void => {
@@ -198,7 +222,7 @@ export function MailRichTextEditor({
     emitValue();
   };
 
-  const setFontSize = (size: string): void => {
+  const applyFontSize = (size: string): void => {
     const editor = editorRef.current;
     if (!editor) return;
     pendingFontSizeRef.current = size;
@@ -264,41 +288,52 @@ export function MailRichTextEditor({
         className='flex flex-wrap items-center gap-1 border-b bg-muted/20 p-1'
         role='toolbar'
       >
-        <NativeSelect
+        {/* While a list is open the editor keeps the selection it applies to, as the buttons below do. */}
+        <MailSelect
           aria-label={labels.heading ?? 'Heading level'}
-          className='h-8 w-auto rounded-md border-0 bg-transparent px-1 pr-6 text-xs'
+          className={TOOLBAR_SELECT}
           value={heading}
           disabled={disabled}
-          onChange={(event) => {
+          onOpenChange={(open) => {
+            if (open) rememberSelection();
+          }}
+          onValueChange={(next) => {
             if (!editorRef.current) return;
-            setMailEditorHeading(editorRef.current, event.target.value);
-            setHeading(event.target.value);
+            restoreSelection();
+            setMailEditorHeading(editorRef.current, next);
+            setHeading(next);
             emitValue();
           }}
+          options={[
+            { value: 'p', label: labels.normal ?? 'Normal' },
+            { value: 'h1', label: labels.heading1 ?? 'Heading 1' },
+            { value: 'h2', label: labels.heading2 ?? 'Heading 2' },
+            { value: 'h3', label: labels.heading3 ?? 'Heading 3' },
+            { value: 'h4', label: labels.heading4 ?? 'Heading 4' },
+            { value: 'h5', label: labels.heading5 ?? 'Heading 5' },
+            { value: 'h6', label: labels.heading6 ?? 'Heading 6' },
+          ]}
           title={labels.heading ?? 'Heading level'}
-        >
-          <option value='p'>{labels.normal ?? 'Normal'}</option>
-          <option value='h1'>{labels.heading1 ?? 'Heading 1'}</option>
-          <option value='h2'>{labels.heading2 ?? 'Heading 2'}</option>
-          <option value='h3'>{labels.heading3 ?? 'Heading 3'}</option>
-          <option value='h4'>{labels.heading4 ?? 'Heading 4'}</option>
-          <option value='h5'>{labels.heading5 ?? 'Heading 5'}</option>
-          <option value='h6'>{labels.heading6 ?? 'Heading 6'}</option>
-        </NativeSelect>
-        <NativeSelect
+        />
+        <MailSelect
           aria-label={labels.fontSize ?? 'Font size'}
-          className='h-8 w-auto rounded-md border-0 bg-transparent px-1 pr-6 text-xs'
-          defaultValue='14'
+          className={TOOLBAR_SELECT}
+          value={fontSize}
           disabled={disabled}
-          onChange={(event) => setFontSize(event.target.value)}
+          onOpenChange={(open) => {
+            if (open) rememberSelection();
+          }}
+          onValueChange={(next) => {
+            restoreSelection();
+            setFontSize(next);
+            applyFontSize(next);
+          }}
+          options={FONT_SIZES.map((size) => ({
+            value: String(size),
+            label: String(size),
+          }))}
           title={labels.fontSize ?? 'Font size'}
-        >
-          {FONT_SIZES.map((size) => (
-            <option key={size} value={String(size)}>
-              {size}
-            </option>
-          ))}
-        </NativeSelect>
+        />
         {COMMANDS.map(([command, Icon, label]) => (
           <Button
             aria-label={labels[label]}

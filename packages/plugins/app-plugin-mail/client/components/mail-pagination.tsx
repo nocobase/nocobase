@@ -4,7 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailSelect } from './mail-select.js';
 
 export const MAIL_PAGE_SIZE = 20;
 const MAIL_PAGE_SIZES: readonly number[] = [20, 50, 100];
@@ -86,25 +86,23 @@ export function MailPagination({
           ? ` · ${t('pagination.total', { defaultValue: `${total} records`, count: total })}`
           : null}
       </span>
-      <NativeSelect
+      <MailSelect
         aria-label={t('pagination.pageSize', { defaultValue: 'Rows per page' })}
         className='w-auto'
         disabled={disabled}
-        value={pageSize}
-        onChange={(event) => {
+        value={String(pageSize)}
+        onValueChange={(next) => {
           setDraft(undefined);
-          onPageSizeChange(Number(event.target.value));
+          onPageSizeChange(Number(next));
         }}
-      >
-        {MAIL_PAGE_SIZES.map((size) => (
-          <option key={size} value={size}>
-            {t('pagination.perPage', {
-              defaultValue: `${size} per page`,
-              count: size,
-            })}
-          </option>
-        ))}
-      </NativeSelect>
+        options={MAIL_PAGE_SIZES.map((size) => ({
+          value: String(size),
+          label: t('pagination.perPage', {
+            defaultValue: `${size} per page`,
+            count: size,
+          }),
+        }))}
+      />
       <Button
         variant='outline'
         className='h-8 min-w-8 px-2'
