@@ -1,3 +1,5 @@
+import { i18nToken } from '@nocobase/app-server/i18n';
+import { I18nRuntime } from '@nocobase/i18n';
 import {
   authenticationToken,
   type Auth,
@@ -1013,6 +1015,41 @@ describe('@nocobase/app-plugin-users API routes', () => {
     );
   });
 
+  it.each([
+    { sessionLocale: 'zh-CN', acceptLanguage: 'en-US', expected: 'zh-CN' },
+    {
+      sessionLocale: undefined,
+      acceptLanguage: 'zh-CN, en-US;q=0.8',
+      expected: 'zh-CN',
+    },
+  ])(
+    'uses $expected for deletion without i18n middleware (session $sessionLocale, browser $acceptLanguage)',
+    async ({ sessionLocale, acceptLanguage, expected }) => {
+      const service = userService();
+      const app = createApplication('allowed', service, { sessionLocale });
+      app.container.instance(
+        i18nToken,
+        new I18nRuntime({
+          defaultLocale: 'en-US',
+          locales: ['en-US', 'zh-CN'],
+        }),
+      );
+      const router = await createUsersRouter(app);
+
+      const response = await router.request('/users/user-1?confirm=true', {
+        method: 'DELETE',
+        headers: { 'accept-language': acceptLanguage },
+      });
+
+      expect(response.status).toBe(204);
+      expect(service.remove).toHaveBeenCalledWith(
+        'user-1',
+        'admin-1',
+        expected,
+      );
+    },
+  );
+
   it('allows an optional multi-role scope to be cleared', async () => {
     const service = userService();
     const router = await createUsersRouter(
@@ -1247,6 +1284,7 @@ function createApplication(
     readonly logger?: { info: ReturnType<typeof vi.fn> };
     /** What the i18n middleware would have resolved for the request. */
     readonly requestLocale?: string;
+    readonly sessionLocale?: string;
   } = {},
 ): AppPluginApplication {
   const container = new ServiceContainer();
@@ -1267,6 +1305,15 @@ function createApplication(
       }
       if (options.requestLocale)
         context.set('locale' as never, options.requestLocale as never);
+      if (options.sessionLocale) {
+        context.set(
+          'session' as never,
+          {
+            get: () => Promise.resolve({ locale: options.sessionLocale }),
+            set: () => Promise.resolve(),
+          } as never,
+        );
+      }
       await next();
     },
   } as Auth);

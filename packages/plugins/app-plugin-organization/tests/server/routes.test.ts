@@ -8,6 +8,7 @@ import {
   generateApiDocument,
 } from '@nocobase/app-server/router';
 import { createAppTest, type TestApp } from '@nocobase/app-testing/server';
+import type { DatabaseDriverRuntimeContext } from '@nocobase/db';
 import { expect } from 'vitest';
 import { organizationServiceToken } from '../../server/index.js';
 import type { Assignment, Department } from '../../shared/index.js';
@@ -289,6 +290,15 @@ test('returns ORGANIZATION_BUSY when another transaction holds the write lock', 
   const service = testApp.application.container.resolve(
     organizationServiceToken,
   );
+  const client =
+    await testApp.connection.client<
+      ReturnType<DatabaseDriverRuntimeContext['getClient']>
+    >();
+  let lockError: Error | undefined;
+  const recordQueryError = (error: Error): void => {
+    lockError = error;
+  };
+  client.on('query-error', recordQueryError);
   const locked = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const holder = service.mutate(
@@ -301,13 +311,19 @@ test('returns ORGANIZATION_BUSY when another transaction holds the write lock', 
   try {
     await Promise.race([locked.promise, holder]);
     const candidate = { name: 'Write after lock release', parentId: root.id };
-    expect(
-      await read(
-        await manager.fetch(`${live}/departments`, json('POST', candidate)),
-        409,
-      ),
-    ).toMatchObject({ error: { reason: 'ORGANIZATION_BUSY' } });
+    const response = await manager.fetch(
+      `${live}/departments`,
+      json('POST', candidate),
+    );
+    if (response.status !== 409 && lockError)
+      throw new Error(`Expected 409, received ${response.status}`, {
+        cause: lockError,
+      });
+    expect(await read(response, 409)).toMatchObject({
+      error: { reason: 'ORGANIZATION_BUSY' },
+    });
   } finally {
+    client.off('query-error', recordQueryError);
     release.resolve();
     await holder;
   }

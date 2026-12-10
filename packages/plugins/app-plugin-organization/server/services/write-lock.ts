@@ -9,22 +9,29 @@ const lockTable = 'organizationWriteLock';
 const lockId = 1;
 const waitSeconds = 5;
 
-function isLockTimeout(error: unknown): boolean {
+function isLockTimeout(dialect: string, error: unknown): boolean {
   for (let current = error; current && typeof current === 'object';) {
-    const { code, number, errorNum, cause, originalError } = current as {
-      code?: string;
-      number?: number;
-      errorNum?: number;
-      cause?: unknown;
-      originalError?: unknown;
-    };
+    const { code, number, errorNum, message, cause, originalError } =
+      current as {
+        code?: string;
+        number?: number;
+        errorNum?: number;
+        message?: string;
+        cause?: unknown;
+        originalError?: unknown;
+      };
     if (
       code === '55P03' || // PostgreSQL lock_timeout
       code === 'ER_LOCK_WAIT_TIMEOUT' ||
       code === 'SQLITE_BUSY' ||
       code === 'SQLITE_BUSY_SNAPSHOT' ||
       number === 1222 || // SQL Server LOCK_TIMEOUT
-      errorNum === 30006 // Oracle FOR UPDATE WAIT
+      (dialect === 'oracle' &&
+        (errorNum === 54 ||
+          errorNum === 30006 ||
+          code === 'ORA-00054' ||
+          code === 'ORA-30006' ||
+          /\bORA-(?:00054|30006):/.test(message ?? '')))
     )
       return true;
     current = cause ?? originalError;
@@ -82,35 +89,31 @@ export async function lockOrganization(
         break;
       }
       case 'mysql': {
-        const [[settings]] = await client.raw<[[{ timeout: number }]]>(
-          'select @@session.innodb_lock_wait_timeout as timeout',
-        );
+        const [[{ timeout }]] = await client.raw<
+          [[{ timeout: number | string }]]
+        >('select @@session.innodb_lock_wait_timeout as timeout');
         await client.raw('set session innodb_lock_wait_timeout = ?', [
           waitSeconds,
         ]);
         try {
           [rows] = await client.raw<[unknown[]]>(`${sql} for update`, bindings);
         } finally {
+          // MySQL can return the system variable as a string, but SET requires an integer.
           await client.raw('set session innodb_lock_wait_timeout = ?', [
-            settings.timeout,
+            Number(timeout),
           ]);
         }
         break;
       }
       case 'mssql': {
-        const [settings] = await client.raw<[{ timeout: number }]>(
-          'select @@lock_timeout as timeout',
+        const where = sql.lastIndexOf(' where ');
+        const select = `${sql.slice(0, where)} with (updlock, rowlock)${sql.slice(where)}`;
+        // Tedious executes raw SQL via sp_executesql, which restores SET options
+        // at the end of the batch. Set the timeout in the same batch as the lock.
+        rows = await client.raw<unknown[]>(
+          `set lock_timeout ${waitSeconds * 1000}; ${select}`,
+          bindings,
         );
-        await client.raw(`set lock_timeout ${waitSeconds * 1000}`);
-        try {
-          const where = sql.lastIndexOf(' where ');
-          rows = await client.raw<unknown[]>(
-            `${sql.slice(0, where)} with (updlock, rowlock)${sql.slice(where)}`,
-            bindings,
-          );
-        } finally {
-          await client.raw(`set lock_timeout ${settings.timeout}`);
-        }
         break;
       }
       case 'oracle':
@@ -126,7 +129,7 @@ export async function lockOrganization(
     }
     if (rows.length !== 1) throw new Error('Organization lock row is missing.');
   } catch (error) {
-    if (!isLockTimeout(error)) throw error;
+    if (!isLockTimeout(connection.dialect, error)) throw error;
     throw new ApiError({
       status: 'ABORTED',
       domain: 'organization',
