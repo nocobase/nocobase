@@ -20,6 +20,7 @@ import {
   SingleRecordResource,
   createCurrentRecordMetaFactory,
   createRecordResolveOnServerWithLocal,
+  observer,
   tExpr,
 } from '@nocobase/flow-engine';
 import { Pagination, Space } from 'antd';
@@ -154,8 +155,8 @@ export class DetailsBlockModel extends CollectionBlockModel<{
           simple
           pageSize={1}
           showSizeChanger={false}
-          defaultCurrent={resource.getPage()}
-          total={resource.getTotalPage()}
+          current={resource.getPage()}
+          total={resource.getCount()}
           onChange={this.handlePageChange}
           style={{ display: 'inline-block' }}
         />
@@ -182,6 +183,7 @@ export class DetailsBlockModel extends CollectionBlockModel<{
   renderComponent() {
     const { colon, labelAlign, labelWidth, labelWrap, layout } = this.props;
     const isConfigMode = !!this.context.flowSettingsEnabled;
+    const showActionBar = isConfigMode || !!this.findSubModel('actions', (action) => !action.hidden);
     const disableRuntimeActions = !isConfigMode && !this.hasAvailableData();
     const { heightMode, height } = this.decoratorProps;
     return (
@@ -189,6 +191,7 @@ export class DetailsBlockModel extends CollectionBlockModel<{
         model={this}
         gridModel={this.subModels.grid}
         isConfigMode={isConfigMode}
+        showActionBar={showActionBar}
         heightMode={heightMode}
         height={height}
         layoutProps={{ colon, labelAlign, labelWidth, labelWrap, layout }}
@@ -226,10 +229,13 @@ export class DetailsBlockModel extends CollectionBlockModel<{
   }
 }
 
+export const DetailsPagination = observer(({ model }: { model: DetailsBlockModel }) => model.renderPagination());
+
 const DetailsBlockContent = ({
   model,
   gridModel,
   isConfigMode,
+  showActionBar,
   heightMode,
   height,
   layoutProps,
@@ -238,6 +244,7 @@ const DetailsBlockContent = ({
   model: DetailsBlockModel;
   gridModel: DetailsGridModel;
   isConfigMode: boolean;
+  showActionBar: boolean;
   heightMode?: string;
   height?: number;
   layoutProps?: any;
@@ -287,7 +294,7 @@ const DetailsBlockContent = ({
           style={{
             textAlign: 'right',
             lineHeight: '0px',
-            paddingBottom: isConfigMode && model.context.themeToken.padding,
+            paddingBottom: showActionBar ? model.context.themeToken.padding : undefined,
           }}
         >
           {actions}
@@ -297,7 +304,9 @@ const DetailsBlockContent = ({
           model={gridModel}
           showFlowSettings={false}
         />
-        <div ref={paginationRef}>{model.renderPagination()}</div>
+        <div ref={paginationRef}>
+          <DetailsPagination model={model} />
+        </div>
       </div>
     </FormComponent>
   );

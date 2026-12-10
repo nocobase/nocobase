@@ -7,8 +7,8 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { App, Switch, Tooltip } from 'antd';
+import React, { Suspense, lazy, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { App, Form, Skeleton, Switch, Tooltip } from 'antd';
 import { createForm, onFieldChange, onFieldValueChange } from '@formily/core';
 import { useField, useForm, useFormEffects } from '@formily/react';
 
@@ -24,6 +24,7 @@ import {
   useResourceContext,
 } from '@nocobase/client';
 
+import { useWorkflowCopy } from '../shared/useWorkflowCopy';
 import { ExecutionLink } from './ExecutionLink';
 import { ExecutionResourceProvider } from './ExecutionResourceProvider';
 import { WorkflowLink } from './WorkflowLink';
@@ -31,11 +32,11 @@ import OpenDrawer from './components/OpenDrawer';
 import { workflowSchema } from './schemas/workflows';
 import { ExecutionStatusColumn } from './components/ExecutionStatus';
 import WorkflowPlugin from '.';
-import { RadioWithTooltip } from './components';
+import { Fieldset, RadioWithTooltip } from './components';
 import { useRefreshActionProps } from './hooks/useRefreshActionProps';
 import { useTranslation } from 'react-i18next';
 import { TriggerOptionRender } from './components/TriggerOptionRender';
-import { NAMESPACE } from './locale';
+import { lang, NAMESPACE } from './locale';
 import { CategoryTabs } from './WorkflowCategoryTabs';
 import { EnumerationField } from './components/EmunerationField';
 import { useResourceFilterActionProps } from './hooks/useResourceFilterActionProps';
@@ -102,24 +103,21 @@ function useRevisionAction() {
   const { setVisible } = useActionContext();
   const { [targetKey]: filterByTk } = useRecord();
   const form = useForm();
-  const field = useField();
+  const { copying, runCopy } = useWorkflowCopy(lang('Copying workflow…'), async () => {
+    await resource.revision({ filterByTk, values: form.values });
+    message.success(t('Operation succeeded'));
+    refresh();
+    setVisible(false);
+  });
 
   return {
+    loading: copying,
     async run() {
       try {
         await form.submit();
-        field.data = field.data || {};
-        field.data.loading = true;
-        await resource.revision({ filterByTk, values: form.values });
-        message.success(t('Operation succeeded'));
-        refresh();
-        setVisible(false);
+        await runCopy();
       } catch (error) {
         console.error(error);
-      } finally {
-        if (field.data) {
-          field.data.loading = false;
-        }
       }
     },
   };
@@ -177,6 +175,20 @@ function TriggerPresetFieldset() {
   });
 
   const trigger = triggerType ? workflowPlugin.triggers.get(triggerType) : null;
+  const PresetFieldset = useMemo(
+    () => (!trigger?.presetFieldset && trigger?.PresetFieldsetLoader ? lazy(trigger.PresetFieldsetLoader) : null),
+    [trigger],
+  );
+
+  if (PresetFieldset) {
+    return (
+      <TriggerPresetFieldsetLoaderBridge
+        key={triggerType}
+        PresetFieldset={PresetFieldset}
+        defaultConfig={trigger?.createDefaultConfig?.() ?? {}}
+      />
+    );
+  }
 
   if (!trigger?.presetFieldset) {
     return null;
@@ -200,6 +212,42 @@ function TriggerPresetFieldset() {
         },
       }}
     />
+  );
+}
+
+function TriggerPresetFieldsetLoaderBridge({
+  PresetFieldset,
+  defaultConfig,
+}: {
+  PresetFieldset: React.ComponentType;
+  defaultConfig: Record<string, any>;
+}) {
+  const formilyForm = useForm();
+  const [form] = Form.useForm();
+
+  const onValuesChange = useCallback(
+    (_changed: unknown, values: { config?: Record<string, any> }) => {
+      formilyForm.setValuesIn('config', values.config ?? {});
+    },
+    [formilyForm],
+  );
+
+  useEffect(() => {
+    const initialConfig = { ...defaultConfig, ...(formilyForm.values?.config ?? {}) };
+    form.setFieldsValue({ config: initialConfig });
+    formilyForm.setValuesIn('config', initialConfig);
+  }, [defaultConfig, form, formilyForm]);
+
+  return (
+    <Form form={form} layout="vertical" onValuesChange={onValuesChange}>
+      <Form.Item label={lang('Trigger configuration')}>
+        <Fieldset>
+          <Suspense fallback={<Skeleton active paragraph={{ rows: 2 }} />}>
+            <PresetFieldset />
+          </Suspense>
+        </Fieldset>
+      </Form.Item>
+    </Form>
   );
 }
 

@@ -36,6 +36,14 @@ export type LLMProviderInvokeOptions = {
   [key: string]: any;
 };
 
+export type ReasoningMode = 'default' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+
+export type ReasoningOptions = {
+  mode: ReasoningMode;
+};
+
+export type ResolvedReasoningOptions = Pick<LLMProviderInvokeOptions, 'modelKwargs' | 'modelRequestParams'>;
+
 export type LLMModelRequestBuilderResult = {
   context: AIChatContext;
   options?: LLMProviderInvokeOptions;
@@ -46,10 +54,26 @@ export type LLMModelRequestBuilder = (input: {
   options?: LLMProviderInvokeOptions;
 }) => LLMModelRequestBuilderResult;
 
+export type LLMProviderRequestContext = {
+  sessionId?: string;
+};
+
 export interface LLMProviderOptions {
   app: Application;
   serviceOptions?: Record<string, any>;
   modelOptions?: Record<string, any>;
+  requestContext?: LLMProviderRequestContext;
+}
+
+// OpenCode Zen / Go require a custom User-Agent and a stable per-conversation `x-opencode-session` header
+// https://opencode.ai/docs/go/#where-can-i-use-it
+function isOpenCodeBaseURL(baseURL: string): boolean {
+  try {
+    const { hostname } = new URL(baseURL);
+    return hostname === 'opencode.ai' || hostname.endsWith('.opencode.ai');
+  } catch {
+    return false;
+  }
 }
 
 function assertBaseURLString(baseURL: unknown): asserts baseURL is string {
@@ -95,6 +119,8 @@ export abstract class LLMProvider {
   serviceOptions: Record<string, any>;
   modelOptions: Record<string, any> | undefined;
   chatModel: any;
+  protected modelReasoningOptions: ReasoningOptions | undefined;
+  protected requestContext: LLMProviderRequestContext;
 
   abstract createModel(): BaseChatModel | any;
 
@@ -103,17 +129,24 @@ export abstract class LLMProvider {
   }
 
   constructor(opts: LLMProviderOptions) {
-    const { app, serviceOptions, modelOptions } = opts;
+    const { app, serviceOptions, modelOptions, requestContext } = opts;
     this.app = app;
     this.serviceOptions = resolveServiceOptions(serviceOptions, app);
+    this.requestContext = requestContext ?? {};
     if (modelOptions) {
-      this.modelOptions = modelOptions;
+      const { _reasoning, ...restModelOptions } = modelOptions;
+      this.modelReasoningOptions = _reasoning;
+      this.modelOptions = restModelOptions;
       this.chatModel = this.createModel();
     }
   }
 
   protected getModelRequestBuilder(_model?: string): LLMModelRequestBuilder | null {
     return null;
+  }
+
+  protected resolveReasoningOptions(_reasoning?: ReasoningOptions): ResolvedReasoningOptions {
+    return {};
   }
 
   prepareChain(context: AIChatContext) {
@@ -192,6 +225,7 @@ export abstract class LLMProvider {
         method: 'GET',
         url,
         headers: {
+          ...this.getDefaultHeaders(),
           Authorization: `Bearer ${apiKey}`,
         },
       });
@@ -219,7 +253,9 @@ export abstract class LLMProvider {
   }
 
   async parseAttachment(ctx: Context, attachment: AttachmentModel): Promise<ParsedAttachmentResult> {
-    if (!attachment?.storageId || !attachment?.filename) {
+    const dataSourceKey = attachment?.source?.dataSourceKey;
+    const isExternalAttachment = Boolean(dataSourceKey && dataSourceKey !== 'main');
+    if ((!attachment?.storageId && !isExternalAttachment) || !attachment?.filename) {
       return {
         placement: 'system',
         content:
@@ -407,8 +443,13 @@ export abstract class LLMProvider {
     return err?.message ?? 'Unexpected LLM service error';
   }
 
-  reshapeAIMessage(_options: { aiMessage: AIMessage; values: AIMessageInput }) {}
+  prepareStoredAssistantAdditionalKwargs(
+    additionalKwargs?: Record<string, unknown>,
+  ): Record<string, unknown> | undefined {
+    return additionalKwargs;
+  }
 
+  reshapeAIMessage(_options: { aiMessage: AIMessage; values: AIMessageInput }) {}
   protected get documentLoader(): CachedDocumentLoader {
     return this.aiPlugin.documentLoaders.cached;
   }
@@ -419,6 +460,29 @@ export abstract class LLMProvider {
       throw new Error('baseURL is required');
     }
     return normalizeBaseURL(baseURL);
+  }
+
+  /**
+   * Headers every provider must merge into its model client. Decided by the resolved baseURL; returns an empty object
+   * when the target service needs no extra headers.
+   */
+  protected getDefaultHeaders(): Record<string, string> {
+    let baseURL: string;
+    try {
+      baseURL = this.getResolvedBaseURL();
+    } catch {
+      return {};
+    }
+    if (!isOpenCodeBaseURL(baseURL)) {
+      return {};
+    }
+    const headers: Record<string, string> = {
+      'User-Agent': `NocoBase/${this.app.getVersion()}`,
+    };
+    if (this.requestContext.sessionId) {
+      headers['x-opencode-session'] = this.requestContext.sessionId;
+    }
+    return headers;
   }
 
   protected buildRequestURL(pathname: string): string {

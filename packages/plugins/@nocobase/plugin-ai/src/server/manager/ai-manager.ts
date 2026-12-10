@@ -10,8 +10,10 @@
 import {
   LLMProvider,
   LLMProviderOptions,
+  LLMProviderRequestContext,
   EmbeddingProvider,
   EmbeddingProviderOptions,
+  ReasoningOptions,
 } from '../llm-providers/provider';
 import PluginAIServer from '../plugin';
 import _ from 'lodash';
@@ -26,6 +28,7 @@ export type LLMProviderMeta = {
   provider: new (opts: LLMProviderOptions) => LLMProvider;
   embedding?: new (opts: EmbeddingProviderOptions) => EmbeddingProvider;
   supportWebSearch?: boolean;
+  webSearchModels?: string[];
 };
 
 export enum SupportedModel {
@@ -37,6 +40,7 @@ export type LLMModelOptions = {
   llmService: string;
   model: string;
   webSearch?: boolean;
+  reasoning?: ReasoningOptions;
 };
 
 export type EnabledLLMModel = {
@@ -51,6 +55,7 @@ export type EnabledLLMService = {
   providerTitle?: string;
   enabledModels: EnabledLLMModel[];
   supportWebSearch: boolean;
+  webSearchModels?: string[];
   isToolConflict: boolean;
 };
 
@@ -65,11 +70,12 @@ export class AIManager {
 
   listLLMProviders() {
     const providers = this.llmProviders.entries();
-    return Array.from(providers).map(([name, { title, supportedModel, supportWebSearch }]) => ({
+    return Array.from(providers).map(([name, { title, supportedModel, supportWebSearch, webSearchModels }]) => ({
       name,
       title,
       supportedModel: supportedModel ?? [SupportedModel.LLM],
       supportWebSearch: supportWebSearch ?? false,
+      webSearchModels,
     }));
   }
 
@@ -126,6 +132,7 @@ export class AIManager {
       providerTitle: providerMeta.title,
       enabledModels,
       supportWebSearch: providerMeta.supportWebSearch ?? false,
+      webSearchModels: providerMeta.webSearchModels,
       isToolConflict: providerClient.isToolConflict(),
     };
   }
@@ -156,8 +163,8 @@ export class AIManager {
     return getRecommendedModels(provider);
   }
 
-  async getLLMService(options: LLMModelOptions) {
-    const { llmService, model, webSearch } = options ?? {};
+  async getLLMService(options: LLMModelOptions, requestContext?: LLMProviderRequestContext) {
+    const { llmService, model, webSearch, reasoning } = options ?? {};
 
     // model is required - it's set by the frontend ModelSwitcher
     if (!llmService || !model) {
@@ -172,6 +179,10 @@ export class AIManager {
 
     if (webSearch === true) {
       modelOptions.builtIn = { webSearch: true };
+    }
+
+    if (reasoning) {
+      modelOptions._reasoning = reasoning;
     }
 
     const service = await this.plugin.db.getRepository('llmServices').findOne({
@@ -189,11 +200,16 @@ export class AIManager {
       throw new Error('LLM service provider not found');
     }
 
+    if (webSearch === true && providerOptions.webSearchModels && !providerOptions.webSearchModels.includes(model)) {
+      throw new Error(`Web search is not supported by model "${model}"`);
+    }
+
     const Provider = providerOptions.provider;
     const provider = new Provider({
       app: this.plugin.app,
       serviceOptions: service.options,
       modelOptions,
+      requestContext,
     });
 
     return { provider, model, service };

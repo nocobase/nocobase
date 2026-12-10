@@ -25,7 +25,15 @@ import {
 import { StorageClassType, StorageType } from '../storages';
 import { getDocumentRoot, normalizeLocalStoragePath, resolveSafePath } from '../storages/local';
 
-const ACTIVE_CONTENT_MIMETYPES = new Set(['application/pdf', 'application/xhtml+xml', 'image/svg+xml', 'text/html']);
+const ACTIVE_CONTENT_MIMETYPES = new Set([
+  'application/pdf',
+  'application/xhtml+xml',
+  'application/xml',
+  'application/xslt+xml',
+  'image/svg+xml',
+  'text/html',
+  'text/xml',
+]);
 
 function matchesMimePattern(mimetype: string, pattern: string | string[] = '*') {
   const normalizedPattern = pattern.toString().trim();
@@ -224,10 +232,7 @@ export async function createMiddleware(ctx: Context, next: Next) {
     return next();
   }
 
-  const storageName =
-    resourceName === 'attachments'
-      ? ctx.db.getFieldByPath(attachmentField)?.options?.storage
-      : collection.options.storage;
+  const storageName = ctx.db.getFieldByPath(attachmentField)?.options?.storage || collection.options.storage;
   const plugin = ctx.app.pm.get(Plugin) as Plugin;
   const storage = Array.from(plugin.storagesCache.values()).find((storage) =>
     storageName ? storage.name === storageName : storage.default,

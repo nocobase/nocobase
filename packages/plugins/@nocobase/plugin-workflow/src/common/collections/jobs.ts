@@ -24,6 +24,10 @@ export default {
       autoIncrement: false,
     },
     {
+      type: 'integer',
+      name: 'status',
+    },
+    {
       type: 'belongsTo',
       name: 'execution',
     },
@@ -42,10 +46,6 @@ export default {
       target: 'jobs',
     },
     {
-      type: 'integer',
-      name: 'status',
-    },
-    {
       type: 'json',
       name: 'meta',
     },
@@ -54,8 +54,8 @@ export default {
       name: 'result',
     },
     {
-      type: 'json',
-      name: 'meta',
+      type: 'datetime',
+      name: 'startedAt',
     },
     /**
      * @experimental
@@ -65,4 +65,5 @@ export default {
       name: 'log',
     },
   ],
+  indexes: [{ fields: ['status', 'id'] }, { fields: ['executionId', 'nodeId', 'id'] }],
 };

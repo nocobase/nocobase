@@ -29,7 +29,6 @@ export function afterCreateForForeignKeyField(db: Database) {
     return attribute2field(attr);
   }
 
-  // Foreign key types are only integer and string
   function attribute2field(attribute: any) {
     let type = 'bigInt';
 
@@ -104,6 +103,7 @@ export function afterCreateForForeignKeyField(db: Database) {
       const createOptions = {
         values: {
           isForeignKey: true,
+          ...(values.type === 'uuid' ? { autoFill: false } : {}),
           ...values,
         },
         transaction,

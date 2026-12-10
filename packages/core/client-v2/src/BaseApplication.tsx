@@ -103,6 +103,7 @@ export interface BaseApplicationOptions<TPluginType> {
   scopes?: Record<string, any>;
   router?: RouterOptions;
   designable?: boolean;
+  initializeAuthFromUrl?: boolean;
   loadRemotePlugins?: boolean;
   devDynamicImport?: DevDynamicImport;
   disableAcl?: boolean;
@@ -161,6 +162,7 @@ export abstract class BaseApplication<
 
   model: ApplicationModel;
 
+  private appliedAuthCallback?: { token: string; authenticator: string | null };
   private wsAuthorized = false;
   apps: {
     Component?: AnyComponent | null;
@@ -235,6 +237,29 @@ export abstract class BaseApplication<
     });
     this.initListeners();
     this.afterManagersInitialized();
+    if (options.initializeAuthFromUrl && typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('authenticator')) {
+        this.applyAuthCallback(params);
+      }
+    }
+  }
+
+  // The router cleans the URL after mount. Do not replay a startup token that a
+  // request has since renewed or rejected while plugins were loading.
+  applyAuthCallback(params: URLSearchParams) {
+    const token = params.get('token');
+    if (!token) {
+      this.appliedAuthCallback = undefined;
+      return false;
+    }
+    const authenticator = params.get('authenticator');
+    if (this.appliedAuthCallback?.token !== token || this.appliedAuthCallback.authenticator !== authenticator) {
+      this.appliedAuthCallback = { token, authenticator };
+      this.apiClient.auth.setAuthenticator(authenticator);
+      this.apiClient.auth.setToken(token);
+    }
+    return true;
   }
 
   /**
@@ -274,6 +299,8 @@ export abstract class BaseApplication<
     this.eventBus.addEventListener('auth:tokenChanged', (event: Event) => {
       const detail = (event as CustomEvent<AuthTokenPayload>).detail;
       if (!detail?.token) {
+        // 登录态已结束（退出登录或 token 失效），清空路由缓存，避免下一个用户沿用上一个用户的可访问路由。
+        this.context.routeRepository?.clear();
         return;
       }
       this.setTokenInWebSocket(detail);

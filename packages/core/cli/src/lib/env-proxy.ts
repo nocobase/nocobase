@@ -775,6 +775,7 @@ type EnvProxyNginxRenderContext = {
   distPath: string;
   distRootDir: string;
   entryDir: string;
+  pluginStaticsPath: string;
   publicDir: string;
   esmCdnBaseUrl: string;
   esmCdnSuffix: string;
@@ -796,6 +797,7 @@ function buildNginxManagedConfigBlock(context: EnvProxyNginxRenderContext): stri
   const v2PublicPathNoTrailingSlash = trimTrailingSlash(context.v2PublicPath);
   const apiBasePathNoTrailingSlash = trimTrailingSlash(context.apiBasePath);
   const appPublicPathNoTrailingSlash = trimTrailingSlash(context.appPublicPath);
+  const fileAccessPath = `${context.appPublicPath}files/`;
   const isRootMounted = context.appPublicPath === '/';
   const appPublicPathRedirectBlock = isRootMounted
     ? ''
@@ -817,6 +819,24 @@ function buildNginxManagedConfigBlock(context: EnvProxyNginxRenderContext): stri
     `    include ${context.snippetsDir}/mime-types.conf;`,
     `    include ${context.snippetsDir}/gzip.conf;`,
     '',
+    `    location ^~ ${context.pluginStaticsPath} {`,
+    `        proxy_pass ${context.backendUrl};`,
+    `        include ${context.snippetsDir}/proxy-location.conf;`,
+    '    }',
+    '',
+    '    location = /_nocobase_legacy_file_auth {',
+    '        internal;',
+    `        proxy_pass ${context.backendUrl}${context.apiBasePath}auth:checkLegacyFileAccess;`,
+    '        proxy_pass_request_body off;',
+    '        proxy_set_header Content-Length "";',
+    '        proxy_set_header Cookie $http_cookie;',
+    '        proxy_set_header Authorization $http_authorization;',
+    '        proxy_set_header X-App $legacy_file_app;',
+    '        proxy_set_header X-Original-URI $request_uri;',
+    '        proxy_set_header Host $final_host;',
+    '        proxy_set_header X-Forwarded-Proto $upstream_x_forwarded_proto;',
+    '    }',
+    '',
     `    location ${context.appPublicPath}storage/uploads/ {`,
     `        alias ${context.uploadsDir}/;`,
     `        include ${context.snippetsDir}/uploads-location.conf;`,
@@ -833,6 +853,20 @@ function buildNginxManagedConfigBlock(context: EnvProxyNginxRenderContext): stri
     `        proxy_pass ${context.backendUrl};`,
     `        include ${context.snippetsDir}/proxy-location.conf;`,
     '    }',
+    '',
+    `    location ^~ ${fileAccessPath} {`,
+    `        proxy_pass ${context.backendUrl};`,
+    `        include ${context.snippetsDir}/proxy-location.conf;`,
+    '    }',
+    ...(!isRootMounted
+      ? [
+          '',
+          '    location ^~ /files/ {',
+          `        proxy_pass ${context.backendUrl};`,
+          `        include ${context.snippetsDir}/proxy-location.conf;`,
+          '    }',
+        ]
+      : []),
     '',
     `    location = ${apiBasePathNoTrailingSlash} {`,
     `        return 308 ${context.apiBasePath}$is_args$args;`,
@@ -924,6 +958,7 @@ async function buildEnvProxyNginxRenderContext(
     distPath: source.settings.distPath,
     distRootDir: mappedDistRootDir,
     entryDir: mappedEntryDir,
+    pluginStaticsPath: source.settings.pluginStaticsPath,
     publicDir: mappedPublicDir,
     esmCdnBaseUrl: source.settings.esmCdnBaseUrl,
     esmCdnSuffix: source.settings.esmCdnSuffix,
@@ -1436,20 +1471,41 @@ function renderNginxLocationTemplate(context: EnvProxyTemplateContext): string {
   const wsProxyPassTarget = `http://${context.proxyHost}:${context.apiPort}${context.wsPath}`;
   const apiBasePathNoTrailingSlash = trimTrailingSlash(context.apiBasePath);
 
-  return `    location ~* ^${context.appPublicPath}storage/uploads/(.*\\.md)$ {
+  return `    location = /_nocobase_legacy_file_auth {
+        internal;
+        proxy_pass http://${context.proxyHost}:${context.apiPort}${context.apiBasePath}auth:checkLegacyFileAccess;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-App $legacy_file_app;
+        proxy_set_header X-Original-URI $request_uri;
+        proxy_set_header Host $final_host;
+        proxy_set_header X-Forwarded-Proto $upstream_x_forwarded_proto;
+    }
+
+    location ~* ^${context.appPublicPath}storage/uploads/(.*\\.md)$ {
         alias ${context.uploadsPath}/$1;
         default_type text/markdown;
-        add_header Cache-Control "public";
+        auth_request /_nocobase_legacy_file_auth;
+        auth_request_set $legacy_auth_set_cookie $upstream_http_set_cookie;
+        add_header Cache-Control "private, no-store" always;
+        add_header Set-Cookie $legacy_auth_set_cookie always;
         add_header Content-Disposition "inline";
+        add_header Content-Security-Policy "sandbox" always;
         add_header X-Content-Type-Options "nosniff" always;
         access_log off;
         autoindex off;
     }
 
-    location ~* ^${context.appPublicPath}storage/uploads/(.*\\.(?:htm|html|svg|svgz|xhtml|pdf))$ {
+    location ~* ^${context.appPublicPath}storage/uploads/(.*\\.(?:htm|html|pdf|svg|svgz|xht|xhtml|xml|xsl|xslt))$ {
         alias ${context.uploadsPath}/$1;
-        add_header Cache-Control "public";
+        auth_request /_nocobase_legacy_file_auth;
+        auth_request_set $legacy_auth_set_cookie $upstream_http_set_cookie;
+        add_header Cache-Control "private, no-store" always;
+        add_header Set-Cookie $legacy_auth_set_cookie always;
         add_header Content-Disposition "attachment" always;
+        add_header Content-Security-Policy "sandbox" always;
         add_header X-Content-Type-Options "nosniff" always;
         access_log off;
         autoindex off;
@@ -1457,7 +1513,11 @@ function renderNginxLocationTemplate(context: EnvProxyTemplateContext): string {
 
     location ${context.appPublicPath}storage/uploads/ {
         alias ${context.uploadsPath}/;
-        add_header Cache-Control "public";
+        auth_request /_nocobase_legacy_file_auth;
+        auth_request_set $legacy_auth_set_cookie $upstream_http_set_cookie;
+        add_header Cache-Control "private, no-store" always;
+        add_header Set-Cookie $legacy_auth_set_cookie always;
+        add_header Content-Security-Policy "sandbox" always;
         add_header X-Content-Type-Options "nosniff" always;
         access_log off;
         autoindex off;
@@ -1507,7 +1567,12 @@ function renderNginxLocationTemplate(context: EnvProxyTemplateContext): string {
 }
 
 function renderLegacyEnvProxyAppTemplate(context: EnvProxyTemplateContext): string {
-  return `server {
+  return `map $request_uri $legacy_file_app {
+    default "";
+    ~[?&]__appName=(?<legacy_file_app_name>[A-Za-z0-9_-]+)(?:&|$) $legacy_file_app_name;
+}
+
+server {
     listen 80;
     server_name _;
     client_max_body_size 0;
@@ -1544,6 +1609,7 @@ function buildCaddyContextCommentLines(
 
 function renderCaddyAppTemplate(siteAddress: string, context: EnvProxyTemplateContext, publicDir: string): string {
   const uploadsPath = `${context.appPublicPath}storage/uploads/`;
+  const fileAccessPathMatcher = toCaddyPathMatcher(`${context.appPublicPath}files/`);
   const distPathMatcher = toCaddyPathMatcher(context.distPath);
   const uploadsPathMatcher = toCaddyPathMatcher(uploadsPath);
   const apiPathMatcher = toCaddyPathMatcher(context.apiBasePath);
@@ -1590,10 +1656,31 @@ function renderCaddyAppTemplate(siteAddress: string, context: EnvProxyTemplateCo
     `    encode zstd gzip${rootRedirectBlock}${appPublicPathRedirectBlock}${modernClientRedirectBlock}${shorthandModernClientRedirectBlock}`,
     '',
     `    handle_path ${uploadsPathMatcher} {`,
-    `        root * ${context.uploadsPath}`,
-    '        header Cache-Control public',
-    '        header X-Content-Type-Options nosniff',
-    '        file_server',
+    '        route {',
+    '            request_header -X-NocoBase-Auth-Set-Cookie',
+    `            forward_auth ${context.proxyHost}:${context.apiPort} {`,
+    `                uri ${context.apiBasePath}auth:checkLegacyFileAccess`,
+    '                header_up X-App {query.__appName}',
+    '                copy_headers Set-Cookie>X-NocoBase-Auth-Set-Cookie',
+    '            }',
+    '',
+    '            @refreshedAuth header X-NocoBase-Auth-Set-Cookie *',
+    '            header @refreshedAuth Set-Cookie {header.X-NocoBase-Auth-Set-Cookie}',
+    '            header Cache-Control "private, no-store"',
+    '            header Content-Security-Policy sandbox',
+    '            header X-Content-Type-Options nosniff',
+    '            header Content-Disposition inline',
+    '',
+    '            @activeUploadedContent path_regexp activeUploadedContent (?i)\\.(?:htm|html|pdf|svg|svgz|xht|xhtml|xml|xsl|xslt)$',
+    '            header @activeUploadedContent Content-Disposition attachment',
+    '            @download query download=1',
+    '            header @download Content-Disposition attachment',
+    '            @markdown path_regexp markdown (?i)\\.md$',
+    '            header @markdown Content-Type text/markdown',
+    '',
+    `            root * ${context.uploadsPath}`,
+    '            file_server',
+    '        }',
     '    }',
     '',
     `    handle_path ${distPathMatcher} {`,
@@ -1614,7 +1701,19 @@ function renderCaddyAppTemplate(siteAddress: string, context: EnvProxyTemplateCo
     `        reverse_proxy ${context.proxyHost}:${context.apiPort}`,
     '    }',
     '',
-    '    # Keep API and WS routes above the SPA fallbacks.',
+    '    # Keep file, API and WS routes above the SPA fallbacks.',
+    `    handle ${fileAccessPathMatcher} {`,
+    `        reverse_proxy ${context.proxyHost}:${context.apiPort}`,
+    '    }',
+    ...(context.appPublicPath === DEFAULT_APP_PUBLIC_PATH
+      ? []
+      : [
+          '',
+          '    handle /files/* {',
+          `        reverse_proxy ${context.proxyHost}:${context.apiPort}`,
+          '    }',
+        ]),
+    '',
     `    handle ${apiPathMatcher} {`,
     `        reverse_proxy ${context.proxyHost}:${context.apiPort}`,
     '    }',

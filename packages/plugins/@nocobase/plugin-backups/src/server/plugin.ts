@@ -9,12 +9,13 @@
 
 import { Cache } from '@nocobase/cache';
 import { LockAcquireError, Releaser } from '@nocobase/lock-manager';
-import { Application, InstallOptions, Plugin } from '@nocobase/server';
+import { Application, InstallOptions, isTransient, Plugin } from '@nocobase/server';
 import parser from 'cron-parser';
 import _ from 'lodash';
 import path from 'path';
 import { BackupManager, BackupSettings } from './managers/backup';
 import { RestoreManager } from './managers/restore';
+import { authenticateDownload } from './download-token';
 import backupCliResource from './resourcers/backup-cli';
 import backupsResource from './resourcers/backups';
 import {
@@ -78,6 +79,8 @@ export class PluginBackupsServer extends Plugin {
         'id.$ne': 1,
       };
     });
+    this.app.resourceManager.use(authenticateDownload, { before: 'auth' });
+    this.app.acl.allow('backups', 'download', (ctx) => ctx.state.backupDownload === true);
     this.app.resourceManager.define(backupsResource);
     this.app.resourceManager.define(backupCliResource);
 
@@ -159,6 +162,9 @@ export class PluginBackupsServer extends Plugin {
 
   async #createBackupTimer(model?: BackupSettings): Promise<NodeJS.Timeout | null> {
     this.#cancelBackupTimer();
+    if (isTransient()) {
+      return null;
+    }
     const backupSettings: BackupSettings = model || (await this.db.getRepository(SETTINGS).findOne());
     if (backupSettings.scheduled && backupSettings.cron) {
       const interval = parser.parseExpression(backupSettings.cron, { currentDate: new Date() });

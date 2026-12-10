@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { createMockClient, type Application } from '@nocobase/client-v2';
+import { createMockClient, openView, type Application } from '@nocobase/client-v2';
 import { describe, expect, it, vi } from 'vitest';
 import { UI_LAYOUT_TYPE_DESKTOP } from '../../constants';
 
@@ -39,10 +39,7 @@ describe('PluginUiLayoutClientV2', () => {
           },
         }),
       },
-      getRouteUrl: vi.fn((pathname: string) => `/v/${pathname.replace(/^\/+/, '')}`),
-      router: {
-        getBasename: vi.fn(() => '/v/'),
-      },
+      getHref: vi.fn((pathname: string) => `/v/${pathname.replace(/^\/+/, '')}`),
       layoutManager: {
         hasLayout: vi.fn(() => false),
         registerLayout: vi.fn(),
@@ -50,6 +47,7 @@ describe('PluginUiLayoutClientV2', () => {
       flowEngine: {
         registerModelLoaders: vi.fn(),
         registerActions: vi.fn(),
+        getAction: vi.fn(() => openView),
         flowSettings: {
           registerComponents: vi.fn(),
         },
@@ -71,6 +69,7 @@ describe('PluginUiLayoutClientV2', () => {
       aclSnippet: 'pm.mobile',
       link: '/v/mobile',
     });
+    expect(app.getHref).toHaveBeenCalledWith('/mobile');
     expect(app.pluginSettingsManager.addPageTabItem).toHaveBeenCalledWith({
       menuKey: 'mobile',
       key: 'index',
@@ -157,6 +156,9 @@ describe('PluginUiLayoutClientV2', () => {
       MobileLayoutMenuItemModel: {
         loader: expect.any(Function),
       },
+      MobileUserMenuBlockModel: {
+        loader: expect.any(Function),
+      },
       MobileRootPageModel: {
         loader: expect.any(Function),
       },
@@ -186,47 +188,43 @@ describe('PluginUiLayoutClientV2', () => {
     });
   });
 
-  it('should include the sub-app router basename in the mobile settings link', async () => {
+  it.each([false, true])(
+    'should preserve popup templates regardless of plugin load order (layout first: %s)',
+    async (layoutFirst) => {
+      const { default: PluginUiLayoutClientV2 } = await import('../plugin');
+      const { default: PluginUiTemplatesClientV2 } = await import(
+        '../../../../plugin-ui-templates/src/client-v2/plugin'
+      );
+      const app = createMockClient({
+        publicPath: '/v/',
+        plugins: layoutFirst
+          ? [PluginUiLayoutClientV2, PluginUiTemplatesClientV2]
+          : [PluginUiTemplatesClientV2, PluginUiLayoutClientV2],
+      });
+      app.flowEngine.registerActions({ openView });
+      app.apiMock.onGet('uiLayouts:listEnabled').reply(200, { data: [] });
+
+      await app.load();
+
+      expect(app.flowEngine.getAction('openView').uiSchema).toHaveProperty('popupTemplateUid');
+      expect(app.flowEngine.getAction('openView').beforeParamsSave).toEqual(expect.any(Function));
+    },
+  );
+
+  it('should preserve the current sub-app path in the mobile settings link', async () => {
     const { default: PluginUiLayoutClientV2 } = await import('../plugin');
-    const app = {
-      i18n: {
-        t: vi.fn((key: string) => key),
-      },
-      pluginSettingsManager: {
-        addMenuItem: vi.fn(),
-        addPageTabItem: vi.fn(),
-        setPluginSettingsLink: vi.fn(),
-      },
-      apiClient: {
-        request: vi.fn().mockResolvedValue({ data: { data: [] } }),
-      },
-      getRouteUrl: vi.fn((pathname: string) => `/v/${pathname.replace(/^\/+/, '')}`),
-      router: {
-        getBasename: vi.fn(() => '/v/apps/sub-app/'),
-      },
-      layoutManager: {
-        hasLayout: vi.fn(() => false),
-        registerLayout: vi.fn(),
-      },
-      flowEngine: {
-        registerModelLoaders: vi.fn(),
-        registerActions: vi.fn(),
-        flowSettings: {
-          registerComponents: vi.fn(),
-        },
-      },
-    };
-    const plugin = new PluginUiLayoutClientV2({} as Record<string, never>, app as unknown as Application);
+    const app = createMockClient({
+      name: 'portal',
+      publicPath: '/nocobase/v/',
+      plugins: [PluginUiLayoutClientV2],
+    });
+    app.apiMock.onGet('uiLayouts:listEnabled').reply(200, { data: [] });
 
-    await plugin.load();
+    await app.load();
 
-    expect(app.pluginSettingsManager.addMenuItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: 'mobile',
-        link: '/v/apps/sub-app/mobile',
-      }),
-    );
-    expect(app.getRouteUrl).not.toHaveBeenCalledWith('/mobile');
+    expect(app.pluginSettingsManager.get('mobile', false)).toMatchObject({
+      link: '/nocobase/v/apps/portal/mobile',
+    });
   });
 
   it('should register custom layout routes during plugin load', async () => {

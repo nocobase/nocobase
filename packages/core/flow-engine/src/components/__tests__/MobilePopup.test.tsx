@@ -8,8 +8,11 @@
  */
 
 import React from 'react';
+import { createPortal } from 'react-dom';
+import { FlowViewContextProvider } from '../../FlowContextProvider';
+import { FlowContext } from '../../flowContext';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MobilePopup } from '../MobilePopup';
 
 vi.mock('react-i18next', () => ({
@@ -30,22 +33,27 @@ vi.mock('../../lazy-helper', () => ({
     if (name === 'Popup') {
       const Popup = ({
         children,
+        getContainer,
         bodyStyle,
         maskStyle,
         style,
       }: {
         children: React.ReactNode;
+        getContainer?: () => HTMLElement;
         bodyStyle?: React.CSSProperties;
         maskStyle?: React.CSSProperties;
         style?: React.CSSProperties;
-      }) => (
-        <div data-testid="mobile-popup" style={style}>
-          <div data-testid="mobile-popup-mask" style={maskStyle} />
-          <div data-testid="mobile-popup-body" style={bodyStyle}>
-            {children}
+      }) => {
+        const popup = (
+          <div data-testid="mobile-popup" style={style}>
+            <div data-testid="mobile-popup-mask" style={maskStyle} />
+            <div data-testid="mobile-popup-body" style={bodyStyle}>
+              {children}
+            </div>
           </div>
-        </div>
-      );
+        );
+        return getContainer ? createPortal(popup, getContainer()) : popup;
+      };
 
       return { Popup };
     }
@@ -60,6 +68,69 @@ describe('MobilePopup', () => {
   const MobilePopupWithDrawerStyles = MobilePopup as React.ComponentType<
     React.ComponentProps<typeof MobilePopup> & { styles?: { body?: React.CSSProperties } }
   >;
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('constrains the default popup to the dynamic viewport and keeps the body scrollable', () => {
+    vi.stubGlobal('CSS', {
+      supports: vi.fn((property: string, value: string) => property === 'height' && value === '100dvh'),
+    });
+
+    render(
+      <MobilePopup visible title="Title" onClose={vi.fn()}>
+        body
+      </MobilePopup>,
+    );
+
+    const maxHeight = 'calc(100dvh - var(--nb-mobile-page-header-height, 46px))';
+
+    expect(screen.getByTestId('mobile-popup')).toHaveStyle({ maxHeight });
+    expect(screen.getByTestId('mobile-popup-body')).toHaveStyle({
+      maxHeight,
+      overflowY: 'auto',
+      overflowX: 'hidden',
+    });
+  });
+
+  it('mounts both layers inside the device containing the opening view', () => {
+    render(
+      <div data-nb-mobile-popup-container data-testid="device">
+        <div data-testid="layout-content" />
+      </div>,
+    );
+    const context = new FlowContext();
+    context.defineProperty('layoutContentElement', { value: screen.getByTestId('layout-content') });
+    render(
+      <FlowViewContextProvider context={context}>
+        <MobilePopup visible onClose={vi.fn()}>
+          form
+        </MobilePopup>
+      </FlowViewContextProvider>,
+    );
+
+    const device = screen.getByTestId('device');
+    expect(device).toContainElement(screen.getByTestId('mobile-popup-mask'));
+    expect(device).toContainElement(screen.getByTestId('mobile-popup-body'));
+    expect(screen.getByTestId('mobile-popup')).toHaveStyle({ position: 'absolute', contain: 'layout paint' });
+  });
+
+  it('falls back to the layout viewport when dynamic viewport units are unavailable', () => {
+    vi.stubGlobal('CSS', {
+      supports: vi.fn(() => false),
+    });
+
+    render(
+      <MobilePopup visible title="Title" onClose={vi.fn()}>
+        body
+      </MobilePopup>,
+    );
+
+    expect(screen.getByTestId('mobile-popup-body')).toHaveStyle({
+      maxHeight: 'calc(100vh - var(--nb-mobile-page-header-height, 46px))',
+    });
+  });
 
   it('applies drawer body styles as max bounds without forcing fixed half-window height', () => {
     render(

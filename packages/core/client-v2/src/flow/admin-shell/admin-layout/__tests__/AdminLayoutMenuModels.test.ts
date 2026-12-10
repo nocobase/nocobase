@@ -19,8 +19,11 @@ import {
   AdminLayoutMenuItemModel,
   AdminLayoutModel,
   ADMIN_LAYOUT_MODEL_UID,
+  buildMenuTitleWithIcon,
   getAdminLayoutMenuMovePositionOptions,
   normalizeAdminLayoutMenuLegacyVariables,
+  observeAdminMenuRoutes,
+  findFirstV2LandingRoute,
   openAdminLayoutMenuLink,
   resolveAdminLayoutMenuLink,
   resolveAdminLayoutMenuDragMoveOptionsFromEvent,
@@ -117,6 +120,233 @@ describe('AdminLayoutModel menu items', () => {
     schemaUid: 'page-1',
     type: NocoBaseDesktopRouteType.page,
     ...options,
+  });
+
+  type MenuTitleOptions = {
+    title: string;
+    collapsed: boolean;
+    name?: React.ReactNode;
+    routeTitle?: string;
+    renderType?: 'item' | 'group';
+    tooltip?: string;
+    badgeCount?: number;
+    badgeIndicatorColor?: string;
+    badgeTextColor?: string;
+    depth?: number;
+  };
+
+  const createMenuTitle = (options: MenuTitleOptions) => {
+    const {
+      title,
+      collapsed,
+      name = title,
+      routeTitle = title,
+      renderType = 'item',
+      tooltip,
+      badgeCount,
+      badgeIndicatorColor,
+      badgeTextColor,
+      depth = 1,
+    } = options;
+
+    return React.createElement(
+      FlowEngineProvider,
+      { engine },
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ['/admin/current-page'] },
+        React.createElement(AdminLayoutMenuItemRenderer, {
+          renderType,
+          item: {
+            name,
+            path: '/admin/menu-title',
+            _runtimePath: '/apps/demo/v2/admin/menu-title',
+            _navigationMode: 'spa',
+            _isLegacy: false,
+            _depth: depth,
+            _route: {
+              type: NocoBaseDesktopRouteType.flowPage,
+              title: routeTitle,
+              tooltip,
+              schemaUid: 'menu-title',
+              options:
+                badgeCount == null
+                  ? {}
+                  : {
+                      badge: {
+                        count: badgeCount,
+                        styles: badgeIndicatorColor ? { indicator: { color: badgeIndicatorColor } } : undefined,
+                        textColor: badgeTextColor,
+                      },
+                    },
+            },
+          },
+          dom: React.createElement(
+            'span',
+            { className: 'ant-pro-base-menu-inline-item-text' },
+            collapsed ? title.slice(0, 1) : title,
+          ),
+          options: { isMobile: false, collapsed },
+        }),
+      ),
+    );
+  };
+
+  const renderMenuTitle = (options: MenuTitleOptions) => render(createMenuTitle(options));
+
+  it.each([false, true])(
+    'should use a native title without an extra tooltip trigger when collapsed is %s',
+    async (collapsed) => {
+      vi.useFakeTimers();
+      const title = 'A complete menu title that may be truncated';
+
+      try {
+        const { container } = renderMenuTitle({ title, collapsed });
+        const link = screen.getByRole('link', { name: title });
+        const menuItem = link.closest<HTMLElement>('[role="none"]');
+
+        expect(link).toHaveAttribute('title', title);
+        expect(link.parentElement).toBe(menuItem);
+        expect(menuItem).toHaveStyle({ width: '100%', minWidth: 0 });
+        expect(link).toHaveStyle({ display: 'block', width: '100%', minWidth: 0, overflow: 'hidden' });
+        expect(container.querySelector('.ant-tooltip')).not.toBeInTheDocument();
+
+        await act(async () => {
+          fireEvent.mouseEnter(link);
+          await vi.advanceTimersByTimeAsync(500);
+        });
+
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      } finally {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('should use the translated native title for an icon-wrapped nested menu name', () => {
+    const title = 'A translated nested menu title';
+    const { name } = buildMenuTitleWithIcon(
+      { title: 'menu.nested.title', icon: 'AppstoreOutlined' },
+      () => title,
+      true,
+    );
+
+    renderMenuTitle({ title, name, collapsed: true, depth: 2 });
+
+    expect(screen.getByRole('link', { name: title })).toHaveAttribute('title', title);
+  });
+
+  it('should use the translated native title for an icon-wrapped nested group name', () => {
+    const title = 'A translated nested group title';
+    const { name } = buildMenuTitleWithIcon(
+      { title: 'menu.nested.group', icon: 'AppstoreOutlined' },
+      () => title,
+      true,
+    );
+    const { container } = renderMenuTitle({
+      title,
+      name,
+      routeTitle: 'menu.nested.group',
+      renderType: 'group',
+      collapsed: true,
+      depth: 2,
+    });
+    const group = container.querySelector('[role="none"]');
+
+    expect(group).toHaveAttribute('title', title);
+    expect(group).toHaveAttribute('aria-label', title);
+  });
+
+  it('should preserve a numeric group name as the native title', () => {
+    const { container } = renderMenuTitle({
+      title: '0',
+      name: 0,
+      routeTitle: 'menu.numeric.group',
+      renderType: 'group',
+      collapsed: true,
+    });
+    const group = container.querySelector('[role="none"]');
+
+    expect(group).toHaveAttribute('title', '0');
+    expect(group).toHaveAttribute('aria-label', '0');
+  });
+
+  it.each(['item', 'group'] as const)(
+    'should let an explicit route tooltip own hover behavior for a sider %s',
+    (renderType) => {
+      const title = 'A menu title with an explicit description';
+      const { container } = renderMenuTitle({
+        title,
+        renderType,
+        collapsed: false,
+        tooltip: 'An explicitly configured menu description',
+      });
+      const titleTarget =
+        renderType === 'item' ? screen.getByRole('link', { name: title }) : container.querySelector('[role="none"]');
+
+      expect(titleTarget).not.toHaveAttribute('title');
+      expect(screen.getByRole('img', { name: 'question-circle' })).toBeInTheDocument();
+    },
+  );
+
+  it('should keep the same menu link when the sider expands', async () => {
+    vi.useFakeTimers();
+    const title = 'A title that fits after expanding';
+
+    try {
+      const { rerender } = renderMenuTitle({ title, collapsed: true });
+      const link = screen.getByRole('link', { name: title });
+
+      await act(async () => {
+        rerender(createMenuTitle({ title, collapsed: false }));
+        await vi.runOnlyPendingTimersAsync();
+      });
+
+      expect(screen.getByRole('link', { name: title })).toBe(link);
+      expect(link).toHaveAttribute('title', title);
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([true, false])(
+    'should render one badge indicator for a nested menu title when collapsed is %s',
+    (collapsed) => {
+      const title = 'A nested menu title with a badge';
+      const { container } = renderMenuTitle({ title, collapsed, badgeCount: 7 });
+
+      expect(container.querySelectorAll('.ant-badge-count')).toHaveLength(1);
+    },
+  );
+
+  it('should render one badge indicator for a top-level collapsed menu title', () => {
+    const title = 'A top-level collapsed menu title with a badge';
+    const { container } = renderMenuTitle({
+      title,
+      collapsed: true,
+      badgeCount: 7,
+      badgeTextColor: 'rgb(1, 2, 3)',
+      depth: 0,
+    });
+    const indicator = container.querySelector<HTMLElement>('.ant-badge-count');
+
+    expect(container.querySelectorAll('.ant-badge-count')).toHaveLength(1);
+    expect(indicator).toHaveStyle({ color: 'rgb(1, 2, 3)' });
+  });
+
+  it('should preserve the Ant Design indicator color when collapsed badge textColor is unset', () => {
+    const title = 'A top-level collapsed menu title with an indicator color';
+    const { container } = renderMenuTitle({
+      title,
+      collapsed: true,
+      badgeCount: 7,
+      badgeIndicatorColor: 'rgb(4, 5, 6)',
+      depth: 0,
+    });
+
+    expect(container.querySelector('.ant-badge-count')).toHaveStyle({ color: 'rgb(4, 5, 6)' });
   });
 
   it('should normalize legacy variables only inside template expressions', () => {
@@ -1210,6 +1440,150 @@ describe('AdminLayoutModel menu items', () => {
 
     expect(customAdminLayoutModel.menuRouteRefreshVersion).toBe(customRefreshBefore + 1);
     expect(defaultAdminLayoutModel.menuRouteRefreshVersion).toBe(defaultRefreshBefore);
+  });
+
+  it('should open the first visible page in a nested menu group', () => {
+    const layout = engine.createModel<AdminLayoutModel>({
+      uid: ADMIN_LAYOUT_MODEL_UID,
+      use: AdminLayoutModel,
+    });
+    const { group, flowPage } = NocoBaseDesktopRouteType;
+    layout.syncMenuRoutes([
+      {
+        id: 1,
+        type: group,
+        children: [
+          {
+            id: 2,
+            type: group,
+            children: [
+              { id: 3, type: flowPage, schemaUid: 'first' },
+              { id: 4, type: flowPage, schemaUid: 'second' },
+            ],
+          },
+        ],
+      },
+    ]);
+    const nested = layout.subModels.menuItems[0].subModels.menuItems[0];
+    const [firstPage, secondPage] = nested.subModels.menuItems;
+    const options = { designable: false, isMobile: false, t: (title: string) => title };
+    const topGroup = () => layout.toProLayoutRoute(options).children[0];
+
+    firstPage.setHidden(true);
+    expect(topGroup()).toMatchObject({
+      redirect: '/admin/second',
+      _runtimePath: '/apps/demo/v2/admin/second',
+      routes: [{ redirect: '/admin/second', routes: [{ path: '/admin/second' }] }],
+    });
+    secondPage.setHidden(true);
+    expect(topGroup()).toMatchObject({ redirect: '/admin/1', _runtimePath: null });
+    firstPage.setHidden(false);
+    expect(topGroup().redirect).toBe('/admin/first');
+  });
+
+  it('should resolve the home page from settled menu rules in accessible route order', async () => {
+    let finishRule!: () => void;
+    const rule = new Promise<void>((resolve) => {
+      finishRule = resolve;
+    });
+    const findOne = vi.fn(async ({ uid }) => ({
+      uid,
+      stepParams: { menuSettings: { linkageRules: { value: [{ enable: true }] } } },
+    }));
+    engine.setModelRepository({ findOne, save: vi.fn(), destroy: vi.fn(), move: vi.fn(), duplicate: vi.fn() });
+    const layout = engine.createModel<AdminLayoutModel>({ uid: ADMIN_LAYOUT_MODEL_UID, use: AdminLayoutModel });
+    const { group, page, flowPage } = NocoBaseDesktopRouteType;
+    const routes = [
+      { id: 1, type: page, schemaUid: 'classic' },
+      {
+        id: 2,
+        type: group,
+        children: [
+          {
+            id: 3,
+            type: group,
+            children: [
+              { id: 4, type: flowPage, schemaUid: 'first', options: { hasPersistedMenuInstanceFlow: true } },
+              { id: 5, type: flowPage, schemaUid: 'second' },
+            ],
+          },
+        ],
+      },
+      { id: 6, type: flowPage, schemaUid: 'sibling' },
+    ];
+    const resolveHome = () => layout.resolveDefaultPage(routes, findFirstV2LandingRoute);
+    const landed = vi.fn();
+    const navigation = resolveHome().then(landed);
+    const nested = layout.subModels.menuItems[1].subModels.menuItems[0];
+    const first = nested.subModels.menuItems[0];
+    const rerender = vi.spyOn(first, 'rerender').mockImplementation(async () => {
+      await rule;
+      first.setHidden(true);
+    });
+    await waitFor(() => expect(rerender).toHaveBeenCalled());
+    expect(landed).not.toHaveBeenCalled();
+    finishRule();
+    await navigation;
+    expect(landed).toHaveBeenCalledWith(expect.objectContaining({ schemaUid: 'second' }));
+    first.setHidden(false);
+    expect((await resolveHome())?.schemaUid).toBe('first');
+    nested.setHidden(true);
+    expect((await resolveHome())?.schemaUid).toBe('sibling');
+    layout.subModels.menuItems[2].setHidden(true);
+    expect(await resolveHome()).toBeUndefined();
+    expect(findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('should wait for the first nested page visibility before publishing a group link on refresh', async () => {
+    const findOne = vi.fn(async ({ uid }) => ({
+      uid,
+      stepParams: { menuSettings: { linkageRules: { value: [{ enable: true }] } } },
+    }));
+    engine.setModelRepository({ findOne, save: vi.fn(), destroy: vi.fn(), move: vi.fn(), duplicate: vi.fn() });
+    const layout = engine.createModel<AdminLayoutModel>({ uid: ADMIN_LAYOUT_MODEL_UID, use: AdminLayoutModel });
+    const { group, flowPage } = NocoBaseDesktopRouteType;
+    layout.syncMenuRoutes([
+      { id: 1, type: flowPage, schemaUid: 'sibling' },
+      {
+        id: 2,
+        type: group,
+        children: [
+          {
+            id: 3,
+            type: group,
+            children: [
+              { id: 4, type: flowPage, schemaUid: 'hidden', options: { hasPersistedMenuInstanceFlow: true } },
+              { id: 5, type: flowPage, schemaUid: 'visible' },
+            ],
+          },
+        ],
+      },
+    ]);
+    const first = layout.subModels.menuItems[1].subModels.menuItems[0].subModels.menuItems[0];
+    let finishRule!: () => void;
+    const rule = new Promise<void>((resolve) => {
+      finishRule = resolve;
+    });
+    const rerender = vi.spyOn(first, 'rerender').mockImplementation(async () => {
+      await rule;
+      first.setHidden(true);
+    });
+    const publish = vi.fn();
+    const stop = observeAdminMenuRoutes(
+      () => layout.toProLayoutRoute({ designable: false, isMobile: false, t: (title) => title }),
+      publish,
+      false,
+    );
+    await waitFor(() => expect(rerender).toHaveBeenCalled());
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0][0].children.map((item) => item.redirect)).toEqual(['/admin/sibling']);
+    finishRule();
+    await waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
+    expect(publish.mock.calls[1][0].children[1]).toMatchObject({
+      redirect: '/admin/visible',
+      routes: [{ redirect: '/admin/visible', routes: [{ path: '/admin/visible' }] }],
+    });
+    stop();
   });
 
   it('should render hidden menu item with opacity and keep original title in config mode', () => {

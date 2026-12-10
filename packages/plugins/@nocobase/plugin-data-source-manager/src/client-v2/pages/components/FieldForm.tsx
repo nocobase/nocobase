@@ -26,6 +26,7 @@ import type { DragEndEvent, DraggableAttributes, DraggableSyntheticListeners } f
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  AutoComplete,
   Button,
   Checkbox,
   Col,
@@ -140,6 +141,8 @@ const relationCollectionPropertyNames = new Set(['target']);
 const fileCollectionEnum = '{{fileCollections}}';
 const sourceKeyPropertyNames = new Set(['sourceKey']);
 const targetKeyPropertyNames = new Set(['targetKey']);
+// Foreign key candidates only: the storage types that are able to hold a reference column, same as v1.
+const foreignKeyStorageTypes = new Set(['string', 'bigInt', 'integer', 'uuid', 'uid', 'nanoid']);
 const validationConfigureItemName = 'validation';
 const optionColorLabels: Record<string, string> = {
   red: 'Red',
@@ -343,7 +346,11 @@ function toInitialValues(
   t: (key: string) => string,
 ) {
   if (field) {
-    return cloneDeep(field);
+    const values = cloneDeep(field);
+    if (values.reverseField) {
+      values.autoCreateReverseField = true;
+    }
+    return values;
   }
   const values = {
     name: randomId('f_'),
@@ -689,6 +696,88 @@ function DefaultValueControl(props: {
   return <Input disabled={disabled} value={value} onChange={(event) => onChange?.(event.target.value)} />;
 }
 
+type ConfigureSelectOption = {
+  label?: React.ReactNode;
+  value?: string | number | boolean;
+};
+
+type ConfigureSelectControlBehavior = {
+  allowClear: boolean;
+  autoSelectFirstOption: boolean;
+  showSearch: boolean;
+};
+
+const configureSelectControlPolicies: Record<string, Partial<ConfigureSelectControlBehavior>> = {
+  ForeignKey: {
+    showSearch: true,
+  },
+  SourceKey: {
+    allowClear: false,
+    autoSelectFirstOption: true,
+    showSearch: true,
+  },
+  TargetKey: {
+    showSearch: true,
+  },
+};
+
+export function resolveConfigureSelectControlBehavior(
+  name: string,
+  component: string | undefined,
+  configured: Partial<ConfigureSelectControlBehavior> = {},
+): ConfigureSelectControlBehavior {
+  const policy = component ? configureSelectControlPolicies[component] : undefined;
+  return {
+    allowClear: policy?.allowClear ?? configured.allowClear ?? true,
+    autoSelectFirstOption: policy?.autoSelectFirstOption ?? configured.autoSelectFirstOption ?? false,
+    showSearch: policy?.showSearch ?? configured.showSearch ?? relationCollectionPropertyNames.has(name),
+  };
+}
+
+export function filterConfigureSelectOption(input: string, option?: ConfigureSelectOption) {
+  const normalizedInput = input.toLowerCase();
+  return [option?.label, option?.value].some((value) =>
+    String(value ?? '')
+      .toLowerCase()
+      .includes(normalizedInput),
+  );
+}
+
+/**
+ * The collection that owns the foreign key column: the current collection for belongsTo, the through collection for
+ * belongsToMany, and the target collection for hasOne / hasMany. Same resolution as v1.
+ */
+export function resolveForeignKeyCollectionName(options: {
+  collectionName?: string;
+  through?: string;
+  target?: string;
+  type?: string;
+}) {
+  const { collectionName, target, through, type } = options;
+  if (type === 'belongsTo') {
+    return collectionName;
+  }
+  if (type === 'belongsToMany') {
+    return through;
+  }
+  return target;
+}
+
+/**
+ * Existing columns of the owning collection that are able to store a reference.
+ */
+export function getForeignKeyFieldOptions(
+  fields: Array<{ name: string; type?: string; title?: string; uiSchema?: { title?: string } }> | undefined,
+  t: (key: string) => string,
+) {
+  return (fields || [])
+    .filter((field) => field?.type && foreignKeyStorageTypes.has(field.type))
+    .map((field) => ({
+      value: field.name,
+      label: compileLegacyTemplate(field.uiSchema?.title || field.title || field.name, t),
+    }));
+}
+
 function ConfigureSelectControl(props: {
   allowClear?: boolean;
   autoSelectFirstOption?: boolean;
@@ -744,11 +833,7 @@ function ConfigureSelectControl(props: {
       value={value}
       onChange={onChange}
       {...restSelectProps}
-      filterOption={(input, option) =>
-        String((option as { label?: React.ReactNode } | undefined)?.label || '')
-          .toLowerCase()
-          .includes(input.toLowerCase())
-      }
+      filterOption={filterConfigureSelectOption}
     />
   );
 }
@@ -1196,6 +1281,8 @@ function FieldConfigurePropertyItem(props: {
   const component = schema?.['x-component'];
   const CustomComponent = component ? components?.[component] : undefined;
   const targetCollectionName = Form.useWatch('target', form);
+  const relationType = Form.useWatch('type', form);
+  const throughCollectionName = Form.useWatch('through', form);
   const autoCreateReverseField = Form.useWatch('autoCreateReverseField', form);
   const inputable = Form.useWatch('inputable', form);
   const uiSchemaEnum = Form.useWatch(['uiSchema', 'enum'], form);
@@ -1237,6 +1324,16 @@ function FieldConfigurePropertyItem(props: {
       : loadedCurrentCollection?.fields || [];
   const targetCollection = collections.find((item) => item.name === targetCollectionName);
   const targetCollectionFields = targetCollection?.fields || [];
+  const foreignKeyCollectionName = resolveForeignKeyCollectionName({
+    collectionName: collection.name,
+    target: targetCollectionName,
+    through: throughCollectionName,
+    type: relationType,
+  });
+  const foreignKeyFields =
+    foreignKeyCollectionName === collection.name
+      ? currentCollectionFields
+      : collections.find((item) => item.name === foreignKeyCollectionName)?.fields;
 
   useEffect(() => {
     if (!coreState.hasValue) {
@@ -1382,10 +1479,41 @@ function FieldConfigurePropertyItem(props: {
     );
   }
 
+  if (component === 'ForeignKey' && context.createMainOnly && getCollectionTemplate(collection) !== 'view') {
+    const options = getForeignKeyFieldOptions(foreignKeyFields, t);
+    return (
+      <Form.Item
+        name={namePath}
+        label={title}
+        tooltip={tooltip}
+        rules={[
+          { required: !!schema?.required },
+          {
+            validator: (_, value: string | undefined) => {
+              if (!value || options.some((option) => option.value === value) || fieldNamePattern.test(value)) {
+                return Promise.resolve();
+              }
+              return Promise.reject(new Error(t(fieldNameDescription)));
+            },
+          },
+        ]}
+      >
+        <AutoComplete
+          {...componentProps}
+          disabled={disabled}
+          options={options}
+          filterOption={filterConfigureSelectOption}
+          allowClear
+        />
+      </Form.Item>
+    );
+  }
+
   if (
     component === 'Select' ||
     component === 'CollectionSelect' ||
     component === 'RemoteSelect' ||
+    component === 'ForeignKey' ||
     component === 'TargetKey' ||
     component === 'SourceKey'
   ) {
@@ -1403,26 +1531,33 @@ function FieldConfigurePropertyItem(props: {
               value: field.name,
               label: compileLegacyTemplate(field.uiSchema?.title || field.name, t),
             }))
-        : relationCollectionPropertyNames.has(name) &&
-            collectionOptionComponents.has(component) &&
-            !Array.isArray(schema?.enum)
-          ? getCollectionOptions(
-              collections.filter((item) => item.name && item.name !== collection.name),
-              t,
-            )
-          : schema?.enum === '{{collections}}'
-            ? getCollectionOptions(collections, t)
-            : schema?.enum === fileCollectionEnum
-              ? getFileCollectionOptions(collections, t)
-              : component === 'CollectionSelect' || component === 'RemoteSelect'
-                ? getCollectionOptions(collections, t)
-                : normalizeSchemaEnum(schema?.enum, t);
+        : component === 'ForeignKey'
+          ? getForeignKeyFieldOptions(foreignKeyFields, t)
+          : relationCollectionPropertyNames.has(name) &&
+              collectionOptionComponents.has(component) &&
+              !Array.isArray(schema?.enum)
+            ? getCollectionOptions(
+                collections.filter((item) => item.name && item.name !== collection.name),
+                t,
+              )
+            : schema?.enum === '{{collections}}'
+              ? getCollectionOptions(collections, t)
+              : schema?.enum === fileCollectionEnum
+                ? getFileCollectionOptions(collections, t)
+                : component === 'CollectionSelect' || component === 'RemoteSelect'
+                  ? getCollectionOptions(collections, t)
+                  : normalizeSchemaEnum(schema?.enum, t);
 
-    const { filter, multiple, ...selectProps } = componentProps;
+    const { autoSelectFirstOption, filter, multiple, ...selectProps } = componentProps;
     const resolvedSelectProps = {
       ...selectProps,
       mode: multiple ? 'multiple' : selectProps.mode,
     };
+    const selectControlBehavior = resolveConfigureSelectControlBehavior(name, component, {
+      allowClear: selectProps.allowClear,
+      autoSelectFirstOption,
+      showSearch: selectProps.showSearch,
+    });
     const filteredOptions =
       typeof filter === 'function'
         ? fieldOptions.filter((option) => {
@@ -1439,14 +1574,14 @@ function FieldConfigurePropertyItem(props: {
         rules={schema?.required ? [{ required: true }] : undefined}
       >
         <ConfigureSelectControl
-          allowClear={component === 'SourceKey' ? false : selectProps.allowClear ?? true}
-          autoSelectFirstOption={component === 'SourceKey'}
+          allowClear={selectControlBehavior.allowClear}
+          autoSelectFirstOption={selectControlBehavior.autoSelectFirstOption}
           disabled={disabled}
           form={form}
           namePath={namePath}
           options={filteredOptions}
           selectProps={resolvedSelectProps}
-          showSearch={component === 'SourceKey' || resolvedSelectProps.showSearch}
+          showSearch={selectControlBehavior.showSearch}
         />
       </Form.Item>
     );
@@ -1502,7 +1637,7 @@ function FieldConfigurePropertyItem(props: {
     );
   }
 
-  if (component === 'ForeignKey' || component === 'ThroughCollection') {
+  if (component === 'ThroughCollection') {
     return (
       <Form.Item
         name={namePath}
@@ -1783,20 +1918,18 @@ export function FieldForm(props: FieldFormProps) {
       }
       values.name = generatedFieldNameRef.current;
       applyItemDefaults(values, fieldConfigureItems);
-      if ((fieldInterface?.isAssociation || configure?.isAssociation) && !get(values, 'source')) {
-        set(values, 'source', props.collection.name);
-      }
+    } else if (!values.reverseField && fieldInterfaceOptions?.default?.reverseField) {
+      values.autoCreateReverseField = false;
+      values.reverseField = cloneDeep(fieldInterfaceOptions.default.reverseField);
+      values.reverseField.name = randomId('f_');
+      set(
+        values.reverseField,
+        'uiSchema.title',
+        compileLegacyTemplateText(props.collection.title || props.collection.name, t),
+      );
     }
     return values;
-  }, [
-    configure?.isAssociation,
-    fieldConfigureItems,
-    fieldInterface?.isAssociation,
-    fieldInterfaceOptions,
-    props.collection.name,
-    props.field,
-    t,
-  ]);
+  }, [fieldConfigureItems, fieldInterfaceOptions, props.collection.name, props.collection.title, props.field, t]);
   const initialValuesKey = useMemo(
     () =>
       buildInitialValuesKey({
@@ -1931,9 +2064,6 @@ export function FieldForm(props: FieldFormProps) {
       };
       const nextValues = toInitialValues(nextOptions, undefined, t);
       applyItemDefaults(nextValues, nextConfigure?.items || []);
-      if ((nextFieldInterface?.isAssociation || nextConfigure?.isAssociation) && !get(nextValues, 'source')) {
-        set(nextValues, 'source', props.collection.name);
-      }
       if (currentTitle) {
         set(nextValues, 'uiSchema.title', currentTitle);
       }
@@ -2002,7 +2132,9 @@ export function FieldForm(props: FieldFormProps) {
         }
         form.setFieldValue('name', generatedFieldNameRef.current);
       }
-      const formValues = await form.validateFields();
+      await form.validateFields();
+      // Preserve metadata without registered form items, such as reverseField.key.
+      const formValues = cloneDeep(form.getFieldsValue(true));
       await configure?.validate?.(formValues, {
         mode: props.mode,
         fieldInterface: fieldInterfaceOptions,

@@ -8,6 +8,7 @@
  */
 
 import { storagePathJoin } from '@nocobase/utils';
+import type { Collection } from '@nocobase/database';
 import path from 'path';
 import fs from 'fs/promises';
 import os from 'os';
@@ -19,12 +20,15 @@ import { STORAGE_TYPE_LOCAL } from '../../constants';
 import {
   cloudFilenameGetter,
   getFileKey,
+  getFileRecordValue,
+  hasStandardFileId,
   normalizeDocumentRoot,
   normalizeStorageSubPath,
   resolveStoragePath,
 } from '../utils';
 import {
   getRepairedAttachmentValues,
+  registerRepairFilenamesCommand,
   repairAttachmentFilenames,
   replaceInvisibleChars,
 } from '../commands/repair-filenames';
@@ -77,6 +81,18 @@ describe('file manager > utils', () => {
   let db;
   let plugin: PluginFileManagerServer;
   let StorageRepo;
+
+  it('recognizes the standard id exposed by a data source collection facade', () => {
+    const collection = {
+      getField: (name: string) => (name === 'id' ? { name: 'id' } : undefined),
+      model: {
+        primaryKeyAttribute: 'id',
+      },
+    } as unknown as Collection;
+
+    expect(hasStandardFileId(collection)).toBe(true);
+    expect(getFileRecordValue({ id: 1, storageId: 2 }, 'storageId')).toBe(2);
+  });
   let AttachmentRepo;
   let FileRepo;
   let local;
@@ -99,6 +115,18 @@ describe('file manager > utils', () => {
 
   afterEach(async () => {
     await app.destroy();
+  });
+
+  it('loads plugin commands after static registration without duplicating the repair command', async () => {
+    registerRepairFilenamesCommand(app);
+
+    await expect(app.pm.loadCommands()).resolves.toBeUndefined();
+
+    const repairCommands = app
+      .findCommand('file-manager')
+      .commands.filter((command) => command.name() === 'repair-filenames');
+    expect(repairCommands).toHaveLength(1);
+    expect(repairCommands[0].options.map((option) => option.long)).toEqual(['--apply', '--batch-size', '--limit']);
   });
 
   describe('getFileKey', () => {
@@ -307,10 +335,13 @@ describe('file manager > utils', () => {
       expect(MockRepairStorage.copied).toEqual([{ source: oldKey, target: newKey }]);
       expect(MockRepairStorage.deleted).toEqual([oldKey]);
 
-      const updated = await AttachmentRepo.findOne({ filterByTk: attachment.get('id') });
-      expect(updated.get('path')).toBe('mock-');
-      expect(updated.get('filename')).toBe('apply-.xlsx');
-      expect(updated.get('url')).toBe('/mock/mock-/apply-.xlsx');
+      const updated = await db.getCollection('attachments').model.findByPk(attachment.get('id'), {
+        attributes: ['path', 'filename', 'url'],
+        raw: true,
+      });
+      expect(updated.path).toBe('mock-');
+      expect(updated.filename).toBe('apply-.xlsx');
+      expect(updated.url).toBe('/mock/mock-/apply-.xlsx');
     });
 
     it('skips records when the repaired target already exists', async () => {

@@ -30,9 +30,9 @@ interface IPluginUploadFormProps {
 
 export const PluginUploadForm: FC<IPluginUploadFormProps> = ({ onClose, pluginData, isUpgrade }) => {
   const { message } = App.useApp();
+  const { t } = useTranslation();
   const useSaveValues = () => {
     const api = useAPIClient();
-    const { t } = useTranslation();
     const form = useForm();
 
     return {
@@ -114,12 +114,12 @@ export const PluginUploadForm: FC<IPluginUploadFormProps> = ({ onClose, pluginDa
                   const compressedFileRegex = /\.(zip|rar|tar|gz|bz2|tgz)$/;
                   const isCompressedFile = compressedFileRegex.test(file.name);
                   if (!isCompressedFile) {
-                    message.error('File only support zip, rar, tar, gz, bz2!');
+                    message.error(t('File only support zip, rar, tar, gz, bz2!'));
                   }
 
                   const fileSizeLimit = file.size / 1024 / 1024 < 30;
                   if (!fileSizeLimit) {
-                    message.error('File must smaller than 30MB!');
+                    message.error(t('File must smaller than 30MB!'));
                   }
                   return false;
                   return isCompressedFile && fileSizeLimit;
@@ -158,7 +158,7 @@ export const PluginUploadForm: FC<IPluginUploadFormProps> = ({ onClose, pluginDa
         },
       },
     };
-  }, [message]);
+  }, [message, t]);
 
   return <SchemaComponent scope={{ useCancel, useSaveValues }} schema={schema} />;
 };

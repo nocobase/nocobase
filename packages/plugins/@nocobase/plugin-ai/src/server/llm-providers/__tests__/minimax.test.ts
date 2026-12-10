@@ -13,7 +13,7 @@ import type { Application } from '@nocobase/server';
 import { AIMessage, AIMessageChunk, HumanMessage, ToolMessage } from '@langchain/core/messages';
 import { convertMessagesToCompletionsMessageParams } from '@langchain/openai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { encodeFile } from '../../utils';
+import { Readable } from 'node:stream';
 import { AnthropicProvider } from '../anthropic';
 import type { ReasoningChatOpenAI } from '../common/reasoning';
 import { MiniMaxProvider, minimaxProviderOptions } from '../minimax';
@@ -22,25 +22,14 @@ import { AIManager, SupportedModel } from '../../manager/ai-manager';
 import type PluginAIServer from '../../plugin';
 import { getRecommendedModels } from '../../../common/recommended-models';
 
-vi.mock('../../utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../utils')>();
-  return {
-    ...actual,
-    encodeFile: vi.fn().mockResolvedValue('encoded-video'),
-  };
-});
-
-function createApp(
-  renderedValue?: Record<string, unknown>,
-  fileURL = 'https://files.example.com/sample.mp4',
-): Application {
+function createApp(renderedValue?: Record<string, unknown>): Application {
   return {
     environment: {
       renderJsonTemplate: () => renderedValue ?? {},
     },
     pm: {
       get: () => ({
-        getFileURL: async () => fileURL,
+        getFileStream: async () => ({ stream: Readable.from(['video bytes']) }),
       }),
     },
   } as unknown as Application;
@@ -266,13 +255,13 @@ describe('MiniMax provider', () => {
     expect(m27Provider.supportsAttachment('video/mp4')).toBe(false);
   });
 
-  it('converts video attachments to compatible content blocks', async () => {
+  it.each(['MiniMax-M3', 'MiniMax-M4'])('converts %s video attachments from managed file streams', async (model) => {
     process.env.SERVER_REQUEST_WHITELIST = 'api.minimax.io';
 
     const provider = new TestMiniMaxProvider({
       app: createApp(),
       serviceOptions: { apiKey: 'test-key' },
-      modelOptions: { model: 'MiniMax-M3' },
+      modelOptions: { model },
     });
     const ctx = {} as Context;
     const attachment = { mimetype: 'video/mp4' } as AttachmentModel;
@@ -282,11 +271,10 @@ describe('MiniMax provider', () => {
       content: {
         type: 'video_url',
         video_url: {
-          url: 'data:video/mp4;base64,encoded-video',
+          url: 'data:video/mp4;base64,dmlkZW8gYnl0ZXM=',
         },
       },
     });
-    expect(encodeFile).toHaveBeenCalledWith(ctx, 'https://files.example.com/sample.mp4');
   });
 
   it('preserves video content blocks when building completion messages', () => {
@@ -348,6 +336,22 @@ describe('MiniMax provider', () => {
     });
 
     expect(provider.parseReasoningContent(new AIMessageChunk({ content: 'answer' }))).toBeNull();
+  });
+
+  it('respects a chat-level M4 effort when overriding saved workflow options', async () => {
+    process.env.SERVER_REQUEST_WHITELIST = 'api.minimax.io';
+    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) =>
+      openAIResponse('MiniMax-M4'),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const provider = new MiniMaxProvider({
+      app: createApp({ apiKey: 'test-key' }),
+      serviceOptions: { apiKey: 'test-key' },
+      modelOptions: { model: 'MiniMax-M4', reasoningEffort: 'max', _reasoning: { mode: 'low' } },
+    });
+    await provider.invoke({ messages: [{ role: 'user', content: 'hello' }] });
+    const [input, init] = fetchMock.mock.calls[0];
+    expect(await requestJSON(input, init)).toMatchObject({ thinking: { type: 'adaptive' }, reasoning_effort: 'low' });
   });
 
   it('exposes only the current models in priority order in both pickers', async () => {

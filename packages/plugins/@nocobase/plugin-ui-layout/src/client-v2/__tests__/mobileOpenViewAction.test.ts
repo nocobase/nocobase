@@ -9,21 +9,50 @@
 
 import { openView } from '@nocobase/client-v2';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mobileOpenView, resolveMobileOpenViewInputArgs, resolveMobileOpenViewParams } from '../mobileOpenViewAction';
+import {
+  createMobileOpenView,
+  resolveMobileOpenViewInputArgs,
+  resolveMobileOpenViewParams,
+} from '../mobileOpenViewAction';
+
+const mobileOpenView = createMobileOpenView();
 
 type OpenViewContext = Parameters<typeof resolveMobileOpenViewParams>[0];
 type OpenViewParams = Parameters<typeof resolveMobileOpenViewParams>[1];
 
-function createContext(inputArgs: Record<string, unknown>, isMobileLayout = false) {
+const mobileLayout = {
+  layoutModelClass: 'MobileLayoutModel',
+  childPageModelClass: 'MobileChildPageModel',
+};
+
+function createContext(inputArgs: Record<string, unknown>, isMobileLayout = false, layout?: typeof mobileLayout) {
   return {
     inputArgs,
     isMobileLayout,
+    ...(layout
+      ? {
+          layout,
+          layoutContext: {
+            isMobileLayout,
+            layout,
+          },
+        }
+      : {}),
   } as OpenViewContext;
+}
+
+function createMobileLayoutContext(inputArgs: Record<string, unknown>, isMobileLayout = true) {
+  return createContext(inputArgs, isMobileLayout, mobileLayout);
 }
 
 function createReadonlyContext(inputArgs: Record<string, unknown>) {
   const ctx = {
     isMobileLayout: true,
+    layout: mobileLayout,
+    layoutContext: {
+      isMobileLayout: true,
+      layout: mobileLayout,
+    },
     model: {
       context: {
         inputArgs: {},
@@ -65,6 +94,11 @@ function createContextWithModelInputArgs(inputArgs: Record<string, unknown>, mod
   return {
     inputArgs,
     isMobileLayout: true,
+    layout: mobileLayout,
+    layoutContext: {
+      isMobileLayout: true,
+      layout: mobileLayout,
+    },
     model: {
       context: modelContext,
     },
@@ -80,20 +114,91 @@ describe('mobileOpenViewAction', () => {
     vi.restoreAllMocks();
   });
 
+  it.each([false, true])('should preserve existing action extensions (mobile: %s)', async (mobile) => {
+    const handler = vi.fn(async (_ctx: OpenViewContext, params: OpenViewParams) => params);
+    const beforeParamsSave = vi.fn();
+    const uiSchema = { popupTemplateUid: { type: 'string' } };
+    const enhanced = createMobileOpenView({ ...openView, uiSchema, beforeParamsSave, handler });
+    const ctx = mobile ? createMobileLayoutContext({}) : createContext({});
+    const originalInputArgs = ctx.inputArgs;
+    const params = { uid: 'template-popup' };
+
+    expect(enhanced.uiSchema).toBe(uiSchema);
+    expect(enhanced.beforeParamsSave).toBe(beforeParamsSave);
+    expect(await enhanced.handler(ctx, params)).toEqual(
+      mobile ? { ...params, pageModelClass: 'MobileChildPageModel' } : params,
+    );
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler.mock.calls[0][0]).toBe(ctx);
+    expect(ctx.inputArgs).toBe(originalInputArgs);
+  });
+
   it('should replace the default child page model for mobile route replays', () => {
     const params = {
       mode: 'embed',
       pageModelClass: 'ChildPageModel',
     } as OpenViewParams;
 
-    expect(resolveMobileOpenViewParams(createContext({ isMobileLayout: true }), params)).toMatchObject({
+    expect(resolveMobileOpenViewParams(createMobileLayoutContext({ isMobileLayout: true }), params)).toMatchObject({
       mode: 'embed',
       pageModelClass: 'MobileChildPageModel',
     });
   });
 
-  it('should replace the default input page model for mobile route replays', () => {
+  it('should replace the default child page model for mobile layout route replays without layout context', () => {
+    const mobilePageSlot = document.createElement('div');
+    mobilePageSlot.className = 'nb-ui-layout-mobile-page-slot';
+    const target = document.createElement('div');
+    mobilePageSlot.appendChild(target);
+    const params = {
+      mode: 'embed',
+      pageModelClass: 'ChildPageModel',
+    } as OpenViewParams;
     const ctx = createContext({
+      activationControlledByLayout: true,
+      isMobileLayout: true,
+      target,
+    });
+
+    expect(resolveMobileOpenViewParams(ctx, params)).toMatchObject({
+      mode: 'embed',
+      pageModelClass: 'MobileChildPageModel',
+    });
+    expect(resolveMobileOpenViewInputArgs(ctx, params)).toMatchObject({
+      activationControlledByLayout: true,
+      isMobileLayout: true,
+      pageModelClass: 'MobileChildPageModel',
+    });
+  });
+
+  it('should keep the default child page model for admin layout responsive route replays', () => {
+    const params = {
+      mode: 'embed',
+      pageModelClass: 'ChildPageModel',
+    } as OpenViewParams;
+    const ctx = {
+      inputArgs: {
+        isMobileLayout: true,
+      },
+      isMobileLayout: true,
+      layout: {
+        layoutModelClass: 'AdminLayoutModel',
+        childPageModelClass: 'ChildPageModel',
+      },
+      layoutContext: {
+        isMobileLayout: true,
+        layout: {
+          layoutModelClass: 'AdminLayoutModel',
+          childPageModelClass: 'ChildPageModel',
+        },
+      },
+    } as OpenViewContext;
+
+    expect(resolveMobileOpenViewParams(ctx, params)).toBe(params);
+  });
+
+  it('should replace the default input page model for mobile route replays', () => {
+    const ctx = createMobileLayoutContext({
       isMobileLayout: true,
       pageModelClass: 'ChildPageModel',
     });
@@ -108,7 +213,7 @@ describe('mobileOpenViewAction', () => {
     const params = {
       pageModelClass: 'ChildPageModel',
     } as OpenViewParams;
-    const ctx = createContext({ isMobileLayout: true, pageModelClass: 'CustomChildPageModel' });
+    const ctx = createMobileLayoutContext({ isMobileLayout: true, pageModelClass: 'CustomChildPageModel' });
 
     expect(resolveMobileOpenViewParams(ctx, params)).toBe(params);
     expect(resolveMobileOpenViewInputArgs(ctx, params)).toBe(ctx.inputArgs);
@@ -119,7 +224,7 @@ describe('mobileOpenViewAction', () => {
       pageModelClass: 'CustomChildPageModel',
     } as OpenViewParams;
 
-    expect(resolveMobileOpenViewParams(createContext({ isMobileLayout: true }), params)).toBe(params);
+    expect(resolveMobileOpenViewParams(createMobileLayoutContext({ isMobileLayout: true }), params)).toBe(params);
   });
 
   it('should override readonly input args while delegating to the core handler', async () => {

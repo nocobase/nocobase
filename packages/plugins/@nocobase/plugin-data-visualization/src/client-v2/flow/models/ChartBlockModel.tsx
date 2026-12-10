@@ -9,6 +9,7 @@
 
 import { ChildPageModel, DataBlockModel, DEFAULT_DATA_SOURCE_KEY } from '@nocobase/client-v2';
 import {
+  buildFlowModelResolveDescriptor,
   collectContextParamsForTemplate,
   createCollectionContextMeta,
   SQLResource,
@@ -28,7 +29,7 @@ import { genRawByBuilder } from './ChartOptionsBuilder.service';
 import { configStore } from './config-store';
 import PluginDataVisualizationClient from '../../plugin';
 import { DaraButton } from '../components/DaraButton';
-import { useChatBoxStore, useChatMessagesStore } from '@nocobase/plugin-ai/client-v2';
+import { getGlobalChatBoxRuntime } from '@nocobase/plugin-ai/client-v2';
 import {
   getChartDirtyRefreshSnapshot,
   shouldRefreshChartOnActive,
@@ -247,12 +248,10 @@ export class ChartBlockModel extends DataBlockModel<ChartBlockModelStructure> {
       return query;
     }
     const contextParams = await collectContextParamsForTemplate(this.context, query);
-    if (!contextParams) {
-      return query;
-    }
     return {
       ...query,
-      contextParams,
+      rd: buildFlowModelResolveDescriptor(this.context, this.uid),
+      ...(contextParams ? { contextParams } : {}),
     };
   }
 
@@ -707,10 +706,11 @@ const CancelButton = () => {
 };
 
 const closeAssociatedAIChatBox = (ctx: any) => {
-  const aiOpen = useChatBoxStore.getState().open;
-  const associatedUid = useChatMessagesStore.getState().currentEditorRefUid;
+  const { chatBoxModel, chatMessageModel } = getGlobalChatBoxRuntime();
+  const aiOpen = chatBoxModel.open;
+  const associatedUid = chatMessageModel.currentEditorRefUid;
   if (aiOpen && associatedUid === ctx.model.uid) {
-    useChatBoxStore.getState().setOpen(false);
+    chatBoxModel.setOpen(false);
   }
 };
 

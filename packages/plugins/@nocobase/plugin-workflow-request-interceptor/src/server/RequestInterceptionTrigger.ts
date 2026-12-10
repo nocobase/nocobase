@@ -91,7 +91,7 @@ export default class RequestInterceptionTrigger extends Trigger {
     const collection = dataSource.collectionManager.getCollection(resourceName);
 
     if (!collection) {
-      context.logger.warn(`[Workflow pre-action]: collection "${resourceName}" not found`);
+      context.logger.debug(`[Workflow pre-action]: collection "${resourceName}" not found`);
       return next();
     }
 
@@ -221,7 +221,10 @@ export default class RequestInterceptionTrigger extends Trigger {
   constructor(workflow) {
     super(workflow);
 
-    workflow.app.dataSourceManager.use(this.middleware);
+    workflow.app.dataSourceManager.use(this.middleware, {
+      after: 'parseVariables',
+      before: 'default',
+    });
 
     workflow.app.pm.get(PluginErrorHandler).errorHandler.register(
       (err) => err instanceof RequestInterceptionError || err.name === 'RequestInterceptionError',

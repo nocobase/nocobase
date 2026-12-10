@@ -7,23 +7,48 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import type { Context, Next } from '@nocobase/actions';
+import type { Model, Transactionable } from '@nocobase/database';
 import { InstallOptions, Plugin } from '@nocobase/server';
 import _ from 'lodash';
 import flowModelTemplates from './resources/flowModelTemplates';
 import flowModelTemplateUsages from './resources/flowModelTemplateUsages';
 import { FlowModelRepository } from '@nocobase/plugin-flow-engine';
 import { uid } from '@nocobase/utils';
+
+type FlowModelSaveOptions = Transactionable & { context?: { duplicatedFrom?: string } };
+
 export class PluginBlockReferenceServer extends Plugin {
   async load() {
     this.app.resourceManager.define(flowModelTemplates);
     this.app.resourceManager.define(flowModelTemplateUsages);
 
-    this.app.acl.allow('flowModelTemplates', '*', 'loggedIn');
-    this.app.acl.allow('flowModelTemplateUsages', '*', 'loggedIn');
+    const templateReads = ['list', 'get'];
+    const manageTemplates = `pm.${this.name}.templates`;
+    this.app.acl.allow('flowModelTemplates', templateReads, 'loggedIn');
     this.app.acl.registerSnippet({
-      name: `pm.${this.name}.templates`,
+      name: manageTemplates,
       actions: ['flowModelTemplates:*', 'flowModelTemplateUsages:*'],
     });
+    // General data permissions can grant CRUD actions. Template management requires the plugin permission.
+    this.app.acl.use(
+      async (ctx: Context, next: Next) => {
+        const { resourceName, actionName } = ctx.permission;
+        if (
+          resourceName === 'flowModelTemplateUsages' ||
+          (resourceName === 'flowModelTemplates' && !templateReads.includes(actionName))
+        ) {
+          const roles = this.app.acl.getRoles(ctx.state.currentRoles || [ctx.state.currentRole]);
+          if (
+            !roles.some((role) => role.name === 'root' || role.effectiveSnippets().allowed.includes(manageTemplates))
+          ) {
+            ctx.throw(403);
+          }
+        }
+        await next();
+      },
+      { before: 'core' },
+    );
 
     this.app.auditManager?.registerActions([
       'flowModelTemplates:create',
@@ -102,19 +127,26 @@ export class PluginBlockReferenceServer extends Plugin {
       return Array.from(uids);
     };
 
-    const syncUsages = async (instanceUid: string, options: any, { transaction }: { transaction?: any } = {}) => {
+    const syncUsages = async (
+      modelUid: string,
+      options: unknown,
+      { transaction, context }: FlowModelSaveOptions = {},
+    ) => {
       const usageRepo = this.db.getRepository('flowModelTemplateUsages');
-      const currentUids = _.uniq(extractTemplateUids(options).map(String));
+      const templateUids = extractTemplateUids(options);
+      // duplicate() generated a fresh model UID. Create its references once, in the model's transaction.
+      if (context?.duplicatedFrom) {
+        for (const templateUid of templateUids) {
+          await usageRepo.create({ values: { uid: uid(), templateUid, modelUid }, transaction });
+        }
+        return;
+      }
 
-      await usageRepo.destroy({
-        filter: { modelUid: instanceUid },
-        transaction,
-      });
-
-      for (const templateUid of currentUids) {
+      await usageRepo.destroy({ filter: { modelUid }, transaction });
+      for (const templateUid of templateUids) {
         await usageRepo.updateOrCreate({
           filterKeys: ['templateUid', 'modelUid'],
-          values: { uid: uid(), templateUid, modelUid: instanceUid },
+          values: { uid: uid(), templateUid, modelUid },
           transaction,
           context: { disableAfterDestroy: true },
         });
@@ -154,12 +186,13 @@ export class PluginBlockReferenceServer extends Plugin {
     // 区块保存时维护 usage：
     // - referenceSettings.useTemplate.templateUid（且 mode!==copy）
     // - popupSettings.openView.popupTemplateUid + popupTemplateMode!==copy
-    const handleFlowModelSave = async (instance: any, { transaction }: any = {}) => {
-      const instanceUid = instance?.get?.('uid') || instance?.uid;
-      if (!instanceUid) return;
-
-      const options = parseOptions(instance?.get?.('options') || instance?.options);
-      await syncUsages(instanceUid, options, { transaction });
+    const handleFlowModelSave = async (
+      instance: Model | { uid: string; options?: unknown },
+      options: FlowModelSaveOptions,
+    ) => {
+      const model = 'get' in instance ? { uid: instance.get('uid'), options: instance.get('options') } : instance;
+      if (typeof model.uid !== 'string' || !model.uid) return;
+      await syncUsages(model.uid, parseOptions(model.options), options);
     };
 
     this.db.on('flowModels.afterSaveWithAssociations', handleFlowModelSave);
@@ -175,6 +208,8 @@ export class PluginBlockReferenceServer extends Plugin {
       const actionName = ctx?.action?.actionName;
 
       if (actionName === 'save') {
+        // Initializing an empty route slot can return an existing model without changing its template references.
+        if (String(ctx.action.params.ensureRouteContent) === 'true') return next();
         const values = ctx?.action?.params?.values;
         if (!values || typeof values !== 'object') {
           ctx.throw(400, {
@@ -215,19 +250,6 @@ export class PluginBlockReferenceServer extends Plugin {
           const instanceUid = node?.uid;
           if (!instanceUid) continue;
           await removeUsagesByInstances([instanceUid], { transaction: ctx.transaction });
-        }
-        return;
-      }
-
-      if (actionName === 'duplicate') {
-        await next();
-        const raw = ctx.body?.data ?? ctx.body;
-        const nodes = collectFlowModelsFromTree(raw);
-        for (const node of nodes) {
-          const instanceUid = node?.uid;
-          if (!instanceUid) continue;
-          const currentOptions = parseOptions(node);
-          await syncUsages(instanceUid, currentOptions, { transaction: ctx.transaction });
         }
         return;
       }

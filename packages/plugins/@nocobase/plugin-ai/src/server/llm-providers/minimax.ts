@@ -9,9 +9,8 @@
 
 import { Context } from '@nocobase/actions';
 import { Model } from '@nocobase/database';
-import { AttachmentModel, PluginFileManagerServer } from '@nocobase/plugin-file-manager';
+import type { AttachmentModel } from '@nocobase/plugin-file-manager';
 import _ from 'lodash';
-import { encodeFile } from '../utils';
 import { LLMProviderMeta, SupportedModel } from '../manager/ai-manager';
 import { AIMessageChunk } from '@langchain/core/messages';
 import { ReasoningChatOpenAI } from './common/reasoning';
@@ -50,8 +49,11 @@ export class MiniMaxProvider extends LLMProvider {
     const requiresAdaptiveThinking = modelOptions.model === MINIMAX_FLASH || modelOptions.model === MINIMAX_M4;
     if (requiresAdaptiveThinking) {
       modelKwargs.thinking = { type: 'adaptive' };
-      if (['low', 'medium', 'high', 'xhigh', 'max'].includes(reasoningEffort)) {
-        modelKwargs.reasoning_effort = reasoningEffort;
+      const chatEffort = this.modelReasoningOptions?.mode;
+      const effort =
+        chatEffort && ['low', 'medium', 'high', 'xhigh'].includes(chatEffort) ? chatEffort : reasoningEffort;
+      if (['low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) {
+        modelKwargs.reasoning_effort = effort;
       }
     }
     if (!requiresAdaptiveThinking && modelOptions.model !== MINIMAX_M3 && reasoningEffort !== undefined) {
@@ -70,6 +72,7 @@ export class MiniMaxProvider extends LLMProvider {
       modelKwargs,
       configuration: {
         baseURL: this.getResolvedBaseURL(),
+        defaultHeaders: this.getDefaultHeaders(),
       },
       verbose: true,
     });
@@ -91,9 +94,7 @@ export class MiniMaxProvider extends LLMProvider {
       return super.convertToContent(ctx, attachment);
     }
 
-    const fileManager = this.app.pm.get('file-manager') as PluginFileManagerServer;
-    const url = await fileManager.getFileURL(attachment);
-    const data = await encodeFile(ctx, decodeURIComponent(url));
+    const data = await this.encodeAttachment(ctx, attachment);
     return {
       placement: 'contentBlocks',
       content: {

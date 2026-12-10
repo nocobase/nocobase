@@ -32,6 +32,7 @@ import {
   type LayoutDefinition,
   type RouteModel,
   type RoutePageMeta,
+  useUIConfigurationPermissions,
 } from '@nocobase/client-v2';
 import {
   DndProvider,
@@ -58,6 +59,7 @@ import {
   Modal,
   Popover,
   QRCode,
+  Spin,
   theme,
   Tooltip,
 } from 'antd';
@@ -69,6 +71,7 @@ import {
   installMobileLayoutRouteRepository,
   refreshMobileLayoutAccessibleRoutes,
 } from '../mobileRouteRepository';
+import { installMobileDesktopRouteWriteScope } from '../mobileDesktopRouteWriteScope';
 import {
   Icon,
   IconPicker,
@@ -94,7 +97,7 @@ import {
   type MobileLayoutThemeToken,
 } from './mobileThemeToken';
 
-type MobileHomeAddMenuKey = 'page' | 'link';
+type MobileHomeAddMenuKey = 'page' | 'link' | 'inbox' | 'workflowTasks';
 
 type FakeMobileDesktopRoute = {
   key: string;
@@ -531,7 +534,11 @@ export function createMobileHomeTabItems(t: Translate): MobileHomeTabItem[] {
   return createMobileHomeTabItemsFromDesktopRoutes(createFakeMobileDesktopRoutes(t));
 }
 
-export function createMobileHomeAddMenuItems(t: Translate): MobileHomeAddMenuItem[] {
+export function createMobileHomeAddMenuItems(
+  t: Translate,
+  includeInbox = false,
+  includeWorkflowTasks = false,
+): MobileHomeAddMenuItem[] {
   return [
     {
       key: 'page',
@@ -543,6 +550,10 @@ export function createMobileHomeAddMenuItems(t: Translate): MobileHomeAddMenuIte
       label: t('Link'),
       icon: <LinkOutlined />,
     },
+    ...(includeWorkflowTasks
+      ? [{ key: 'workflowTasks' as const, label: t('Workflow todos'), icon: <CheckSquareOutlined /> }]
+      : []),
+    ...(includeInbox ? [{ key: 'inbox' as const, label: t('Message'), icon: <BellOutlined /> }] : []),
   ];
 }
 
@@ -620,6 +631,8 @@ export function createMobileAddBlockMenuItems(t: Translate): MobileAddBlockMenuG
 }
 
 function getMobileTabConfigurationTitle(type: MobileHomeAddMenuKey, t: Translate) {
+  if (type === 'workflowTasks') return t('Workflow todos');
+  if (type === 'inbox') return t('Message');
   return type === 'page' ? t('Add page') : t('Add link');
 }
 
@@ -665,6 +678,8 @@ export function createMobileDesktopRouteCreationValues(
       title,
       icon,
       schemaUid: pageSchemaUid,
+      ...(type === 'workflowTasks' ? { options: { mobileWorkflowTasks: true } } : {}),
+      ...(type === 'inbox' ? { options: { mobileInbox: true } } : {}),
       menuSchemaUid,
       enableTabs: false,
       children: [
@@ -692,6 +707,7 @@ function useIsDesktopPreview(screenMD: number) {
 const MobileLayoutComponentContent = observer((props: { model: MobileLayoutModel }) => {
   const { model } = props;
   const { token } = theme.useToken();
+  const { allowConfigUI } = useUIConfigurationPermissions();
   const isDesktopPreview = useIsDesktopPreview(token.screenMD);
   const [previewSize, setPreviewSize] = useState<MobilePreviewSize>(MOBILE_PREVIEW_SIZE);
   const [flowSettingsPreference, setFlowSettingsPreference] = useState(() =>
@@ -701,9 +717,8 @@ const MobileLayoutComponentContent = observer((props: { model: MobileLayoutModel
   const [flowSettingsSyncVersion, setFlowSettingsSyncVersion] = useState(0);
   const flowSettingsSyncRef = useRef(0);
   const desiredFlowSettingsEnabledRef = useRef(false);
-  const preferredFlowSettingsEnabled = flowSettingsPreference.hasStoredPreference
-    ? flowSettingsPreference.enabled
-    : isMobileMenuEmpty;
+  const preferredFlowSettingsEnabled =
+    allowConfigUI && (flowSettingsPreference.hasStoredPreference ? flowSettingsPreference.enabled : isMobileMenuEmpty);
   const className = useMemo(
     () => css`
       width: 100%;
@@ -783,7 +798,13 @@ const MobileLayoutComponentContent = observer((props: { model: MobileLayoutModel
     ],
   );
   useLayoutEffect(() => {
-    return installMobileLayoutRouteRepository(model);
+    const uninstallRouteRepository = installMobileLayoutRouteRepository(model);
+    const uninstallDesktopRouteWriteScope = installMobileDesktopRouteWriteScope(model);
+
+    return () => {
+      uninstallDesktopRouteWriteScope();
+      uninstallRouteRepository();
+    };
   }, [model]);
 
   useEffect(() => {
@@ -873,6 +894,7 @@ const MobileLayoutComponentContent = observer((props: { model: MobileLayoutModel
     <div className={className}>
       {isDesktopPreview ? (
         <MobileDesktopModeHeader
+          allowConfigUI={allowConfigUI}
           designModeEnabled={preferredFlowSettingsEnabled}
           model={model}
           previewSize={previewSize}
@@ -885,6 +907,7 @@ const MobileLayoutComponentContent = observer((props: { model: MobileLayoutModel
           <div className="nb-ui-layout-mobile-frame">
             <div
               className="nb-ui-layout-mobile-viewport"
+              data-nb-mobile-popup-container
               data-nb-mobile-view-stack-depth={model.getMobileViewStackDepth()}
             >
               <MobileHomePlaceholder
@@ -917,13 +940,14 @@ const MobileLayoutComponent = observer((props: { model: MobileLayoutModel }) => 
 
 const MobileDesktopModeHeader = observer(
   (props: {
+    allowConfigUI: boolean;
     designModeEnabled: boolean;
     model: MobileLayoutModel;
     previewSize: MobilePreviewSize;
     onDesignModeChange: (enabled: boolean) => void;
     onPreviewSizeChange: (size: MobilePreviewSize) => void;
   }) => {
-    const { designModeEnabled, model, previewSize, onDesignModeChange, onPreviewSizeChange } = props;
+    const { allowConfigUI, designModeEnabled, model, previewSize, onDesignModeChange, onPreviewSizeChange } = props;
     const { token } = theme.useToken();
     const customToken = token as typeof token & MobileLayoutThemeToken;
     const colorSettings = customToken.colorSettings || 'var(--colorSettings, #F18B62)';
@@ -985,19 +1009,21 @@ const MobileDesktopModeHeader = observer(
     return (
       <header className={className}>
         <div className="nb-ui-layout-mobile-desktop-actions">
-          <Tooltip title={t('UI Editor')}>
-            <button
-              type="button"
-              className="nb-ui-layout-mobile-desktop-action nb-ui-layout-mobile-desktop-design-action"
-              data-testid="ui-editor-button"
-              aria-label={t('UI Editor')}
-              aria-pressed={designModeEnabled}
-              title={t('UI Editor')}
-              onClick={handleToggleDesignMode}
-            >
-              <HighlightOutlined style={{ color: colorTextHeaderMenu }} />
-            </button>
-          </Tooltip>
+          {allowConfigUI ? (
+            <Tooltip title={t('UI Editor')}>
+              <button
+                type="button"
+                className="nb-ui-layout-mobile-desktop-action nb-ui-layout-mobile-desktop-design-action"
+                data-testid="ui-editor-button"
+                aria-label={t('UI Editor')}
+                aria-pressed={designModeEnabled}
+                title={t('UI Editor')}
+                onClick={handleToggleDesignMode}
+              >
+                <HighlightOutlined style={{ color: colorTextHeaderMenu }} />
+              </button>
+            </Tooltip>
+          ) : null}
           <Tooltip title={t('Pad preview')}>
             <button
               type="button"
@@ -1286,7 +1312,7 @@ const MobileHomePlaceholder = observer(
     const [configuringTabType, setConfiguringTabType] = useState<MobileHomeAddMenuKey | null>(null);
     const [menuRouteVersion, setMenuRouteVersion] = useState(0);
     const menuRouteRefreshVersion = model.menuRouteRefreshVersion;
-    const activeRouteKeyFromLayout = model.getActiveMobileTabKey();
+    const activeRouteKeyFromLayout = model.getActiveMobileTabKey(routeParams.name);
     const showMobileTabBar = model.shouldShowMobileTabBar();
     const t = useCallback(
       (key: string) => model.flowEngine.context.t(key, { ns: [NAMESPACE, 'client'] }),
@@ -1296,7 +1322,18 @@ const MobileHomePlaceholder = observer(
       (key: string) => model.flowEngine.context.t(key, { ns: ['lm-desktop-routes', NAMESPACE, 'client'] }),
       [model.flowEngine.context],
     );
-    const addMenuItems = useMemo(() => createMobileHomeAddMenuItems(t), [t]);
+    const app = model.flowEngine.context.app;
+    const MobileInbox = app?.getComponent?.('MobileInAppInbox', false);
+    const InboxBadge = app?.getComponent?.('MobileInAppInboxBadge', false);
+    const MobileWorkflowTasks = app?.getComponent?.('MobileWorkflowTasks', false);
+    const WorkflowTasksBadge = app?.getComponent?.('MobileWorkflowTasksBadge', false);
+    const canAddWorkflowTasks =
+      !!MobileWorkflowTasks && !accessibleDesktopRoutes.some((route) => route.options?.mobileWorkflowTasks);
+    const canAddInbox = !!MobileInbox && !accessibleDesktopRoutes.some((route) => route.options?.mobileInbox);
+    const addMenuItems = useMemo(
+      () => createMobileHomeAddMenuItems(t, canAddInbox, canAddWorkflowTasks),
+      [t, canAddInbox, canAddWorkflowTasks],
+    );
     const addBlockMenuGroups = useMemo(() => createMobileAddBlockMenuItems(t), [t]);
     const [activeRouteKey, setActiveRouteKey] = useState<string | undefined>();
     const resolvedActiveRouteKey = activeRouteKeyFromLayout || activeRouteKey;
@@ -1305,12 +1342,26 @@ const MobileHomePlaceholder = observer(
         return [];
       }
 
-      return model.toMobileTabNodes({
-        activeKey: resolvedActiveRouteKey,
-        basePathname: model.getMobileBasePathname(),
-        t: routeTitleT,
-      });
-    }, [menuRouteRefreshVersion, menuRouteVersion, model, resolvedActiveRouteKey, routeTitleT]);
+      return model
+        .toMobileTabNodes({
+          activeKey: resolvedActiveRouteKey,
+          basePathname: model.getMobileBasePathname(),
+          t: routeTitleT,
+        })
+        .filter(
+          (item) =>
+            (MobileInbox || !item.route.options?.mobileInbox) &&
+            (MobileWorkflowTasks || !item.route.options?.mobileWorkflowTasks),
+        );
+    }, [
+      menuRouteRefreshVersion,
+      menuRouteVersion,
+      model,
+      resolvedActiveRouteKey,
+      routeTitleT,
+      MobileInbox,
+      MobileWorkflowTasks,
+    ]);
     const renderableTabItems = normalizeRenderableMobileTabItems(tabItems, designModeEnabled);
     const activeRoute =
       renderableTabItems.find((route) => route.key === resolvedActiveRouteKey) ||
@@ -1351,12 +1402,15 @@ const MobileHomePlaceholder = observer(
     );
     const handleAddTabMenuClick = useCallback<NonNullable<MenuProps['onClick']>>(
       ({ key }) => {
-        const type: MobileHomeAddMenuKey = key === 'link' ? 'link' : 'page';
+        if (key !== 'link' && key !== 'page' && key !== 'inbox' && key !== 'workflowTasks') return;
         setAddTabDropdownOpen(false);
         addTabForm.resetFields();
-        setConfiguringTabType(type);
+        if (key === 'workflowTasks')
+          addTabForm.setFieldsValue({ title: t('Workflow todos'), icon: 'CheckSquareOutlined' });
+        if (key === 'inbox') addTabForm.setFieldsValue({ title: t('Message'), icon: 'BellOutlined' });
+        setConfiguringTabType(key);
       },
-      [addTabForm],
+      [addTabForm, t],
     );
     const handleAddTabModalCancel = useCallback(() => {
       setConfiguringTabType(null);
@@ -1380,7 +1434,7 @@ const MobileHomePlaceholder = observer(
           refreshAfterMutation: false,
         });
         await refreshMobileLayoutAccessibleRoutes(model, routeRepository);
-        if (configuringTabType === 'page') {
+        if (configuringTabType !== 'link') {
           setActiveRouteKey(creationValues.activeRouteKey);
         }
         setConfiguringTabType(null);
@@ -1529,7 +1583,10 @@ const MobileHomePlaceholder = observer(
       if (
         !activeRouteKeyFromLayout ||
         !tabItems.length ||
-        isActiveRouteRepresentedByMobileTabs(tabItems, activeRouteKeyFromLayout)
+        isActiveRouteRepresentedByMobileTabs(tabItems, activeRouteKeyFromLayout) ||
+        // Hidden routes are excluded from the tab list but remain accessible, e.g. when an in-page link
+        // points to a page that is hidden from the menu; do not bounce those visits back to the first tab.
+        mobileRouteTreeContainsTabKey(accessibleDesktopRoutes, activeRouteKeyFromLayout)
       ) {
         return;
       }
@@ -1542,6 +1599,7 @@ const MobileHomePlaceholder = observer(
       const basename = getMobileRouterBasename(model);
       navigate(toMobileRouterNavigationPath(fallbackRoute.path, basename), { replace: true });
     }, [
+      accessibleDesktopRoutes,
       activeRouteKeyFromLayout,
       model,
       model.flowEngine.context.app?.router,
@@ -1652,7 +1710,26 @@ const MobileHomePlaceholder = observer(
       </MobilePageSurface>
     );
     const pageSlotContent = activePageUid ? (
-      <KeepAlive uid={activePageUid}>{() => <Outlet />}</KeepAlive>
+      <KeepAlive uid={activePageUid}>
+        {(pageUid) => {
+          const route = accessibleDesktopRoutes.find((item) => item.schemaUid === pageUid);
+          if (route?.options?.mobileWorkflowTasks) {
+            if (pageUid !== activePageUid) return null;
+            const tabPath = getMobilePagePath(model.getMobileBasePathname(), route);
+            return MobileWorkflowTasks && tabPath ? (
+              <React.Suspense fallback={<Spin />}>
+                <MobileWorkflowTasks
+                  mobileTabPath={toMobileRouterNavigationPath(tabPath, getMobileRouterBasename(model))}
+                />
+              </React.Suspense>
+            ) : (
+              <Empty />
+            );
+          }
+          if (route?.options?.mobileInbox) return MobileInbox ? <MobileInbox /> : <Empty />;
+          return <Outlet />;
+        }}
+      </KeepAlive>
     ) : shouldDelayRootFallback ? null : (
       rootPageContent
     );
@@ -1695,6 +1772,11 @@ const MobileHomePlaceholder = observer(
           height: 100%;
           display: flex;
           flex-direction: column;
+        }
+
+        /* The page surface is absolutely positioned inside its settings host. */
+        .nb-ui-layout-mobile-page-slot .nb-flow-route-page > [data-has-float-menu] {
+          height: 100%;
         }
 
         .nb-ui-layout-mobile-page-slot .nb-ui-layout-mobile-surface {
@@ -1985,6 +2067,11 @@ const MobileHomePlaceholder = observer(
         <DndProvider onDragEnd={handleMobileMenuDragEnd}>
           <nav className="nb-ui-layout-mobile-home-tabbar" aria-label={t('Mobile tab bar')} hidden={!showMobileTabBar}>
             {renderableTabItems.map((item) => {
+              const PluginBadge = item.route.options?.mobileWorkflowTasks
+                ? WorkflowTasksBadge
+                : item.route.options?.mobileInbox
+                  ? InboxBadge
+                  : undefined;
               const badgeOptions = getMobileTabBadgeOptions(item.route);
               const badgeIndicatorStyle = badgeOptions
                 ? {
@@ -2004,7 +2091,9 @@ const MobileHomePlaceholder = observer(
                   aria-current={item.active ? 'page' : undefined}
                   onClick={() => handleTabClick(item)}
                 >
-                  {badgeOptions ? (
+                  {PluginBadge ? (
+                    <PluginBadge>{icon}</PluginBadge>
+                  ) : badgeOptions ? (
                     <Badge
                       className="nb-ui-layout-mobile-home-tabbar-badge nb-ui-layout-mobile-home-tabbar-icon-badge"
                       color={badgeOptions.color}

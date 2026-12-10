@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { getTemplateHeaderRowNumber } from '../common/template-layout';
 import { Schema, useFieldSchema, useForm } from '@formily/react';
 import {
   useActionContext,
@@ -176,6 +177,7 @@ export const useImportStartAction = () => {
       formData.append('file', uploadFiles[0]);
       formData.append('columns', JSON.stringify(columns));
       formData.append('explain', explain);
+      formData.append('templateHeaderRow', String(getTemplateHeaderRowNumber({ explain, columns: compile(columns) })));
 
       const importMode = importSchema?.['x-action-settings']?.importMode || 'auto';
       const timeout = importSchema?.['x-action-settings']?.timeout || 10 * 60 * 1000;

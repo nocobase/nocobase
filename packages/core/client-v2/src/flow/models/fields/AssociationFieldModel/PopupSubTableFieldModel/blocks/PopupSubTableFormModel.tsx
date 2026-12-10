@@ -186,9 +186,7 @@ export class PopupSubTableFormModel extends FormBlockModel {
 
 const getFormLabelText = (model) => {
   const scene = model.parent?.actionName || model.actionName;
-  const t = model.context.t;
-  const title = scene === 'create' ? 'Form (Add new)' : 'Form (Edit)';
-  return title;
+  return model.context.t(scene === 'create' ? 'Form (Add new)' : 'Form (Edit)', { ns: 'client' });
 };
 
 const FormLabel = () => {
