@@ -324,7 +324,7 @@ export const AGENTS: readonly (AgentSpec & { readonly id: CatalogAgentId })[] =
       id: 'trae',
       name: 'TRAE CLI',
       launchers: [program('traecli', ['acp', 'serve'], [localBin])],
-      // Keep the CLI's sandbox and the client's normal permission flow. TRAE's bypass mode disables the sandbox.
+      modes: ['bypass_permissions'],
       signIn: 'traecli login',
     },
   ];

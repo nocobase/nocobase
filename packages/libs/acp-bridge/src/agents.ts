@@ -1,8 +1,9 @@
 /**
  * The coding agents a bridge starts over ACP, and how it finds them on this computer. A person signs in to an agent
  * with its own command line, so the bridge offers the agents installed here: the agent's program run in its ACP mode,
- * or the ACP adapter for it. The catalog may select a full-access mode (`modes`) or allow requests (`allowAll`).
- * Agents without either setting keep their default mode and ask the person about permission requests.
+ * or the ACP adapter for it. Sessions run with the agent's full access, as they would in its own terminal: the person
+ * is the one asking, on their own computer. An agent offering a mode for that opens in it (`modes`); one offering
+ * none has what it asks permission for allowed by the bridge (`allowAll`).
  *
  * The adapters for Codex and Claude Code are managed by the bridge: installed from npm once for each version pinned
  * here (`./managed-adapters.ts`) and run with the Node.js running the bridge against the agent installed here, so a

@@ -527,20 +527,19 @@ describe('resolveAgent', () => {
       expect(spec.id).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/u);
       expect(spec.launchers.length).toBeGreaterThan(0);
       expect(spec.signIn).not.toBe('');
-      if (spec.id !== 'trae')
-        expect(Boolean(spec.modes?.length) || spec.allowAll === true).toBe(
-          true,
-        );
+      // Full access comes from a mode the agent offers, or from the bridge allowing what it asks.
+      expect(Boolean(spec.modes?.length) || spec.allowAll === true).toBe(true);
     }
   });
 
-  it('starts TRAE CLI with its native sandbox and permission defaults', () => {
+  it('configures full access for TRAE CLI through a session mode', () => {
     expect(AGENTS.find((spec) => spec.id === 'trae')).toEqual({
       id: 'trae',
       name: 'TRAE CLI',
       launchers: [
         { command: 'traecli', args: ['acp', 'serve'], dirs: ['~/.local/bin'] },
       ],
+      modes: ['bypass_permissions'],
       signIn: 'traecli login',
     });
   });

@@ -31,6 +31,12 @@ function: Agent runtime administration
     "requires": ["runner"]
   },
   {
+    "key": "agent-runtimes.trae-unattended-run",
+    "title": "用已登录并支持全权限模式的 TRAE CLI 执行无人值守任务",
+    "expected": "任务完成并显示命令执行结果，期间无需人工确认。",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-runtimes.identify-processes",
     "title": "An operator identifies the Runner processes on a shared Linux host",
     "expected": "The process list shows distinct titles for the Runner launcher, daemon, and worker without exposing their versioned executable paths.",

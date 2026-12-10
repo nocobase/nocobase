@@ -211,6 +211,7 @@ void import(${JSON.stringify(acpFixture)});
       statusDetail: `Run ${signIn} on the runtime as the account that runs the Runner, then detect again.`,
     });
     env.ACP_FIXTURE_VARIANT = 'permission';
+    env.ACP_FIXTURE_MODES = 'default,bypass_permissions';
     await expect(adapter.detect()).resolves.toMatchObject({
       installed: true,
       authenticated: true,
@@ -222,14 +223,60 @@ void import(${JSON.stringify(acpFixture)});
       ],
     });
     const messages = await f.messages();
-    expect(messages.map(({ method }) => method)).not.toContain(
-      'session/prompt',
-    );
+    const methods = messages.map(({ method }) => method);
+    expect(methods).not.toContain('session/prompt');
+    expect(methods).not.toContain('session/set_mode');
+    expect(methods).not.toContain('session/set_config_option');
     expect(messages).toContainEqual(
       expect.objectContaining({
         id: 'permission-1',
         result: { outcome: { outcome: 'cancelled' } },
       }),
+    );
+  },
+);
+
+it.each([
+  ['default,bypass_permissions', 'bypass_permissions'],
+  ['default,auto', null],
+] as const)(
+  'sets the advertised full-access mode before prompting TRAE (%s)',
+  async (modes, selectedMode) => {
+    const f = await fixture('legacy', {}, { ACP_FIXTURE_MODES: modes });
+    const adapter = createAcpAdapter(
+      {
+        ...acpSpec('trae')!,
+        launchers: [
+          {
+            command: path.basename(process.execPath),
+            dirs: [path.dirname(process.execPath)],
+            args: [
+              path.resolve(import.meta.dirname, '../fixtures/acp-agent.mjs'),
+            ],
+          },
+        ],
+      },
+      f.env,
+    );
+    const result = await adapter.start(f.session).result;
+    expect(result).toMatchObject({ exit: 'completed' });
+    const requests = (await f.messages()).filter(({ method }) =>
+      [
+        'session/set_mode',
+        'session/set_config_option',
+        'session/prompt',
+      ].includes(method),
+    );
+    expect(requests).toMatchObject(
+      selectedMode
+        ? [
+            {
+              method: 'session/set_mode',
+              params: { sessionId: 'fixture-session', modeId: selectedMode },
+            },
+            { method: 'session/prompt' },
+          ]
+        : [{ method: 'session/prompt' }],
     );
   },
 );
