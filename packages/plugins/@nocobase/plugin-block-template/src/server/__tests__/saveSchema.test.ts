@@ -110,4 +110,52 @@ describe('inherited template permissions', () => {
     expect((await library.destroy({ filterByTk: copy.key })).status).toBe(200);
     expect((await editor.get({ filterByTk })).body.data.uid).toBe(created.body.data.uid);
   });
+
+  it('includes the inherited layout when an ordinary member views a page', async () => {
+    const schemas = app.db.getRepository<UiSchemaRepository>('uiSchemas');
+    const key = 'published-template';
+    const uid = 'published-template-block';
+    await schemas.insert({ 'x-uid': uid, type: 'void', 'x-component': 'CardItem' });
+    await app.db
+      .getRepository('blockTemplates')
+      .create({ values: { key, uid, title: 'Published card', configured: true } });
+    await schemas.insert({
+      'x-uid': 'page-with-inherited-card',
+      type: 'void',
+      properties: {
+        card: {
+          type: 'void',
+          version: '2.0',
+          'x-uid': 'card-on-page',
+          'x-template-root-uid': uid,
+          'x-block-template-key': key,
+        },
+      },
+    });
+    const user = await app.db.getRepository('users').create({ values: { roles: ['member'] } });
+    const member = await app.agent().login(user, 'member');
+    const page = await member.get('/uiSchemas:getJsonSchema/page-with-inherited-card');
+    expect(page.status).toBe(200);
+    expect(page.body.data).toMatchObject({
+      properties: { card: { 'x-template-root-uid': uid, 'x-block-template-key': key } },
+      'x-template-infos': { [key]: { title: 'Published card' } },
+      'x-template-schemas': { [uid]: { 'x-component': 'CardItem' } },
+    });
+    expect((await member.resource('blockTemplates').list()).status).toBe(403);
+    expect(
+      (await member.resource('blockTemplates').configure({ filterByTk: key, values: { configured: false } })).status,
+    ).toBe(403);
+  });
+
+  it('preserves root access to the template library, editor and association resources', async () => {
+    const root = await app.agent().login(1, 'root');
+    const templates = root.resource('blockTemplates');
+    const key = 'root-owned-template';
+    expect((await templates.create({ values: { key, title: 'Root template' } })).status).toBe(200);
+    expect((await templates.configure({ filterByTk: key, values: { configured: true } })).status).toBe(200);
+    expect((await root.resource('blockTemplateLinks').list()).status).toBe(200);
+    const links = await root.resource('blockTemplates.links', key).list({ paginate: false });
+    expect(links.status).toBe(200);
+    expect((await templates.destroy({ filterByTk: key })).status).toBe(200);
+  });
 });

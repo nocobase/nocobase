@@ -32,9 +32,10 @@ export class PluginBlockTemplateServer extends Plugin {
       async (ctx: Context, next: Next) => {
         const { resourceName, actionName } = ctx.action;
         if (!['blockTemplates', 'blockTemplateLinks'].includes(resourceName.split('.')[0])) return next();
-        const roles: ACLRole[] = ctx.app.acl.getRoles(ctx.state.currentRoles || [ctx.state.currentRole]);
-        const can = (snippet: string) =>
-          roles.some((role) => role.name === 'root' || role.effectiveSnippets().allowed.includes(snippet));
+        const currentRoles = ctx.state.currentRoles || [ctx.state.currentRole];
+        if (currentRoles.includes('root')) return next();
+        const roles: ACLRole[] = ctx.app.acl.getRoles(currentRoles);
+        const can = (snippet: string) => roles.some((role) => role.effectiveSnippets().allowed.includes(snippet));
         const required = permissions.get(actionName);
         if (resourceName !== 'blockTemplates' || !required || !can(required)) {
           ctx.throw(403);
