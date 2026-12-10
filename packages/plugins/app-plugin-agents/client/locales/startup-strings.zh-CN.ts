@@ -32,4 +32,4 @@ export default {
   me: {
     navigation: 'Agent',
   },
-};
+} as const;

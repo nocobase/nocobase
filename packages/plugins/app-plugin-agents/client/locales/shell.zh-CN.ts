@@ -350,7 +350,7 @@ const shellZhCN: typeof shellEnUS = {
   },
   usage: { tabs: { usage: '用量', prices: '价格' } },
   me: {
-    navigation: startup.me.navigation as string,
+    navigation: startup.me.navigation,
     title: 'Agent',
     description:
       '你自己的 Agent 设置：新会话交给谁、你添加的运行环境，以及你的运行用量。',

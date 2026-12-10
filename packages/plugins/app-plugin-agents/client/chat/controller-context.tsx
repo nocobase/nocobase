@@ -1,5 +1,9 @@
 /* eslint-disable react-refresh/only-export-components -- the provider shares its controller with the hooks */
-import { useApiClient, useRealtimeReadiness } from '@nocobase/app-client';
+import {
+  useApiClient,
+  useRealtimeReadiness,
+  type ApiClient,
+} from '@nocobase/app-client';
 import {
   createContext,
   use,
@@ -38,11 +42,43 @@ function useChatRuntime(): Runtime {
   return runtime ?? loaded ?? use(loadChatRuntime());
 }
 
-type ControllerScope = {
-  readonly runtime: Runtime | undefined;
-  readonly current: () => ChatController | undefined;
-  readonly get: (runtime: Runtime) => ChatController;
-};
+class ControllerScope {
+  private controller?: ChatController;
+  private mounted = false;
+
+  constructor(
+    private readonly host: ApiClient,
+    readonly runtime: Runtime | undefined,
+  ) {}
+
+  current(): ChatController | undefined {
+    return this.controller;
+  }
+
+  get(runtime: Runtime): ChatController {
+    this.controller ??= new runtime.ChatController(
+      runtime.createChatApi(this.host),
+    );
+    return this.controller;
+  }
+
+  activate(): void {
+    this.mounted = true;
+    this.controller?.activate();
+  }
+
+  release(): void {
+    this.mounted = false;
+    this.controller?.invalidate();
+    queueMicrotask(() => {
+      if (!this.mounted) {
+        this.controller?.dispose();
+        delete this.controller;
+      }
+    });
+  }
+}
+
 const ControllerContext = createContext<ControllerScope | null>(null);
 
 export function ChatClientProvider({
@@ -53,35 +89,13 @@ export function ChatClientProvider({
   runtime?: Runtime;
 }): ReactElement {
   const host = useApiClient();
-  const scope = useMemo(() => {
-    let controller: ChatController | undefined;
-    let mounted = false;
-    return {
-      runtime,
-      current: () => controller,
-      get: (runtime: Runtime) => {
-        controller ??= new runtime.ChatController(runtime.createChatApi(host));
-        return controller;
-      },
-      activate: () => {
-        mounted = true;
-        controller?.activate();
-      },
-      release: () => {
-        mounted = false;
-        controller?.invalidate();
-        queueMicrotask(() => {
-          if (!mounted) {
-            controller?.dispose();
-            controller = undefined;
-          }
-        });
-      },
-    };
-  }, [host, runtime]);
+  const scope = useMemo(
+    () => new ControllerScope(host, runtime),
+    [host, runtime],
+  );
   useLayoutEffect(() => {
     scope.activate();
-    return scope.release;
+    return () => scope.release();
   }, [scope]);
   return (
     <ControllerContext.Provider value={scope}>

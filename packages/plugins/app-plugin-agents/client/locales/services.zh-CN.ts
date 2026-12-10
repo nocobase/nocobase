@@ -3,7 +3,7 @@ import type { ServicesLocale } from './services.en-US.js';
 
 const servicesZhCN: ServicesLocale = {
   models: {
-    title: startup.models.title as string,
+    title: startup.models.title,
     description:
       'Chat Agent 调用的模型服务，以及每个服务提供的模型：对话模型供 Chat Agent 使用，向量模型和重排序模型供搜索使用。',
   },
