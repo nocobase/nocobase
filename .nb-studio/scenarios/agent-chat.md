@@ -150,6 +150,11 @@ function: Agent conversations
     "requires": ["runner"]
   },
   {
+    "key": "agent-chat.ollama-cloud-search",
+    "title": "A user researches a topic with an Ollama Cloud Chat Agent",
+    "expected": "With web search enabled for a Chat Agent using an Ollama Cloud service configured at https://ollama.com/api with a valid service key, the conversation shows search findings and source links for a public query."
+  },
+  {
     "key": "agent-chat.switch-chat-agent-search",
     "title": "A user switches a conversation to a Chat Agent that does not allow web search",
     "expected": "After choosing that agent in the conversation's picker, the web search button shows off and cannot be turned on, and the next reply comes from the chosen agent's model without searching the web."
