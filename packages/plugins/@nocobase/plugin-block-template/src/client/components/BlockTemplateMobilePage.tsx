@@ -10,13 +10,18 @@
 import React, { useEffect } from 'react';
 import { MobilePage } from '@nocobase/plugin-mobile/client';
 import { useParams } from 'react-router-dom';
-import { useRequest } from '@nocobase/client';
-import { Spin } from 'antd';
-import { BlockTemplateInfoContext } from './BlockTemplateInfoContext';
+import { useUIConfigurationPermissions, useRequest } from '@nocobase/client';
+import { Result, Spin } from 'antd';
+import { BlockTemplateInfoContext, BlockTemplateInfo } from './BlockTemplateInfoContext';
 
 export const BlockTemplateMobilePage = () => {
+  const { allowConfigUI } = useUIConfigurationPermissions();
+  return allowConfigUI ? <TemplateEditor /> : <Result status="403" title="403" />;
+};
+
+const TemplateEditor = () => {
   const { key } = useParams<{ key: string }>();
-  const { data, loading } = useRequest<any>({
+  const { data, loading } = useRequest<{ data: BlockTemplateInfo }>({
     url: `blockTemplates:get/${key}`,
   });
 
