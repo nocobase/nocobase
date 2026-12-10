@@ -5,6 +5,8 @@ user-invocable: false
 allowed-tools: Bash(npx shadcn@latest *), Bash(pnpm dlx shadcn@latest *), Bash(bunx --bun shadcn@latest *)
 ---
 
+> **NocoBase overrides.** This directory is the upstream shadcn/ui skill, kept unchanged apart from this note. In a NocoBase application its rules are overridden by the NocoBase frontend rules (`ui-rules.md`, `ui-baseline.md`) and the UI reference: statuses use `StatusBadge`, lists `DataTable` and `RowActions`, forms `FeedbackForm` in a `RouteDialog` with `Controller` rules and `FieldError`, dates the `DatePicker`, toasts `useToaster()`, icons only `lucide-react`. Read the full list in [NocoBase overrides](../references/shadcn.md#nocobase-overrides) before following anything below.
+
 # shadcn/ui
 
 A framework for building ui, components and design systems. Components are added as source code to the user's project via the CLI.

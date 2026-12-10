@@ -78,7 +78,7 @@ export default function NewOrderDialog() {
 
 Call `useRouteOverlay()` from a component rendered inside the overlay, such as a footer button. The page component that returns `<RouteDialog>` sits outside the overlay's provider, and the hook throws there.
 
-`RouteChildPage` is not modal. It positions itself with `absolute inset-0`, so the element that contains it must be positioned; an application's content area is. The page it covers renders its `Outlet` last, at the end of its `PageContainer`: the layer makes what comes before it `inert`, and anything after it would stay reachable. Give the child page a `PageContainer` of its own, inside `RouteChildPage`; returned bare, a child route's `PageContainer` renders below the parent's content instead of covering it. A child page that can only render inside another one — the child page of a tab, reached through the tab's outlet — covers the enclosing child page whole, because a `RouteChildPage` is two elements: the outer one positions and never scrolls, the inner one scrolls. While it is mounted, the siblings it covers are `inert`, and inside another child page so is everything around it up to that page's scrolling element. It has no close button: the application shell's breadcrumb and mobile parent arrow return to the declared parent. The page declares list → record → edit with `usePageBreadcrumb`, including loading and failure states, and omits a duplicate page back slot. Without a shell header, supply a back slot using a registered, authorized application destination. Follow the application Skill's `frontend/references/navigation.md` for the complete integration contract.
+`RouteChildPage` is not modal. It positions itself with `absolute inset-0`, so the element that contains it must be positioned; an application's content area is. The page it covers renders its `Outlet` last, at the end of its `PageContainer`: the layer makes what comes before it `inert`, and anything after it would stay reachable. Give the child page a `PageContainer` of its own, inside `RouteChildPage`; returned bare, a child route's `PageContainer` renders below the parent's content instead of covering it. A child page that can only render inside another one — the child page of a tab, reached through the tab's outlet — covers the enclosing child page whole, because a `RouteChildPage` is two elements: the outer one positions and never scrolls, the inner one scrolls. While it is mounted, the siblings it covers are `inert`, and inside another child page so is everything around it up to that page's scrolling element. It has no close button: the application shell's breadcrumb and mobile parent arrow return to the declared parent. The page declares list → record → edit with `usePageBreadcrumb`, including loading and failure states, and omits a duplicate page back slot. Without a shell header, supply a back slot using a registered, authorized application destination. Follow the application Skill's `frontend/references/page.md` for the complete integration contract.
 
 ## Loading and PendingButton
 
@@ -315,10 +315,12 @@ Default list states use a compact themed treatment with a neutral icon, a short 
 
 Add these keys to the application namespace. Device approval exports them with its block locales; installing the component itself does not merge application translations.
 
-| Key                    | English                                                                           | Chinese                                      |
-| ---------------------- | --------------------------------------------------------------------------------- | -------------------------------------------- |
-| `formFeedback.field`   | This value was rejected. Check it and try again.                                  | 此字段的值未通过校验，请检查并修改后重试。   |
-| `formFeedback.invalid` | Check the highlighted fields and try again.                                       | 请检查标记的字段后重试。                     |
-| `formFeedback.failed`  | Unable to save. Your input has been kept. Try again.                              | 保存失败，已保留您的输入，请重试。           |
-| `formFeedback.network` | Unable to connect. Check your connection and try again. Your input has been kept. | 无法连接，请检查网络后重试。已保留您的输入。 |
-| `formFeedback.denied`  | You cannot submit this form with your current access. Your input has been kept.   | 当前权限无法提交此表单。已保留您的输入。     |
+| Key                         | English                                                                           | Chinese                                      |
+| --------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------- |
+| `formFeedback.field`        | This value was rejected. Check it and try again.                                  | 此字段的值未通过校验，请检查并修改后重试。   |
+| `formFeedback.invalid`      | Check the highlighted fields and try again.                                       | 请检查标记的字段后重试。                     |
+| `formFeedback.failed`       | Unable to save. Your input has been kept. Try again.                              | 保存失败，已保留您的输入，请重试。           |
+| `formFeedback.network`      | Unable to connect. Check your connection and try again. Your input has been kept. | 无法连接，请检查网络后重试。已保留您的输入。 |
+| `formFeedback.denied`       | You cannot submit this form with your current access. Your input has been kept.   | 当前权限无法提交此表单。已保留您的输入。     |
+| `formFeedback.required`     | Fill in this field.                                                               | 请填写此字段。                               |
+| `formFeedback.invalidValue` | Check this value.                                                                 | 请检查此值。                                 |
