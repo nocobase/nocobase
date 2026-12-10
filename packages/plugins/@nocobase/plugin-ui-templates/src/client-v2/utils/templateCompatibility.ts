@@ -29,19 +29,24 @@ const toFiniteNumber = (value: unknown): number | undefined => {
 };
 
 export function parseResourceListResponse<T = any>(res: any): { rows: T[]; count?: number } {
-  let payload = res;
-
-  // Unwrap transport layers until we reach the list payload.
-  for (let depth = 0; depth < 5 && payload && typeof payload === 'object' && 'data' in payload; depth++) {
-    if (Array.isArray(payload.rows)) break;
-    if (Array.isArray(payload.data)) {
-      return { rows: payload.data, count: toFiniteNumber(payload.meta?.count) };
-    }
-    payload = payload.data;
+  let cur = res;
+  if (cur && typeof cur === 'object' && 'data' in cur) {
+    cur = (cur as any).data;
   }
 
-  const rows = Array.isArray(payload?.rows) ? payload.rows : Array.isArray(payload) ? payload : [];
-  const count = toFiniteNumber(payload?.count ?? payload?.total ?? payload?.totalCount);
+  // unwrap nested `data` layers (axios/rc-request differences)
+  for (let i = 0; i < 4; i++) {
+    if (Array.isArray(cur)) break;
+    if (cur && typeof cur === 'object' && Array.isArray((cur as any).rows)) break;
+    if (cur && typeof cur === 'object' && 'data' in cur) {
+      cur = (cur as any).data;
+      continue;
+    }
+    break;
+  }
+
+  const rows = Array.isArray(cur?.rows) ? cur.rows : Array.isArray(cur) ? cur : [];
+  const count = toFiniteNumber((cur as any)?.count ?? (cur as any)?.total ?? (cur as any)?.totalCount);
   return { rows, count };
 }
 
