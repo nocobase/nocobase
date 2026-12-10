@@ -6,6 +6,7 @@ import {
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
 import { MailSenderFactoryProvider } from '../mailers/index.js';
+import { ConfigNotifierProvider } from '../config/notifier-provider.js';
 import type { AppRuntimeLogging } from '../logging/config.js';
 import { loggingToken } from '../logging/token.js';
 import { Hono, type ExecutionContext } from 'hono';
@@ -235,6 +236,7 @@ export class Application<
       return dispatch(request, env);
     };
     this.addServiceProvider(MailSenderFactoryProvider);
+    this.addServiceProvider(ConfigNotifierProvider);
     this.addServiceProvider(RouterProvider);
     if (this.usesDefaultWebSocket) {
       this.addServiceProvider(RealtimeProvider);
@@ -491,6 +493,8 @@ export class Application<
   /** Attach the store after database startup, or to an already migrated database in a read-only command. */
   public async attachConfigStore(options?: {
     readonly previewRestart?: boolean;
+    /** Attach an invalid configuration too, reporting its errors in status, for commands that repair it. */
+    readonly allowInvalid?: boolean;
   }): Promise<void> {
     if (!this.config.attachStore) return;
     const type = resolveConfigStoreType(this.config, this.managedConfig);

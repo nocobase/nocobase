@@ -9,6 +9,7 @@ import type {
   AppConfigWarning,
 } from '@nocobase/app-server/config';
 import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
+import { valueAt } from './config-edit.ts';
 
 export async function inspectConfigStore(
   runtime: AppCommandRuntime,
@@ -16,7 +17,14 @@ export async function inspectConfigStore(
   connect = true,
   {
     reportInvalid = false,
+    previewRestart = false,
   }: {
+    /**
+     * Report the stored values that differ from the deployment configuration as waiting for a restart, as an instance
+     * that started from the deployment configuration alone would. Only `config check` asks for it: other commands show
+     * the values an instance starting now would run with.
+     */
+    readonly previewRestart?: boolean;
     /**
      * Rethrow the configuration error attaching the store raises, as startup would. Only `config check` asks for it;
      * commands that edit the file must still run when the current configuration is invalid, so they can fix it.
@@ -28,7 +36,7 @@ export async function inspectConfigStore(
   const { config, paths } = runtime;
   const type =
     config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';
-  // The store is off by default: nothing is read and there is nothing to report.
+  // A store turned off: nothing is read and there is nothing to report.
   if (type === 'none') return [];
   const database = config.get<AppDatabaseConfig>('database');
   if (type === 'database') {
@@ -38,7 +46,9 @@ export async function inspectConfigStore(
           definition.packageName === '@nocobase/app-plugin-config',
       )
     ) {
-      return config.get('config.store.type') === 'database' &&
+      // Only an explicit database selection is worth a warning without the plugin.
+      return valueAt(config.layers().overrides, 'config.store.type') ===
+        'database' &&
         database &&
         database.default !== 'none'
         ? [
@@ -74,7 +84,7 @@ export async function inspectConfigStore(
     const app = await createApp(runtime);
     try {
       app.registerProviders();
-      await app.attachConfigStore({ previewRestart: true });
+      await app.attachConfigStore({ previewRestart });
       return config
         .status()
         .warnings.filter((warning) => warning.code !== undefined);

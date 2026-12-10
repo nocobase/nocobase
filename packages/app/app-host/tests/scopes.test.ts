@@ -92,6 +92,7 @@ function fakeService() {
     bound: new Map<string, { config: unknown; secret: unknown }>(),
     containers: new Map<string, FakeContainer>(),
     disposed: [] as { appId: string; purgeData: boolean }[],
+    configReloads: 0,
     backups: [] as string[],
     detached: [] as string[],
     gate: null as Promise<void> | null,
@@ -132,7 +133,11 @@ function fakeService() {
       get state() {
         return current;
       },
-      reloadConfig: () => Promise.resolve({ changedNamespaces: [] }),
+      reloadConfig: () => {
+        // Like a container: the configuration is copied in again and the service restarted.
+        state.configReloads += 1;
+        return Promise.resolve({ changedNamespaces: ['*'] });
+      },
       dispatch: () => Promise.resolve(new Response(key(definition))),
       acceptWebSocket: () => Promise.resolve(null as never),
       forward(_req: IncomingMessage, res: ServerResponse) {
@@ -327,6 +332,70 @@ describe('scopes', () => {
     expect(await host.management.checkScope({ id: 'preview' })).toMatchObject({
       ok: false,
       message: 'This Host runs no in-process Apps',
+    });
+  });
+
+  it('refuses a live-only publish on a backend without live reload and restarts the App for any other', async () => {
+    const { backend, state } = fakeService();
+    const directory = await tempDir();
+    const host = await serviceHost(backend, { directory });
+    const scope = serviceScope('staging');
+    await host.management.applyDeployment({
+      ...spec('a'),
+      scope,
+      config: { provider: 'file', revision: '9', content: 'level: info\n' },
+    });
+    const file = path.join(
+      directory,
+      'volumes',
+      'a',
+      'configs',
+      'config.9.yml',
+    );
+    expect(
+      await host.management.publishAppConfig('a', 'level: debug\n', {
+        revision: '10',
+        mode: 'live-only',
+      }),
+    ).toEqual({
+      ok: false,
+      reason: 'CONFIG_REQUIRES_RESTART',
+      issues: [
+        {
+          path: '',
+          message: 'The App backend cannot reload configuration in place',
+          level: 'warning',
+        },
+      ],
+    });
+    expect(await readFile(file, 'utf8')).toBe('level: info\n');
+    expect(state.configReloads).toBe(0);
+    expect(
+      await host.management.publishAppConfig('a', 'level: debug\n', {
+        revision: '10',
+      }),
+    ).toEqual({
+      ok: true,
+      revision: '10',
+      applied: ['*'],
+      pendingRestart: [],
+      pendingRestartAll: [],
+      shadowed: [],
+      restarted: true,
+      changedNamespaces: ['*'],
+    });
+    expect(await readFile(file, 'utf8')).toBe('level: debug\n');
+    expect(state.configReloads).toBe(1);
+    expect(await host.management.getAppConfigStatus('a')).toEqual({
+      appId: 'a',
+      backend: 'external-service',
+      liveReload: false,
+      published: { revision: '10', publishedAt: expect.any(String) },
+      pendingRestart: [],
+      pendingRestartAll: [],
+      shadowedDeploymentPaths: [],
+      orphans: [],
+      errors: [],
     });
   });
 
@@ -731,6 +800,30 @@ describe('management over IPC', () => {
     try {
       server.attach();
       expect((await client.describeHost()).backends[0]?.name).toBe('fake');
+      const configured = {
+        ...spec('config'),
+        scope: serviceScope('staging'),
+        config: { provider: 'file' as const, revision: '1', content: 'a: 1\n' },
+      };
+      await client.applyDeployment(configured);
+      expect(
+        await client.publishAppConfig('config', 'a: 2\n', {
+          revision: '2',
+          mode: 'live-only',
+        }),
+      ).toMatchObject({ ok: false, reason: 'CONFIG_REQUIRES_RESTART' });
+      expect(
+        await client.publishAppConfig('config', 'a: 2\n', { revision: '2' }),
+      ).toMatchObject({ ok: true, revision: '2', restarted: true });
+      expect(await client.getAppConfigStatus('config')).toMatchObject({
+        appId: 'config',
+        published: { revision: '2' },
+      });
+      expect(await client.getAppConfigStatus('missing')).toBeNull();
+      expect(
+        (await client.restartApp('config', { reason: 'operator' })).deployments,
+      ).toContainEqual(expect.objectContaining({ appId: 'config' }));
+      await client.removeDeployment('config');
       const cancelledSpec = {
         ...spec('cancelled'),
         scope: serviceScope('staging'),

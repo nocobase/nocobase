@@ -1791,7 +1791,7 @@ describe('the Agent page', () => {
     const form = await within(sheet).findByTestId('add-agent-runtime-form');
     fireEvent.click(
       within(form).getByRole('button', {
-        name: /^agents\.add\.runtime\.moreTools\(/u,
+        name: /^agents\.add\.runtime\.moreTools\(count=\d+\)$/u,
       }),
     );
     fireEvent.click(within(form).getByTestId('add-agent-tool-gemini'));

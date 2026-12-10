@@ -204,8 +204,9 @@ describe('application config', () => {
         (issue) => issue.level === 'error',
       ),
     ).toEqual([
+      // Issues below a secret-looking name are named by that name.
       expect.objectContaining({
-        path: 'secrets.keys.1',
+        path: 'secrets',
         message: expect.stringContaining('use at least 32 random bytes'),
       }),
     ]);

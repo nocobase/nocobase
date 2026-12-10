@@ -14,9 +14,12 @@ import path from 'node:path';
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 import {
   isSecret,
+  matchesConfigPath,
   type AppConfigRules,
+  type AppConfigItem,
   type AppConfigProvenance,
   type AppConfigWarning,
+  type ResolvedAppConfigLayers,
 } from '@nocobase/app-server/config';
 import { isSecretPath } from '@nocobase/config/providers/env';
 import {
@@ -116,15 +119,23 @@ export interface ConfigWriteOptions extends ConfigFileOptions {
 export type ConfigWriteFlags = {
   'dry-run': Interfaces.BooleanFlag<boolean>;
   'if-revision': Interfaces.OptionFlag<string | undefined>;
+  target: Interfaces.OptionFlag<'file' | 'store'>;
 };
 
 export const configWriteFlags: ConfigWriteFlags = {
   'dry-run': Flags.boolean({
-    description: 'Preview changes without writing the file.',
+    description: 'Preview changes without writing.',
   }),
   'if-revision': Flags.string({
-    description: 'Write only if the file still has this revision.',
+    description:
+      'Write only if the target still has this revision: the file revision, or with --target store the store revision.',
   }),
+  target: Flags.option({
+    options: ['file', 'store'] as const,
+    default: 'file' as const,
+    description:
+      'file writes the deployment configuration file, the default every instance starts from. store writes the runtime configuration store, which running instances apply without a redeploy.',
+  })(),
 };
 
 export interface ConfigSnapshot {
@@ -135,6 +146,15 @@ export interface ConfigSnapshot {
   readonly rules: ReadonlyMap<string, AppConfigRules>;
   readonly provenance?: Readonly<Record<string, AppConfigProvenance>>;
   readonly warnings?: readonly AppConfigWarning[];
+  /** Each leaf with its default, status and store details, redacted. */
+  readonly items?: readonly AppConfigItem[];
+  /** The redacted layers, for explaining how one path resolves. */
+  readonly layers?: ResolvedAppConfigLayers;
+  /**
+   * The unredacted layers an effective value can hide, such as a stored secret an environment variable overrides. They
+   * are only scanned for secrets, so a copy of one is concealed wherever it shows; they are never shown.
+   */
+  readonly hiddenLayers?: readonly ConfigMap[];
 }
 
 export interface ShadowedPath {
@@ -271,7 +291,9 @@ function snapshot(
   { config }: AppCommandRuntime,
   warnings: readonly AppConfigWarning[],
 ): ConfigSnapshot {
-  const { defaults, overrides } = config.layers({ redacted: false });
+  const { defaults, overrides, deployment, store, env } = config.layers({
+    redacted: false,
+  });
   const variables = new Map<string, string>();
   const loaded = new Set(config.loadedEnvironmentVariables());
   for (const [name, mapping] of Object.entries(
@@ -287,6 +309,9 @@ function snapshot(
     rules: config.sectionRules(),
     provenance: config.provenance(),
     warnings,
+    items: config.items(),
+    layers: config.layers(),
+    hiddenLayers: [...deployment.map(({ values }) => values), store, env],
   };
 }
 
@@ -317,11 +342,13 @@ export function sensitivePath(
 ): boolean {
   const [section, ...parts] = key.split('.');
   const rules = config?.rules.get(section);
-  return (
-    [section, ...parts].some(
-      (part) => SENSITIVE.test(part) || isSecretPath(part),
-    ) ||
-    (rules !== undefined && isSecret(rules, parts.join('.')))
+  const relative = parts.join('.');
+  if (rules !== undefined && isSecret(rules, relative)) return true;
+  // A leaf the section publishes, such as `auth.emailAndPassword.enabled`, is not secret for its parent's name alone.
+  if (rules?.public.some((pattern) => matchesConfigPath(pattern, relative)))
+    return false;
+  return [section, ...parts].some(
+    (part) => SENSITIVE.test(part) || isSecretPath(part),
   );
 }
 

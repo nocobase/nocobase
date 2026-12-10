@@ -4643,13 +4643,31 @@ importers:
       '@nocobase/service-provider':
         specifier: workspace:^
         version: link:../../libs/service-provider
+      hono:
+        specifier: 'catalog:'
+        version: 4.13.2
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
+      '@nocobase/app-plugin-authentication':
+        specifier: workspace:*
+        version: link:../app-plugin-authentication
+      '@nocobase/app-plugin-authorization':
+        specifier: workspace:*
+        version: link:../app-plugin-authorization
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing
+      '@nocobase/audit':
+        specifier: workspace:*
+        version: link:../../libs/audit
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config
+      '@nocobase/i18n':
+        specifier: workspace:*
+        version: link:../../libs/i18n
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3

@@ -567,6 +567,64 @@ describe('config check --json', () => {
     });
   });
 
+  it('lists stored values the secrets keys cannot open with the command that resolves them', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file:
+        SECRETS +
+        '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+      sections: {
+        feature: defineAppConfig({
+          defaults: {
+            token: null as string | null,
+            password: null as string | null,
+          },
+          writable: true,
+          secret: ['token', 'password'],
+        }),
+      },
+    });
+    // A sealing store that could not decrypt one entry, as the database store reports after a key change.
+    const store = {
+      name: 'database',
+      shared: true,
+      read: async () => ({
+        revision: '3',
+        entries: {},
+        unsealable: [
+          { path: 'feature.token', reason: 'keyMismatch' as const },
+          // Plain text a migration moved to the secret path.
+          { path: 'feature.password', reason: 'plaintext' as const },
+        ],
+      }),
+      write: () => Promise.reject(new Error('read-only')),
+    };
+    const result = await runConfigCheck({
+      rootDir,
+      connect: 'never',
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.attachConfigStore = (options) => config.attachStore(store, options);
+        return app;
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.findings).toContainEqual({
+      level: 'warning',
+      code: 'CONFIG_STORE_UNSEALABLE',
+      key: 'feature.token',
+      message: expect.stringContaining('unset it to restore the default'),
+      fix: 'pnpm nocobase config unset feature.token --target store',
+    });
+    expect(result.findings).toContainEqual({
+      level: 'warning',
+      code: 'CONFIG_STORE_UNSEALABLE',
+      key: 'feature.password',
+      message: expect.stringContaining('kept unencrypted'),
+      fix: 'pnpm nocobase config unset feature.password --target store',
+    });
+  });
+
   it('validates with the stored values startup applies', async () => {
     const check = async (stored: string) => {
       const { rootDir, runtime } = await createRuntime({

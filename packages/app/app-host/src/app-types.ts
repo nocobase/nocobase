@@ -10,7 +10,11 @@ import type { AppRuntimeLogging } from '@nocobase/app-server/logging';
 
 import type { AppState } from './events.ts';
 import type { AppInstance } from '@nocobase/app-server/runtime';
-import type { AppConfigReloadResult } from '@nocobase/app-server/config';
+import type {
+  AppConfigAccessor,
+  AppConfigReloadResult,
+} from '@nocobase/app-server/config';
+import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
 export type { AppInstance } from '@nocobase/app-server/runtime';
 import type { AppWebSocketAcceptResult } from '@nocobase/app-websocket';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -22,6 +26,8 @@ export interface AppScope {
   readonly logging?: AppRuntimeLogging;
   /** The Host owns the deployment configuration. */
   readonly managedConfig?: boolean;
+  /** Restarts the App through its Host; set for an in-process App whose Host can restart it. */
+  readonly restartOrchestrator?: AppRestartOrchestrator;
   readonly id: string;
   readonly appName?: string;
   readonly version: number;
@@ -261,6 +267,8 @@ export interface AppSnapshot {
 
 export interface ActiveAppHandle {
   reloadConfig(): Promise<AppConfigReloadResult>;
+  /** The running App's configuration, for a runtime whose App runs in this process. */
+  appConfig?(): AppConfigAccessor | undefined;
   readonly id: string;
   readonly version: number;
   readonly basePath: string;
@@ -302,6 +310,8 @@ export interface AppActivationRequest {
   definition: AppDefinition;
   version: number;
   createApp: AppFactory;
+  /** Restarts the App through its Host, for a backend that hands it to the App (`AppScope.restartOrchestrator`). */
+  restart?: (reason: string) => Promise<unknown>;
 }
 
 export interface AppActivationBackend {

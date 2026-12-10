@@ -15,6 +15,21 @@ export interface AppServer {
   websocket?: AppWebSocketHandler;
 }
 
+/** A restart request for a configuration change that only takes effect once the application restarts. */
+export interface AppRestartRequest {
+  /** `rolling` restarts nodes one by one, `all` together; a single-node Host treats both the same. */
+  readonly scope?: 'auto' | 'rolling' | 'all';
+  /** Why the restart was requested, for the Host's log; never configuration values. */
+  readonly reason?: string;
+  /** The configuration paths waiting for the restart. */
+  readonly paths?: readonly string[];
+}
+
+/** Accepts a restart and runs it afterwards, so the request that asked for it can still be answered. */
+export interface AppRestartOrchestrator {
+  restart(request: AppRestartRequest): Promise<{ readonly accepted: true }>;
+}
+
 export interface AppInstance extends AppServer {
   readonly config: AppConfigAccessor;
 }
@@ -33,6 +48,11 @@ export interface AppScope extends AppLifecycle {
   readonly logging?: AppRuntimeLogging;
   /** The Host owns the deployment configuration. */
   readonly managedConfig?: boolean;
+  /**
+   * Restarts this application through its Host, when the Host can: a single-node Host sets it for an in-process
+   * application, other backends leave it unset.
+   */
+  readonly restartOrchestrator?: AppRestartOrchestrator;
   /**
    * Where the application's console log records go. A command-line run sets `stderr` so records never mix with the
    * command's own result on stdout; everything else leaves it unset and logs to stdout.

@@ -128,6 +128,7 @@ export const CATALOG_IDS = [
   'cline',
   'amp',
   'vibe',
+  'command-code',
   'gemini',
   'trae',
 ] as const;
@@ -312,6 +313,18 @@ export const AGENTS: readonly (AgentSpec & { readonly id: CatalogAgentId })[] =
       launchers: [program('vibe-acp', [], [localBin])],
       allowAll: true,
       signIn: 'vibe',
+    },
+    {
+      id: 'command-code',
+      name: 'Command Code',
+      // The npm package also ships `cmd`, which would collide with cmd.exe on Windows.
+      launchers: [
+        program('command-code', ['acp']),
+        program('cmdc', ['acp']),
+        program('commandcode', ['acp']),
+      ],
+      modes: ['bypass'],
+      signIn: 'command-code login',
     },
     {
       id: 'gemini',

@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/app-plugin-config",
-  "displayName": "Application configuration store",
-  "description": "Persist application runtime configuration overrides in the default database.",
+  "displayName": "Application configuration",
+  "description": "Persist application runtime configuration in the default database, serve it through an API and keep instances in step.",
   "version": "0.1.0-beta.0",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -42,13 +42,21 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "peerDependencies": {
+    "@nocobase/app-plugin-authentication": "workspace:^",
+    "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
     "@nocobase/db": "workspace:^",
+    "@nocobase/i18n": "workspace:^",
     "@nocobase/service-provider": "workspace:^"
   },
   "devDependencies": {
+    "@nocobase/app-plugin-authentication": "workspace:*",
+    "@nocobase/app-plugin-authorization": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
+    "@nocobase/audit": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
+    "@nocobase/i18n": "workspace:*",
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
@@ -57,16 +65,18 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@nocobase/config": "workspace:^"
+    "@nocobase/config": "workspace:^",
+    "hono": "catalog:",
+    "zod": "catalog:"
   },
   "nocobase": {
     "title": {
-      "en-US": "Application configuration store",
-      "zh-CN": "应用配置存储"
+      "en-US": "Application configuration",
+      "zh-CN": "应用配置"
     },
     "description": {
-      "en-US": "Persist application runtime configuration overrides in the default database.",
-      "zh-CN": "将应用的运行时配置改动保存到默认数据库。"
+      "en-US": "Persist application runtime configuration in the default database, serve it through an API and keep instances in step.",
+      "zh-CN": "将应用的运行时配置保存到默认数据库，通过接口查看和修改，并让各实例保持一致。"
     },
     "pluginPolicy": "preinstall-and-enable"
   }

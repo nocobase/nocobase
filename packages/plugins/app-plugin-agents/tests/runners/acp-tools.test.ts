@@ -27,13 +27,13 @@ function allAvailableModels(
 it('discovers separate catalog tools, preserves opaque model ids, and names the default agent after the tool', async () => {
   h = await createHarness();
   const first = await h.registerRunner({
-    enabledTools: ['gemini', 'kimi'],
+    enabledTools: ['command-code', 'kimi'],
     tools: [
       {
-        kind: 'gemini',
+        kind: 'command-code',
         authenticated: true,
         status: 'ready',
-        models: [{ id: 'model-latest', name: 'Current model' }],
+        models: [{ id: 'vendor/model-latest', name: 'Current model' }],
         modelsDetectionStatus: 'detected',
       },
       {
@@ -52,15 +52,18 @@ it('discovers separate catalog tools, preserves opaque model ids, and names the 
   );
   expect(available).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ tool: 'gemini', model: 'model-latest' }),
+      expect.objectContaining({
+        tool: 'command-code',
+        model: 'vendor/model-latest',
+      }),
       expect.objectContaining({ tool: 'kimi', model: '' }),
     ]),
   );
   expect(available.every((model) => model.agentId === null)).toBe(true);
   await h.services.agents.createFromAvailable(
     {
-      tool: 'gemini',
-      model: 'model-latest',
+      tool: 'command-code',
+      model: 'vendor/model-latest',
       displayModel: 'Current model',
       description: 'Reviews',
     },
@@ -74,9 +77,9 @@ it('discovers separate catalog tools, preserves opaque model ids, and names the 
   expect(agents).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
-        id: runnerAgentId('gemini', 'model-latest'),
-        name: 'Gemini CLI · Current model',
-        model: 'model-latest',
+        id: runnerAgentId('command-code', 'vendor/model-latest'),
+        name: 'Command Code · Current model',
+        model: 'vendor/model-latest',
       }),
       expect.objectContaining({
         id: runnerAgentId('kimi', ''),
@@ -98,7 +101,7 @@ it('discovers separate catalog tools, preserves opaque model ids, and names the 
       {
         kind: 'kimi',
         authenticated: true,
-        models: [{ id: 'model-latest' }],
+        models: [{ id: 'vendor/model-latest' }],
         modelsDetectionStatus: 'detected',
       },
     ],
@@ -110,7 +113,7 @@ it('discovers separate catalog tools, preserves opaque model ids, and names the 
   );
   expect(afterSecond).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ tool: 'kimi', model: 'model-latest' }),
+      expect.objectContaining({ tool: 'kimi', model: 'vendor/model-latest' }),
     ]),
   );
   expect((await h.services.runners.get(second.runnerId)).enabledTools).toEqual([

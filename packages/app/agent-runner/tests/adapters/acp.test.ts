@@ -145,7 +145,7 @@ it('resolves native adapters first, deduplicates catalog identities and refuses 
   expect(loadAdapters({}, [], {}, [])).toEqual(new Map());
 });
 
-it('orders the tool list without adding ACP tools to the default selection', () => {
+it('orders the tool list and defaults new runners to Codex and Claude', () => {
   expect(AGENT_TOOLS).toEqual([
     'claude',
     'codex',
@@ -166,6 +166,7 @@ it('orders the tool list without adding ACP tools to the default selection', () 
     'cline',
     'amp',
     'vibe',
+    'command-code',
     'gemini',
     'trae',
   ]);
@@ -175,20 +176,21 @@ it('orders the tool list without adding ACP tools to the default selection', () 
 
 it.each([
   ['antigravity', 'agy', ['acp'], 'agy acp --login'],
+  ['command-code', 'command-code', ['acp'], 'command-code login'],
   ['trae', 'traecli', ['acp', 'serve'], 'traecli login'],
 ] as const)(
-  'distinguishes a missing %s executable from one that needs login',
+  'detects missing, signed-out and ready %s installations',
   async (tool, command, args, signIn) => {
     const spec = acpSpec(tool)!;
     const f = await fixture('auth');
-    const env = { ...f.env, PATH: '' };
+    const bin = path.join(f.root, '.local', 'bin');
+    const env = { ...f.env, PATH: tool === 'command-code' ? bin : '' };
     const adapter = createAcpAdapter(spec, env);
     await expect(adapter.detect()).resolves.toEqual({
       installed: false,
       authenticated: false,
       status: 'notInstalled',
     });
-    const bin = path.join(f.root, '.local', 'bin');
     await mkdir(bin, { recursive: true });
     const acpFixture = path.resolve(
       import.meta.dirname,
@@ -211,7 +213,8 @@ void import(${JSON.stringify(acpFixture)});
       statusDetail: `Run ${signIn} on the runtime as the account that runs the Runner, then detect again.`,
     });
     env.ACP_FIXTURE_VARIANT = 'permission';
-    env.ACP_FIXTURE_MODES = 'default,bypass_permissions';
+    env.ACP_FIXTURE_MODES =
+      tool === 'command-code' ? 'default,bypass' : 'default,bypass_permissions';
     await expect(adapter.detect()).resolves.toMatchObject({
       installed: true,
       authenticated: true,
@@ -776,7 +779,15 @@ it('starts dsh with the full-access permission environment', async () => {
 it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
   'runs %s in the task directory, applies the model and suppresses load replay',
   async (variant) => {
-    const f = await fixture(variant);
+    const commandCode = acpSpec('command-code')!;
+    const f =
+      variant === '' || variant === 'resume'
+        ? await fixture(
+            variant,
+            { id: commandCode.id, modes: commandCode.modes, allowAll: false },
+            { ACP_FIXTURE_AGENT_NAME: commandCode.name },
+          )
+        : await fixture(variant);
     const handle = f.adapter.start({
       ...f.session,
       resumeSessionId: 'fixture-session',
@@ -795,9 +806,17 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
     const transcript = JSON.stringify(events);
     expect(transcript).toContain('Task instructions');
     expect(transcript).toContain('Task input');
-    expect(transcript).toContain(`cwd=${f.root}`);
+    expect(transcript).toContain(
+      `cwd=${f.root} model=${variant === 'unsupported' ? 'one' : 'two'}`,
+    );
     expect(transcript).not.toContain('REPLAY MUST NOT APPEAR');
-    expect(events.filter((event) => event.type === 'toolUse')).toHaveLength(1);
+    expect(events.filter((event) => event.type === 'toolUse')).toMatchObject([
+      {
+        tool: 'Read',
+        input: { kind: 'read', title: 'Read', path: 'test' },
+        meta: { toolUseId: 'tool-1' },
+      },
+    ]);
     expect(events.filter((event) => event.type === 'toolResult')).toHaveLength(
       1,
     );
@@ -810,6 +829,49 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
       expect(methods).not.toContain('session/set_model');
   },
 );
+
+it('reports late ACP tool details using the original call id', async () => {
+  const f = await fixture('late-tool-details');
+  const handle = f.adapter.start(f.session);
+  const steps: AdapterEvent[] = [];
+  for await (const event of handle.events) {
+    if (event.type === 'toolUse' || event.type === 'toolResult')
+      steps.push(event);
+  }
+  expect(await handle.result).toMatchObject({ exit: 'completed' });
+  const meta = { toolUseId: 'tool-1' };
+  const details = {
+    kind: 'read',
+    locations: [{ path: '/work/example.txt', line: 2 }],
+    offset: 2,
+  };
+  expect(steps).toMatchObject([
+    {
+      type: 'toolUse',
+      tool: 'Opening file',
+      input: { title: 'Opening file', offset: 2 },
+      meta,
+    },
+    {
+      type: 'toolUse',
+      tool: 'Opening file',
+      input: { ...details, title: 'Opening file' },
+      meta,
+    },
+    {
+      type: 'toolUse',
+      tool: 'Read example.txt',
+      input: { ...details, title: 'Read example.txt' },
+      meta,
+    },
+    {
+      type: 'toolResult',
+      tool: 'Read example.txt',
+      output: 'read result',
+      meta: { ...meta, isError: false },
+    },
+  ]);
+});
 
 it.each([
   ['misapply', 'modelUnavailable'],
@@ -899,9 +961,11 @@ it.each(['raw-command', 'title-only'])(
     const result = received.find((event) => event.type === 'toolResult');
     expect(use?.tool?.length).toBeLessThanOrEqual(MAX_EVENT_TOOL_LENGTH);
     expect(result?.tool).toBe(use?.tool);
-    expect(use?.input).toEqual(
-      variant === 'raw-command' ? { command } : { title: command },
-    );
+    expect(use?.input).toEqual({
+      kind: 'execute',
+      title: command,
+      ...(variant === 'raw-command' ? { command } : {}),
+    });
     expect(received.at(-1)?.content).toBe('continued after the command');
   },
 );

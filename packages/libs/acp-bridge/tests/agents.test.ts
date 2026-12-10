@@ -509,6 +509,30 @@ describe('resolveAgent', () => {
     });
   });
 
+  it('finds Command Code npm aliases on Windows without selecting cmd.exe', async () => {
+    const spec = AGENTS.find((agent) => agent.id === 'command-code')!;
+    const cwd = process.cwd();
+    process.chdir(root);
+    try {
+      const env = { Path: '.', PATHEXT: '.EXE;.CMD' };
+      await file('cmd.exe');
+      await expect(resolveAgent(spec, env, 'win32')).resolves.toBeUndefined();
+      await file('commandcode.cmd');
+      await expect(resolveAgent(spec, env, 'win32')).resolves.toMatchObject({
+        command: 'commandcode.cmd',
+        args: ['acp'],
+      });
+      await file('cmdc.cmd');
+      await file('command-code.cmd');
+      await expect(resolveAgent(spec, env, 'win32')).resolves.toMatchObject({
+        command: 'command-code.cmd',
+        args: ['acp'],
+      });
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
   it('never falls back to npx for Codex or Claude', () => {
     for (const id of ['codex', 'claude']) {
       const spec = AGENTS.find((candidate) => candidate.id === id)!;

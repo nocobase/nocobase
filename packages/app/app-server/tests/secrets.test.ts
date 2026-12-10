@@ -93,10 +93,11 @@ describe('secrets configuration', () => {
       { version: 2, key: PLACEHOLDER_SECRET },
     ]);
     const issues = await config.validate();
+    // Issues below a secret-looking name are named by that name, as every configuration output names them.
     expect(issues.map((issue) => [issue.path, issue.message])).toEqual([
-      ['secrets.keys.1', expect.stringContaining('too short')],
-      ['secrets.keys.2', 'version 2 appears twice.'],
-      ['secrets.keys.2', expect.stringContaining('placeholder')],
+      ['secrets', expect.stringContaining('too short')],
+      ['secrets', 'version 2 appears twice.'],
+      ['secrets', expect.stringContaining('placeholder')],
     ]);
   });
 
