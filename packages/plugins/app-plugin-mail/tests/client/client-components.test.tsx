@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { format, parseISO } from 'date-fns';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -57,6 +58,18 @@ function selectCalendarDate(label: string, date: string): void {
   fireEvent.click(
     screen.getByRole('button', { name: format(selectedDate, 'PPPP') }),
   );
+}
+
+/** Opens the account type list and chooses one, as a person does with the Select. */
+async function chooseAccountType(name: string | RegExp): Promise<void> {
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('combobox', {
+      name: 'Mail account type',
+      expanded: false,
+    }),
+  );
+  await user.click(await screen.findByRole('option', { name }));
 }
 
 describe('[UI][SEC] mail client components and capability states', () => {
@@ -286,7 +299,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(screen.getByTitle('Customers')).toHaveClass('bg-orange-50');
   });
 
-  it('connects the mail account type selected by the user', () => {
+  it('connects the mail account type selected by the user', async () => {
     const onConnect = vi.fn();
     const providers: readonly MailProviderView[] = [
       {
@@ -321,17 +334,20 @@ describe('[UI][SEC] mail client components and capability states', () => {
 
     const connect = screen.getByRole('button', { name: 'Connect account' });
     expect(connect).toBeDisabled();
-    const accountType = screen.getByLabelText('Mail account type');
-    expect(accountType.closest('label')).toHaveClass('grid', 'gap-2');
-    fireEvent.change(accountType, {
-      target: { value: 'microsoft:work' },
-    });
+    // Nothing is chosen yet: the trigger shows the placeholder.
+    expect(
+      screen.getByRole('combobox', { name: 'Mail account type' }),
+    ).toHaveTextContent('Select an account type');
+    await chooseAccountType('Microsoft 365 · work');
+    expect(
+      screen.getByRole('combobox', { name: 'Mail account type' }),
+    ).toHaveTextContent('Microsoft 365 · work');
     expect(connect).toBeEnabled();
     fireEvent.click(connect);
     expect(onConnect).toHaveBeenCalledWith(providers[1]);
   });
 
-  it('renders the provider-specific capability matrix in account type cards', () => {
+  it('renders the provider-specific capability matrix in account type cards', async () => {
     const providers: readonly MailProviderView[] = [
       {
         type: 'gmail',
@@ -402,9 +418,11 @@ describe('[UI][SEC] mail client components and capability states', () => {
         />,
       );
 
-      fireEvent.change(screen.getByLabelText('Mail account type'), {
-        target: { value: `${provider.type}:${provider.name}` },
-      });
+      await chooseAccountType(
+        provider.name === provider.type
+          ? provider.label
+          : `${provider.label} · ${provider.name}`,
+      );
 
       for (const [capability, enabled] of Object.entries(
         provider.capabilities,
@@ -421,7 +439,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     }
   });
 
-  it('collects credentials for a credential-based Provider', () => {
+  it('collects credentials for a credential-based Provider', async () => {
     const onConnectCredentials = vi.fn();
     const provider: MailProviderView = {
       type: 'imap-smtp',
@@ -452,9 +470,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Mail account type'), {
-      target: { value: 'imap-smtp:other-mailbox' },
-    });
+    await chooseAccountType('Other mailbox · other-mailbox');
     const connect = screen.getByRole('button', { name: 'Connect account' });
     expect(connect).toBeDisabled();
     // A helper under the optional username must not stretch the adjacent email label's grid tracks.
@@ -506,7 +522,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(connect).toBeDisabled();
   });
 
-  it('shows an unconfigured IMAP and SMTP Provider in the account type list', () => {
+  it('lists an unconfigured IMAP and SMTP Provider as one that cannot be chosen, saying why', async () => {
     const provider: MailProviderView = {
       type: 'imap-smtp',
       name: 'imap-smtp',
@@ -532,15 +548,20 @@ describe('[UI][SEC] mail client components and capability states', () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText('Mail account type'), {
-      target: { value: 'imap-smtp:imap-smtp' },
-    });
-    expect(
-      screen.getByRole('option', {
-        name: 'IMAP / SMTP · Server setup required',
+    await userEvent.setup().click(
+      await screen.findByRole('combobox', {
+        name: 'Mail account type',
+        expanded: false,
       }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Server setup required')).toBeInTheDocument();
+    );
+    const option = await screen.findByRole('option', {
+      name: 'IMAP / SMTP · Server setup required',
+    });
+    expect(option).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.setup().click(option);
+    expect(
+      screen.getByRole('combobox', { name: 'Mail account type' }),
+    ).toHaveTextContent('Select an account type');
     expect(
       screen.getByRole('button', { name: 'Connect account' }),
     ).toBeDisabled();

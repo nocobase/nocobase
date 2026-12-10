@@ -7,7 +7,13 @@ import { useMailExtensions } from '../extensions.js';
 import { MailSlotBoundary } from './mail-slot-boundary.js';
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
-import { NativeSelect } from './ui/native-select.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select.js';
 
 export interface MailAccountConnectorLabels {
   readonly accountType: string;
@@ -69,6 +75,10 @@ export function MailAccountConnector({
   const titleOf = (provider: MailProviderView): string =>
     providerTypes.get(provider.type)?.title ?? provider.label;
   const usernameDescriptionId = useId();
+  const accountTypeLabelId = useId();
+  // Its type and, where it is not the type's only service, its name, such as Gmail · google.
+  const optionLabel = (provider: MailProviderView): string =>
+    `${titleOf(provider)}${provider.name === provider.type ? '' : ` · ${provider.name}`}`;
   const [selectedKey, setSelectedKey] = useState(defaultProviderKey);
   const [address, setAddress] = useState('');
   const [username, setUsername] = useState(credentialDefaults?.username ?? '');
@@ -102,30 +112,57 @@ export function MailAccountConnector({
   return (
     <div className='space-y-4'>
       <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end'>
-        <label className='grid gap-2 text-sm font-medium'>
-          <span>{labels.accountType}</span>
-          <NativeSelect
-            onChange={(event) => {
-              setSelectedKey(event.target.value);
+        <div className='grid gap-2 text-sm font-medium'>
+          <span id={accountTypeLabelId}>{labels.accountType}</span>
+          <Select
+            value={selectedKey || null}
+            onValueChange={(next) => {
+              setSelectedKey(typeof next === 'string' ? next : '');
               setAddress('');
               setUsername(credentialDefaults?.username ?? '');
               setPassword(credentialDefaults?.password ?? '');
               setDisplayName('');
             }}
-            value={selectedKey}
           >
-            <option value=''>{labels.chooseAccountType}</option>
-            {providers.map((provider) => (
-              <option key={providerKey(provider)} value={providerKey(provider)}>
-                {titleOf(provider)}
-                {provider.name === provider.type ? '' : ` · ${provider.name}`}
-                {provider.configured === false
-                  ? ` · ${labels.configurationRequired}`
-                  : ''}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
+            <SelectTrigger
+              aria-labelledby={accountTypeLabelId}
+              // As high as the Connect account button beside it.
+              className='w-full font-normal data-[size=default]:h-9'
+            >
+              <SelectValue>
+                {(key: string | null) => {
+                  const provider = providers.find(
+                    (candidate) => providerKey(candidate) === key,
+                  );
+                  return provider
+                    ? optionLabel(provider)
+                    : labels.chooseAccountType;
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {providers.map((provider) => (
+                // A type no administrator has configured is listed, saying so, and cannot be chosen.
+                <SelectItem
+                  disabled={provider.configured === false}
+                  key={providerKey(provider)}
+                  value={providerKey(provider)}
+                >
+                  {provider.configured === false ? (
+                    <>
+                      {`${optionLabel(provider)} · `}
+                      <span className='text-muted-foreground'>
+                        {labels.configurationRequired}
+                      </span>
+                    </>
+                  ) : (
+                    optionLabel(provider)
+                  )}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         {CustomConnect ? null : (
           <Button
             disabled={

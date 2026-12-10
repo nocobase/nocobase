@@ -597,7 +597,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
   });
 
   it.each([
-    { connect: 'gmail:google', chosen: 'gmail:google' },
+    { connect: 'gmail:google', chosen: 'Gmail · google' },
     // A service that is not there, or that cannot be connected yet, leaves the page as it is.
     { connect: 'gmail:archive', chosen: null },
     { connect: 'imap-smtp:imap-smtp', chosen: null },
@@ -649,8 +649,8 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
             name: 'Add mail account',
           });
           expect(
-            within(dialog).getByLabelText('Mail account type'),
-          ).toHaveValue(chosen);
+            within(dialog).getByRole('combobox', { name: 'Mail account type' }),
+          ).toHaveTextContent(chosen);
         } else {
           await waitFor(() => expect(mail.listProviders).toHaveBeenCalled());
           expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
