@@ -13,7 +13,7 @@ function: Runner 运行事件上报
   {
     "key": "runner-event-reporting.acp-tool-category",
     "title": "查看 ACP 对话中命令与文件操作的分类",
-    "expected": "对话过程按 ACP 报告的操作类型汇总运行命令、读取文件和编辑文件的次数。",
+    "expected": "对话过程按 ACP 报告的操作类型汇总运行命令、读取文件和编辑文件的次数，重新打开会话后仍显示相同的分类与次数。",
     "requires": ["runner"]
   },
   {

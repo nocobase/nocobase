@@ -43,14 +43,24 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
-/** The calls among `events`, each paired by its `toolUseId`: its first `toolUse`, then its `toolResult`. */
+/** The calls among `events`, each keeping its first start, latest input, and first result. */
 export function runToolActivity(events: readonly RunEvent[]): RunToolActivity {
   const calls: Record<string, RunToolCall> = {};
   const children: Record<string, string[]> = {};
   for (const event of events) {
     const id = text(meta(event).toolUseId);
     if (!id) continue;
-    if (event.type === 'toolUse' && !Object.hasOwn(calls, id)) {
+    if (event.type === 'toolUse') {
+      if (Object.hasOwn(calls, id)) {
+        const call = calls[id];
+        if (call.endedAt === null)
+          calls[id] = {
+            ...call,
+            tool: event.tool ?? 'tool',
+            input: event.input ?? {},
+          };
+        continue;
+      }
       const parent = text(meta(event).parentToolUseId);
       calls[id] = {
         toolUseId: id,
