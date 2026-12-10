@@ -77,7 +77,7 @@ export async function createTemplate(ctx: Context, next: Next) {
       ctx.assert(typeof filterByTk === 'string' && filterByTk.length, 400);
       const source = await templates.findOne({ filterByTk, transaction });
       ctx.assert(source?.get('uid'), 404);
-      schema = await schemas.getJsonSchema(source.get('uid') as string, { includeAsyncNode: true, transaction });
+      schema = await schemas.getJsonSchema(source.get('uid') as string, { transaction });
       ctx.assert(schema?.['x-uid'], 404);
       renewSchemaIds(schema);
       attributes = {

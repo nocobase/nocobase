@@ -111,6 +111,33 @@ describe('inherited template permissions', () => {
     expect((await editor.get({ filterByTk })).body.data.uid).toBe(created.body.data.uid);
   });
 
+  it('duplicates synchronous children while leaving asynchronous children on the source template', async () => {
+    const schemas = app.db.getRepository<UiSchemaRepository>('uiSchemas');
+    const key = 'template-with-popup';
+    const uid = 'layout-with-popup';
+    await schemas.insert({
+      'x-uid': uid,
+      'x-async': true,
+      type: 'void',
+      properties: {
+        content: { 'x-uid': 'original-content', type: 'string', title: 'Content' },
+        popup: { 'x-uid': 'original-popup', 'x-async': true, type: 'void' },
+      },
+    });
+    await app.db.getRepository('blockTemplates').create({ values: { key, uid } });
+
+    const root = await app.agent().login(1, 'root');
+    const copy = await root.resource('blockTemplates').duplicate({ filterByTk: key, values: { title: 'Copy' } });
+    expect(copy.status).toBe(200);
+    const layout = await schemas.getJsonSchema(copy.body.data.uid, { includeAsyncNode: true });
+    expect(Object.keys(layout.properties)).toEqual(['content']);
+    expect(layout.properties.content.title).toBe('Content');
+    expect(layout.properties.content['x-uid']).not.toBe('original-content');
+
+    const source = await schemas.getJsonSchema(uid, { includeAsyncNode: true });
+    expect(source.properties.popup['x-uid']).toBe('original-popup');
+  });
+
   it('includes the inherited layout when an ordinary member views a page', async () => {
     const schemas = app.db.getRepository<UiSchemaRepository>('uiSchemas');
     const key = 'published-template';
