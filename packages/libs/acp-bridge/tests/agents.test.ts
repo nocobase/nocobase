@@ -527,9 +527,22 @@ describe('resolveAgent', () => {
       expect(spec.id).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/u);
       expect(spec.launchers.length).toBeGreaterThan(0);
       expect(spec.signIn).not.toBe('');
-      // Full access comes from a mode the agent offers, or from the bridge allowing what it asks.
-      expect(Boolean(spec.modes?.length) || spec.allowAll === true).toBe(true);
+      if (spec.id !== 'trae')
+        expect(Boolean(spec.modes?.length) || spec.allowAll === true).toBe(
+          true,
+        );
     }
+  });
+
+  it('starts TRAE CLI with its native sandbox and permission defaults', () => {
+    expect(AGENTS.find((spec) => spec.id === 'trae')).toEqual({
+      id: 'trae',
+      name: 'TRAE CLI',
+      launchers: [
+        { command: 'traecli', args: ['acp', 'serve'], dirs: ['~/.local/bin'] },
+      ],
+      signIn: 'traecli login',
+    });
   });
 
   it('starts DeepSeek Harness through ACP with full access and its API key setup command', () => {

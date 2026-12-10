@@ -145,7 +145,7 @@ it('resolves native adapters first, deduplicates catalog identities and refuses 
   expect(loadAdapters({}, [], {}, [])).toEqual(new Map());
 });
 
-it('orders the tool list without adding Antigravity to any default selection', () => {
+it('orders the tool list without adding ACP tools to the default selection', () => {
   expect(AGENT_TOOLS).toEqual([
     'claude',
     'codex',
@@ -167,55 +167,72 @@ it('orders the tool list without adding Antigravity to any default selection', (
     'amp',
     'vibe',
     'gemini',
+    'trae',
   ]);
   expect(DEFAULT_AGENT_TOOLS).toEqual(['codex', 'claude']);
   expect(NATIVE_AGENT_TOOLS).toEqual(['claude', 'codex', 'opencode', 'pi']);
 });
 
-it('distinguishes a missing Antigravity CLI from an installed one that needs login', async () => {
-  const spec = acpSpec('antigravity')!;
-  const f = await fixture('auth');
-  const env = { ...f.env, PATH: '' };
-  await expect(createAcpAdapter(spec, env).detect()).resolves.toEqual({
-    installed: false,
-    authenticated: false,
-    status: 'notInstalled',
-  });
-  const bin = path.join(f.root, '.local', 'bin');
-  await mkdir(bin, { recursive: true });
-  const executable = path.join(bin, 'agy');
-  const acpFixture = path.resolve(
-    import.meta.dirname,
-    '../fixtures/acp-agent.mjs',
-  );
-  await writeFile(
-    executable,
-    `#!${process.execPath}
-if (process.argv[2] !== 'acp') process.exit(1);
+it.each([
+  ['antigravity', 'agy', ['acp'], 'agy acp --login'],
+  ['trae', 'traecli', ['acp', 'serve'], 'traecli login'],
+] as const)(
+  'distinguishes a missing %s executable from one that needs login',
+  async (tool, command, args, signIn) => {
+    const spec = acpSpec(tool)!;
+    const f = await fixture('auth');
+    const env = { ...f.env, PATH: '' };
+    const adapter = createAcpAdapter(spec, env);
+    await expect(adapter.detect()).resolves.toEqual({
+      installed: false,
+      authenticated: false,
+      status: 'notInstalled',
+    });
+    const bin = path.join(f.root, '.local', 'bin');
+    await mkdir(bin, { recursive: true });
+    const acpFixture = path.resolve(
+      import.meta.dirname,
+      '../fixtures/acp-agent.mjs',
+    );
+    await writeFile(
+      path.join(bin, command),
+      `#!${process.execPath}
+if (JSON.stringify(process.argv.slice(2)) !== ${JSON.stringify(JSON.stringify(args))}) process.exit(1);
 void import(${JSON.stringify(acpFixture)});
 `,
-    { mode: 0o755 },
-  );
-  const adapter = createAcpAdapter(spec, env);
-  await expect(adapter.detect()).resolves.toMatchObject({
-    installed: true,
-    authenticated: false,
-    status: 'needsLogin',
-    statusReason: 'notLoggedIn',
-    statusDetail:
-      'Run agy acp --login on the runtime as the account that runs the Runner, then detect again.',
-  });
-  env.ACP_FIXTURE_VARIANT = '';
-  await expect(adapter.detect()).resolves.toMatchObject({
-    installed: true,
-    authenticated: true,
-    status: 'ready',
-    models: [
-      { id: 'one', name: 'Model One' },
-      { id: 'two', name: 'Model Two' },
-    ],
-  });
-});
+      { mode: 0o755 },
+    );
+    await expect(adapter.detect()).resolves.toMatchObject({
+      installed: true,
+      authenticated: false,
+      version: '1.2.3',
+      status: 'needsLogin',
+      statusReason: 'notLoggedIn',
+      statusDetail: `Run ${signIn} on the runtime as the account that runs the Runner, then detect again.`,
+    });
+    env.ACP_FIXTURE_VARIANT = 'permission';
+    await expect(adapter.detect()).resolves.toMatchObject({
+      installed: true,
+      authenticated: true,
+      version: '1.2.3',
+      status: 'ready',
+      models: [
+        { id: 'one', name: 'Model One' },
+        { id: 'two', name: 'Model Two' },
+      ],
+    });
+    const messages = await f.messages();
+    expect(messages.map(({ method }) => method)).not.toContain(
+      'session/prompt',
+    );
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        id: 'permission-1',
+        result: { outcome: { outcome: 'cancelled' } },
+      }),
+    );
+  },
+);
 
 it.each(['', 'legacy', 'unsupported', 'auth', 'initializeAuth', 'permission'])(
   'detects %s without a prompt and distinguishes authentication from authMethods',

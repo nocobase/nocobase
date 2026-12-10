@@ -129,6 +129,7 @@ export const CATALOG_IDS = [
   'amp',
   'vibe',
   'gemini',
+  'trae',
 ] as const;
 export type CatalogAgentId = (typeof CATALOG_IDS)[number];
 export const AGENTS: readonly (AgentSpec & { readonly id: CatalogAgentId })[] =
@@ -318,5 +319,12 @@ export const AGENTS: readonly (AgentSpec & { readonly id: CatalogAgentId })[] =
       launchers: [program('gemini', ['--acp'])],
       modes: ['yolo'],
       signIn: 'gemini',
+    },
+    {
+      id: 'trae',
+      name: 'TRAE CLI',
+      launchers: [program('traecli', ['acp', 'serve'], [localBin])],
+      // Keep the CLI's sandbox and the client's normal permission flow. TRAE's bypass mode disables the sandbox.
+      signIn: 'traecli login',
     },
   ];

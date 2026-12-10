@@ -246,6 +246,7 @@ async function inspect(
           ? await dshVersion(resolved.command, guardedEnv, signal)
           : undefined;
       let process: AgentProcess | undefined;
+      let safeVersion: string | undefined;
       try {
         process = await AgentProcess.start(resolved, {
           cwd,
@@ -260,6 +261,16 @@ async function inspect(
               Promise.resolve({ outcome: { outcome: 'cancelled' } }),
           },
         });
+        const version =
+          spec.id === 'dsh'
+            ? cliVersion
+            : process.initialize.agentInfo?.version;
+        safeVersion =
+          version &&
+          version.length <= 64 &&
+          createRedactor().text(version) === version
+            ? version
+            : undefined;
         const opened = await process.agent.request(methods.agent.session.new, {
           cwd,
           mcpServers: [],
@@ -285,16 +296,6 @@ async function inspect(
                   }),
                 ).values(),
               ];
-        const version =
-          spec.id === 'dsh'
-            ? cliVersion
-            : process.initialize.agentInfo?.version;
-        const safeVersion =
-          version &&
-          version.length <= 64 &&
-          createRedactor().text(version) === version
-            ? version
-            : undefined;
         // Amp v0.9.0 initializes and opens sessions without checking credentials. Its authenticate implementation
         // acknowledges a configured adapter key, but AUTH_REQUIRED says nothing about the native CLI's accounts.
         // See https://github.com/tao12345666333/amp-acp/blob/v0.9.0/src/server.ts#L218 and src/index.ts#L171.
@@ -348,7 +349,8 @@ async function inspect(
       } catch (error) {
         const classified = classifyHandshakeFailure(error);
         const detail = statusDetailOf(
-          spec.id === 'antigravity' && classified.status === 'needsLogin'
+          classified.status === 'needsLogin' &&
+            (spec.id === 'antigravity' || spec.id === 'trae')
             ? `Run ${spec.signIn} on the runtime as the account that runs the Runner, then detect again.`
             : error instanceof Error
               ? error.message
@@ -357,6 +359,9 @@ async function inspect(
         return {
           installed: true,
           path: resolved.command,
+          ...(classified.status === 'needsLogin' && safeVersion
+            ? { version: safeVersion }
+            : {}),
           authenticated: false,
           status: classified.status,
           ...(classified.reason ? { statusReason: classified.reason } : {}),
