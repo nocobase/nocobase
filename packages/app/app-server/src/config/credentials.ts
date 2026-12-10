@@ -92,9 +92,10 @@ function redactConnectionText(
 const SEMICOLON_PROPERTY =
   /((?:\s*;)*\s*([\w.-]+(?:[ \t]+[\w.-]+)*)\s*=\s*)("(?:[^"]|"")*"|'(?:[^']|'')*'|\{(?:[^}]|\}\})*\}|[^;"'{][^;]*|)\s*(?=;|$)/uy;
 // A quote only opens a quoted value at its start; `password=my'secret` is a plain value. Double quotes are not libpq
-// syntax, but configuration files carry them, as in `application_name="my app"`.
+// syntax, but configuration files carry them, as in `application_name="my app"`; a value that only starts with one,
+// such as `"a""b"`, is a plain libpq value.
 const SPACE_PROPERTY =
-  /(\s*([\w.-]+)\s*=\s*)('(?:[^'\\]|\\[\s\S])*'|"(?:[^"\\]|\\[\s\S])*"|(?:[^\s'"\\]|\\[\s\S])(?:[^\s\\]|\\[\s\S])*|)(?=\s|$)/uy;
+  /(\s*([\w.-]+)\s*=\s*)('(?:[^'\\]|\\[\s\S])*'|"(?:[^"\\]|\\[\s\S])*"(?=\s|$)|(?:[^\s'\\]|\\[\s\S])(?:[^\s\\]|\\[\s\S])*|)(?=\s|$)/uy;
 /**
  * Any `key=value` pair, for text neither form parses completely, such as `Password=secret;Extra/Flag=1`. A value ends
  * at `;` when the text has one, and at whitespace otherwise.
@@ -120,10 +121,11 @@ const LIBPQ_SIGN = /\\|(?:=[^;\s]*|["'])\s+[\w.-]+\s*=/u;
  * whitespace. Wherever it starts, `password=sample;suffix=tail` is a libpq password `sample;suffix=tail` as much as a
  * `;`-separated `password`, so a credential read this way is masked over its whole libpq extent. The match is
  * zero-width so that options overlap: `dbname=app;password=…` yields both. Only a single quote opens a quoted libpq
- * value; a double quote is an ordinary character, so `password="sample";x=1` is the password `"sample";x=1`.
+ * value, which may hold escaped quotes, as in `'it\\'s'`; a double quote is an ordinary character, so
+ * `password="sample";x=1` is the password `"sample";x=1`.
  */
 const LIBPQ_OPTION =
-  /(?<=^|[;\s])(?=(\s*([a-z_]+)\s*=\s*)((?:[^\s'\\]|\\[\s\S])(?:[^\s\\]|\\[\s\S])*))/gu;
+  /(?<=^|[;\s])(?=(\s*([a-z_]+)\s*=\s*)('(?:[^'\\]|\\[\s\S])*'|(?:[^\s'\\]|\\[\s\S])(?:[^\s\\]|\\[\s\S])*))/gu;
 
 /** Whether a lowercase credential option's libpq value runs past a `;`. */
 function libpqCredentialSpansSemicolon(value: string): boolean {
@@ -147,9 +149,7 @@ function redactAssignments(
     : [SPACE_PROPERTY, SEMICOLON_PROPERTY];
   for (const pattern of patterns) {
     const semicolon = pattern === SEMICOLON_PROPERTY;
-    // `libpq` marks a value in libpq syntax, whose quotes and backslash escapes are decoded to find its copies.
-    const replacements: { start: number; secret: string; libpq: boolean }[] =
-      [];
+    const replacements: { start: number; secret: string }[] = [];
     let rest = 0;
     while (rest < value.length) {
       pattern.lastIndex = rest;
@@ -161,7 +161,6 @@ function redactAssignments(
         replacements.push({
           start: rest + prefix.length,
           secret: semicolon ? raw.trimEnd() : raw,
-          libpq: !semicolon,
         });
       }
       rest += assignment.length;
@@ -170,14 +169,8 @@ function redactAssignments(
     if (!trailing.test(value.slice(rest))) continue;
     let result = '';
     let end = 0;
-    for (const { start, secret, libpq } of replacements) {
-      remember(secret);
-      if (libpq || !/^["'{]/u.test(secret)) {
-        remember(decodeLibpq(secret));
-      } else {
-        const quote = secret.startsWith('{') ? '}' : secret[0];
-        remember(secret.slice(1, -1).replaceAll(quote + quote, quote));
-      }
+    for (const { start, secret } of replacements) {
+      rememberReadings(secret, remember);
       result += value.slice(end, start) + REDACTED;
       end = start + secret.length;
     }
@@ -189,9 +182,7 @@ function redactAssignments(
     (assignment, prefix: string, key: string, secret: string) => {
       if (!isCredentialProperty(key) || secret === '') return assignment;
       const trimmed = secret.trimEnd();
-      remember(trimmed);
-      if (/^["'{]/u.test(trimmed)) remember(trimmed.slice(1, -1));
-      remember(decodeLibpq(trimmed));
+      rememberReadings(trimmed, remember);
       return prefix + REDACTED + secret.slice(trimmed.length);
     },
   );
@@ -218,12 +209,10 @@ function redactAmbiguous(
       if (secret === '' || !isCredentialProperty(key)) continue;
       const start = match.index + prefix.length;
       spans.push({ start, end: start + secret.length });
-      remember(secret);
-      remember(decodeLibpq(secret));
-      if (!libpq && /^["'{]/u.test(secret)) remember(secret.slice(1, -1));
+      rememberReadings(secret, remember);
       // A copy may stop where a `;`-separated reading would, as in `sample` of `password=sample;`.
       if (libpq && !secret.startsWith("'") && secret.includes(';'))
-        remember(decodeLibpq(secret.slice(0, secret.indexOf(';'))));
+        rememberReadings(secret.slice(0, secret.indexOf(';')), remember);
     }
   }
   spans.sort((left, right) => left.start - right.start);
@@ -238,13 +227,27 @@ function redactAmbiguous(
   return result + value.slice(end);
 }
 
-/** A libpq value as the driver reads it: without its surrounding quotes and with backslash escapes resolved. */
-function decodeLibpq(value: string): string {
-  // Only a value quoted as a whole loses its quotes: `"sample";x=1` keeps them, as libpq reads them as characters.
-  const content = /^'(?:[^'\\]|\\[\s\S])*'$|^"(?:[^"\\]|\\[\s\S])*"$/u.test(
-    value,
-  )
-    ? value.slice(1, -1)
-    : value;
-  return content.replace(/\\([\s\S])/gu, '$1');
+/**
+ * Remembers a credential value as each syntax that may hold it decodes it, since a copy elsewhere holds the decoded
+ * password: as written; as libpq reads it, where only a single quote opens a quoted value and a backslash escapes the
+ * next character, so `"a\ b"` is `"a b"`; as configuration files quote it, so `"a\ b"` is `a b`; and as ADO/ODBC
+ * quotes it, with a doubled quote or brace standing for one, so `"a""b"` is `a"b` and `{a}}b}` is `a}b`.
+ */
+function rememberReadings(
+  value: string,
+  remember: (value: string) => void,
+): void {
+  const unescape = (text: string): string => text.replace(/\\([\s\S])/gu, '$1');
+  remember(value);
+  remember(
+    /^'(?:[^'\\]|\\[\s\S])*'$/u.test(value)
+      ? unescape(value.slice(1, -1))
+      : unescape(value),
+  );
+  if (/^"(?:[^"\\]|\\[\s\S])*"$/u.test(value))
+    remember(unescape(value.slice(1, -1)));
+  if (/^"(?:[^"]|"")*"$|^'(?:[^']|'')*'$|^\{(?:[^}]|\}\})*\}$/u.test(value)) {
+    const quote = value.startsWith('{') ? '}' : value[0];
+    remember(value.slice(1, -1).replaceAll(quote + quote, quote));
+  }
 }

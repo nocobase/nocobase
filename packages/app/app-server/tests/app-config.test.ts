@@ -574,7 +574,9 @@ describe('runtime configuration', () => {
     writeFileSync(
       deployment,
       'feature:\n  count: 2\n  url: redis://:pw-marker-redis@cache.test:6379\n  copy: pw-marker-redis\n' +
-        '  dsn: host=db password="pw-marker-quoted value"\n  quoted: pw-marker-quoted value\n',
+        '  dsn: host=db password="pw-marker-quoted value"\n  quoted: pw-marker-quoted value\n' +
+        // libpq keeps the double quotes and drops the backslash, so the password is `"pw-marker-libpq copy;end"`.
+        '  libpq: \'password="pw-marker-libpq\\ copy;end"\'\n  libpqCopy: \'"pw-marker-libpq copy;end"\'\n',
     );
     await config.reload();
     await config.attachStore(store);
@@ -608,7 +610,12 @@ describe('runtime configuration', () => {
       'pw-marker',
     );
     expect(config.desired()).toMatchObject({
-      feature: { url: '[redacted]', copy: '[redacted]', quoted: '[redacted]' },
+      feature: {
+        url: '[redacted]',
+        copy: '[redacted]',
+        quoted: '[redacted]',
+        libpqCopy: '[redacted]',
+      },
     });
   });
 
@@ -1552,6 +1559,26 @@ describe('connection credentials', () => {
       value: 'host=db password="sample phrase";suffix=tail',
       masked: 'host=db password=[redacted];suffix=tail',
       secret: ['"sample phrase"', 'sample phrase', '"sample'],
+    },
+    {
+      value: 'password="sample\\ phrase;end"',
+      masked: 'password=[redacted]',
+      secret: ['"sample phrase;end"', 'sample phrase;end'],
+    },
+    {
+      value: 'host=db password="sample""phrase"',
+      masked: 'host=db password=[redacted]',
+      secret: ['"sample""phrase"', 'sample"phrase'],
+    },
+    {
+      value: "host=db;password='it\\'s sample'",
+      masked: 'host=db;password=[redacted]',
+      secret: ["it's sample"],
+    },
+    {
+      value: 'Server=host;Password="sample "" phrase";Database=app',
+      masked: 'Server=host;Password=[redacted];Database=app',
+      secret: ['sample " phrase'],
     },
     {
       value: "password='sample phrase';suffix=tail",
