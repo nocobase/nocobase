@@ -303,7 +303,7 @@ export async function readConfigStatus(
           ...reported,
           hint:
             store.name === 'none'
-              ? 'The configuration store is off or its plugin is not registered, so there is no shared node status. Register @nocobase/app-plugin-config and leave config.store.type at database.'
+              ? 'The configuration store is off or its plugin is not registered, so there is no shared node status. Register @nocobase/app-plugin-config and set config.store.type to database.'
               : 'Node status is kept only by the database store.',
         };
       const reader = app.container.resolve(configNodeStatusReaderToken);

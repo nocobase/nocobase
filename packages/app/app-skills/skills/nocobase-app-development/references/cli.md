@@ -85,7 +85,7 @@ For an agent-driven edit, run `pnpm nocobase config get --json` → preview the 
 
 ### The runtime configuration store
 
-`config.yml` holds the deployment defaults and every setting that cannot change at runtime (bootstrap sections and paths not declared writable). The runtime configuration store, on by default (`config.store.type: database`), holds the current value of writable settings changed while the application runs. Environment variables override both; a value they set is locked while they are set. Pick the layer by the effect you want:
+`config.yml` holds the deployment defaults and every setting that cannot change at runtime (bootstrap sections and paths not declared writable). The runtime configuration store, off by default (`config.store.type: none`; enable with `config.store.type: database` or `APP_CONFIG_STORE=database`), holds the current value of writable settings changed while the application runs. Environment variables override both; a value they set is locked while they are set. Pick the layer by the effect you want:
 
 | Effect                                          | Command                                                       | Layer        |
 | ----------------------------------------------- | ------------------------------------------------------------- | ------------ |

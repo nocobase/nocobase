@@ -44,7 +44,10 @@ function gate(): { readonly wait: Promise<void>; open(): void } {
 }
 
 async function setup() {
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   const store = fixture.application.container.resolve(configStoreToken);
   const saved = await store.write(

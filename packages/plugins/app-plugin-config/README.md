@@ -1,6 +1,6 @@
 # NocoBase application configuration
 
-Register `@nocobase/app-plugin-config/server` in your server plugin list to keep runtime configuration in the application's default database, change it through an API and keep every instance in step. The Default template already registers it. The runtime configuration store is on by default (`config.store.type: database`); set it to `none`, or `APP_CONFIG_STORE=none`, to turn it off. The migrations create the store tables either way; apply pending migrations before starting an application that manages migrations separately.
+Register `@nocobase/app-plugin-config/server` in your server plugin list to keep runtime configuration in the application's default database, change it through an API and keep every instance in step. The Default template already registers it. The runtime configuration store is off by default (`config.store.type: none`); set `config.store.type: database`, or `APP_CONFIG_STORE=database`, to turn it on. The migrations create the store tables either way; apply pending migrations before starting an application that manages migrations separately.
 
 ## API and permissions
 

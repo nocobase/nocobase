@@ -15,10 +15,9 @@ import { defineTestRuntime, start } from '../helpers/app.js';
 const entryPath = qualitySeed.entities.configEntries[0].id;
 const secret = 'test-fixture-value';
 
-it('keeps the store off when an operator turns it off', async () => {
+it('keeps the store off by default', async () => {
   const env = {
     SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
-    APP_CONFIG_STORE: 'none',
   };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
@@ -55,8 +54,10 @@ it('keeps the store off when an operator turns it off', async () => {
 });
 
 it('persists a revisioned batch and seals secrets across application restarts', async () => {
-  // The database store is the default.
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;
@@ -185,7 +186,10 @@ const restart = (
   );
 
 it('seals a connection string with a credential at an ordinary path and reads it back', async () => {
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;
@@ -215,7 +219,10 @@ it('seals a connection string with a credential at an ordinary path and reads it
 });
 
 it('starts with the default for a sealed value the current keys cannot open, until it is set again or unset', async () => {
-  const sealedWith = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const sealedWith = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({
     createServer: start,
     server: { env: sealedWith },
@@ -233,7 +240,10 @@ it('starts with the default for a sealed value the current keys cannot open, unt
 
     // Another key, as after restoring the database into an environment with its own keys.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const other = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+    const other = {
+      SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+      APP_CONFIG_STORE: 'database',
+    };
     const moved = await restart(fixture, other);
     try {
       const movedConfig = moved.application.config;
@@ -308,7 +318,10 @@ it('starts with the default for a sealed value the current keys cannot open, unt
 });
 
 it('starts and unsets an entry whose sealed value is empty or whose plain value is damaged', async () => {
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;
@@ -381,7 +394,10 @@ it('starts and unsets an entry whose sealed value is empty or whose plain value 
 });
 
 it('counts entries it cannot decrypt toward the store limit', async () => {
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;
@@ -430,7 +446,10 @@ it('counts entries it cannot decrypt toward the store limit', async () => {
 });
 
 it('moves stored values to renamed paths in a plugin migration', async () => {
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;
@@ -491,7 +510,10 @@ it('moves stored values to renamed paths in a plugin migration', async () => {
 });
 
 it('starts with the value below the store when a migration moved plain text to a secret path', async () => {
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;
@@ -562,7 +584,10 @@ it('starts with the value below the store when a migration moved plain text to a
 });
 
 it('keeps a sealed entry where it is when a migration cannot seal it for its new path', async () => {
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;

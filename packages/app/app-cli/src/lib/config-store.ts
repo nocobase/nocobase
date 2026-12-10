@@ -35,7 +35,7 @@ export async function inspectConfigStore(
   if (!createApp) return [];
   const { config, paths } = runtime;
   const type =
-    config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'database';
+    config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';
   // A store turned off: nothing is read and there is nothing to report.
   if (type === 'none') return [];
   const database = config.get<AppDatabaseConfig>('database');
@@ -46,7 +46,7 @@ export async function inspectConfigStore(
           definition.packageName === '@nocobase/app-plugin-config',
       )
     ) {
-      // The database store is the default; only an explicit selection is worth a warning without the plugin.
+      // Only an explicit database selection is worth a warning without the plugin.
       return valueAt(config.layers().overrides, 'config.store.type') ===
         'database' &&
         database &&

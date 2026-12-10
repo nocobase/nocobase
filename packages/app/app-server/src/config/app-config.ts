@@ -713,7 +713,7 @@ export class AppConfig {
       if (this.issues.length && !allowInvalid)
         throw new AppConfigInvalidError(issues);
       const startupWarnings: AppConfigWarning[] = [];
-      // The database store is the default; only an explicit selection without the plugin is worth a warning.
+      // Only an explicit database selection without the plugin is worth a warning.
       const selected = mergedConfig(
         new Config(),
         candidate.sources.deployed,

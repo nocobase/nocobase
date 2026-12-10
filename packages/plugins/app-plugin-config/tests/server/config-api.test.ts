@@ -93,6 +93,7 @@ async function application(
     server: { env },
     config: {
       config: {
+        store: { type: 'database' },
         notifier: { adapter: options.adapter ?? 'inProcess' },
         sync: { pollIntervalMs: 0 },
       },
