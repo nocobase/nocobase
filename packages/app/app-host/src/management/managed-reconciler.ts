@@ -473,12 +473,13 @@ export class ManagedReconciler {
         let definitionUpdated = false;
         let app;
         try {
-          const configPath = await this.prepareConfig(
+          const prepared = await this.prepareConfig(
             running,
             previousConfigPath,
           );
-          candidateConfigPath =
-            running.config?.content !== undefined ? configPath : undefined;
+          const configPath = prepared.path;
+          // Only a file this start wrote is removed on failure; a published file it kept stays.
+          if (prepared.written) candidateConfigPath = configPath;
           const env =
             running.backend === 'in-process'
               ? running.env
@@ -567,17 +568,24 @@ export class ManagedReconciler {
     });
   }
 
+  /**
+   * The configuration file a deployment runs with: its inline content written (`written`), a published file kept in
+   * its place, or the file it names. Only a written file is the caller's to remove when the deployment fails.
+   */
   private async prepareConfig(
     spec: HostDeploymentSpec,
     previousConfigPath?: string,
-  ): Promise<string | undefined> {
+  ): Promise<{ readonly path: string | undefined; readonly written: boolean }> {
     if (spec.config?.content !== undefined)
-      return (await this.writeSpecConfig(spec)).path;
-    return spec.config
-      ? (spec.config.path ??
+      return await this.writeSpecConfig(spec);
+    return {
+      path: spec.config
+        ? (spec.config.path ??
           previousConfigPath ??
           this.volumes.configPath(spec.appId))
-      : undefined;
+        : undefined,
+      written: false,
+    };
   }
 
   stopDeployment(appId: string): Promise<HostStatus> {
@@ -587,8 +595,14 @@ export class ManagedReconciler {
       await this.registry.unregister(appId, {
         reason: `deployment ${status.id} stopped`,
       });
+      // A stopped App reads its file when it starts again: what a failed publish left needing attention is over.
+      const {
+        needsAttention: _needsAttention,
+        errorCode: _errorCode,
+        ...rest
+      } = status;
       this.statuses.set(status.id, {
-        ...status,
+        ...rest,
         desiredState: 'stopped',
         observedState: 'stopped',
         revision,
@@ -765,7 +779,7 @@ export class ManagedReconciler {
     return this.enqueue(async () => {
       validateDeploymentSet({ revision: 1, deployments: [spec] });
       if (spec.config?.content !== undefined) return spec.config.content;
-      const configPath = await this.prepareConfig(spec);
+      const configPath = (await this.prepareConfig(spec)).path;
       return configPath
         ? await readFile(configPath, 'utf8').catch(() => undefined)
         : undefined;
@@ -800,7 +814,7 @@ export class ManagedReconciler {
             .catch(() => undefined);
         }
       }
-      const configPath = await this.prepareConfig(spec);
+      const configPath = (await this.prepareConfig(spec)).path;
       const configSha256 = configPath
         ? await readFile(configPath).then(sha256, () => undefined)
         : undefined;
@@ -826,7 +840,8 @@ export class ManagedReconciler {
     return this.enqueue(async () => {
       validateDeploymentSet({ revision: 1, deployments: [spec] });
       const configPath =
-        (await this.currentConfig(spec)) ?? (await this.prepareConfig(spec));
+        (await this.currentConfig(spec)) ??
+        (await this.prepareConfig(spec)).path;
       const deployed = spec.config
         ? (spec.config.revision ?? spec.id)
         : undefined;
@@ -891,7 +906,7 @@ export class ManagedReconciler {
       try {
         const definition = await this.definitionFor(
           spec,
-          isolated ?? (await this.prepareConfig(spec)),
+          isolated ?? (await this.prepareConfig(spec)).path,
         );
         return { definition, dispose };
       } catch (error) {
@@ -1205,9 +1220,10 @@ export class ManagedReconciler {
     try {
       await this.volumes.restoreConfigBackup(appId, configPath, backup);
     } catch (error) {
+      // Only the kind of error: a parser's or validator's message can quote the configuration.
       this.diagnostic.error(
         'The previous app configuration could not be put back after a failed publish',
-        { appId, error },
+        { appId, error: errorKind(error) },
       );
       this.markNeedsAttention(
         appId,
@@ -1221,7 +1237,7 @@ export class ManagedReconciler {
       if (!this.registry.isActive(appId)) return;
       this.diagnostic.error(
         'The previous app configuration was put back but could not be reloaded',
-        { appId, error },
+        { appId, error: errorKind(error) },
       );
       this.markNeedsAttention(
         appId,
@@ -1253,7 +1269,7 @@ export class ManagedReconciler {
           // A parser's message can quote the file, so only the kind of error is kept.
           this.diagnostic.warn('Published configuration could not be read', {
             appId,
-            error: error instanceof Error ? error.name : 'Error',
+            error: errorKind(error),
           });
           return {
             invalid: [
@@ -1938,8 +1954,10 @@ export class ManagedReconciler {
         );
       deploymentCheckpoint();
       deploymentLog('preparing', 'Preparing application configuration');
-      const configPath = await this.prepareConfig(spec);
-      candidateConfigPath = configPath;
+      const prepared = await this.prepareConfig(spec);
+      const configPath = prepared.path;
+      // Only a file this deployment wrote is removed on failure; a published file it kept stays.
+      if (prepared.written) candidateConfigPath = configPath;
       const definition = this.serviceDefinition(spec, configPath);
       const found = restoring ? await backend.inspect(definition) : null;
       if (deploying && backend.beforeDeploy) {
@@ -1981,11 +1999,7 @@ export class ManagedReconciler {
       });
     } catch (error) {
       deploymentFailure(error);
-      if (
-        spec.config?.content !== undefined &&
-        candidateConfigPath &&
-        candidateConfigPath !== previousConfigPath
-      )
+      if (candidateConfigPath && candidateConfigPath !== previousConfigPath)
         await this.volumes
           .removeConfig(spec.appId, candidateConfigPath)
           .catch(() => undefined);
@@ -2219,4 +2233,9 @@ function reloadIssues(error: unknown): ReturnType<typeof hostIssues> {
       level: 'error',
     },
   ];
+}
+
+/** What a log may say about a configuration error: its kind, never its message or the issues it carries. */
+function errorKind(error: unknown): string {
+  return error instanceof Error ? error.name : 'Error';
 }

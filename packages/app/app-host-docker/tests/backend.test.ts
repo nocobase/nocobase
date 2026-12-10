@@ -6,7 +6,7 @@
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -510,6 +510,67 @@ describe('the Docker backend', () => {
     expect(
       [...docker.images.keys()].filter((image) => image.startsWith('t-site:')),
     ).toEqual([]);
+  });
+
+  it('keeps the container and puts the previous configuration back when a published one fails its health check', async () => {
+    const { host, url } = await startHost();
+    docker.health = (_version, container) =>
+      container.files.get('/app')?.toString().includes('broken: true')
+        ? 'unhealthy'
+        : 'healthy';
+    await host.management.applyDeployment(specFor('site', v1, { scope: scope() }));
+    const [container] = appContainers('site');
+
+    expect(
+      await host.management.publishAppConfig('site', 'broken: true\n'),
+    ).toMatchObject({ ok: false, reason: 'CONFIG_PUBLISH_FAILED' });
+    expect(appContainers('site').map((item) => item.id)).toEqual([
+      container!.id,
+    ]);
+    expect(container!.files.get('/app')!.toString()).toContain('hello 1.0.0');
+    expect((await json(`${url}/site/`)).version).toBe('1.0.0');
+    expect(
+      (await host.management.getStatus()).deployments[0]?.needsAttention,
+    ).toBeUndefined();
+
+    // A restart that comes back unhealthy keeps the container, which then starts again with the App's configuration.
+    let failures = 1;
+    docker.health = () => (failures-- > 0 ? 'unhealthy' : 'healthy');
+    await expect(host.management.restartApp('site')).rejects.toThrow();
+    expect(appContainers('site').map((item) => item.id)).toEqual([
+      container!.id,
+    ]);
+    expect((await json(`${url}/site/`)).version).toBe('1.0.0');
+  });
+
+  it('keeps the published configuration and its backups when a restored App fails to start', async () => {
+    const first = await startHost();
+    const spec = specFor('site', v1, { scope: scope() });
+    await first.host.management.applyDeployment(spec);
+    expect(
+      await first.host.management.publishAppConfig('site', 'greeting: published\n'),
+    ).toMatchObject({ ok: true });
+    const configs = path.join(first.dir, 'volumes', 'site', 'configs');
+    const files = (await readdir(configs)).sort();
+    expect(files).toHaveLength(2);
+    await first.host.close('restart');
+    hosts.splice(hosts.indexOf(first.host), 1);
+
+    // The container is gone and its replacement never becomes healthy: the restore fails, the published files stay.
+    for (const container of appContainers('site'))
+      await docker.removeContainer(container.id);
+    docker.health = () => 'unhealthy';
+    const second = await startHost({ dir: first.dir });
+    await second.host.management
+      .restoreDeploymentSet({ scope: scope(), revision: 2, deployments: [spec] })
+      .catch(() => undefined);
+    expect(
+      (await second.host.management.getStatus()).deployments[0],
+    ).toMatchObject({ observedState: 'failed' });
+    expect((await readdir(configs)).sort()).toEqual(files);
+    expect(
+      await readFile(path.join(configs, `config.${spec.config!.revision}.yml`), 'utf8'),
+    ).toBe('greeting: published\n');
   });
 
   it.each(['stop', 'stopped-spec', 'restore'] as const)(
