@@ -1,5 +1,7 @@
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import type { EventEmitter } from 'node:events';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
@@ -18,7 +20,10 @@ import { expect, vi } from 'vitest';
 import { knowledgeGetIndexingSettingsRoute } from '../server/routes/indexing-settings/get-indexing-settings.js';
 import { knowledgeReplaceIndexingSettingsRoute } from '../server/routes/indexing-settings/replace-indexing-settings.js';
 import { apiRoutes } from './helpers/api-routes.js';
-import { knowledgeIndexingToken } from '../server/tokens.js';
+import {
+  knowledgeAccessToken,
+  knowledgeIndexingToken,
+} from '../server/tokens.js';
 import {
   KnowledgeIndexingReceiptSchema,
   KnowledgeIndexingSettingsSchema,
@@ -74,6 +79,93 @@ async function session(
   expect(response.status).toBe(200);
   return signIn(testApp, credentials);
 }
+
+test('serves all index status reads when database writes are refused', async ({
+  app,
+  connection,
+  testApp,
+}) => {
+  const user = await session(testApp);
+  await app.container.resolve(authorizationToken).permissionSets.assign({
+    subject: { type: 'user', id: user.user.id },
+    permissionSet: 'root',
+  });
+  const space = { scope: 'project', scopeId: 'p1' };
+  app.container.singleton(knowledgeAccessToken, () => ({
+    space: () => space,
+    inherits: () => [],
+    forReader: () => ({
+      access: async () => ({
+        read: true,
+        propose: true,
+        edit: true,
+        manage: true,
+      }),
+    }),
+    title: async () => null,
+    names: async () => new Map(),
+  }));
+  const created = await user.fetch(
+    '/knowledge/docs',
+    json('POST', {
+      ...space,
+      title: 'Indexed document',
+      content: 'Indexed text.',
+    }),
+  );
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()).data;
+  expect(
+    (await user.fetch('/knowledge/indexingSettings', json('PUT', save())))
+      .status,
+  ).toBe(200);
+  await expect
+    .poll(async () => {
+      const response = await user.fetch('/knowledge/indexingSettings/status');
+      return (await response.json()).data?.availability;
+    })
+    .toBe('ready');
+
+  const readRequest = new AsyncLocalStorage<boolean>();
+  const { client } = await connection.client<{ client: EventEmitter }>();
+  const refused: string[] = [];
+  const refuseWrites = ({ sql }: { sql: string }) => {
+    if (
+      readRequest.getStore() &&
+      /\b(insert|update|delete|merge|replace|upsert|create|alter|drop|truncate)\b/i.test(
+        sql,
+      )
+    ) {
+      refused.push(sql);
+      throw new Error('Database writes are disabled for this request.');
+    }
+  };
+  client.on('query', refuseWrites);
+  try {
+    for (const [url, expected] of [
+      [
+        '/knowledge/indexingSettings/status',
+        { data: { availability: 'ready' } },
+      ],
+      [
+        '/knowledge/indexing?scope=project&scopeId=p1',
+        { data: [], meta: { enabled: true } },
+      ],
+      [
+        `/knowledge/docs/${id}/index`,
+        { data: { enabled: true, state: 'done', indexed: 1 } },
+      ],
+    ] as const) {
+      const response = await readRequest.run(true, () => user.fetch(url));
+      expect.soft(response.status, url).toBe(200);
+      expect.soft(await response.json(), url).toMatchObject(expected);
+    }
+    expect(refused).toEqual([]);
+  } finally {
+    client.off('query', refuseWrites);
+  }
+});
+
 test('authenticates before parsing, distinguishes read/configure/rebuild and retains standard conflict receipts', async ({
   app,
   testApp,

@@ -27,6 +27,7 @@ import {
   generationsRepo,
   lockSettings,
   putWork,
+  readSettings,
   receiptOf,
   requestsRepo,
   settingsRepo,
@@ -102,6 +103,13 @@ export function createKnowledgeIndexing(
   ) =>
     deps.database.transaction(async (conn) =>
       fn(conn, await lockSettings(conn, deps.newId())),
+    );
+  // Status reads use the stored settings without updating the writer's lock nonce.
+  const read = <T>(
+    fn: (conn: DatabaseConnection, settings: SettingsRow) => Promise<T>,
+  ) =>
+    deps.database.transaction(async (conn) =>
+      fn(conn, await readSettings(conn)),
     );
   const instances = parseIndexingInstances(deps.indexing, deps.registry);
   const backends = new Map<string, KnowledgeIndexingBackend>();
@@ -847,7 +855,7 @@ export function createKnowledgeIndexing(
   async function sectionStates(
     sections: readonly { readonly docId: string; readonly ordinal: number }[],
   ) {
-    return tx(async (conn, settings) => {
+    return read(async (conn, settings) => {
       if (!configOf(settings)) return null;
       const id = settings.buildingGenerationId ?? settings.activeGenerationId;
       if (!id) return null;
@@ -1682,7 +1690,7 @@ export function createKnowledgeIndexing(
           return sectionStates(sections);
         },
         async unfinished(spaceId, limit) {
-          const sections = await tx(async (conn, settings) => {
+          const sections = await read(async (conn, settings) => {
             if (!configOf(settings)) return null;
             const generationId =
               settings.buildingGenerationId ?? settings.activeGenerationId;
