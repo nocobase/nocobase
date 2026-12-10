@@ -78,6 +78,11 @@
   "files": { "en": "Files", "zh": "文件", "ja": "ファイル" },
   "backup": { "en": "Backup", "zh": "备份", "ja": "バックアップ" },
   "drive": { "en": "Files", "zh": "文件", "ja": "ファイル" },
+  "integrations": {
+    "en": "Integrations",
+    "zh": "第三方集成",
+    "ja": "外部サービス連携"
+  },
   "mail": { "en": "Mail", "zh": "邮件", "ja": "メール" },
   "mailer": { "en": "Mail", "zh": "邮件", "ja": "メール" },
   "notification": { "en": "Notifications", "zh": "通知", "ja": "通知" },
