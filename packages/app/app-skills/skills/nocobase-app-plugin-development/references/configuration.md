@@ -78,7 +78,7 @@ Read writable configuration in `boot()` or later. The database provider complete
 
 Logging level updates change existing and future loggers. A Host policy with an explicit level takes precedence and the update reports `hostedPolicy` in `shadowed`. Concurrency's default backend can change for new lookups. Existing managers and locks keep their original backend, so switch the default only where callers can move between those lock domains. Backend options take effect on restart.
 
-The runtime's bootstrap `config` section selects `store.type` with `none` (default), `database`, or `file`, and accepts a deployment-owned `locked` list. The store is currently off by default, so `update()` refuses writes with `storeDisabled` and the effective configuration comes from code defaults, deployment sources and environment variables only. Set `config.store.type` or `APP_CONFIG_STORE` to `database` or `file` to turn it on; public entry points for editing configuration (an HTTP API, CLI store writes and a settings page) come later. The Default template registers `@nocobase/app-plugin-config`, whose migrations create the store tables even while the store is off. With `database` selected it uses the default connection and seals sensitive entries with the secrets service. Selecting `database` without the plugin falls back to disabled runtime writes with a warning. The YAML store uses a dedicated file (`storage/config-store.yml` by default), accepts `store.path` and `store.shared`, and refuses sensitive values. If a process exits while writing, the YAML store reports the lock file it left and asks you to remove it once no other process writes the store. Before reading the store, startup checks only bootstrap settings; the complete configuration, including validators that read other sections, is checked after the store is read, so a valid saved value can correct an invalid deployment value. A Host-managed deployment must use `database` or `none`. Changing `APP_CONFIG_STORE` after installation can make previously saved settings inactive while retaining their data. A later upgrade or store switch can reactivate them.
+The runtime's bootstrap `config` section selects `store.type` with `database` (default), `file` or `none`, and accepts a deployment-owned `locked` list, `notifier.adapter`, `sync.pollIntervalMs` (`APP_CONFIG_SYNC_POLL_MS`, 30000 by default, 0 turns it off) and `node.id` (`APP_CONFIG_NODE_ID`). The Default template registers `@nocobase/app-plugin-config`, which stores values on the default connection, seals sensitive entries with the secrets service, serves `GET`/`PATCH /api/config`, `GET /api/config/status` and `POST /api/config/restart`, and records each instance in its `configNodes` table. `none` refuses writes with `storeDisabled`; selecting `database` explicitly without the plugin falls back to disabled writes with a warning. A store write that an environment variable shadows is saved and reported in `shadowed` with the variable, and `takesEffect: shadowed`. `app.config.items()` describes every leaf (source, `baseValue`, `status`, whether it is editable), and `revisions()` returns the store revision with hashes of the deployment and environment layers. Instances learn about another instance's write through `configNotifierToken`, whose adapter comes from `configNotifierRegistryToken`: the built-in `inProcess` adapter reaches one process only, so a cluster plugin registers an adapter that reaches every instance (`registry.register(name, factory, { sharing: 'shared' })`) and the deployment selects it with `config.notifier.adapter`; polling the store revision is the fallback. A Host or cluster plugin registers `restartOrchestratorToken` to let `POST /api/config/restart` restart instances; without one the route answers `CONFIG_RESTART_UNAVAILABLE`. The YAML store uses a dedicated file (`storage/config-store.yml` by default), accepts `store.path` and `store.shared`, and refuses sensitive values. If a process exits while writing, the YAML store reports the lock file it left and asks you to remove it once no other process writes the store. Before reading the store, startup checks only bootstrap settings; the complete configuration, including validators that read other sections, is checked after the store is read, so a valid saved value can correct an invalid deployment value. A Host-managed deployment must use `database` or `none`. Changing `APP_CONFIG_STORE` after installation can make previously saved settings inactive while retaining their data. A later upgrade or store switch can reactivate them.
 
 | Runtime provenance | Deployment or Pro equivalent |
 | --- | --- |
@@ -91,3 +91,48 @@ The runtime's bootstrap `config` section selects `store.type` with `none` (defau
 Deployment sources are read in order. The store overlays deployment sources and environment variables win over the store. Code that runs one process against other backends, such as an offline command, calls `app.config.overrideRuntimeValues(values)` before the application starts instead of writing the store: the replacements stay above every layer, survive reload, are validated with the rest of the configuration and are never persisted, and a store write they cover is reported in `shadowed` with `runtimeOverride`. `config get` prints the source, and `config check` reports ignored store entries and saved restart settings relative to the deployment configuration. While a CLI check can read a shared store, each running instance owns its effective values until it reloads or restarts.
 
 The built-in `caching.providers.*` declaration describes the accepted fields of the `memory` driver. A declaration for that same variant must agree on fields and aliases or configuration validation reports a conflicting variant. Keep the built-in memory shape and use a distinct driver name and declaration for your custom provider.
+
+## Rename or remove a writable field
+
+Values an administrator saved at runtime live in the configuration store under their full path, such as `readingList.pageSize`. When a plugin renames or removes a field it declared writable, the saved value no longer matches a declared path: it stops applying and `config check` reports it as `CONFIG_STORE_ORPHAN`. A pull request that renames or removes a writable field must therefore include a store migration in the same pull request. Call `renameConfigStoreEntry(context, oldPath, newPath)` or `removeConfigStoreEntry(context, path)` from `@nocobase/app-plugin-config/server` in one of the plugin's own migrations, and declare `@nocobase/app-plugin-config` as a `peerDependency`. The helpers work on the store tables of the default connection without reading configuration declarations, so the migration stays self-contained:
+
+```ts
+// Plugin database/migrations/202701150001_rename_reading_list_page_size.ts
+import {
+  removeConfigStoreEntry,
+  renameConfigStoreEntry,
+} from '@nocobase/app-plugin-config/server';
+import { defineMigration, type MigrationDefinition } from '@nocobase/db';
+
+const migration: MigrationDefinition = defineMigration({
+  name: '202701150001_rename_reading_list_page_size',
+
+  async up(context) {
+    // `pageSize` became `defaultPageSize`; a value already saved under the new name wins.
+    if (
+      (await renameConfigStoreEntry(
+        context,
+        'readingList.pageSize',
+        'readingList.defaultPageSize',
+      )) === 'skipped'
+    )
+      await removeConfigStoreEntry(context, 'readingList.pageSize');
+    // `legacyMode` was removed.
+    await removeConfigStoreEntry(context, 'readingList.legacyMode');
+  },
+
+  async down(context) {
+    await renameConfigStoreEntry(
+      context,
+      'readingList.defaultPageSize',
+      'readingList.pageSize',
+    );
+  },
+});
+
+export default migration;
+```
+
+Use the full path the application registers the section under. `renameConfigStoreEntry` answers `renamed`, `missing` (nothing stored, or no store tables yet, as on a fresh installation) or `skipped`: by default it keeps a value already stored at the new path and leaves both entries; pass `{ overwrite: true }` to replace it. A sealed value is opened with the old path and sealed again for the new one, which needs the application's secrets keys; without them, or when those keys cannot open it, the migration fails and both entries stay as they were. Both helpers raise the store revision so running instances reload. Keep the default transaction for a migration that calls them, never `transaction: false`: a helper locks the store revision before it reads the entry, as a store write does, so the move and the revision change commit together and a running instance that saves the same entry meanwhile has its save moved or refused, never lost, while without a transaction an interrupted rename can leave the old entry behind and a rerun then answers `skipped`. The helpers cannot tell whether the new path is secret; when a plain value moves to a secret path, startup ignores it as `CONFIG_STORE_UNSEALABLE` (stored unencrypted) and the path falls back until it is set again, so rename a plain field only to another plain field. They do not move values in the YAML store (`config.store.type: file`); an operator moves those by editing its file. Cover the migration with a test that stores a value under the old path, runs the migration and reads it under the new path.
+
+A sealed value that the configured keys cannot open, for example after restoring the database into an environment with other secrets keys, or plain text stored at a secret path, does not stop the application: startup leaves that path at the value below the store, logs `CONFIG_STORE_UNSEALABLE` with the path and the reason only (`keyMismatch`, `corrupted` or `plaintext`), and `config check` lists it. Setting the path again or `config unset <path> --target store` replaces the entry without opening it.

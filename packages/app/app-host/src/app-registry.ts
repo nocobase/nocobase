@@ -13,7 +13,10 @@ import {
   withPreparationSignal,
 } from './deployment-control.js';
 import { deploymentLog } from './deployment-log.js';
-import type { AppConfigReloadResult } from '@nocobase/app-server/config';
+import type {
+  AppConfigAccessor,
+  AppConfigReloadResult,
+} from '@nocobase/app-server/config';
 import {
   InvalidAppIdError,
   AppCapacityExceededError,
@@ -46,6 +49,11 @@ import type { Logger } from '@nocobase/logging';
 export interface ReloadAppOptions {
   reason?: string;
   destroyTimeoutMs?: number;
+  /**
+   * Restart only the runtime of this version (one that asked for its own restart): once another runtime replaced it,
+   * nothing restarts and the App's current snapshot is answered.
+   */
+  runtimeVersion?: number;
 }
 
 export interface DestroyAppOptions extends AppDestroyOptions {
@@ -197,6 +205,13 @@ export class AppRuntimeRegistry {
   private capacityAdmission: Promise<unknown> = Promise.resolve();
   private evictionLoop: NodeJS.Timeout | null = null;
   private dormancy: AppDormancyHooks | undefined;
+  private restartHandler:
+    | ((
+        appId: string,
+        reason: string,
+        runtimeVersion: number,
+      ) => Promise<unknown>)
+    | undefined;
   /** The last request (or activation, or registration) per App; it outlives the runtime. */
   private readonly lastAccess = new Map<string, number>();
   private readonly dormantApps = new Set<string>();
@@ -484,6 +499,20 @@ export class AppRuntimeRegistry {
     });
   }
 
+  /**
+   * Reads a running App's configuration under its lock: `use` gets the App's configuration, or undefined when its
+   * runtime does not run in this process. Null when the App does not run.
+   */
+  async withAppConfig<T>(
+    id: string,
+    use: (config: AppConfigAccessor | undefined) => T | Promise<T>,
+  ): Promise<T | null> {
+    return this.withAppLock(id, async () => {
+      const runtime = this.runtimes.get(id);
+      return runtime ? await use(runtime.appConfig?.()) : null;
+    });
+  }
+
   async reload(
     id: string,
     options: ReloadAppOptions = {},
@@ -491,6 +520,11 @@ export class AppRuntimeRegistry {
     return this.withAppLock(id, async () => {
       const definition = this.requireDefinition(id);
       const oldRuntime = this.runtimes.get(id);
+      if (
+        options.runtimeVersion !== undefined &&
+        oldRuntime?.version !== options.runtimeVersion
+      )
+        return this.requireSnapshot(id);
 
       try {
         const newRuntime = await this.replaceRuntimeStopFirst({
@@ -1178,6 +1212,12 @@ export class AppRuntimeRegistry {
         definition,
         version,
         createApp,
+        ...(this.restartHandler
+          ? {
+              restart: (reason: string) =>
+                this.restartHandler!(definition.id, reason, version),
+            }
+          : {}),
       });
       const backendDurationMs = Date.now() - backendStartedAt;
       if (expired()) {
@@ -1442,6 +1482,23 @@ export class AppRuntimeRegistry {
 
   setDormancyHooks(hooks: AppDormancyHooks | undefined): void {
     this.dormancy = hooks;
+  }
+
+  /**
+   * How an App asks its Host to restart it (`AppScope.restartOrchestrator`). Runtimes activated afterwards get it; a
+   * backend that runs its Apps elsewhere ignores it.
+   */
+  /** `runtimeVersion` is the version of the runtime that asked to be restarted. */
+  setRestartHandler(
+    handler:
+      | ((
+          appId: string,
+          reason: string,
+          runtimeVersion: number,
+        ) => Promise<unknown>)
+      | undefined,
+  ): void {
+    this.restartHandler = handler;
   }
 
   onLifecycle(listener: (event: AppLifecycleEvent) => void): () => void {

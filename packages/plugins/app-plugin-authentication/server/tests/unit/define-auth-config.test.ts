@@ -44,7 +44,8 @@ describe('defineAuthConfig', () => {
     expect(issues).toEqual([
       expect.objectContaining({
         level: 'warning',
-        path: 'auth.emailAndPassword.autoSignIn',
+        // An unpublished path below a secret-looking name is named by that name, as the items name it.
+        path: 'auth.emailAndPassword',
         fix: expect.stringContaining('server/config/auth.ts or config.yml'),
       }),
     ]);

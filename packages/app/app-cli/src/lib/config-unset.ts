@@ -52,7 +52,7 @@ export async function runConfigUnset(
 
   const wrote = !options.dryRun && edit.changed.length > 0;
   const config = wrote
-    ? await loadConfigSnapshot(options.loadRuntime)
+    ? await loadConfigSnapshot(options.loadRuntime, options.createApp)
     : file.config;
   const shadowed: ShadowedPath[] = [];
   const fallback: Record<string, 'default' | 'env' | 'none'> = {};
@@ -68,6 +68,9 @@ export async function runConfigUnset(
         : 'none';
     if (variable) {
       shadowed.push({ path: key, variable });
+    } else if (config?.provenance?.[key]?.source === 'store') {
+      // A stored value keeps deciding the path; config unset --target store removes it.
+      shadowed.push({ path: key, by: 'store' });
     } else if (
       wrote &&
       config &&
@@ -79,8 +82,10 @@ export async function runConfigUnset(
       unconfirmed.push(key);
     }
   }
-  const warnings = shadowed.map(
-    ({ path }) => `${path} is still supplied by another configuration source.`,
+  const warnings = shadowed.map(({ path, by }) =>
+    by === 'store'
+      ? `${path} is overridden by the application configuration store; config unset ${path} --target store removes the stored value.`
+      : `${path} is still supplied by another configuration source.`,
   );
   if (unconfirmed.length > 0) {
     warnings.push(

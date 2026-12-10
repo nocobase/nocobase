@@ -43,13 +43,14 @@ export class AuditProvider<
     app.container.instance(auditServiceToken, this.coordinator);
     const { config, paths } = app;
     config.setRuntimeHooks?.({
-      audit: (keys, actor) =>
+      audit: ({ action, paths: keys, actor, metadata }) =>
         this.coordinator.record({
           requestId: randomUUID(),
           resource: 'config',
-          action: 'update',
-          operationName: 'config.update',
+          action,
+          operationName: `config.${action}`,
           targets: keys.map((key) => ({ collection: 'configEntries', key })),
+          ...(metadata ? { metadata } : {}),
           actor: actor
             ? { type: 'user', userId: actor }
             : { type: 'anonymous' },

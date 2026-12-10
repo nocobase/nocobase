@@ -215,7 +215,7 @@ function isKnownPath(config: ConfigSnapshot, key: string): boolean {
   });
 }
 
-function parseAssignment(
+export function parseAssignment(
   raw: string,
   fromEnv: boolean,
   environment: NodeJS.ProcessEnv,
