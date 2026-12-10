@@ -65,7 +65,9 @@ export function addMembersRoute(
             new OrganizationIndex(model),
             departmentId,
           );
-          await requireUsers(connection, input.userIds);
+          await requireUsers(connection, input.userIds, {
+            excludeDeleted: true,
+          });
           const added = addMembers(model, departmentId, input.userIds, actor);
           return {
             data: added,

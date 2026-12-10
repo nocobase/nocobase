@@ -71,7 +71,9 @@ export function updateMemberRoute(
       const data = await kit.change(
         context,
         async (model, { connection }, actor) => {
-          const users = await requireUsers(connection, [userId]);
+          const users = await requireUsers(connection, [userId], {
+            excludeDeleted: true,
+          });
           const user = users.get(userId)!;
           if (input.isHead === undefined)
             setMainDepartment(model, departmentId, userId);

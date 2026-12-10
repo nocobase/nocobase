@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
@@ -161,6 +162,43 @@ test('drives the live API, checks permissions first and serializes competing wri
   ).toEqual([]);
 
   const members = `${live}/departments/${team.id}/members`;
+  const deleted = await person(testApp, 'FormerEmployee', []);
+  const nestedMembers = `${live}/departments/${nested.id}/members`;
+  await read(
+    await manager.fetch(
+      nestedMembers,
+      json('POST', { userIds: [deleted.user.id] }),
+    ),
+  );
+  const search = `${live}/search?q=FormerEmployee`;
+  expect(await read(await reader.fetch(search))).toMatchObject({
+    data: { users: [expect.objectContaining({ id: deleted.user.id })] },
+  });
+  await testApp.application.container
+    .resolve(userAdministrationServiceToken)
+    .remove(deleted.user.id, manager.user.id);
+  expect(await read(await reader.fetch(search))).toMatchObject({
+    data: { users: [] },
+  });
+  expect(
+    await read(
+      await manager.fetch(
+        members,
+        json('POST', { userIds: [deleted.user.id] }),
+      ),
+      404,
+    ),
+  ).toMatchObject({ error: { reason: 'USER_NOT_FOUND' } });
+  expect(
+    await read(
+      await manager.fetch(
+        `${nestedMembers}/${deleted.user.id}`,
+        json('PATCH', { isHead: true }),
+      ),
+      404,
+    ),
+  ).toMatchObject({ error: { reason: 'USER_NOT_FOUND' } });
+
   expect(
     await read(
       await manager.fetch(

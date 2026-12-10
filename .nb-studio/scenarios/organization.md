@@ -43,7 +43,7 @@ function: Organization departments and members
   {
     "key": "organization.add-members",
     "title": "A manager adds existing users to a department",
-    "expected": "New members appear in the department, while users who already belong to it retain their existing membership.",
+    "expected": "The member list keeps existing members and shows newly added members only for accounts that have not been deleted.",
     "permission": true
   },
   {
@@ -73,7 +73,7 @@ function: Organization departments and members
   {
     "key": "organization.search",
     "title": "A reader searches for a department or person",
-    "expected": "Search results show matching departments with their hierarchy and matching users with their department memberships.",
+    "expected": "Search results show matching departments with their hierarchy and matching users with their department memberships, excluding deleted accounts.",
     "permission": true
   }
 ]

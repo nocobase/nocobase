@@ -13,6 +13,7 @@ interface UserRow {
   name: string;
   username: string | null;
   email: string;
+  deletedAt: Date | null;
 }
 
 export interface OrganizationUser {
@@ -47,7 +48,12 @@ export interface OrganizationSearch {
   users: (OrganizationUser & { departments: UserDepartment[] })[];
 }
 
-function userView({ id, name, username, email }: UserRow): OrganizationUser {
+function userView({
+  id,
+  name,
+  username,
+  email,
+}: Omit<UserRow, 'deletedAt'>): OrganizationUser {
   return { id, nickname: name, username, email };
 }
 
@@ -55,6 +61,7 @@ export async function findUsers(
   connection: DatabaseConnection,
   ids: Iterable<string>,
   q?: string,
+  { excludeDeleted = false }: { excludeDeleted?: boolean } = {},
 ): Promise<OrganizationUser[]> {
   const repository = connection.repository<UserRow>('user');
   const keys = [...new Set(ids)];
@@ -65,16 +72,21 @@ export async function findUsers(
         const selected = filter.or(
           keys.slice(i, i + 200).map((id) => filter.string('id').eq(id)),
         );
-        return q
-          ? filter.and([
-              selected,
-              filter.or([
-                filter.string('name').includes(q, { mode: 'insensitive' }),
-                filter.string('username').includes(q, { mode: 'insensitive' }),
-                filter.string('email').includes(q, { mode: 'insensitive' }),
-              ]),
-            ])
-          : selected;
+        return filter.and([
+          selected,
+          ...(excludeDeleted ? [filter.date('deletedAt').empty()] : []),
+          ...(q
+            ? [
+                filter.or([
+                  filter.string('name').includes(q, { mode: 'insensitive' }),
+                  filter
+                    .string('username')
+                    .includes(q, { mode: 'insensitive' }),
+                  filter.string('email').includes(q, { mode: 'insensitive' }),
+                ]),
+              ]
+            : []),
+        ]);
       },
       select: (select) => select.fields('id', 'name', 'username', 'email'),
     });
@@ -86,9 +98,13 @@ export async function findUsers(
 export async function requireUsers(
   connection: DatabaseConnection,
   ids: readonly string[],
+  options: { excludeDeleted?: boolean } = {},
 ): Promise<Map<string, OrganizationUser>> {
   const users = new Map(
-    (await findUsers(connection, ids)).map((row) => [row.id, row]),
+    (await findUsers(connection, ids, undefined, options)).map((row) => [
+      row.id,
+      row,
+    ]),
   );
   if (ids.some((id) => !users.has(id))) {
     throw new ApiError({
@@ -212,10 +228,13 @@ export async function searchOrganization(
     .map(({ id, name }) => ({ id, name, path: index.path(id) }));
   const users = await connection.repository<UserRow>('user').findMany({
     filter: (filter) =>
-      filter.or([
-        filter.string('name').includes(q, { mode: 'insensitive' }),
-        filter.string('username').includes(q, { mode: 'insensitive' }),
-        filter.string('email').includes(q, { mode: 'insensitive' }),
+      filter.and([
+        filter.date('deletedAt').empty(),
+        filter.or([
+          filter.string('name').includes(q, { mode: 'insensitive' }),
+          filter.string('username').includes(q, { mode: 'insensitive' }),
+          filter.string('email').includes(q, { mode: 'insensitive' }),
+        ]),
       ]),
     select: (select) => select.fields('id', 'name', 'username', 'email'),
     limit: 20,
