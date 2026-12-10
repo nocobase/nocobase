@@ -7,6 +7,8 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { createServer, RequestListener, Server } from 'node:http';
+import { AddressInfo } from 'node:net';
 import { Context } from '@nocobase/actions';
 import Database, { Repository } from '@nocobase/database';
 import { createMockServer, MockServer } from '@nocobase/test';
@@ -22,6 +24,7 @@ describe('actions', () => {
   beforeAll(async () => {
     app = await createMockServer({
       registerActions: true,
+      resourcer: { prefix: '/api' },
       acl: true,
       plugins: [
         'field-sort',
@@ -53,7 +56,7 @@ describe('actions', () => {
         values: {
           key: 'test',
           options: {
-            url: '/customRequests:test',
+            url: '/api/customRequests:test',
             method: 'GET',
             data: {
               username: '{{ currentRecord.username }}',
@@ -91,7 +94,7 @@ describe('actions', () => {
         values: {
           key: 'o2m',
           options: {
-            url: '/customRequests:test',
+            url: '/api/customRequests:test',
             method: 'GET',
             data: {
               o2m: '{{ currentRecord.o2m.id }}',
@@ -131,7 +134,7 @@ describe('actions', () => {
             method: 'GET',
             headers: [],
             params: [{ name: 'userId', value: '{{currentRecord.id}}' }],
-            url: '/users:get',
+            url: '/api/users:get',
             collectionName: 'users',
             data: null,
           },
@@ -163,7 +166,7 @@ describe('actions', () => {
               b: '{{currentUser.roles.title}}',
               c: '{{currentUser.roles.rolesUsers.userId}}',
             },
-            url: '/customRequests:test',
+            url: '/api/customRequests:test',
           },
         },
       });
@@ -188,7 +191,7 @@ describe('actions', () => {
               a: '{{ctx.user.name}}',
               b: '{{ctx.record.id}} + {{ctx.record.name}}',
             },
-            url: '/customRequests:test',
+            url: '/api/customRequests:test',
           },
         },
       });
@@ -234,6 +237,106 @@ describe('actions', () => {
     });
   });
 
+  describe('outbound credentials', () => {
+    const servers: Server[] = [];
+    let origin: string;
+    let external: string;
+    let externalCalls = 0;
+
+    async function listen(handle: RequestListener) {
+      const server = createServer(handle);
+      servers.push(server);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    }
+
+    beforeAll(async () => {
+      const receive: RequestListener = (req, res) => {
+        // Return only the credential type. Keep the test user's actual token at the receiver.
+        const auth = req.headers.authorization;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(
+          JSON.stringify({
+            userAuth: auth?.startsWith('Bearer ') && auth !== 'Bearer service-token',
+            serviceAuth: auth === 'Bearer service-token',
+            serviceKey: req.headers['x-api-key'] === 'service-key',
+            templateHasToken: Boolean(req.headers['x-token']),
+          }),
+        );
+      };
+      external = await listen((req, res) => {
+        externalCalls++;
+        receive(req, res);
+      });
+      origin = await listen((req, res) => {
+        if (req.url === '/api/redirect') {
+          res.writeHead(307, { Location: external + '/api/receive' }).end();
+        } else if (req.url === '/api/redirect-outside-path') {
+          res.writeHead(307, { Location: '/api-other' }).end();
+        } else if (req.url === '/api/redirect-local') {
+          res.writeHead(307, { Location: '/api/receive' }).end();
+        } else {
+          receive(req, res);
+        }
+      });
+    });
+
+    beforeEach(() => {
+      vi.stubEnv('APP_PUBLIC_ORIGIN', origin);
+    });
+
+    afterEach(() => vi.unstubAllEnvs());
+    afterAll(async () => {
+      await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
+    });
+
+    async function sendTo(url: string, headers: { name: string; value: string }[] = []) {
+      const config = await repo.create({ values: { options: { url, method: 'GET', headers } } });
+      return resource.send({ filterByTk: config.get('key') });
+    }
+
+    it('authenticates relative and absolute app API requests', async () => {
+      for (const url of ['/api/receive', origin + '/api/receive', '/api/redirect-local']) {
+        const res = await sendTo(url);
+        expect(res.status).toBe(200);
+        expect(res.body.userAuth).toBe(true);
+      }
+    });
+
+    it('omits the user token outside the API, including token templates and a different port', async () => {
+      for (const url of [origin + '/api-other', external + '/api/receive']) {
+        const res = await sendTo(url, [{ name: 'X-Token', value: '{{$nToken}}' }]);
+        expect(res.status).toBe(200);
+        expect(res.body.userAuth).toBeFalsy();
+        expect(res.body.templateHasToken).toBe(false);
+      }
+    });
+
+    it('preserves explicit third-party authentication', async () => {
+      const res = await sendTo(external + '/api/receive', [
+        { name: 'authorization', value: 'Bearer service-token' },
+        { name: 'X-Api-Key', value: 'service-key' },
+      ]);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ serviceAuth: true, serviceKey: true, userAuth: false });
+    });
+
+    it('removes the automatic credential before following a redirect out of the API', async () => {
+      for (const url of ['/api/redirect', '/api/redirect-outside-path']) {
+        const res = await sendTo(url);
+        expect(res.status).toBe(200);
+        expect(res.body.userAuth).toBeFalsy();
+      }
+    });
+
+    it('does not replay an explicitly templated user credential across origins', async () => {
+      const callsBeforeRedirect = externalCalls;
+      const res = await sendTo('/api/redirect', [{ name: 'X-Token', value: '{{$nToken}}' }]);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(externalCalls).toBe(callsBeforeRedirect);
+    });
+  });
+
   describe('SSRF protection via SERVER_REQUEST_WHITELIST', () => {
     const ENV_KEY = 'SERVER_REQUEST_WHITELIST';
     let savedEnv: string | undefined;
@@ -243,7 +346,7 @@ describe('actions', () => {
         values: {
           key: 'ssrf-relative',
           options: {
-            url: '/customRequests:test',
+            url: '/api/customRequests:test',
             method: 'GET',
           },
         },

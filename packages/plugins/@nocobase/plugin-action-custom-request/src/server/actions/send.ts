@@ -14,6 +14,7 @@ import { appendArrayColumn } from '@nocobase/evaluators';
 import Application from '@nocobase/server';
 import axios from 'axios';
 import set from 'lodash/set';
+import { TLSSocket } from 'node:tls';
 import CustomRequestPlugin from '../plugin';
 
 const UnsafePathSegments = new Set(['__proto__', 'prototype', 'constructor']);
@@ -56,6 +57,12 @@ const getHeaders = (headers: Record<string, any>) => {
     return hds;
   }, {});
 };
+
+function removeHeader(headers: Record<string, unknown>, lowerCaseName: string) {
+  for (const name of Object.keys(headers)) {
+    if (name.toLowerCase() === lowerCaseName) delete headers[name];
+  }
+}
 
 const arrayToObject = (arr: { name: string; value: string }[]) => {
   return arr.reduce((acc, cur) => {
@@ -115,15 +122,16 @@ export const getParsedValue = (value, variables) => {
 };
 
 const getRequestBaseURL = (ctx: Context) => {
-  if (ctx.protocol && ctx.host) {
-    return `${ctx.protocol}://${ctx.host}`;
+  if (process.env.APP_PUBLIC_ORIGIN) {
+    return new URL(process.env.APP_PUBLIC_ORIGIN).origin;
   }
 
-  if (ctx.href) {
-    return new URL(ctx.href).origin;
+  // Resolve local API calls against our listener without trusting incoming Host or forwarded headers.
+  const socket = ctx.req.socket;
+  if (socket.localPort && socket.localAddress) {
+    const host = socket.localAddress.includes(':') ? `[${socket.localAddress}]` : socket.localAddress;
+    return new URL(`${socket instanceof TLSSocket ? 'https' : 'http'}://${host}:${socket.localPort}`).origin;
   }
-
-  return undefined;
 };
 
 export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) {
@@ -235,7 +243,6 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     },
     currentUser,
     currentTime: new Date().toISOString(),
-    $nToken: ctx.getBearerToken(),
     $nForm,
     $env: ctx.app.environment.getVariables(),
     $nSelectedRecord,
@@ -244,36 +251,49 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
 
   const urlVariables = {
     ...variables,
+    $nToken: undefined,
     $env: ctx.app.environment.getNonSecretVariables(),
   };
 
+  const origin = getRequestBaseURL(ctx);
+  const apiPath = (ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api').replace(/\/+$/, '');
+  const isAppApi = (target: URL) =>
+    (target.protocol === 'http:' || target.protocol === 'https:') &&
+    target.origin === origin &&
+    (target.pathname === apiPath || target.pathname.startsWith(`${apiPath}/`));
+
+  const targetConfig = { baseURL: origin, ...options, url: getParsedValue(url, urlVariables) };
+  const target = new URL(axios.getUri(targetConfig), origin);
+  const token = isAppApi(target) ? ctx.getBearerToken() : undefined;
+  const requestVariables = { ...variables, $nToken: token };
+  const configuredHeaders = omitNullAndUndefined(getParsedValue(arrayToObject(headers), requestVariables));
+  // Let the HTTP client derive Host from the verified URL for requests carrying the user's credentials.
+  if (token) removeHeader(configuredHeaders, 'host');
+  const hasAuthorization = Object.keys(configuredHeaders).some((name) => name.toLowerCase() === 'authorization');
   const axiosRequestConfig = {
-    baseURL: getRequestBaseURL(ctx),
-    ...options,
-    url: getParsedValue(url, urlVariables),
+    ...targetConfig,
     headers: {
-      Authorization: 'Bearer ' + ctx.getBearerToken(),
+      ...(token && !hasAuthorization && { Authorization: 'Bearer ' + token }),
       ...getHeaders(ctx.headers),
-      ...omitNullAndUndefined(getParsedValue(arrayToObject(headers), variables)),
+      ...configuredHeaders,
     },
-    params: getParsedValue(arrayToObject(params), variables),
-    data: getParsedValue(toJSON(data), variables),
+    params: getParsedValue(arrayToObject(params), requestVariables),
+    data: getParsedValue(toJSON(data), requestVariables),
   };
 
-  const requestUrl = axios.getUri(axiosRequestConfig);
-  this.logger.info(`custom-request:send:${filterByTk} request url ${requestUrl}`);
-  this.logger.info(
-    `custom-request:send:${filterByTk} request config ${JSON.stringify({
-      ...axiosRequestConfig,
-      headers: {
-        ...axiosRequestConfig.headers,
-        Authorization: null,
-      },
-    })}`,
-  );
-
+  // A redirect can replay the body as well as the headers. Keep requests with explicit token templates inside the API.
+  const usesTokenTemplate = token && JSON.stringify([headers, params, data]).includes('$nToken');
+  this.logger.info(`custom-request:send:${filterByTk} request`);
   try {
-    const res = await serverRequest(axiosRequestConfig);
+    const res = await serverRequest(axiosRequestConfig, (nextUrl, nextHeaders) => {
+      if (!token || isAppApi(nextUrl)) return;
+      if (usesTokenTemplate) {
+        throw new Error(
+          ctx.t('Cannot redirect a request containing the user token outside the API', { ns: 'action-custom-request' }),
+        );
+      }
+      if (!hasAuthorization) removeHeader(nextHeaders, 'authorization');
+    });
     this.logger.info(`custom-request:send:${filterByTk} success`);
     ctx.body = res.data;
     if (res.headers['content-disposition']) {
