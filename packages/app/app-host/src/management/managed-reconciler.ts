@@ -867,7 +867,8 @@ export class ManagedReconciler {
         spec.appId,
         content.toString('utf8'),
       );
-      const dispose = (): Promise<void> => rm(snapshot, { force: true });
+      const dispose = (): Promise<void> =>
+        this.volumes.releaseIsolatedConfig(snapshot);
       try {
         return {
           definition: await this.definitionFor(spec, snapshot),
@@ -901,7 +902,7 @@ export class ManagedReconciler {
             )
           : undefined;
       const dispose = async (): Promise<void> => {
-        if (isolated) await rm(isolated, { force: true });
+        if (isolated) await this.volumes.releaseIsolatedConfig(isolated);
       };
       try {
         const definition = await this.definitionFor(
@@ -1283,7 +1284,7 @@ export class ManagedReconciler {
         }
       });
     } finally {
-      await rm(isolated, { force: true });
+      await this.volumes.releaseIsolatedConfig(isolated);
     }
   }
 

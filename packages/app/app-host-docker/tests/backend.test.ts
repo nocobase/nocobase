@@ -518,7 +518,9 @@ describe('the Docker backend', () => {
       container.files.get('/app')?.toString().includes('broken: true')
         ? 'unhealthy'
         : 'healthy';
-    await host.management.applyDeployment(specFor('site', v1, { scope: scope() }));
+    await host.management.applyDeployment(
+      specFor('site', v1, { scope: scope() }),
+    );
     const [container] = appContainers('site');
 
     expect(
@@ -548,7 +550,10 @@ describe('the Docker backend', () => {
     const spec = specFor('site', v1, { scope: scope() });
     await first.host.management.applyDeployment(spec);
     expect(
-      await first.host.management.publishAppConfig('site', 'greeting: published\n'),
+      await first.host.management.publishAppConfig(
+        'site',
+        'greeting: published\n',
+      ),
     ).toMatchObject({ ok: true });
     const configs = path.join(first.dir, 'volumes', 'site', 'configs');
     const files = (await readdir(configs)).sort();
@@ -562,14 +567,21 @@ describe('the Docker backend', () => {
     docker.health = () => 'unhealthy';
     const second = await startHost({ dir: first.dir });
     await second.host.management
-      .restoreDeploymentSet({ scope: scope(), revision: 2, deployments: [spec] })
+      .restoreDeploymentSet({
+        scope: scope(),
+        revision: 2,
+        deployments: [spec],
+      })
       .catch(() => undefined);
     expect(
       (await second.host.management.getStatus()).deployments[0],
     ).toMatchObject({ observedState: 'failed' });
     expect((await readdir(configs)).sort()).toEqual(files);
     expect(
-      await readFile(path.join(configs, `config.${spec.config!.revision}.yml`), 'utf8'),
+      await readFile(
+        path.join(configs, `config.${spec.config!.revision}.yml`),
+        'utf8',
+      ),
     ).toBe('greeting: published\n');
   });
 

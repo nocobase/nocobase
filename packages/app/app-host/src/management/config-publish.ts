@@ -39,19 +39,33 @@ export interface PublishedConfigRecord {
   readonly baseSpecRevision: string;
 }
 
+const REVISION = /^[a-zA-Z0-9_-]{1,128}$/;
+
 /** A revision is a file-name part: letters, digits, `_` and `-`. */
+export function isConfigRevision(revision: unknown): revision is string {
+  return typeof revision === 'string' && REVISION.test(revision);
+}
+
 export function assertConfigRevision(revision: string): void {
-  if (typeof revision !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(revision))
+  if (!isConfigRevision(revision))
     throw new Error('Invalid configuration revision');
 }
 
-/** Orders revisions numerically when both are whole numbers, otherwise as strings. */
+/**
+ * Orders configuration revisions. The control plane counts them in whole numbers, compared as numbers. A deployment
+ * that names no revision falls back to its id (such as `dep-1` or a UUID), which no counter follows: any whole number
+ * is newer than such an id, so the first counted publish after it is accepted. Two ids that are not numbers compare as
+ * strings, which keeps sortable ids (zero-padded or time-ordered) in order.
+ */
 export function compareRevisions(left: string, right: string): number {
-  if (/^\d+$/.test(left) && /^\d+$/.test(right)) {
+  const leftCounted = /^\d+$/.test(left);
+  const rightCounted = /^\d+$/.test(right);
+  if (leftCounted && rightCounted) {
     const a = BigInt(left);
     const b = BigInt(right);
     return a === b ? 0 : a < b ? -1 : 1;
   }
+  if (leftCounted !== rightCounted) return leftCounted ? 1 : -1;
   return left === right ? 0 : left < right ? -1 : 1;
 }
 
@@ -72,10 +86,12 @@ export async function readPublishedRecord(
     const value = JSON.parse(
       await readFile(recordPath(deploymentsDir, appId), 'utf8'),
     ) as Partial<PublishedConfigRecord>;
+    // Revisions are compared and named in file names: a record whose revisions are not revisions is not trusted.
     return value.formatVersion === 1 &&
       typeof value.sha256 === 'string' &&
       typeof value.configPath === 'string' &&
-      typeof value.baseSpecRevision === 'string'
+      isConfigRevision(value.baseSpecRevision) &&
+      (value.revision === undefined || isConfigRevision(value.revision))
       ? (value as PublishedConfigRecord)
       : null;
   } catch {
