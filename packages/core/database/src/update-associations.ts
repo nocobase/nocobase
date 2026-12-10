@@ -78,7 +78,11 @@ export async function updateModelByValues(instance: Model, values: UpdateValue, 
     operation: 'update',
   });
   // An explicitly assigned ID can equal the stored value and be absent from changed().
-  const updateOptions = { ...options, inputValues: values };
+  const collection = (instance.constructor as typeof Model).collection;
+  const assignedContextFields = Object.keys(values).filter(
+    (name) => values[name] !== undefined && collection.getField(name)?.options.preserveServerValue,
+  );
+  const updateOptions = { ...options, assignedContextFields };
   await instance.update(values, updateOptions);
   await updateAssociations(instance, values, options);
 }

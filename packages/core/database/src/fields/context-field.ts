@@ -28,7 +28,10 @@ export class ContextField extends Field {
     for (const instance of instances) {
       if (
         preserveServerValue &&
-        (value === undefined || instance.changed(name) || options.inputValues?.[name] !== undefined)
+        (value === undefined ||
+          instance.changed(name) ||
+          options.assignedContextFields?.includes(name) ||
+          options.inputValues?.[name] !== undefined)
       ) {
         continue;
       }
