@@ -912,6 +912,13 @@ export class AppConfig {
     // Validator messages are developer-authored and may quote values. Never echo a secret in diagnostics.
     const secrets = new Map<string, SecretMatch>();
     const shortSecretPaths = new Set<string>();
+    const rememberText = (text: string): void => {
+      const mode: SecretMatch =
+        text.length >= minimumEmbeddedSecret ? 'anywhere' : 'word';
+      const previous = secrets.get(text);
+      if (!previous || secretMatchRank[mode] > secretMatchRank[previous])
+        secrets.set(text, mode);
+    };
     const collect = (entry: unknown, key: string, sensitive = false): void => {
       const [section, ...parts] = key.split('.');
       const declared = this.sections.get(section);
@@ -920,8 +927,20 @@ export class AppConfig {
         (declared && isSecret(declared, parts.join('.'))) ||
         isSecretPath(key);
       if (isConfigMapping(entry) || Array.isArray(entry)) {
-        for (const [part, child] of Object.entries(entry))
-          collect(child, key ? `${key}.${part}` : part, hidden);
+        for (const [part, child] of Object.entries(entry)) {
+          const childKey = key ? `${key}.${part}` : part;
+          // The first key an issue path folds into its public parent can be a credential itself, such as
+          // `apiKeys['sk-…']`, so a message that quotes it is masked too, whatever value it holds. Keys the code
+          // defaults declare are field names, such as `version`, and stay readable.
+          if (
+            isConfigMapping(entry) &&
+            key !== '' &&
+            this.publicPath(childKey) === key &&
+            !this.defaults.has(childKey)
+          )
+            rememberText(part);
+          collect(child, childKey, hidden);
+        }
         return;
       }
       if (
@@ -970,13 +989,6 @@ export class AppConfig {
       mergedConfig(this.defaults, sources.deployed).raw(),
     ];
     for (const layer of hiddenLayers) collect(layer, '');
-    const rememberText = (text: string): void => {
-      const mode: SecretMatch =
-        text.length >= minimumEmbeddedSecret ? 'anywhere' : 'word';
-      const previous = secrets.get(text);
-      if (!previous || secretMatchRank[mode] > secretMatchRank[previous])
-        secrets.set(text, mode);
-    };
     // Credentials inside connection strings, whichever field holds them.
     for (const layer of [values, ...hiddenLayers])
       eachString(layer, (text) =>

@@ -403,7 +403,11 @@ describe('runtime configuration', () => {
   });
 
   it('names keys below a secret-looking mapping by their parent in diffs, status, results, audits and issues', async () => {
-    const config = new AppConfig();
+    // The key comes from a deployment, as a credential would, not from the code defaults.
+    const config = new AppConfig().loadDeployment(
+      { kind: 'host', name: 'host settings' },
+      objectProvider({ provider: { apiKeys: { 'sk-live-marker': null } } }),
+    );
     await config.loadAll();
     config.defineSections(
       new Map([
@@ -417,22 +421,20 @@ describe('runtime configuration', () => {
               context,
             ) => {
               for (const [key, enabled] of Object.entries(value.apiKeys))
-                if (typeof enabled === 'string')
-                  context.error(`apiKeys.${key}`, 'Use true or false.');
+                if (enabled === false)
+                  context.error(`apiKeys.${key}`, `Key ${key} is turned off.`, {
+                    fix: `Set apiKeys.${key} to true.`,
+                  });
             },
           }).rules!,
         ],
       ]),
     );
-    // No default type, so only the validator decides which values the key accepts.
-    config.mergeDefaults({
-      provider: { apiKeys: { 'sk-live-secret': null } },
-    });
     const audit = vi.fn();
     config.setRuntimeHooks({ audit });
     await config.attachStore(memoryStore());
     const write = await config.update(
-      [{ op: 'set', path: 'provider.apiKeys.sk-live-secret', value: true }],
+      [{ op: 'set', path: 'provider.apiKeys.sk-live-marker', value: true }],
       { expectedRevision: config.status().revision },
     );
     expect(write).toMatchObject({
@@ -450,29 +452,33 @@ describe('runtime configuration', () => {
     );
     expect(config.status().pendingRestart).toEqual(['provider.apiKeys']);
     expect(Object.keys(config.provenance())).toContain('provider.apiKeys');
-    await expect(
-      config.update(
-        [{ op: 'set', path: 'provider.apiKeys.sk-live-secret', value: 'on' }],
+    // The validator quotes the key in its message and fix, so both are masked too, even for a boolean value.
+    const rejected = await config
+      .update(
+        [{ op: 'set', path: 'provider.apiKeys.sk-live-marker', value: false }],
         { expectedRevision: write.revision },
-      ),
-    ).rejects.toMatchObject({
+      )
+      .catch((error: unknown) => error);
+    expect(rejected).toMatchObject({
       issues: [expect.objectContaining({ path: 'provider.apiKeys' })],
     });
     expect(
       JSON.stringify([
+        (rejected as { issues: unknown }).issues,
         write,
         audit.mock.calls,
         config.status(),
         config.provenance(),
       ]),
-    ).not.toContain('sk-live-secret');
+    ).not.toContain('sk-live-marker');
   });
 
   it('seals credential connection strings and masks them and their copies in every layer', async () => {
     const { config, store, storePath, deployment } = await fixture();
     writeFileSync(
       deployment,
-      'feature:\n  count: 2\n  url: redis://:pw-marker-redis@cache.test:6379\n  copy: pw-marker-redis\n',
+      'feature:\n  count: 2\n  url: redis://:pw-marker-redis@cache.test:6379\n  copy: pw-marker-redis\n' +
+        '  dsn: host=db password="pw-marker-quoted value"\n  quoted: pw-marker-quoted value\n',
     );
     await config.reload();
     await config.attachStore(store);
@@ -483,6 +489,10 @@ describe('runtime configuration', () => {
     expect(config.requiresSealing('feature.label', 'redis://host:6379')).toBe(
       false,
     );
+    // A libpq password may contain `;`, so a trailing one does not hide the assignment before it.
+    expect(
+      config.requiresSealing('feature.label', 'host=db password=sample;'),
+    ).toBe(true);
     await expect(
       config.update(
         [
@@ -502,7 +512,7 @@ describe('runtime configuration', () => {
       'pw-marker',
     );
     expect(config.desired()).toMatchObject({
-      feature: { url: '[redacted]', copy: '[redacted]' },
+      feature: { url: '[redacted]', copy: '[redacted]', quoted: '[redacted]' },
     });
   });
 
@@ -1408,6 +1418,21 @@ describe('connection credentials', () => {
       value: 'Server=host;Password=secret;Extra/Flag=1',
       masked: 'Server=host;Password=[redacted];Extra/Flag=1',
       secret: 'secret',
+    },
+    {
+      value: 'host=localhost password=sample;',
+      masked: 'host=localhost password=[redacted];',
+      secret: 'sample',
+    },
+    {
+      value: 'host=localhost password=sample;port=5432',
+      masked: 'host=localhost password=[redacted];port=5432',
+      secret: 'sample',
+    },
+    {
+      value: 'host=localhost password="sample phrase"',
+      masked: 'host=localhost password=[redacted]',
+      secret: 'sample phrase',
     },
     {
       value: 'jdbc:postgresql://user:secret@host:5432/db',

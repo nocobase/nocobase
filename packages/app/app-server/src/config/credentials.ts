@@ -131,6 +131,17 @@ function redactAssignments(
           start: rest + prefix.length,
           secret: semicolon ? raw.trimEnd() : raw,
         });
+      } else if (semicolon && !/^["'{]/u.test(raw)) {
+        // libpq allows `;` inside an unquoted value, so `host=db password=secret;` reads here as one `host` property
+        // whose value holds the password. Mask any credential assigned after whitespace inside such a value.
+        for (const inner of raw.matchAll(LOOSE_PROPERTY.space)) {
+          const [, innerPrefix, innerKey, innerSecret] = inner;
+          if (innerSecret === '' || !isCredentialProperty(innerKey)) continue;
+          replacements.push({
+            start: rest + prefix.length + inner.index + innerPrefix.length,
+            secret: innerSecret,
+          });
+        }
       }
       rest += assignment.length;
     }
@@ -140,10 +151,10 @@ function redactAssignments(
     let end = 0;
     for (const { start, secret } of replacements) {
       remember(secret);
-      if (!semicolon) {
-        const content = secret.startsWith("'") ? secret.slice(1, -1) : secret;
+      if (!semicolon || !/^["'{]/u.test(secret)) {
+        const content = /^["']/u.test(secret) ? secret.slice(1, -1) : secret;
         remember(content.replace(/\\([\s\S])/gu, '$1'));
-      } else if (/^["'{]/u.test(secret)) {
+      } else {
         const quote = secret.startsWith('{') ? '}' : secret[0];
         remember(secret.slice(1, -1).replaceAll(quote + quote, quote));
       }

@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
@@ -100,12 +102,31 @@ async function application(
   return fixture;
 }
 
+/** The test application started with `database.default: none`, as an application without a database runs. */
+async function withoutDatabase(env: Record<string, string>) {
+  const directory = mkdtempSync(path.join(tmpdir(), 'config-no-database-'));
+  cleanups.push(() => rm(directory, { recursive: true, force: true }));
+  const configPath = path.join(directory, 'config.yml');
+  writeFileSync(configPath, 'database:\n  default: none\n');
+  const server = await start({
+    configPath,
+    env: {
+      SECRETS_KEYS: secretsKeys,
+      APP_STORAGE_DIR: path.join(directory, 'storage'),
+      ...env,
+    },
+    viteDevUrl: false,
+  });
+  cleanups.push(() => server.close());
+  return server;
+}
+
 /**
- * The configuration routes of `fixture`, behind stand-ins for authentication and authorization. Without `sync` the
- * node status service is left out, as when the application has no database.
+ * The configuration routes of `fixture`, behind stand-ins for authentication and authorization, with the node status
+ * service the application registered. Without `sync` that service is left out.
  */
 async function routerFor(
-  fixture: TestApp,
+  fixture: Pick<TestApp, 'application'>,
   identity: () => Identity,
   { sync = true }: { readonly sync?: boolean } = {},
 ) {
@@ -152,7 +173,7 @@ async function routerFor(
         await next();
       },
   }));
-  if (sync)
+  if (sync && fixture.application.container.has(configSyncToken))
     container.instance(
       configSyncToken,
       fixture.application.container.resolve(configSyncToken),
@@ -447,15 +468,19 @@ describe('configuration API', () => {
   });
 
   it.each([
-    { store: 'file', sync: true },
-    { store: 'none', sync: true },
-    { store: 'database', sync: false },
+    { store: 'file', sync: true, database: undefined },
+    { store: 'none', sync: true, database: undefined },
+    { store: 'database', sync: false, database: undefined },
+    { store: 'database', sync: true, database: 'none' as const },
   ])(
-    'serves the $store store without node status (node service: $sync) and restarts this instance',
-    async ({ store, sync }) => {
-      const fixture = await application({
-        env: { APP_CONFIG_STORE: store },
-      });
+    'serves the $store store without node status (node service: $sync, database: $database) and restarts this instance',
+    async ({ store, sync, database }) => {
+      const env = { APP_CONFIG_STORE: store };
+      const fixture = database
+        ? await withoutDatabase(env)
+        : await application({ env });
+      if (database)
+        expect(fixture.application.container.has(configSyncToken)).toBe(false);
       const { call, container } = await routerFor(fixture, () => 'update', {
         sync,
       });
@@ -667,20 +692,39 @@ describe('configuration synchronization', () => {
     expect(await rows()).toBe(0);
   });
 
-  it('counts a node online from another time zone', async () => {
+  it('counts a node online and removes day-old nodes from another time zone', async () => {
     const zone = process.env.TZ;
     cleanups.push(async () => {
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;
     });
-    // The node records its heartbeat in UTC-8; a reader in UTC sees the same instant.
+    // The nodes record their heartbeats in UTC-8; a reader in UTC sees the same instants.
     process.env.TZ = 'America/Los_Angeles';
     const fixture = await application();
+    const db = fixture.application.container
+      .resolve(databaseManagerToken)
+      .connection();
+    const [own] = await db.query
+      .selectFrom('configNodes')
+      .selectAll()
+      .execute();
+    const dayAgo = Date.now() - 24 * 60 * 60_000;
+    for (const [nodeId, at] of [
+      ['stale', dayAgo - 5 * 60_000],
+      ['recent', dayAgo + 5 * 60_000],
+    ] as const)
+      await db.query
+        .insertInto('configNodes')
+        .values({ ...own, nodeId, heartbeatAt: new Date(at) })
+        .execute();
     process.env.TZ = 'UTC';
-    const status = await fixture.application.container
-      .resolve(configSyncToken)
-      .status();
-    expect(status.nodes).toMatchObject({ total: 1, online: 1 });
+    const sync = fixture.application.container.resolve(configSyncToken);
+    expect((await sync.status()).nodes).toMatchObject({ total: 3, online: 1 });
+    // The next heartbeat removes only the node silent for more than a day.
+    await (sync as unknown as { heartbeat(): Promise<void> }).heartbeat();
+    const status = await sync.status();
+    expect(status.nodes).toMatchObject({ total: 2, online: 1 });
+    expect(status.items.map((node) => node.nodeId)).toContain('recent');
   });
 
   it('never counts a node that refused the latest revision as applied', () => {
