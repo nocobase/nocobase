@@ -358,6 +358,8 @@ export interface HostDescription {
   /** Identifies this Host process; changes when it restarts. */
   hostId: string;
   backends: HostBackendDescription[];
+  /** Present when the managed Host supports reading and persisting the capacity policy. */
+  capacityPolicy?: HostCapacityPolicy;
   capabilities?: {
     partialRestore?: boolean;
     /** `2`: `publishAppConfig` checks configuration before writing it, takes a revision and a mode, and answers a result. */
@@ -367,6 +369,11 @@ export interface HostDescription {
     /** `restartApp` takes a reason, and an in-process App can ask its Host to restart it. */
     appRestart?: boolean;
   };
+}
+
+export interface HostCapacityPolicy {
+  /** Whether admission may stop an eligible idle App to make room. */
+  evictIdleOnCapacity: boolean;
 }
 
 /**

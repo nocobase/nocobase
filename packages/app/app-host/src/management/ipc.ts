@@ -29,6 +29,7 @@ import type {
   HostDeploymentSpec,
   HostDeploymentSet,
   HostDescription,
+  HostCapacityPolicy,
   HostRestartAppOptions,
   PublishAppConfigOptions,
   HostOperation,
@@ -58,6 +59,7 @@ type IpcMethod =
   | 'restartApp'
   | 'getOperation'
   | 'describeHost'
+  | 'setCapacityPolicy'
   | 'checkScope'
   | 'readAppLogs'
   | 'createBackup'
@@ -224,6 +226,10 @@ export class IpcHostManagementClient implements HostManagementService {
 
   describeHost(): Promise<HostDescription> {
     return this.call<HostDescription>('describeHost');
+  }
+
+  setCapacityPolicy(policy: HostCapacityPolicy): Promise<HostCapacityPolicy> {
+    return this.call('setCapacityPolicy', policy);
   }
 
   checkScope(scope: HostScope): Promise<HostScopeCheck> {
@@ -447,6 +453,16 @@ export class IpcHostManagementServer {
       }
       case 'describeHost':
         result = await this.service.describeHost();
+        break;
+      case 'setCapacityPolicy':
+        if (!this.service.setCapacityPolicy)
+          throw new HostManagementError(
+            'Host capacity policy is unavailable',
+            'HOST_CAPACITY_POLICY_UNSUPPORTED',
+          );
+        result = await this.service.setCapacityPolicy(
+          request.payload as HostCapacityPolicy,
+        );
         break;
       case 'checkScope':
         this.accept(request);

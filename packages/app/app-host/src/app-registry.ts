@@ -133,6 +133,8 @@ export interface AppRuntimeRegistryOptions {
     definition: AppDefinition,
   ) => Promise<AppFactory> | AppFactory;
   maxActiveApps?: number;
+  /** Reclaim an eligible idle App when admission is full. Defaults to true. */
+  evictIdleOnCapacity?: boolean;
   idleTtlMs?: number;
   evictionIntervalMs?: number;
   startEvictionLoop?: boolean;
@@ -183,6 +185,7 @@ export class AppRuntimeRegistry {
     definition: AppDefinition,
   ) => Promise<AppFactory> | AppFactory;
   private readonly maxActiveApps: number;
+  private evictIdleOnCapacity: boolean;
   private readonly idleTtlMs: number;
   private readonly evictionIntervalMs: number;
   private readonly logger: Logger | undefined;
@@ -257,6 +260,7 @@ export class AppRuntimeRegistry {
         throw new Error('No app factory resolver configured');
       });
     this.maxActiveApps = options.maxActiveApps ?? Number.MAX_SAFE_INTEGER;
+    this.evictIdleOnCapacity = options.evictIdleOnCapacity ?? true;
     this.sampleMemory = () => ({
       ...(options.sampleMemory ?? sampleHostMemory)(),
       ...options.sampleHeap?.(),
@@ -922,6 +926,14 @@ export class AppRuntimeRegistry {
       : this.maxActiveApps;
   }
 
+  getCapacityEviction(): boolean {
+    return this.evictIdleOnCapacity;
+  }
+
+  setCapacityEviction(enabled: boolean): void {
+    this.evictIdleOnCapacity = enabled;
+  }
+
   /** Once ingress is gated, existing responses may finish until the bounded drain expires. */
   drainIngress(timeoutMs: number): Promise<boolean> {
     if (this.ingress === 0 || timeoutMs === 0)
@@ -1313,6 +1325,7 @@ export class AppRuntimeRegistry {
     let capacityFull = full();
     if (
       capacityFull &&
+      this.evictIdleOnCapacity &&
       (!shared ||
         !this.rotationPending ||
         this.loadedRevisions.has(this.revisionKey(definition)))
@@ -1401,7 +1414,9 @@ export class AppRuntimeRegistry {
         !this.isEvictable(snapshot) ||
         (source === 'idle' && !this.isIdle(snapshot, idleNow)) ||
         (source === 'capacity' &&
-          Date.now() - (this.lastAccessedAt(id) ?? 0) < CAPACITY_RECENT_USE_MS)
+          (!this.evictIdleOnCapacity ||
+            Date.now() - (this.lastAccessedAt(id) ?? 0) <
+              CAPACITY_RECENT_USE_MS))
       )
         return false;
     }

@@ -186,6 +186,37 @@ it('returns an explicit capacity page and logs occupants without evicting connec
   );
 });
 
+it.each(['limit', 'memory'])(
+  'keeps idle Apps running when admission hits the %s with capacity eviction disabled',
+  async (constraint) => {
+    let available = 8192 * MiB;
+    const host = registry({
+      maxActiveApps: constraint === 'limit' ? 1 : undefined,
+      evictIdleOnCapacity: false,
+      idleTtlMs: 120_000,
+      sampleMemory: () => ({
+        heapUsed: 100 * MiB,
+        heapLimit: 1280 * MiB,
+        rss: 200 * MiB,
+        available,
+      }),
+    });
+    await host.create('idle');
+    laterThanRecentUse();
+    if (constraint === 'memory') available = 200 * MiB;
+    await expect(host.create('new')).rejects.toMatchObject({
+      code: 'APP_CAPACITY_EXCEEDED',
+    });
+    expect(host.isActive('idle')).toBe(true);
+    expect(host.getMetrics().capacityEvictions).toBe(0);
+
+    expect(await host.evictIdle(Date.now() + 120_000)).toHaveLength(1);
+    available = 8192 * MiB;
+    await host.ensureActive('new');
+    expect(await host.evict('new')).toBe(true);
+  },
+);
+
 it('samples live heap on each admission, does not count records and recovers when pressure falls', async () => {
   let heapUsed = 100 * MiB;
   const sampleHeap = vi.fn(() => ({ heapUsed, heapLimit: 1280 * MiB }));
