@@ -724,6 +724,16 @@ export interface CreateConversationRequest {
   readonly source?: ConversationSource;
 }
 
+/** Refresh a scoped model list or update ordinary configuration for an idle conversation. */
+export interface UpdateConversationConfigRequest {
+  readonly config:
+    | (NonNullable<CreateConversationRequest['config']> & {
+        refreshModels?: never;
+      })
+    | { refreshModels: true };
+  readonly selectedModel?: CreateConversationRequest['selectedModel'];
+}
+
 /** `PATCH conversation`: rename (the title becomes `user`'s and the agent may no longer change it), or archive. */
 export interface ConversationPatch {
   /** May change only before the first user message. */

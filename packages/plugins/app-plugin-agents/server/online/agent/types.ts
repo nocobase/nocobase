@@ -59,6 +59,8 @@ export type OnlineAgentScopeProvider = (
   context: OnlineAgentContext,
 ) => OnlineAgentScope | Promise<OnlineAgentScope>;
 export type OnlineAgentOptions = OnlineAgentScope & { scope?: string[] };
+export type OnlineAgentConfigureOptions =
+  (OnlineAgentOptions & { refreshModels?: never }) | { refreshModels: true };
 export type OnlineAgentConfig = {
   agentId?: string;
   scope: string[];
@@ -69,6 +71,8 @@ export type OnlineAgentConfig = {
   toolVersions: Record<string, string>;
   /** Missing and empty lists are unrestricted; preserve their distinct shapes. */
   model?: string[];
+  /** True for a scoped list, false for a list known to be ineligible, absent when provenance was not recorded. */
+  modelFromScope?: boolean;
   /**
    * The conversation's thinking level; the provider's default when absent. A configuration an earlier preview build
    * saved may hold another string: `assertRunnableThinking` refuses it where the saved configuration runs.
@@ -101,8 +105,15 @@ export type OnlineAgentRegisteredTool = {
 };
 
 export type OnlineAgentBackendKind = 'native' | 'runner';
+export interface OnlineAgentScopeModelSnapshot {
+  readonly scope: readonly string[];
+  readonly model: readonly string[];
+}
 export type OnlineAgentBoundary = 'http' | undefined;
-export type OnlineAgentConfiguration = OnlineAgentConfig & {
+export type OnlineAgentConfiguration = Omit<
+  OnlineAgentConfig,
+  'modelFromScope'
+> & {
   selectedModel: ModelRef | null;
 };
 export type OnlineAgentInitialConfiguration = {
