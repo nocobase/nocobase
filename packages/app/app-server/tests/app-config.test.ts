@@ -1541,6 +1541,28 @@ describe('connection credentials', () => {
       masked: 'password=[redacted]',
       secret: 'sample;suffix=tail',
     },
+    // A double quote is an ordinary libpq character, so libpq's password is the whole `"sample";suffix=tail`, while a
+    // `;`-separated reading gives `"sample"` or `sample`. Every reading is remembered.
+    {
+      value: 'password="sample";suffix=tail',
+      masked: 'password=[redacted]',
+      secret: ['"sample";suffix=tail', '"sample"', 'sample'],
+    },
+    {
+      value: 'host=db password="sample phrase";suffix=tail',
+      masked: 'host=db password=[redacted];suffix=tail',
+      secret: ['"sample phrase"', 'sample phrase', '"sample'],
+    },
+    {
+      value: "password='sample phrase';suffix=tail",
+      masked: 'password=[redacted];suffix=tail',
+      secret: ["'sample phrase'", 'sample phrase'],
+    },
+    {
+      value: "password=it\\'s;suffix=tail",
+      masked: 'password=[redacted]',
+      secret: ["it's;suffix=tail", "it\\'s"],
+    },
     {
       value: 'dbname=app;password=sample;suffix=tail',
       masked: 'dbname=app;password=[redacted]',
@@ -1581,7 +1603,7 @@ describe('connection credentials', () => {
     expect(redactConnection(value, (entry) => remembered.push(entry))).toBe(
       masked,
     );
-    expect(remembered).toContain(secret);
+    for (const copy of [secret].flat()) expect(remembered).toContain(copy);
   });
 
   it.each([

@@ -119,10 +119,11 @@ const LIBPQ_SIGN = /\\|(?:=[^;\s]*|["'])\s+[\w.-]+\s*=/u;
  * A libpq option, whose name is lowercase as libpq requires, with an unquoted value that runs to the next unescaped
  * whitespace. Wherever it starts, `password=sample;suffix=tail` is a libpq password `sample;suffix=tail` as much as a
  * `;`-separated `password`, so a credential read this way is masked over its whole libpq extent. The match is
- * zero-width so that options overlap: `dbname=app;password=…` yields both.
+ * zero-width so that options overlap: `dbname=app;password=…` yields both. Only a single quote opens a quoted libpq
+ * value; a double quote is an ordinary character, so `password="sample";x=1` is the password `"sample";x=1`.
  */
 const LIBPQ_OPTION =
-  /(?<=^|[;\s])(?=(\s*([a-z_]+)\s*=\s*)((?:[^\s'"\\]|\\[\s\S])(?:[^\s\\]|\\[\s\S])*))/gu;
+  /(?<=^|[;\s])(?=(\s*([a-z_]+)\s*=\s*)((?:[^\s'\\]|\\[\s\S])(?:[^\s\\]|\\[\s\S])*))/gu;
 
 /** Whether a lowercase credential option's libpq value runs past a `;`. */
 function libpqCredentialSpansSemicolon(value: string): boolean {
@@ -221,7 +222,7 @@ function redactAmbiguous(
       remember(decodeLibpq(secret));
       if (!libpq && /^["'{]/u.test(secret)) remember(secret.slice(1, -1));
       // A copy may stop where a `;`-separated reading would, as in `sample` of `password=sample;`.
-      if (libpq && /^[^"'][^;]*;/u.test(secret))
+      if (libpq && !secret.startsWith("'") && secret.includes(';'))
         remember(decodeLibpq(secret.slice(0, secret.indexOf(';'))));
     }
   }
@@ -239,6 +240,11 @@ function redactAmbiguous(
 
 /** A libpq value as the driver reads it: without its surrounding quotes and with backslash escapes resolved. */
 function decodeLibpq(value: string): string {
-  const content = /^["']/u.test(value) ? value.slice(1, -1) : value;
+  // Only a value quoted as a whole loses its quotes: `"sample";x=1` keeps them, as libpq reads them as characters.
+  const content = /^'(?:[^'\\]|\\[\s\S])*'$|^"(?:[^"\\]|\\[\s\S])*"$/u.test(
+    value,
+  )
+    ? value.slice(1, -1)
+    : value;
   return content.replace(/\\([\s\S])/gu, '$1');
 }
