@@ -331,6 +331,11 @@ export class ConfigSyncService {
     return next;
   }
 
+  /**
+   * Reads the store again when its revision moved. A revision this node refused is not read again on every poll: what
+   * refused it, this node's deployment file or environment, changes only with a reload (which runs `afterReload`) or a
+   * restart, and a later revision, such as a correction written from another instance, is read as soon as it lands.
+   */
   private async poll(): Promise<void> {
     if (this.stopped) return;
     const revision = await this.reader.storeRevision();

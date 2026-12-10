@@ -222,6 +222,8 @@ function collectRedactions(config: ConfigSnapshot) {
     ...(config.layers?.deployment ?? []).map(({ values }) => values),
     config.layers?.store,
     config.layers?.env,
+    // The redacted layers no longer hold a secret an environment variable overrides; the hidden layers still do.
+    ...(config.hiddenLayers ?? []),
   ])
     if (layer) scan('', layer);
   return { sensitiveValues, connections };

@@ -41,6 +41,8 @@ export default class AppConfigStatus extends AppCommand {
         );
       for (const warning of cluster.warnings) this.warn(warning.message);
     }
+    for (const error of result.errors ?? [])
+      this.warn(`Invalid configuration at ${error.path}: ${error.message}`);
     if (result.hint) this.log(result.hint);
     return { data: result };
   }

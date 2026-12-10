@@ -74,6 +74,7 @@ export default class AppConfigUnset extends AppCommand {
         entry: flags.entry,
         dryRun: flags['dry-run'],
         ifRevision: flags['if-revision'],
+        createApp: appContextOf(this).createApp,
         loadRuntime: () =>
           appContextOf(this).loadRuntime({ prepareDatabaseDrivers: false }),
       });

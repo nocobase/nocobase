@@ -64,11 +64,9 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
         connection,
         secrets,
         isSensitive: (path, value) =>
-          (config.requiresSealing ?? config.isSensitive)?.call(
-            config,
-            path,
-            value,
-          ) ?? true,
+          config.requiresSealing
+            ? config.requiresSealing(path, value)
+            : (config.isSensitive?.(path, value) ?? true),
       }),
     );
     // The secrets commands only register providers. Keep rotation registration independent of boot.

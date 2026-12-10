@@ -14,6 +14,7 @@ import path from 'node:path';
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 import {
   isSecret,
+  matchesConfigPath,
   type AppConfigRules,
   type AppConfigItem,
   type AppConfigProvenance,
@@ -149,6 +150,11 @@ export interface ConfigSnapshot {
   readonly items?: readonly AppConfigItem[];
   /** The redacted layers, for explaining how one path resolves. */
   readonly layers?: ResolvedAppConfigLayers;
+  /**
+   * The unredacted layers an effective value can hide, such as a stored secret an environment variable overrides. They
+   * are only scanned for secrets, so a copy of one is concealed wherever it shows; they are never shown.
+   */
+  readonly hiddenLayers?: readonly ConfigMap[];
 }
 
 export interface ShadowedPath {
@@ -285,7 +291,9 @@ function snapshot(
   { config }: AppCommandRuntime,
   warnings: readonly AppConfigWarning[],
 ): ConfigSnapshot {
-  const { defaults, overrides } = config.layers({ redacted: false });
+  const { defaults, overrides, deployment, store, env } = config.layers({
+    redacted: false,
+  });
   const variables = new Map<string, string>();
   const loaded = new Set(config.loadedEnvironmentVariables());
   for (const [name, mapping] of Object.entries(
@@ -303,6 +311,7 @@ function snapshot(
     warnings,
     items: config.items(),
     layers: config.layers(),
+    hiddenLayers: [...deployment.map(({ values }) => values), store, env],
   };
 }
 
@@ -333,11 +342,13 @@ export function sensitivePath(
 ): boolean {
   const [section, ...parts] = key.split('.');
   const rules = config?.rules.get(section);
-  return (
-    [section, ...parts].some(
-      (part) => SENSITIVE.test(part) || isSecretPath(part),
-    ) ||
-    (rules !== undefined && isSecret(rules, parts.join('.')))
+  const relative = parts.join('.');
+  if (rules !== undefined && isSecret(rules, relative)) return true;
+  // A leaf the section publishes, such as `auth.emailAndPassword.enabled`, is not secret for its parent's name alone.
+  if (rules?.public.some((pattern) => matchesConfigPath(pattern, relative)))
+    return false;
+  return [section, ...parts].some(
+    (part) => SENSITIVE.test(part) || isSecretPath(part),
   );
 }
 
