@@ -78,7 +78,10 @@ export function RunnerSheet({
               key={runner.id}
               runner={runner}
               onCancel={close}
-              onClose={onClose}
+              // Inside the application a run's link is the one navigation: the page it opens replaces this one, and
+              // the navigation guard asks about unsaved settings first. Closing here too would start a second
+              // navigation (clearing `?runtime=`) that holds the guard and drops the link's.
+              onClose={guarded ? undefined : onClose}
             />
           ) : (
             <SheetTitle className='sr-only'>Runtime</SheetTitle>
@@ -106,7 +109,7 @@ function LoadRunnerDetail({
 }: {
   readonly runner: RunnerListItem;
   readonly onCancel: () => void;
-  readonly onClose: () => void;
+  readonly onClose?: () => void;
 }): ReactElement {
   const api = useAgentsApi();
   const { t } = useTranslation('@nocobase/app-plugin-agents');
@@ -147,8 +150,8 @@ function RunnerDetail({
   readonly runner: RunnerSummary;
   /** Closes after asking about unsaved settings. */
   readonly onCancel: () => void;
-  /** Closes at once, when a run's link leaves the page. */
-  readonly onClose: () => void;
+  /** Closes at once when a run's link leaves the page; none when the link's own navigation closes it. */
+  readonly onClose?: () => void;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();

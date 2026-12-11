@@ -29,7 +29,7 @@ export function RunnerRuns({
   onNavigate,
 }: {
   readonly runnerId: string;
-  readonly onNavigate: () => void;
+  readonly onNavigate?: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();

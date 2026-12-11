@@ -2029,4 +2029,60 @@ describe('runtimes page', () => {
       document.querySelectorAll('[data-slot="alert-dialog-overlay"]'),
     ).toHaveLength(1);
   });
+
+  const openRunLink = async (sheet: HTMLElement): Promise<HTMLElement> => {
+    await userEvent.click(
+      within(sheet).getByRole('tab', { name: 'runtimes.quota.runs' }),
+    );
+    const runs = await within(sheet).findByTestId('runner-runs');
+    return within(runs).getByRole('link', { name: 'Coder' });
+  };
+
+  it('opens a run from a runtime without changes in one step', async () => {
+    renderRoute(<RuntimesPage />, '/runtimes', '/runtimes?runtime=r1');
+    const sheet = await screen.findByTestId('runner-sheet');
+    await within(sheet).findByText('runtimes.detail.general');
+    fireEvent.click(await openRunLink(sheet));
+    expect(await screen.findByText('elsewhere')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/samples/1');
+    expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull();
+  });
+
+  it('asks before opening a run from a runtime with unsaved settings, and opens it once discarded', async () => {
+    renderRoute(<RuntimesPage />, '/runtimes', '/runtimes?runtime=r1');
+    const sheet = await screen.findByTestId('runner-sheet');
+    await within(sheet).findByText('runtimes.detail.general');
+    fireEvent.change(within(sheet).getByLabelText('runtimes.edit.name'), {
+      target: { value: 'Studio' },
+    });
+    const link = await openRunLink(sheet);
+    fireEvent.click(link);
+    fireEvent.click(
+      within(
+        await screen.findByRole('alertdialog', { hidden: true }),
+      ).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+        hidden: true,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull(),
+    );
+    expect(screen.queryByText('elsewhere')).toBeNull();
+    expect(screen.getByTestId('runner-sheet')).toBeInTheDocument();
+    await userEvent.click(
+      within(sheet).getByRole('tab', { name: 'runtimes.quota.overview' }),
+    );
+    expect(within(sheet).getByLabelText('runtimes.edit.name')).toHaveValue(
+      'Studio',
+    );
+    fireEvent.click(await openRunLink(sheet));
+    fireEvent.click(
+      within(
+        await screen.findByRole('alertdialog', { hidden: true }),
+      ).getByRole('button', { name: 'unsavedChanges.discard', hidden: true }),
+    );
+    expect(await screen.findByText('elsewhere')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/samples/1');
+  });
 });
