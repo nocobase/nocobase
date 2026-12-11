@@ -1584,7 +1584,8 @@ describe('configuration store commands', () => {
   });
 
   it('keeps a safe call site for unexpected failures without treating them as backend outages', async () => {
-    const unexpected = () => new Error('Fixture configuration payload');
+    const unexpected = () =>
+      new Error('Fixture configuration payload\n    at private-fixture-value');
     const error = configStoreCommandError(unexpected());
     expect(error.errorCode).toBe('CONFIG_STORE_FAILED');
     const diagnostic = await describeForDebugging(error);
@@ -1592,7 +1593,9 @@ describe('configuration store commands', () => {
       'Caused by: Unexpected configuration store exception.',
     );
     expect(diagnostic).toContain('at unexpected');
-    expect(diagnostic).not.toContain('Fixture configuration payload');
+    expect(diagnostic).not.toMatch(
+      /Fixture configuration payload|private-fixture-value/u,
+    );
   });
 
   it('filters list items by repeatable sections and path prefixes as well as write policy', async () => {

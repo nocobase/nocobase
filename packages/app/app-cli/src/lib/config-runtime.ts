@@ -106,10 +106,14 @@ export function configStoreCommandError(
     // call sites for debug output without copying the exception text.
     const cause = new Error('Unexpected configuration store exception.');
     if (error instanceof Error && error.stack) {
-      const frames = error.stack
-        .split('\n')
-        .filter((line) => /^\s+at /u.test(line));
-      cause.stack = [cause.message, ...frames].join('\n');
+      const heading = Error.prototype.toString.call(error) + '\n';
+      if (error.stack.startsWith(heading)) {
+        const frames = error.stack
+          .slice(heading.length)
+          .split('\n')
+          .filter((line) => /^\s+at /u.test(line));
+        cause.stack = [cause.message, ...frames].join('\n');
+      }
     }
     return new CommandError(
       'The configuration store operation failed unexpectedly.',
