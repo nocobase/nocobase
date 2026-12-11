@@ -9,23 +9,12 @@ const ruRU: LocaleResource<typeof enUS> = {
   'push.pause': 'Pause',
   'push.resume': 'Resume',
   'push.title': 'Push-уведомления',
-  'push.description':
-    'Получайте напоминания на каждом устройстве, даже когда приложение закрыто.',
-  'push.subscribe': 'Подписать это устройство',
   'push.name': 'Название устройства',
   'push.empty': 'Нет подписанных устройств',
-  'push.emptyHint':
-    'Подпишите это устройство, чтобы получать напоминания, когда приложение закрыто.',
-  'push.ios':
-    'На iOS или iPadOS 16.4 и новее откройте меню «Поделиться» в Safari, выберите «На экран „Домой“», затем откройте приложение с его значка и подпишитесь.',
-  'push.unsupported': 'Для push нужен HTTPS и браузер с поддержкой Web Push.',
   'push.unavailable':
     'Push не настроен. Попросите администратора настроить VAPID и ключ секретов.',
-  'push.denied':
-    'Уведомления заблокированы. Разрешите их в настройках сайта в браузере и повторите попытку.',
   'push.current': 'Это устройство',
   'push.more': 'Действия с устройством',
-  'push.test': 'Отправить тестовое уведомление',
   'push.remove': 'Удалить',
   'push.removeTitle': 'Удалить устройство «{{name}}»?',
   'push.removeHint':
@@ -57,6 +46,41 @@ const ruRU: LocaleResource<typeof enUS> = {
   'push.failed': 'Не удалось обновить push-уведомления. Повторите попытку.',
   'push.loadingFailed': 'Не удалось загрузить устройства. Повторите попытку.',
   'push.retry': 'Повторить',
+  'push.description':
+    'Включите push отдельно на каждом устройстве, которое должно его получать. После включения напоминания приходят, даже когда приложение закрыто.',
+  'push.subscribe': 'Включить push на этом устройстве',
+  'push.test': 'Отправить тест',
+  'push.emptyHint':
+    'Включите это устройство выше или откройте эту страницу на другом устройстве, чтобы включить его там.',
+  'push.nameHint': 'Без имени используется название браузера и системы.',
+  'push.subscribed': 'Push на этом устройстве включён.',
+  'push.removed': 'Устройство удалено',
+  'push.subscribedAt': 'Подписано {{date}}',
+  'push.emptyBlocked':
+    'Разрешите уведомления, и вы сможете включить push на этом устройстве.',
+  'push.recheck': 'Проверить снова',
+  'push.blocked.unconfigured.title': 'Push не настроен',
+  'push.blocked.unconfigured.hint':
+    'Попросите администратора настроить канал push для браузера (VAPID и ключи) в config.yml.',
+  'push.blocked.unsupported.title': 'Этот браузер не может получать push',
+  'push.blocked.unsupported.hint':
+    'Для push нужны HTTPS и браузер с поддержкой Web Push. Откройте эту страницу по HTTPS в современном браузере.',
+  'push.blocked.ios.title': 'Сначала добавьте приложение на экран «Домой»',
+  'push.blocked.ios.hint':
+    'На iPhone или iPad (iOS 16.4 и новее) откройте меню «Поделиться» в Safari, выберите «На экран „Домой“», откройте приложение с его значка и включите push.',
+  'push.blocked.denied.title': 'Этот браузер блокирует уведомления',
+  'push.blocked.denied.hint':
+    'Разрешите уведомления в настройках сайта в браузере и перезагрузите страницу. На iPhone или iPad сначала добавьте приложение на экран «Домой» и откройте его оттуда.',
+  'push.status.unavailable': 'Недоступно',
+  'push.status.unavailableDetail': 'Администратор не настроил push',
+  'push.status.denied': 'Этот браузер блокирует уведомления',
+  'push.status.unsupported': 'Этот браузер не поддерживает push',
+  'push.status.otherDevices': 'Другие устройства продолжают получать',
+  'push.status.active': 'Включено устройств: {{n}}',
+  'push.status.none': 'Нет включённых устройств',
+  'push.status.thisDevice': 'Включая это устройство',
+  'push.status.notThisDevice': 'На этом устройстве выключено',
+  'push.status.notOnThisBrowser': 'Не в этом браузере',
   'channelType.title': 'Push в браузере',
   'channelType.testHint':
     'Отправляет тестовое уведомление в браузеры, где вы включили push. Сначала включите его в Личных настройках › Уведомления.',

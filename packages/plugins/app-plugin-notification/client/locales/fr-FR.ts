@@ -144,6 +144,9 @@ const frFR: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: 'Votre session a expiré. Reconnectez-vous pour continuer.',
+      network:
+        'Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -287,13 +290,37 @@ const frFR: LocaleResource<typeof enUS> = {
     title: 'Notifications',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'Comment vous recevez les notifications',
+      inApp: 'Activé',
+      inAppDetail: 'Cloche de la barre supérieure et boîte de réception',
+      noEmail: 'Aucune adresse e-mail',
+      emailDetail: 'E-mail du compte',
+    },
+    tableTitle: 'Préférences de notification',
+    tableDescription:
+      'Chaque interrupteur est enregistré séparément, sans modifier les autres.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Les canaux verrouillés « Toujours envoyé » sont fixés par la règle de la notification et ne peuvent pas être désactivés.',
+    notSent: 'Non envoyé sur ce canal',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Les notifications dont les plugins installés vous laissent choisir les canaux apparaissent ici. Celles dont l’expéditeur choisit le canal, comme les invitations, ne sont pas listées.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Votre session a expiré. Reconnectez-vous pour voir vos paramètres de notification.',
+      forbidden:
+        'Vous n’êtes pas autorisé à voir vos paramètres de notification.',
+      notFound:
+        'Cette application ne propose pas de paramètres de notification personnels.',
+      network:
+        'Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.',
+      failed:
+        'Impossible de charger vos paramètres de notification. Réessayez.',
+    },
   },
 };
 

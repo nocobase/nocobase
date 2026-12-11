@@ -139,6 +139,8 @@ const enUS = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: 'Your session has expired. Sign in again to continue.',
+      network: 'Could not reach the server. Check your connection and retry.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -282,13 +284,33 @@ const enUS = {
     title: 'Notifications',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'How you receive notifications',
+      inApp: 'On',
+      inAppDetail: 'Top bar bell and inbox page',
+      noEmail: 'No email address',
+      emailDetail: 'Account email',
+    },
+    tableTitle: 'Notification preferences',
+    tableDescription:
+      'Each switch saves on its own without affecting the others.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Channels marked “Always sent” are set by the notification’s policy and cannot be turned off.',
+    notSent: 'Not sent on this channel',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Notifications that installed plugins let you choose channels for appear here. Notifications whose sender chooses the channel, such as member invitations, are not listed.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Your session has expired. Sign in again to see your notification settings.',
+      forbidden: 'You are not allowed to view your notification settings.',
+      notFound: 'Notification settings are not available in this application.',
+      network: 'Could not reach the server. Check your connection and retry.',
+      failed: 'Could not load your notification settings. Try again.',
+    },
   },
 };
 

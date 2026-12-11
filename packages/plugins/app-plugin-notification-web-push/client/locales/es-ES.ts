@@ -9,24 +9,12 @@ const esES: LocaleResource<typeof enUS> = {
   'push.pause': 'Pause',
   'push.resume': 'Resume',
   'push.title': 'Notificaciones push',
-  'push.description':
-    'Reciba recordatorios en cada dispositivo, incluso cuando la aplicación esté cerrada.',
-  'push.subscribe': 'Suscríbete a este dispositivo',
   'push.name': 'Nombre del dispositivo',
   'push.empty': 'No hay dispositivos suscritos',
-  'push.emptyHint':
-    'Suscríbase a este dispositivo para recibir recordatorios cuando la aplicación esté cerrada.',
-  'push.ios':
-    'En iOS o iPadOS 16.4 o posterior, abra el menú Compartir de Safari, elija Añadir a la pantalla de inicio y luego abra la aplicación desde su ícono para suscribirse.',
-  'push.unsupported':
-    'Push necesita HTTPS y un navegador con soporte Web Push.',
   'push.unavailable':
     'La inserción no está configurada. Pídale a un administrador que configure VAPID y la clave secreta.',
-  'push.denied':
-    'Las notificaciones están bloqueadas. Permítalos en la configuración del sitio de su navegador y luego inténtelo de nuevo.',
   'push.current': 'Este dispositivo',
   'push.more': 'Acciones del dispositivo',
-  'push.test': 'Enviar notificación de prueba',
   'push.remove': 'Quitar',
   'push.removeTitle': '¿Quitar el dispositivo “{{name}}”?',
   'push.removeHint':
@@ -60,6 +48,43 @@ const esES: LocaleResource<typeof enUS> = {
   'push.loadingFailed':
     'No se pueden cargar dispositivos. Por favor inténtalo de nuevo.',
   'push.retry': 'Reintentar',
+  'push.description':
+    'Activa el push por separado en cada dispositivo que deba recibirlo. Una vez activado, los avisos llegan aunque la aplicación esté cerrada.',
+  'push.subscribe': 'Activar push en este dispositivo',
+  'push.test': 'Enviar prueba',
+  'push.emptyHint':
+    'Activa este dispositivo arriba o abre esta página en otro dispositivo para activarlo allí.',
+  'push.nameHint':
+    'Si dejas el nombre vacío, se usa el navegador y el sistema.',
+  'push.subscribed': 'El push está activado en este dispositivo.',
+  'push.removed': 'Dispositivo eliminado',
+  'push.subscribedAt': 'Suscrito el {{date}}',
+  'push.emptyBlocked':
+    'Cuando permitas las notificaciones, podrás activar el push en este dispositivo.',
+  'push.recheck': 'Volver a comprobar',
+  'push.blocked.unconfigured.title': 'El push no está configurado',
+  'push.blocked.unconfigured.hint':
+    'Pide a un administrador que configure el canal de push del navegador (VAPID y claves) en config.yml.',
+  'push.blocked.unsupported.title': 'Este navegador no puede recibir push',
+  'push.blocked.unsupported.hint':
+    'El push necesita HTTPS y un navegador compatible con Web Push. Abre esta página por HTTPS en un navegador actual.',
+  'push.blocked.ios.title':
+    'Primero añade la aplicación a la pantalla de inicio',
+  'push.blocked.ios.hint':
+    'En iPhone o iPad (iOS 16.4 o posterior), abre el menú Compartir de Safari, elige Añadir a pantalla de inicio y abre la aplicación desde su icono para activar el push.',
+  'push.blocked.denied.title': 'Este navegador bloquea las notificaciones',
+  'push.blocked.denied.hint':
+    'Permite las notificaciones en los ajustes del sitio de tu navegador y recarga la página. En iPhone o iPad, primero añade la aplicación a la pantalla de inicio y ábrela desde allí.',
+  'push.status.unavailable': 'No disponible',
+  'push.status.unavailableDetail': 'Un administrador no ha configurado el push',
+  'push.status.denied': 'Este navegador bloquea las notificaciones',
+  'push.status.unsupported': 'Este navegador no admite push',
+  'push.status.otherDevices': 'Los demás dispositivos lo siguen recibiendo',
+  'push.status.active': 'Dispositivos activados: {{n}}',
+  'push.status.none': 'Ningún dispositivo activado',
+  'push.status.thisDevice': 'Incluido este dispositivo',
+  'push.status.notThisDevice': 'No activado en este dispositivo',
+  'push.status.notOnThisBrowser': 'No en este navegador',
   'channelType.title': 'Push del navegador',
   'channelType.testHint':
     'Envía una notificación de prueba a los navegadores en los que activó las notificaciones push. Actívelas primero en Ajustes personales › Notificaciones.',

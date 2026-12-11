@@ -34,14 +34,16 @@ export function resolveNotificationText(
     : translate(value.key, { ns: value.ns, defaultValue: value.defaultValue });
 }
 
-/** What went wrong with a request, for the plugin's `errors.*` messages. */
-export function requestFailure(
-  cause: unknown,
-): 'forbidden' | 'notFound' | 'failed' {
-  if (cause instanceof ApiClientError && cause.status === 403)
-    return 'forbidden';
-  if (cause instanceof ApiClientError && cause.status === 404)
-    return 'notFound';
+/** Why a request failed, for the plugin's `errors.*` messages. */
+export type RequestFailure =
+  'unauthorized' | 'forbidden' | 'notFound' | 'network' | 'failed';
+
+/** What went wrong with a request: a refusal by status, no answer at all (`network`), or anything else (`failed`). */
+export function requestFailure(cause: unknown): RequestFailure {
+  if (!(cause instanceof ApiClientError)) return 'network';
+  if (cause.status === 401) return 'unauthorized';
+  if (cause.status === 403) return 'forbidden';
+  if (cause.status === 404) return 'notFound';
   return 'failed';
 }
 

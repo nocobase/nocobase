@@ -9,22 +9,12 @@ const viVN: LocaleResource<typeof enUS> = {
   'push.pause': 'Pause',
   'push.resume': 'Resume',
   'push.title': 'Thông báo đẩy',
-  'push.description':
-    'Nhận lời nhắc trên từng thiết bị, ngay cả khi đóng ứng dụng.',
-  'push.subscribe': 'Đăng ký thiết bị này',
   'push.name': 'Tên thiết bị',
   'push.empty': 'Không có thiết bị đăng ký',
-  'push.emptyHint': 'Đăng ký thiết bị này để nhận lời nhắc khi đóng ứng dụng.',
-  'push.ios':
-    'Trên iOS hoặc iPadOS 16.4 trở lên, hãy mở menu Chia sẻ của Safari, chọn Thêm vào Màn hình chính, sau đó mở ứng dụng từ biểu tượng của ứng dụng để đăng ký.',
-  'push.unsupported': 'Push cần HTTPS và trình duyệt có hỗ trợ Web Push.',
   'push.unavailable':
     'Tính năng đẩy không được định cấu hình. Yêu cầu quản trị viên định cấu hình VAPID và khóa bí mật.',
-  'push.denied':
-    'Thông báo bị chặn. Cho phép chúng trong cài đặt trang web của trình duyệt của bạn, sau đó thử lại.',
   'push.current': 'Thiết bị này',
   'push.more': 'Hành động của thiết bị',
-  'push.test': 'Gửi thông báo kiểm tra',
   'push.remove': 'Loại bỏ',
   'push.removeTitle': 'Xóa thiết bị “{{name}}”?',
   'push.removeHint':
@@ -56,6 +46,42 @@ const viVN: LocaleResource<typeof enUS> = {
   'push.failed': 'Không thể cập nhật thông báo đẩy. Vui lòng thử lại.',
   'push.loadingFailed': 'Không thể tải thiết bị. Vui lòng thử lại.',
   'push.retry': 'Thử lại',
+  'push.description':
+    'Bật thông báo đẩy riêng trên từng thiết bị cần nhận. Sau khi bật, bạn vẫn nhận được nhắc nhở khi ứng dụng đã đóng.',
+  'push.subscribe': 'Bật thông báo đẩy trên thiết bị này',
+  'push.test': 'Gửi thử',
+  'push.emptyHint':
+    'Bật thiết bị này ở trên, hoặc mở trang này trên thiết bị khác để bật ở đó.',
+  'push.nameHint': 'Để trống tên sẽ dùng tên trình duyệt và hệ điều hành.',
+  'push.subscribed': 'Đã bật thông báo đẩy trên thiết bị này.',
+  'push.removed': 'Đã xóa thiết bị',
+  'push.subscribedAt': 'Đăng ký ngày {{date}}',
+  'push.emptyBlocked':
+    'Sau khi cho phép thông báo, bạn có thể bật thông báo đẩy trên thiết bị này.',
+  'push.recheck': 'Kiểm tra lại',
+  'push.blocked.unconfigured.title': 'Chưa cấu hình thông báo đẩy',
+  'push.blocked.unconfigured.hint':
+    'Hãy nhờ quản trị viên cấu hình kênh thông báo đẩy trình duyệt (VAPID và khóa) trong config.yml.',
+  'push.blocked.unsupported.title':
+    'Trình duyệt này không nhận được thông báo đẩy',
+  'push.blocked.unsupported.hint':
+    'Thông báo đẩy cần HTTPS và trình duyệt hỗ trợ Web Push. Hãy mở trang này qua HTTPS trên trình duyệt mới.',
+  'push.blocked.ios.title': 'Hãy thêm ứng dụng vào Màn hình chính trước',
+  'push.blocked.ios.hint':
+    'Trên iPhone hoặc iPad (iOS 16.4 trở lên), mở menu Chia sẻ của Safari, chọn Thêm vào Màn hình chính, rồi mở ứng dụng từ biểu tượng và bật thông báo đẩy.',
+  'push.blocked.denied.title': 'Trình duyệt này đang chặn thông báo',
+  'push.blocked.denied.hint':
+    'Cho phép thông báo trong cài đặt trang web của trình duyệt rồi tải lại trang. Trên iPhone hoặc iPad, hãy thêm ứng dụng vào Màn hình chính và mở từ đó trước.',
+  'push.status.unavailable': 'Không khả dụng',
+  'push.status.unavailableDetail': 'Quản trị viên chưa cấu hình thông báo đẩy',
+  'push.status.denied': 'Trình duyệt này đang chặn thông báo',
+  'push.status.unsupported': 'Trình duyệt này không hỗ trợ đẩy',
+  'push.status.otherDevices': 'Các thiết bị khác vẫn nhận được',
+  'push.status.active': 'Thiết bị đang bật: {{n}}',
+  'push.status.none': 'Chưa có thiết bị nào bật',
+  'push.status.thisDevice': 'Bao gồm thiết bị này',
+  'push.status.notThisDevice': 'Chưa bật trên thiết bị này',
+  'push.status.notOnThisBrowser': 'Không nhận trên trình duyệt này',
   'channelType.title': 'Thông báo đẩy trình duyệt',
   'channelType.testHint':
     'Gửi thông báo thử đến các trình duyệt bạn đã bật thông báo đẩy. Hãy bật trước trong Cài đặt cá nhân › Thông báo.',

@@ -143,6 +143,9 @@ const deDE: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: 'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.',
+      network:
+        'Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -286,13 +289,37 @@ const deDE: LocaleResource<typeof enUS> = {
     title: 'Benachrichtigungen',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'So erhalten Sie Benachrichtigungen',
+      inApp: 'Ein',
+      inAppDetail: 'Glocke in der oberen Leiste und Posteingang',
+      noEmail: 'Keine E-Mail-Adresse',
+      emailDetail: 'E-Mail-Adresse des Kontos',
+    },
+    tableTitle: 'Benachrichtigungseinstellungen',
+    tableDescription:
+      'Jeder Schalter wird einzeln gespeichert, ohne die anderen zu beeinflussen.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Mit „Immer gesendet“ gesperrte Kanäle legt die Richtlinie der Benachrichtigung fest; sie lassen sich nicht ausschalten.',
+    notSent: 'Wird über diesen Kanal nicht gesendet',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Hier erscheinen Benachrichtigungen, für die installierte Plugins Ihnen die Wahl der Kanäle lassen. Benachrichtigungen, deren Kanal der Absender wählt, etwa Einladungen, sind nicht aufgeführt.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um Ihre Benachrichtigungseinstellungen zu sehen.',
+      forbidden:
+        'Sie dürfen Ihre Benachrichtigungseinstellungen nicht ansehen.',
+      notFound:
+        'Diese Anwendung bietet keine persönlichen Benachrichtigungseinstellungen.',
+      network:
+        'Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
+      failed:
+        'Ihre Benachrichtigungseinstellungen konnten nicht geladen werden. Versuchen Sie es erneut.',
+    },
   },
 };
 

@@ -1,7 +1,10 @@
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
 import {
   resolveNotificationText,
   useNotificationPreferences,
   NotificationPreferenceTable,
+  NotificationReceiveMethods,
   LoadState,
 } from '@nocobase/app-plugin-notification/client/page-kit';
 
@@ -10,42 +13,36 @@ import type { ReactElement } from 'react';
 
 export function NotificationPreferencesPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-notification');
-  const { loaded, reload, view, saving, error, toggle, sections } =
+  const { loaded, reload, view, saving, toggle, sections } =
     useNotificationPreferences(t);
   return (
-    <div className='w-full min-w-0 space-y-6 p-4 sm:p-6'>
-      <header className='space-y-1'>
-        <h1 className='text-xl font-semibold'>{t('preferences.title')}</h1>
-        <p className='text-sm text-muted-foreground'>
-          {t('preferences.description')}
-        </p>
-      </header>
-      {!view ? (
+    <PageContainer>
+      <PageHeader
+        title={t('preferences.title')}
+        description={t('preferences.description')}
+      />
+      {loaded.state !== 'ready' || !view ? (
         <LoadState
           loaded={loaded as Exclude<typeof loaded, { state: 'ready' }>}
           onRetry={reload}
-        />
-      ) : view.kinds.length ? (
-        <NotificationPreferenceTable
-          view={view}
-          saving={saving}
-          error={error}
-          toggle={toggle}
-          t={t}
-          text={(value) => resolveNotificationText(t, value)}
+          scope='preferences'
         />
       ) : (
-        <p
-          role='status'
-          className='rounded-lg border p-8 text-center text-sm text-muted-foreground'
-        >
-          {t('preferences.empty')}
-        </p>
+        <>
+          <NotificationReceiveMethods view={view} />
+          <NotificationPreferenceTable
+            view={view}
+            saving={saving}
+            toggle={toggle}
+            t={t}
+            text={(value) => resolveNotificationText(t, value)}
+          />
+          {sections.map((section) => (
+            <section.component key={section.key} />
+          ))}
+        </>
       )}
-      {sections.map((section) => (
-        <section.component key={section.key} />
-      ))}
-    </div>
+    </PageContainer>
   );
 }
 export default NotificationPreferencesPage;

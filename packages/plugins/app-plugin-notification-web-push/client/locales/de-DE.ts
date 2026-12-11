@@ -9,24 +9,12 @@ const deDE: LocaleResource<typeof enUS> = {
   'push.pause': 'Pause',
   'push.resume': 'Resume',
   'push.title': 'Push-Benachrichtigungen',
-  'push.description':
-    'Erhalten Sie Erinnerungen auf jedem Gerät, auch wenn die App geschlossen ist.',
-  'push.subscribe': 'Dieses Gerät abonnieren',
   'push.name': 'Gerätename',
   'push.empty': 'Keine abonnierten Geräte',
-  'push.emptyHint':
-    'Abonnieren Sie dieses Gerät, um Erinnerungen zu erhalten, wenn die App geschlossen wird.',
-  'push.ios':
-    'Öffnen Sie unter iOS oder iPadOS 16.4 oder höher das Teilen-Menü von Safari, wählen Sie „Zum Startbildschirm hinzufügen“ und öffnen Sie dann die App über das entsprechende Symbol, um sie zu abonnieren.',
-  'push.unsupported':
-    'Push benötigt HTTPS und einen Browser mit Web Push-Unterstützung.',
   'push.unavailable':
     'Push ist nicht konfiguriert. Bitten Sie einen Administrator, VAPID und den geheimen Schlüssel zu konfigurieren.',
-  'push.denied':
-    'Benachrichtigungen sind blockiert. Erlauben Sie sie in den Website-Einstellungen Ihres Browsers und versuchen Sie es dann erneut.',
   'push.current': 'Dieses Gerät',
   'push.more': 'Geräteaktionen',
-  'push.test': 'Testbenachrichtigung senden',
   'push.remove': 'Entfernen',
   'push.removeTitle': 'Gerät „{{name}}“ entfernen?',
   'push.removeHint':
@@ -61,6 +49,44 @@ const deDE: LocaleResource<typeof enUS> = {
   'push.loadingFailed':
     'Geräte können nicht geladen werden. Bitte versuchen Sie es erneut.',
   'push.retry': 'Erneut versuchen',
+  'push.description':
+    'Schalten Sie Push auf jedem Gerät, das Benachrichtigungen erhalten soll, einzeln ein. Danach kommen Erinnerungen auch bei geschlossener App an.',
+  'push.subscribe': 'Push auf diesem Gerät einschalten',
+  'push.test': 'Test senden',
+  'push.emptyHint':
+    'Schalten Sie dieses Gerät oben ein oder öffnen Sie diese Seite auf einem anderen Gerät.',
+  'push.nameHint': 'Ohne Namen werden Browser und System als Name verwendet.',
+  'push.subscribed': 'Push ist auf diesem Gerät eingeschaltet.',
+  'push.removed': 'Gerät entfernt',
+  'push.subscribedAt': 'Abonniert am {{date}}',
+  'push.emptyBlocked':
+    'Sobald Benachrichtigungen erlaubt sind, können Sie Push für dieses Gerät einschalten.',
+  'push.recheck': 'Erneut prüfen',
+  'push.blocked.unconfigured.title': 'Push ist nicht eingerichtet',
+  'push.blocked.unconfigured.hint':
+    'Bitten Sie einen Administrator, den Browser-Push-Kanal (VAPID und Schlüssel) in config.yml einzurichten.',
+  'push.blocked.unsupported.title':
+    'Dieser Browser kann keine Push-Nachrichten empfangen',
+  'push.blocked.unsupported.hint':
+    'Push benötigt HTTPS und einen Browser mit Web-Push-Unterstützung. Öffnen Sie diese Seite über HTTPS in einem aktuellen Browser.',
+  'push.blocked.ios.title':
+    'Fügen Sie die App zuerst zum Home-Bildschirm hinzu',
+  'push.blocked.ios.hint':
+    'Auf iPhone oder iPad (iOS 16.4 oder neuer) wählen Sie im Teilen-Menü von Safari „Zum Home-Bildschirm“, öffnen die App über ihr Symbol und schalten Push dort ein.',
+  'push.blocked.denied.title': 'Dieser Browser blockiert Benachrichtigungen',
+  'push.blocked.denied.hint':
+    'Erlauben Sie Benachrichtigungen in den Website-Einstellungen Ihres Browsers und laden Sie die Seite neu. Auf iPhone oder iPad fügen Sie die App zuerst zum Home-Bildschirm hinzu und öffnen sie von dort.',
+  'push.status.unavailable': 'Nicht verfügbar',
+  'push.status.unavailableDetail':
+    'Push wurde vom Administrator nicht eingerichtet',
+  'push.status.denied': 'Dieser Browser blockiert Benachrichtigungen',
+  'push.status.unsupported': 'Dieser Browser kann kein Push',
+  'push.status.otherDevices': 'Andere Geräte erhalten sie weiterhin',
+  'push.status.active': 'Eingeschaltete Geräte: {{n}}',
+  'push.status.none': 'Noch kein Gerät eingeschaltet',
+  'push.status.thisDevice': 'Einschließlich dieses Geräts',
+  'push.status.notThisDevice': 'Auf diesem Gerät aus',
+  'push.status.notOnThisBrowser': 'In diesem Browser nicht',
   'channelType.title': 'Browser-Push',
   'channelType.testHint':
     'Sendet eine Testbenachrichtigung an die Browser, für die Sie Push aktiviert haben. Aktivieren Sie es zuerst unter Persönliche Einstellungen › Benachrichtigungen.',

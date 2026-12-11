@@ -143,6 +143,9 @@ const viVN: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized:
+        'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.',
+      network: 'Không thể kết nối máy chủ. Kiểm tra kết nối và thử lại.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -286,13 +289,33 @@ const viVN: LocaleResource<typeof enUS> = {
     title: 'Thông báo',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'Cách bạn nhận thông báo',
+      inApp: 'Đang bật',
+      inAppDetail: 'Chuông trên thanh trên cùng và trang hộp thư',
+      noEmail: 'Chưa có email',
+      emailDetail: 'Email tài khoản',
+    },
+    tableTitle: 'Tùy chọn nhận thông báo',
+    tableDescription:
+      'Mỗi công tắc được lưu riêng, không ảnh hưởng đến các công tắc khác.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Các kênh có khóa “Luôn gửi” do chính sách của thông báo quy định và không thể tắt.',
+    notSent: 'Không gửi qua kênh này',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Thông báo mà các plugin đã cài cho phép bạn chọn kênh nhận sẽ hiển thị ở đây. Thông báo do người gửi chọn kênh, như lời mời thành viên, không có trong danh sách.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để xem cài đặt thông báo.',
+      forbidden: 'Bạn không có quyền xem cài đặt thông báo cá nhân.',
+      notFound: 'Ứng dụng này không có cài đặt thông báo cá nhân.',
+      network: 'Không thể kết nối máy chủ. Kiểm tra kết nối và thử lại.',
+      failed: 'Không thể tải cài đặt thông báo. Hãy thử lại.',
+    },
   },
 };
 

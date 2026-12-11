@@ -10,7 +10,7 @@ import {
 } from 'react';
 
 import { NOTIFICATION_SETTINGS_RESOURCE } from '../../shared/access.js';
-import { requestFailure } from '../text.js';
+import { requestFailure, type RequestFailure } from '../text.js';
 import {
   notificationSettingsApi,
   type NotificationSettingsApi,
@@ -31,7 +31,7 @@ export type Loaded<T> =
   | { readonly state: 'loading' }
   | {
       readonly state: 'error';
-      readonly error: 'forbidden' | 'notFound' | 'failed';
+      readonly error: RequestFailure;
     }
   | { readonly state: 'ready'; readonly data: T };
 

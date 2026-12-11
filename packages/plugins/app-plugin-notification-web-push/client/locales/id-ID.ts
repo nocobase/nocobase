@@ -9,24 +9,12 @@ const idID: LocaleResource<typeof enUS> = {
   'push.pause': 'Pause',
   'push.resume': 'Resume',
   'push.title': 'Pemberitahuan push',
-  'push.description':
-    'Terima pengingat di setiap perangkat, bahkan saat aplikasi ditutup.',
-  'push.subscribe': 'Berlangganan perangkat ini',
   'push.name': 'Nama perangkat',
   'push.empty': 'Tidak ada perangkat berlangganan',
-  'push.emptyHint':
-    'Berlangganan perangkat ini untuk menerima pengingat saat aplikasi ditutup.',
-  'push.ios':
-    'Di iOS atau iPadOS 16.4 atau lebih baru, buka menu Bagikan di Safari, pilih Tambahkan ke Layar Utama, lalu buka aplikasi dari ikonnya untuk berlangganan.',
-  'push.unsupported':
-    'Push membutuhkan HTTPS dan browser dengan dukungan Web Push.',
   'push.unavailable':
     'Push tidak dikonfigurasi. Minta administrator untuk mengonfigurasi VAPID dan kunci rahasia.',
-  'push.denied':
-    'Notifikasi diblokir. Izinkan mereka di pengaturan situs browser Anda, lalu coba lagi.',
   'push.current': 'Perangkat ini',
   'push.more': 'Tindakan perangkat',
-  'push.test': 'Kirim pemberitahuan tes',
   'push.remove': 'Hapus',
   'push.removeTitle': 'Hapus perangkat “{{name}}”?',
   'push.removeHint':
@@ -60,6 +48,42 @@ const idID: LocaleResource<typeof enUS> = {
     'Tidak dapat memperbarui pemberitahuan push. Silakan coba lagi.',
   'push.loadingFailed': 'Tidak dapat memuat perangkat. Silakan coba lagi.',
   'push.retry': 'Coba lagi',
+  'push.description':
+    'Aktifkan push secara terpisah di setiap perangkat yang ingin menerimanya. Setelah aktif, pengingat tetap masuk saat aplikasi ditutup.',
+  'push.subscribe': 'Aktifkan push di perangkat ini',
+  'push.test': 'Kirim uji',
+  'push.emptyHint':
+    'Aktifkan perangkat ini di atas, atau buka halaman ini di perangkat lain untuk mengaktifkannya di sana.',
+  'push.nameHint': 'Jika nama dikosongkan, nama browser dan sistem digunakan.',
+  'push.subscribed': 'Push aktif di perangkat ini.',
+  'push.removed': 'Perangkat dihapus',
+  'push.subscribedAt': 'Berlangganan {{date}}',
+  'push.emptyBlocked':
+    'Setelah notifikasi diizinkan, Anda dapat mengaktifkan push di perangkat ini.',
+  'push.recheck': 'Periksa lagi',
+  'push.blocked.unconfigured.title': 'Push belum dikonfigurasi',
+  'push.blocked.unconfigured.hint':
+    'Minta administrator mengonfigurasi saluran push browser (VAPID dan kunci) di config.yml.',
+  'push.blocked.unsupported.title': 'Browser ini tidak dapat menerima push',
+  'push.blocked.unsupported.hint':
+    'Push memerlukan HTTPS dan browser yang mendukung Web Push. Buka halaman ini melalui HTTPS di browser terbaru.',
+  'push.blocked.ios.title': 'Tambahkan aplikasi ke Layar Utama terlebih dahulu',
+  'push.blocked.ios.hint':
+    'Di iPhone atau iPad (iOS 16.4 atau lebih baru), buka menu Bagikan di Safari, pilih Tambahkan ke Layar Utama, lalu buka aplikasi dari ikonnya dan aktifkan push.',
+  'push.blocked.denied.title': 'Browser ini memblokir notifikasi',
+  'push.blocked.denied.hint':
+    'Izinkan notifikasi di pengaturan situs browser Anda, lalu muat ulang halaman. Di iPhone atau iPad, tambahkan aplikasi ke Layar Utama dan buka dari sana terlebih dahulu.',
+  'push.status.unavailable': 'Tidak tersedia',
+  'push.status.unavailableDetail':
+    'Push belum dikonfigurasi oleh administrator',
+  'push.status.denied': 'Browser ini memblokir notifikasi',
+  'push.status.unsupported': 'Browser ini tidak mendukung push',
+  'push.status.otherDevices': 'Perangkat lain tetap menerimanya',
+  'push.status.active': 'Perangkat aktif: {{n}}',
+  'push.status.none': 'Belum ada perangkat aktif',
+  'push.status.thisDevice': 'Termasuk perangkat ini',
+  'push.status.notThisDevice': 'Belum aktif di perangkat ini',
+  'push.status.notOnThisBrowser': 'Tidak di browser ini',
   'channelType.title': 'Push browser',
   'channelType.testHint':
     'Mengirim notifikasi uji ke browser tempat Anda mengaktifkan push. Aktifkan dulu di Pengaturan pribadi › Notifikasi.',
