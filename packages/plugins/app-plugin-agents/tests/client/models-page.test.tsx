@@ -7,7 +7,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ModelServiceView } from '../../shared/models.js';
+import {
+  MODEL_PROVIDERS,
+  type ModelProviderOption,
+  type ModelServiceView,
+} from '../../shared/models.js';
 import type { AgentView } from '../../shared/agents.js';
 import {
   api,
@@ -441,6 +445,233 @@ describe('Agent management › Models', () => {
     expect(
       within(dialog).queryByRole('button', { name: 'actions.save' }),
     ).toBeNull();
+  });
+  const editTeam = async () => {
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'services.service.edit(title=Team)',
+      }),
+    );
+    return screen.findByRole('dialog');
+  };
+
+  it('edits a service of a provider another plugin registers once the server lists it', async () => {
+    let listProviders!: (providers: ModelProviderOption[]) => void;
+    api.routes['agents/modelProviders'] = () =>
+      new Promise<ModelProviderOption[]>((resolve) => {
+        listProviders = resolve;
+      });
+    state.services = [service({ provider: 'acme' as never })];
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    const testButton = within(dialog).getByRole('button', {
+      name: 'services.connection.test',
+    });
+    expect(testButton).toBeDisabled();
+    listProviders([
+      ...MODEL_PROVIDERS,
+      {
+        name: 'acme' as never,
+        title: 'Acme',
+        defaultBaseUrl: null,
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ]);
+    await waitFor(() => expect(testButton).toBeEnabled());
+    const name = within(dialog).getByLabelText('services.service.name');
+    await userEvent.type(name, ' 2');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'actions.save' }),
+    );
+    await waitFor(() =>
+      expect(sent('PATCH', 'agents/services/team')).toHaveLength(1),
+    );
+  });
+
+  it('drops the fetched models and test results when the connection changes', async () => {
+    state.services = [service()];
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    const models = await within(dialog).findByRole('list', {
+      name: 'services.models.title',
+    });
+    await within(models).findByRole('listitem', { name: 'mock-mini' });
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'services.connection.test' }),
+    );
+    expect(
+      await within(dialog).findByText(
+        'services.connection.testOk(model=mock-model)',
+      ),
+    ).toBeInTheDocument();
+    const url = within(dialog).getByLabelText('services.connection.baseUrl');
+    await userEvent.type(url, '2');
+    expect(
+      within(dialog).queryByRole('listitem', { name: 'mock-mini' }),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByText(
+        'services.connection.testOk(model=mock-model)',
+      ),
+    ).toBeNull();
+    // Fetching again asks over the new connection.
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'services.models.fetch' }),
+    );
+    await waitFor(() =>
+      expect(sent('POST', 'agents/discoverModels').at(-1)).toEqual(
+        expect.objectContaining({ baseUrl: 'http://127.0.0.1:9999/v12' }),
+      ),
+    );
+  });
+
+  it('holds back the connection checks while the base URL is not an address', async () => {
+    state.services = [service()];
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    const url = within(dialog).getByLabelText('services.connection.baseUrl');
+    await userEvent.clear(url);
+    await userEvent.type(url, 'not a url');
+    expect(url).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      within(dialog).getByText('services.connection.baseUrlInvalid'),
+    ).toBeInTheDocument();
+    for (const name of [
+      'services.connection.test',
+      'services.models.fetch',
+      'services.models.test(model=mock-model)',
+      'actions.save',
+    ])
+      expect(within(dialog).getByRole('button', { name })).toBeDisabled();
+  });
+
+  it('keeps a vector size out of range as typed, says why, and holds back saving', async () => {
+    state.services = [
+      service({
+        provider: 'openai',
+        models: [
+          {
+            value: 'embed',
+            label: 'embed',
+            kind: 'embedding',
+            dimensions: 256,
+          },
+        ],
+      }),
+    ];
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    const size = within(dialog).getByLabelText(
+      'services.models.dimensions(model=embed)',
+    );
+    await userEvent.clear(size);
+    await userEvent.type(size, '9000');
+    expect(size).toHaveValue(9000);
+    expect(size).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'services.models.dimensionsInvalid',
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'actions.save' }),
+    ).toBeDisabled();
+    await userEvent.clear(size);
+    await userEvent.type(size, '1024');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'actions.save' }),
+    );
+    await waitFor(() =>
+      expect(sent('PATCH', 'agents/services/team')[0]).toEqual(
+        expect.objectContaining({
+          models: [expect.objectContaining({ dimensions: 1024 })],
+        }),
+      ),
+    );
+  });
+
+  it('asks before closing a service with unsaved changes', async () => {
+    state.services = [service()];
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    await userEvent.type(
+      within(dialog).getByLabelText('services.service.name'),
+      ' EU',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'actions.cancel' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    await userEvent.click(
+      within(confirm).getByRole('button', { name: 'unsavedChanges.discard' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('searches, filters and pages the services in the browser', async () => {
+    state.services = Array.from({ length: 23 }, (_, index) =>
+      service({
+        name: `svc-${index}`,
+        title: `Service ${String(index).padStart(2, '0')}`,
+        enabled: index !== 3,
+      }),
+    );
+    renderPage(<ModelsPage />);
+    const table = await servicesList();
+    expect(within(table).getAllByRole('row')).toHaveLength(21);
+    expect(screen.getByText('pagination.total(count=23)')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pagination.next' }),
+    );
+    expect(within(table).getAllByRole('row')).toHaveLength(4);
+    await userEvent.type(screen.getByTestId('services-search'), 'Service 1');
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(10);
+    await userEvent.clear(screen.getByTestId('services-search'));
+    await userEvent.click(screen.getByTestId('services-status-filter'));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'services.status.off' }),
+    );
+    const rows = within(await servicesList())
+      .getAllByRole('row')
+      .slice(1);
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Service 03',
+    ]);
+    await userEvent.type(screen.getByTestId('services-search'), 'nothing');
+    expect(await screen.findByTestId('services-no-match')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'services.filters.clear' }),
+    );
+    expect(within(await servicesList()).getAllByRole('row')).toHaveLength(21);
+  });
+
+  it('keeps the delete question open until the service is deleted', async () => {
+    state.services = [service()];
+    let finish!: () => void;
+    api.routes['DELETE agents/services/team'] = () =>
+      new Promise<undefined>((resolve) => {
+        finish = () => resolve(undefined);
+      });
+    renderPage(<ModelsPage />);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'services.service.actions(title=Team)',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'services.service.delete' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    await userEvent.click(
+      within(confirm).getByRole('button', { name: 'services.service.delete' }),
+    );
+    expect(
+      within(confirm).getByRole('button', { name: 'actions.cancel' }),
+    ).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    state.services = [];
+    finish();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 });
 
