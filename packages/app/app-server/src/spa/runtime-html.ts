@@ -121,22 +121,28 @@ interface BrandLocation {
 
 /**
  * The first link whose `rel` holds the `icon` token becomes the configured icon and the others of its kind go; links
- * such as `apple-touch-icon` or `mask-icon` are a different token and stay. A page without one gets it before `</head>`.
+ * such as `apple-touch-icon` or `mask-icon` are a different token and stay. A page without one gets it right after the
+ * `<head>` start tag, ahead of any script whose text could hold `</head>`. Matched with regular expressions rather than
+ * an HTML parser, so only the ordinary spelling of a `<link rel="icon">` element (quoted or unquoted `rel`) is
+ * recognized.
  */
 function replaceIcons(html: string, href: string): string {
   const icon = `<link rel="icon" href="${escapeHtmlAttribute(href)}" />`;
   let replaced = false;
   const result = html.replace(/[ \t]*<link\b[^>]*>\s*/giu, (tag) => {
-    const rel = /\brel\s*=\s*(["'])([^"']*)\1/iu.exec(tag)?.[2] ?? '';
+    // `rel` itself, preceded by the tag name or whitespace, so `data-rel` is not it.
+    const match =
+      /(?:<link|\s)rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/iu.exec(
+        tag,
+      );
+    const rel = match?.[1] ?? match?.[2] ?? match?.[3] ?? '';
     if (!rel.toLowerCase().split(/\s+/u).includes('icon')) return tag;
     if (replaced) return '';
     replaced = true;
     return `${icon}\n`;
   });
   if (replaced) return result;
-  return /<\/head>/iu.test(result)
-    ? result.replace(/<\/head>/iu, (close) => `${icon}\n${close}`)
-    : result;
+  return result.replace(/<head\b[^>]*>/iu, (open) => `${open}\n${icon}`);
 }
 
 function brandUrl(

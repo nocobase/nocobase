@@ -214,12 +214,37 @@ describe('SPA runtime HTML', () => {
       '<link rel="icon" href="/crm/assets/acme.ico" />',
     ]);
 
+    // An unquoted rel is the icon; a data-rel on a touch icon is not.
+    const unquoted = injectSpaRuntimeHtml(
+      [
+        '<head>',
+        '<link rel="apple-touch-icon" data-rel="icon" href="/touch.png">',
+        '<link rel=icon href=/favicon.ico>',
+        '</head>',
+      ].join('\n'),
+      { clientConfig: { app: { favicon: '/assets/acme.ico' } } },
+    );
+    expect(unquoted.match(/<link[^>]*>/gu)).toEqual([
+      '<link rel="apple-touch-icon" data-rel="icon" href="/touch.png">',
+      '<link rel="icon" href="/assets/acme.ico" />',
+    ]);
+
+    // A head without an icon gets it right after its start tag, never inside a script that mentions </head>.
+    const script = '<script>var marker = "</head>";</script>';
+    const withScript = injectSpaRuntimeHtml(
+      `<html><head lang="en">${script}<title>App</title></head><body></body></html>`,
+      { clientConfig: { app: { favicon: '/assets/acme.ico' } } },
+    );
+    expect(withScript).toContain(
+      `<head lang="en">\n<link rel="icon" href="/assets/acme.ico" />${script}`,
+    );
+
     const bare = injectSpaRuntimeHtml(
       '<html><head><title>App</title></head><body></body></html>',
       { clientConfig: { app: { favicon: 'https://cdn.example/a.ico' } } },
     );
     expect(bare).toContain(
-      '<title>App</title><link rel="icon" href="https://cdn.example/a.ico" />\n</head>',
+      '<head>\n<link rel="icon" href="https://cdn.example/a.ico" /><title>App</title>',
     );
   });
 

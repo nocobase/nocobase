@@ -86,7 +86,9 @@ client:
     #   dark: /assets/logo-dark.png
     #   mark: /assets/logo-mark.png
     #   markDark: /assets/logo-mark-dark.png
-    # favicon: /assets/favicon.svg # the browser tab's icon
+    # The browser tab's icon. It replaces index.html's <link rel="icon"> elements, recognized only in that ordinary
+    # spelling, or is added after <head> when there is none.
+    # favicon: /assets/favicon.svg
     # watermark: true # the NocoBase geometry behind the content; off by default once logo is set
   # Where the System settings entry is: sidebar (bottom of the sidebar, the default), header (beside the account
   # menu) or none (no entry; /settings still opens). enabled: false removes the /settings pages altogether.
