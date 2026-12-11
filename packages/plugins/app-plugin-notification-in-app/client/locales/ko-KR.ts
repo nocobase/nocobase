@@ -11,7 +11,10 @@ const koKR: LocaleResource<typeof enUS> = {
       todo: '처리 대기',
     },
     categories: '카테고리',
+    notificationCategories: '알림 카테고리',
     readAll: '모두 읽음으로 표시',
+    readAllFailed:
+      '모두 읽음으로 표시하지 못했습니다. 잠시 후 다시 시도하세요.',
     open: '열기',
     actions: {
       read: '읽음으로 표시',
@@ -60,6 +63,7 @@ const koKR: LocaleResource<typeof enUS> = {
     notification: '알림',
     outcomes: { approved: '승인됨', rejected: '거절됨', withdrawn: '철회됨' },
     pendingDecisions: '대기 중 {{count}}개',
+    preferences: '알림 설정',
     request: {
       approve: '승인',
       commentFor: '{{action}}: {{title}}',

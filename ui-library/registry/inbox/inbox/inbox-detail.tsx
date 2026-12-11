@@ -280,14 +280,15 @@ export function InboxDetailHeader({
   return (
     <header className='sticky top-0 z-10 flex flex-col gap-3 border-b bg-background/95 p-5 backdrop-blur-md md:px-6'>
       <div className='flex min-h-7 items-center gap-2'>
+        {/* Only while the page shows one column, which follows the page's width rather than the screen's. */}
         <Button
           variant='ghost'
-          size='icon-sm'
-          className='-ml-1.5 lg:hidden'
-          aria-label={backLabel}
+          size='sm'
+          className='-ml-2 @[768px]:hidden'
           onClick={onBack}
         >
-          <ArrowLeftIcon />
+          <ArrowLeftIcon data-icon='inline-start' />
+          {backLabel}
         </Button>
         {icon}
         <span className='min-w-0 truncate text-sm text-muted-foreground'>

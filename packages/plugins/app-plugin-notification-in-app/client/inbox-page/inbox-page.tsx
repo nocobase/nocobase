@@ -1,20 +1,20 @@
 import { NamespaceScope, useTranslation } from '@nocobase/i18n/client';
-import { CheckCheckIcon } from 'lucide-react';
+import { BellRingIcon, CheckCheckIcon } from 'lucide-react';
 import {
   type ComponentProps,
   type ReactElement,
   type ReactNode,
   useMemo,
 } from 'react';
+import { Link } from 'react-router';
 
 import { PageHeader } from '../components/page-header.js';
 import { IN_APP_NOTIFICATION_CLIENT_NAMESPACE } from '../i18n.js';
-import { Button } from '../components/ui/button.js';
+import { Button, buttonVariants } from '../components/ui/button.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { cn } from 'cn';
 
 import { useInboxRenderers, useInboxSource } from './extensions.js';
-import { InboxRail } from './inbox-rail.js';
 import { InboxDetail, type InboxDetailToolbarInput } from './inbox-detail.js';
 import { InboxList } from './inbox-list.js';
 import { activeCollection } from './model.js';
@@ -49,7 +49,7 @@ export interface InboxPageProps {
   readonly description?: ReactNode;
   /** What the detail pane shows before its read, delete and open buttons, such as an "Ask agent" button. */
   readonly detailToolbar?: (input: InboxDetailToolbarInput) => ReactNode;
-  /** Beside the kind filter, such as a sound reminder switch. */
+  /** Beside the type filter, such as a sound reminder switch. */
   readonly listFooter?: ReactNode;
   /** Called with what waits on the viewer, the count on To do, whenever it changes once loaded. */
   readonly onPendingChange?: (count: number) => void;
@@ -63,14 +63,16 @@ export interface InboxPageProps {
 
 /**
  * The inbox as a route's page: a master–detail page. The left column lists the viewer's items; the right pane shows
- * the selected one with what is needed to decide. There are two views and one filter by kind (`inbox-list.tsx`), all
- * in the URL so a view can be shared:
+ * the selected one with what is needed to decide. The list's tabs choose a view and its one type filter narrows it
+ * (`inbox-list.tsx`), all in the URL so a view can be shared:
  *
- * - `?view=todo` lists what waits on the viewer; without it, everything, settled decisions and notifications included.
- * - `?kind=` narrows either view to one of the registry's categories; a collection category lists its own records in
- *   place of the items.
- * - The selection is `?item=` for an item, or a feed's or collection's own parameter, so a narrow screen shows the
- *   list, then the detail with a back button.
+ * - `?view=todo` lists what waits on the viewer, `?view=unread` the unread items; without it, everything, settled
+ *   decisions and notifications included.
+ * - `?kind=` narrows a view to one of the registry's categories, and `?category=` to one notification category; a
+ *   collection category lists its own records in place of the items.
+ * - The selection is `?item=` for an item, or a feed's or collection's own parameter, so a narrow page shows the
+ *   list, then the detail with a back button. Narrow is the page's own width (below 768px), not the screen's, so an
+ *   open side panel beside the page switches it to one column too.
  *
  * The items are `@nocobase/app-plugin-notification-in-app`'s; what each is about and whether its decision still
  * waits is the `source`'s, and how each reads is its contributor's (`registry.ts`). What the source lists as waiting
@@ -85,7 +87,6 @@ export function InboxPage(props: InboxPageProps): ReactElement {
         <InboxLayout
           showsDetail={view.showsDetail}
           header={<InboxWorkspaceHeader {...view.header} />}
-          rail={<InboxRail {...view.rail} />}
           list={<InboxList {...view.list} />}
           detail={<InboxWorkspaceDetail {...view.detail} />}
         />
@@ -139,9 +140,11 @@ export interface InboxWorkspaceHeaderProps {
   hasFailedDetails: boolean;
   retrying: boolean;
   retry: () => void;
+  /** Where the viewer sets which notifications reach them; no button when left out. */
+  preferencesPath?: string | null;
 }
 
-/** Inbox heading and bulk read control. */
+/** Inbox heading, the bulk read control and the way to the viewer's notification preferences. */
 export function InboxWorkspaceHeader({
   title,
   description,
@@ -152,6 +155,7 @@ export function InboxWorkspaceHeader({
   hasFailedDetails,
   retrying,
   retry,
+  preferencesPath,
 }: InboxWorkspaceHeaderProps): ReactElement {
   const { t } = useTranslation();
   return (
@@ -184,6 +188,17 @@ export function InboxWorkspaceHeader({
               )}
               {t('inbox.readAll', { defaultValue: 'Mark all as read' })}
             </Button>
+            {preferencesPath ? (
+              <Link
+                to={preferencesPath}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                <BellRingIcon data-icon='inline-start' />
+                {t('inbox.preferences', {
+                  defaultValue: 'Notification preferences',
+                })}
+              </Link>
+            ) : null}
           </>
         }
       />
@@ -267,47 +282,48 @@ export function InboxWorkspaceDetail({
   );
 }
 
-/** Responsive placement of the independently replaceable inbox sections. */
+/**
+ * Placement of the independently replaceable inbox sections: the header, then the list and the detail side by side
+ * while the page is at least 768px wide, else one of them at a time by `showsDetail`. The breakpoint is a container
+ * query on the page's own width, so a side panel opened beside the page switches it to one column as well.
+ */
 export function InboxLayout({
   showsDetail,
   header,
-  rail,
   list,
   detail,
 }: {
   showsDetail: boolean;
   header: ReactNode;
-  rail: ReactNode;
+  /**
+   * @deprecated The views now sit above the list, as its tabs, so a rail passed here is no longer rendered. Left in so a
+   * page composed with `InboxRail` keeps building.
+   */
+  rail?: ReactNode;
   list: ReactNode;
   detail: ReactNode;
 }): ReactElement {
   return (
     <div className='flex h-full min-h-0 flex-col'>
       {header}
-      <div className='flex min-h-0 flex-1 max-lg:flex-col'>
-        <div
-          className={cn(
-            'lg:shrink-0',
-            showsDetail ? 'max-lg:hidden' : undefined,
-          )}
-        >
-          {rail}
-        </div>
-        <div
-          className={cn(
-            'flex min-h-0 w-full flex-1 flex-col border-r bg-sidebar/60 lg:w-[24rem] lg:flex-none lg:shrink-0',
-            showsDetail ? 'max-lg:hidden' : undefined,
-          )}
-        >
-          {list}
-        </div>
-        <div
-          className={cn(
-            'min-h-0 min-w-0 flex-1 overflow-y-auto',
-            showsDetail ? undefined : 'max-lg:hidden',
-          )}
-        >
-          {detail}
+      <div className='@container min-h-0 flex-1' data-slot='inbox-layout-body'>
+        <div className='flex h-full min-h-0'>
+          <div
+            className={cn(
+              'flex min-h-0 w-full flex-col bg-sidebar/60 @[768px]:w-[clamp(280px,36cqw,26rem)] @[768px]:shrink-0 @[768px]:border-r',
+              showsDetail ? '@max-[768px]:hidden' : undefined,
+            )}
+          >
+            {list}
+          </div>
+          <div
+            className={cn(
+              'min-h-0 min-w-0 flex-1 overflow-y-auto',
+              showsDetail ? undefined : '@max-[768px]:hidden',
+            )}
+          >
+            {detail}
+          </div>
         </div>
       </div>
     </div>

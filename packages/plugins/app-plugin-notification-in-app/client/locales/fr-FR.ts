@@ -11,7 +11,9 @@ const frFR: LocaleResource<typeof enUS> = {
       todo: 'En attente',
     },
     categories: 'Catégories',
+    notificationCategories: 'Catégories de notification',
     readAll: 'Tout marquer comme lu',
+    readAllFailed: 'Impossible de tout marquer comme lu. Réessayez plus tard.',
     open: 'Ouvrir',
     actions: {
       read: 'Marquer comme lu',
@@ -62,6 +64,7 @@ const frFR: LocaleResource<typeof enUS> = {
     notification: 'Notification',
     outcomes: { approved: 'Approuvé', rejected: 'Refusé', withdrawn: 'Retiré' },
     pendingDecisions: '{{count}} en attente',
+    preferences: 'Préférences de notification',
     request: {
       approve: 'Approuver',
       commentFor: '{{action}} : {{title}}',

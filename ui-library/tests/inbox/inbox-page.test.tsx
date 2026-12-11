@@ -1,15 +1,10 @@
 import type { InboxItem } from '@nocobase/app-plugin-notification-in-app/client/inbox';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { StampIcon } from 'lucide-react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { InboxPage } from '../../registry/inbox/inbox/inbox-page';
+import { InboxLayout, InboxPage } from '../../registry/inbox/inbox/inbox-page';
 import {
   defineInboxRenderer,
   type InboxEntryRenderer,
@@ -27,6 +22,7 @@ const plugin = vi.hoisted(() => ({
   readAll: vi.fn(),
   refresh: vi.fn(),
   toast: vi.fn(),
+  routes: [] as string[],
 }));
 
 // The plugin's hooks, answering from memory: what the page does with them is under test, not the plugin.
@@ -70,6 +66,8 @@ vi.mock('@nocobase/app-plugin-notification-in-app/client', () => ({
 
 vi.mock('@nocobase/app-client', () => ({
   ApiClientError: class extends Error {},
+  PERSONAL_SETTINGS_ROUTE_PATH: '/me',
+  useHasRoute: (id: string) => plugin.routes.includes(id),
   // The categories come from the notification plugin's kinds.
   useApiClient: () => ({
     request: () =>
@@ -88,6 +86,7 @@ beforeEach(() => {
   plugin.readAll.mockReset().mockResolvedValue(0);
   plugin.refresh.mockReset();
   plugin.toast.mockReset();
+  plugin.routes = [];
   plugin.filters = [];
   plugin.renderers = [];
   plugin.source = { id: 'notifications' };
@@ -143,22 +142,71 @@ describe('the inbox page', () => {
     expect(notices).toHaveBeenCalledTimes(1);
   });
 
-  it('asks the server for one category or the unread items as the rail chooses', async () => {
+  it('asks the server for one notification category, then its unread items, from the list', async () => {
     render(
       <Frame>
         <InboxPage />
       </Frame>,
     );
-    const rail = await screen.findByTestId('nocobase-inbox-rail');
-    fireEvent.click(
-      await within(rail).findByRole('button', { name: /Projects/u }),
-    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('combobox', { name: 'Type' }));
+    await user.click(await screen.findByRole('option', { name: /Projects/u }));
     await waitFor(() =>
       expect(plugin.filters.at(-1)).toMatchObject({ category: 'projects' }),
     );
-    fireEvent.click(within(rail).getByRole('button', { name: /Unread/u }));
+    await user.click(screen.getByRole('tab', { name: /Unread/u }));
     await waitFor(() =>
-      expect(plugin.filters.at(-1)).toEqual({ unreadOnly: true }),
+      expect(plugin.filters.at(-1)).toEqual({
+        category: 'projects',
+        unreadOnly: true,
+      }),
+    );
+  });
+
+  it('links to the notification preferences only when the application has the page', async () => {
+    const { unmount } = render(
+      <Frame>
+        <InboxPage />
+      </Frame>,
+    );
+    await screen.findByRole('button', { name: 'Mark all as read' });
+    expect(
+      screen.queryByRole('link', { name: 'Notification preferences' }),
+    ).toBeNull();
+    unmount();
+    plugin.routes = [
+      '@nocobase/app-plugin-notification:notificationPreferences',
+    ];
+    render(
+      <Frame>
+        <InboxPage />
+      </Frame>,
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Notification preferences' }),
+    ).toHaveAttribute('href', '/me/notifications');
+  });
+
+  it('places the list and the detail by the page width, and no longer renders a rail', () => {
+    const { container } = render(
+      <InboxLayout
+        showsDetail
+        header={<h1>Inbox</h1>}
+        rail={<nav>rail</nav>}
+        list={<p>list</p>}
+        detail={<p>detail</p>}
+      />,
+    );
+    expect(screen.queryByText('rail')).toBeNull();
+    expect(
+      container.querySelector('[data-slot=inbox-layout-body]'),
+    ).toHaveClass('@container');
+    // While a record is shown, a page narrower than 768px shows only the detail.
+    expect(screen.getByText('list').parentElement).toHaveClass(
+      '@max-[768px]:hidden',
+    );
+    expect(screen.getByText('detail').parentElement).not.toHaveClass(
+      '@max-[768px]:hidden',
     );
   });
 

@@ -12,6 +12,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     categories: '類別',
     readAll: '全部標為已讀',
+    readAllFailed: '全部標為已讀失敗，請稍後再試。',
     open: '開啟',
     actions: {
       read: '標為已讀',
@@ -58,8 +59,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     noMatchDescription: '清除篩選，查看所有類型。',
     nothingSelected: '選擇一則查看',
     notification: '通知',
+    notificationCategories: '通知分類',
     outcomes: { approved: '已核准', rejected: '已駁回', withdrawn: '已撤回' },
     pendingDecisions: '{{count}} 項待處理',
+    preferences: '通知偏好',
     request: {
       approve: '核准',
       commentFor: '{{action}}：{{title}}',

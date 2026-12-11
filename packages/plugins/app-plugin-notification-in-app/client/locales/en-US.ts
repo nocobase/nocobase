@@ -46,6 +46,7 @@ const enUS = {
     noMatchDescription: 'Clear the filter to see every type.',
     nothingSelected: 'Select an item to view it',
     notification: 'Notification',
+    notificationCategories: 'Notification categories',
     open: 'Open',
     outcomes: {
       approved: 'Approved',
@@ -53,7 +54,9 @@ const enUS = {
       withdrawn: 'Withdrawn',
     },
     pendingDecisions: '{{count}} waiting',
+    preferences: 'Notification preferences',
     readAll: 'Mark all as read',
+    readAllFailed: "Couldn't mark everything as read. Try again later.",
     request: {
       approve: 'Approve',
       commentFor: '{{action}}: {{title}}',
