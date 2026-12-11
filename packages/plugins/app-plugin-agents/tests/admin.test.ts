@@ -747,8 +747,22 @@ describe('admin API', () => {
     expect(reader.status).toBe(200);
     expect(reader.body).toEqual({
       data: [
-        { id: removed, name: 'Alpha', nameText: null },
-        { id: archived, name: 'Beta', nameText: null },
+        {
+          id: removed,
+          name: 'Alpha',
+          nameText: null,
+          type: 'coding',
+          deleted: true,
+          hasPage: true,
+        },
+        {
+          id: archived,
+          name: 'Beta',
+          nameText: null,
+          type: 'coding',
+          deleted: false,
+          hasPage: true,
+        },
       ],
       meta: { total: 2 },
     });

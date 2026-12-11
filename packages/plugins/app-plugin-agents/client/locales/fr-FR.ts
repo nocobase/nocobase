@@ -734,10 +734,53 @@ const frFR: LocaleResource<typeof enUS> = {
     consultation: 'Consultations',
   },
   usage: {
+    refreshFailed:
+      'Impossible d’actualiser l’utilisation. Les chiffres ci-dessous datent du dernier chargement réussi.',
+    legacyChat: {
+      title: 'Conversations Chat antérieures à la mise à jour',
+      description:
+        'Enregistrées avant que les conversations des Chat Agents soient comptées avec les exécutions ci-dessus : elles se lisent par date et par modèle seulement, sans agent, personne ni conversation.',
+      turns: 'Tours',
+      origins: {
+        panel: 'Panneau de chat',
+        scope: 'Assistant de l’application',
+        entry: 'Autre point d’entrée',
+      },
+    },
+    export: {
+      label: 'Exporter',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Durée (ms)',
+      reasoning: 'Raisonnement',
+    },
+    kpi: {
+      label: 'Chiffres clés',
+      cost: 'Coût estimé',
+      coverage: '{{priced}} exécutions sur {{total}} avec un prix',
+      runs: 'Exécutions et tours',
+      duration: 'Temps de travail {{duration}}',
+      tokens: 'Jetons',
+      cacheHit: 'Taux de succès du cache {{rate}}',
+      other: 'Autre utilisation de modèles',
+      calls: 'Appels : {{count}}',
+    },
+    agentDeleted: 'Supprimé',
+    builtinChat: 'Chat sans agent',
     otherUse: {
+      refreshFailed:
+        'Impossible d’actualiser l’autre utilisation de modèles. Les chiffres ci-dessous datent du dernier chargement réussi.',
+      sources: {
+        knowledgeIndexing: 'Indexation de la base de connaissances',
+        knowledgeSearch: 'Recherche dans la base de connaissances',
+        webSearch: 'Recherche web',
+      },
+      unpricedNote:
+        'Certains de ces modèles n’ont pas encore de prix : leur coût s’affiche « — ».',
+      loadFailed: 'Impossible de charger l’autre utilisation de modèles',
       title: 'Autre utilisation du modèle',
       description:
-        "Appels de modèles en dehors des exécutions d'Agents, comme l'indexation et la recherche dans la base de connaissances.",
+        'Les appels de modèles que l’application fait elle-même hors des agents, comme l’indexation et la recherche dans la base de connaissances.',
       purpose: 'Utiliser',
       source: 'Interrogé par',
       model: 'Modèle',
@@ -751,15 +794,15 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     title: 'Utilisation',
     description:
-      "Quelles sont les exécutions d'Agent utilisées et leur coût aux prix actuels des modèles.",
+      'Ce qu’ont utilisé les conversations des Chat Agents et les exécutions des Coding Agents, et leur coût aux prix actuels des modèles.',
     loadFailed: "Impossible de charger l'utilisation",
     groupBy: 'Regrouper par',
     groupByValue: 'Groupe par {{group}}',
-    empty: 'Aucune course sur cette période.',
+    empty: 'Aucune utilisation sur cette période.',
     total: 'Total',
     noGroup: 'Aucun',
     unknown: 'Inconnu',
-    onlineTool: 'En ligne (services modèles)',
+    onlineTool: 'Chat Agent (service de modèles)',
     setPrices: 'Définir les prix',
     chart: {
       title: 'Tendance quotidienne',
@@ -772,6 +815,9 @@ const frFR: LocaleResource<typeof enUS> = {
     pricedNote:
       "Le coût couvre les exécutions {{priced}} des {{total}} ; ces modèles n'ont pas encore de prix : {{models}}.",
     filters: {
+      reset: 'Réinitialiser les filtres',
+      allTypes: 'Tous les types d’agents',
+      agentType: 'Type d’agent',
       allGroups: 'Tous : {{group}}',
       agent: 'Agent',
       allAgents: 'Tous les Agents',
@@ -794,7 +840,7 @@ const frFR: LocaleResource<typeof enUS> = {
       subject: 'Objet',
       day: 'Jour',
       model: 'Modèle',
-      tool: 'Outil de codage',
+      tool: 'Source',
       type: "Type d'agent",
     },
     columns: {
@@ -1669,6 +1715,12 @@ const frFR: LocaleResource<typeof enUS> = {
     restoreSize: 'Revenir au panneau latéral',
     openPage: 'Ouvrir en plein écran',
     openInPanel: 'Ouvrir dans le panneau latéral',
+    openPageSending: 'S’ouvre en plein écran une fois le message envoyé',
+    focusPageComposer: 'Aller à la zone de message',
+    pageReadOnly: 'Cette conversation partagée est en lecture seule',
+    resizePanel: 'Redimensionner le panneau',
+    emptyDescriptionPage:
+      'Posez une question ou décrivez le travail à organiser.',
     more: 'Plus',
     newConversation: 'Nouvelle conversation',
     rename: 'Renommer',
@@ -1954,7 +2006,7 @@ const frFR: LocaleResource<typeof enUS> = {
       delete: 'Supprimer',
       deleteTitle: 'Supprimer {{title}} ?',
       deleteDescription:
-        "Les agents qui utilisent ses modèles cessent de répondre jusqu'à ce qu'on leur en donne un autre, et ses prix modèles sont supprimés.",
+        'Les agents qui utilisent ses modèles cessent de répondre jusqu’à ce qu’on leur en attribue un autre. Son utilisation et ses prix de modèles sont conservés pour les rapports.',
       deleted: '{{title}} supprimé.',
     },
     connection: {
@@ -2016,24 +2068,55 @@ const frFR: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: 'Chat',
+      embedding: 'Embedding',
+      rerank: 'Reclassement',
+    },
+    service: {
+      disabled: 'Désactivé',
+      deleted: 'Supprimé',
+      priced: '{{priced}} sur {{total}} avec un prix',
+    },
     loadFailed: 'Impossible de charger les prix des modèles',
     section: {
+      noModels: 'Ce service n’a aucun modèle à tarifer.',
+      inactive: 'Services désactivés ou supprimés',
+      onlineHint:
+        'Prix par service de modèles : modèles de chat pour les Chat Agents, modèles d’embedding et de reclassement pour la base de connaissances.',
       title: 'Tarifs des modèles',
       description:
-        'Par million de jetons, entrée/sortie. Les rapports en calculent les coûts.',
-      online: 'En ligne (services modèles)',
+        'Par million de jetons. Les rapports en déduisent les coûts.',
+      online: 'Services de modèles',
       noOnline:
-        "Aucun modèle à tarifer pour l'instant. Activez d'abord un service de modèles et ses modèles.",
-      runner: 'Runner (outils de codage)',
+        'Aucun modèle à tarifer pour l’instant. Ajoutez d’abord un service de modèles et ses modèles.',
+      runner: 'Coding Agents (outils de programmation)',
     },
     price: {
+      reload: 'Charger le dernier prix',
+      changed:
+        'Quelqu’un d’autre a enregistré ce prix pendant que vous le modifiiez. Chargez sa version, puis refaites votre modification.',
+      changedTitle: 'Ce prix a changé',
+      conflict:
+        'Quelqu’un d’autre a modifié les prix entre-temps. Les derniers prix sont affichés ; refaites votre modification.',
+      unpriceDescription:
+        'Son utilisation coûtera « — » dans les rapports jusqu’à ce qu’il ait de nouveau un prix.',
+      unpriceTitle: 'Retirer le prix de {{model}} ?',
+      unprice: 'Retirer le prix',
+      dialogDescription: 'Chez {{source}}, par million de jetons.',
+      dialogTitle: 'Prix de {{model}}',
+      modelRequired: 'Saisissez un modèle ou un motif.',
+      required: 'Saisissez un prix.',
+      notePlaceholder: 'D’où vient le prix, ou pourquoi il a changé',
+      note: 'Note',
+      currency: 'Devise',
+      edit: 'Modifier le prix de {{model}}',
+      cacheWrite: 'Écriture du cache / 1M',
+      cacheRead: 'Lecture du cache / 1M',
       model: 'Modèle',
       state: 'Source de prix et actions',
       input: 'Entrée / 1M',
       output: 'Sortie / 1M',
-      inputOf: "Prix d'entrée de {{model}}, par million de jetons",
-      outputOf: 'Prix de sortie de {{model}}, par million de jetons',
-      save: 'Enregistrer le prix de {{model}}',
       saved: 'Prix du {{model}} économisé.',
       remove: 'Supprimer le prix du {{model}}',
       removed: 'Prix du {{model}} supprimé.',
@@ -2349,7 +2432,15 @@ const frFR: LocaleResource<typeof enUS> = {
     title: 'Agent',
     description:
       'Vos paramètres d’agent : la destination des nouvelles conversations, les environnements ajoutés et la consommation de vos exécutions.',
-    defaultAgent: { title: 'Mon agent par défaut' },
+    refreshFailed:
+      'Échec de l’actualisation. Les données chargées précédemment restent affichées.',
+    preferences: { title: 'Préférences' },
+    defaultAgent: {
+      title: 'Mon agent par défaut',
+      description:
+        'Les nouvelles conversations que vous démarrez sont confiées à cet agent.',
+      none: 'Aucun agent ne vous est encore accessible. Demandez à un administrateur d’en ajouter un ou de vous autoriser à discuter avec l’un d’eux.',
+    },
     effort: {
       title: 'Effort de raisonnement',
       description:
@@ -2358,13 +2449,35 @@ const frFR: LocaleResource<typeof enUS> = {
       default: 'Valeur par défaut de chaque agent',
       saved: 'Effort de raisonnement enregistré',
     },
+    runner: {
+      label: 'Préférence d’environnement d’exécution',
+      description:
+        'Les environnements d’exécution auxquels vos exécutions d’agents de code sont confiées en priorité. S’ils sont occupés, hors ligne ou ne peuvent pas l’exécuter, l’autre type prend le relais. S’applique aux exécutions mises en file à partir de maintenant.',
+      auto: 'Automatique',
+      personal: 'Mes environnements d’abord',
+      team: 'Environnements de l’équipe d’abord',
+      saved: 'Préférence d’environnement d’exécution enregistrée',
+    },
     runtimes: {
       title: 'Environnements d’exécution que j’ai ajoutés',
       description:
-        'Les environnements personnels exécutent uniquement vos travaux. Ajoutez-en un depuis la page des environnements d’exécution dans les paramètres système ou contactez un administrateur.',
+        'Un environnement personnel n’exécute que vos propres travaux ; un environnement partagé avec l’équipe exécute aussi les siens.',
+      askAdmin:
+        'Pour ajouter un environnement d’exécution, contactez un administrateur.',
+      add: 'Ajouter un environnement d’exécution',
+      shared: 'Partagé avec l’équipe',
       none: 'Vous n’avez ajouté aucun environnement d’exécution.',
       loadFailed: 'Impossible de charger vos environnements d’exécution',
-      status: { online: 'En ligne', offline: 'Hors ligne', revoked: 'Révoqué' },
+      status: {
+        online: 'En ligne',
+        busy: 'Occupé',
+        low_disk: 'Espace disque faible',
+        offline: 'Hors ligne',
+        revoked: 'Révoqué',
+        upgrade_required: 'Mise à niveau requise',
+        updatePending: 'En attente de mise à jour',
+        pruning: 'Nettoyage en cours',
+      },
     },
     usage: {
       title: 'Ma consommation',
@@ -2373,6 +2486,11 @@ const frFR: LocaleResource<typeof enUS> = {
       runs: 'Exécutions',
       tokens: 'Jetons',
       cost: 'Coût estimé',
+      agent: 'Agent',
+      unknownAgent: 'Agent supprimé',
+      unpriced:
+        'Le coût estimé couvre {{priced}} exécutions sur {{total}} ; les autres ont utilisé des modèles sans prix.',
+      none: 'Vous n’avez aucune exécution au cours des 30 derniers jours.',
       loadFailed: 'Impossible de charger votre consommation',
     },
   },

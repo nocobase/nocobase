@@ -1,40 +1,57 @@
 /**
  * Personal settings › Preferences › Agent (`/me/agent`, route `agentPreferences`): what one signed-in person sets for
- * themselves — the agent their new conversations go to (among those they may chat with), the reasoning effort they
- * start with, the runtimes they added, and
- * what their own runs used — followed by the sections other plugins register (`agents.preferenceSections.add`), such as
- * a computer the person connected. It needs only a signed-in person.
+ * themselves, in one compact card — the agent their new conversations go to (among those they may chat with), the
+ * reasoning effort they start with and which runtimes their runs go to first — then the runtimes they added and what
+ * their own runs used. The sections other plugins register (`agents.preferenceSections.add`), such as a computer the
+ * person connected, are placed among these by `order`: the preferences are at 0, the runtimes at 200 and the usage at
+ * 300 (100 was the reasoning effort, now a row of the preferences card). It needs only a signed-in person.
  */
+import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactElement, ReactNode } from 'react';
+import { PlusIcon } from 'lucide-react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
+import { ACCESS_NAMESPACE } from '../../../shared/access.js';
+import type { UsageRow } from '../../../shared/reports.js';
+import {
+  runnerActivity,
+  type RunnerActivity,
+} from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgLoadError } from '../../components/ag-states.js';
-import { AvailabilityDot } from '../../components/availability-dot.js';
+import { AgTag, type Tone } from '../../components/ag-tag.js';
+import { Button } from '../../components/ui/button.js';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '../../components/ui/card.js';
-import { Skeleton } from '../../components/ui/skeleton.js';
+import { FieldGroup, FieldSeparator } from '../../components/ui/field.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
+import { useSetting } from '../../hooks/use-access.js';
 import { DefaultAgentPreference } from '../../profile/default-agent.js';
 import { EffortPreference } from '../../profile/effort-preference.js';
+import { LoadingSkeleton, RefreshFailed } from '../../profile/preferences.js';
+import { RunnerPreference } from '../../profile/runner-preference.js';
 import { usePreferenceSections } from '../../ui-registry.js';
 import { formatCost, formatTokens } from '../usage/model.js';
 
 function Section({
   title,
   description,
+  action,
   children,
   testId,
 }: {
   readonly title: string;
-  readonly description?: string;
+  readonly description?: ReactNode;
+  readonly action?: ReactNode;
   readonly children: ReactNode;
   readonly testId: string;
 }): ReactElement {
@@ -43,148 +60,326 @@ function Section({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
+        {action ? <CardAction>{action}</CardAction> : null}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
   );
 }
 
-/** The runtimes the person added, which only their own work runs on. */
-function MyRuntimes({ userId }: { readonly userId: string }): ReactElement {
-  const { t } = useTranslation('@nocobase/app-plugin-agents');
+/** The person's default agent, reasoning effort and runner preference, as rows of one card. */
+function MyPreferences(): ReactElement {
+  const { t } = useTranslation(ACCESS_NAMESPACE);
+  return (
+    <Section testId='me-preferences' title={t('me.preferences.title')}>
+      <FieldGroup className='gap-4'>
+        <DefaultAgentPreference />
+        <FieldSeparator />
+        <EffortPreference />
+        <FieldSeparator />
+        <RunnerPreference />
+      </FieldGroup>
+    </Section>
+  );
+}
+
+const ACTIVITY_TONE: Readonly<Record<RunnerActivity, Tone>> = {
+  online: 'green',
+  busy: 'blue',
+  low_disk: 'amber',
+  offline: 'grey',
+  revoked: 'red',
+  upgrade_required: 'amber',
+  updatePending: 'amber',
+  pruning: 'amber',
+};
+
+/** The runtimes the person added: the personal ones run only their own work, the ones they shared run the team's too. */
+function MyRuntimes({
+  userId,
+}: {
+  readonly userId: string | null;
+}): ReactElement {
+  const { t } = useTranslation(ACCESS_NAMESPACE);
   const api = useAgentsApi();
+  // Adding one is on the Runtimes settings page, which only readers of runtimes may open.
+  const canAdd = useSetting('agents.runners', 'read');
   const runners = useQuery({
     queryKey: agentsKeys.runners,
     queryFn: () => api.runners(),
+    enabled: userId !== null,
   });
-  if (runners.isError)
-    return (
-      <AgLoadError
-        title={t('me.runtimes.loadFailed')}
-        error={runners.error}
-        onRetry={() => void runners.refetch()}
-      />
-    );
-  if (!runners.data) return <Skeleton className='h-12' />;
-  const mine = runners.data.filter(
-    (runner) => runner.ownerUserId === userId && runner.trust !== 'team',
-  );
-  if (!mine.length)
-    return (
-      <p className='text-sm text-muted-foreground'>{t('me.runtimes.none')}</p>
-    );
-  return (
-    <ul className='divide-y rounded-md border'>
-      {mine.map((runner) => (
-        <li
-          key={runner.id}
-          className='flex items-center gap-3 px-3 py-2 text-sm'
-          data-testid='me-runtime'
-        >
-          <AvailabilityDot
-            availability={{
-              online: runner.status === 'online',
-              reason: runner.status === 'online' ? null : 'noRunner',
-              onlineRunners: runner.status === 'online' ? 1 : 0,
-            }}
-          />
-          <span className='min-w-0 flex-1 truncate font-medium'>
-            {runner.name}
-          </span>
-          <span className='text-muted-foreground'>
-            {t(`me.runtimes.status.${runner.status}`, {
-              defaultValue: runner.status,
+  let content: ReactElement;
+  if (!runners.data || userId === null)
+    content =
+      runners.isError && userId !== null ? (
+        <AgLoadError
+          title={t('me.runtimes.loadFailed')}
+          error={runners.error}
+          onRetry={() => void runners.refetch()}
+        />
+      ) : (
+        <LoadingSkeleton className='h-12' />
+      );
+  else {
+    const mine = runners.data.filter((runner) => runner.ownerUserId === userId);
+    content = (
+      <div className='flex flex-col gap-2'>
+        {mine.length ? (
+          <ul className='divide-y rounded-md border'>
+            {mine.map((runner) => {
+              const activity = runnerActivity(runner);
+              return (
+                <li
+                  key={runner.id}
+                  className='flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm'
+                  data-testid='me-runtime'
+                >
+                  <span className='min-w-32 flex-1 truncate font-medium'>
+                    {runner.name}
+                  </span>
+                  {runner.trust === 'team' ? (
+                    <AgTag tone='violet' data-testid='me-runtime-shared'>
+                      {t('me.runtimes.shared')}
+                    </AgTag>
+                  ) : null}
+                  <AgTag
+                    tone={ACTIVITY_TONE[activity]}
+                    dot
+                    className='shrink-0 whitespace-nowrap'
+                    data-testid='me-runtime-status'
+                  >
+                    {t(`me.runtimes.status.${activity}`, {
+                      defaultValue: activity,
+                    })}
+                  </AgTag>
+                  {runner.version ? (
+                    <span className='shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums'>
+                      {runner.version}
+                    </span>
+                  ) : null}
+                </li>
+              );
             })}
-          </span>
-          {runner.version ? (
-            <span className='text-muted-foreground tabular-nums'>
-              {runner.version}
-            </span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+          </ul>
+        ) : (
+          <p className='text-sm text-muted-foreground'>
+            {t('me.runtimes.none')}
+          </p>
+        )}
+        {runners.isError ? (
+          <RefreshFailed onRetry={() => void runners.refetch()} />
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <Section
+      testId='me-runtimes'
+      title={t('me.runtimes.title')}
+      description={
+        <>
+          {t('me.runtimes.description')}{' '}
+          {canAdd ? null : t('me.runtimes.askAdmin')}
+        </>
+      }
+      action={
+        canAdd ? (
+          <Button
+            variant='outline'
+            size='sm'
+            nativeButton={false}
+            render={
+              <Link to={`${SYSTEM_SETTINGS_ROUTE_PATH}/runtimes/connect`} />
+            }
+            data-testid='me-runtimes-add'
+          >
+            <PlusIcon data-icon='inline-start' />
+            {t('me.runtimes.add')}
+          </Button>
+        ) : null
+      }
+    >
+      {content}
+    </Section>
   );
 }
 
-/** What the person's own runs used over the last 30 days. */
-function MyUsage({ userId }: { readonly userId: string }): ReactElement {
-  const { t } = useTranslation('@nocobase/app-plugin-agents');
+/** Every token a row counts, cache reads and writes included, as the Usage page adds them up. */
+function tokensOf(row: UsageRow): number {
+  return (
+    row.inputTokens +
+    row.outputTokens +
+    row.cacheReadTokens +
+    row.cacheWriteTokens
+  );
+}
+
+/** What the person's own runs used over the last 30 days, in all and by agent. */
+function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
+  const { t } = useTranslation(ACCESS_NAMESPACE);
   const api = useAgentsApi();
   const { locale } = useLocale();
-  const query = { groupBy: 'agent' as const, userId };
+  const query = { groupBy: 'agent' as const, userId: userId ?? '' };
   const usage = useQuery({
     queryKey: agentsKeys.usage(query),
     queryFn: () => api.usage(query),
+    enabled: userId !== null,
   });
-  if (usage.isError)
-    return (
-      <AgLoadError
-        title={t('me.usage.loadFailed')}
-        error={usage.error}
-        onRetry={() => void usage.refetch()}
-      />
+  let content: ReactElement;
+  if (!usage.data || userId === null)
+    content =
+      usage.isError && userId !== null ? (
+        <AgLoadError
+          title={t('me.usage.loadFailed')}
+          error={usage.error}
+          onRetry={() => void usage.refetch()}
+        />
+      ) : (
+        <LoadingSkeleton className='h-16' />
+      );
+  else if (usage.data.totals.runs === 0)
+    content = (
+      <p className='text-sm text-muted-foreground' data-testid='me-usage-empty'>
+        {t('me.usage.none')}
+      </p>
     );
-  if (!usage.data) return <Skeleton className='h-12' />;
-  const { totals } = usage.data;
-  const figures: readonly (readonly [string, string])[] = [
-    [t('me.usage.runs'), new Intl.NumberFormat(locale).format(totals.runs)],
-    [
-      t('me.usage.tokens'),
-      formatTokens(totals.inputTokens + totals.outputTokens, locale),
-    ],
-    [t('me.usage.cost'), formatCost(totals.cost, locale)],
-  ];
+  else {
+    const { totals, rows } = usage.data;
+    const number = new Intl.NumberFormat(locale);
+    const figures: readonly (readonly [string, string])[] = [
+      [t('me.usage.runs'), number.format(totals.runs)],
+      [t('me.usage.tokens'), formatTokens(tokensOf(totals), locale)],
+      [t('me.usage.cost'), formatCost(totals.cost, locale)],
+    ];
+    content = (
+      <div className='@container flex flex-col gap-3'>
+        <dl
+          className='grid grid-cols-1 gap-2 @sm:grid-cols-3'
+          data-testid='me-usage'
+        >
+          {figures.map(([label, value]) => (
+            <div key={label} className='rounded-md border px-3 py-2'>
+              <dt className='text-xs text-muted-foreground'>{label}</dt>
+              <dd className='truncate text-lg font-semibold tabular-nums'>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {rows.length ? (
+          <table
+            className='w-full table-fixed text-sm'
+            data-testid='me-usage-agents'
+          >
+            <thead className='text-xs text-muted-foreground'>
+              <tr className='border-b'>
+                <th className='py-1.5 pr-2 text-left font-medium'>
+                  {t('me.usage.agent')}
+                </th>
+                <th className='w-14 py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
+                  {t('me.usage.runs')}
+                </th>
+                <th className='w-16 py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
+                  {t('me.usage.tokens')}
+                </th>
+                <th className='py-1.5 pl-2 text-right font-medium whitespace-nowrap'>
+                  {t('me.usage.cost')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className='divide-y tabular-nums'>
+              {rows.map((row) => (
+                <tr key={row.key} data-testid='me-usage-agent'>
+                  <td
+                    className='truncate py-1.5 pr-2'
+                    title={row.name ?? undefined}
+                  >
+                    {row.name ?? t('me.usage.unknownAgent')}
+                  </td>
+                  <td className='py-1.5 pl-2 text-right whitespace-nowrap'>
+                    {number.format(row.runs)}
+                  </td>
+                  <td className='py-1.5 pl-2 text-right whitespace-nowrap'>
+                    {formatTokens(tokensOf(row), locale)}
+                  </td>
+                  <td className='truncate py-1.5 pl-2 text-right whitespace-nowrap'>
+                    {formatCost(row.cost, locale)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
+        {totals.pricedRuns < totals.runs ? (
+          <p
+            className='text-xs text-muted-foreground'
+            data-testid='me-usage-unpriced'
+          >
+            {t('me.usage.unpriced', {
+              priced: number.format(totals.pricedRuns),
+              total: number.format(totals.runs),
+            })}
+          </p>
+        ) : null}
+        {usage.isError ? (
+          <RefreshFailed onRetry={() => void usage.refetch()} />
+        ) : null}
+      </div>
+    );
+  }
   return (
-    <dl className='grid grid-cols-3 gap-3' data-testid='me-usage'>
-      {figures.map(([label, value]) => (
-        <div key={label} className='rounded-md border px-3 py-2'>
-          <dt className='text-xs text-muted-foreground'>{label}</dt>
-          <dd className='text-lg font-semibold tabular-nums'>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <Section
+      testId='me-usage-section'
+      title={t('me.usage.title')}
+      description={t('me.usage.description')}
+    >
+      {content}
+    </Section>
   );
 }
 
-/** Preferences, custom sections, personal runtimes, and personal usage. */
+interface PlacedSection {
+  readonly key: string;
+  readonly order: number;
+  readonly element: ReactElement;
+}
+
+/** Preferences, personal runtimes and personal usage, with the registered sections placed among them by `order`. */
 export function AgentPreferenceSections(): ReactElement {
-  const { t } = useTranslation('@nocobase/app-plugin-agents');
-  const { session } = useAuthentication();
+  const { session, isPending } = useAuthentication();
   const userId = session?.user.id ?? null;
-  const sections = usePreferenceSections();
+  const registered = usePreferenceSections();
+  // While the session loads, the sections that need the person keep their place with a placeholder.
+  const signedIn = userId !== null || isPending;
+  const sections: PlacedSection[] = [
+    { key: 'agents:preferences', order: 0, element: <MyPreferences /> },
+    ...(signedIn
+      ? [
+          {
+            key: 'agents:runtimes',
+            order: 200,
+            element: <MyRuntimes userId={userId} />,
+          },
+          {
+            key: 'agents:usage',
+            order: 300,
+            element: <MyUsage userId={userId} />,
+          },
+        ]
+      : []),
+    ...registered.map(({ key, order, component: Registered }) => ({
+      key,
+      order: order ?? 1000,
+      element: <Registered />,
+    })),
+  ];
+  // A stable sort: at the same order the plugin's own come first, then the registered ones as they were registered.
+  sections.sort((left, right) => left.order - right.order);
   return (
     <div className='flex flex-col gap-4'>
-      <Section testId='me-default-agent' title={t('me.defaultAgent.title')}>
-        <DefaultAgentPreference />
-      </Section>
-      <Section
-        testId='me-effort'
-        title={t('me.effort.title')}
-        description={t('me.effort.description')}
-      >
-        <EffortPreference />
-      </Section>
-      {userId ? (
-        <>
-          <Section
-            testId='me-runtimes'
-            title={t('me.runtimes.title')}
-            description={t('me.runtimes.description')}
-          >
-            <MyRuntimes userId={userId} />
-          </Section>
-          <Section
-            testId='me-usage-section'
-            title={t('me.usage.title')}
-            description={t('me.usage.description')}
-          >
-            <MyUsage userId={userId} />
-          </Section>
-        </>
-      ) : null}
-      {sections.map(({ key, component: Registered }) => (
-        <Registered key={key} />
+      {sections.map(({ key, element }) => (
+        <Fragment key={key}>{element}</Fragment>
       ))}
     </div>
   );

@@ -730,10 +730,53 @@ const esES: LocaleResource<typeof enUS> = {
     consultation: 'Consulta',
   },
   usage: {
+    refreshFailed:
+      'No se pudo actualizar el uso. Las cifras de abajo son de la última carga correcta.',
+    legacyChat: {
+      title: 'Conversaciones de Chat anteriores a la actualización',
+      description:
+        'Registradas antes de que las conversaciones de Chat Agent se contaran con las ejecuciones de arriba, por lo que solo se leen por fecha y modelo, sin agente, persona ni conversación.',
+      turns: 'Turnos',
+      origins: {
+        panel: 'Panel de chat',
+        scope: 'Asistente de la aplicación',
+        entry: 'Otra entrada',
+      },
+    },
+    export: {
+      label: 'Exportar',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Duración (ms)',
+      reasoning: 'Razonamiento',
+    },
+    kpi: {
+      label: 'Cifras clave',
+      cost: 'Coste estimado',
+      coverage: '{{priced}} de {{total}} ejecuciones con precio',
+      runs: 'Ejecuciones y turnos',
+      duration: 'Tiempo de trabajo {{duration}}',
+      tokens: 'Tokens',
+      cacheHit: 'Aciertos de caché {{rate}}',
+      other: 'Otro uso de modelos',
+      calls: 'Llamadas: {{count}}',
+    },
+    agentDeleted: 'Eliminado',
+    builtinChat: 'Chat sin agente',
     otherUse: {
+      refreshFailed:
+        'No se pudo actualizar el otro uso de modelos. Las cifras de abajo son de la última carga correcta.',
+      sources: {
+        knowledgeIndexing: 'Indexación de la base de conocimiento',
+        knowledgeSearch: 'Búsqueda en la base de conocimiento',
+        webSearch: 'Búsqueda web',
+      },
+      unpricedNote:
+        'Algunos de estos modelos aún no tienen precio, por lo que su coste aparece como «—».',
+      loadFailed: 'No se pudo cargar el otro uso de modelos',
       title: 'Otro uso del modelo',
       description:
-        'Llamadas a modelos fuera de las ejecuciones del Agent, como indexación y búsqueda en la base de conocimientos.',
+        'Las llamadas a modelos que hace la propia aplicación fuera de los agentes, como indexar y buscar en la base de conocimiento.',
       purpose: 'Uso',
       source: 'Preguntado por',
       model: 'Modelo',
@@ -747,15 +790,15 @@ const esES: LocaleResource<typeof enUS> = {
     },
     title: 'Uso',
     description:
-      'Qué Agents se utilizan y cuánto cuestan a los precios del modelo actual.',
+      'Lo que usaron las conversaciones de Chat Agent y las ejecuciones de Coding Agent, y su coste con los precios actuales de los modelos.',
     loadFailed: 'No se pudo cargar el uso',
     groupBy: 'Agrupar por',
     groupByValue: 'Grupo por {{group}}',
-    empty: 'No se han realizado ejecuciones en este período.',
+    empty: 'No hay uso en este periodo.',
     total: 'Total',
     noGroup: 'Ninguno',
     unknown: 'Desconocido',
-    onlineTool: 'En línea (servicios de modelo)',
+    onlineTool: 'Chat Agent (servicio de modelos)',
     setPrices: 'Configurar precios',
     chart: {
       title: 'Tendencia diaria',
@@ -768,6 +811,9 @@ const esES: LocaleResource<typeof enUS> = {
     pricedNote:
       'El costo cubre {{priced}} de las ejecuciones {{total}}; Estos modelos aún no tienen precio: {{models}}.',
     filters: {
+      reset: 'Restablecer filtros',
+      allTypes: 'Todos los tipos de agente',
+      agentType: 'Tipo de agente',
       allGroups: 'Todos: {{group}}',
       agent: 'Agente',
       allAgents: 'Todos los Agents',
@@ -790,7 +836,7 @@ const esES: LocaleResource<typeof enUS> = {
       subject: 'Asunto',
       day: 'Día',
       model: 'Modelo',
-      tool: 'Herramienta de codificación',
+      tool: 'Origen',
       type: 'Tipo de agente',
     },
     columns: {
@@ -1665,6 +1711,12 @@ const esES: LocaleResource<typeof enUS> = {
     restoreSize: 'Volver al panel lateral',
     openPage: 'Abrir en pantalla completa',
     openInPanel: 'Abrir en el panel lateral',
+    openPageSending: 'Se abre a pantalla completa cuando se envíe el mensaje',
+    focusPageComposer: 'Ir al cuadro de mensaje',
+    pageReadOnly: 'Esta conversación compartida es de solo lectura',
+    resizePanel: 'Cambiar el ancho del panel',
+    emptyDescriptionPage:
+      'Pregunte lo que quiera o describa el trabajo que desea organizar.',
     more: 'Más',
     newConversation: 'Nueva conversación',
     rename: 'Cambiar nombre',
@@ -1948,7 +2000,7 @@ const esES: LocaleResource<typeof enUS> = {
       delete: 'Eliminar',
       deleteTitle: '¿Eliminar {{title}}?',
       deleteDescription:
-        'Los agentes que utilizan sus modelos dejan de responder hasta que se les proporciona otro y se eliminan los precios de sus modelos.',
+        'Los agentes que usan sus modelos dejan de responder hasta que se les asigne otro. Su uso y sus precios de modelos se conservan para los informes.',
       deleted: '{{title}} eliminado.',
     },
     connection: {
@@ -2010,24 +2062,55 @@ const esES: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: 'Chat',
+      embedding: 'Embedding',
+      rerank: 'Reordenación',
+    },
+    service: {
+      disabled: 'Desactivado',
+      deleted: 'Eliminado',
+      priced: '{{priced}} de {{total}} con precio',
+    },
     loadFailed: 'No se pudieron cargar los precios de los modelos.',
     section: {
+      noModels: 'Este servicio no tiene ningún modelo al que poner precio.',
+      inactive: 'Servicios desactivados o eliminados',
+      onlineHint:
+        'Se ponen precios en cada servicio de modelos: modelos de chat para Chat Agents, modelos de embedding y reordenación para la base de conocimiento.',
       title: 'Precios de los modelos',
       description:
-        'Por millón de tokens, entrada/salida. Los informes calculan los costes a partir de ellos.',
-      online: 'En línea (servicios de modelo)',
+        'Por millón de tokens. Los informes calculan los costes a partir de ellos.',
+      online: 'Servicios de modelos',
       noOnline:
-        'Aún no hay ningún modelo al que fijar el precio. Primero active un servicio modelo y sus modelos.',
-      runner: 'Runner (herramientas de codificación)',
+        'Aún no hay ningún modelo al que poner precio. Añade primero un servicio de modelos y sus modelos.',
+      runner: 'Coding Agents (herramientas de programación)',
     },
     price: {
+      reload: 'Cargar el precio actual',
+      changed:
+        'Otra persona guardó este precio mientras lo editabas. Carga su versión y vuelve a hacer tu cambio.',
+      changedTitle: 'Este precio ha cambiado',
+      conflict:
+        'Otra persona ha cambiado los precios mientras tanto. Se muestran los precios actuales; vuelve a hacer el cambio.',
+      unpriceDescription:
+        'Su uso aparecerá con coste «—» en los informes hasta que vuelva a tener precio.',
+      unpriceTitle: '¿Quitar el precio de {{model}}?',
+      unprice: 'Quitar el precio',
+      dialogDescription: 'En {{source}}, por millón de tokens.',
+      dialogTitle: 'Precio de {{model}}',
+      modelRequired: 'Introduce un modelo o un patrón.',
+      required: 'Introduce un precio.',
+      notePlaceholder: 'De dónde sale el precio o por qué cambió',
+      note: 'Nota',
+      currency: 'Moneda',
+      edit: 'Editar el precio de {{model}}',
+      cacheWrite: 'Escritura de caché / 1M',
+      cacheRead: 'Lectura de caché / 1M',
       model: 'Modelo',
       state: 'Fuente de precios y acciones',
       input: 'Entrada / 1M',
       output: 'Salida / 1M',
-      inputOf: 'Precio de entrada de {{model}}, por millón de tokens',
-      outputOf: 'Precio de salida de {{model}}, por millón de tokens',
-      save: 'Guardar el precio de {{model}}',
       saved: 'Precio de {{model}} guardado.',
       remove: 'Eliminar el precio de {{model}}',
       removed: 'Precio de {{model}} eliminado.',
@@ -2336,7 +2419,13 @@ const esES: LocaleResource<typeof enUS> = {
     title: 'Agente',
     description:
       'Tus ajustes de agentes: el destino de las conversaciones nuevas, los entornos que has añadido y el consumo de tus ejecuciones.',
-    defaultAgent: { title: 'Mi agente predeterminado' },
+    refreshFailed: 'No se pudo actualizar. Se muestra lo que se cargó antes.',
+    preferences: { title: 'Preferencias' },
+    defaultAgent: {
+      title: 'Mi agente predeterminado',
+      description: 'Las conversaciones nuevas que inicies van a este agente.',
+      none: 'Aún no tienes ningún agente disponible. Pide a un administrador que añada uno o que te permita chatear con alguno.',
+    },
     effort: {
       title: 'Esfuerzo de razonamiento',
       description:
@@ -2345,16 +2434,34 @@ const esES: LocaleResource<typeof enUS> = {
       default: 'El valor predeterminado de cada agente',
       saved: 'Se ha guardado el esfuerzo de razonamiento',
     },
+    runner: {
+      label: 'Preferencia de entorno de ejecución',
+      description:
+        'A qué entornos de ejecución van primero las ejecuciones de tus agentes de programación. Si están ocupados, sin conexión o no pueden ejecutarla, la toma el otro tipo. Se aplica a las ejecuciones que se pongan en cola a partir de ahora.',
+      auto: 'Automático',
+      personal: 'Primero mis entornos',
+      team: 'Primero los entornos del equipo',
+      saved: 'Se ha guardado la preferencia de entorno de ejecución',
+    },
     runtimes: {
       title: 'Entornos de ejecución que he añadido',
       description:
-        'Los entornos personales solo ejecutan tus trabajos. Añade uno en la página de entornos de ejecución de los ajustes del sistema o consulta con un administrador.',
+        'Un entorno personal solo ejecuta tus propios trabajos; uno que compartiste con el equipo también ejecuta los del equipo.',
+      askAdmin:
+        'Para añadir un entorno de ejecución, consulta con un administrador.',
+      add: 'Añadir un entorno de ejecución',
+      shared: 'Compartido con el equipo',
       none: 'No has añadido ningún entorno de ejecución.',
       loadFailed: 'No se pudieron cargar tus entornos de ejecución',
       status: {
         online: 'En línea',
+        busy: 'Ocupado',
+        low_disk: 'Poco espacio en disco',
         offline: 'Sin conexión',
         revoked: 'Revocado',
+        upgrade_required: 'Requiere actualización',
+        updatePending: 'Esperando actualización',
+        pruning: 'Limpiando',
       },
     },
     usage: {
@@ -2363,6 +2470,11 @@ const esES: LocaleResource<typeof enUS> = {
       runs: 'Ejecuciones',
       tokens: 'Fichas',
       cost: 'Costo estimado',
+      agent: 'Agente',
+      unknownAgent: 'Agente eliminado',
+      unpriced:
+        'El costo estimado cubre {{priced}} de {{total}} ejecuciones; las demás usaron modelos sin precio.',
+      none: 'No tienes ejecuciones en los últimos 30 días.',
       loadFailed: 'No se pudo cargar tu consumo',
     },
   },

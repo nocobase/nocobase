@@ -19,7 +19,8 @@ export const userAdministrationServiceToken: ServiceToken<UserAdministrationServ
 
 /**
  * The sign-in methods other plugins add to the Authentication settings page, such as API keys. Add one at
- * boot with `container.resolve(signInMethodsToken).add({...})`, after checking `container.has(signInMethodsToken)`.
+ * boot with `container.resolve(signInMethodsToken).add({...})`, after checking `container.has(signInMethodsToken)`. A
+ * plugin that configures a provider for its own use hides it with `hideProvider(providerId)`.
  */
 export const signInMethodsToken: ServiceToken<SignInMethodRegistry> =
   createServiceToken<SignInMethodRegistry>(

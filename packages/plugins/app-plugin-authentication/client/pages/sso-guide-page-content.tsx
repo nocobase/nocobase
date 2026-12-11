@@ -1,12 +1,13 @@
 import type { useTranslation } from '@nocobase/i18n/client';
 import {
   copyText,
+  usePageBreadcrumb,
   useClientApplication,
   useToaster,
 } from '@nocobase/app-client';
 import { CopyIcon } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useResolvedPath, useSearchParams } from 'react-router';
 
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
@@ -17,25 +18,25 @@ import { useAuthenticationSettings } from '../settings/data.js';
 import { guideContext, providerPrompt } from './agent-prompts.js';
 import { PromptBox } from './prompt-box.js';
 import { ssoCallbackUrl, variablePrefix } from './sso-config.js';
-import {
-  GuideStep,
-  PublicOriginWarning,
-  SettingsLoadError,
-  SettingsPage,
-} from './shared.js';
+import { GuideStep, PublicOriginWarning, SettingsLoadError } from './shared.js';
+import { PageContainer } from '../components/page-container.js';
+import { PageHeader } from '../components/page-header.js';
 
 interface Preset {
   readonly id: string;
+  /** A brand name, shown as it is. */
   readonly name: string;
+  /** A name with a translation, under `sso.presets`, in place of `name`. */
+  readonly translated?: true;
   readonly discoveryUrl?: string;
   /** "Other": the name follows the identifier the administrator types. */
   readonly other?: true;
 }
 
 const OIDC_PRESETS: readonly Preset[] = [
-  { id: 'feishu', name: 'Feishu' },
-  { id: 'dingtalk', name: 'DingTalk' },
-  { id: 'wecom', name: 'WeCom' },
+  { id: 'feishu', name: 'Feishu', translated: true },
+  { id: 'dingtalk', name: 'DingTalk', translated: true },
+  { id: 'wecom', name: 'WeCom', translated: true },
   {
     id: 'okta',
     name: 'Okta',
@@ -66,9 +67,29 @@ const SOCIAL_PRESETS: readonly Preset[] = [
 export function SsoGuideContent({
   t,
 }: Pick<ReturnType<typeof useTranslation>, 't'>): ReactElement {
-  const settings = useAuthenticationSettings();
   const [params] = useSearchParams();
   const type = params.get('type') === 'social' ? 'social' : 'sso';
+  const title = type === 'social' ? t('sso.socialTitle') : t('sso.title');
+  // The guide sits beside Authentication rather than under it, and one route serves both types, so the page declares
+  // its trail.
+  const settingsPath = useResolvedPath('..', { relative: 'path' }).pathname;
+  usePageBreadcrumb([
+    { label: t('settings.title'), to: settingsPath },
+    { label: title },
+  ]);
+  // A guide of another type starts over: its choices do not carry across.
+  return <SsoGuide key={type} t={t} type={type} title={title} />;
+}
+
+function SsoGuide({
+  t,
+  type,
+  title,
+}: Pick<ReturnType<typeof useTranslation>, 't'> & {
+  readonly type: 'sso' | 'social';
+  readonly title: string;
+}): ReactElement {
+  const settings = useAuthenticationSettings();
   const presets = type === 'social' ? SOCIAL_PRESETS : OIDC_PRESETS;
   const [preset, setPreset] = useState<Preset>(presets[0]);
   const [providerId, setProviderId] = useState(presets[0].id);
@@ -83,7 +104,11 @@ export function SsoGuideContent({
   // A built-in social provider keeps Better Auth's own id: socialProviders accepts no other key. Only Other is free.
   const locked = type === 'social' && !preset.other;
   const id = locked ? preset.id : providerId.trim() || preset.id;
-  const name = preset.other ? id : preset.name;
+  const presetName = (item: Preset): string =>
+    item.translated
+      ? t(`sso.presets.${item.id}`, { defaultValue: item.name })
+      : item.name;
+  const name = preset.other ? id : presetName(preset);
   const context = guideContext({
     configuredTitle: useClientApplication().config.get<unknown>('app.title'),
     documentTitle: document.title,
@@ -117,21 +142,17 @@ export function SsoGuideContent({
   };
 
   return (
-    <SettingsPage
-      eyebrow={
-        <Link to='..' relative='path' className='hover:underline'>
-          {t('settings.title')}
-        </Link>
-      }
-      title={type === 'social' ? t('sso.socialTitle') : t('sso.title')}
-      description={t('sso.description')}
-    >
+    <PageContainer>
+      <PageHeader title={title} description={t('sso.description')} />
       {settings.isPending ? (
         <div className='flex justify-center py-12'>
           <Spinner />
         </div>
       ) : settings.data === undefined ? (
-        <SettingsLoadError onRetry={settings.refetch} />
+        <SettingsLoadError
+          onRetry={settings.refetch}
+          retrying={settings.isFetching}
+        />
       ) : (
         <div className='space-y-6 rounded-xl border bg-card p-4 sm:p-6'>
           <GuideStep label={t('sso.provider')}>
@@ -148,7 +169,9 @@ export function SsoGuideContent({
                   aria-pressed={item.id === preset.id}
                   onClick={() => choose(item)}
                 >
-                  {item.other && type === 'social' ? t('sso.other') : item.name}
+                  {item.other && type === 'social'
+                    ? t('sso.other')
+                    : presetName(item)}
                 </Button>
               ))}
             </div>
@@ -169,7 +192,7 @@ export function SsoGuideContent({
             </p>
           </GuideStep>
           <GuideStep label={t('sso.createApp', { name })}>
-            <div className='flex items-center gap-2 rounded-lg bg-zinc-900 px-3 py-2 font-mono text-sm text-zinc-100'>
+            <div className='flex items-center gap-2 rounded-lg border bg-muted px-3 py-2 font-mono text-sm text-foreground'>
               <span
                 className='min-w-0 flex-1 break-all'
                 data-testid='sso-callback'
@@ -179,7 +202,6 @@ export function SsoGuideContent({
               <Button
                 size='sm'
                 variant='outline'
-                className='text-foreground'
                 onClick={() => copy(callback)}
               >
                 <CopyIcon aria-hidden />
@@ -240,6 +262,6 @@ export function SsoGuideContent({
           </div>
         </div>
       )}
-    </SettingsPage>
+    </PageContainer>
   );
 }

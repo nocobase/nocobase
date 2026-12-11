@@ -19,7 +19,13 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ReactElement, type ReactNode } from 'react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LinkedChatPanel } from '../../../client/panel/linked-chat-panel.js';
@@ -40,7 +46,7 @@ import chatZhCN from '../../../client/locales/chat.zh-CN.js';
 import panelEnUS from '../../../client/locales/panel.en-US.js';
 import panelZhCN from '../../../client/locales/panel.zh-CN.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { resetChatDemo } from './fixtures/chat-client.js';
+import { pageComposer, resetChatDemo } from './fixtures/chat-client.js';
 
 // The plugin's chat hooks need a server; the preview's in-memory stand-in answers in their place.
 vi.mock('../../../client/chat.js', () => import('./fixtures/chat-client.js'));
@@ -425,8 +431,14 @@ describe('ChatPanel', () => {
 
   it('chooses the agent of a new conversation in the composer, then shows it read-only', async () => {
     renderPanel(null);
-    const composer = await screen.findByTestId('chat-composer');
-    const picker = await within(composer).findByTestId('chat-agent-picker');
+    // The panel's header holds the choice, not the composer.
+    const slot = await screen.findByTestId('chat-header-choice');
+    const picker = await within(slot).findByTestId('chat-agent-picker');
+    expect(
+      within(screen.getByTestId('chat-composer')).queryByTestId(
+        'chat-agent-picker',
+      ),
+    ).toBeNull();
     expect(picker).toHaveTextContent('Assistant');
     // Compact: the availability is in its name.
     expect(picker).toHaveAccessibleName(
@@ -598,13 +610,14 @@ describe('ChatPanel modes and layout', () => {
     expect(
       headerButtons.map((button) => button.getAttribute('aria-label')),
     ).toEqual([
-      null,
       'New conversation',
       'Conversations',
       'Open full screen',
       'Full width',
       'More',
       'Close',
+      // The title (rename) has a row of its own under the controls and the conversation's choices.
+      null,
     ]);
     fireEvent.click(within(panel).getByTestId('chat-expand'));
     await waitFor(() => expect(panel).toHaveAttribute('data-mode', 'expanded'));
@@ -788,6 +801,67 @@ describe('My conversations after a page opened the panel with only its context',
   });
 });
 
+describe('the Agent button on My conversations', () => {
+  it('opens a new conversation and focuses its message box when only the list shows', async () => {
+    function Where(): ReactElement {
+      return <p data-testid='where'>{useLocation().search}</p>;
+    }
+    render(
+      <Shell path='/chat'>
+        <Routes>
+          <Route path='/chat' element={<MyConversations />} />
+        </Routes>
+        <Where />
+      </Shell>,
+    );
+    await screen.findByTestId('session-list');
+    expect(screen.queryByLabelText('Message to the agent')).toBeNull();
+    await waitFor(() => expect(pageComposer.current?.readOnly).toBe(false));
+    act(() => pageComposer.current?.focus());
+    await waitFor(() =>
+      expect(screen.getByLabelText('Message to the agent')).toHaveFocus(),
+    );
+    expect(screen.getByTestId('where')).toHaveTextContent('?draft=1');
+  });
+
+  it('only focuses the message box where it already shows beside the list, keeping the address and history', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 1300,
+      height: 800,
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1300,
+      bottom: 800,
+      toJSON: () => ({}),
+    } as DOMRect);
+    const entries: string[] = [];
+    function Where(): ReactElement {
+      const location = useLocation();
+      useEffect(() => {
+        entries.push(location.key);
+      }, [location.key]);
+      return <p data-testid='where'>{location.search}</p>;
+    }
+    render(
+      <Shell path='/chat'>
+        <Routes>
+          <Route path='/chat' element={<MyConversations />} />
+        </Routes>
+        <Where />
+      </Shell>,
+    );
+    const box = await screen.findByLabelText('Message to the agent');
+    await waitFor(() => expect(pageComposer.current?.readOnly).toBe(false));
+    act(() => pageComposer.current?.focus());
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(screen.getByTestId('where')).toHaveTextContent('');
+    expect(entries).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+});
+
 describe('ChatConversationPage', () => {
   it('shows one conversation with its title and agent', async () => {
     render(
@@ -954,7 +1028,8 @@ it('creates an empty conversation in an independent linked panel and deletes an 
     '[data-conversation="welcome-tour"]',
   );
   expect(existingConversation).not.toBeNull();
-  fireEvent.click(existingConversation!);
+  // The row's open button covers it; its actions sit beside the button.
+  fireEvent.click(within(existingConversation!).getByTestId('session-row'));
   fireEvent.click(within(panel).getByRole('button', { name: 'More' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
 

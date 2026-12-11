@@ -1322,8 +1322,12 @@ export function createConversationService(
     });
   }
 
-  /** Deletes the runs of `ids` with everything they recorded. */
-  async function deleteRuns(
+  /**
+   * Retires the ended runs of `ids` once their conversation is gone: what they recorded (events, inputs, tokens,
+   * repositories, briefs) and their texts go, while the run rows and their usage stay for the usage report, so a month's
+   * costs still add up after its conversations were deleted.
+   */
+  async function retireRuns(
     conn: DatabaseConnection,
     ids: readonly string[],
   ): Promise<void> {
@@ -1331,7 +1335,6 @@ export function createConversationService(
       const chunk = ids.slice(start, start + 200);
       for (const name of [
         'agRunEvents',
-        'agRunUsage',
         'agRunInputs',
         'agRunTokens',
         'agRunRepos',
@@ -1340,29 +1343,41 @@ export function createConversationService(
         await conn.repository(name).deleteMany({
           filter: (f) => f.or(chunk.map((id) => f.string('runId').eq(id))),
         });
-      await runsRepo(conn).deleteMany({
+      await runsRepo(conn).updateMany({
         filter: (f) => f.or(chunk.map((id) => f.string('id').eq(id))),
+        values: {
+          summary: null,
+          failureDetail: null,
+          sessionId: null,
+          workDir: null,
+        },
       });
     }
   }
 
-  /** Ended runs of conversations deleted while those runs were still stopping, a batch at a time. */
+  /**
+   * Ended runs of conversations deleted while those runs were still stopping, a batch at a time: those still holding
+   * their inputs, which a retired run no longer has.
+   */
   async function purgeOrphanRuns(): Promise<void> {
     const conn = tx.read();
-    const ended = await runsRepo(conn).findMany({
-      filter: (f) =>
-        f.and([
-          f.string('subjectKind').eq(CONVERSATION_SUBJECT),
-          f.or(
-            TERMINAL_RUN_STATUSES.map((status) =>
-              f.string('status').eq(status),
-            ),
-          ),
-        ]),
-      sort: (sort) => sort.field('id').asc(),
-      limit: 500,
-    });
-    const subjects = [...new Set(ended.map((run) => String(run.subjectId)))];
+    const pending = await conn.query
+      .selectFrom('agRuns')
+      .select(['id', 'subjectId'])
+      .where('subjectKind', '=', CONVERSATION_SUBJECT)
+      .where('status', 'in', [...TERMINAL_RUN_STATUSES])
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('agRunInputs')
+            .select('agRunInputs.id')
+            .whereRef('agRunInputs.runId', '=', 'agRuns.id'),
+        ),
+      )
+      .orderBy('id')
+      .limit(500)
+      .execute<{ id: string; subjectId: string }>();
+    const subjects = [...new Set(pending.map((run) => String(run.subjectId)))];
     if (subjects.length === 0) return;
     const kept = new Set(
       (
@@ -1371,10 +1386,10 @@ export function createConversationService(
         })
       ).map((record) => String(record.id)),
     );
-    const orphans = ended
+    const orphans = pending
       .filter((run) => !kept.has(String(run.subjectId)))
       .map((run) => String(run.id));
-    if (orphans.length) await tx.run((unit) => deleteRuns(unit.conn, orphans));
+    if (orphans.length) await tx.run((unit) => retireRuns(unit.conn, orphans));
   }
 
   /**
@@ -1407,8 +1422,8 @@ export function createConversationService(
     await sessionsRepo(unit.conn).deleteMany({
       filter: { subjectKind: CONVERSATION_SUBJECT, subjectId: record.id },
     });
-    // Its finished runs and what they recorded; one still stopping goes once it ended (`purgeOrphanRuns`).
-    await deleteRuns(
+    // What its finished runs recorded, their usage kept; one still stopping is retired once it ended (`purgeOrphanRuns`).
+    await retireRuns(
       unit.conn,
       (
         await runsRepo(unit.conn).findMany({

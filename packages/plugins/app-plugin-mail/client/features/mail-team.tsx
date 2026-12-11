@@ -11,7 +11,7 @@ import { Button } from '../components/ui/button.js';
 import { Card } from '../components/ui/card.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import { Input } from '../components/ui/input.js';
-import { NativeSelect } from '../components/ui/native-select.js';
+import { MailSelect } from '../components/mail-select.js';
 import {
   Sheet,
   SheetContent,
@@ -86,39 +86,40 @@ export function MailTeamView({
       />
       <Card className='overflow-hidden'>
         <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
-          <NativeSelect
+          <MailSelect
             aria-label={t('pages.member', { defaultValue: 'Member' })}
             className='w-full sm:w-44'
-            onChange={(event) => {
-              setUserId(event.target.value);
+            onValueChange={(next) => {
+              setUserId(next);
               setAccountId('');
             }}
+            options={[
+              {
+                value: '',
+                label: t('pages.allMembers', { defaultValue: 'All members' }),
+              },
+              ...members.map(([id, name]) => ({ value: id, label: name })),
+            ]}
             value={userId}
-          >
-            <option value=''>
-              {t('pages.allMembers', { defaultValue: 'All members' })}
-            </option>
-            {members.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </NativeSelect>
-          <NativeSelect
+          />
+          <MailSelect
             aria-label={t('pages.team.account', { defaultValue: 'Account' })}
             className='w-full sm:w-52'
-            onChange={(event) => setAccountId(event.target.value)}
+            onValueChange={setAccountId}
+            options={[
+              {
+                value: '',
+                label: t('pages.team.allAccounts', {
+                  defaultValue: 'All accounts',
+                }),
+              },
+              ...memberAccounts.map((account) => ({
+                value: account.id,
+                label: account.address,
+              })),
+            ]}
             value={accountId}
-          >
-            <option value=''>
-              {t('pages.team.allAccounts', { defaultValue: 'All accounts' })}
-            </option>
-            {memberAccounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.address}
-              </option>
-            ))}
-          </NativeSelect>
+          />
           <Input
             aria-label={t('pages.team.participant', {
               defaultValue: 'Address or @domain',

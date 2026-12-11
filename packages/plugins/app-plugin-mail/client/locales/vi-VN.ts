@@ -109,8 +109,7 @@ const viVN: LocaleResource<typeof enUS> = {
     allMail: 'Tất cả thư',
     search: 'Tìm kiếm thư',
     participant: 'Người tham gia',
-    participantHint:
-      'Địa chỉ email đầy đủ hoặc @domain. Chỉ khớp từ, đến và Cc.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid: 'Nhập địa chỉ email đầy đủ hợp lệ hoặc @domain.',
     unreadOnly: 'Chưa đọc',
     starredOnly: 'Được gắn dấu sao',

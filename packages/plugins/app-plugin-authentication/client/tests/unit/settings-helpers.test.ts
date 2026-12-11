@@ -5,7 +5,11 @@ import {
   passwordSignInKnownOn,
 } from '../../pages/linked-accounts.js';
 import { providerEntries } from '../../pages/sign-in-entries.js';
-import { ssoCallbackUrl, ssoConfig } from '../../pages/sso-config.js';
+import {
+  SSO_CONFIG_COMMENTS,
+  ssoCallbackUrl,
+  ssoConfig,
+} from '../../pages/sso-config.js';
 import type { AuthenticationSignInMethod } from '../../settings/data.js';
 
 describe('ssoConfig', () => {
@@ -32,6 +36,28 @@ describe('ssoConfig', () => {
     expect(
       ssoConfig({ type: 'sso', id: 'feishu', signUp: 'create' }),
     ).toContain('disableSignUp: false');
+  });
+});
+
+describe('the comments of the configuration', () => {
+  it('come in the reader’s language while the code stays as it is', () => {
+    const comments = Object.fromEntries(
+      Object.keys(SSO_CONFIG_COMMENTS).map((key) => [key, `«${key}»`]),
+    ) as unknown as typeof SSO_CONFIG_COMMENTS;
+    for (const type of ['sso', 'social', 'oauth'] as const) {
+      const config = ssoConfig(
+        { type, id: 'acme', signUp: 'create' },
+        comments,
+      );
+      expect(config).toContain(
+        '// server/config/auth.ts → defaults: «noImplicitLinking»',
+      );
+      expect(config).toContain(
+        'accountLinking: { disableImplicitLinking: true }',
+      );
+      for (const text of Object.values(SSO_CONFIG_COMMENTS))
+        expect(config).not.toContain(text);
+    }
   });
 });
 

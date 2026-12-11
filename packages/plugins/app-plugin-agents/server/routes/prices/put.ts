@@ -40,12 +40,16 @@ const agentsReplacePrices: AppApiRouteContribution<AppPluginApplication> =
           examples: ['model price set --file prices.json'],
         }),
         description:
-          'Replaces the whole price table and the subscriptions; a model may appear once per source. Needs `agents.prices` manage.',
+          'Replaces the whole price table and the subscriptions; a model may appear once per source. With `revision` (from `GET /api/agents/prices`), only while nobody changed the table since. Needs `agents.prices` manage.',
         responses: {
           200: dataResponse(PricesSchema),
           400: apiErrorResponse(
             400,
             'A model is priced twice for one source (`INVALID_ARGUMENT`).',
+          ),
+          409: apiErrorResponse(
+            409,
+            'Someone changed the prices since `revision` (`REVISION_CONFLICT`).',
           ),
           ...apiErrorResponses,
         },

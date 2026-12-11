@@ -34,7 +34,6 @@ import {
   type ProviderModels,
   type UpdateModelServiceRequest,
 } from '../../shared/models.js';
-import { ONLINE_TOOL } from '../../shared/reports.js';
 import { settingsRepo } from '../core/conversations/conversation.store.js';
 import type { Clock } from '../kernel/clock.js';
 import type { Sealer } from '../kernel/secrets.js';
@@ -57,7 +56,6 @@ import { listModels, type ModelConnection } from './providers.js';
 import { isModelProvider, modelProviderOf } from './provider-registry.js';
 
 const SERVICES = 'agModelServices';
-const PRICES = 'agModelPrices';
 /** The failures a model of another kind answers with, rather than a connection, key or quota problem. */
 const WRONG_KIND_CODES: ReadonlySet<ModelErrorCode> = new Set([
   'config',
@@ -706,10 +704,8 @@ export function createModelServices(deps: {
     remove(name) {
       return deps.tx.run(async ({ conn }) => {
         await stored(conn, name);
+        // Its model prices stay: the usage it served keeps its cost, and the prices page lists the service as deleted.
         await repo(conn).deleteMany({ filter: { name } });
-        await conn
-          .repository(PRICES)
-          .deleteMany({ filter: { tool: ONLINE_TOOL, modelService: name } });
       });
     },
 

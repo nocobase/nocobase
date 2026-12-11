@@ -1,3 +1,29 @@
+/** The comments the configuration explains itself with, in the reader's language; code stays as it is. */
+export interface SsoConfigComments {
+  readonly noImplicitLinking: string;
+  readonly chooseOne: string;
+  readonly discovery: string;
+  readonly plainOauth: string;
+  readonly accountSubject: string;
+  readonly profileOnly: string;
+  readonly noClientPlugin: string;
+}
+
+/** The English comments, under `prompt.config` in the locales. */
+export const SSO_CONFIG_COMMENTS: SsoConfigComments = {
+  noImplicitLinking: 'never link a sign-in to an existing user by email',
+  chooseOne: 'Use one of the two.',
+  discovery:
+    'A. The provider publishes OIDC discovery: Better Auth takes the account id from the sub claim; set no accountSubject.',
+  plainOauth:
+    "B. Plain OAuth 2.0: Better Auth reads the account id from the user info's id field.",
+  accountSubject:
+    'Only when the provider names its stable account id differently, such as user_id:',
+  profileOnly: 'Profile data only: the account id never comes from here.',
+  noClientPlugin:
+    'The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+};
+
 export interface SsoConfigInput {
   /**
    * `sso`: an OIDC provider through `genericOAuth()`; `social`: one of Better Auth's built-in social providers;
@@ -34,11 +60,14 @@ export function variablePrefix(id: string): string {
  * - "existing accounts only" turns off every sign-up through the provider (`disableSignUp`), including one the browser
  *   asks for explicitly, which the social providers' `disableImplicitSignUp` would still allow.
  */
-export function ssoConfig(input: SsoConfigInput): string {
+export function ssoConfig(
+  input: SsoConfigInput,
+  comments: SsoConfigComments = SSO_CONFIG_COMMENTS,
+): string {
   const prefix = variablePrefix(input.id);
   const existingOnly = input.signUp === 'existing';
   const accountLinking = [
-    '// server/config/auth.ts → defaults: never link a sign-in to an existing user by email',
+    `// server/config/auth.ts → defaults: ${comments.noImplicitLinking}`,
     'account: {',
     '  accountLinking: { disableImplicitLinking: true },',
     '},',
@@ -65,29 +94,29 @@ export function ssoConfig(input: SsoConfigInput): string {
     return [
       ...accountLinking,
       '',
-      "// server/config/auth.ts → plugins (import { genericOAuth } from 'better-auth/plugins'). Use one of the two.",
+      `// server/config/auth.ts → plugins (import { genericOAuth } from 'better-auth/plugins'). ${comments.chooseOne}`,
       '',
-      '// A. The provider publishes OIDC discovery: Better Auth takes the account id from the sub claim; set no accountSubject.',
+      `// ${comments.discovery}`,
       'genericOAuth({ config: [{',
       `  providerId: '${input.id}',`,
       "  discoveryUrl: 'https://<issuer>/.well-known/openid-configuration',",
       ...credentials,
       '}] })',
       '',
-      "// B. Plain OAuth 2.0: Better Auth reads the account id from the user info's id field.",
+      `// ${comments.plainOauth}`,
       'genericOAuth({ config: [{',
       `  providerId: '${input.id}',`,
       "  authorizationUrl: 'https://<provider>/oauth/authorize',",
       "  tokenUrl: 'https://<provider>/oauth/token',",
       "  userInfoUrl: 'https://<provider>/oauth/userinfo',",
-      '  // Only when the provider names its stable account id differently, such as user_id:',
+      `  // ${comments.accountSubject}`,
       '  accountSubject: ({ profile }) => String(profile.user_id),',
-      '  // Profile data only: the account id never comes from here.',
+      `  // ${comments.profileOnly}`,
       '  mapProfileToUser: (profile) => ({ email: profile.email, name: profile.name }),',
       ...credentials,
       '}] })',
       '',
-      '// The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+      `// ${comments.noClientPlugin}`,
     ].join('\n');
   }
   return [
@@ -102,6 +131,6 @@ export function ssoConfig(input: SsoConfigInput): string {
     `  disableSignUp: ${existingOnly},`,
     '}] })',
     '',
-    '// The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+    `// ${comments.noClientPlugin}`,
   ].join('\n');
 }

@@ -110,8 +110,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     allMail: 'Todas as correspondências',
     search: 'Pesquisar e-mail',
     participant: 'Participante',
-    participantHint:
-      'Endereço de e-mail completo ou @domínio. Corresponde apenas de, para e Cc.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid:
       'Insira um endereço de e-mail completo válido ou @domínio.',
     unreadOnly: 'Não lido',

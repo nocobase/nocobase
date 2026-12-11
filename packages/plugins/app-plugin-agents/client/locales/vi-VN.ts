@@ -698,10 +698,52 @@ const viVN: LocaleResource<typeof enUS> = {
     consultation: 'Tư vấn',
   },
   usage: {
+    refreshFailed:
+      'Không thể làm mới mức sử dụng. Số liệu bên dưới là từ lần tải thành công gần nhất.',
+    legacyChat: {
+      title: 'Trò chuyện Chat trước khi nâng cấp',
+      description:
+        'Được ghi lại trước khi các cuộc trò chuyện Chat Agent được tính cùng các lượt chạy ở trên, nên chỉ xem được theo ngày và mô hình, không phân biệt agent, người dùng hay cuộc trò chuyện.',
+      turns: 'Lượt',
+      origins: {
+        panel: 'Bảng trò chuyện',
+        scope: 'Trợ lý của ứng dụng',
+        entry: 'Lối vào khác',
+      },
+    },
+    export: {
+      label: 'Xuất',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Thời lượng (ms)',
+      reasoning: 'Suy luận',
+    },
+    kpi: {
+      label: 'Chỉ số chính',
+      cost: 'Chi phí ước tính',
+      coverage: '{{priced}}/{{total}} lượt chạy đã có giá',
+      runs: 'Lượt chạy và lượt trò chuyện',
+      duration: 'Thời gian làm việc {{duration}}',
+      tokens: 'Token',
+      cacheHit: 'Tỷ lệ trúng bộ nhớ đệm {{rate}}',
+      other: 'Sử dụng mô hình khác',
+      calls: 'Lệnh gọi: {{count}}',
+    },
+    agentDeleted: 'Đã xóa',
+    builtinChat: 'Trò chuyện không có agent',
     otherUse: {
+      refreshFailed:
+        'Không thể làm mới mức sử dụng mô hình khác. Số liệu bên dưới là từ lần tải thành công gần nhất.',
+      sources: {
+        knowledgeIndexing: 'Lập chỉ mục cơ sở tri thức',
+        knowledgeSearch: 'Tìm kiếm cơ sở tri thức',
+        webSearch: 'Tìm kiếm web',
+      },
+      unpricedNote: 'Một số mô hình chưa có giá nên chi phí hiển thị là “—”.',
+      loadFailed: 'Không thể tải mức sử dụng mô hình khác',
       title: 'Sử dụng mô hình khác',
       description:
-        'Mô hình gọi các hoạt động Agent bên ngoài, chẳng hạn như lập chỉ mục và tìm kiếm cơ sở kiến thức.',
+        'Các lệnh gọi mô hình do chính ứng dụng thực hiện ngoài agent, như lập chỉ mục và tìm kiếm cơ sở tri thức.',
       purpose: 'Sử dụng',
       source: 'Được hỏi bởi',
       model: 'Mô hình',
@@ -715,15 +757,15 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     title: 'Mức sử dụng',
     description:
-      'Agent nào đang chạy đã được sử dụng và giá của chúng ở mức giá mẫu hiện tại.',
+      'Mức sử dụng của các cuộc trò chuyện Chat Agent và các lượt chạy Coding Agent, cùng chi phí theo giá mô hình hiện tại.',
     loadFailed: 'Không thể tải việc sử dụng',
     groupBy: 'Nhóm theo',
     groupByValue: 'Nhóm bởi {{group}}',
-    empty: 'Không có hoạt động nào trong giai đoạn này.',
+    empty: 'Không có mức sử dụng trong khoảng thời gian này.',
     total: 'Tổng cộng',
     noGroup: 'Không có',
     unknown: 'Không rõ',
-    onlineTool: 'Trực tuyến (dịch vụ mẫu)',
+    onlineTool: 'Chat Agent (dịch vụ mô hình)',
     setPrices: 'Thiết lập giá',
     chart: {
       title: 'Xu hướng hàng ngày',
@@ -736,6 +778,9 @@ const viVN: LocaleResource<typeof enUS> = {
     pricedNote:
       'Chi phí bao gồm {{priced}} của số lần chạy {{total}}; các mẫu này chưa có giá: {{models}}.',
     filters: {
+      reset: 'Đặt lại bộ lọc',
+      allTypes: 'Tất cả loại agent',
+      agentType: 'Loại agent',
       allGroups: 'Tất cả: {{group}}',
       agent: 'Tác nhân',
       allAgents: 'Tất cả Agents',
@@ -758,7 +803,7 @@ const viVN: LocaleResource<typeof enUS> = {
       subject: 'Chủ đề',
       day: 'Ngày',
       model: 'Mô hình',
-      tool: 'Công cụ mã hóa',
+      tool: 'Nguồn',
       type: 'Loại tác nhân',
     },
     columns: {
@@ -1605,6 +1650,12 @@ const viVN: LocaleResource<typeof enUS> = {
     restoreSize: 'Quay lại bảng bên',
     openPage: 'Mở toàn màn hình',
     openInPanel: 'Mở trong bảng bên',
+    openPageSending: 'Mở toàn màn hình sau khi tin nhắn được gửi',
+    focusPageComposer: 'Đến ô nhập tin nhắn',
+    pageReadOnly: 'Cuộc trò chuyện được chia sẻ này chỉ đọc',
+    resizePanel: 'Đổi độ rộng bảng',
+    emptyDescriptionPage:
+      'Hỏi bất cứ điều gì hoặc mô tả công việc cần sắp xếp.',
     more: 'Thêm',
     newConversation: 'Cuộc trò chuyện mới',
     rename: 'Đổi tên',
@@ -1877,7 +1928,7 @@ const viVN: LocaleResource<typeof enUS> = {
       delete: 'Xóa',
       deleteTitle: 'Xóa {{title}}?',
       deleteDescription:
-        'Các đại lý sử dụng mô hình của nó sẽ ngừng trả lời cho đến khi họ được cung cấp một mô hình khác và giá mô hình của nó sẽ bị xóa.',
+        'Các agent dùng mô hình của nó sẽ ngừng trả lời cho đến khi được chọn mô hình khác. Mức sử dụng và giá mô hình của nó được giữ lại cho báo cáo.',
       deleted: '{{title}} đã bị xóa.',
     },
     connection: {
@@ -1939,24 +1990,54 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: 'Trò chuyện',
+      embedding: 'Embedding',
+      rerank: 'Xếp hạng lại',
+    },
+    service: {
+      disabled: 'Đã tắt',
+      deleted: 'Đã xóa',
+      priced: 'Đã định giá {{priced}}/{{total}}',
+    },
     loadFailed: 'Không thể tải giá mô hình',
     section: {
+      noModels: 'Dịch vụ này không có mô hình nào để định giá.',
+      inactive: 'Dịch vụ đã tắt hoặc đã xóa',
+      onlineHint:
+        'Định giá theo từng dịch vụ mô hình: mô hình trò chuyện cho Chat Agent, mô hình embedding và xếp hạng lại cho cơ sở tri thức.',
       title: 'Giá mẫu',
-      description:
-        'Trên một triệu mã thông báo, đầu vào / đầu ra. Các báo cáo tính toán chi phí từ chúng.',
-      online: 'Trực tuyến (dịch vụ mẫu)',
+      description: 'Theo mỗi triệu token. Báo cáo tính chi phí từ đây.',
+      online: 'Dịch vụ mô hình',
       noOnline:
-        'Chưa có model nào được định giá. Trước tiên hãy bật dịch vụ mô hình và các mô hình của nó.',
-      runner: 'Runner (công cụ mã hóa)',
+        'Chưa có mô hình nào để định giá. Hãy thêm dịch vụ mô hình và các mô hình của nó trước.',
+      runner: 'Coding Agent (công cụ lập trình)',
     },
     price: {
+      reload: 'Tải giá mới nhất',
+      changed:
+        'Người khác đã lưu giá này trong lúc bạn chỉnh sửa. Hãy tải phiên bản mới nhất rồi thực hiện lại thay đổi.',
+      changedTitle: 'Giá này đã thay đổi',
+      conflict:
+        'Người khác đã thay đổi giá trong lúc này. Giá mới nhất đang được hiển thị; hãy thực hiện lại thay đổi của bạn.',
+      unpriceDescription:
+        'Khi đó mức sử dụng của nó sẽ có chi phí “—” trong báo cáo cho đến khi được định giá lại.',
+      unpriceTitle: 'Bỏ giá của {{model}}?',
+      unprice: 'Bỏ giá',
+      dialogDescription: 'Tại {{source}}, theo mỗi triệu token.',
+      dialogTitle: 'Giá của {{model}}',
+      modelRequired: 'Hãy nhập mô hình hoặc mẫu.',
+      required: 'Hãy nhập giá.',
+      notePlaceholder: 'Nguồn của giá hoặc lý do thay đổi',
+      note: 'Ghi chú',
+      currency: 'Tiền tệ',
+      edit: 'Sửa giá của {{model}}',
+      cacheWrite: 'Ghi bộ nhớ đệm / 1M',
+      cacheRead: 'Đọc bộ nhớ đệm / 1M',
       model: 'Mô hình',
       state: 'Nguồn giá và hành động',
       input: 'Đầu vào / 1M',
       output: 'Đầu ra / 1M',
-      inputOf: 'Giá đầu vào của {{model}}, trên một triệu token',
-      outputOf: 'Giá đầu ra của {{model}}, trên một triệu token',
-      save: 'Lưu giá của {{model}}',
       saved: 'Đã lưu giá {{model}}.',
       remove: 'Xóa giá {{model}}',
       removed: 'Giá {{model}} đã bị loại bỏ.',
@@ -2257,7 +2338,14 @@ const viVN: LocaleResource<typeof enUS> = {
     title: 'Tác tử',
     description:
       'Thiết lập tác tử cá nhân: nơi bắt đầu cuộc trò chuyện mới, môi trường bạn đã thêm và mức sử dụng trong các lần chạy.',
-    defaultAgent: { title: 'Tác tử mặc định của tôi' },
+    refreshFailed: 'Không thể làm mới. Đang hiển thị dữ liệu đã tải trước đó.',
+    preferences: { title: 'Tùy chọn' },
+    defaultAgent: {
+      title: 'Tác tử mặc định của tôi',
+      description:
+        'Các cuộc trò chuyện mới bạn bắt đầu sẽ được giao cho tác tử này.',
+      none: 'Bạn chưa có tác tử nào để sử dụng. Hãy nhờ quản trị viên thêm tác tử hoặc cho phép bạn trò chuyện với một tác tử.',
+    },
     effort: {
       title: 'Mức độ suy luận',
       description:
@@ -2266,16 +2354,33 @@ const viVN: LocaleResource<typeof enUS> = {
       default: 'Mặc định của từng tác tử',
       saved: 'Đã lưu mức suy luận',
     },
+    runner: {
+      label: 'Ưu tiên môi trường thực thi',
+      description:
+        'Các lượt chạy của tác tử lập trình của bạn được giao trước cho môi trường thực thi nào. Khi chúng bận, ngoại tuyến hoặc không thể chạy, loại còn lại sẽ tiếp nhận. Áp dụng cho các lượt chạy được xếp hàng từ bây giờ.',
+      auto: 'Tự động',
+      personal: 'Ưu tiên môi trường của tôi',
+      team: 'Ưu tiên môi trường của nhóm',
+      saved: 'Đã lưu ưu tiên môi trường thực thi',
+    },
     runtimes: {
       title: 'Môi trường thực thi tôi đã thêm',
       description:
-        'Môi trường cá nhân chỉ chạy công việc của bạn. Thêm môi trường trong trang Môi trường thực thi ở phần Cài đặt hệ thống hoặc liên hệ quản trị viên.',
+        'Môi trường cá nhân chỉ chạy công việc của riêng bạn; môi trường bạn đã chia sẻ với nhóm cũng chạy công việc của nhóm.',
+      askAdmin: 'Để thêm môi trường thực thi, hãy liên hệ quản trị viên.',
+      add: 'Thêm môi trường thực thi',
+      shared: 'Đã chia sẻ với nhóm',
       none: 'Bạn chưa thêm môi trường thực thi nào.',
       loadFailed: 'Không thể tải môi trường thực thi của bạn',
       status: {
         online: 'Trực tuyến',
+        busy: 'Đang bận',
+        low_disk: 'Sắp hết dung lượng đĩa',
         offline: 'Ngoại tuyến',
         revoked: 'Đã thu hồi',
+        upgrade_required: 'Cần nâng cấp',
+        updatePending: 'Đang chờ cập nhật',
+        pruning: 'Đang dọn dẹp',
       },
     },
     usage: {
@@ -2285,6 +2390,11 @@ const viVN: LocaleResource<typeof enUS> = {
       runs: 'Lượt chạy',
       tokens: 'Mã thông báo',
       cost: 'Chi phí dự kiến',
+      agent: 'Tác tử',
+      unknownAgent: 'Tác tử đã xóa',
+      unpriced:
+        'Chi phí dự kiến tính cho {{priced}} trên {{total}} lượt chạy; các lượt còn lại dùng mô hình chưa có giá.',
+      none: 'Bạn không có lượt chạy nào trong 30 ngày qua.',
       loadFailed: 'Không thể tải mức sử dụng của bạn',
     },
   },

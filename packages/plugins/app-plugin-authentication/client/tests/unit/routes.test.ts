@@ -55,6 +55,23 @@ describe('the settings pages the authentication plugin registers', () => {
     });
   });
 
+  it('keeps the guides beside Authentication, so a page replacing it keeps them', () => {
+    // A replacement renders no outlet for children; the guides must not depend on one.
+    expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.children ?? []).toEqual([]);
+    const replaced = authentication({
+      settingsComponentLoader: componentLoader,
+    });
+    expect(
+      replaced.routeComponentOverrides.map((override) => override.routeId),
+    ).toEqual([AUTHENTICATION_SETTINGS_ROUTE_ID]);
+    for (const id of [
+      AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
+      AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
+      AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
+    ])
+      expect(byId(id)?.componentLoader).toEqual(expect.any(Function));
+  });
+
   it('puts the two-factor and passkey guides beside it, behind the same settings item and out of the menu', async () => {
     for (const [id, path, title] of [
       [

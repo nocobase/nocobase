@@ -18,12 +18,14 @@ import {
   type ComposerState,
 } from '../lib/mail-composer-state.js';
 import {
+  AtSign,
   ChevronLeft,
   ChevronRight,
   Mailbox,
   Inbox,
   PenLine,
   RefreshCw,
+  Search,
 } from 'lucide-react';
 import {
   useCallback,
@@ -59,13 +61,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../components/ui/sheet.js';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '../components/ui/field.js';
+import { FieldError } from '../components/ui/field.js';
 import { cn } from '../lib/utils.js';
 import { parseMailParticipant } from '../../shared/participant.js';
 import type { MailTemplateVariables } from '../contracts/composer.js';
@@ -1014,12 +1010,17 @@ export function MailWorkspaceView({
         data-slot='mail-workspace'
         className='@container/mail flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background'
       >
-        <div className='grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-2 border-b px-4 py-1.5 @min-[44rem]/mail:flex @min-[44rem]/mail:flex-wrap @min-[44rem]/mail:gap-4 @min-[44rem]/mail:py-4'>
+        {/* One line, as high as the list's title bar below: each field says what it is by its icon and placeholder, and
+            to assistive technology by its name. A participant that is not an address or @domain says so on a line of
+            its own, only while it is wrong. It starts where the content of the pane below it starts: the message
+            list's px-4, and the mailbox sidebar's p-3 once that shows beside it; its end keeps the list's, the pane
+            its stretched fields reach. */}
+        <div className='flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-1.5 @min-[56rem]/mail:ps-3'>
           {accounts.length > 0 ? (
             <Button
               ref={navigationButtonRef}
               variant='outline'
-              className='@min-[56rem]/mail:hidden'
+              className='h-8 @min-[56rem]/mail:hidden'
               aria-haspopup='dialog'
               aria-expanded={navigationOpen}
               onClick={() => setNavigationOpen(true)}
@@ -1032,63 +1033,58 @@ export function MailWorkspaceView({
               </span>
             </Button>
           ) : null}
-          <FieldGroup className='contents @min-[44rem]/mail:flex @min-[44rem]/mail:min-w-0 @min-[44rem]/mail:flex-1 @min-[44rem]/mail:basis-full @min-[44rem]/mail:flex-row @min-[44rem]/mail:items-start @min-[44rem]/mail:gap-4 @min-[56rem]/mail:basis-auto'>
-            <Field className='col-start-2 min-w-0 @min-[44rem]/mail:w-64'>
-              <FieldLabel
-                className='sr-only @min-[44rem]/mail:not-sr-only'
-                htmlFor={`${filterId}-search`}
-              >
-                {t('workspace.search', { defaultValue: 'Search mail' })}
-              </FieldLabel>
-              <Input
-                id={`${filterId}-search`}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('workspace.search', {
-                  defaultValue: 'Search mail',
-                })}
-                value={query}
-              />
-            </Field>
-            <Field
-              className='col-span-2 min-w-0 gap-1 @min-[44rem]/mail:w-80 @min-[44rem]/mail:gap-2'
-              data-invalid={participantInvalid}
+          <div className='relative min-w-40 flex-1 @min-[44rem]/mail:w-64 @min-[44rem]/mail:flex-none'>
+            <Search
+              aria-hidden='true'
+              className='pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground'
+            />
+            <Input
+              aria-label={t('workspace.search', {
+                defaultValue: 'Search mail',
+              })}
+              className='h-8 ps-8'
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('workspace.search', {
+                defaultValue: 'Search mail',
+              })}
+              value={query}
+            />
+          </div>
+          <div className='relative min-w-48 flex-1 @min-[44rem]/mail:w-72 @min-[44rem]/mail:flex-none'>
+            <AtSign
+              aria-hidden='true'
+              className='pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground'
+            />
+            <Input
+              aria-label={t('workspace.participant', {
+                defaultValue: 'Participant',
+              })}
+              aria-invalid={participantInvalid}
+              aria-errormessage={
+                participantInvalid ? `${filterId}-participant-error` : undefined
+              }
+              className='h-8 ps-8'
+              onChange={(event) => {
+                // Invalidate immediately, before the debounced replacement request.
+                resetMailbox();
+                setParticipant(event.target.value);
+              }}
+              placeholder={t('workspace.participantPlaceholder', {
+                defaultValue: 'Sender, recipient or @domain',
+              })}
+              value={participant}
+            />
+          </div>
+          {participantInvalid ? (
+            <FieldError
+              id={`${filterId}-participant-error`}
+              className='basis-full text-xs'
             >
-              <FieldLabel htmlFor={`${filterId}-participant`}>
-                {t('workspace.participant', { defaultValue: 'Participant' })}
-              </FieldLabel>
-              <Input
-                id={`${filterId}-participant`}
-                aria-invalid={participantInvalid}
-                aria-describedby={`${filterId}-participant-hint`}
-                aria-errormessage={
-                  participantInvalid
-                    ? `${filterId}-participant-error`
-                    : undefined
-                }
-                onChange={(event) => {
-                  // Invalidate immediately, before the debounced replacement request.
-                  resetMailbox();
-                  setParticipant(event.target.value);
-                }}
-                placeholder='alice@example.com / @example.com'
-                value={participant}
-              />
-              <FieldDescription id={`${filterId}-participant-hint`}>
-                {t('workspace.participantHint', {
-                  defaultValue:
-                    'Full email address or @domain. Matches From, To and Cc only.',
-                })}
-              </FieldDescription>
-              {participantInvalid ? (
-                <FieldError id={`${filterId}-participant-error`}>
-                  {t('workspace.participantInvalid', {
-                    defaultValue:
-                      'Enter a valid full email address or @domain.',
-                  })}
-                </FieldError>
-              ) : null}
-            </Field>
-          </FieldGroup>
+              {t('workspace.participantInvalid', {
+                defaultValue: 'Enter a valid full email address or @domain.',
+              })}
+            </FieldError>
+          ) : null}
         </div>
         {error ? (
           <div
