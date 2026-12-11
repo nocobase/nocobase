@@ -753,6 +753,7 @@ describe('admin API', () => {
           nameText: null,
           type: 'coding',
           deleted: true,
+          hasPage: true,
         },
         {
           id: archived,
@@ -760,6 +761,7 @@ describe('admin API', () => {
           nameText: null,
           type: 'coding',
           deleted: false,
+          hasPage: true,
         },
       ],
       meta: { total: 2 },

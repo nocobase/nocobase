@@ -31,6 +31,7 @@ import {
   type UsageQuery,
   type UsageReport,
 } from '../../../shared/reports.js';
+import type { AgentName } from '../../../shared/agents.js';
 import type { Clock } from '../../kernel/clock.js';
 import { invalid } from '../../kernel/errors.js';
 import type { People } from '../../kernel/people.js';
@@ -152,6 +153,11 @@ export interface ReportService {
   /** `from` / `to` as UTC days; 400 when they are not dates, or out of order, or span more than 366 days. */
   range(query: { readonly from?: string; readonly to?: string }): ReportRange;
   usage(caller: ReportCaller, query: UsageQuery): Promise<UsageReport>;
+  /**
+   * The Chat Agents runs name without an agent of their own (an application's assistant chatting with a model service's
+   * model directly), named by their model service and model, so reports can name and filter them.
+   */
+  unrecordedChatAgents(known: ReadonlySet<string>): Promise<AgentName[]>;
   usageGroups(
     caller: ReportCaller,
     query: { readonly from?: string; readonly to?: string },
@@ -355,16 +361,59 @@ export function createReportService(deps: {
     };
   }
 
+  /**
+   * The Chat Agents runs name that have no agent of their own: a model service's model an application's assistant
+   * chatted with directly (`chatAgentId`). Named as a Chat Agent of that model would be (`Service · model`).
+   */
+  async function unrecordedChatAgents(
+    conn: DatabaseConnection,
+    known: ReadonlySet<string>,
+  ): Promise<AgentName[]> {
+    const rows = await conn.query
+      .selectFrom('agRuns')
+      .select(['agentId', 'modelService', 'model'])
+      .where('agentType', '=', ONLINE_TOOL)
+      .distinct()
+      .execute<{
+        agentId: string;
+        modelService: string | null;
+        model: string | null;
+      }>();
+    const titles = (await deps.serviceTitles?.()) ?? new Map<string, string>();
+    const found = new Map<string, AgentName>();
+    for (const row of rows) {
+      const id = text(row.agentId);
+      if (!id || known.has(id) || found.has(id)) continue;
+      const service = text(row.modelService);
+      found.set(id, {
+        id,
+        name: [titles.get(service) ?? service, text(row.model)]
+          .filter(Boolean)
+          .join(' · '),
+        nameText: null,
+        type: 'chat',
+        deleted: false,
+        hasPage: false,
+      });
+    }
+    return [...found.values()].sort(
+      (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+    );
+  }
+
   async function agentNames(
     conn: DatabaseConnection,
   ): Promise<Map<string, string>> {
-    return new Map(
+    const names = new Map(
       (
         await agentsRepo(conn).findMany({
           select: (select) => select.fields('id', 'name'),
         })
       ).map((agent) => [agent.id, agent.name]),
     );
+    for (const agent of await unrecordedChatAgents(conn, new Set(names.keys())))
+      names.set(agent.id, agent.name);
+    return names;
   }
 
   async function serviceNames(
@@ -575,6 +624,9 @@ export function createReportService(deps: {
 
   return {
     range: (query) => reportRange(query, deps.clock.now()),
+
+    unrecordedChatAgents: (known) =>
+      unrecordedChatAgents(deps.tx.read(), known),
 
     async modelUsage(caller, query) {
       const range = reportRange(query, deps.clock.now());

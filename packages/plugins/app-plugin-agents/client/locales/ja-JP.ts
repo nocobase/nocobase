@@ -704,6 +704,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     consultation: '相談',
   },
   usage: {
+    refreshFailed:
+      '使用量を更新できませんでした。以下は前回正常に読み込んだ数値です。',
     legacyChat: {
       title: 'アップグレード前の Chat の会話',
       description:
@@ -736,6 +738,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     agentDeleted: '削除済み',
     builtinChat: 'Agent なしのチャット',
     otherUse: {
+      refreshFailed:
+        'その他のモデル使用を更新できませんでした。以下は前回正常に読み込んだ数値です。',
       sources: {
         knowledgeIndexing: 'ナレッジベースのインデックス作成',
         knowledgeSearch: 'ナレッジベース検索',
@@ -1931,7 +1935,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       delete: '削除',
       deleteTitle: '{{title}}を削除しますか？',
       deleteDescription:
-        'そのモデルを使用するエージェントは、別のモデルが与えられるまで応答を停止し、そのモデルの価格は削除されます。',
+        'そのモデルを使う Agent は、別のモデルが設定されるまで応答しなくなります。使用量とモデル価格はレポート用に保持されます。',
       deleted: '{{title}}を削除しました。',
     },
     connection: {
@@ -2017,6 +2021,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       runner: 'Coding Agent（コーディングツール）',
     },
     price: {
+      reload: '最新の価格を読み込む',
+      changed:
+        '編集中に他の人がこの価格を保存しました。最新の価格を読み込んでから、もう一度変更してください。',
+      changedTitle: 'この価格は変更されました',
       conflict:
         '他の人が価格を変更しました。最新の価格を表示したので、もう一度変更してください。',
       unpriceDescription:

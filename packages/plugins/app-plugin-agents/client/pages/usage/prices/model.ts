@@ -77,6 +77,38 @@ function inputOf(price: ModelPrice): ModelPriceInput {
   };
 }
 
+/** Whether two reads of one price are the same version: both absent, or the same row as last saved. */
+export function samePrice(
+  a: ModelPrice | null | undefined,
+  b: ModelPrice | null | undefined,
+): boolean {
+  return (
+    (a?.id ?? null) === (b?.id ?? null) &&
+    (a?.updatedAt ?? null) === (b?.updatedAt ?? null)
+  );
+}
+
+/** A price changed since the dialog read it: the change would overwrite someone else's. */
+export class PriceChangedError extends Error {
+  public constructor() {
+    super('The price changed since it was read.');
+    this.name = 'PriceChangedError';
+  }
+}
+
+/**
+ * Refuses a change of the price `key` unless it is still the one the editor read (`base`): the table's revision lets
+ * another row's change merge, but never a stale draft of the same row.
+ */
+export function assertUnchanged(
+  latest: PricesAnswer,
+  key: PriceKey,
+  base: ModelPrice | null,
+): void {
+  if (!samePrice(exactPrice(latest.items, key), base))
+    throw new PriceChangedError();
+}
+
 /** The table with one row set to `values`, or the row added; the other rows and the subscriptions stay as they are. */
 export function withPrice(
   answer: PricesAnswer,

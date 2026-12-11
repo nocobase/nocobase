@@ -39,6 +39,7 @@ import { Switch } from '../../../components/ui/switch.js';
 import { useNotify } from '../../../hooks/use-notify.js';
 import { cn } from 'cn';
 import {
+  assertUnchanged,
   exactPrice,
   toolKey,
   toolPrices,
@@ -87,16 +88,26 @@ export function ToolPanel({
         throw error;
       },
     );
-  const savePrice = (model: string, values: PriceValues) =>
+  const savePrice = (
+    model: string,
+    values: PriceValues,
+    base: ModelPrice | null,
+  ) =>
     reported(
-      saver.save((latest) => withPrice(latest, toolKey(tool, model), values)),
+      saver.save((latest) => {
+        assertUnchanged(latest, toolKey(tool, model), base);
+        return withPrice(latest, toolKey(tool, model), values);
+      }),
       editing?.kind === 'rule'
         ? t('prices.tool.ruleAdded', { model })
         : t('prices.price.saved', { model }),
     );
-  const removePrice = (model: string) =>
+  const removePrice = (model: string, base: ModelPrice | null) =>
     reported(
-      saver.save((latest) => withoutPrice(latest, toolKey(tool, model))),
+      saver.save((latest) => {
+        assertUnchanged(latest, toolKey(tool, model), base);
+        return withoutPrice(latest, toolKey(tool, model));
+      }),
       t('prices.price.removed', { model }),
     );
   const editingModel = editing?.kind === 'model' ? editing.model : null;
@@ -271,10 +282,10 @@ export function ToolPanel({
             source={title}
             kind='chat'
             price={editingPrice}
-            onSave={(values, model) => savePrice(model, values)}
+            onSave={(values, model, base) => savePrice(model, values, base)}
             onRemove={
               editingPrice && editingModel
-                ? () => removePrice(editingModel)
+                ? (base) => removePrice(editingModel, base)
                 : undefined
             }
           />
@@ -303,8 +314,8 @@ export function ToolPanel({
                   variant='destructive'
                   disabled={saver.pending}
                   onClick={() => {
-                    const model = removing!.model;
-                    void removePrice(model)
+                    const rule = removing!;
+                    void removePrice(rule.model, rule)
                       .catch(() => undefined)
                       .finally(() => setRemoving(null));
                   }}

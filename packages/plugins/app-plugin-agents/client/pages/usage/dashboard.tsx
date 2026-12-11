@@ -576,7 +576,13 @@ function UsageTable({
   const badges = useAgentBadges();
   const linkToAgent =
     agentRouteId === undefined || hasAgentPage
-      ? (key: string) => (agents.get(key)?.deleted ? null : agentLink(key))
+      ? (key: string) => {
+          // Only an agent of its own, still there, has a page to go to.
+          const agent = agents.get(key);
+          return agent && agent.hasPage && !agent.deleted
+            ? agentLink(key)
+            : null;
+        }
       : () => null;
   const rowText = useRowText(groupBy);
   const tokens = (value: number) => formatTokens(value, locale);
@@ -910,44 +916,48 @@ function UsageView({
   );
   const rowText = useRowText(usage.data?.groupBy ?? params.groupBy ?? 'agent');
 
-  const exportReport = usage.data
-    ? (format: 'csv' | 'json') => {
-        const report = usage.data;
-        const name = `usage-${report.groupBy}-${report.from}-${report.to}`;
-        if (format === 'json')
-          download(
-            `${JSON.stringify(report, null, 2)}\n`,
-            `${name}.json`,
-            'application/json',
-          );
-        else
-          download(
-            usageCsv(
-              report,
-              {
-                group: groupLabel(report.groupBy),
-                total: t('usage.total'),
-                columns: {
-                  ...Object.fromEntries(
-                    COLUMNS.map((column) => [
-                      column,
-                      t(`usage.columns.${column}`),
-                    ]),
-                  ),
-                  duration: t('usage.export.durationMs'),
-                  reasoning: t('usage.export.reasoning'),
+  // Only the report of the filters on screen, read successfully: never one kept while another loads or after a failure.
+  const current = usage.isPlaceholderData ? undefined : usage.data;
+  const otherCurrent = otherUse.isPlaceholderData ? undefined : otherUse.data;
+  const exportReport =
+    current && usage.isSuccess
+      ? (format: 'csv' | 'json') => {
+          const report = current;
+          const name = `usage-${report.groupBy}-${report.from}-${report.to}`;
+          if (format === 'json')
+            download(
+              `${JSON.stringify(report, null, 2)}\n`,
+              `${name}.json`,
+              'application/json',
+            );
+          else
+            download(
+              usageCsv(
+                report,
+                {
+                  group: groupLabel(report.groupBy),
+                  total: t('usage.total'),
+                  columns: {
+                    ...Object.fromEntries(
+                      COLUMNS.map((column) => [
+                        column,
+                        t(`usage.columns.${column}`),
+                      ]),
+                    ),
+                    duration: t('usage.export.durationMs'),
+                    reasoning: t('usage.export.reasoning'),
+                  },
                 },
-              },
-              rowText,
-            ),
-            `${name}.csv`,
-            'text/csv;charset=utf-8',
-          );
-      }
-    : null;
+                rowText,
+              ),
+              `${name}.csv`,
+              'text/csv;charset=utf-8',
+            );
+        }
+      : null;
 
   let content: ReactElement;
-  if (usage.isError && !usage.data)
+  if (usage.isError && !current)
     content = (
       <AgLoadError
         title={t('usage.loadFailed')}
@@ -960,7 +970,7 @@ function UsageView({
     const report = usage.data;
     content = (
       <>
-        <KeyFigures report={report} otherUse={otherUse.data} />
+        <KeyFigures report={report} otherUse={otherCurrent} />
         {report.rows.length > 0 ? (
           <TrendChart report={report} groupBy={report.groupBy} />
         ) : null}
@@ -1009,20 +1019,33 @@ function UsageView({
         fetching={usage.isFetching && Boolean(usage.data)}
         exportReport={exportReport}
       />
-      {content}
-      {otherUse.isError && !otherUse.data ? (
+      {usage.isError && current ? (
+        // Kept from the last read, and said so: a refresh that failed never passes for the latest figures.
         <AgLoadError
-          title={t('usage.otherUse.loadFailed')}
+          title={t('usage.refreshFailed')}
+          error={usage.error}
+          onRetry={() => void usage.refetch()}
+        />
+      ) : null}
+      {content}
+      {otherUse.isError ? (
+        <AgLoadError
+          title={t(
+            otherCurrent
+              ? 'usage.otherUse.refreshFailed'
+              : 'usage.otherUse.loadFailed',
+          )}
           error={otherUse.error}
           onRetry={() => void otherUse.refetch()}
         />
-      ) : otherUse.data ? (
+      ) : null}
+      {otherCurrent ? (
         <>
           <LegacyChatUse
-            rows={otherUse.data.legacyChat}
+            rows={otherCurrent.legacyChat}
             onSetPrices={onSetPrices}
           />
-          <OtherModelUse report={otherUse.data} onSetPrices={onSetPrices} />
+          <OtherModelUse report={otherCurrent} onSetPrices={onSetPrices} />
         </>
       ) : null}
     </div>

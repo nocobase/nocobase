@@ -718,6 +718,8 @@ const deDE: LocaleResource<typeof enUS> = {
     consultation: 'Konsultation',
   },
   usage: {
+    refreshFailed:
+      'Die Nutzung konnte nicht aktualisiert werden. Die Zahlen unten stammen vom letzten erfolgreichen Laden.',
     legacyChat: {
       title: 'Chat-Unterhaltungen vor dem Upgrade',
       description:
@@ -750,6 +752,8 @@ const deDE: LocaleResource<typeof enUS> = {
     agentDeleted: 'Gelöscht',
     builtinChat: 'Chat ohne Agent',
     otherUse: {
+      refreshFailed:
+        'Die sonstige Modellnutzung konnte nicht aktualisiert werden. Die Zahlen unten stammen vom letzten erfolgreichen Laden.',
       sources: {
         knowledgeIndexing: 'Indexierung der Wissensdatenbank',
         knowledgeSearch: 'Suche in der Wissensdatenbank',
@@ -1973,7 +1977,7 @@ const deDE: LocaleResource<typeof enUS> = {
       delete: 'Löschen',
       deleteTitle: '{{title}} löschen?',
       deleteDescription:
-        'Agenten, die seine Modelle verwenden, antworten nicht mehr, bis ihnen ein anderes gegeben wird, und seine Modellpreise werden gelöscht.',
+        'Agenten, die seine Modelle verwenden, antworten nicht mehr, bis ihnen ein anderes gegeben wird. Seine Nutzung und seine Modellpreise bleiben für die Berichte erhalten.',
       deleted: '{{title}} gelöscht.',
     },
     connection: {
@@ -2061,6 +2065,10 @@ const deDE: LocaleResource<typeof enUS> = {
       runner: 'Coding Agents (Codierungstools)',
     },
     price: {
+      reload: 'Aktuellen Preis laden',
+      changed:
+        'Jemand anderes hat diesen Preis gespeichert, während Sie ihn bearbeitet haben. Laden Sie die aktuelle Fassung und nehmen Sie Ihre Änderung erneut vor.',
+      changedTitle: 'Dieser Preis wurde geändert',
       conflict:
         'Jemand anderes hat die Preise inzwischen geändert. Die aktuellen Preise werden angezeigt; nehmen Sie Ihre Änderung erneut vor.',
       unpriceDescription:

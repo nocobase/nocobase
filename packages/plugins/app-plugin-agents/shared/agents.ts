@@ -242,6 +242,11 @@ export interface AgentName {
   readonly type: 'chat' | 'coding';
   /** Removed: its runs still name it, but it has no page any more. */
   readonly deleted: boolean;
+  /**
+   * Whether it is an agent of its own, with a page; false for a model service's model an application's assistant
+   * chatted with directly, which only its usage names.
+   */
+  readonly hasPage: boolean;
 }
 
 /** An agent the caller may give work to: what it is good at, and whether it can take work now. */

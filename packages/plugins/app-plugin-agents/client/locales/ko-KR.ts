@@ -687,6 +687,8 @@ const koKR: LocaleResource<typeof enUS> = {
     consultation: '상담',
   },
   usage: {
+    refreshFailed:
+      '사용량을 새로 고치지 못했습니다. 아래 수치는 마지막으로 성공한 불러오기의 결과입니다.',
     legacyChat: {
       title: '업그레이드 이전의 Chat 대화',
       description:
@@ -719,6 +721,8 @@ const koKR: LocaleResource<typeof enUS> = {
     agentDeleted: '삭제됨',
     builtinChat: 'Agent 없는 채팅',
     otherUse: {
+      refreshFailed:
+        '기타 모델 사용을 새로 고치지 못했습니다. 아래 수치는 마지막으로 성공한 불러오기의 결과입니다.',
       sources: {
         knowledgeIndexing: '지식 베이스 색인',
         knowledgeSearch: '지식 베이스 검색',
@@ -1898,7 +1902,7 @@ const koKR: LocaleResource<typeof enUS> = {
       delete: '삭제',
       deleteTitle: '{{title}}을(를) 삭제할까요?',
       deleteDescription:
-        '이 서비스의 모델을 쓰는 Agent는 다른 모델을 받을 때까지 답하지 않으며, 모델 가격도 삭제됩니다.',
+        '이 서비스의 모델을 쓰는 Agent는 다른 모델을 지정할 때까지 응답하지 않습니다. 사용량과 모델 가격은 보고서를 위해 유지됩니다.',
       deleted: '{{title}}을(를) 삭제했습니다.',
     },
     connection: {
@@ -1983,6 +1987,10 @@ const koKR: LocaleResource<typeof enUS> = {
       runner: 'Coding Agent(코딩 도구)',
     },
     price: {
+      reload: '최신 가격 불러오기',
+      changed:
+        '편집하는 동안 다른 사람이 이 가격을 저장했습니다. 최신 가격을 불러온 뒤 다시 변경하세요.',
+      changedTitle: '이 가격이 변경되었습니다',
       conflict:
         '그 사이 다른 사람이 가격을 변경했습니다. 최신 가격을 표시했으니 다시 변경하세요.',
       unpriceDescription:

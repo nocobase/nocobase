@@ -651,6 +651,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     consultation: '諮詢',
   },
   usage: {
+    refreshFailed: '用量重新整理失敗，下方仍是上次成功載入的資料。',
     legacyChat: {
       title: '升級前的 Chat 對話',
       description:
@@ -683,6 +684,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     agentDeleted: '已刪除',
     builtinChat: '未選擇 Agent 的對話',
     otherUse: {
+      refreshFailed: '其他模型用量重新整理失敗，下方仍是上次成功載入的資料。',
       sources: {
         knowledgeIndexing: '知識庫索引',
         knowledgeSearch: '知識庫搜尋',
@@ -1917,7 +1919,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       delete: '刪除',
       deleteTitle: '刪除{{title}}？',
       deleteDescription:
-        '使用其模型的代理將停止回答，直到獲得另一個模型，並且其模型價格將被刪除。',
+        '使用它的模型的 Agent 將停止回答，直到改用其他模型。它的用量和模型價格會保留，供報表使用。',
       deleted: '{{title}} 已刪除。',
     },
     connection: {
@@ -2000,6 +2002,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       runner: 'Coding Agent（程式設計工具）',
     },
     price: {
+      reload: '載入最新價格',
+      changed: '你編輯期間，其他人儲存了這筆價格。請載入最新價格後再修改。',
+      changedTitle: '這筆價格已被修改',
       conflict: '價格已被他人修改，已顯示最新價格，請重新修改。',
       unpriceDescription:
         '取消後，它的用量在報表中的費用顯示為「—」，直到重新定價。',

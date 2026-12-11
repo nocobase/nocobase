@@ -1139,6 +1139,11 @@ export const AgentNameSchema: z.ZodType<AgentName> = z
     deleted: z
       .boolean()
       .describe('Whether the agent was removed; its runs still name it.'),
+    hasPage: z
+      .boolean()
+      .describe(
+        "Whether it is an agent of its own; false for a model service's model an application's assistant chatted with directly, named by its usage.",
+      ),
   })
   .meta({ ref: 'AgentsAgentName' });
 

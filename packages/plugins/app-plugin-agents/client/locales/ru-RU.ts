@@ -730,6 +730,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     consultation: 'Консультация',
   },
   usage: {
+    refreshFailed:
+      'Не удалось обновить использование. Ниже показаны данные последней успешной загрузки.',
     legacyChat: {
       title: 'Разговоры в Chat до обновления',
       description:
@@ -762,6 +764,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     agentDeleted: 'Удалён',
     builtinChat: 'Чат без агента',
     otherUse: {
+      refreshFailed:
+        'Не удалось обновить прочее использование моделей. Ниже показаны данные последней успешной загрузки.',
       sources: {
         knowledgeIndexing: 'Индексация базы знаний',
         knowledgeSearch: 'Поиск по базе знаний',
@@ -1983,7 +1987,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       delete: 'Удалить',
       deleteTitle: 'Удалить {{title}}?',
       deleteDescription:
-        'Agent, использующие его модели, перестанут отвечать, пока им не назначат другие, а цены его моделей будут удалены.',
+        'Агенты, использующие его модели, перестанут отвечать, пока им не назначат другую. Его использование и цены моделей сохраняются для отчётов.',
       deleted: '{{title}} удалён.',
     },
     connection: {
@@ -2068,6 +2072,10 @@ const ruRU: LocaleResource<typeof enUS> = {
       runner: 'Coding Agent (инструменты программирования)',
     },
     price: {
+      reload: 'Загрузить актуальную цену',
+      changed:
+        'Пока вы редактировали эту цену, её сохранил кто-то другой. Загрузите актуальную версию и внесите изменение ещё раз.',
+      changedTitle: 'Эта цена изменилась',
       conflict:
         'Кто-то другой тем временем изменил цены. Показаны актуальные цены; внесите изменение ещё раз.',
       unpriceDescription:

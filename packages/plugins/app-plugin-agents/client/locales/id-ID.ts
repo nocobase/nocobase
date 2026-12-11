@@ -694,6 +694,8 @@ const idID: LocaleResource<typeof enUS> = {
     consultation: 'Konsultasi',
   },
   usage: {
+    refreshFailed:
+      'Tidak dapat memperbarui penggunaan. Angka di bawah berasal dari pemuatan terakhir yang berhasil.',
     legacyChat: {
       title: 'Percakapan Chat sebelum peningkatan',
       description:
@@ -726,6 +728,8 @@ const idID: LocaleResource<typeof enUS> = {
     agentDeleted: 'Dihapus',
     builtinChat: 'Chat tanpa agen',
     otherUse: {
+      refreshFailed:
+        'Tidak dapat memperbarui penggunaan model lain. Angka di bawah berasal dari pemuatan terakhir yang berhasil.',
       sources: {
         knowledgeIndexing: 'Pengindeksan basis pengetahuan',
         knowledgeSearch: 'Pencarian basis pengetahuan',
@@ -1918,7 +1922,7 @@ const idID: LocaleResource<typeof enUS> = {
       delete: 'Hapus',
       deleteTitle: 'Hapus {{title}}?',
       deleteDescription:
-        'Agen yang menggunakan modelnya berhenti menjawab sampai mereka diberikan model lain, dan harga modelnya dihapus.',
+        'Agen yang memakai modelnya berhenti menjawab sampai diberi model lain. Penggunaan dan harga modelnya tetap disimpan untuk laporan.',
       deleted: '{{title}} dihapus.',
     },
     connection: {
@@ -2003,6 +2007,10 @@ const idID: LocaleResource<typeof enUS> = {
       runner: 'Coding Agent (alat pemrograman)',
     },
     price: {
+      reload: 'Muat harga terbaru',
+      changed:
+        'Orang lain menyimpan harga ini saat Anda mengeditnya. Muat versi terbaru, lalu lakukan perubahan Anda lagi.',
+      changedTitle: 'Harga ini telah berubah',
       conflict:
         'Orang lain telah mengubah harga sementara itu. Harga terbaru ditampilkan; lakukan perubahan Anda lagi.',
       unpriceDescription:

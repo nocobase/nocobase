@@ -124,8 +124,14 @@ function: Agent configuration and runs
   {
     "key": "agents.usage-history-kept",
     "title": "An administrator deletes a model service and its usage keeps its cost",
-    "expected": "After the model service or a conversation is deleted, the usage page still shows the earlier turns with their cost, and the Prices tab lists the service as Deleted with its prices kept.",
+    "expected": "After the model service is deleted, the usage page still shows the earlier Chat turns on its models with their cost, and the Prices tab lists the service as Deleted with its prices kept.",
     "permission": true
+  },
+  {
+    "key": "agents.usage-conversation-deleted",
+    "title": "A member deletes a conversation and its usage stays in the report",
+    "expected": "After the member deletes a Chat conversation, the usage page still counts its turns, tokens and cost under its agent and the member for that period.",
+    "permission": false
   },
   {
     "key": "agents.usage-export",
@@ -140,9 +146,15 @@ function: Agent configuration and runs
     "permission": true
   },
   {
+    "key": "agents.prices-unprice",
+    "title": "An administrator removes the price of a model",
+    "expected": "After confirming Remove price in the price dialog, the model reads Unpriced on the Prices tab and its usage costs read “—” on the usage page; cancelling the confirmation keeps the price.",
+    "permission": true
+  },
+  {
     "key": "agents.prices-conflict",
     "title": "Two administrators change prices at the same time",
-    "expected": "The second save made from the older table is refused with a message that someone else changed the prices, the latest prices are shown, and neither administrator's saved price is lost.",
+    "expected": "The second save made from the older table is refused with a message that someone else changed the prices, the latest prices are shown, a dialog left open on a price that changed asks to load it before saving, and neither administrator's saved price is lost.",
     "permission": true
   },
   {

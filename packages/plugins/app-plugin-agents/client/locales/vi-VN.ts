@@ -698,6 +698,8 @@ const viVN: LocaleResource<typeof enUS> = {
     consultation: 'Tư vấn',
   },
   usage: {
+    refreshFailed:
+      'Không thể làm mới mức sử dụng. Số liệu bên dưới là từ lần tải thành công gần nhất.',
     legacyChat: {
       title: 'Trò chuyện Chat trước khi nâng cấp',
       description:
@@ -730,6 +732,8 @@ const viVN: LocaleResource<typeof enUS> = {
     agentDeleted: 'Đã xóa',
     builtinChat: 'Trò chuyện không có agent',
     otherUse: {
+      refreshFailed:
+        'Không thể làm mới mức sử dụng mô hình khác. Số liệu bên dưới là từ lần tải thành công gần nhất.',
       sources: {
         knowledgeIndexing: 'Lập chỉ mục cơ sở tri thức',
         knowledgeSearch: 'Tìm kiếm cơ sở tri thức',
@@ -1918,7 +1922,7 @@ const viVN: LocaleResource<typeof enUS> = {
       delete: 'Xóa',
       deleteTitle: 'Xóa {{title}}?',
       deleteDescription:
-        'Các đại lý sử dụng mô hình của nó sẽ ngừng trả lời cho đến khi họ được cung cấp một mô hình khác và giá mô hình của nó sẽ bị xóa.',
+        'Các agent dùng mô hình của nó sẽ ngừng trả lời cho đến khi được chọn mô hình khác. Mức sử dụng và giá mô hình của nó được giữ lại cho báo cáo.',
       deleted: '{{title}} đã bị xóa.',
     },
     connection: {
@@ -2004,6 +2008,10 @@ const viVN: LocaleResource<typeof enUS> = {
       runner: 'Coding Agent (công cụ lập trình)',
     },
     price: {
+      reload: 'Tải giá mới nhất',
+      changed:
+        'Người khác đã lưu giá này trong lúc bạn chỉnh sửa. Hãy tải phiên bản mới nhất rồi thực hiện lại thay đổi.',
+      changedTitle: 'Giá này đã thay đổi',
       conflict:
         'Người khác đã thay đổi giá trong lúc này. Giá mới nhất đang được hiển thị; hãy thực hiện lại thay đổi của bạn.',
       unpriceDescription:

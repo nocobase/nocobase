@@ -93,6 +93,16 @@ describe('Agent management › Usage', () => {
         legacyChat: [],
       }),
       'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
+      'agents/agentNames': () => [
+        {
+          id: 'a1',
+          name: 'A1',
+          nameText: null,
+          type: 'coding',
+          deleted: false,
+          hasPage: true,
+        },
+      ],
       agents: () => [],
       'agents/users': () => [],
     });
@@ -112,7 +122,7 @@ describe('Agent management › Usage', () => {
         '/settings/usage',
       );
       expect(
-        await screen.findByRole('cell', { name: 'A1' }),
+        await screen.findByRole('cell', { name: /^A1/u }),
       ).toBeInTheDocument();
       expect(routeExists).toHaveBeenCalledWith(
         '@nocobase/app-plugin-agents:agents',
@@ -321,6 +331,7 @@ describe('Agent management › Usage', () => {
         nameText: null,
         type: 'chat',
         deleted: false,
+        hasPage: true,
       },
       {
         id: 'a2',
@@ -328,6 +339,7 @@ describe('Agent management › Usage', () => {
         nameText: null,
         type: 'coding',
         deleted: true,
+        hasPage: true,
       },
     ];
     api.routes['agents/usage'] = () => ({
@@ -378,6 +390,120 @@ describe('Agent management › Usage', () => {
     expect(
       screen.queryByRole('button', { name: 'usage.filters.reset' }),
     ).toBeNull();
+  });
+
+  it('names the Chat usage of a model with no agent of its own, offers it as a filter and links nowhere', async () => {
+    api.routes['agents/agentNames'] = () => [
+      {
+        id: 'chat-x',
+        name: 'Team · gpt-5',
+        nameText: null,
+        type: 'chat',
+        deleted: false,
+        hasPage: false,
+      },
+    ];
+    api.routes['agents/usage'] = () => ({
+      ...report('agent'),
+      rows: [row('chat-x', { name: 'Team · gpt-5' })],
+    });
+    routeExists.mockReturnValue(true);
+    renderRoute(
+      <AgentsMountContext.Provider value={settingsMount('/settings/agents')}>
+        <UsagePage />
+      </AgentsMountContext.Provider>,
+      '/settings/usage',
+      '/settings/usage',
+    );
+    const cell = await screen.findByRole('cell', { name: /Team · gpt-5/u });
+    expect(cell).toHaveTextContent('agents.kinds.badgeChat');
+    expect(within(cell).queryByRole('link')).toBeNull();
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'usage.filters.agent' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Team · gpt-5/u }),
+    );
+    await waitFor(() =>
+      expect(usageCalls().at(-1)?.query).toMatchObject({ agentId: 'chat-x' }),
+    );
+  });
+
+  it('exports only the report of the filters on screen, once it has loaded', async () => {
+    let answer!: (report: UsageReport) => void;
+    api.routes['agents/usage'] = (request) =>
+      request.query.agentType === 'runner'
+        ? new Promise<UsageReport>((resolve) => {
+            answer = resolve;
+          })
+        : report('agent');
+    renderRoute(<UsagePage />, '/usage', '/usage');
+    await screen.findByRole('link', { name: 'A1' });
+    const exporter = screen.getByRole('button', { name: 'usage.export.label' });
+    expect(exporter).toBeEnabled();
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'usage.filters.agentType' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'agents.kinds.coding' }),
+    );
+    // The earlier report stays on screen while the new one loads, but cannot be downloaded as the new one.
+    await waitFor(() => expect(exporter).toBeDisabled());
+    answer({ ...report('agent'), rows: [] });
+    await waitFor(() => expect(exporter).toBeEnabled());
+  });
+
+  it('says a refresh failed while it keeps the figures last loaded, and reads them again on retry', async () => {
+    let fail = false;
+    api.routes['agents/usage'] = (request) => {
+      if (fail) throw new FakeApiError(503);
+      return report(request.query.groupBy as UsageReport['groupBy']);
+    };
+    api.routes['agents/usage/models'] = () => {
+      if (fail) throw new FakeApiError(503);
+      return {
+        from: DAY,
+        to: DAY,
+        rows: [
+          {
+            purpose: 'embedding',
+            source: 'knowledge.indexing',
+            modelService: 'local',
+            model: 'embed',
+            calls: 1,
+            units: 1,
+            inputTokens: 10,
+            outputTokens: 0,
+            cost: null,
+          },
+        ],
+        daily: [],
+        legacyChat: [],
+      };
+    };
+    renderRoute(<UsagePage />, '/usage', '/usage');
+    await screen.findByRole('region', { name: 'usage.otherUse.title' });
+    fail = true;
+    await userEvent.click(
+      screen.getByRole('button', { name: 'common.refresh' }),
+    );
+    expect(await screen.findByText('usage.refreshFailed')).toBeVisible();
+    expect(screen.getByText('usage.otherUse.refreshFailed')).toBeVisible();
+    // The figures last loaded stay, said to be older, and none of them can be exported as current.
+    expect(screen.getByRole('link', { name: 'A1' })).toBeVisible();
+    expect(
+      screen.getByRole('region', { name: 'usage.otherUse.title' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'usage.export.label' }),
+    ).toBeDisabled();
+    fail = false;
+    for (const retry of screen.getAllByRole('button', { name: 'common.retry' }))
+      await userEvent.click(retry);
+    await waitFor(() => {
+      expect(screen.queryByText('usage.refreshFailed')).toBeNull();
+      expect(screen.queryByText('usage.otherUse.refreshFailed')).toBeNull();
+    });
   });
 
   it('offers no group filter where the application has no groups', async () => {

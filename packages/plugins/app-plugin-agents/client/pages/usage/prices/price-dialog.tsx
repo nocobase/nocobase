@@ -22,6 +22,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../../components/ui/alert-dialog.js';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '../../../components/ui/alert.js';
 import { Button } from '../../../components/ui/button.js';
 import {
   Dialog,
@@ -55,6 +60,7 @@ import { Textarea } from '../../../components/ui/textarea.js';
 import {
   amountProblem,
   currencyOptions,
+  samePrice,
   draftOf,
   parseAmount,
   pricedByOutput,
@@ -99,9 +105,14 @@ export interface PriceDialogProps {
   readonly kind: PricedModelKind;
   /** The price saved for exactly this model, or null. */
   readonly price: ModelPrice | null;
-  readonly onSave: (values: PriceValues, model: string) => Promise<unknown>;
-  /** Removes the saved price; absent when there is none to remove. */
-  readonly onRemove?: () => Promise<unknown>;
+  /** Saves `values` as the price of `model`, refused when the price is no longer `base`, the one the draft started from. */
+  readonly onSave: (
+    values: PriceValues,
+    model: string,
+    base: ModelPrice | null,
+  ) => Promise<unknown>;
+  /** Removes the saved price unless it is no longer `base`; absent when there is none to remove. */
+  readonly onRemove?: (base: ModelPrice | null) => Promise<unknown>;
 }
 
 export function PriceDialog(props: PriceDialogProps): ReactElement {
@@ -125,6 +136,9 @@ function PriceForm({
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [draft, setDraft] = useState(() => draftOf(price));
+  // The price the draft started from: once the saved one differs, the draft would overwrite someone else's change.
+  const [base, setBase] = useState(price);
+  const stale = !samePrice(base, price);
   const [pattern, setPattern] = useState('');
   // A first price's cache follows its input until either cache amount is typed.
   const [cacheTyped, setCacheTyped] = useState(price !== null);
@@ -153,7 +167,7 @@ function PriceForm({
 
   const submit = async () => {
     setShown(true);
-    if (!valid || saving) return;
+    if (!valid || saving || stale) return;
     setSaving(true);
     try {
       const values: PriceValues = {
@@ -164,7 +178,7 @@ function PriceForm({
         currency: draft.currency,
         note: draft.note.trim() || null,
       };
-      await onSave(values, name);
+      await onSave(values, name, base);
       onOpenChange(false);
     } catch {
       // The caller reports the failure; what was typed stays for another try.
@@ -177,7 +191,7 @@ function PriceForm({
     if (!onRemove) return;
     setSaving(true);
     try {
-      await onRemove();
+      await onRemove(base);
       setConfirming(false);
       onOpenChange(false);
     } catch {
@@ -208,6 +222,26 @@ function PriceForm({
         }}
       >
         <FieldGroup className='min-h-0 flex-1 gap-4 overflow-y-auto'>
+          {stale ? (
+            <Alert role='alert'>
+              <AlertTitle>{t('prices.price.changedTitle')}</AlertTitle>
+              <AlertDescription className='flex flex-col items-start gap-2'>
+                {t('prices.price.changed')}
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={() => {
+                    setDraft(draftOf(price));
+                    setBase(price);
+                    setCacheTyped(price !== null);
+                  }}
+                >
+                  {t('prices.price.reload')}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {model === null ? (
             <Field data-invalid={(shown && patternMissing) || undefined}>
               <FieldLabel htmlFor='ag-price-pattern'>
@@ -326,7 +360,7 @@ function PriceForm({
               type='button'
               variant='ghost'
               className='text-destructive sm:mr-auto'
-              disabled={saving}
+              disabled={saving || stale}
               onClick={() => setConfirming(true)}
             >
               {t('prices.price.unprice')}
@@ -343,7 +377,7 @@ function PriceForm({
             >
               {t('actions.cancel')}
             </Button>
-            <Button type='submit' disabled={saving}>
+            <Button type='submit' disabled={saving || stale}>
               {t('actions.save')}
             </Button>
           </div>

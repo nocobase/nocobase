@@ -309,6 +309,7 @@ const zhCN: AgentsResource = {
   scopes: { workdir: '工作目录' },
   subjects: { conversation: '对话', consultation: '咨询' },
   usage: {
+    refreshFailed: '用量刷新失败，下方仍是上次成功加载的数据。',
     legacyChat: {
       title: '升级前的 Chat 对话',
       description:
@@ -341,6 +342,7 @@ const zhCN: AgentsResource = {
     agentDeleted: '已删除',
     builtinChat: '未选择 Agent 的对话',
     otherUse: {
+      refreshFailed: '其他模型用量刷新失败，下方仍是上次成功加载的数据。',
       sources: {
         knowledgeIndexing: '知识库索引',
         knowledgeSearch: '知识库搜索',

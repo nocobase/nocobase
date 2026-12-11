@@ -263,6 +263,7 @@ export async function agentDirectory(
     nameText: i18nTextOf(record.nameText),
     type: record.type === 'online' ? 'chat' : 'coding',
     deleted: record.deletedAt != null,
+    hasPage: true,
   }));
 }
 

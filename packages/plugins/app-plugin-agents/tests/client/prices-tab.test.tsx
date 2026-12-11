@@ -352,6 +352,70 @@ describe('Agent management › Usage › Prices', () => {
     );
   });
 
+  it('never saves a draft over a change someone else made to the same price', async () => {
+    state.prices = {
+      ...state.prices,
+      items: [price({ note: 'Old note' })],
+      online: [online('team', 'mock-model')],
+    };
+    // Someone saves a new note for the price while the dialog is open: the first save is refused.
+    let refused = false;
+    api.routes['PUT agents/prices'] = () => {
+      if (!refused) {
+        refused = true;
+        state.prices = {
+          ...state.prices,
+          items: [
+            price({
+              note: 'Their note',
+              updatedAt: '2026-10-02T00:00:00.000Z',
+            }),
+          ],
+          revision: 'r1',
+        };
+        throw new FakeApiError(409, 'REVISION_CONFLICT');
+      }
+      return state.prices;
+    };
+    renderPrices();
+    const dialog = await editRow('Team · mock-model');
+    const input = within(dialog).getByRole('textbox', {
+      name: 'prices.price.input',
+    });
+    await userEvent.clear(input);
+    await userEvent.type(input, '4');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'actions.save' }),
+    );
+    // The latest table is read, and the draft started from the older price: it cannot be saved as it is.
+    expect(
+      await within(dialog).findByText('prices.price.changedTitle'),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByRole('button', { name: 'actions.save' }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole('button', { name: 'prices.price.unprice' }),
+    ).toBeDisabled();
+    expect(sent('PUT', 'agents/prices')).toHaveLength(1);
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'prices.price.reload' }),
+    );
+    expect(
+      within(dialog).getByRole('textbox', { name: 'prices.price.note' }),
+    ).toHaveValue('Their note');
+    await userEvent.clear(input);
+    await userEvent.type(input, '4');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'actions.save' }),
+    );
+    await waitFor(() => expect(sent('PUT', 'agents/prices')).toHaveLength(2));
+    expect(sent('PUT', 'agents/prices')[1]).toMatchObject({
+      revision: 'r1',
+      prices: [expect.objectContaining({ inputPerM: 4, note: 'Their note' })],
+    });
+  });
+
   it('says another person changed the prices meanwhile and reads them again', async () => {
     state.prices = { ...state.prices, online: [online('team', 'mock-model')] };
     api.routes['PUT agents/prices'] = () => {

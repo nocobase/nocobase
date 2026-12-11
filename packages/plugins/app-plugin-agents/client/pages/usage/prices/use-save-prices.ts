@@ -13,6 +13,7 @@ import { agentsKeys } from '../../../api/keys.js';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
 import { useNotify } from '../../../hooks/use-notify.js';
 import { isRevisionConflict } from '../../../lib/revision.js';
+import { PriceChangedError } from './model.js';
 
 export interface PriceSaver {
   /** Saves the table `change` makes of the latest one; resolves with the saved table. */
@@ -64,7 +65,7 @@ export function usePriceFailure(): (error: unknown) => void {
   const { t } = useTranslation();
   const notify = useNotify();
   return (error) =>
-    isRevisionConflict(error)
+    isRevisionConflict(error) || error instanceof PriceChangedError
       ? notify.error(null, t('prices.price.conflict'))
       : notify.error(error);
 }

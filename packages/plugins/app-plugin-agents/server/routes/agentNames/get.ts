@@ -31,14 +31,20 @@ const agentsListAgentNames: AppApiRouteContribution<AppPluginApplication> =
         // UI-only: the names runs show.
         ...cliRoute(false),
         description:
-          'Every agent there has been, removed ones and the application’s own included, by id and name: what the runs that name them show.',
+          'Every agent there has been, removed ones and the application’s own included, by id and name: what the runs that name them show. Chat turns an application’s assistant had with a model service’s model directly are named by that service and model (`hasPage` false).',
         responses: {
           200: listResponse(AgentNameSchema),
           ...apiErrorResponses,
         },
       }),
       async (context) => {
-        const data = await services.agents.directory(services.tx.read());
+        const agents = await services.agents.directory(services.tx.read());
+        const data = [
+          ...agents,
+          ...(await services.reporting.unrecordedChatAgents(
+            new Set(agents.map((agent) => agent.id)),
+          )),
+        ];
         return context.json({ data, meta: { total: data.length } });
       },
     );

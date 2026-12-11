@@ -25,6 +25,10 @@ const pricesEnUS = {
       runner: 'Coding Agents (coding tools)',
     },
     price: {
+      reload: 'Load the latest price',
+      changed:
+        'Someone else saved this price while you were editing it. Load their version, then make your change again.',
+      changedTitle: 'This price changed',
       conflict:
         'Someone else changed the prices meanwhile. The latest prices are shown; make your change again.',
       unpriceDescription:

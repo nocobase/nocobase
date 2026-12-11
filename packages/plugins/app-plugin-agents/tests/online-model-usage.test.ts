@@ -274,6 +274,44 @@ describe('Chat Agent turn usage', () => {
     ]);
   });
 
+  it('names and offers the Chat usage of an application assistant that chats with a model directly', async () => {
+    vi.spyOn(NativeFileInputs.prototype, 'model').mockResolvedValue(
+      new MockLanguageModelV4({ doStream: [streamed(answer(1))] }),
+    );
+    const id = await createConversation('ticket-helper');
+    expect((await send(id)).status).toBe(200);
+    const agentId = chatAgentId(modelRef.modelService, modelRef.model);
+    // An application's own assistant answers with the model without any Chat Agent record of it.
+    await h.services.tx
+      .read()
+      .repository('agAgents')
+      .deleteMany({ filter: { id: agentId } });
+    const reader = { user: 'reader', can: ['agents.prices/read'] };
+    const byAgent = await h.request('GET', '/agents/usage', reader);
+    expect(byAgent.body.data.rows).toEqual([
+      expect.objectContaining({
+        key: agentId,
+        name: 'Fixture · chat',
+        runs: 1,
+      }),
+    ]);
+    const names = await h.request('GET', '/agents/agentNames', reader);
+    expect(names.body.data).toContainEqual({
+      id: agentId,
+      name: 'Fixture · chat',
+      nameText: null,
+      type: 'chat',
+      deleted: false,
+      hasPage: false,
+    });
+    const filtered = await h.request(
+      'GET',
+      `/agents/usage?agentId=${agentId}`,
+      reader,
+    );
+    expect(filtered.body.data.totals.runs).toBe(1);
+  });
+
   it('records returned usage when a turn is stopped while its tool is running', async () => {
     const started = Promise.withResolvers<void>();
     lookup.mockImplementation((signal) => {

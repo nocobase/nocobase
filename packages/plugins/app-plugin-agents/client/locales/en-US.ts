@@ -318,6 +318,8 @@ const pages = {
   scopes: { workdir: 'Working directory' },
   subjects: { conversation: 'Conversation', consultation: 'Consultation' },
   usage: {
+    refreshFailed:
+      'Could not refresh the usage. The figures below are from the last successful load.',
     legacyChat: {
       title: 'Chat conversations before the upgrade',
       description:
@@ -350,6 +352,8 @@ const pages = {
     agentDeleted: 'Deleted',
     builtinChat: 'Chat without an agent',
     otherUse: {
+      refreshFailed:
+        'Could not refresh the other model use. The figures below are from the last successful load.',
       sources: {
         knowledgeIndexing: 'Knowledge base indexing',
         knowledgeSearch: 'Knowledge base search',

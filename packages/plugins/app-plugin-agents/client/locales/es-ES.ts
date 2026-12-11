@@ -730,6 +730,8 @@ const esES: LocaleResource<typeof enUS> = {
     consultation: 'Consulta',
   },
   usage: {
+    refreshFailed:
+      'No se pudo actualizar el uso. Las cifras de abajo son de la última carga correcta.',
     legacyChat: {
       title: 'Conversaciones de Chat anteriores a la actualización',
       description:
@@ -762,6 +764,8 @@ const esES: LocaleResource<typeof enUS> = {
     agentDeleted: 'Eliminado',
     builtinChat: 'Chat sin agente',
     otherUse: {
+      refreshFailed:
+        'No se pudo actualizar el otro uso de modelos. Las cifras de abajo son de la última carga correcta.',
       sources: {
         knowledgeIndexing: 'Indexación de la base de conocimiento',
         knowledgeSearch: 'Búsqueda en la base de conocimiento',
@@ -1990,7 +1994,7 @@ const esES: LocaleResource<typeof enUS> = {
       delete: 'Eliminar',
       deleteTitle: '¿Eliminar {{title}}?',
       deleteDescription:
-        'Los agentes que utilizan sus modelos dejan de responder hasta que se les proporciona otro y se eliminan los precios de sus modelos.',
+        'Los agentes que usan sus modelos dejan de responder hasta que se les asigne otro. Su uso y sus precios de modelos se conservan para los informes.',
       deleted: '{{title}} eliminado.',
     },
     connection: {
@@ -2077,6 +2081,10 @@ const esES: LocaleResource<typeof enUS> = {
       runner: 'Coding Agents (herramientas de programación)',
     },
     price: {
+      reload: 'Cargar el precio actual',
+      changed:
+        'Otra persona guardó este precio mientras lo editabas. Carga su versión y vuelve a hacer tu cambio.',
+      changedTitle: 'Este precio ha cambiado',
       conflict:
         'Otra persona ha cambiado los precios mientras tanto. Se muestran los precios actuales; vuelve a hacer el cambio.',
       unpriceDescription:

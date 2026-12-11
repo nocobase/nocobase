@@ -26,6 +26,9 @@ const pricesZhCN: PricesLocale = {
       runner: 'Coding Agent（编码工具）',
     },
     price: {
+      reload: '载入最新价格',
+      changed: '你编辑期间，其他人保存了这条价格。请载入最新价格后再修改。',
+      changedTitle: '这条价格已被修改',
       conflict: '价格已被他人修改，已显示最新价格，请重新修改。',
       unpriceDescription:
         '取消后，它的用量在报表中的费用显示为“—”，直到重新定价。',

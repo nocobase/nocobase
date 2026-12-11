@@ -24,6 +24,7 @@ import { Separator } from '../../../components/ui/separator.js';
 import { useNotify } from '../../../hooks/use-notify.js';
 import {
   AGENT_TOOLS,
+  assertUnchanged,
   exactPrice,
   onlineKey,
   pricedByOutput,
@@ -241,12 +242,14 @@ function ServicePrices({
           source={title}
           kind={editing?.kind ?? 'chat'}
           price={editingPrice}
-          onSave={(values) => {
+          onSave={(values, _model, base) => {
             const model = editing!.model;
+            const key = onlineKey(service.name, model);
             return saver
-              .save((latest) =>
-                withPrice(latest, onlineKey(service.name, model), values),
-              )
+              .save((latest) => {
+                assertUnchanged(latest, key, base);
+                return withPrice(latest, key, values);
+              })
               .then(
                 () => notify.success(t('prices.price.saved', { model })),
                 (error: unknown) => {
@@ -257,12 +260,14 @@ function ServicePrices({
           }}
           onRemove={
             editingPrice
-              ? () => {
+              ? (base) => {
                   const model = editing!.model;
+                  const key = onlineKey(service.name, model);
                   return saver
-                    .save((latest) =>
-                      withoutPrice(latest, onlineKey(service.name, model)),
-                    )
+                    .save((latest) => {
+                      assertUnchanged(latest, key, base);
+                      return withoutPrice(latest, key);
+                    })
                     .then(
                       () =>
                         notify.success(t('prices.price.removed', { model })),

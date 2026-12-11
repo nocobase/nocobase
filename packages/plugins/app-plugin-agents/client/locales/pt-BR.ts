@@ -726,6 +726,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     consultation: 'Consulta',
   },
   usage: {
+    refreshFailed:
+      'Não foi possível atualizar o uso. Os números abaixo são do último carregamento bem-sucedido.',
     legacyChat: {
       title: 'Conversas de Chat anteriores à atualização',
       description:
@@ -758,6 +760,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     agentDeleted: 'Excluído',
     builtinChat: 'Chat sem agente',
     otherUse: {
+      refreshFailed:
+        'Não foi possível atualizar o outro uso de modelos. Os números abaixo são do último carregamento bem-sucedido.',
       sources: {
         knowledgeIndexing: 'Indexação da base de conhecimento',
         knowledgeSearch: 'Pesquisa na base de conhecimento',
@@ -1982,7 +1986,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       delete: 'Excluir',
       deleteTitle: 'Excluir {{title}}?',
       deleteDescription:
-        'Os agentes que usam seus modelos param de responder até receberem outro, e seus preços de modelo são excluídos.',
+        'Os agentes que usam seus modelos param de responder até receberem outro. O uso e os preços dos modelos são mantidos para os relatórios.',
       deleted: '{{title}} excluído.',
     },
     connection: {
@@ -2068,6 +2072,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       runner: 'Coding Agents (ferramentas de programação)',
     },
     price: {
+      reload: 'Carregar o preço mais recente',
+      changed:
+        'Outra pessoa salvou este preço enquanto você o editava. Carregue a versão dela e faça sua alteração novamente.',
+      changedTitle: 'Este preço foi alterado',
       conflict:
         'Outra pessoa alterou os preços nesse meio-tempo. Os preços mais recentes estão exibidos; faça sua alteração novamente.',
       unpriceDescription:

@@ -734,6 +734,8 @@ const frFR: LocaleResource<typeof enUS> = {
     consultation: 'Consultations',
   },
   usage: {
+    refreshFailed:
+      'Impossible d’actualiser l’utilisation. Les chiffres ci-dessous datent du dernier chargement réussi.',
     legacyChat: {
       title: 'Conversations Chat antérieures à la mise à jour',
       description:
@@ -766,6 +768,8 @@ const frFR: LocaleResource<typeof enUS> = {
     agentDeleted: 'Supprimé',
     builtinChat: 'Chat sans agent',
     otherUse: {
+      refreshFailed:
+        'Impossible d’actualiser l’autre utilisation de modèles. Les chiffres ci-dessous datent du dernier chargement réussi.',
       sources: {
         knowledgeIndexing: 'Indexation de la base de connaissances',
         knowledgeSearch: 'Recherche dans la base de connaissances',
@@ -1996,7 +2000,7 @@ const frFR: LocaleResource<typeof enUS> = {
       delete: 'Supprimer',
       deleteTitle: 'Supprimer {{title}} ?',
       deleteDescription:
-        "Les agents qui utilisent ses modèles cessent de répondre jusqu'à ce qu'on leur en donne un autre, et ses prix modèles sont supprimés.",
+        'Les agents qui utilisent ses modèles cessent de répondre jusqu’à ce qu’on leur en attribue un autre. Son utilisation et ses prix de modèles sont conservés pour les rapports.',
       deleted: '{{title}} supprimé.',
     },
     connection: {
@@ -2083,6 +2087,10 @@ const frFR: LocaleResource<typeof enUS> = {
       runner: 'Coding Agents (outils de programmation)',
     },
     price: {
+      reload: 'Charger le dernier prix',
+      changed:
+        'Quelqu’un d’autre a enregistré ce prix pendant que vous le modifiiez. Chargez sa version, puis refaites votre modification.',
+      changedTitle: 'Ce prix a changé',
       conflict:
         'Quelqu’un d’autre a modifié les prix entre-temps. Les derniers prix sont affichés ; refaites votre modification.',
       unpriceDescription:
