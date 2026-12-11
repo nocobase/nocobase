@@ -27,8 +27,9 @@ import type { PreparedImMessage } from '../channel.js';
 import { formatImText } from '../channel.js';
 import { evaluateJsonResult } from '../result.js';
 import {
-  maskedSecret,
   PROVIDERS_CONTRIBUTOR,
+  secretItem,
+  settingItem,
   webhookOrigin,
 } from '../../summary.js';
 import { composeImMessage } from '../channel.js';
@@ -127,8 +128,8 @@ export class FeishuWebhookChannel implements ChannelInstance<
     config: FeishuWebhookChannelConfig,
   ): readonly ChannelConfigSummaryItem[] {
     return [
-      { label: 'webhookUrl', value: webhookOrigin(config.webhookUrl) },
-      { label: 'secret', value: maskedSecret(config.secret) },
+      settingItem('webhook', webhookOrigin(config.webhookUrl)),
+      secretItem('signingSecret', config.secret),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(

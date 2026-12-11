@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Logger } from '@nocobase/logging';
-import type { NotificationContent } from './channel-type.js';
+import type { ChannelIssue, NotificationContent } from './channel-type.js';
 import { NOTIFICATION_PROVIDER_ERROR_CATEGORIES } from './types.js';
 
 import type {
@@ -31,6 +31,8 @@ export interface ChannelRuntime {
   readonly channel: NotificationChannel;
   readonly provider: NotificationProvider;
   readonly audience?: ChannelAudience;
+  /** The channel's configuration problems, as `ChannelInstance.diagnose()` reports them. */
+  diagnose?(): readonly ChannelIssue[];
 }
 
 export interface ChannelManagerOptions {
@@ -87,6 +89,11 @@ export class ChannelManager {
 
   audience(name: string): ChannelAudience | undefined {
     return this.runtimes.get(name)?.audience;
+  }
+
+  /** What the channel reports wrong with its configuration; nothing for a channel that is not running. */
+  diagnose(name: string): readonly ChannelIssue[] {
+    return this.runtimes.get(name)?.diagnose?.() ?? [];
   }
 
   /** The channel's own log key for `recipient`, when it names one. */

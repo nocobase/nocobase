@@ -4,7 +4,11 @@ import type {
   ChannelContext,
   NotificationI18nText,
 } from '@nocobase/app-plugin-notification';
-import { maskedSecret, PROVIDERS_CONTRIBUTOR } from '../../summary.js';
+import {
+  PROVIDERS_CONTRIBUTOR,
+  secretItem,
+  settingItem,
+} from '../../summary.js';
 import {
   type NotificationProviderDefinition,
   type ProviderSendResult,
@@ -75,8 +79,8 @@ export class ResendChannel extends MailSenderChannel {
     config: ResendChannelConfig,
   ): readonly ChannelConfigSummaryItem[] {
     return [
-      { label: 'apiKey', value: maskedSecret(config.apiKey) },
-      { label: 'from', value: config.from },
+      secretItem('apiKey', config.apiKey),
+      settingItem('sender', config.from),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(

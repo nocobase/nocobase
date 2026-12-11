@@ -183,9 +183,15 @@ export class NotificationTemplateRegistry {
     };
   }
 
+  /**
+   * The kind rendered with its sample data. `draft` previews unsaved application defaults of a kind with
+   * `applicationTemplate`: an empty or absent part uses the built-in text. Throws `NotificationTemplateInvalidError` when
+   * the draft does not render.
+   */
   public async preview(
     id: string,
     locale: string,
+    draft?: NotificationTemplateEdition['overrides'],
   ): Promise<NotificationTemplatePreview | undefined> {
     const definition = this.definitions.get(id);
     if (!definition) return undefined;
@@ -203,16 +209,27 @@ export class NotificationTemplateRegistry {
           ...(overrides.body !== undefined && { body: overrides.body }),
         },
       };
-      const source = { ...edition.defaults, ...edition.overrides };
+      const source = draft
+        ? {
+            ...edition.defaults,
+            ...(draft.title?.trim() ? { title: draft.title } : {}),
+            ...(draft.body?.trim() ? { body: draft.body } : {}),
+          }
+        : { ...edition.defaults, ...edition.overrides };
+      let sample: NotificationTemplateContent;
+      try {
+        sample = definition.applicationTemplate.sample(effectiveLocale, source);
+      } catch (error) {
+        if (!draft) throw error;
+        throw new NotificationTemplateInvalidError({ cause: error });
+      }
       return {
         synthetic: true,
         requestedLocale: locale,
         effectiveLocale,
         edition,
         definition: source,
-        content: projectContent(
-          definition.applicationTemplate.sample(effectiveLocale, source),
-        ),
+        content: projectContent(sample),
       };
     }
     const render = async (
@@ -309,6 +326,14 @@ export class NotificationTemplateRegistry {
       ),
       ...(policies ? { policies } : {}),
     };
+  }
+}
+
+/** A draft of application defaults that does not render, such as one naming a variable the kind does not have. */
+export class NotificationTemplateInvalidError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('The notification template does not render.', options);
+    this.name = 'NotificationTemplateInvalidError';
   }
 }
 

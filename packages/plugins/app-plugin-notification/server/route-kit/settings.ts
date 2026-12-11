@@ -42,6 +42,7 @@ export const deliveryListQuery: z.ZodObject<{
   from: z.ZodOptional<z.ZodISODateTime>;
   to: z.ZodOptional<z.ZodISODateTime>;
   pageSize: z.ZodDefault<z.ZodCoercedNumber>;
+  page: z.ZodOptional<z.ZodCoercedNumber>;
   pageToken: z.ZodOptional<z.ZodString>;
 }> = z.object({
   status: z.enum(DELIVERY_OUTCOMES).optional().meta({
@@ -73,7 +74,14 @@ export const deliveryListQuery: z.ZodObject<{
     .min(1)
     .max(MAX_LOG_PAGE_SIZE)
     .default(DEFAULT_LOG_PAGE_SIZE),
-  pageToken: z.string().min(1).max(2_048).optional(),
+  page: z.coerce.number().int().min(1).max(100_000).optional().meta({
+    description:
+      'The 1-based page to list, `pageSize` rows each. Use it instead of `pageToken` to jump to any page.',
+  }),
+  pageToken: z.string().min(1).max(2_048).optional().meta({
+    description:
+      'Continues after the page that returned it as `meta.nextPageToken`. Ignored with `page`.',
+  }),
 });
 
 /** Reusable retryInput for this plugin's API routes. */
@@ -123,6 +131,12 @@ export { notificationApiError } from '../http-errors.js';
 /** Reusable notificationText for this plugin's API routes. */
 export { notificationText } from '../http-errors.js';
 
+/** Adds the recipient user's name to delivery log entries filed under a user id. */
+export { withRecipientNames } from '../recipient-names.js';
+
+/** Resolves text a channel type or plugin supplied in the request's language. */
+export { resolveRequestText } from '../http-errors.js';
+
 /** Reusable NotificationChannelTestError for this plugin's API routes. */
 export { NotificationChannelTestError } from '../manager.js';
 
@@ -137,6 +151,9 @@ export { notificationTemplateDefaultText } from '../templates.js';
 
 /** Reusable notificationTemplateRegistryToken for this plugin's API routes. */
 export { notificationTemplateRegistryToken } from '../templates.js';
+
+/** Reusable NotificationTemplateInvalidError for this plugin's API routes. */
+export { NotificationTemplateInvalidError } from '../templates.js';
 
 /** Reusable templateQuery for this plugin's API routes. */
 export { templateQuery } from '../routes/template-schemas.js';

@@ -3,7 +3,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
 
 import { validateHttpUrl } from '../../http.js';
-import { maskedSecret } from '../../summary.js';
+import { secretItem, settingItem } from '../../summary.js';
 import { SmsProviderError, type SmsErrorCode } from '../errors.js';
 import { field, postToProvider, refusalCode, text } from '../http.js';
 import type {
@@ -194,18 +194,12 @@ export const aliyunSmsService: SmsProviderDefinition<AliyunSmsOptions> = {
   summarize(options): readonly ChannelConfigSummaryItem[] {
     const record = options as Record<string, unknown>;
     return [
-      { label: 'aliyun.accessKeyId', value: maskedSecret(record.accessKeyId) },
-      {
-        label: 'aliyun.accessKeySecret',
-        value: maskedSecret(record.accessKeySecret),
-      },
-      {
-        label: 'aliyun.endpoint',
-        value:
-          typeof record.endpoint === 'string'
-            ? record.endpoint
-            : DEFAULT_ENDPOINT,
-      },
+      secretItem('accessKeyId', record.accessKeyId),
+      secretItem('accessKeySecret', record.accessKeySecret),
+      settingItem(
+        'endpoint',
+        typeof record.endpoint === 'string' ? record.endpoint : DEFAULT_ENDPOINT,
+      ),
     ];
   },
   create: (options) => createAliyunSmsProvider(options),

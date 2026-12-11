@@ -40,6 +40,10 @@ const summaryItem = z.object({
   value: z.string().meta({
     description: 'A safe value: secrets are masked, never returned.',
   }),
+  status: z.enum(['set', 'unset']).optional().meta({
+    description:
+      'Whether a credential or optional setting has a value; when present, show it instead of `value`.',
+  }),
 });
 
 export const channelSchema: z.ZodType = z
@@ -56,6 +60,19 @@ export const channelSchema: z.ZodType = z
     }),
     enabled: z.boolean(),
     summary: z.array(summaryItem),
+    issues: z
+      .array(
+        z.object({
+          message: z.string(),
+          blocksTest: z.boolean().meta({
+            description: 'The channel cannot send a test until it is fixed.',
+          }),
+        }),
+      )
+      .meta({
+        description:
+          'Problems found in the channel configuration, such as a missing signing secret; empty when none are known.',
+      }),
     testable: z.boolean(),
     reachesUsers: z.boolean().meta({
       description: 'Whether `notify()` can send to users through it.',
@@ -94,6 +111,10 @@ export const testResultSchema: z.ZodType = z
 
 const deliveryLogEntryShape = {
   delivery: NotificationDeliverySchema,
+  recipientName: z.string().optional().meta({
+    description:
+      "The recipient user's name, for a delivery whose recipient is an application user, such as an in-app message.",
+  }),
   kind: z.string().optional(),
   sourceType: z.string(),
   sourceReferenceId: z.string().optional(),
@@ -114,6 +135,13 @@ export const deliveryLogDetailsSchema: z.ZodType = z
 
 export const deliveryListMeta: z.ZodType = z.object({
   nextPageToken: z.string().optional(),
+  total: z.number().int().min(0).meta({
+    description: 'Deliveries matching every filter, `status` included.',
+  }),
+  page: z.number().int().min(1).optional().meta({
+    description: 'The page listed, when the request named one.',
+  }),
+  pageSize: z.number().int().min(1),
   statusCounts: z
     .record(z.enum(DELIVERY_OUTCOMES), z.number().int().min(0))
     .meta({

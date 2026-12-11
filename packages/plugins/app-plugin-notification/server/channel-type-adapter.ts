@@ -74,7 +74,11 @@ export function adaptChannelType<
       // A summary is display only: a type that cannot describe a configuration shows none rather than failing the page.
       try {
         return Channel.summarize(channelConfig(config) as TConfig).map(
-          ({ label, value }) => ({ label, value: String(value) }),
+          ({ label, value, status }) => ({
+            label,
+            value: String(value),
+            ...(status === 'set' || status === 'unset' ? { status } : {}),
+          }),
         );
       } catch {
         return [];
@@ -131,6 +135,9 @@ export function adaptChannelType<
                   : {}),
               },
             }
+          : {}),
+        ...(instance.diagnose
+          ? { diagnose: () => instance.diagnose!() }
           : {}),
         channel: {
           type: messageType,

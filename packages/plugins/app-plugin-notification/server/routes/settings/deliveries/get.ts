@@ -20,6 +20,7 @@ import {
   tags,
   readAccess,
   access,
+  withRecipientNames,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
   defineApiRoutes,
@@ -61,13 +62,14 @@ const route: AppApiRouteContribution<
       },
     }),
     apiValidator('param', deliveryParams),
-    async (context) =>
-      context.json({
-        data:
-          (await runtime().logs.getDelivery(
-            context.req.valid('param').deliveryId,
-          )) ?? deliveryNotFound(context as Context),
-      }),
+    async (context) => {
+      const found = await runtime().logs.getDelivery(
+        context.req.valid('param').deliveryId,
+      );
+      if (!found) return deliveryNotFound(context as Context);
+      const [data] = await withRecipientNames(container, [found]);
+      return context.json({ data });
+    },
   );
   return new Hono().route('/', router);
 });

@@ -3,7 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
 
 import { validateHttpUrl } from '../../http.js';
-import { maskedSecret } from '../../summary.js';
+import { secretItem, settingItem } from '../../summary.js';
 import { SmsProviderError, type SmsErrorCode } from '../errors.js';
 import { field, postToProvider, refusalCode, text } from '../http.js';
 import type {
@@ -192,21 +192,13 @@ export const tencentSmsService: SmsProviderDefinition<TencentSmsOptions> = {
   summarize(options): readonly ChannelConfigSummaryItem[] {
     const record = options as Record<string, unknown>;
     return [
-      { label: 'tencent.secretId', value: maskedSecret(record.secretId) },
-      { label: 'tencent.secretKey', value: maskedSecret(record.secretKey) },
-      {
-        label: 'tencent.sdkAppId',
-        value:
-          typeof record.sdkAppId === 'string' ||
-          typeof record.sdkAppId === 'number'
-            ? String(record.sdkAppId)
-            : 'not set',
-      },
-      {
-        label: 'tencent.region',
-        value:
-          typeof record.region === 'string' ? record.region : DEFAULT_REGION,
-      },
+      secretItem('secretId', record.secretId),
+      secretItem('secretKey', record.secretKey),
+      settingItem('sdkAppId', record.sdkAppId),
+      settingItem(
+        'region',
+        typeof record.region === 'string' ? record.region : DEFAULT_REGION,
+      ),
     ];
   },
   create: (options) => createTencentSmsProvider(options),
