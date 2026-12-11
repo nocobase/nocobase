@@ -190,7 +190,9 @@ export function LLMFieldset() {
                   key: 'options',
                   label: t('Options'),
                   forceRender: true,
-                  children: <OptionsFields fields={optionFields} namePrefix={['config']} />,
+                  children: (
+                    <OptionsFields fields={optionFields} namePrefix={['config']} modelField={['config', 'model']} />
+                  ),
                 },
               ]}
             />

@@ -8,7 +8,7 @@
  */
 
 import React, { useState } from 'react';
-import { AutoComplete, Collapse, Form, Input, InputNumber, Select, Spin } from 'antd';
+import { Alert, AutoComplete, Collapse, Form, Input, InputNumber, Select, Spin } from 'antd';
 import { EnvVariableInput, useApp } from '@nocobase/client-v2';
 import { useT } from '../locale';
 
@@ -31,6 +31,7 @@ export type OptionField = {
   name: string;
   title: string;
   description?: string;
+  models?: string[];
   defaultValue?: number | string;
   step?: number;
   min?: number;
@@ -60,6 +61,42 @@ export const ProviderSettingsForm: React.FC = () => {
     <Form.Item name={['options', 'apiKey']} label={t('API Key')} rules={[{ required: true }]}>
       <EnvVariableInput password />
     </Form.Item>
+  );
+};
+
+export const MiniMaxProviderSettingsForm: React.FC = () => {
+  const t = useT();
+  return (
+    <>
+      <Alert
+        showIcon
+        type="info"
+        message={t('MiniMax endpoint configuration')}
+        description={
+          <>
+            <p>{t('The MiniMax provider uses the OpenAI-compatible API.')}</p>
+            <div>
+              {t('Global Base URL')}: <code>https://api.minimax.io/v1</code>
+            </div>
+            <div>
+              {t('China Base URL')}: <code>https://api.minimaxi.com/v1</code>
+            </div>
+            <p>
+              {t(
+                'For the Anthropic-compatible API, create an Anthropic service, use the matching Base URL below, and add MiniMax-M3.1-Flash, MiniMax-M4, and MiniMax-M3 with Manual input.',
+              )}
+            </p>
+            <div>
+              {t('Global Anthropic Base URL')}: <code>https://api.minimax.io/anthropic</code>
+            </div>
+            <div>
+              {t('China Anthropic Base URL')}: <code>https://api.minimaxi.com/anthropic</code>
+            </div>
+          </>
+        }
+      />
+      <ProviderSettingsForm />
+    </>
   );
 };
 
@@ -179,26 +216,33 @@ export const ModelSelect: React.FC<{
 export const OptionsFields: React.FC<{
   fields: OptionField[];
   namePrefix?: Array<string | number>;
-}> = ({ fields, namePrefix = ['options'] }) => {
+  modelField?: Array<string | number>;
+}> = ({ fields, namePrefix = ['options'], modelField = ['model'] }) => {
   const t = useT();
+  const model = Form.useWatch(modelField, Form.useFormInstance());
 
   return (
     <>
-      {fields.map((field) => (
-        <Form.Item
-          key={field.name}
-          name={[...namePrefix, field.name]}
-          label={t(field.title)}
-          tooltip={field.description ? t(field.description) : undefined}
-          initialValue={field.defaultValue}
-        >
-          {field.options ? (
-            <Select options={field.options.map((option) => ({ ...option, label: t(option.label) }))} />
-          ) : (
-            <InputNumber min={field.min} max={field.max} step={field.step} />
-          )}
-        </Form.Item>
-      ))}
+      {fields
+        .filter((field) => !field.models || field.models.includes(model))
+        .map((field) => (
+          <Form.Item
+            key={field.name}
+            name={[...namePrefix, field.name]}
+            label={t(field.title)}
+            tooltip={field.description ? t(field.description) : undefined}
+            initialValue={field.defaultValue}
+          >
+            {field.options ? (
+              <Select
+                allowClear={Boolean(field.models)}
+                options={field.options.map((option) => ({ ...option, label: t(option.label) }))}
+              />
+            ) : (
+              <InputNumber min={field.min} max={field.max} step={field.step} />
+            )}
+          </Form.Item>
+        ))}
     </>
   );
 };
@@ -482,6 +526,46 @@ export const shengSuanYunCompletionFields: OptionField[] = [
     name: 'maxRetries',
     title: 'Max retries',
     defaultValue: 1,
+  },
+];
+
+export const minimaxCompletionFields: OptionField[] = [
+  ...baseCompletionFields.filter((field) => ['maxCompletionTokens', 'timeout', 'maxRetries'].includes(field.name)),
+  {
+    name: 'temperature',
+    title: 'Temperature',
+    description: 'Temperature description',
+    defaultValue: 1,
+    min: 0,
+    max: 2,
+    step: 0.1,
+  },
+  { name: 'topP', title: 'Top P', description: 'Top P description', min: 0, max: 1, step: 0.1 },
+  {
+    name: 'reasoningEffort',
+    title: 'Reasoning effort',
+    models: ['MiniMax-M3.1-Flash', 'MiniMax-M4'],
+    options: ['low', 'medium', 'high', 'xhigh', 'max'].map((value) => ({ label: value, value })),
+  },
+  {
+    name: 'thinking',
+    title: 'Thinking mode',
+    description: 'Thinking mode description',
+    models: ['MiniMax-M3'],
+    options: [
+      { label: 'Adaptive', value: 'adaptive' },
+      { label: 'Disabled', value: 'disabled' },
+    ],
+  },
+  {
+    name: 'serviceTier',
+    title: 'Service tier',
+    description: 'Service tier description',
+    models: ['MiniMax-M3'],
+    options: [
+      { label: 'Standard', value: 'standard' },
+      { label: 'Priority', value: 'priority' },
+    ],
   },
 ];
 
