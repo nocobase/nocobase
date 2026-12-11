@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { MemoryRouter } from 'react-router';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   TestI18nProvider,
@@ -178,6 +178,38 @@ describe('header actions', () => {
     ).toEqual(['inbox', 'mail']);
     act(() => mail.set(undefined));
     expect(moreBadge).toHaveTextContent('3');
+  });
+
+  it('closes More once a link inside it is followed', async () => {
+    setWidth(390);
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <HeaderActionBar
+          actions={[
+            action('assistant'),
+            action('inbox'),
+            action('settings', undefined, () => (
+              <a href='/settings'>settings</a>
+            )),
+          ]}
+        />
+      </MemoryRouter>,
+      { wrapper: I18n },
+    );
+    const more = screen.getByRole('button', { name: 'More actions' });
+    await user.click(more);
+    const popup = await screen.findByRole('dialog', { name: 'More actions' });
+    // A button inside keeps it open; a link closes it and returns focus to More.
+    await user.click(within(popup).getByRole('button', { name: 'inbox' }));
+    expect(screen.getByRole('dialog', { name: 'More actions' })).toBeVisible();
+    const link = within(popup).getByRole('link', { name: 'settings' });
+    link.addEventListener('click', (event) => event.preventDefault());
+    await user.click(link);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'More actions' })).toBeNull(),
+    );
+    expect(more).toHaveFocus();
   });
 
   it('folds by the actions that render something, never showing an empty More or the badge of a hidden action', () => {

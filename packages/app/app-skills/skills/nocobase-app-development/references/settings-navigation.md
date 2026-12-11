@@ -1,6 +1,23 @@
 # System settings navigation
 
-Every administration surface of an application lives under `/settings`, behind one System settings entry at the bottom of the sidebar; what each person configures for themselves lives under `/me` as [personal settings](#personal-settings). Opening it goes straight to the first page the viewer may open, in menu order, as `/me` does for personal settings; while the viewer is on any `/settings` page, the sidebar shows the settings menu instead of the business menu: Back first, then each category as a heading over its modules. A module with several views shows them as tabs. Build every administration page into this structure without the user asking for it, and keep everyday business entries — the inbox, approval to-dos, a team's mailbox, a knowledge base people read — in the business navigation even when their names sound administrative.
+Every administration surface of an application lives under `/settings`, behind one System settings entry, at the bottom of the sidebar unless `config.yml` places it elsewhere ([the entry's placement](#the-entrys-placement)); what each person configures for themselves lives under `/me` as [personal settings](#personal-settings). Opening it goes straight to the first page the viewer may open, in menu order, as `/me` does for personal settings; while the viewer is on any `/settings` page, the sidebar shows the settings menu instead of the business menu: Back first, a search box that filters the menu by an entry's or a category's name, then each category as a heading over its modules, with its entry count. A category folds under its heading; the one holding the current page starts open and the others folded, and a search opens every matching category. A module with several views shows them as tabs. Build every administration page into this structure without the user asking for it, and keep everyday business entries — the inbox, approval to-dos, a team's mailbox, a knowledge base people read — in the business navigation even when their names sound administrative.
+
+## The entry's placement
+
+The `client.systemSettings` section of `config.yml` places the entry, and the page renders with it from the first paint because the server puts the `client` section into the HTML:
+
+```yaml
+client:
+  systemSettings:
+    entry: sidebar # sidebar (default) | header | none
+    enabled: true # false mounts no /settings page at all
+```
+
+- `header` shows a settings button left of the account menu, after the other header actions. On settings pages it is highlighted and leads back where Back does, the page the viewer left; on a phone it moves into More with them, and More closes once it is picked. Like the sidebar entry, it appears only to a viewer who may open a settings page.
+- `none` shows no entry; `/settings` still opens for those allowed, for example from a link the application places itself.
+- `enabled: false` leaves every System settings page out of the router, a plugin's included, so `/settings` and its pages lead home. Header actions linked to a settings page disappear with it.
+
+Do not move or hide the entry by editing `AppLayout`; set the configuration.
 
 ## Declare settings pages with `defineSystemSettingsRoutes()`
 

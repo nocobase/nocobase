@@ -133,6 +133,33 @@ describe('application shell', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('mounts no System settings page when system settings are disabled', async () => {
+    const settingsPage = {
+      ...createRoute(
+        'settingsUsers',
+        '/settings/users',
+        'required',
+        () => <h2>Users settings</h2>,
+        'application',
+        'Users',
+      ),
+      surface: 'systemSettings' as const,
+    };
+    renderApplication('/settings/users', true, [settingsPage], {
+      config: { systemSettings: { enabled: false } },
+    });
+    // Not found, so the application leads home, with no settings entry on the way.
+    expect(
+      await screen.findByRole('heading', { name: 'App client is ready' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Users settings' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'System settings' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders nested pages through manual outlets and selects the nearest menu ancestor', async () => {
     const child = createRoute('detail', '/orders/42', 'required', () => (
       <h3>Order detail</h3>
@@ -414,6 +441,8 @@ function renderApplication(
   routes: readonly AppClientRegisteredRoute[] = [],
   options: {
     readonly authorization?: Pick<AuthorizationClient, 'can'>;
+    /** The `client` section of config.yml. */
+    readonly config?: Record<string, unknown>;
   } = {},
 ): void {
   const clientRoutes = [
@@ -438,7 +467,7 @@ function renderApplication(
     [authorizationClientToken, authorizationClient],
   ]);
   const app = {
-    config: createAppClientConfig({ rawConfig: {} }),
+    config: createAppClientConfig({ rawConfig: options.config ?? {} }),
     runtime: { headerActions: [], routes: clientRoutes },
     services: {
       has: (token: unknown) => registered.has(token),

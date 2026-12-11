@@ -31,6 +31,18 @@ describe('config.example.yml', () => {
     );
   });
 
+  it('declares the shell settings the client reads, and no navigation layout', async () => {
+    const config = new AppConfig().loadFile(
+      fileURLToPath(new URL('../../config.example.yml', import.meta.url)),
+    );
+    await config.loadAll();
+    const client =
+      config.get<Record<string, Record<string, unknown>>>('client');
+    expect(client?.systemSettings).toEqual({ entry: 'sidebar' });
+    expect(client?.layout).toEqual({ sidebarFooter: 'default' });
+    expect(await read()).not.toMatch(/navigation:|\b(?:top|mix)\b.*layout/u);
+  });
+
   it('keeps bootstrap store selection as a comment-only example', async () => {
     const example = await read();
     expect(example).toContain('#     type: database');

@@ -1,4 +1,4 @@
-import type { SpaClientConfigMap } from './types.js';
+import type { SpaClientConfigMap, SpaClientConfigValue } from './types.js';
 
 const runtimeConfigElementId = 'nocobase-runtime-config';
 const defaultHtmlLocale = 'en-US';
@@ -16,12 +16,19 @@ export function injectSpaRuntimeHtml(
     readonly publicConfig?: SpaClientConfigMap;
     /** The path the application is mounted at, such as `/crm`, or `''` at the origin root. */
     readonly publicBasePath?: string;
+    /** `app.publicOrigin`, such as `https://apps.example.com`, which makes the shared-link image a full URL. */
+    readonly publicOrigin?: string;
   } = {},
 ): string {
+  const branded = applyAppBranding(html, options.clientConfig, {
+    mounted: options.publicBasePath !== undefined,
+    publicBasePath: options.publicBasePath,
+    publicOrigin: options.publicOrigin,
+  });
   const withUrls =
     options.publicBasePath === undefined
-      ? html
-      : resolveRelativeUrls(html, options.publicBasePath);
+      ? branded
+      : resolveRelativeUrls(branded, options.publicBasePath);
   // SPA templates provide this stable pre-runtime marker. The client keeps `lang` synchronized after it starts.
   const withLocale = withUrls.replace(
     defaultHtmlLocaleMarker,
@@ -55,6 +62,117 @@ function resolveRelativeUrls(html: string, publicBasePath: string): string {
     /(\s(?:src|href|content)\s*=\s*["'])\.\//giu,
     (_match, attribute: string) => `${attribute}${prefix}`,
   );
+}
+
+/**
+ * The application's own brand from the `client.app` section, written into the page so the first response already
+ * carries it: `title` as the document title, `favicon` in place of the page's `icon` links (added to `head` when it has
+ * none; `apple-touch-icon` and `mask-icon` stay), and the square mark of `logo` (its `mark`, else `light`, `dark` or
+ * `markDark`; a string is every variant) as the image links shared to other sites show. An address the browser could
+ * be tricked by is ignored: only a path served by the application, an `http(s)` URL and, for the icon, an inline image
+ * are taken. A path is placed under the mount path like the page's own files; for the shared image, which other sites
+ * fetch, it becomes a full URL on `app.publicOrigin` when that is configured.
+ */
+function applyAppBranding(
+  html: string,
+  clientConfig: SpaClientConfigMap | undefined,
+  location: BrandLocation,
+): string {
+  const app = clientConfig?.app;
+  if (!isClientConfigMap(app)) return html;
+  let result = html;
+  const title = typeof app.title === 'string' ? app.title.trim() : '';
+  if (title)
+    result = result.replace(
+      /<title>[^<]*<\/title>/iu,
+      () => `<title>${escapeHtmlText(title)}</title>`,
+    );
+  const favicon = brandUrl(app.favicon, true, location, false);
+  if (favicon) result = replaceIcons(result, favicon);
+  const logo = app.logo;
+  const share = brandUrl(
+    isClientConfigMap(logo)
+      ? [logo.mark, logo.light, logo.dark, logo.markDark].find(
+          (value) => brandUrl(value, false, location, true) !== undefined,
+        )
+      : logo,
+    false,
+    location,
+    true,
+  );
+  if (share)
+    result = result.replace(
+      /<meta\b[^>]*\b(?:property|name)=["'](?:og|twitter):image["'][^>]*>/giu,
+      (tag) =>
+        tag.replace(
+          /\bcontent=(["'])[^"']*\1/iu,
+          () => `content="${escapeHtmlAttribute(share)}"`,
+        ),
+    );
+  return result;
+}
+
+interface BrandLocation {
+  /** The page's relative URLs are pointed at the mount path. */
+  readonly mounted: boolean;
+  readonly publicBasePath?: string;
+  readonly publicOrigin?: string;
+}
+
+/**
+ * The first link whose `rel` holds the `icon` token becomes the configured icon and the others of its kind go; links
+ * such as `apple-touch-icon` or `mask-icon` are a different token and stay. A page without one gets it right after the
+ * `<head>` start tag, ahead of any script whose text could hold `</head>`. Matched with regular expressions rather than
+ * an HTML parser, so only the ordinary spelling of a `<link rel="icon">` element (quoted or unquoted `rel`) is
+ * recognized.
+ */
+function replaceIcons(html: string, href: string): string {
+  const icon = `<link rel="icon" href="${escapeHtmlAttribute(href)}" />`;
+  let replaced = false;
+  const result = html.replace(/[ \t]*<link\b[^>]*>\s*/giu, (tag) => {
+    // `rel` itself, preceded by the tag name or whitespace, so `data-rel` is not it.
+    const match =
+      /(?:<link|\s)rel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/iu.exec(
+        tag,
+      );
+    const rel = match?.[1] ?? match?.[2] ?? match?.[3] ?? '';
+    if (!rel.toLowerCase().split(/\s+/u).includes('icon')) return tag;
+    if (replaced) return '';
+    replaced = true;
+    return `${icon}\n`;
+  });
+  if (replaced) return result;
+  return result.replace(/<head\b[^>]*>/iu, (open) => `${open}\n${icon}`);
+}
+
+function brandUrl(
+  value: SpaClientConfigValue | undefined,
+  allowInlineImage: boolean,
+  location: BrandLocation,
+  absolute: boolean,
+): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const url = value.trim();
+  if (/^\/(?![/\\])/u.test(url)) {
+    if (absolute && location.publicOrigin) {
+      const origin = location.publicOrigin.replace(/\/+$/u, '');
+      const base = (location.publicBasePath ?? '')
+        .trim()
+        .replace(/^\/+|\/+$/gu, '');
+      return `${origin}${base ? `/${base}` : ''}${url}`;
+    }
+    return location.mounted ? `.${url}` : url;
+  }
+  if (/^https?:\/\//iu.test(url)) return url;
+  if (allowInlineImage && /^data:image\//iu.test(url)) return url;
+  return undefined;
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function readHtmlLocale(clientConfig: SpaClientConfigMap | undefined): string {

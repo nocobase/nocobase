@@ -57,6 +57,7 @@ export function registerSpaRoutes(
       clientConfig: options.clientConfig,
       publicConfig: resolvePublicConfig(options),
       publicBasePath: options.publicBasePath,
+      publicOrigin: options.publicOrigin,
     }),
   );
   router.get(`${basePath}/*`, () =>
@@ -64,6 +65,7 @@ export function registerSpaRoutes(
       clientConfig: options.clientConfig,
       publicConfig: resolvePublicConfig(options),
       publicBasePath: options.publicBasePath,
+      publicOrigin: options.publicOrigin,
     }),
   );
 }
@@ -100,6 +102,7 @@ async function serveSpaHandler(
           clientConfig: options.clientConfig,
           publicConfig: resolvePublicConfig(options),
           publicBasePath: options.publicBasePath,
+          publicOrigin: options.publicOrigin,
         }),
     { headers, status: response.status, statusText: response.statusText },
   );

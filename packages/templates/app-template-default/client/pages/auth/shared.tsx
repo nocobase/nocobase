@@ -1,9 +1,11 @@
-import { resolveAssetUrl } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Blocks, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { AuthSplitLayout } from '#extensions/nocobase-auth-split-layout/auth-split-layout';
+import { useShellConfig } from '#lib/shell-config';
+
+import { ThemedLogo } from '../../layouts/components/app-brand.js';
 
 import './auth-page.css';
 
@@ -16,7 +18,7 @@ export interface AuthPageProps {
 
 /**
  * The frame every sign-in, sign-up and password page shares: the form on the left, and on wide screens the NocoBase
- * brand panel on the right. Replace `BrandPanel` with the application's own content, or install
+ * brand panel on the right, unless the application brands itself with its own logo. Replace `BrandPanel` with the application's own content, or install
  * `auth-centered-layout` from the UI Library to drop the panel.
  */
 export function AuthPage({
@@ -26,27 +28,24 @@ export function AuthPage({
   title,
 }: AuthPageProps): ReactElement {
   const { t } = useTranslation();
+  // The square mark and the title of `client.app`, as in the collapsed sidebar.
+  const { brand } = useShellConfig();
   return (
     <AuthSplitLayout
-      aside={<BrandPanel />}
-      asideLabel={t('auth.about')}
+      // The panel speaks for NocoBase, so an application with its own logo (`client.app.logo`) leaves it out.
+      aside={brand.customLogo ? undefined : <BrandPanel />}
+      asideLabel={brand.customLogo ? undefined : t('auth.about')}
       className={['auth-page', className].filter(Boolean).join(' ')}
       description={description}
       logo={
-        <>
-          <img
-            alt=''
-            className='dark:hidden'
-            src={resolveAssetUrl('/assets/logo-mark.png')}
-          />
-          <img
-            alt=''
-            className='hidden dark:block'
-            src={resolveAssetUrl('/assets/logo-mark-dark.png')}
-          />
-        </>
+        <ThemedLogo
+          alt=''
+          dark={brand.logo.markDark}
+          fallback={<span aria-hidden />}
+          light={brand.logo.mark}
+        />
       }
-      name={t('app.title')}
+      name={brand.title}
       title={title}
     >
       {children}

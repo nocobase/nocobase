@@ -19,6 +19,8 @@ export interface RegisterSpaRoutesOptions {
    * page's relative URLs are resolved against it; without it they are left as the build wrote them.
    */
   publicBasePath?: string;
+  /** `app.publicOrigin`, which makes the page's shared-link image (`og:image`) a full URL. */
+  publicOrigin?: string;
   handler?: SpaHandler;
   indexPath: string;
   assetsPath?: string;

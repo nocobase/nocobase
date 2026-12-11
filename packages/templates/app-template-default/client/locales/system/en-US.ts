@@ -160,7 +160,7 @@ const systemEnUS = {
   'status.reloadPage': 'Reload page',
   'status.retryFailedDescription':
     'It still could not be loaded. Reloading the whole page may help; unsaved changes on this page may be lost.',
-  'navigation.brandHome': 'NocoBase home',
+  'navigation.brandHome': '{{title}} home',
   'navigation.brandApps': 'NocoBase applications',
   'routeOverlay.close': 'Close',
   'routeOverlay.discardTitle': 'Discard changes?',

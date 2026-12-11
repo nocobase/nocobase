@@ -380,6 +380,21 @@ label:has(> .sr-only:focus-visible),
   padding-right: calc(var(--spacing) * 24);
 }
 
+/* The header's height (layouts/components/layout-header.tsx), in spacing units so it follows the density preset.
+   Pages that fill the content area use `h-full` rather than subtracting it from the viewport; the variable is for
+   what has to line up with the header, such as the sidebar's brand row. */
+:root {
+  --app-header-height: calc(var(--spacing) * 16);
+}
+
+/* The System settings menu folds its categories, so they sit closer than the
+   application's sections (layouts/components/settings-navigation.tsx). */
+.app-navigation
+  > nav[data-navigation='settings']
+  > [data-slot='sidebar-group'] {
+  padding-block: calc(var(--spacing) * 0.5);
+}
+
 /* The navigation's rows are roomier than the sidebar primitive's: 10 units
    high with half a unit between them, nested rows 8.5 high, in a sidebar 64
    units wide (layouts/components/app-sidebar.tsx). The primitive's important

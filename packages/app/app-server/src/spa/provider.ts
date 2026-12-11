@@ -48,6 +48,7 @@ export const spaRootRoutes: AppRootRouteContribution<SpaRoutesApplication> =
     registerSpaRoutes(router, {
       basePath: identity.internalBasePath,
       publicBasePath: app.publicBasePath,
+      publicOrigin: identity.publicOrigin,
       handler:
         app.mode === 'standalone' && spa.viteDevUrl
           ? createMountedOriginProxyHandler(new URL(spa.viteDevUrl), {

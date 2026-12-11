@@ -241,7 +241,7 @@ function useCloseOnNavigate(): () => void {
   };
 }
 
-interface ItemProps {
+export interface ItemProps {
   readonly item: RouteNavigationItem;
   readonly selectedKey: string | undefined;
   /** Rendered inside the icon mode's popover, where tooltips and the icon mode's popovers do not apply. */
@@ -250,7 +250,7 @@ interface ItemProps {
 }
 
 /** One top-level entry of a menu: a link, a collapsible sub-menu, or in the icon mode a popover of its children. */
-function NavigationItem({
+export function NavigationItem({
   item,
   selectedKey,
   inPopover = false,
