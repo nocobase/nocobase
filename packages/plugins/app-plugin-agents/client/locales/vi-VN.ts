@@ -1312,7 +1312,7 @@ const viVN: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
     failure: {
       stepLimit:
-        'Lượt này đã đạt giới hạn {{limit}} bước. Hãy tiếp tục từ thay đổi đã lưu gần nhất.',
+        'Lượt này đã đạt giới hạn {{limit}} bước. Gửi tin nhắn mới để tiếp tục với kết quả công cụ hiện có.',
       detailsUnavailable: 'Không thể đọc chi tiết lỗi mô hình.',
       detailsLoading: 'Đang tải chi tiết…',
       providerCode: 'Mã lỗi của nhà cung cấp: {{code}}',

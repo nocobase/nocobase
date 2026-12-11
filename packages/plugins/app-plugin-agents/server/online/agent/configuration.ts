@@ -253,13 +253,11 @@ export class OnlineAgentConfigurator {
           toolVersions: {},
         };
     result.skill ??= [];
-    // A retained list no longer belongs to the selected scopes when they change without supplying models.
-    if (
-      result.model?.length &&
+    const changedScopes =
       options.scope !== undefined &&
-      !isDeepStrictEqual(options.scope, result.scope)
-    )
-      result.modelFromScope = false;
+      !isDeepStrictEqual(options.scope, previous?.scope);
+    // A retained list no longer belongs to the selected scopes when they change without supplying models.
+    if (result.model?.length && changedScopes) result.modelFromScope = false;
     const layers: {
       value: OnlineAgentScope | OnlineAgentScopeProvider;
       selected: boolean;
@@ -270,9 +268,9 @@ export class OnlineAgentConfigurator {
       ? []
       : this.globals.map((value) => ({ value, selected: false }));
     // Only explicit HTTP variable changes revisit the selected scope declarations.
-    for (const name of options.scope ??
-      (supplied !== undefined ? previous?.scope : undefined) ??
-      []) {
+    const selectedScopes =
+      options.scope ?? (supplied !== undefined ? previous?.scope : undefined);
+    for (const name of selectedScopes ?? []) {
       const revisited =
         previous?.thinking !== undefined && previous.scope.includes(name);
       layers.push(
@@ -286,7 +284,31 @@ export class OnlineAgentConfigurator {
     }
     layers.push({ value: options, selected: false });
     const enteringPrompt = result.systemPrompt;
-    let selectedSkills: string[] = [];
+    // A variable update revisits the selected providers, but global configuration is a conversation snapshot.
+    let globalSkills = previous?.skillSources?.global ?? [];
+    if (
+      previous &&
+      !previous.skillSources &&
+      selectedScopes &&
+      (!previous.agentId || previous.agentId === 'online')
+    ) {
+      // Older snapshots only stored the effective list. Recover still-selected global skills from their providers.
+      for (const layer of this.globals) {
+        const scope =
+          typeof layer === 'function'
+            ? await layer({
+                ...context,
+                variable: result.variable,
+                systemPrompt: enteringPrompt,
+              })
+            : layer;
+        if (scope.skill)
+          globalSkills = scope.skill.filter((id) =>
+            previous.skill?.includes(id),
+          );
+      }
+    }
+    let selectedSkills: string[] | undefined;
     let teamSkills: string[] = [];
     for (const { value: layer, selected, revisited, name } of layers) {
       const current: OnlineAgentContext = {
@@ -319,17 +341,10 @@ export class OnlineAgentConfigurator {
         result.tool = [...scope.tool];
         hasTools = true;
       }
-      if (scope.skill !== undefined) {
-        // Panel defaults supplement an application's selection. Explicit options still replace both.
+      if (scope.skill !== undefined && layer !== options) {
         if (name === CHAT_AGENT_SCOPE) teamSkills = scope.skill;
-        else selectedSkills = scope.skill;
-        result.skill = [
-          ...new Set(
-            layer === options
-              ? scope.skill
-              : [...selectedSkills, ...teamSkills],
-          ),
-        ];
+        else if (selected) selectedSkills = scope.skill;
+        else globalSkills = scope.skill;
       }
       if (scope.maxSteps !== undefined) {
         if (!Number.isSafeInteger(scope.maxSteps) || scope.maxSteps < 1)
@@ -434,6 +449,24 @@ export class OnlineAgentConfigurator {
               : structuredClone(result.variable),
           systemPrompt: result.systemPrompt,
         });
+    }
+    const explicitSkills =
+      options.skill ??
+      (changedScopes ? undefined : previous?.skillSources?.explicit);
+    if (!previous || selectedScopes || options.skill !== undefined) {
+      result.skill = [
+        ...new Set(
+          explicitSkills ?? [
+            ...(selectedSkills ?? globalSkills),
+            ...teamSkills,
+          ],
+        ),
+      ];
+      if (!result.agentId || result.agentId === 'online')
+        result.skillSources = {
+          global: [...globalSkills],
+          ...(explicitSkills ? { explicit: [...explicitSkills] } : {}),
+        };
     }
     if (options.scope !== undefined) result.scope = [...options.scope];
     if (!hasTools && (!result.agentId || result.agentId === 'online'))

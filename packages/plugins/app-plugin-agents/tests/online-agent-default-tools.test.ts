@@ -2,7 +2,8 @@ import {
   CHAT_AGENT_SCOPE,
   registerChatAgentScope,
 } from '../server/online/agent/chat-agent-scope.js';
-import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { describe, expect, it, vi } from 'vitest';
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { OnlineAgentConfigurator } from '../server/online/agent/configuration.js';
 import type { OnlineAgentContext } from '../server/online/agent/types.js';
@@ -65,6 +66,49 @@ describe('OnlineAgent default tools', () => {
       ).toEqual([]);
     },
   );
+
+  it('retains global and explicit selections when variable edits refresh page and team skills', async () => {
+    const c = new OnlineAgentConfigurator();
+    const global = vi.fn(() => ({ skill: ['global', 'shared'] }));
+    c.registerOnlineAgentGlobalScope(global);
+    let pageSkills: string[] | undefined;
+    let team = ['shared', 'team'];
+    registerChatAgentScope(c, { attached: async () => team });
+    c.registerOnlineAgentScope('page', () => ({
+      ...(pageSkills ? { skill: pageSkills } : {}),
+      systemPromptTemplate: {
+        variableSchema: z.object({ query: z.string().default('') }),
+        template: () => '',
+      },
+    }));
+    const config = await c.resolve(context, {
+      scope: ['page', CHAT_AGENT_SCOPE],
+    });
+    const update = { context: { variable: { query: 'new' } } };
+    expect(config.skill).toEqual(['global', 'shared', 'team']);
+    team = ['new-team'];
+    const refreshed = await c.resolve(context, update, config, true);
+    expect(refreshed.skill).toEqual(['global', 'shared', 'new-team']);
+    pageSkills = ['page'];
+    const selected = await c.resolve(context, update, refreshed, true);
+    expect(selected.skill).toEqual(['page', 'new-team']);
+    pageSkills = undefined;
+    expect((await c.resolve(context, update, selected, true)).skill).toEqual(
+      refreshed.skill,
+    );
+    expect(global).toHaveBeenCalledTimes(1);
+    const explicit = await c.resolve(context, { skill: [] }, refreshed);
+    expect((await c.resolve(context, update, explicit, true)).skill).toEqual(
+      [],
+    );
+    expect(
+      (await c.resolve(context, { scope: [CHAT_AGENT_SCOPE] }, explicit)).skill,
+    ).toEqual(refreshed.skill);
+    const { skillSources: _sources, ...legacy } = config;
+    expect((await c.resolve(context, update, legacy, true)).skill).toEqual(
+      refreshed.skill,
+    );
+  });
 
   it('preserves global, named scope and explicit tool replacements, including opt-out', async () => {
     const configurator = new OnlineAgentConfigurator();

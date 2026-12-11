@@ -63,7 +63,11 @@ function publicConfiguration(
   config: OnlineAgentConfig,
   selectedModel: ModelRef,
 ): OnlineAgentConfiguration {
-  const { modelFromScope: _modelFromScope, ...snapshot } = config;
+  const {
+    modelFromScope: _modelFromScope,
+    skillSources: _skillSources,
+    ...snapshot
+  } = config;
   return { ...snapshot, selectedModel };
 }
 

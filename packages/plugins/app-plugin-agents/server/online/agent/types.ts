@@ -72,6 +72,8 @@ export type OnlineAgentConfig = {
   skill?: string[];
   /** Maximum model steps per native turn, set by trusted application code. Defaults to 20. */
   maxSteps?: number;
+  /** Private selection provenance for refreshing the providers of an existing conversation. */
+  skillSources?: { global: string[]; explicit?: string[] };
   toolVersions: Record<string, string>;
   /** Missing and empty lists are unrestricted; preserve their distinct shapes. */
   model?: string[];
@@ -116,7 +118,7 @@ export interface OnlineAgentScopeModelSnapshot {
 export type OnlineAgentBoundary = 'http' | undefined;
 export type OnlineAgentConfiguration = Omit<
   OnlineAgentConfig,
-  'modelFromScope'
+  'modelFromScope' | 'skillSources'
 > & {
   selectedModel: ModelRef | null;
 };

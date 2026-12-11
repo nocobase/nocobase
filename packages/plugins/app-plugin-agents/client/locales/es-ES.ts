@@ -1367,7 +1367,7 @@ const esES: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'es-ES'),
     failure: {
       stepLimit:
-        'Este turno alcanzó el límite de {{limit}} pasos. Continúa desde el último cambio guardado.',
+        'Este turno alcanzó el límite de {{limit}} pasos. Envía un nuevo mensaje para continuar con los resultados de las herramientas.',
       detailsUnavailable:
         'No se pudieron leer los detalles del error del modelo.',
       detailsLoading: 'Cargando detalles…',

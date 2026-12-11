@@ -238,7 +238,10 @@ export interface MessageItemProps {
    * What the person can do next when this reply ended without finishing (it failed or was cancelled); given only to
    * the conversation's latest turn, so earlier cards keep their words without buttons.
    */
-  readonly statusActions?: (status: ReplyStatus) => ReactNode;
+  readonly statusActions?: (
+    status: ReplyStatus,
+    allowResend?: boolean,
+  ) => ReactNode;
   /**
    * The latest turn's result is not confirmed (its actions may have completed, or the connection dropped): its card
    * says this, in these words, whatever outcome the reply saved.
@@ -442,10 +445,10 @@ export function DefaultMessageItem({
       // How the reply ended, once, in its own place: the reason when it has one, else what to check first.
       const status: ReplyStatus =
         unconfirmed === undefined ? part.data.type : 'unknown';
+      const atStepLimit = part.data.params?.stepLimit !== undefined;
       const reason =
         status === 'failed' &&
-        (part.data.params?.fileInputReason !== undefined ||
-          part.data.params?.stepLimit !== undefined)
+        (part.data.params?.fileInputReason !== undefined || atStepLimit)
           ? noticeText(
               t,
               { ...part.data, code: 'news' },
@@ -469,6 +472,8 @@ export function DefaultMessageItem({
             unconfirmed ??
             (modelReason ? (
               t(`chat.failure.model.${modelReason}`)
+            ) : atStepLimit ? (
+              reason
             ) : (
               <>
                 {reason ? `${reason} ` : null}
@@ -476,7 +481,7 @@ export function DefaultMessageItem({
               </>
             ))
           }
-          actions={readOnly ? null : statusActions?.(status)}
+          actions={readOnly ? null : statusActions?.(status, !atStepLimit)}
         >
           {modelReason &&
           !readOnly &&

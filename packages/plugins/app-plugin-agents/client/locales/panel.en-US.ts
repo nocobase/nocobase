@@ -827,7 +827,7 @@ const agentChatEnUS: AgentChatLocale = {
     },
     failure: {
       stepLimit:
-        'This turn reached its limit of {{limit}} steps. Continue from the last saved change.',
+        'This turn reached its limit of {{limit}} steps. Send a new message to continue using the existing tool results.',
       failed: 'Reply failed',
       unknown: 'Result not confirmed',
       cancelled: 'Cancelled',

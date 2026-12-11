@@ -258,11 +258,21 @@ it('implements the full backend contract and rejects unsupported capabilities be
   ).rejects.toMatchObject({
     details: { reason: 'UNSUPPORTED_CAPABILITY', backend: 'runner' },
   });
+  await expect(
+    contract.createRealtime(
+      context(),
+      { config: { ...f.config, maxSteps: 1 }, hasModel: false },
+      {},
+    ),
+  ).rejects.toMatchObject(unsupported('step limits'));
   expect(
     await h.database.connection().repository('agConversations').count(),
   ).toBe(before);
   const agent = await f.create();
   expect(agent).toBeInstanceOf(RunnerRealtimeOnlineAgent);
+  await expect(
+    contract.configure(context(), agent.sessionId, { maxSteps: 1 }),
+  ).rejects.toMatchObject(unsupported('step limits'));
   await expect(
     agent.approve({} as Parameters<typeof agent.approve>[0]),
   ).rejects.toMatchObject(unsupported('approval'));
