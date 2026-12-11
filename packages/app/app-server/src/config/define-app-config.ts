@@ -36,10 +36,18 @@ export type ConfigValidator<T> = (
   context: ConfigValidationContext,
 ) => void | Promise<void>;
 
+/** Documentation for a dotted field path relative to its section. */
+export interface AppConfigField {
+  readonly description?: string;
+  readonly enum?: readonly unknown[];
+  readonly examples?: readonly unknown[];
+}
+
 export interface AppConfigDefinition<
   T extends object,
 > extends ConfigRuleDeclarations {
   readonly defaults: T | ((runtime: AppRuntimeContext) => T);
+  readonly fields?: Readonly<Record<string, AppConfigField>>;
   readonly validate?: ConfigValidator<T> | readonly ConfigValidator<T>[];
   /**
    * Leaf paths, relative to the section, that the browser may read through `config.public`. Anything not listed is
@@ -56,6 +64,7 @@ export interface AppConfigDefinition<
 
 /** What a section declares beyond its defaults, as the runtime reads it. */
 export interface AppConfigRules extends ConfigRules {
+  readonly fields?: Readonly<Record<string, AppConfigField>>;
   readonly validators: readonly ConfigValidator<never>[];
   readonly variantConflicts: readonly string[];
   readonly public: readonly string[];
@@ -65,7 +74,7 @@ export interface AppConfigRules extends ConfigRules {
 /** Older factories can still contribute validation, public paths and environment mappings. */
 export type AppConfigRuleInput = Pick<
   AppConfigRules,
-  'validators' | 'public' | 'env'
+  'validators' | 'public' | 'env' | 'fields'
 > &
   Partial<ConfigRules & Pick<AppConfigRules, 'variantConflicts'>>;
 
@@ -100,6 +109,7 @@ export function defineAppConfig<T extends object>(
       validators: toArray(definition.validate),
       public: definition.public ?? [],
       env,
+      fields: definition.fields,
       bootstrap: definition.bootstrap,
       writable:
         definition.writable === true ? ['**'] : definition.writable || [],
@@ -121,6 +131,7 @@ export function normalizeAppConfigRules(
     validators: Object.freeze([...(input?.validators ?? [])]),
     public: Object.freeze(union(input?.public)),
     env,
+    ...(input?.fields ? { fields: Object.freeze({ ...input.fields }) } : {}),
     bootstrap: input?.bootstrap ?? false,
     writable: Object.freeze(union(input?.writable)),
     readonly: Object.freeze(union(input?.readonly)),
@@ -164,6 +175,24 @@ export function mergeAppConfigRules(
     validators: [...existing.validators, ...incoming.validators],
     public: union(existing.public, incoming.public),
     env: { ...existing.env, ...incoming.env },
+    ...(existing.fields || incoming.fields
+      ? {
+          fields: Object.fromEntries(
+            [
+              ...new Set([
+                ...Object.keys(existing.fields ?? {}),
+                ...Object.keys(incoming.fields ?? {}),
+              ]),
+            ].map((path) => [
+              path,
+              {
+                ...own(existing.fields ?? {}, path),
+                ...own(incoming.fields ?? {}, path),
+              },
+            ]),
+          ),
+        }
+      : {}),
     bootstrap: existing.bootstrap || incoming.bootstrap,
     writable: union(existing.writable, incoming.writable),
     readonly: union(existing.readonly, incoming.readonly),

@@ -44,11 +44,25 @@ async function createRuntime(): Promise<{
   await config.loadAll();
   const sections = defaultAppConfigs({
     mail: defineAppConfig({
-      defaults: { retries: 3 },
+      defaults: {
+        retries: 3,
+        password: 'default-password-fixture',
+        label: 'default-password-fixture',
+        url: 'redis://:connection-fixture@localhost',
+        options: [{ password: 'nested-fixture' }],
+      },
+      fields: {
+        retries: {
+          description: 'Maximum send attempts.',
+          enum: [1, 2, 3],
+          examples: [2],
+        },
+      },
       writable: ['retries'],
+      secret: ['password'],
       apply: 'live',
       env: {
-        SMTP_PASSWORD: envString('password', {
+        SMTP_PASSWORD: envString('smtpPassword', {
           description: 'SMTP password',
           secret: true,
         }),
@@ -96,7 +110,7 @@ describe('runConfigVariables', () => {
       manifest.variables.map((entry) => [entry.name, entry]),
     );
     expect(byName.get('SMTP_PASSWORD')).toMatchObject({
-      path: 'mail.password',
+      path: 'mail.smtpPassword',
       description: 'SMTP password',
       secret: true,
       required: true,
@@ -137,7 +151,7 @@ describe('config variables --json', () => {
 });
 
 describe('config manifest --json', () => {
-  it('writes metadata and path types without serializing configuration values or starting providers', async () => {
+  it('writes field metadata and non-sensitive defaults without starting providers', async () => {
     const { runtime, rootDir, destroyed } = await createRuntime();
     await runtime.config.loadSectionEnvironment(runtime.env);
     const file = path.join(rootDir, 'nested', 'config-manifest.json');
@@ -146,7 +160,7 @@ describe('config manifest --json', () => {
         rootDir,
         loadRuntime: async () => runtime,
       }),
-      ['--json', '--out', file],
+      ['--json', '--out', file, '--section', 'mail'],
       rootDir,
     );
     const contents = await readFile(file, 'utf8');
@@ -162,24 +176,32 @@ describe('config manifest --json', () => {
           bootstrap: false,
           writable: ['retries'],
           apply: [{ '*': 'live' }],
-          secret: ['password'],
+          secret: ['password', 'smtpPassword'],
           variants: {},
-          knownPaths: [
-            { path: 'from', type: 'string' },
-            { path: 'retries', type: 'number' },
-          ],
-        },
-        users: {
-          writable: [],
-          apply: [{ '*': 'restart' }],
           knownPaths: expect.arrayContaining([
-            { path: 'initialAdmin.password', type: 'string' },
+            { path: 'from', type: 'string', env: [{ name: 'MAIL_FROM' }] },
+            {
+              path: 'retries',
+              type: 'number',
+              default: 3,
+              description: 'Maximum send attempts.',
+              enum: [1, 2, 3],
+              examples: [2],
+            },
+            {
+              path: 'smtpPassword',
+              type: 'unknown',
+              env: [{ name: 'SMTP_PASSWORD', description: 'SMTP password' }],
+            },
           ]),
         },
       },
     });
+    expect(Object.keys((manifest as { sections: object }).sections)).toEqual([
+      'mail',
+    ]);
     expect(contents).not.toMatch(
-      /never-printed|a@example\.com|admin123|"value"/u,
+      /never-printed|a@example\.com|admin123|default-password-fixture|connection-fixture|nested-fixture|"value"/u,
     );
     expect(destroyed()).toBe(true);
   });

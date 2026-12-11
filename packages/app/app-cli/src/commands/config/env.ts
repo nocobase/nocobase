@@ -1,4 +1,4 @@
-import type { Command } from '@oclif/core';
+import { Flags, type Command, type Interfaces } from '@oclif/core';
 
 import { AppCommand, appContextOf } from '../../context.ts';
 import { runConfigEnv, type ConfigEnvResult } from '../../lib/config-env.ts';
@@ -14,15 +14,32 @@ export default class AppConfigEnv extends AppCommand {
     '<%= config.bin %> <%= command.id %> --json',
   ];
 
+  static override flags: {
+    section: Interfaces.OptionFlag<string[]>;
+    'missing-required': Interfaces.BooleanFlag<boolean>;
+  } = {
+    section: Flags.string({
+      multiple: true,
+      description:
+        'Only variables in this section. Repeat to include more sections.',
+    }),
+    'missing-required': Flags.boolean({
+      description: 'Only required variables that are not set.',
+    }),
+  };
+
   public async run(): Promise<ConfigEnvResult> {
-    await this.parse(AppConfigEnv);
+    const { flags } = await this.parse(AppConfigEnv);
     // runConfigEnv destroys the scope of the runtime it loads.
     const result = await runConfigEnv({
       loadRuntime: () => appContextOf(this).loadRuntime(),
+      sections: flags.section,
+      missingRequired: flags['missing-required'],
     });
     const { variables } = result;
 
     const width = Math.max(
+      0,
       ...variables.map((variable) => variable.name.length),
     );
     for (const variable of variables) {
@@ -31,9 +48,12 @@ export default class AppConfigEnv extends AppCommand {
         variable.secret ? 'secret' : undefined,
       ].filter(Boolean);
       this.log(
-        `${variable.set ? '●' : '○'} ${variable.name.padEnd(width)}  ${
-          variable.path ?? variable.description ?? ''
-        }${marks.length > 0 ? `  [${marks.join(', ')}]` : ''}`,
+        `${variable.set ? '●' : '○'} ${variable.name.padEnd(width)}  ${[
+          variable.path,
+          variable.description,
+        ]
+          .filter(Boolean)
+          .join(' — ')}${marks.length > 0 ? `  [${marks.join(', ')}]` : ''}`,
       );
     }
     this.log('');

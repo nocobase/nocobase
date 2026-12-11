@@ -63,6 +63,12 @@ export const defineTestRuntime = (plugins: readonly AppServerPlugin[] = []) =>
         apply: { level: 'live' },
         secret: ['key'],
         env: { APP_FEATURE_LEVEL: envString('level') },
+        validate(value, context) {
+          if (value.level === 'loud')
+            context.error('level', `Use info or debug. Key: ${value.key}`, {
+              fix: `Set feature.level to info. Key: ${value.key}`,
+            });
+        },
       }),
     }),
   });

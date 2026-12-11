@@ -7,7 +7,7 @@ function: Application configuration file
   {
     "key": "configuration-file.read-effective",
     "title": "An operator identifies where an effective configuration value comes from",
-    "expected": "The CLI lists the requested leaf values with their sources, including saved overrides and named deployment sources. It masks declared secrets, credentials in connection strings, and exact copies of secret values."
+    "expected": "The CLI lists the requested leaf values with their sources, including saved overrides and named deployment sources. When APP_LOG_LEVEL overrides logging.level, the probe identifies the environment as the target and agrees with the list and API that the effective value is read-only. It masks declared secrets, credentials in connection strings, and exact copies of secret values."
   },
   {
     "key": "configuration-file.set-yaml",
@@ -42,7 +42,7 @@ function: Application configuration file
   {
     "key": "configuration-file.export-manifest",
     "title": "An operator exports the application's configuration contract",
-    "expected": "The exported JSON lists each section's rules, known path types, and variant aliases without exposing any configuration values."
+    "expected": "The exported JSON lists section rules, field descriptions, allowed values, environment variable mappings, and non-sensitive code defaults for the selected sections."
   },
   {
     "key": "configuration-file.runtime-live",
@@ -78,6 +78,16 @@ function: Application configuration file
     "key": "configuration-file.store-turned-off",
     "title": "An operator keeps the configuration store off with APP_CONFIG_STORE=none",
     "expected": "The application starts normally, `config check` reports no store warning, and a runtime write is refused because the store is disabled, with a suggestion to write the file instead."
+  },
+  {
+    "key": "configuration-file.find-settings-by-section",
+    "title": "An operator discovers settings and environment variables for one section",
+    "expected": "The filtered results show only matching settings and variables, including descriptions and which required variables are missing."
+  },
+  {
+    "key": "configuration-file.repair-suggestions",
+    "title": "An operator identifies the repairs needed before starting the application",
+    "expected": "The configuration check summarizes the recommended fixes for errors and shows how to rerun the check."
   }
 ]
 ```

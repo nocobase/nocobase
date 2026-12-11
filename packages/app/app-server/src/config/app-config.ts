@@ -487,11 +487,16 @@ export class AppConfig {
     };
   }
 
-  public manifest(): ConfigManifest {
+  public manifest(
+    example: ConfigMap = this.candidate.known.raw(),
+    sections?: readonly string[],
+  ): ConfigManifest {
     return buildConfigManifest(
       this.sections,
       this.defaults.raw(),
-      this.candidate.known.raw(),
+      example,
+      sections,
+      (path, value) => this.conceals(path, value),
     );
   }
 

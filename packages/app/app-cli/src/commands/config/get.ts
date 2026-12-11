@@ -42,6 +42,9 @@ export default class AppConfigGet extends AppCommand {
           `${item.path} = ${JSON.stringify(item.value)} (${item.variable ?? item.sourceName ?? item.source})`,
         );
       }
+      const explainedItems = new Map(
+        result.items.map((item) => [item.path, item]),
+      );
       for (const entry of result.explain ?? []) {
         this.log(`${entry.path}:`);
         for (const layer of entry.layers)
@@ -51,11 +54,23 @@ export default class AppConfigGet extends AppCommand {
         this.log(
           `  effective: ${JSON.stringify(entry.effective.value)} from ${entry.effective.variable ?? entry.effective.sourceName ?? entry.effective.source} (${entry.effective.status})`,
         );
+        const item = explainedItems.get(entry.path);
+        if (item?.apply !== undefined)
+          this.log(
+            `  policy: editable=${item.editable}, apply=${item.apply}, recommendedTarget=${item.recommendedTarget}`,
+          );
       }
       if (result.missing.length > 0)
         this.log(`Missing: ${result.missing.join(', ')}.`);
       for (const warning of result.warnings ?? []) this.warn(warning.message);
-      this.log(`Revision: ${result.revision}`);
+      if (flags.explain) {
+        const { file, store } = result.revisions;
+        this.log(
+          `Revisions: file=${file}${store === undefined ? '' : `, store=${store}`}`,
+        );
+      } else {
+        this.log(`Revision: ${result.revision}`);
+      }
       return { data: result };
     } catch (error) {
       throw configFileCommandError(error, 'get');

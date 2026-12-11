@@ -1,5 +1,6 @@
 import type {
   AppConfigBaseSource,
+  AppConfigItem,
   AppConfigItemStatus,
   AppConfigProvenance,
   AppConfigWarning,
@@ -39,6 +40,12 @@ export interface ConfigGetItem {
   readonly storeValue?: unknown;
   readonly shadowedBy?: string;
   readonly status?: AppConfigItemStatus;
+  /** Whether a Store edit can change the effective value. */
+  readonly editable?: boolean;
+  /** Whether the Store accepts a write, even if an environment variable currently wins. */
+  readonly storeWritable?: boolean;
+  readonly apply?: AppConfigItem['apply'];
+  readonly recommendedTarget?: 'file' | 'store' | 'env';
   /** Store operations allowed on the item, as `GET /api/config` reports them for a caller who may update. */
   readonly actions?: readonly ('set' | 'reset')[];
   readonly readonlyReason?: string;
@@ -49,7 +56,10 @@ export interface ConfigGetResult {
   readonly missing: readonly string[];
   /** With --explain: each requested leaf's value in every layer and the layer that wins. */
   readonly explain?: readonly ConfigExplanation[];
+  /** Compatibility alias for the deployment file revision. */
   readonly revision: string;
+  readonly revisions: { readonly file: string; readonly store?: string };
+  readonly store: ConfigSnapshot['store'];
   readonly warnings?: readonly AppConfigWarning[];
 }
 
@@ -103,25 +113,28 @@ export async function runConfigGet(
       provenance?.source === 'env'
         ? provenance.variable
         : variableFor(config, key);
+    const source = variable
+      ? 'env'
+      : (provenance?.source ??
+        (valueAt(config.overrides, key) === undefined
+          ? 'defaults'
+          : 'deployment'));
+    const policy = describedFields(described.get(key), (shown) =>
+      jsonValue(key, shown as ConfigValue, isSecret, connections),
+    );
     items.set(key, {
       path: key,
       value: jsonValue(key, value, isSecret, connections),
-      source: variable
-        ? 'env'
-        : provenance
-          ? provenance.source
-          : valueAt(config.overrides, key) === undefined
-            ? 'defaults'
-            : 'deployment',
+      source,
       ...(provenance?.source === 'deployment'
         ? { sourceName: provenance.sourceName }
         : {}),
       ...(provenance ? { provenance } : {}),
       ...(variable ? { variable } : {}),
       ...(secret ? { secret: true } : {}),
-      ...describedFields(described.get(key), (shown) =>
-        jsonValue(key, shown as ConfigValue, isSecret, connections),
-      ),
+      ...policy,
+      recommendedTarget:
+        source === 'env' ? 'env' : policy.editable ? 'store' : 'file',
     });
   };
   if (options.paths.length === 0) {
@@ -168,6 +181,13 @@ export async function runConfigGet(
     missing: [...missing],
     ...(explain ? { explain } : {}),
     revision,
+    revisions: {
+      file: revision,
+      ...(config.storeRevision === undefined
+        ? {}
+        : { store: config.storeRevision }),
+    },
+    store: config.store,
     ...(config.warnings?.length ? { warnings: config.warnings } : {}),
   };
 }
@@ -188,6 +208,9 @@ function describedFields(
       ? { storeValue: shown(item.storeValue), shadowedBy: item.shadowedBy }
       : {}),
     status: item.status,
+    editable: item.editable,
+    storeWritable: item.storeWritable,
+    apply: item.apply,
     ...(item.readonlyReason ? { readonlyReason: item.readonlyReason } : {}),
     actions: configItemActions(item),
   };

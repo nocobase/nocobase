@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { Help } from '@oclif/core';
+import { describe, expect, it, vi } from 'vitest';
+import { Help, type Command } from '@oclif/core';
 import { loadTestConfig } from './helpers.ts';
-import { isTopicIndexCommand } from '../src/help/runtime-help.ts';
+import RuntimeHelp, { isTopicIndexCommand } from '../src/help/runtime-help.ts';
 
 const topics = [
   { name: 'app' },
@@ -31,6 +31,26 @@ describe('isTopicIndexCommand', () => {
 });
 
 describe('configuration help', () => {
+  it('lists additional config commands in the fallback group', async () => {
+    const config = await loadTestConfig();
+    const get = config.findCommand('config:get', { must: true });
+    class HelpWithExtraCommand extends RuntimeHelp {
+      protected override get sortedCommands(): Command.Loadable[] {
+        return [...super.sortedCommands, { ...get, id: 'config:doctor' }];
+      }
+    }
+    const help = new HelpWithExtraCommand(config);
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await help.showHelp(['config']);
+      expect(output.mock.calls.flat().join('\n')).toMatch(
+        /OTHER COMMANDS[\s\S]*config doctor/u,
+      );
+    } finally {
+      output.mockRestore();
+    }
+  });
+
   it('shows the new config commands and examples', async () => {
     const config = await loadTestConfig();
     const help = new Help(config);

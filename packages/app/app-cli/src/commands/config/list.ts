@@ -27,8 +27,26 @@ export default class AppConfigList extends AppCommand {
   ];
 
   static override flags: {
+    section: Interfaces.OptionFlag<string[]>;
+    path: Interfaces.OptionFlag<string[]>;
+    editable: Interfaces.OptionFlag<'true' | 'false' | undefined>;
     status: Interfaces.OptionFlag<(typeof STATUSES)[number] | undefined>;
   } = {
+    section: Flags.string({
+      multiple: true,
+      description:
+        'Only values in this section. Repeat to include more sections.',
+    }),
+    path: Flags.string({
+      multiple: true,
+      description:
+        'Only this path and its descendants. Repeat to include more paths.',
+    }),
+    editable: Flags.option({
+      options: ['true', 'false'] as const,
+      description:
+        'Filter by whether a store write can change the effective value.',
+    })(),
     status: Flags.option({
       options: STATUSES,
       description: 'Only values in this state.',
@@ -51,13 +69,22 @@ export default class AppConfigList extends AppCommand {
           appContextOf(this).loadRuntime({ prepareDatabaseDrivers: false }),
       });
       const items = result.items.filter(
-        (item) => flags.status === undefined || item.status === flags.status,
+        (item) =>
+          (!flags.section?.length ||
+            flags.section.includes(item.path.split('.')[0])) &&
+          (!flags.path?.length ||
+            flags.path.some(
+              (path) => item.path === path || item.path.startsWith(`${path}.`),
+            )) &&
+          (flags.editable === undefined ||
+            item.editable === (flags.editable === 'true')) &&
+          (flags.status === undefined || item.status === flags.status),
       );
       for (const item of items)
         this.log(
           `${item.path} = ${JSON.stringify(item.value)} [${item.status ?? 'unknown'}]${item.baseValue !== undefined && item.status === 'customized' ? ` (default ${JSON.stringify(item.baseValue)})` : ''}`,
         );
-      if (items.length === 0) this.log('No values in that state.');
+      if (items.length === 0) this.log('No values match the filters.');
       for (const warning of result.warnings ?? []) this.warn(warning.message);
       return {
         data: {
