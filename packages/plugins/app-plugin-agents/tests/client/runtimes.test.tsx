@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -2140,6 +2141,93 @@ describe('runtimes page', () => {
       }),
       { target: { value: '80' } },
     );
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    expect(
+      await screen.findByRole('alertdialog', { hidden: true }),
+    ).toHaveTextContent('unsavedChanges.title');
+  });
+
+  it('keeps a second pause threshold typed while the runtime is read again after applying the first', async () => {
+    runners[0] = { ...runners[0]!, canManage: true };
+    renderPage(<RuntimesPage />);
+    const sheet = await openSheet();
+    const input = () =>
+      within(sheet).getByRole('spinbutton', {
+        name: 'runtimes.quota.ceilingInput(tool=tools.claude)',
+      });
+    // After the apply the runtime is read again, and that read never answers here.
+    api.routes['PATCH agents/runners/r1'] = (request) => {
+      const patch = (request.json as { quotaLimitsPatch: { claude: number } })
+        .quotaLimitsPatch;
+      runners[0] = { ...runners[0]!, quotaLimits: { ...patch } };
+      api.routes['agents/runners/r1'] = () => new Promise(() => undefined);
+      return runners[0];
+    };
+    fireEvent.change(input(), { target: { value: '80' } });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'runtimes.quota.ceilingSave' }),
+    );
+    await waitFor(() =>
+      expect(toasts.at(-1)?.title).toBe(
+        'runtimes.quota.ceilingSaved(tool=tools.claude,value=80)',
+      ),
+    );
+    await waitFor(() => expect(input()).toBeEnabled());
+    // Applied and not read back yet: closing now asks nothing.
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('runner-sheet')).toBeNull(),
+    );
+    expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull();
+  });
+
+  it('asks about a pause threshold typed again before the runtime is read back, and keeps it once read', async () => {
+    runners[0] = { ...runners[0]!, canManage: true };
+    renderPage(<RuntimesPage />);
+    const sheet = await openSheet();
+    const input = () =>
+      within(sheet).getByRole('spinbutton', {
+        name: 'runtimes.quota.ceilingInput(tool=tools.claude)',
+      });
+    let finishRead!: () => void;
+    api.routes['PATCH agents/runners/r1'] = (request) => {
+      const patch = (request.json as { quotaLimitsPatch: { claude: number } })
+        .quotaLimitsPatch;
+      runners[0] = { ...runners[0]!, quotaLimits: { ...patch } };
+      api.routes['agents/runners/r1'] = () =>
+        new Promise((resolve) => {
+          finishRead = () => resolve(runners[0]);
+        });
+      return runners[0];
+    };
+    fireEvent.change(input(), { target: { value: '80' } });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'runtimes.quota.ceilingSave' }),
+    );
+    await waitFor(() => expect(input()).toBeEnabled());
+    fireEvent.change(input(), { target: { value: '90' } });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    const confirm = await screen.findByRole('alertdialog', { hidden: true });
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+        hidden: true,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull(),
+    );
+    // The read after the first apply arrives: the second value stays as typed, still unsaved.
+    await act(async () => {
+      finishRead();
+    });
+    expect(input()).toHaveValue(90);
     fireEvent.click(
       within(sheet).getByRole('button', { name: 'actions.cancel' }),
     );

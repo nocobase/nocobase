@@ -20,7 +20,8 @@ interface QuotaLimitProps {
 export function QuotaLimitSetting(props: QuotaLimitProps): ReactElement {
   return (
     <QuotaLimitForm
-      key={`${props.runner.id}:${props.tool}:${props.runner.quotaLimits?.[props.tool] ?? ''}`}
+      // Not keyed by the saved value: a refresh after applying must not remount the form and drop what is typed since.
+      key={`${props.runner.id}:${props.tool}`}
       {...props}
     />
   );
@@ -36,29 +37,41 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
   const [draft, setDraft] = useState(
     current === undefined ? '' : String(current),
   );
+  // What the draft is compared with: the threshold last applied here, or the runtime's as last read.
+  const [applied, setApplied] = useState<number | undefined>(current);
   const empty = !draft.trim();
   const value = Number(draft);
   const valid =
     empty || (Number.isInteger(value) && value >= 1 && value <= 100);
-  const changed = empty ? current !== undefined : value !== current;
+  const changed = empty ? applied !== undefined : value !== applied;
+  // The runtime read again (after an apply, or someone else's change): it becomes what is compared with, and an
+  // unchanged draft follows it, while input typed since the last apply stays as typed.
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) {
+    setSeen(current);
+    setApplied(current);
+    if (!changed) setDraft(current === undefined ? '' : String(current));
+  }
   const editable = runner.canManage && runner.status !== 'revoked';
   // A threshold typed but not applied is lost when the sheet closes, so closing asks first.
-  const markApplied = useUnsavedChanges(editable && changed);
+  useUnsavedChanges(editable && changed);
   const save = useMutation({
     // Only this tool: the server merges it into the ceilings saved then, so another tool's form or another person
     // saving at the same time is not overwritten with what this page read earlier.
-    mutationFn: () =>
+    mutationFn: (next: number | null) =>
       api.updateRunner(runner.id, {
-        quotaLimitsPatch: { [tool]: empty ? null : value },
+        quotaLimitsPatch: { [tool]: next },
       }),
-    onSuccess: () => {
-      markApplied();
+    onSuccess: (_, next) => {
+      // Compared with at once, before the runtime is read again: closing now asks nothing, and a new value typed
+      // while the refresh runs counts as unsaved.
+      setApplied(next ?? undefined);
       notify.success(
-        empty
+        next === null
           ? t('runtimes.quota.ceilingRemoved', { tool: t(`tools.${tool}`) })
           : t('runtimes.quota.ceilingSaved', {
               tool: t(`tools.${tool}`),
-              value,
+              value: next,
             }),
       );
       void cache.invalidateQueries({ queryKey: agentsKeys.runner(runner.id) });
@@ -115,7 +128,7 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
             size='xs'
             variant='outline'
             disabled={!valid || save.isPending}
-            onClick={() => save.mutate()}
+            onClick={() => save.mutate(empty ? null : value)}
           >
             {t('runtimes.quota.ceilingSave')}
           </Button>
