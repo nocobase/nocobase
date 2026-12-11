@@ -99,7 +99,7 @@ function RouteOverlayFrame({
   className,
   drawer = false,
 }: RouteOverlayProps & { readonly drawer?: boolean }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const parentPopup = useContext(ParentPopupContext);
   const popupRef = useRef<HTMLDivElement>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);

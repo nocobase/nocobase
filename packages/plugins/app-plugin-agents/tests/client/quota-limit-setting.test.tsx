@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { callsTo, clientMocks, resetApi } from './fake-client.js';
+import { callsTo, clientMocks, resetApi, toasts } from './fake-client.js';
 import { runner } from './fixtures.js';
 import { renderPage } from './render.js';
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
@@ -21,16 +21,23 @@ it('validates and saves a ceiling, preserving other tools, and can remove it', a
   );
   const input = screen.getByRole('spinbutton');
   fireEvent.change(input, { target: { value: '101' } });
-  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(screen.getByRole('alert')).toHaveClass('text-destructive');
   expect(screen.getByRole('button').hasAttribute('disabled')).toBe(true);
   fireEvent.change(input, { target: { value: '80' } });
   fireEvent.click(screen.getByRole('button'));
   await waitFor(() =>
     expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(1),
   );
+  // Only this tool is sent: the server keeps the other tools' ceilings as it has them then.
   expect(callsTo('PATCH', 'agents/runners/r1')[0]?.json).toEqual({
-    quotaLimits: { codex: 90, claude: 80 },
+    quotaLimitsPatch: { claude: 80 },
   });
+  await waitFor(() =>
+    expect(toasts.at(-1)).toMatchObject({
+      type: 'success',
+      title: 'runtimes.quota.ceilingSaved(tool=tools.claude,value=80)',
+    }),
+  );
   view.unmount();
   renderPage(
     <QuotaLimitSetting
@@ -45,7 +52,7 @@ it('validates and saves a ceiling, preserving other tools, and can remove it', a
     expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(2),
   );
   expect(callsTo('PATCH', 'agents/runners/r1')[1]?.json).toEqual({
-    quotaLimits: null,
+    quotaLimitsPatch: { claude: null },
   });
 });
 it('shows a reached ceiling and keeps settings read only without management permission', () => {

@@ -12,7 +12,7 @@ export interface Notify {
 /** Toasts through the application's toaster, with one reading of API errors for every page. */
 export function useNotify(): Notify {
   const toaster = useToaster();
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return useMemo(
     () => ({
       success: (title) => void toaster.show({ type: 'success', title }),

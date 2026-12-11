@@ -67,7 +67,7 @@ export function RunnerStatusCell({
     | 'draining'
   >;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const format = useFormatters();
   const state = runnerActivity(runner);
   const activity = state === 'busy' ? 'online' : state;
@@ -122,7 +122,7 @@ export function ToolStateTag({
   readonly state: ToolState;
   readonly className?: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const label = t(`runtimes.tool.${state}`);
   return (
     <AgTag
@@ -148,7 +148,7 @@ export function RunnerToolsCell({
     Partial<Pick<RunnerListItem, 'slots' | 'toolSlots' | 'activeByTool'>> &
     Partial<QuotaSource>;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const now = useQuotaClock([
     ...(runner.unavailableModels ?? []).map((m) => m.resetsAt),
     ...(runner.quotaUsage ?? []).map((u) => u.resetsAt),
@@ -204,7 +204,7 @@ function ToolConcurrency({
   >;
   readonly tool: AgentTool;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   if (runner.slots === undefined || runner.toolSlots?.[tool] === undefined)
     return null;
   const values = {
@@ -244,7 +244,7 @@ export function RunnerVersionCell({
   };
   readonly plain?: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   if (!runner.version) return <span className='text-muted-foreground'>—</span>;
   const command = upgradeCommand(runner.product);
   const installed = t('runtimes.upgrade.installed', {
@@ -273,7 +273,7 @@ export function RunnerVersionCell({
       >
         <AgTag tone='amber'>{t('runtimes.upgrade.badge')}</AgTag>
       </PopoverTrigger>
-      <PopoverContent className='w-96' align='start'>
+      <PopoverContent className='w-96 max-w-[calc(100vw-2rem)]' align='start'>
         <PopoverHeader>
           <PopoverTitle>
             {t('runtimes.upgrade.title', { name: runner.name })}
@@ -320,7 +320,7 @@ export function RunnerUpgradeRequired({
     readonly updateVersion: string | null;
   };
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const { min, max } = runner.requiredProtocol;
   const required = min === max ? String(max) : `${min}–${max}`;
   const values = {

@@ -68,7 +68,7 @@ export function useChatSources({
   /** Lists a model in a service by its id, as "Add by model ID" does, and answers its key. */
   readonly listById: (service: string, id: string) => string;
 } {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const canRead = useSetting('agents.services', 'read');

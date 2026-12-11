@@ -58,10 +58,32 @@ export function useFormatters(): Formatters {
   }, [locale]);
 }
 
-/** "1m 05s" between two instants, or null when either is missing. */
+/** A translation function, such as `useTranslation('@nocobase/app-plugin-agents').t`. */
+export type FormatTranslate = (
+  key: string,
+  options?: Record<string, unknown>,
+) => string;
+
+/** `fallback` in the language of `t` (the `format.*` keys), or as it is without one. */
+function unitText(
+  t: FormatTranslate | undefined,
+  key: string,
+  values: Record<string, number | string>,
+  fallback: string,
+): string {
+  return t
+    ? t(`format.${key}`, { ...values, defaultValue: fallback })
+    : fallback;
+}
+
+/**
+ * "1m 05s" between two instants, or null when either is missing; with `t`, its units in the reader's language (pass
+ * it from a page; without it the units stay in short English).
+ */
 export function durationText(
   from: string | null | undefined,
   to: string | null | undefined,
+  t?: FormatTranslate,
 ): string | null {
   const start = parse(from);
   const end = parse(to);
@@ -73,9 +95,22 @@ export function durationText(
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
-  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
-  if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
-  return `${seconds}s`;
+  const padded = (value: number) => String(value).padStart(2, '0');
+  if (hours > 0)
+    return unitText(
+      t,
+      'hoursMinutes',
+      { hours, minutes: padded(minutes) },
+      `${hours}h ${padded(minutes)}m`,
+    );
+  if (minutes > 0)
+    return unitText(
+      t,
+      'minutesSeconds',
+      { minutes, seconds: padded(seconds) },
+      `${minutes}m ${padded(seconds)}s`,
+    );
+  return unitText(t, 'seconds', { count: seconds }, `${seconds}s`);
 }
 
 /** Splits "a, b  c" into distinct trimmed labels, in order. */
@@ -106,24 +141,47 @@ export function compactDateTime(
     : `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(date)} ${time}`;
 }
 
-export function quotaWindowLabel(window: string): string {
+/**
+ * A quota window as a short label ("5h", "7d · Opus"); with `t`, its duration in the reader's language, and the
+ * account-wide window named rather than shown by its key.
+ */
+export function quotaWindowLabel(window: string, t?: FormatTranslate): string {
   const minutes = /^([1-9]\d*)m$/.exec(window)?.[1];
   if (minutes) {
     const duration = Number(minutes);
     if (Number.isSafeInteger(duration)) {
-      if (duration % 1440 === 0) return `${duration / 1440}d`;
-      if (duration % 60 === 0) return `${duration / 60}h`;
+      if (duration % 1440 === 0)
+        return unitText(
+          t,
+          'days',
+          { count: duration / 1440 },
+          `${duration / 1440}d`,
+        );
+      if (duration % 60 === 0)
+        return unitText(
+          t,
+          'hours',
+          { count: duration / 60 },
+          `${duration / 60}h`,
+        );
+      return unitText(t, 'minutes', { count: duration }, window);
     }
   }
-  return (
-    (
-      {
-        five_hour: '5h',
-        seven_day: '7d',
-        seven_day_opus: '7d · Opus',
-        seven_day_sonnet: '7d · Sonnet',
-        seven_day_overage_included: '7d · Fable',
-      } as Readonly<Record<string, string>>
-    )[window] ?? window
-  );
+  const days = (count: number) => unitText(t, 'days', { count }, `${count}d`);
+  switch (window) {
+    case 'five_hour':
+      return unitText(t, 'hours', { count: 5 }, '5h');
+    case 'seven_day':
+      return days(7);
+    case 'seven_day_opus':
+      return `${days(7)} · Opus`;
+    case 'seven_day_sonnet':
+      return `${days(7)} · Sonnet`;
+    case 'seven_day_overage_included':
+      return `${days(7)} · Fable`;
+    case 'account':
+      return t ? t('format.accountWindow', { defaultValue: window }) : window;
+    default:
+      return window;
+  }
 }

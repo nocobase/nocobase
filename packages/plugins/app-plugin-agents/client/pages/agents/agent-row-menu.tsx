@@ -38,7 +38,7 @@ export function AgentRowMenu({
   readonly agent: AgentView;
   readonly onEdit: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();

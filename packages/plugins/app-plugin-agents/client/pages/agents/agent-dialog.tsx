@@ -126,7 +126,7 @@ function AgentForm({
   /** Closes at once, after a save. */
   readonly onClose: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const gap = useWordSpace();
   const api = useAgentsApi();
   const notify = useNotify();
@@ -507,7 +507,7 @@ function useWebSearchSupport(agent: AgentView): boolean {
 }
 
 function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   // The test calls the model through the service, which the server allows to who manages model services.
   const canTest = useSetting('agents.services', 'manage');
@@ -577,7 +577,7 @@ function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
 }
 
 function CodingSource({ agent }: { readonly agent: AgentView }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const where = useWhere();
   const { runners } = agent;
   const online = runners.team + runners.personal > 0;

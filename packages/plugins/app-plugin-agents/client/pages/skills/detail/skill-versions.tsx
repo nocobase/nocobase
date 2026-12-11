@@ -49,7 +49,7 @@ export function SkillVersions({
   readonly skill: SkillDetail;
   readonly canEdit: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const format = useFormatters();
@@ -229,7 +229,7 @@ function CompareDialog({
   readonly version: number | null;
   readonly onClose: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const older = useQuery({
     queryKey: [...agentsKeys.skillVersions(skill.id), version],

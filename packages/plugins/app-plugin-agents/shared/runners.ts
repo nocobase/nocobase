@@ -139,6 +139,25 @@ export interface Runner {
 
 export type RunnerQuotaLimits = Partial<Record<AgentTool, number>>;
 
+/** A change to some tools' quota ceilings: a percentage, or null to remove one. */
+export type RunnerQuotaLimitsPatch = Partial<Record<AgentTool, number | null>>;
+
+/** `current` with `patch` applied: each tool named takes its new ceiling, or loses it for null; null when none is left. */
+export function mergeQuotaLimits(
+  current: RunnerQuotaLimits | null | undefined,
+  patch: RunnerQuotaLimitsPatch,
+): RunnerQuotaLimits | null {
+  const merged: Partial<Record<AgentTool, number>> = { ...current };
+  for (const [tool, limit] of Object.entries(patch) as [
+    AgentTool,
+    number | null | undefined,
+  ][]) {
+    if (limit === null) delete merged[tool];
+    else if (limit !== undefined) merged[tool] = limit;
+  }
+  return Object.keys(merged).length > 0 ? merged : null;
+}
+
 export interface RunnerQuotaUsage {
   readonly tool: AgentTool;
   readonly window: string;
@@ -489,7 +508,13 @@ export interface RunnerWorkspacePage {
 
 /** What people change about a runner after it registered. */
 export interface RunnerPatch {
+  /** Replaces every tool's quota ceiling; null removes them all. Not sent together with `quotaLimitsPatch`. */
   readonly quotaLimits?: RunnerQuotaLimits | null;
+  /**
+   * Changes only the tools named, merged into the ceilings saved when the change is written, so two people (or two
+   * tools' forms) saving at once do not overwrite each other; null removes that tool's ceiling.
+   */
+  readonly quotaLimitsPatch?: RunnerQuotaLimitsPatch;
   readonly name?: string;
   readonly trust?: RunnerTrust;
   readonly slots?: number;

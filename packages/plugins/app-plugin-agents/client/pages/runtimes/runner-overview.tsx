@@ -1,5 +1,6 @@
 import { noCodingToolsFound } from '../../lib/runner-tools.js';
 /** Overview settings preserve drafts while the other tabs load independently. */
+import { useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { AGENT_TOOLS, type AgentTool } from '@nocobase/agent-protocol';
@@ -56,7 +57,7 @@ export function RunnerOverview({
   readonly onSave: (patch: RunnerPatch) => void;
   readonly now: number;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <div className='space-y-6'>
       <SettingsForm
@@ -102,7 +103,7 @@ function SettingsForm({
   readonly onSave: (patch: RunnerPatch) => void;
   readonly now: number;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [name, setName] = useState(runner.name);
   const [slots, setSlots] = useState(String(runner.slots));
   const [trust, setTrust] = useState<RunnerTrust>(runner.trust);
@@ -120,6 +121,19 @@ function SettingsForm({
   }>({});
   // Every supported tool stays selectable, including one that has not been installed yet.
   const limitTools = AGENT_TOOLS;
+  // Compared with the runtime as last read, so a save that comes back leaves nothing unsaved.
+  const dirty =
+    editable &&
+    (name !== runner.name ||
+      slots !== String(runner.slots) ||
+      trust !== runner.trust ||
+      acceptJobs !== runner.acceptJobs ||
+      JSON.stringify(toolSlots) !==
+        JSON.stringify(toolSlotsDraft(runner.toolSlots ?? null)) ||
+      AGENT_TOOLS.some(
+        (tool) => switched.has(tool) !== toolEnabled(runner, tool),
+      ));
+  useUnsavedChanges(dirty);
   const [sharing, setSharing] = useState<RunnerPatch | null>(null);
   const jobKinds = jobKindsOf(runner);
 
@@ -316,7 +330,7 @@ function SettingsForm({
           if (!open) setSharing(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent nested>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('runtimes.share.title', { name: runner.name })}
@@ -347,7 +361,7 @@ function PolicyView({
 }: {
   readonly runner: RunnerSummary;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const { policy } = runner;
   if (!policy)
     return (
@@ -394,7 +408,7 @@ function VariablesView({
 }: {
   readonly runner: RunnerSummary;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const names = runner.variables;
   if (!names || names.length === 0)
     return (

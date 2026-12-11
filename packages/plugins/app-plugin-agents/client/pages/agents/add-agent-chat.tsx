@@ -47,7 +47,7 @@ export function SaveKey({
   readonly service: ModelServiceView;
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');
@@ -118,7 +118,7 @@ export function EnableService({
   readonly service: ModelServiceView;
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const enable = useMutation({
@@ -166,7 +166,7 @@ export function ServiceForm({
   readonly services: readonly ModelServiceView[];
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const providers = useModelProviders();
@@ -438,7 +438,7 @@ function UrlField({
   readonly required?: boolean;
   readonly placeholder?: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const invalid = !validBaseUrl(url);
   return (
     <Field data-invalid={invalid || undefined}>
@@ -473,7 +473,7 @@ export function TestConnection({
   readonly service: string;
   readonly model: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const test = useMutation({

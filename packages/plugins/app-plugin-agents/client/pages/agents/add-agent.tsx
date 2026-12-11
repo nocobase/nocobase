@@ -86,7 +86,7 @@ export function AddAgent({
   /** Opens an added agent's settings. */
   readonly onEdit: (agent: AgentView) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <Sheet
       open={open}
@@ -125,7 +125,7 @@ function AddFlow({
   readonly onClose: () => void;
   readonly onEdit: (agent: AgentView) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const notify = useNotify();
   const toaster = useToaster();
   const panel = useChatPanel();
@@ -660,7 +660,7 @@ function SourceSection({
   readonly onAddById: (id: string) => ByIdNote | null;
   readonly onRemoveById: (key: string) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const gap = useWordSpace();
   const searching = query.trim() !== '';
   const models = source.models.filter((model) => matchesModel(model, query));
@@ -1047,7 +1047,7 @@ function AddById({
   readonly startOpen: boolean;
   readonly onAdd: (id: string) => ByIdNote | null;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [open, setOpen] = useState(startOpen);
   const [value, setValue] = useState('');
   const [note, setNote] = useState<ByIdNote | null>(null);
@@ -1153,7 +1153,7 @@ function NoMatch({
   readonly ask: boolean;
   readonly onAdd: (source: Source) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   if (targets.length === 0)
     return (
       <p
@@ -1208,7 +1208,7 @@ function DefaultsHeader({
 }: {
   readonly kind: AgentKindName;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const rows = kind === 'chat' ? CHAT_DEFAULTS : CODING_DEFAULTS;
   return (
     <>
@@ -1231,7 +1231,7 @@ function DefaultsHeader({
 }
 
 function Defaults({ kind }: { readonly kind: AgentKindName }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const rows = kind === 'chat' ? CHAT_DEFAULTS : CODING_DEFAULTS;
   return (
     <dl className='grid grid-cols-1 gap-x-3 gap-y-1.5 px-3 py-3 text-sm sm:grid-cols-[8rem_1fr] sm:pl-9'>

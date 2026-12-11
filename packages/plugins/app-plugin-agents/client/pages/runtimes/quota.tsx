@@ -34,7 +34,7 @@ export function QuotaCell({
   readonly now: number;
   readonly onClear: (mark: UnavailableModel) => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const { marks, usage, near } = quotaView(runner, tool, target, now);
   const blocked = providerTool(tool)
     ? blockedProviders(runner, tool, now).length
@@ -84,7 +84,7 @@ export function QuotaCell({
                 time: compactDateTime(u.observedAt, i18n.language, now),
               })}
             >
-              {quotaWindowLabel(u.window)}{' '}
+              {quotaWindowLabel(u.window, t)}{' '}
               <span className='h-1 w-8 overflow-hidden rounded bg-muted'>
                 <span
                   className={
@@ -144,7 +144,7 @@ export function QuotaClearDialog({
   readonly onClear: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <AlertDialog
       open={name !== null}

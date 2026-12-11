@@ -36,7 +36,7 @@ export function EffortField({
   readonly defaultLabel: string;
   readonly disabled?: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const items = [
     { value: DEFAULT_EFFORT, label: defaultLabel },
     ...efforts.map((effort) => ({
@@ -83,7 +83,7 @@ export function ChatRolesField({
   readonly showError: boolean;
   readonly disabled?: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const roles = useChatRoles();
   const roleTitle = useRoleTitle(roles.data);
   const items = [

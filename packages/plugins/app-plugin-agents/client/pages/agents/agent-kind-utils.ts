@@ -23,7 +23,7 @@ export function modelIdOf(agent: AgentView): string | null {
 
 /** Where a Coding Agent can run now, in a few words. */
 export function useWhere(): (agent: AgentView) => string {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return ({ runners }) =>
     runners.team + runners.personal === 0
       ? t('agents.where.noneOnline')

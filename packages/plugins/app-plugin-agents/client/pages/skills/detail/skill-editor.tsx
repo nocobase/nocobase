@@ -64,7 +64,7 @@ export function SkillEditor({
   /** Discards the draft and opens the latest version in a fresh editor. */
   readonly onReload?: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();

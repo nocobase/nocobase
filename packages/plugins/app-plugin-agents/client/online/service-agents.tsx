@@ -43,7 +43,7 @@ export function useServiceAgentsReport(): (
   service: Pick<ModelServiceView, 'name' | 'title'>,
   chatAgents: ServiceChatAgents,
 ) => void {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const toaster = useToaster();
   const queryClient = useQueryClient();

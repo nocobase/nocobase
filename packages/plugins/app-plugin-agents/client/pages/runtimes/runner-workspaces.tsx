@@ -15,7 +15,7 @@ export function RunnerWorkspaces({
 }: {
   readonly runner: RunnerSummary;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const [status, setStatus] = useState<'all' | 'active' | 'retained' | 'ended'>(
     'all',

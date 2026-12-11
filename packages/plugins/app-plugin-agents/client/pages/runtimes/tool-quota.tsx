@@ -40,7 +40,7 @@ export function ToolQuota({
   readonly tool: AgentTool;
   readonly now: number;
 }): ReactElement | null {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const time = (iso: string) => compactDateTime(iso, i18n.language, now);
   const own = quotaView(runner, tool, '', now);
   const targets = [
@@ -73,7 +73,7 @@ export function ToolQuota({
     return [
       ...view.marks.map(
         (mark) =>
-          `${prefix}${quotaWindowLabel(mark.window ?? 'account')} · ${t('runtimes.quota.reached')} · ${
+          `${prefix}${quotaWindowLabel(mark.window ?? 'account', t)} · ${t('runtimes.quota.reached')} · ${
             mark.resetsAt
               ? t('runtimes.quota.resets', { time: time(mark.resetsAt) })
               : t('runtimes.quota.unknown')
@@ -81,7 +81,7 @@ export function ToolQuota({
       ),
       ...view.usage.map(
         (u) =>
-          `${prefix}${quotaWindowLabel(u.window)} · ${t(
+          `${prefix}${quotaWindowLabel(u.window, t)} · ${t(
             'runtimes.quota.usedPercent',
             {
               percent: Math.round(u.usedPercent ?? 0),

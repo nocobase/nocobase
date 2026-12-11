@@ -25,8 +25,9 @@ export function QuotaLimitSetting(props: QuotaLimitProps): ReactElement {
   );
 }
 function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const inputId = useId();
+  const errorId = useId();
   const api = useAgentsApi();
   const cache = useQueryClient();
   const notify = useNotify();
@@ -41,15 +42,21 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
   const changed = empty ? current !== undefined : value !== current;
   const editable = runner.canManage && runner.status !== 'revoked';
   const save = useMutation({
-    mutationFn: () => {
-      const limits = { ...runner.quotaLimits };
-      if (empty) delete limits[tool];
-      else limits[tool] = value;
-      return api.updateRunner(runner.id, {
-        quotaLimits: Object.keys(limits).length ? limits : null,
-      });
-    },
+    // Only this tool: the server merges it into the ceilings saved then, so another tool's form or another person
+    // saving at the same time is not overwritten with what this page read earlier.
+    mutationFn: () =>
+      api.updateRunner(runner.id, {
+        quotaLimitsPatch: { [tool]: empty ? null : value },
+      }),
     onSuccess: () => {
+      notify.success(
+        empty
+          ? t('runtimes.quota.ceilingRemoved', { tool: t(`tools.${tool}`) })
+          : t('runtimes.quota.ceilingSaved', {
+              tool: t(`tools.${tool}`),
+              value,
+            }),
+      );
       void cache.invalidateQueries({ queryKey: agentsKeys.runner(runner.id) });
       void cache.invalidateQueries({ queryKey: agentsKeys.runners });
       void cache.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -84,6 +91,7 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
             tool: t(`tools.${tool}`),
           })}
           aria-invalid={!valid || undefined}
+          aria-describedby={valid ? undefined : errorId}
           onChange={(event) => setDraft(event.target.value)}
         />
         <span>%</span>
@@ -109,7 +117,11 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
           </Button>
         ) : null}
       </div>
-      {!valid ? <p role='alert'>{t('runtimes.quota.ceilingInvalid')}</p> : null}
+      {!valid ? (
+        <p id={errorId} role='alert' className='text-xs text-destructive'>
+          {t('runtimes.quota.ceilingInvalid')}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -29,7 +29,7 @@ export function AgListSkeleton({
   readonly rows?: number;
   readonly className?: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <div
       role='status'
@@ -53,7 +53,7 @@ export function AgLoadError({
   readonly error: unknown;
   readonly onRetry?: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const status = error instanceof ApiClientError ? error.status : undefined;
   return (
     <Alert variant='destructive'>

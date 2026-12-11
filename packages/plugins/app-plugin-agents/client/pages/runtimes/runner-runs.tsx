@@ -32,7 +32,7 @@ export function RunnerRuns({
   readonly runnerId: string;
   readonly onNavigate: () => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const { conversationPath } = useChatPanel();
   const format = useFormatters();
@@ -174,7 +174,7 @@ export function RunnerRuns({
                       )}
                     </TableCell>
                     <TableCell className='text-xs tabular-nums'>
-                      {durationText(run.startedAt, run.finishedAt) ?? '—'}
+                      {durationText(run.startedAt, run.finishedAt, t) ?? '—'}
                     </TableCell>
                   </TableRow>
                   {detail ? (

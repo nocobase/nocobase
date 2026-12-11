@@ -91,7 +91,7 @@ export function ToolFix({
   readonly group: AvailableModelGroup;
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const notify = useNotify();
@@ -183,7 +183,7 @@ function ProblemFix({
   readonly detail: string | undefined;
   readonly runOn: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const command = TOOL_SIGN_IN[tool];
   if (problem === 'signIn')
     return command ? (
@@ -228,7 +228,7 @@ export function RedetectTool({
   readonly onDone: () => void | Promise<void>;
   readonly variant?: 'button' | 'link';
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const runners = useQuery({
@@ -402,7 +402,7 @@ export function RuntimeForm({
   readonly groups: readonly AvailableModelGroup[];
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const canShare = useSetting('agents.runners', 'manage');
   const [tools, setTools] = useState<readonly AgentTool[]>(DEFAULT_AGENT_TOOLS);
@@ -618,7 +618,7 @@ function Step({
   readonly onEdit?: () => void;
   readonly children?: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <section
       className='overflow-hidden rounded-lg border'
@@ -716,7 +716,7 @@ function Connection({
   readonly events: SourceEvents;
   readonly onChooseAgain: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const format = useFormatters();
@@ -973,7 +973,7 @@ function FoundRow({
   readonly runnerId: string;
   readonly onRechecked: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <div
       className='border-t px-3 py-2 text-sm'
