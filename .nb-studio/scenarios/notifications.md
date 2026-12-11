@@ -35,6 +35,31 @@ function: Notification delivery and inbox
     "permission": true
   },
   {
+    "key": "notifications.inbox-filter",
+    "title": "A recipient narrows the inbox to unread messages of one notification category",
+    "expected": "After choosing the Unread tab and a category in the single type dropdown, the list shows only that category's unread messages and the address keeps both choices when the page is reloaded."
+  },
+  {
+    "key": "notifications.inbox-narrow-panel",
+    "title": "A recipient reads a message with the Agent panel open",
+    "expected": "With the Agent panel open beside the inbox, the page shows one column: opening a message shows it full width with Back to the list, and going back shows the list again without horizontal scrolling."
+  },
+  {
+    "key": "notifications.popover-mark-read",
+    "title": "A recipient marks one message read from the top bar",
+    "expected": "In the top bar inbox popover, each message shows a one-line summary; marking an unread message read removes its unread dot and lowers the badge without leaving the current page."
+  },
+  {
+    "key": "notifications.popover-load-failed",
+    "title": "A recipient opens the top bar inbox while messages cannot load",
+    "expected": "The popover says the inbox could not be loaded with a Retry button instead of saying there are no messages, and Retry lists the messages once the server answers again."
+  },
+  {
+    "key": "notifications.inbox-preferences-link",
+    "title": "A recipient goes from the inbox to their notification preferences",
+    "expected": "The Notification preferences button on the inbox page and the link in the top bar popover open Personal settings › Notifications; an application without that page shows neither."
+  },
+  {
     "key": "notifications.preferences",
     "title": "A recipient changes a notification channel preference",
     "expected": "The personal notifications page shows the saved preference.",

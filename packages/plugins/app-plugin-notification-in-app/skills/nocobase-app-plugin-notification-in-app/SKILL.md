@@ -5,7 +5,7 @@ argument-hint: '[action: register|verify|diagnose] [application]'
 allowed-tools: Bash, Read, Write, Grep, Glob
 owner: notification
 version: 1.0.0
-last-reviewed: 2026-09-03
+last-reviewed: 2026-12-10
 risk-level: medium
 ---
 
@@ -130,4 +130,4 @@ Final response must include:
 
 Run `pnpm nocobase plugin eject notification-in-app --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject notification-in-app inbox notificationInAppListMessages`. The application loads its copy in place of the original.
 
-Pages: `inbox`.
+Pages: `inbox`. The page is a two-column workspace: the list column carries the Pending, Unread and All tabs and one type filter that also lists the notification categories, and `InboxLayout` switches to one column below 768px of the page's own width. A copy ejected before this layout still passes `rail` to `InboxLayout`, which no longer renders it; remove the `InboxRail` element from the copy rather than adding a column back.
