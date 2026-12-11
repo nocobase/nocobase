@@ -1,9 +1,11 @@
 import { isConfigPath } from '@nocobase/config/yaml-editor';
 
+import type { AppCommandRuntime } from '../context.ts';
 import {
   ConfigFileError,
   editConfigFile,
-  readConfigFile,
+  readConfigFileFromRuntime,
+  tryLoadRuntime,
   valueAt,
   type ConfigFile,
   type ConfigFileWriteOutcome,
@@ -34,8 +36,18 @@ export async function runConfigUnset(
   options: ConfigUnsetOptions,
 ): Promise<ConfigUnsetResult> {
   assertUnsetPaths(options.paths);
-  const file = await readConfigFile(options, true);
-  return unsetConfigFile(file, options, file.config?.store.name ?? 'none');
+  const runtime = await tryLoadRuntime(options.loadRuntime);
+  try {
+    const file = await readConfigFileFromRuntime(options, true, runtime, true);
+    return await unsetConfigFile(
+      file,
+      options,
+      runtime,
+      file.config?.store.name ?? 'none',
+    );
+  } finally {
+    await runtime?.scope.destroy();
+  }
 }
 
 export function assertUnsetPaths(paths: readonly string[]): void {
@@ -53,6 +65,7 @@ export async function unsetConfigFile(
     ConfigUnsetOptions,
     'paths' | 'entry' | 'dryRun' | 'ifRevision'
   >,
+  runtime: AppCommandRuntime | undefined,
   storeName: string,
 ): Promise<ConfigUnsetResult> {
   const edit = await editConfigFile(
@@ -73,7 +86,12 @@ export async function unsetConfigFile(
       : defaultValue !== undefined
         ? 'default'
         : 'none';
-    shadowed.push(...shadows);
+    shadowed.push(
+      ...shadows.map((shadow) => ({
+        ...shadow,
+        path: runtime?.config.publicPath(shadow.path) ?? shadow.path,
+      })),
+    );
     if (!config) unconfirmed.push(key);
   }
   const outcome = fileWriteOutcome(

@@ -321,6 +321,7 @@ export async function writeConfigStore(
       (current, path) => current.split(path).join(hidden.get(path)),
       value,
     );
+  const unchanged = changed.length === 0 && rest.takesEffect !== 'shadowed';
   return {
     ...rest,
     applied: show(rest.applied),
@@ -337,11 +338,8 @@ export async function writeConfigStore(
     })),
     changed: changed.length > 0,
     changedPaths: show(changed),
-    hint:
-      changed.length === 0
-        ? 'The stored configuration is unchanged.'
-        : text(hint),
-    takesEffect: changed.length === 0 ? 'unchanged' : rest.takesEffect,
+    hint: unchanged ? 'The stored configuration is unchanged.' : text(hint),
+    takesEffect: unchanged ? 'unchanged' : rest.takesEffect,
     target: 'store',
     storeName: configOf(app).status().store.name,
     announced,

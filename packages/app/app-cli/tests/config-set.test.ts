@@ -928,6 +928,38 @@ describe('configuration file commands', () => {
     expect(await readFile(configFile, 'utf8')).toBe(file);
   });
 
+  it('uses the public parent in file unset shadow diagnostics for an environment-mapped secret key', async () => {
+    const secretKey = 'sk-marker-secret';
+    const fixture = await createApplication({
+      file: `vault:\n  apiKeys:\n    ${secretKey}: file\n`,
+      environment: { APP_VAULT_VALUE: 'from-env-value' },
+      sections: {
+        vault: defineAppConfig({
+          defaults: { apiKeys: { [secretKey]: '' } },
+          env: { APP_VAULT_VALUE: envString(`apiKeys.${secretKey}`) },
+        }),
+      },
+    });
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigUnset, fixture),
+      [`vault.apiKeys.${secretKey}`, '--target', 'file', '--json'],
+    );
+    expect(output.json()).toMatchObject({
+      result: {
+        data: {
+          shadowed: [{ path: 'vault.apiKeys', variable: 'APP_VAULT_VALUE' }],
+          suggestions: [{ message: expect.stringContaining('vault.apiKeys') }],
+        },
+      },
+    });
+    const envelope = JSON.parse(output.stdout);
+    const { shadowed, suggestions } = envelope.result.data;
+    expect(
+      JSON.stringify({ shadowed, suggestions, warnings: envelope.warnings }),
+    ).not.toContain(secretKey);
+    expect(output.stderr).not.toContain(secretKey);
+  });
+
   it('unsets leaves with default, env and absent fallbacks and keeps surrounding text', async () => {
     const file =
       '# Settings\nlogging:\n  level: debug\n  # Keep formatting\n  format: pretty\nserver:\n  port: 13000\nunknown:\n  typo: null\n';
@@ -1459,6 +1491,49 @@ describe('configuration store commands', () => {
     });
     expect(await readFile(context.configFile, 'utf8')).toContain('level: warn');
     expect(context.snapshot().entries).toEqual({});
+  });
+
+  it('rejects an unchanged Store write in strict mode when an environment variable still wins', async () => {
+    const context = await storeApplication({ APP_LOG_LEVEL: 'warn' });
+    context.seed({ revision: '1', entries: { 'logging.level': 'debug' } });
+    const revision = context.snapshot().revision;
+    const assignment = ['logging.level=debug'];
+    const shadowing = {
+      changed: false,
+      revision,
+      takesEffect: 'shadowed',
+      shadowed: [{ path: 'logging.level', variable: 'APP_LOG_LEVEL' }],
+      hint: expect.stringContaining('APP_LOG_LEVEL'),
+    };
+
+    const normal = await run(AppConfigSet, context, assignment);
+    expect(normal.json()).toMatchObject({
+      status: 'success-noop',
+      result: { data: shadowing },
+    });
+    const strict = await run(AppConfigSet, context, [
+      ...assignment,
+      '--fail-on-shadowed',
+    ]);
+    expect(strict.exitCode).toBe(2);
+    expect(strict.json()).toMatchObject({
+      error: { code: 'CONFIG_SHADOWED', details: shadowing },
+    });
+    expect(context.snapshot().revision).toBe(revision);
+    expect(context.snapshot().entries['logging.level']).toBe('debug');
+
+    await run(AppConfigUnset, context, ['logging.level']);
+    const repeatedReset = await run(AppConfigUnset, context, ['logging.level']);
+    expect(repeatedReset.json()).toMatchObject({
+      status: 'success-noop',
+      result: {
+        data: {
+          changed: false,
+          takesEffect: 'shadowed',
+          hint: expect.stringMatching(/APP_LOG_LEVEL.*--target file/u),
+        },
+      },
+    });
   });
 
   it('edits bootstrap paths offline and refuses mixed batches before opening the store', async () => {

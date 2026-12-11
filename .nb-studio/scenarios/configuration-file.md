@@ -12,12 +12,12 @@ function: Application configuration file
   {
     "key": "configuration-file.set-yaml",
     "title": "An operator updates YAML configuration after previewing the change",
-    "expected": "The YAML file contains valid previewed values, including children added under an empty section, and retains its comments. An invalid scalar edit leaves the file intact."
+    "expected": "The YAML file contains valid previewed values, including children added under an empty section, and retains its comments. An invalid scalar edit leaves the file intact, including when the configuration file is specified by a relative path."
   },
   {
     "key": "configuration-file.unset-yaml",
     "title": "An operator removes YAML configuration overrides",
-    "expected": "The selected overrides are absent and the CLI identifies any fallback source."
+    "expected": "The selected overrides are absent and the CLI identifies any fallback source. Shadowing diagnostics identify only the public parent of sensitive paths."
   },
   {
     "key": "configuration-file.reject-stale-edit",
@@ -48,6 +48,11 @@ function: Application configuration file
     "key": "configuration-file.runtime-live",
     "title": "An application developer changes a running application's log level",
     "expected": "The running application writes debug log entries as soon as the runtime update succeeds."
+  },
+  {
+    "key": "configuration-file.runtime-env-shadowed",
+    "title": "An operator checks whether repeating a stored log-level write will change the effective level",
+    "expected": "Strict mode reports that the environment still overrides the stored log level, even though the requested value is already in the store."
   },
   {
     "key": "configuration-file.runtime-restart",

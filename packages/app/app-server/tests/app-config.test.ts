@@ -208,11 +208,17 @@ describe('AppConfig', () => {
 });
 
 describe('runtime configuration', () => {
-  async function fixture() {
+  async function fixture(baseFile?: string) {
     const root = directory();
     const deployment = path.join(root, 'config.yml');
     writeFileSync(deployment, 'feature:\n  count: 2\n  label: deployment\n');
-    const config = new AppConfig()
+    const config = new AppConfig();
+    if (baseFile !== undefined) {
+      const base = path.join(root, 'base.yml');
+      writeFileSync(base, baseFile);
+      config.loadFile(base);
+    }
+    config
       .loadFile(deployment)
       .loadDeployment(
         { kind: 'host', name: 'host settings' },
@@ -363,6 +369,20 @@ describe('runtime configuration', () => {
     expect(config.get('feature.count')).toBe(2);
     writeFileSync(candidate, 'feature:\n  count: -1\n');
     expect((await config.preview(candidate)).issues).toContainEqual(
+      expect.objectContaining({ path: 'feature.count', level: 'error' }),
+    );
+    expect(config.get('feature.count')).toBe(2);
+  });
+
+  it('validates proposed text when a deployment file is named by a relative path', async () => {
+    const { config, deployment } = await fixture('feature:\n  count: 1\n');
+    const relativePath = path.relative(process.cwd(), deployment);
+    const preview = await config.preview(
+      relativePath,
+      'feature:\n  count: -1\n',
+    );
+
+    expect(preview.issues).toContainEqual(
       expect.objectContaining({ path: 'feature.count', level: 'error' }),
     );
     expect(config.get('feature.count')).toBe(2);

@@ -514,13 +514,18 @@ export class AppConfig {
         },
       };
     }
-    const first = this.sources.findIndex((source) =>
-      text === undefined
-        ? source.filePath !== undefined
-        : source.filePath === replacement.filePath,
-    );
     const sources = [...this.sources];
-    sources.splice(first === -1 ? 0 : first, first === -1 ? 0 : 1, replacement);
+    const replacementPath = path.resolve(replacement.filePath);
+    const matchingFile = sources.findIndex(
+      ({ filePath }) =>
+        filePath !== undefined && path.resolve(filePath) === replacementPath,
+    );
+    const replaceAt =
+      matchingFile === -1
+        ? sources.findIndex(({ filePath }) => filePath !== undefined)
+        : matchingFile;
+    if (replaceAt === -1) sources.push(replacement);
+    else sources.splice(replaceAt, 1, replacement);
     const candidate = this.compose(
       await loadConfigSources(sources),
       this.snapshot,
@@ -1717,7 +1722,7 @@ function warningsOf(issues: readonly ConfigIssue[]): AppConfigWarning[] {
 function configFileSource(
   filePath: string,
   options: AppConfigFileOptions = {},
-): AppConfigSource {
+): AppConfigSource & { readonly filePath: string } {
   const resolvedPath = resolveConfigFilePath(filePath);
   const extension = path.extname(resolvedPath).toLowerCase();
   const parser =

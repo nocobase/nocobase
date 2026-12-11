@@ -58,8 +58,8 @@ export default class AppConfigUnset extends AppCommand {
         appContextOf(this),
         paths.map((path) => ({ op: 'unset', path })),
         options,
-        (file, _runtime, storeName) =>
-          unsetConfigFile(file, options, storeName),
+        (file, runtime, storeName) =>
+          unsetConfigFile(file, options, runtime, storeName),
       );
       if (outcome.target === 'store') {
         if (reportStoreWrite(this, outcome)) this.setStatus('success-noop');

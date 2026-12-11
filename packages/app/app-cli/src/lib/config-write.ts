@@ -114,19 +114,25 @@ export async function runConfigWrite<
       { prepareDatabaseDrivers: true },
     );
     const unset = changes.every(({ op }) => op === 'unset');
-    const outcome: ConfigStoreWriteResult =
-      options.target === 'auto' && unset && !result.changed
-        ? {
-            ...result,
-            hint: 'The store has no override to remove. Pass --target file to remove the config.yml baseline.',
-            suggestions: [
-              {
-                message:
-                  'Pass --target file to remove the config.yml baseline.',
-              },
-            ],
-          }
-        : result;
+    let outcome = result;
+    if (options.target === 'auto' && unset && !result.changed) {
+      const explanation =
+        result.takesEffect === 'shadowed'
+          ? result.hint
+          : 'The store has no override to remove.';
+      const fileSuggestion =
+        'Pass --target file to remove the config.yml baseline.';
+      outcome = {
+        ...result,
+        hint: `${explanation} ${fileSuggestion}`,
+        suggestions: [
+          ...(result.takesEffect === 'shadowed'
+            ? [{ message: result.hint }]
+            : []),
+          { message: fileSuggestion },
+        ],
+      };
+    }
     if (options.failOnShadowed && outcome.takesEffect === 'shadowed')
       throw shadowedError(outcome, options.dryRun);
     return outcome;
