@@ -2212,7 +2212,15 @@ export const useChatApi: typeof Chat.useChatApi = () =>
       costUsd: null,
     }),
   }) as unknown as ReturnType<typeof Chat.useChatApi>;
-export { isChatShortcut } from '../../../../client/chat/panel-state.js';
+export {
+  CHAT_PANEL_MAX_WIDTH,
+  CHAT_PANEL_MIN_WIDTH,
+  CHAT_PANEL_WIDTH_STORAGE_KEY,
+  clampPanelWidth,
+  isChatShortcut,
+  readPanelWidth,
+  writePanelWidth,
+} from '../../../../client/chat/panel-state.js';
 
 export { AgentsOptionsContext } from '../../../../client/shell/options.js';
 export const CapturingPageDraftContext: typeof Chat.CapturingPageDraftContext =

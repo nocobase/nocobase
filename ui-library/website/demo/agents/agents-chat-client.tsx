@@ -1364,7 +1364,10 @@ const noSources: Chat.ChatSourcesValue = {
 export const useChatSources: typeof Chat.useChatSources = () =>
   useContext(SourcesContext) ?? noSources;
 
-export { useChatPages } from '../../../../packages/plugins/app-plugin-agents/client/chat/chat-pages.js';
+export {
+  sidePanelTarget,
+  useChatPages,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/chat-pages.js';
 
 export const useChatPageTracking: typeof Chat.useChatPageTracking = () =>
   useContext(PageContext);
@@ -1737,7 +1740,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
   );
 
   const tracking = useMemo<Chat.ChatPageTracking>(
-    () => ({ enter: () => noop, returnTo: () => null }),
+    () => ({ enter: () => noop, composer: noop, returnTo: () => null }),
     [],
   );
 
@@ -2272,7 +2275,15 @@ export const useChatApi: typeof Chat.useChatApi = () =>
       costUsd: null,
     }),
   }) as unknown as ReturnType<typeof Chat.useChatApi>;
-export { isChatShortcut } from '../../../../packages/plugins/app-plugin-agents/client/chat/panel-state.js';
+export {
+  CHAT_PANEL_MAX_WIDTH,
+  CHAT_PANEL_MIN_WIDTH,
+  CHAT_PANEL_WIDTH_STORAGE_KEY,
+  clampPanelWidth,
+  isChatShortcut,
+  readPanelWidth,
+  writePanelWidth,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/panel-state.js';
 // The panel's extension points (`agents.slots`, `agents.components`) are the plugin's own registry, which needs no server.
 export {
   AgentSlotOutlet,

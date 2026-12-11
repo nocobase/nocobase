@@ -1,18 +1,16 @@
 import { resolveAppUrl } from '@nocobase/app-client';
 import {
+  CHAT_DOCK_QUERY,
   CHAT_MOBILE_QUERY,
   CHAT_PANEL_ATTRIBUTE,
   CHAT_PANEL_ID,
-  useChatPanel,
-} from '../chat.js';
-import {
-  CHAT_DOCK_QUERY,
   CHAT_PANEL_MAX_WIDTH,
   CHAT_PANEL_MIN_WIDTH,
   clampPanelWidth,
   readPanelWidth,
+  useChatPanel,
   writePanelWidth,
-} from '../chat/panel-state.js';
+} from '../chat.js';
 import {
   useCallback,
   useEffect,
