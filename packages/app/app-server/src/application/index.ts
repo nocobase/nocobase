@@ -1,11 +1,4 @@
-import {
-  configStoreRegistryToken,
-  configStoreToken,
-  resolveConfigStoreType,
-  type AppConfigStoreSettings,
-} from '../config/store-config.js';
 import { ConfigStoreProvider } from '../config/store-provider.js';
-import { configNodeStatusReaderToken } from '../config/sync.js';
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
 import { MailSenderFactoryProvider } from '../mailers/index.js';
@@ -172,6 +165,7 @@ export class Application<
 
   private readonly providerRegistry: ServiceProviderRegistry =
     new ServiceProviderRegistry();
+  private readonly configStoreProvider: ConfigStoreProvider;
   private readonly usesDefaultWebSocket: boolean;
   private serviceProvidersRegistered = false;
   private routesRegistered = false;
@@ -239,7 +233,8 @@ export class Application<
       return dispatch(request, env);
     };
     this.addServiceProvider(MailSenderFactoryProvider);
-    this.addServiceProvider(ConfigStoreProvider);
+    this.configStoreProvider = new ConfigStoreProvider(this);
+    this.providerRegistry.add(this.configStoreProvider);
     this.addServiceProvider(ConfigNotifierProvider);
     this.addServiceProvider(RouterProvider);
     if (this.usesDefaultWebSocket) {
@@ -499,28 +494,12 @@ export class Application<
     readonly allowInvalid?: boolean;
   }): Promise<void> {
     if (!this.config.attachStore) return;
-    const type = resolveConfigStoreType(this.config);
-    const registry = this.container.has(configStoreRegistryToken)
-      ? this.container.resolve(configStoreRegistryToken)
-      : undefined;
-    let store = undefined;
-    if (type !== 'none' && registry?.has(type)) {
-      const context = {
-        config: this.config,
-        paths: this.paths,
-        managedConfig: this.managedConfig,
-        settings: this.config.get<AppConfigStoreSettings>('config') ?? {},
-      };
-      store = registry.create(type, context);
-      this.container.instance(configStoreToken, store);
-      const reader = registry.createNodeStatusReader(type, context);
-      if (reader) {
-        this.container.instance(configNodeStatusReaderToken, reader);
-      }
-    }
+    const { store, availableStores } = this.configStoreProvider.resolveSelected(
+      { managedConfig: this.managedConfig },
+    );
     await this.config.attachStore(store, {
       ...options,
-      availableStores: registry?.list(),
+      availableStores,
     });
   }
 

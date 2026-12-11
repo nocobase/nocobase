@@ -1521,6 +1521,59 @@ describe('runtime configuration', () => {
     expect(shutdown).toHaveBeenCalledTimes(1);
   });
 
+  it('caches the selected store and reader when attachConfigStore() is called more than once', async () => {
+    const root = directory();
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { name: 'idempotent-store' },
+      config: { store: { type: 'cached' } },
+      feature: { count: 1 },
+    });
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    const shutdown = vi.fn(async () => undefined);
+    const createStore = vi.fn(() =>
+      memoryStore({ name: 'cached', shared: true, shutdown }),
+    );
+    const reader = {
+      storeRevision: async () => '0',
+      nodes: async () => [],
+    };
+    const createReader = vi.fn(() => reader);
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    app.addServiceProvider(
+      storeRegistrar('cached', createStore, {
+        createNodeStatusReader: createReader,
+      }),
+    );
+    app.registerProviders();
+    try {
+      await app.attachConfigStore();
+      await app.attachConfigStore();
+      expect(createStore).toHaveBeenCalledTimes(1);
+      expect(createReader).toHaveBeenCalledTimes(1);
+      expect(app.container.resolve(configNodeStatusReaderToken)).toBe(reader);
+    } finally {
+      await app.shutdown();
+      await app.shutdown();
+    }
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+
   it('degrades to none with CONFIG_STORE_DISABLED warning when config.store.type is unregistered', async () => {
     const root = directory();
     const config = new AppConfig().loadDeployment(

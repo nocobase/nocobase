@@ -35,37 +35,42 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
     // Register a lazy store before the database provider migrates its default connection.
     if (config.get('database.default') === 'none' || !config.get('database'))
       return;
-    container.singleton(configSyncToken, () => {
-      const settings = config.get<AppConfigStoreSettings>('config') ?? {};
-      const logger = container.has(loggingToken)
-        ? container.resolve(loggingToken).getLogger('config')
-        : undefined;
-      return new ConfigSyncService({
-        config: config as ConstructorParameters<
-          typeof ConfigSyncService
-        >[0]['config'],
-        connection,
-        notifier: () => container.resolve(configNotifierToken),
-        orchestrator: () =>
-          container.has(restartOrchestratorToken)
-            ? container.resolve(restartOrchestratorToken)
-            : undefined,
-        nodeId: settings.node?.id,
-        pollIntervalMs: settings.sync?.pollIntervalMs ?? 30_000,
-        logger,
-      });
-    });
     container.resolve(configStoreRegistryToken).register(
       'database',
-      () =>
-        createDatabaseConfigStore({
+      () => {
+        // Bind the SQL node-sync service only when this plugin's own `database` registration is selected, so a custom
+        // backend registered under another key never starts SQL sync even if its store reports `name: 'database'`.
+        if (!container.has(configSyncToken)) {
+          container.singleton(configSyncToken, () => {
+            const settings = config.get<AppConfigStoreSettings>('config') ?? {};
+            const logger = container.has(loggingToken)
+              ? container.resolve(loggingToken).getLogger('config')
+              : undefined;
+            return new ConfigSyncService({
+              config: config as ConstructorParameters<
+                typeof ConfigSyncService
+              >[0]['config'],
+              connection,
+              notifier: () => container.resolve(configNotifierToken),
+              orchestrator: () =>
+                container.has(restartOrchestratorToken)
+                  ? container.resolve(restartOrchestratorToken)
+                  : undefined,
+              nodeId: settings.node?.id,
+              pollIntervalMs: settings.sync?.pollIntervalMs ?? 30_000,
+              logger,
+            });
+          });
+        }
+        return createDatabaseConfigStore({
           connection,
           secrets,
           isSensitive: (path, value) =>
             config.requiresSealing
               ? config.requiresSealing(path, value)
               : (config.isSensitive?.(path, value) ?? true),
-        }),
+        });
+      },
       {
         requiresDatabase: true,
         createNodeStatusReader: () => createNodeStatusReader(connection),
@@ -90,12 +95,8 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override async start(): Promise<void> {
-    // Node status and change announcements only matter while this plugin's store is the one in use.
-    if (
-      !this.app.container.has(configSyncToken) ||
-      this.app.config.status?.().store.name !== 'database'
-    )
-      return;
+    // configSyncToken is registered only when this plugin's database store registration was selected.
+    if (!this.app.container.has(configSyncToken)) return;
     await this.app.container.resolve(configSyncToken).start();
   }
 

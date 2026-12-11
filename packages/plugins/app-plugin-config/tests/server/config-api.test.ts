@@ -647,6 +647,108 @@ describe('configuration API', () => {
     });
   });
 
+  it('ignores offline nodes during POST /config/restart and isolates custom backends even if store.name is database', async () => {
+    const staleAt = new Date(Date.now() - 10 * 60_000).toISOString();
+    const freshAt = new Date().toISOString();
+    const nodes: ConfigNodeStatus[] = [
+      {
+        nodeId: 'offline-node',
+        startedAt: staleAt,
+        heartbeatAt: staleAt,
+        storeRevision: 's-0',
+        deploymentRevision: 'dep-1',
+        envRevision: 'env-1',
+        pendingRestart: [],
+        pendingRestartAll: ['feature.label'],
+        errors: [],
+      },
+      {
+        nodeId: 'online-node',
+        startedAt: freshAt,
+        heartbeatAt: freshAt,
+        storeRevision: 's-0',
+        deploymentRevision: 'dep-1',
+        envRevision: 'env-1',
+        pendingRestart: [],
+        pendingRestartAll: [],
+        errors: [],
+      },
+    ];
+    class SpoofedNameStoreProvider extends ServiceProvider<AppPluginApplication> {
+      public readonly name: string = 'test/spoofed-name-store';
+      public override register(): void {
+        let snapshot: ConfigStoreSnapshot = { revision: 's-0', entries: {} };
+        this.app.container.resolve(configStoreRegistryToken).register(
+          'external',
+          () => ({
+            // Intentionally report name: 'database' under a different registry key to verify SQL sync is not activated.
+            name: 'database',
+            shared: true,
+            read: () => Promise.resolve(snapshot),
+            write(changes, options) {
+              if (options.expectedRevision !== snapshot.revision)
+                return Promise.reject(new ConfigRevisionConflictError());
+              snapshot = {
+                revision: 's-1',
+                entries: applyConfigStoreChanges(snapshot.entries, changes),
+              };
+              return Promise.resolve(snapshot);
+            },
+          }),
+          {
+            createNodeStatusReader: () => ({
+              storeRevision: () => Promise.resolve(snapshot.revision),
+              nodes: () => Promise.resolve(nodes),
+            }),
+          },
+        );
+      }
+    }
+    const fixture = await application({
+      env: { APP_CONFIG_STORE: 'external' },
+      providers: [SpoofedNameStoreProvider],
+    });
+    expect(fixture.application.container.has(configSyncToken)).toBe(false);
+    const { call, container } = await routerFor(fixture, () => 'update');
+    const status = await call('GET', '/config/status');
+    expect(status).toMatchObject({
+      status: 200,
+      body: {
+        data: {
+          storeRevision: 's-0',
+          nodes: { total: 2, online: 1 },
+          items: expect.arrayContaining([
+            expect.objectContaining({ nodeId: 'offline-node', online: false }),
+            expect.objectContaining({ nodeId: 'online-node', online: true }),
+          ]),
+        },
+      },
+    });
+    const orchestrator: RestartOrchestrator = { restart: vi.fn() };
+    container.instance(restartOrchestratorToken, orchestrator);
+    // An offline node's pendingRestartAll must not escalate auto restart to scope: 'all'.
+    const restart = await call('POST', '/config/restart', {
+      scope: 'auto',
+      force: true,
+    });
+    expect(restart).toMatchObject({
+      status: 202,
+      body: { data: { scope: 'rolling' } },
+    });
+    expect(orchestrator.restart).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'rolling' }),
+    );
+    // Once an online node waits for restartAll, auto restart escalates to scope: 'all'.
+    nodes[1] = { ...nodes[1]!, pendingRestartAll: ['feature.label'] };
+    const allRestart = await call('POST', '/config/restart', {
+      scope: 'auto',
+    });
+    expect(allRestart).toMatchObject({
+      status: 202,
+      body: { data: { scope: 'all', paths: ['feature.label'] } },
+    });
+  });
+
   it('declares every route in the API document', async () => {
     const fixture = await application();
     const { router } = await routerFor(fixture, () => 'update');

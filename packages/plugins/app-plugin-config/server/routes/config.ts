@@ -213,12 +213,25 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     )
       return new Hono();
     const config = app.config as Config;
-    /** The node status service, while this plugin's database store is the one in use. */
+    /** The database node-sync service, registered only when this plugin's database store registration was selected. */
     const sync = () =>
-      config.status().store.name === 'database' &&
       container.has(configSyncToken)
         ? container.resolve(configSyncToken)
         : undefined;
+    const readClusterStatus = async () => {
+      const reader = container.resolve(configNodeStatusReaderToken);
+      const notifier = container.has(configNotifierToken)
+        ? container.resolve(configNotifierToken)
+        : { adapter: 'inProcess', sharing: 'local' as const };
+      return summarizeConfigNodes({
+        storeRevision: await reader.storeRevision(),
+        nodes: await reader.nodes(),
+        notifier: {
+          adapter: notifier.adapter,
+          sharing: notifier.sharing,
+        },
+      });
+    };
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
 
@@ -418,20 +431,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             !container.has(configNodeStatusReaderToken)
           )
             throw nodeStatusUnavailable(storeName);
-          const reader = container.resolve(configNodeStatusReaderToken);
-          const notifier = container.has(configNotifierToken)
-            ? container.resolve(configNotifierToken)
-            : { adapter: 'inProcess', sharing: 'local' as const };
-          return context.json({
-            data: summarizeConfigNodes({
-              storeRevision: await reader.storeRevision(),
-              nodes: await reader.nodes(),
-              notifier: {
-                adapter: notifier.adapter,
-                sharing: notifier.sharing,
-              },
-            }),
-          });
+          return context.json({ data: await readClusterStatus() });
         },
       )
       .post(
@@ -478,9 +478,9 @@ const route: AppApiRouteContribution<AppPluginApplication> =
                     ? container.resolve(restartOrchestratorToken)
                     : undefined,
                   nodes: container.has(configNodeStatusReaderToken)
-                    ? await container
-                        .resolve(configNodeStatusReaderToken)
-                        .nodes()
+                    ? (await readClusterStatus()).items.filter(
+                        (node) => node.online,
+                      )
                     : [],
                 },
                 request,
