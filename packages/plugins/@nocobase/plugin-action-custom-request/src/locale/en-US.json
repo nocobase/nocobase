@@ -1,5 +1,7 @@
 {
-  "Cannot redirect a custom request to a different origin": "Cannot redirect a custom request to a different origin",
+  "Cannot forward custom request credentials or body to another origin": "Cannot forward custom request credentials or body to another origin",
+  "Configure the record data source and associations on the saved request": "Configure the record data source and associations on the saved request",
+  "Unsupported saved custom request transport": "Unsupported saved custom request transport",
   "Request headers must use server-side values": "Request headers must use server-side values",
   "Invalid configured request target": "Invalid configured request target",
   "Invalid custom request inputs": "Invalid custom request inputs",

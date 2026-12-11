@@ -1,5 +1,7 @@
 {
-  "Cannot redirect a custom request to a different origin": "自定义请求不能重定向到其他来源",
+  "Cannot forward custom request credentials or body to another origin": "不能将自定义请求的凭据或正文转发到其他来源",
+  "Configure the record data source and associations on the saved request": "请在已保存的自定义请求中配置记录的数据源和关联字段",
+  "Unsupported saved custom request transport": "已保存的自定义请求传输设置不受支持",
   "Request headers must use server-side values": "请求头只能使用服务端变量",
   "Invalid configured request target": "自定义请求目标无效",
   "Invalid custom request inputs": "自定义请求参数无效",

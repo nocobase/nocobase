@@ -40,14 +40,27 @@ const arrayToObject = (arr: { name: string; value: string }[]) => {
   }, {});
 };
 
-const omitNullAndUndefined = (obj: any) => {
-  return Object.keys(obj).reduce((acc, cur) => {
-    if (obj[cur] !== null && typeof obj[cur] !== 'undefined') {
-      acc[cur] = obj[cur];
-    }
-    return acc;
-  }, {});
-};
+// These transport options can change the endpoint or bypass the redirect checks. Do not silently drop saved values.
+const unsupportedTransport = [
+  'adapter',
+  'transport',
+  'socketPath',
+  'httpAgent',
+  'httpsAgent',
+  'lookup',
+  'beforeRedirect',
+  'http2Options',
+  'transformRequest',
+];
+
+function isProtectedHeader(name: string) {
+  return (
+    /^(?:authorization|proxy-authorization|cookie2?|host|forwarded|x-forwarded-.*|x-app|x-role|x-authenticator|connection|content-length|transfer-encoding)$/i.test(
+      name,
+    ) ||
+    /(?:^|[-_])(?:auth(?:entication|orization)?|api[-_]?key|token|secret|credentials?|signature)(?:$|[-_])/i.test(name)
+  );
+}
 
 const CurrentUserVariableRegExp = /{{\s*(?:ctx\.)?(currentUser[^}]+)\s*}}/g;
 
@@ -136,20 +149,48 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   const {
     dataSourceKey,
     collectionName,
+    appends,
     url,
     headers = [],
     params = [],
     data = {},
-    method,
-    timeout,
-    responseType,
-    auth,
+    baseURL,
+    allowAbsoluteUrls,
+    ...savedOptions
   } = requestConfig.options || {};
   if (!url) {
     return ctx.throw(400, ctx.t('Please configure the request settings first', { ns: 'action-custom-request' }));
   }
+  if (
+    unsupportedTransport.some((key) => savedOptions[key] != null) ||
+    (savedOptions.httpVersion != null && Number(savedOptions.httpVersion) !== 1)
+  ) {
+    return ctx.throw(400, ctx.t('Unsupported saved custom request transport', { ns: 'action-custom-request' }));
+  }
   let currentRecordValues = {};
   if (collectionName && typeof currentRecord.id !== 'undefined') {
+    // Older clients supplied association paths separately. Only load associations referenced by a saved template.
+    const recordPaths = Array.from(
+      JSON.stringify([url, headers, params, data]).matchAll(/{{\s*currentRecord\.([\w.]+)/g),
+      (match) => match[1],
+    );
+    const associations = appends ?? currentRecord.appends ?? [];
+    if (
+      (!dataSourceKey && currentRecord.dataSourceKey && currentRecord.dataSourceKey !== 'main') ||
+      (!appends &&
+        (!Array.isArray(associations) ||
+          associations.some(
+            (name: string) =>
+              typeof name !== 'string' || !recordPaths.some((path) => path === name || path.startsWith(name + '.')),
+          )))
+    ) {
+      return ctx.throw(
+        400,
+        ctx.t('Configure the record data source and associations on the saved request', {
+          ns: 'action-custom-request',
+        }),
+      );
+    }
     const app = ctx.app as Application;
     const dataSource = app.dataSourceManager.get(dataSourceKey || 'main');
     const recordRepo = dataSource.collectionManager.getRepository(collectionName);
@@ -157,6 +198,7 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
       (
         await recordRepo.findOne({
           filterByTk: currentRecord.id,
+          appends: associations,
         })
       )?.toJSON() || {};
   }
@@ -196,6 +238,8 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
       origin,
       ctx.app.environment.getNonSecretVariables(),
       templateResolver({ ...variables, $env: undefined }, vars),
+      baseURL,
+      allowAbsoluteUrls,
     );
   } catch {
     return ctx.throw(400, ctx.t('Invalid configured request target', { ns: 'action-custom-request' }));
@@ -211,27 +255,32 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   const token = localApi ? ctx.getBearerToken() : undefined;
   const resolveBusiness = templateResolver({ ...variables, $nToken: token }, vars);
   const resolveHeader = templateResolver({ ...serverVariables, $nToken: token });
-  const configuredHeaders = omitNullAndUndefined(
-    renderRequestTemplate(arrayToObject(headers), (key, fallback) => {
-      if (
-        !['$env', '$nToken', 'currentUser', 'currentTime'].includes(key.split('.')[0]) &&
-        !key.startsWith('ctx.currentUser.')
-      ) {
-        ctx.throw(400, ctx.t('Request headers must use server-side values', { ns: 'action-custom-request' }));
-      }
-      return resolveHeader(key, fallback);
-    }),
-  );
+  const configuredHeaders = Object.create(null) as Record<string, string>;
+  // The header name belongs to the saved configuration. Business input can fill its value only.
+  const resolveServerValue = (key: string, fallback?: string) => {
+    if (
+      !['$env', '$nToken', 'currentUser', 'currentTime'].includes(key.split('.')[0]) &&
+      !key.startsWith('ctx.currentUser.')
+    ) {
+      ctx.throw(400, ctx.t('Request headers must use server-side values', { ns: 'action-custom-request' }));
+    }
+    return resolveHeader(key, fallback);
+  };
+  for (const { name, value } of headers) {
+    const headerName = String(renderRequestTemplate(name, resolveServerValue)).trim();
+    const headerValue = renderRequestTemplate(
+      value,
+      isProtectedHeader(headerName) ? resolveServerValue : resolveBusiness,
+    );
+    if (headerValue != null) configuredHeaders[headerName] = String(headerValue);
+  }
   // Let the HTTP client derive Host from the verified URL for requests carrying the user's credentials.
   if (token) removeHeader(configuredHeaders, 'host');
   const hasAuthorization = Object.keys(configuredHeaders).some((name) => name.toLowerCase() === 'authorization');
   const axiosRequestConfig = {
+    ...savedOptions,
     url: destination.url,
     baseURL: origin,
-    method,
-    timeout,
-    responseType,
-    auth,
     headers: {
       ...(token && !hasAuthorization && { Authorization: 'Bearer ' + token }),
       ...(localApi && ctx.state.currentRole && { 'X-Role': ctx.state.currentRole }),
@@ -245,13 +294,34 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
 
   // A redirect can replay the body as well as the headers. Keep requests with explicit token templates inside the API.
   const usesTokenTemplate = token && JSON.stringify([headers, params, data]).includes('$nToken');
+  // Unlike headers, a credential embedded in a query cannot be reliably removed from a service's redirect URL.
+  const credentialQuery =
+    Array.from(target.searchParams.keys()).some(isProtectedHeader) ||
+    params.some(
+      ({ name, value }) =>
+        isProtectedHeader(String(renderRequestTemplate(name, resolveBusiness))) ||
+        /{{\s*\$(?:env\.|nToken\s*})/.test(String(value)),
+    );
   this.logger.info(`custom-request:send:${filterByTk} request`);
   try {
-    const res = await serverRequest(axiosRequestConfig, (nextUrl, nextHeaders) => {
+    const res = await serverRequest(axiosRequestConfig, (nextUrl, nextHeaders, nextRequest) => {
       if (nextUrl.origin !== target.origin) {
-        throw new Error(
-          ctx.t('Cannot redirect a custom request to a different origin', { ns: 'action-custom-request' }),
-        );
+        // Headers may contain arbitrary vendor credentials. Carry none of them to a different origin.
+        // A 307/308 can also replay a body, even for GET. A POST rewritten to GET has already dropped its body.
+        const body = axiosRequestConfig.data;
+        const hasBody = body != null && body !== '' && (typeof body !== 'object' || Object.keys(body).length > 0);
+        const droppedBody =
+          nextRequest.method === 'GET' && !['GET', 'HEAD'].includes((savedOptions.method || 'GET').toUpperCase());
+        if ((hasBody && !droppedBody) || credentialQuery || nextUrl.username || nextUrl.password) {
+          throw new Error(
+            ctx.t('Cannot forward custom request credentials or body to another origin', {
+              ns: 'action-custom-request',
+            }),
+          );
+        }
+        for (const name of Object.keys(nextHeaders)) delete nextHeaders[name];
+        delete nextRequest.auth;
+        return;
       }
       if (!token || isAppApi(nextUrl)) return;
       if (usesTokenTemplate) {

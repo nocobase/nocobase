@@ -9,6 +9,12 @@
 <a href="https://www.producthunt.com/posts/nocobase?embed=true&utm_source=badge-top-post-topic-badge&utm_medium=badge&utm_souce=badge-nocobase" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/top-post-topic-badge.svg?post_id=456520&theme=light&period=weekly&topic_id=267" alt="NocoBase - Scalability&#0045;first&#0044;&#0032;open&#0045;source&#0032;no&#0045;code&#0032;platform | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </p>
 
+## Custom request configuration
+
+Save the destination, authentication and HTTP options on the request. A button can supply values for business placeholders, including a configured header such as `X-Order-ID`. Authentication and routing headers use server-side values. Saved `baseURL` paths, HTTP proxies and redirect limits are honored. Unsupported transports and ambiguous record data sources return an error.
+
+Cross-origin downloads can follow redirects without the original headers or HTTP Basic credentials. A redirect that would replay a nonempty request body or carry a recognized query credential stops before the next request.
+
 ## What is NocoBase
 
 NocoBase is the most extensible AI-powered no-code platform.   

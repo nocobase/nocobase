@@ -154,6 +154,30 @@ describe('actions', () => {
       expect(res.body.data.id).toBe(userId);
     });
 
+    it('retains record associations declared in an older saved template and rejects ambiguous data sources', async () => {
+      const config = await repo.create({
+        values: {
+          options: {
+            method: 'POST',
+            collectionName: 'users',
+            url: '/api/customRequests:test',
+            data: { roles: '{{currentRecord.roles.name}}' },
+          },
+        },
+      });
+      const sendRecord = (dataSourceKey: string, appends: string[]) =>
+        resource.send({
+          filterByTk: config.get('key'),
+          values: {
+            currentRecord: { id: user.id, dataSourceKey, appends },
+          },
+        });
+      expect((await sendRecord('main', ['roles'])).status).toBe(200);
+      expect(params.roles).toContain('admin');
+      expect((await sendRecord('other', ['roles'])).status).toBe(400);
+      expect((await sendRecord('main', ['unknown'])).status).toBe(400);
+    });
+
     test('currentUser with association data', async () => {
       await repo.create({
         values: {
@@ -260,6 +284,10 @@ describe('actions', () => {
             userAuth: auth?.startsWith('Bearer ') && auth !== 'Bearer service-token',
             serviceAuth: auth === 'Bearer service-token',
             serviceKey: req.headers['x-api-key'] === 'service-key',
+            orderId: req.headers['x-order-id'],
+            hasAuth: Boolean(req.headers.authorization),
+            hasCookie: Boolean(req.headers.cookie),
+            hasVendorCredential: Boolean(req.headers['x-partner-id']),
             forwardedCallerHeader: 'x-partner-credential' in req.headers,
             path: req.url,
             method: req.method,
@@ -272,8 +300,12 @@ describe('actions', () => {
         receive(req, res);
       });
       origin = await listen((req, res) => {
-        if (req.url === '/api/redirect') {
+        if (req.url === '/api/redirect' || req.url?.startsWith('/api/query-redirect?')) {
           res.writeHead(307, { Location: external + '/api/receive' }).end();
+        } else if (req.url === '/api/start-download') {
+          res.writeHead(302, { Location: '/api/redirect' }).end();
+        } else if (req.url === '/api/see-other') {
+          res.writeHead(303, { Location: external + '/api/receive' }).end();
         } else if (req.url === '/api/redirect-outside-path') {
           res.writeHead(307, { Location: '/api-other' }).end();
         } else if (req.url === '/api/redirect-local') {
@@ -414,18 +446,115 @@ describe('actions', () => {
       expect(externalCalls).toBe(before);
     });
 
-    it('stops before following a redirect to another origin', async () => {
+    async function sendSaved(options: Record<string, unknown>, values: Record<string, unknown> = {}) {
+      const config = await repo.create({ values: { options } });
+      return resource.send({ filterByTk: config.get('key'), values });
+    }
+
+    it('uses Axios baseURL path joining and preserves declared business headers', async () => {
+      for (const url of ['orders', '/orders']) {
+        const res = await sendSaved(
+          {
+            baseURL: external + '/partner/v2/',
+            url,
+            method: 'PATCH',
+            headers: [
+              { name: 'X-Order-Id', value: '{{ctx.order.id}}' },
+              { name: 'Authorization', value: 'Bearer service-token' },
+            ],
+          },
+          { vars: { 'ctx.order.id': 'order-23' } },
+        );
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({
+          path: '/partner/v2/orders',
+          method: 'PATCH',
+          orderId: 'order-23',
+          serviceAuth: true,
+        });
+      }
+    });
+
+    it('retains the saved absolute URL policy and fails clearly on an invalid base', async () => {
+      const res = await sendSaved({
+        baseURL: external + '/partner',
+        url: origin + '/orders',
+        allowAbsoluteUrls: false,
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.path).toBe('/partner/' + origin + '/orders');
       const before = externalCalls;
-      const res = await sendTo('/api/redirect');
+      expect((await sendSaved({ baseURL: 'not-an-origin', url: '/orders' })).status).toBe(400);
+      expect(externalCalls).toBe(before);
+    });
+
+    it('checks the resolved external base URL against the outbound whitelist', async () => {
+      vi.stubEnv('SERVER_REQUEST_WHITELIST', 'example.invalid');
+      const before = externalCalls;
+      const res = await sendSaved({ baseURL: external + '/partner', url: 'orders' });
       expect(res.status).toBeGreaterThanOrEqual(400);
       expect(externalCalls).toBe(before);
     });
 
-    it('does not replay an explicitly templated user credential across origins', async () => {
-      const callsBeforeRedirect = externalCalls;
-      const res = await sendTo('/api/redirect', [{ name: 'X-Token', value: '{{$nToken}}' }]);
+    it('preserves a saved HTTP proxy and rejects unsupported endpoint overrides explicitly', async () => {
+      const endpoint = new URL(external);
+      const res = await sendSaved({
+        url: origin + '/through-proxy',
+        proxy: { protocol: 'http', host: endpoint.hostname, port: Number(endpoint.port) },
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.path).toBe(origin + '/through-proxy');
+      expect((await sendSaved({ url: '/api/receive', socketPath: '/unsupported' })).status).toBe(400);
+    });
+
+    it('does not redirect a request carrying a query credential across origins', async () => {
+      const before = externalCalls;
+      const res = await sendSaved({ url: '/api/query-redirect', params: [{ name: 'api_key', value: 'test-only' }] });
       expect(res.status).toBeGreaterThanOrEqual(400);
-      expect(externalCalls).toBe(callsBeforeRedirect);
+      expect(externalCalls).toBe(before);
+    });
+
+    it('honors a saved maxRedirects of zero', async () => {
+      const before = externalCalls;
+      expect((await sendSaved({ url: '/api/redirect', maxRedirects: 0 })).status).toBe(307);
+      expect(externalCalls).toBe(before);
+    });
+
+    it('follows a cross-origin download without forwarding credentials or custom headers', async () => {
+      const res = await sendSaved({
+        url: '/api/start-download',
+        method: 'GET',
+        auth: { username: 'integration', password: 'test-password' },
+        headers: [
+          { name: 'Cookie', value: 'test=1' },
+          { name: 'X-Partner-Id', value: 'private-id' },
+          { name: 'X-Api-Key', value: 'service-key' },
+        ],
+      });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        hasAuth: false,
+        hasCookie: false,
+        hasVendorCredential: false,
+        serviceKey: false,
+      });
+    });
+
+    it('allows a POST changed to GET but blocks a cross-origin body replay', async () => {
+      const options = { method: 'POST', data: { ticket: 'order-23' } };
+      const res = await sendSaved({ ...options, url: '/api/see-other' });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ method: 'GET', hasAuth: false });
+      const before = externalCalls;
+      const blocked = await sendSaved({ ...options, url: '/api/redirect' });
+      expect(blocked.status).toBeGreaterThanOrEqual(400);
+      expect(externalCalls).toBe(before);
+    });
+
+    it('does not replay an explicitly templated user credential across origins', async () => {
+      const res = await sendTo('/api/redirect', [{ name: 'X-Token', value: '{{$nToken}}' }]);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ hasAuth: false, templateHasToken: false });
     });
   });
 

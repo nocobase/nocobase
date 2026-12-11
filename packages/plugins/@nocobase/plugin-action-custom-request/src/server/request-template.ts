@@ -9,6 +9,7 @@
 
 import { Model } from '@nocobase/database';
 import { toPath } from 'lodash';
+import axios from 'axios';
 
 // Resolve only expressions in the stored template. Rendered user input remains a literal value.
 const expression = /{{([^{}]+)}}/g;
@@ -74,9 +75,11 @@ export function templateResolver(variables: Record<string, unknown>, vars?: Reco
 // Only server-owned environment values may select an origin. Business values occupy individual URL components.
 export function resolveRequestTarget(
   url: string,
-  base: string | undefined,
+  origin: string | undefined,
   env: Record<string, unknown>,
   resolve: Resolve,
+  savedBaseURL?: string,
+  allowAbsoluteUrls?: boolean,
 ) {
   // Compare two substitutions so even a dynamic host that happens to match the first marker is rejected.
   const fromEnvironment = templateResolver({ $env: env });
@@ -96,22 +99,28 @@ export function resolveRequestTarget(
         return encodeURIComponent(String(value));
       }),
     );
-  const reference = new URL(interpolate('nocobase-variable-slot'), base);
+  if (savedBaseURL !== undefined && (!savedBaseURL || !/^https?:\/\//i.test(savedBaseURL))) {
+    throw new TypeError('Invalid saved base URL');
+  }
+  const baseURL = savedBaseURL ?? origin;
+  // Axios joins relative URLs to the entire base path, including for a leading slash.
+  const destination = (url: string) => new URL(axios.getUri({ url, baseURL, allowAbsoluteUrls }), baseURL);
+  const reference = destination(interpolate('nocobase-variable-slot'));
   const rendered = interpolate();
-  const target = new URL(rendered, base);
+  const target = destination(rendered);
   if (
     !['http:', 'https:'].includes(target.protocol) ||
     target.username ||
     target.password ||
     (reference.origin.includes('nocobase-variable-slot') &&
-      reference.origin !== new URL(interpolate('nocobase-slot-check'), base).origin) ||
+      reference.origin !== destination(interpolate('nocobase-slot-check')).origin) ||
     target.origin !== reference.origin
   ) {
     throw new TypeError('Invalid request origin');
   }
   // Preserve the local relative-URL allowlist exemption only after resolving the actual destination.
   const local =
-    target.origin === base &&
+    target.origin === origin &&
     !/^(?:[a-z][a-z0-9+.-]*:|[/\\]{2})/i.test(rendered.trim()) &&
     !target.pathname.startsWith('//');
   return { target, url: local ? target.pathname + target.search : target.href };

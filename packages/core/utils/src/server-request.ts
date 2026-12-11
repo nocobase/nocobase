@@ -262,7 +262,7 @@ export function checkUrlAgainstWhitelist(url?: string): void {
  */
 export async function serverRequest<T = any>(
   config: AxiosRequestConfig,
-  onRedirect?: (target: URL, headers: Record<string, unknown>) => void,
+  onRedirect?: (target: URL, headers: Record<string, unknown>, request: { method?: string; auth?: string }) => void,
 ): Promise<AxiosResponse<T>> {
   // Check config.url (before any baseURL combination) so that relative paths
   // pointing to the same server are not subject to the whitelist.
@@ -278,7 +278,7 @@ export async function serverRequest<T = any>(
         throw new Error('Unable to validate redirect destination.');
       }
       checkUrlAgainstWhitelist(options.href);
-      onRedirect?.(new URL(options.href), options.headers);
+      onRedirect?.(new URL(options.href), options.headers, options);
     },
   });
 }
