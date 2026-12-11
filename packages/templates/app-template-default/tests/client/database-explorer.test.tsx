@@ -125,7 +125,19 @@ const tabStops = () =>
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
+
+/** Fails if React reported two siblings with the same key since the call. */
+function watchDuplicateKeys(): () => void {
+  const error = vi.spyOn(console, 'error');
+  return () =>
+    expect(
+      error.mock.calls.filter((call) =>
+        call.some((part) => String(part).includes('same key')),
+      ),
+    ).toEqual([]);
+}
 
 /** Reports every observed element as this wide, as a browser would for the fields panel. */
 function stubPanelWidth(width: number) {
@@ -511,6 +523,7 @@ it('moves through the table list with the keyboard', async () => {
 });
 
 it('names relation types in words, words inspection notes itself and names the open table in the trail', async () => {
+  const expectNoDuplicateKeys = watchDuplicateKeys();
   const user = userEvent.setup();
   await mount(({ path }) => {
     if (path.endsWith('/connections')) return { data: [main] };
@@ -544,6 +557,16 @@ it('names relation types in words, words inspection notes itself and names the o
           aspect: 'foreignKeys',
           message: 'Foreign keys are partial.',
         },
+        // The wording names no aspect, so these two notes read the same.
+        {
+          code: 'COLLECTION_JSON_DEFAULT_INVALID',
+          aspect: 'columns',
+          message: 'Default of json Field "settings" is not valid JSON.',
+        },
+        {
+          code: 'COLLECTION_JSON_DEFAULT_INVALID',
+          message: 'Default of json Field "payload" is not valid JSON.',
+        },
       ] as never;
       return response;
     }
@@ -563,13 +586,19 @@ it('names relation types in words, words inspection notes itself and names the o
   ).toBeInTheDocument();
   expect(within(fields).getByText('Many to one')).toBeInTheDocument();
   // Indexes, constraints and comments are on the page now, so notes about them are kept, in the viewer's language.
-  await user.click(screen.getByText(/^3 inspection notes/));
+  await user.click(screen.getByText(/^5 inspection notes/));
   for (const note of [
     'Only part of the check constraints could be read.',
     'This database does not report comments.',
     'Only part of the foreign keys could be read.',
   ])
     expect(screen.getByText(note)).toBeInTheDocument();
+  expect(
+    screen.getAllByText(
+      'A JSON field’s default is not valid JSON; it is shown as the database wrote it.',
+    ),
+  ).toHaveLength(2);
+  expectNoDuplicateKeys();
   expect(screen.queryByText('Checks are partial.')).not.toBeInTheDocument();
 
   // The header's way back leads to this connection's tables, not out of the page.
@@ -778,6 +807,7 @@ const ordersDetail = () =>
   );
 
 it('shows comments, field descriptions, attributes, indexes and constraints, and reads the physical structure only when asked', async () => {
+  const expectNoDuplicateKeys = watchDuplicateKeys();
   const user = userEvent.setup();
   const paths: string[] = [];
   await mount(({ path }) => {
@@ -828,6 +858,17 @@ it('shows comments, field descriptions, attributes, indexes and constraints, and
                   method: 'btree',
                   // PostgreSQL reports a partial index by its predicate alone.
                   predicate: 'customer_id IS NOT NULL',
+                },
+                // Names need not be unique, as with indexes in different schemas.
+                {
+                  name: 'idx_orders_lookup',
+                  keys: [{ columnName: 'order_no' }],
+                  unique: false,
+                },
+                {
+                  name: 'idx_orders_lookup',
+                  keys: [{ columnName: 'customer_id' }],
+                  unique: false,
                 },
                 {
                   name: 'uq_orders_order_no',
@@ -933,6 +974,10 @@ it('shows comments, field descriptions, attributes, indexes and constraints, and
   const physicalIndexes = screen.getByRole('list', { name: 'Indexes' });
   expect(within(physicalIndexes).getByText('Valid')).toBeInTheDocument();
   expect(within(physicalIndexes).getByText('Partial')).toBeInTheDocument();
+  expect(
+    within(physicalIndexes).getAllByText('idx_orders_lookup'),
+  ).toHaveLength(2);
+  expectNoDuplicateKeys();
   // A unique key backed by an index is still listed as a constraint, by its own name.
   const physicalConstraints = screen.getByRole('list', {
     name: 'Unique and check constraints',

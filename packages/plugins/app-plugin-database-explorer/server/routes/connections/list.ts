@@ -45,7 +45,6 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       authentication.required(),
       authorization.middleware(),
       requireExplorerAccess,
-      noStore,
       requireDatabase(container),
       describeRoute({
         tags,

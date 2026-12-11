@@ -347,10 +347,12 @@ function LogicalView({
             <div className='max-h-40 overflow-y-auto border-t bg-muted/30 px-4 py-3 text-xs text-muted-foreground'>
               <p className='mb-2'>{t('databaseExplorer.warningDescription')}</p>
               <ul className='list-disc pl-4 wrap-anywhere'>
-                {notes.map((note) => {
-                  const text = noteText(t, note);
-                  return <li key={text}>{text}</li>;
-                })}
+                {withKeys(
+                  notes.map((note) => noteText(t, note)),
+                  (text) => text,
+                ).map(({ key, item }) => (
+                  <li key={key}>{item}</li>
+                ))}
               </ul>
             </div>
           </CollapsibleContent>

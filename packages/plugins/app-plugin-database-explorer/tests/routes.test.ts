@@ -375,6 +375,26 @@ describe('@nocobase/app-plugin-database-explorer API routes', () => {
       expect((await router.request(path)).headers.get('Cache-Control')).toBe(
         'private, no-store',
       );
+    // Rejections before the page grant is checked are covered too.
+    const anonymous = await apiRoutes.createRouter(
+      application({ identity: 'anonymous', database }),
+    );
+    const denied = await apiRoutes.createRouter(
+      application({
+        identity: 'authenticated',
+        database,
+        can: vi.fn().mockResolvedValue(false),
+      }),
+    );
+    for (const [rejecting, status] of [
+      [anonymous, 401],
+      [denied, 403],
+    ] as const)
+      for (const path of EVERY_PATH) {
+        const response = await rejecting.request(path);
+        expect(response.status).toBe(status);
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      }
   });
 
   it('accepts the largest page a listing may ask for', async () => {

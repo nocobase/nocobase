@@ -124,9 +124,11 @@ function PhysicalSections({
           count={schema.indexes.length}
         >
           <ItemList label={t('databaseExplorer.physical.indexes')}>
-            {schema.indexes.map((index) => (
-              <IndexItem key={index.name} index={index} t={t} />
-            ))}
+            {withKeys(schema.indexes, (index) => index.name).map(
+              ({ key, item }) => (
+                <IndexItem key={key} index={item} t={t} />
+              ),
+            )}
           </ItemList>
         </Section>
       ) : null}
