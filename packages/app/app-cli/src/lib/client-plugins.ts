@@ -1,7 +1,7 @@
 // Reads and edits an application's `client/plugins.ts`.
 //
 // The file is application source, so edits preserve everything the author wrote. The editor itself lives in
-// `@nocobase/app-server/plugins`, where the check that a plugin can be unregistered simulates the same removal; this
+// `@nocobase/app-server/plugins/source-entries`, where the check that a plugin can be unregistered simulates the same removal; this
 // module adds reading, writing and formatting the file.
 //
 // Prettier is resolved from the application, so it formats the edit with its own configuration and version.
@@ -18,7 +18,7 @@ import {
   type PluginSourceDefinition,
   type PluginSourceEdit,
   type PluginSourceEntry,
-} from '@nocobase/app-server/plugins';
+} from '@nocobase/app-server/plugins/source-entries';
 
 export {
   addPluginSourceEntry,
@@ -28,7 +28,7 @@ export {
   type PluginSourceDefinition,
   type PluginSourceEdit,
   type PluginSourceEntry,
-} from '@nocobase/app-server/plugins';
+} from '@nocobase/app-server/plugins/source-entries';
 
 const EMPTY_FILE = `import {
   defineClientPlugins,

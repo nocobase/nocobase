@@ -7,7 +7,7 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { SERVER_PLUGIN_SOURCE } from '@nocobase/app-server/plugins';
+import { SERVER_PLUGIN_SOURCE } from '@nocobase/app-server/plugins/source-entries';
 
 import {
   createPluginSourceEditor,
