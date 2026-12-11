@@ -1,4 +1,4 @@
-import type { ModelUsageRecorder } from '../../core/reports/model-usage.js';
+import type { OnlineTurnRecorder } from '../../core/runs/online-turns.js';
 import {
   registerWebSearchTool,
   type OnlineAgentWebSearch,
@@ -48,7 +48,7 @@ export class OnlineAgentService {
       resolver?: ServiceResolver;
       webSearch?: OnlineAgentWebSearch;
       fileInputs?: NativeFileInputs;
-      modelUsage?: ModelUsageRecorder;
+      onlineTurns?: OnlineTurnRecorder;
       model(ref: ModelRef, sessionId: string): Promise<LanguageModel>;
       defaultModel(): Promise<ModelRef | null>;
       uiStreams?: OnlineAgentUIStreams;

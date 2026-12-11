@@ -134,7 +134,7 @@ describe('model services', () => {
     });
   });
 
-  it('replaces and clears the key, switches a service off and deletes it with its prices', async () => {
+  it('replaces and clears the key, switches a service off and deletes it, keeping its prices', async () => {
     h = await createHarness();
     const services = h.services.models.services;
     await services.create(local());
@@ -163,7 +163,18 @@ describe('model services', () => {
     });
     await services.remove('local');
     expect(await services.list()).toEqual([]);
-    expect((await h.services.prices.list()).items).toEqual([]);
+    // The usage the service served keeps its cost: its prices stay, listed under a deleted service.
+    const prices = await h.services.prices.list();
+    expect(prices.items).toEqual([
+      expect.objectContaining({ modelService: 'local', model: 'mock-model' }),
+    ]);
+    expect(prices.online).toEqual([
+      expect.objectContaining({
+        modelService: 'local',
+        model: 'mock-model',
+        serviceStatus: 'deleted',
+      }),
+    ]);
     await expect(services.remove('local')).rejects.toMatchObject({
       code: 'MODEL_SERVICE_NOT_FOUND',
     });

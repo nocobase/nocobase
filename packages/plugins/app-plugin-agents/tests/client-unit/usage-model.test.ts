@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cacheHitRate,
   chartCurrency,
   defaultRange,
+  legacyChatOrigin,
+  modelUseTotals,
+  otherSourceKey,
+  readAgentType,
+  usageCsv,
   formatCost,
   formatDayRange,
   formatDuration,
@@ -90,6 +96,109 @@ function usageReport(
     unpricedModels: [],
   };
 }
+
+describe('the usage page figures and export', () => {
+  it('reads the agent type and the cache hit rate', () => {
+    expect(readAgentType('online')).toBe('online');
+    expect(readAgentType('runner')).toBe('runner');
+    expect(readAgentType('chat')).toBeNull();
+    expect(
+      cacheHitRate({
+        inputTokens: 50,
+        cacheReadTokens: 40,
+        cacheWriteTokens: 10,
+      }),
+    ).toBe(0.4);
+    expect(
+      cacheHitRate({ inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }),
+    ).toBeNull();
+  });
+
+  it('names the application’s model use and the Chat turns recorded before the upgrade', () => {
+    expect(otherSourceKey('knowledge.indexing')).toBe('knowledgeIndexing');
+    expect(otherSourceKey('custom.caller')).toBeNull();
+    expect(legacyChatOrigin('agents.online')).toEqual({
+      kind: 'panel',
+      detail: null,
+    });
+    expect(legacyChatOrigin('agents.online:ticket%2Bhelper+docs')).toEqual({
+      kind: 'scope',
+      detail: 'ticket+helper, docs',
+    });
+    expect(legacyChatOrigin('agents.online@workflow')).toEqual({
+      kind: 'entry',
+      detail: 'workflow',
+    });
+    const row = {
+      purpose: 'embedding' as const,
+      source: 'knowledge.indexing',
+      modelService: 's',
+      model: 'm',
+      calls: 2,
+      units: 5,
+      inputTokens: 10,
+      outputTokens: 0,
+    };
+    expect(
+      modelUseTotals([
+        { ...row, cost: { USD: 0.5 } },
+        { ...row, cost: null },
+      ]),
+    ).toEqual({
+      calls: 4,
+      units: 10,
+      inputTokens: 20,
+      outputTokens: 0,
+      cost: { USD: 0.5 },
+      unpriced: true,
+    });
+  });
+
+  it('exports the report as CSV, a cost column per currency and the totals last', () => {
+    const line = (
+      key: string,
+      cost: UsageRow['cost'],
+      name: string | null = null,
+    ): UsageRow => ({
+      key,
+      name,
+      runs: 2,
+      durationMs: 1500,
+      inputTokens: 10,
+      outputTokens: 5,
+      cacheReadTokens: 1,
+      cacheWriteTokens: 0,
+      reasoningTokens: 2,
+      cost,
+      pricedRuns: 2,
+    });
+    const report: UsageReport = {
+      from: '2026-10-01',
+      to: '2026-10-02',
+      groupBy: 'agent',
+      rows: [
+        line('a', { USD: 1.5 }, 'Coder, "senior"'),
+        line('b', { EUR: 2 }, '=SUM(A1)'),
+      ],
+      totals: line('total', { USD: 1.5, EUR: 2 }),
+      daily: [],
+      unpricedModels: [],
+    };
+    expect(
+      usageCsv(
+        report,
+        { group: 'Agent', total: 'Total', columns: { cost: 'Cost' } },
+        (row) => row.name ?? row.key,
+      ).split('\r\n'),
+    ).toEqual([
+      'Agent,runs,durationMs,inputTokens,outputTokens,cacheReadTokens,cacheWriteTokens,reasoningTokens,Cost (EUR),Cost (USD)',
+      '"Coder, ""senior""",2,1500,10,5,1,0,2,,1.5',
+      "'=SUM(A1),2,1500,10,5,1,0,2,2,",
+      'Total,2,1500,10,5,1,0,2,2,1.5',
+      '',
+    ]);
+  });
+});
 
 describe('the usage page range and durations', () => {
   it('says a duration in its two largest units, and "—" when there is none', () => {

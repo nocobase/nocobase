@@ -628,12 +628,12 @@ describe('reporting service', () => {
     expect(coverage.rows).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          key: "unpriced?'model",
+          key: "codex||unpriced?'model",
           runs: 1,
           pricedRuns: 0,
         }),
         expect.objectContaining({
-          key: 'anthropic/claude-sonnet-4-5[1m]',
+          key: 'claude||anthropic/claude-sonnet-4-5[1m]',
           runs: 1,
           pricedRuns: 1,
         }),
@@ -769,9 +769,10 @@ describe('reporting service', () => {
       groupBy: 'model',
       ...subject,
     });
+    // A model reads with its source: the coding tool here.
     expect(byModel.rows.map((row) => row.key)).toEqual([
-      'claude-sonnet-4-5',
-      'claude-haiku-4-5',
+      'claude||claude-sonnet-4-5',
+      'claude||claude-haiku-4-5',
     ]);
     expect(byModel.totals).toMatchObject({
       runs: 2,
@@ -860,7 +861,9 @@ describe('reporting service', () => {
       ...subject,
       from: h.clock.now().toISOString().slice(0, 10),
     });
-    expect(recent.rows.map((row) => row.key)).toEqual(['unpriced-model']);
+    expect(recent.rows.map((row) => row.key)).toEqual([
+      'claude||unpriced-model',
+    ]);
     const all = await h.services.reporting.usage(ALL, { groupBy: 'subject' });
     expect(all.totals.runs).toBe(1);
   });
@@ -1039,8 +1042,8 @@ describe('reporting service', () => {
       });
       expect(open.from).toBe(firstDay);
       expect(open.rows.map((row) => [row.key, row.runs])).toEqual([
-        ['b', 2],
-        ['a', 2],
+        ['claude||b', 2],
+        ['claude||a', 2],
       ]);
       expect(open.totals).toMatchObject({
         runs: 2,
@@ -1141,7 +1144,7 @@ describe('reporting service', () => {
     expect(carol.totals.runs).toBe(1);
   });
 
-  it('names a private subject to the people of its runs and to no one else', async () => {
+  it('names a private subject to the people of its runs only, and counts it unnamed for a reader of every run', async () => {
     h = await createHarness();
     h.services.subjects.register({
       kind: 'chat',
@@ -1185,11 +1188,19 @@ describe('reporting service', () => {
       const subjects = await h.services.reporting.usage(bob, {
         groupBy: 'subject',
       });
-      // Bob's own conversation by name; the issue he lost, unnamed; Dave's conversation, not at all.
-      expect(subjects.rows.map((row) => [row.key, row.runs])).toEqual([
-        ['chat:mine', 1],
-        ['', 1],
-      ]);
+      // Bob's own conversation by name; the issue he lost, unnamed; Dave's conversation counted, unnamed, only for a
+      // reader of every run.
+      expect(subjects.rows.map((row) => [row.key, row.runs])).toEqual(
+        allRuns
+          ? [
+              ['', 2],
+              ['chat:mine', 1],
+            ]
+          : [
+              ['chat:mine', 1],
+              ['', 1],
+            ],
+      );
       const mine = await h.services.reporting.usage(bob, {
         groupBy: 'model',
         subjectKind: 'chat',
@@ -1211,13 +1222,22 @@ describe('reporting service', () => {
       const people = await h.services.reporting.usage(bob, {
         groupBy: 'person',
       });
-      expect(people.rows.map((row) => [row.key, row.runs])).toEqual([
-        ['bob', 2],
-      ]);
+      expect(people.rows.map((row) => [row.key, row.runs])).toEqual(
+        allRuns
+          ? [
+              ['bob', 2],
+              ['dave', 1],
+            ]
+          : [['bob', 2]],
+      );
     }
-    // Someone who sees every run still never sees another person's conversation.
+    // Someone who sees every run counts everyone's conversations but names none of them.
     const carol = await h.services.reporting.usage(ALL, { groupBy: 'subject' });
-    expect(carol.rows.map((row) => row.key)).toEqual(['doc:revoked']);
+    expect(carol.rows.map((row) => [row.key, row.runs])).toEqual([
+      ['', 2],
+      ['doc:revoked', 1],
+    ]);
+    expect(carol.rows.find((row) => row.key === '')?.name).toBeNull();
   });
 
   it('lets the application’s usage policy decide who sees every run', async () => {
@@ -1449,6 +1469,109 @@ describe('reporting service', () => {
         })
       ).status,
     ).toBe(400);
+  });
+
+  it('replaces the prices only at the revision they were read at', async () => {
+    h = await createHarness();
+    const manage = { user: 'carol', can: ['agents.prices/manage'] };
+    const price = (model: string) => ({
+      tool: 'claude',
+      model,
+      inputPerM: 2,
+      outputPerM: 1,
+    });
+    const { revision } = (await h.request('GET', '/agents/prices', manage)).body
+      .data;
+    const first = await h.request('PUT', '/agents/prices', {
+      ...manage,
+      body: { subscriptions: [], prices: [price('first')], revision },
+    });
+    expect(first.status).toBe(200);
+    expect(first.body.data.revision).not.toBe(revision);
+    // A change made from the table as it was before the first is refused, and loses nothing.
+    const stale = await h.request('PUT', '/agents/prices', {
+      ...manage,
+      body: { subscriptions: [], prices: [price('second')], revision },
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({
+      error: { reason: 'REVISION_CONFLICT' },
+    });
+    const kept = (await h.request('GET', '/agents/prices', manage)).body.data;
+    expect(kept.items.map((item: ModelPrice) => item.model)).toEqual(['first']);
+    expect(kept.revision).toBe(first.body.data.revision);
+    // Without a revision, the table is replaced as before.
+    const blind = await h.request('PUT', '/agents/prices', {
+      ...manage,
+      body: { subscriptions: [], prices: [price('third')] },
+    });
+    expect(blind.body.data.items.map((item: ModelPrice) => item.model)).toEqual(
+      ['third'],
+    );
+  });
+
+  it('offers every model of every model service for pricing, used and deleted ones included', async () => {
+    h = await createHarness();
+    await h.services.models.services.create({
+      title: 'Search',
+      provider: 'openai',
+      apiKey: 'key',
+      models: [{ value: 'chat-1' }, { value: 'embed-1', kind: 'embedding' }],
+    });
+    const off = await h.services.models.services.create({
+      title: 'Spare',
+      provider: 'openai',
+      apiKey: 'key',
+      models: [{ value: 'chat-2' }],
+    });
+    await h.services.models.services.update(off.name, { enabled: false });
+    const conn = h.database.connection();
+    // A reranker the knowledge base used at a service that is gone since.
+    await conn.repository('agModelUsage').createOne({
+      values: {
+        id: 'rerank',
+        purpose: 'rerank',
+        source: 'knowledge',
+        modelService: 'gone',
+        model: 'rerank-1',
+        day: '2026-10-01',
+        createdAt: '2026-10-01T00:00:00.000Z',
+      },
+    });
+    const read = await h.request('GET', '/agents/prices', {
+      user: 'carol',
+      can: ['agents.prices/read'],
+    });
+    expect(read.body.data.online).toEqual([
+      {
+        modelService: 'search',
+        serviceTitle: 'Search',
+        serviceStatus: 'enabled',
+        model: 'chat-1',
+        kind: 'chat',
+      },
+      {
+        modelService: 'search',
+        serviceTitle: 'Search',
+        serviceStatus: 'enabled',
+        model: 'embed-1',
+        kind: 'embedding',
+      },
+      {
+        modelService: 'spare',
+        serviceTitle: 'Spare',
+        serviceStatus: 'disabled',
+        model: 'chat-2',
+        kind: 'chat',
+      },
+      {
+        modelService: 'gone',
+        serviceTitle: null,
+        serviceStatus: 'deleted',
+        model: 'rerank-1',
+        kind: 'rerank',
+      },
+    ]);
   });
 
   it('leaves out runs on subjects the caller may not see, and filters by group', async () => {

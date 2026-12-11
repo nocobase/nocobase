@@ -141,6 +141,7 @@ import {
   createRunMountRegistry,
   createRunnerReports,
   createRunService,
+  createOnlineTurnRecorder,
   createAvailability,
   createSubjectRegistry,
   createRunnerView,
@@ -655,7 +656,7 @@ export function createAgents(deps: AgentsDeps): Agents {
       search: (request) => gateway.search(request),
     },
     fileInputs,
-    modelUsage,
+    onlineTurns: createOnlineTurnRecorder({ tx, ids, clock }),
     model: (ref, sessionId) => fileInputs.model(ref, sessionId),
     defaultModel: async () =>
       (await modelServices.catalog()).defaultModel ?? null,
@@ -796,12 +797,20 @@ export function createAgents(deps: AgentsDeps): Agents {
       clock,
       people,
       subjects,
-      // Disabling execution preserves access to authorized historical usage.
-      includeOnlineUsage: modelServicesEnabled
-        ? nativeAvailable
-        : () => Promise.resolve(true),
+      serviceTitles: async () =>
+        new Map(
+          (await modelServices.list()).map((service) => [
+            service.name,
+            service.title,
+          ]),
+        ),
     }),
-    prices: createPriceService({ tx, ids, clock }),
+    prices: createPriceService({
+      tx,
+      ids,
+      clock,
+      services: () => modelServices.list(),
+    }),
     conversations,
     chatAttachments: chatAttachments.service,
     chat,

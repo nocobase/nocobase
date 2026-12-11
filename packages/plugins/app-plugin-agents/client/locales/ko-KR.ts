@@ -687,10 +687,52 @@ const koKR: LocaleResource<typeof enUS> = {
     consultation: '상담',
   },
   usage: {
+    refreshFailed:
+      '사용량을 새로 고치지 못했습니다. 아래 수치는 마지막으로 성공한 불러오기의 결과입니다.',
+    legacyChat: {
+      title: '업그레이드 이전의 Chat 대화',
+      description:
+        'Chat Agent 대화가 위의 실행에 포함되기 전에 기록되어 날짜와 모델로만 볼 수 있으며, Agent, 사용자, 대화는 구분할 수 없습니다.',
+      turns: '턴',
+      origins: {
+        panel: '채팅 패널',
+        scope: '애플리케이션 도우미',
+        entry: '기타 진입점',
+      },
+    },
+    export: {
+      label: '내보내기',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: '시간(밀리초)',
+      reasoning: '추론',
+    },
+    kpi: {
+      label: '주요 지표',
+      cost: '예상 비용',
+      coverage: '{{total}}회 중 {{priced}}회 가격 있음',
+      runs: '실행 및 대화 턴',
+      duration: '작업 시간 {{duration}}',
+      tokens: '토큰',
+      cacheHit: '캐시 적중률 {{rate}}',
+      other: '기타 모델 사용',
+      calls: '호출 {{count}}회',
+    },
+    agentDeleted: '삭제됨',
+    builtinChat: 'Agent 없는 채팅',
     otherUse: {
+      refreshFailed:
+        '기타 모델 사용을 새로 고치지 못했습니다. 아래 수치는 마지막으로 성공한 불러오기의 결과입니다.',
+      sources: {
+        knowledgeIndexing: '지식 베이스 색인',
+        knowledgeSearch: '지식 베이스 검색',
+        webSearch: '웹 검색',
+      },
+      unpricedNote: '일부 모델에 아직 가격이 없어 비용이 “—”로 표시됩니다.',
+      loadFailed: '기타 모델 사용을 불러오지 못했습니다',
       title: '기타 모델 사용',
       description:
-        '지식 베이스 인덱싱과 검색처럼 Agent 실행 밖에서 일어난 모델 호출입니다.',
+        'Agent 외에 애플리케이션 자체가 수행한 모델 호출(예: 지식 베이스 색인 및 검색).',
       purpose: '용도',
       source: '요청자',
       model: '모델',
@@ -703,15 +745,16 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
     title: '사용량',
-    description: 'Agent 실행이 사용한 양과 현재 모델 가격 기준 비용입니다.',
+    description:
+      'Chat Agent 대화와 Coding Agent 실행의 사용량, 그리고 현재 모델 가격 기준 예상 비용입니다.',
     loadFailed: '사용량을 불러올 수 없습니다',
     groupBy: '그룹 기준',
     groupByValue: '{{group}} 기준 그룹',
-    empty: '이 기간에는 실행이 없습니다.',
+    empty: '이 기간에는 사용량이 없습니다.',
     total: '합계',
     noGroup: '없음',
     unknown: '알 수 없음',
-    onlineTool: '온라인(모델 서비스)',
+    onlineTool: 'Chat Agent(모델 서비스)',
     setPrices: '가격 설정',
     chart: {
       title: '일별 추이',
@@ -724,6 +767,9 @@ const koKR: LocaleResource<typeof enUS> = {
     pricedNote:
       '비용은 실행 {{total}}개 중 {{priced}}개를 포함합니다. 아직 가격이 없는 모델: {{models}}.',
     filters: {
+      reset: '필터 초기화',
+      allTypes: '모든 Agent 유형',
+      agentType: 'Agent 유형',
       allGroups: '전체: {{group}}',
       agent: 'Agent',
       allAgents: '모든 Agent',
@@ -746,7 +792,7 @@ const koKR: LocaleResource<typeof enUS> = {
       subject: '대상',
       day: '일',
       model: '모델',
-      tool: '코딩 도구',
+      tool: '출처',
       type: 'Agent 유형',
     },
     columns: {
@@ -1856,7 +1902,7 @@ const koKR: LocaleResource<typeof enUS> = {
       delete: '삭제',
       deleteTitle: '{{title}}을(를) 삭제할까요?',
       deleteDescription:
-        '이 서비스의 모델을 쓰는 Agent는 다른 모델을 받을 때까지 답하지 않으며, 모델 가격도 삭제됩니다.',
+        '이 서비스의 모델을 쓰는 Agent는 다른 모델을 지정할 때까지 응답하지 않습니다. 사용량과 모델 가격은 보고서를 위해 유지됩니다.',
       deleted: '{{title}}을(를) 삭제했습니다.',
     },
     connection: {
@@ -1916,24 +1962,55 @@ const koKR: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: '채팅',
+      embedding: '임베딩',
+      rerank: '재순위',
+    },
+    service: {
+      disabled: '꺼짐',
+      deleted: '삭제됨',
+      priced: '{{total}}개 중 {{priced}}개 가격 있음',
+    },
     loadFailed: '모델 가격을 불러올 수 없습니다',
     section: {
+      noModels: '이 서비스에는 가격을 매길 모델이 없습니다.',
+      inactive: '꺼졌거나 삭제된 서비스',
+      onlineHint:
+        '모델 서비스별로 가격을 매깁니다. 채팅 모델은 Chat Agent용, 임베딩 및 재순위 모델은 지식 베이스용입니다.',
       title: '모델 가격',
       description:
-        '100만 토큰당 입력 / 출력 가격입니다. 보고서는 이를 기준으로 비용을 계산합니다.',
-      online: '온라인(모델 서비스)',
+        '100만 토큰당 가격입니다. 보고서는 이를 기준으로 비용을 계산합니다.',
+      online: '모델 서비스',
       noOnline:
-        '아직 가격을 매길 모델이 없습니다. 먼저 모델 서비스와 모델을 켜세요.',
-      runner: 'Runner(코딩 도구)',
+        '아직 가격을 매길 모델이 없습니다. 먼저 모델 서비스와 모델을 추가하세요.',
+      runner: 'Coding Agent(코딩 도구)',
     },
     price: {
+      reload: '최신 가격 불러오기',
+      changed:
+        '편집하는 동안 다른 사람이 이 가격을 저장했습니다. 최신 가격을 불러온 뒤 다시 변경하세요.',
+      changedTitle: '이 가격이 변경되었습니다',
+      conflict:
+        '그 사이 다른 사람이 가격을 변경했습니다. 최신 가격을 표시했으니 다시 변경하세요.',
+      unpriceDescription:
+        '다시 가격을 매길 때까지 해당 사용량의 비용은 보고서에서 “—”로 표시됩니다.',
+      unpriceTitle: '{{model}}의 가격을 제거할까요?',
+      unprice: '가격 제거',
+      dialogDescription: '{{source}}, 100만 토큰당.',
+      dialogTitle: '{{model}} 가격',
+      modelRequired: '모델 또는 패턴을 입력하세요.',
+      required: '가격을 입력하세요.',
+      notePlaceholder: '가격 출처 또는 변경 이유',
+      note: '메모',
+      currency: '통화',
+      edit: '{{model}} 가격 편집',
+      cacheWrite: '캐시 쓰기 / 100만',
+      cacheRead: '캐시 읽기 / 100만',
       model: '모델',
       state: '가격 출처 및 작업',
       input: '입력 / 1M',
       output: '출력 / 1M',
-      inputOf: '{{model}}의 100만 토큰당 입력 가격',
-      outputOf: '{{model}}의 100만 토큰당 출력 가격',
-      save: '{{model}} 가격 저장',
       saved: '{{model}} 가격을 저장했습니다.',
       remove: '{{model}} 가격 삭제',
       removed: '{{model}} 가격을 삭제했습니다.',
