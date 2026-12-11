@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { useEffect } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../locales/en-US.js';
+import zhCN from '../../locales/zh-CN.js';
 
+const i18n = vi.hoisted(() => ({ resource: {} as unknown }));
 const settings = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
 }));
@@ -12,15 +14,15 @@ const breadcrumb = vi.hoisted(() => ({
   levels: undefined as unknown,
 }));
 
-/** The English resources with interpolation, as the plugin's `t` resolves them. */
+/** The plugin's resources with interpolation, as its `t` resolves them; English unless a test switches them. */
 function translate(key: string, values: Record<string, unknown> = {}): string {
   const text = key
     .split('.')
     .reduce<unknown>(
       (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-      enUS,
+      i18n.resource,
     );
-  if (typeof text !== 'string') return key;
+  if (typeof text !== 'string') return String(values.defaultValue ?? key);
   return text.replace(/\{\{(\w+)\}\}/gu, (_match, name: string) =>
     String(values[name]),
   );
@@ -78,6 +80,21 @@ const read = {
     },
   },
 };
+
+beforeEach(() => {
+  i18n.resource = enUS;
+});
+
+describe('the single sign-on guide in Chinese', () => {
+  it('names the Chinese-market presets in Chinese', () => {
+    i18n.resource = zhCN;
+    settings.current = read;
+    renderGuide('sso');
+    for (const name of ['飞书', '钉钉', '企业微信']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+});
 
 describe('the social sign-in guide', () => {
   it('keeps a built-in provider’s id, so it never writes a key socialProviders refuses', () => {
@@ -160,8 +177,6 @@ describe('switching between single sign-on and social sign-in in the address', (
   it('starts the guide over, with nothing locked', () => {
     settings.current = read;
     renderGuide('sso');
-    // The Chinese-market presets are translated names, not hard-coded English.
-    expect(screen.getByRole('button', { name: 'Feishu' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Identifier'), {
       target: { value: 'acme' },
     });

@@ -65,6 +65,27 @@ vi.mock('@nocobase/app-client', () => {
 
 const { MethodsTab, RegistrationTab, PasswordTab } =
   await import('../../pages/authentication-settings-page-content.js');
+// The shared page frame, marked so a test can tell it from a hand-written one with the same markup.
+vi.mock('../../components/page-container.js', async (importOriginal) => {
+  const { PageContainer } =
+    await importOriginal<typeof import('../../components/page-container.js')>();
+  return {
+    PageContainer: (props: Parameters<typeof PageContainer>[0]) => (
+      <PageContainer data-testid='shared-page-container' {...props} />
+    ),
+  };
+});
+vi.mock('../../components/page-header.js', async (importOriginal) => {
+  const { PageHeader } =
+    await importOriginal<typeof import('../../components/page-header.js')>();
+  return {
+    PageHeader: (props: Parameters<typeof PageHeader>[0]) => (
+      <div data-testid='shared-page-header'>
+        <PageHeader {...props} />
+      </div>
+    ),
+  };
+});
 // The page itself, with its parts left out: only its frame is under test here.
 vi.mock('../../pages/authentication-settings-page-parts.js', () => ({
   useAuthenticationSettingsPage: () => ({
@@ -181,10 +202,14 @@ describe('the frame of the Authentication page', () => {
     const [heading, ...others] = screen.getAllByRole('heading', { level: 1 });
     expect(others).toEqual([]);
     expect(heading).toHaveTextContent('Authentication');
-    expect(heading?.closest('section')).not.toBeNull();
-    expect(heading?.closest('section')).toBe(
-      screen.getByRole('status').closest('section'),
+    const container = screen.getByTestId('shared-page-container');
+    expect(heading?.closest('[data-testid="shared-page-header"]')).toBe(
+      screen.getByTestId('shared-page-header'),
     );
+    expect(container).toContainElement(
+      screen.getByTestId('shared-page-header'),
+    );
+    expect(container).toContainElement(screen.getByRole('status'));
   });
 });
 
