@@ -1,0 +1,10 @@
+---
+'@nocobase/app-plugin-users': minor
+'@nocobase/app-plugin-authentication': patch
+---
+
+User management now invites people, resets passwords and deletes users from `/settings/users`. Holders of the invite grant get an Invite users dialog, which takes several addresses and the roles the new accounts get and shows each address's result with a link to copy when no email went out, and the open invitations under the list, each with Copy new link for its inviter, Resend email and Revoke. Revoking an invitation is now audited and logged as a security event. The row menu adds Edit, Reset password, with a show-password button and the application's password length, and Delete, offered only when the application configured user deletion (`GET /api/users/options` now reports `deletionEnabled` and `passwordPolicy`) and never for the viewer's own account.
+
+The list shows the username and creation date, shows roles as labels with a "+N" for the rest, sorts by name, email or creation date, has a refresh button, and shows one card per user with a Sort menu on a phone. `GET /api/users` accepts `sort=email` and `sort=createdAt`, and the account service's list sorts by them.
+
+Confirmation dialogs no longer nest a paragraph inside a paragraph, forget the last error when reopened, keep their text while closing, and enabling a user is no longer styled as destructive. Errors name the actual reason, such as disabling the last account that holds a required role or a protected role, instead of saying the input is invalid, and an email or username conflict marks that field. The New user form reads the role options once and shows one error when they fail, explains when the viewer may create users but not assign roles, and the Edit user form no longer marks the roles as required. The roles hint mentions the access every signed-in user keeps when the application grants it. Emails are checked after trimming, the success message uses the saved name, and the Simplified Chinese status reads 已禁用 consistently.

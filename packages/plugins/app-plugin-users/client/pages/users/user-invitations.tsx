@@ -141,12 +141,16 @@ function InviteUsersDialog({
   const emailsId = useId();
   const scopes = canAssign ? (options?.roleScopes ?? []) : [];
   const [text, setText] = useState('');
-  const [roles, setRoles] = useState<Record<string, UserRoleValue>>(() =>
-    Object.fromEntries(
-      scopes
-        .filter((scope) => scope.defaultValue !== undefined)
-        .map((scope) => [scope.key, scope.defaultValue!]),
-    ),
+  // What the viewer chose; a scope they left alone keeps its creation default. Derived while rendering, because the
+  // permission check and the options can arrive after the dialog opened.
+  const [roleDraft, setRoleDraft] = useState<Record<string, UserRoleValue>>({});
+  const roles: Record<string, UserRoleValue> = Object.fromEntries(
+    scopes.map((scope) => [
+      scope.key,
+      roleDraft[scope.key] ??
+        scope.defaultValue ??
+        (scope.selection === 'single' ? '' : []),
+    ]),
   );
   const [problem, setProblem] = useState<string>();
   const [error, setError] = useState<unknown>();
@@ -262,11 +266,9 @@ function InviteUsersDialog({
                 scope={scope}
                 required={false}
                 disabled={busy}
-                value={
-                  roles[scope.key] ?? (scope.selection === 'single' ? '' : [])
-                }
+                value={roles[scope.key]}
                 onChange={(value) =>
-                  setRoles((old) => ({ ...old, [scope.key]: value }))
+                  setRoleDraft((old) => ({ ...old, [scope.key]: value }))
                 }
               />
             ))}

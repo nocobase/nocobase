@@ -241,3 +241,221 @@ it('keeps a failed account action in its dialog with no success toast', async ()
   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
   expect(screen.queryByText('internal details')).not.toBeInTheDocument();
 });
+
+it('explains a refused precondition by its reason and forgets it when the dialog reopens', async () => {
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(({ path }) => {
+      if (path === 'authorization/permissions')
+        return { data: { unrestricted: true, permissions: [] } };
+      if (path === 'users/options') return options;
+      if (path === 'users/alice/disable')
+        return Response.json(
+          {
+            error: {
+              code: 400,
+              status: 'FAILED_PRECONDITION',
+              reason: 'LAST_ASSIGNMENT',
+              domain: 'authorization',
+              message: 'internal details',
+            },
+          },
+          { status: 400 },
+        );
+      return { data: [userRow], meta: { total: 1 } };
+    }),
+  });
+  const openDisable = async () => {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Actions for Alice' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Disable', exact: true }),
+    );
+    return screen.findByRole('alertdialog');
+  };
+  let dialog = await openDisable();
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Disable', exact: true }),
+  );
+  expect(
+    await within(dialog).findByText(enUS.management.errors.lastAssignment),
+  ).toBeVisible();
+  expect(
+    within(dialog).queryByText(enUS.management.invalidRequest),
+  ).not.toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+  );
+  dialog = await openDisable();
+  expect(
+    within(dialog).queryByText(enUS.management.errors.lastAssignment),
+  ).not.toBeInTheDocument();
+});
+
+it('resets a password from the row menu and offers Delete only when deletion is configured', async () => {
+  const user = userEvent.setup();
+  let deletionEnabled = false;
+  const calls = vi.fn(({ path }: { path: string }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options')
+      return {
+        data: {
+          roleScopes: [],
+          deletionEnabled,
+          passwordPolicy: { minLength: 8, maxLength: 128 },
+        },
+      };
+    if (path === 'users/alice/resetPassword' || path === 'users/alice')
+      return new Response(null, { status: 204 });
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  const view = await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  const menu = await screen.findByRole('button', { name: 'Actions for Alice' });
+  await user.click(menu);
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).not.toContain(enUS.management.delete);
+  await user.click(
+    screen.getByRole('menuitem', { name: enUS.management.resetPassword }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  expect(within(dialog).getByText('Use 8 to 128 characters.')).toBeVisible();
+  const confirm = within(dialog).getByRole('button', {
+    name: enUS.management.resetPassword,
+  });
+  await user.click(confirm);
+  expect(within(dialog).getByText(enUS.management.required)).toBeVisible();
+  const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  await user.type(password, 'NewPassword456!');
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.management.showPassword }),
+  );
+  expect(password).toHaveAttribute('type', 'text');
+  await user.click(confirm);
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'users/alice/resetPassword',
+        json: { password: 'NewPassword456!' },
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(view.toasts()).toMatchObject([
+      { type: 'success', title: 'Reset the password of "Alice"' },
+    ]),
+  );
+
+  // With deletion configured, Delete is the menu's last, destructive action and asks first.
+  view.unmount();
+  deletionEnabled = true;
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Actions for Alice' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', { name: enUS.management.delete }),
+  );
+  const confirmDelete = await screen.findByRole('alertdialog');
+  await user.click(
+    within(confirmDelete).getByRole('button', {
+      name: enUS.management.delete,
+    }),
+  );
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'DELETE',
+        path: 'users/alice',
+        query: { confirm: 'true' },
+      }),
+    ),
+  );
+});
+
+it('lists open invitations and revokes one after confirming', async () => {
+  const user = userEvent.setup();
+  let invitations = [
+    {
+      id: 'inv-1',
+      email: 'carol@example.test',
+      status: 'pending',
+      invitedBy: { id: 'someone-else', name: 'Ann' },
+      roleScopes: {},
+      data: {},
+      summary: [],
+      expiresAt: '2026-12-18T00:00:00.000Z',
+      sentAt: null,
+      locale: null,
+      createdAt: '2026-12-11T00:00:00.000Z',
+    },
+  ];
+  const calls = vi.fn(({ path, method }: { path: string; method: string }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    if (path === 'users/invitations')
+      return { data: invitations, meta: { total: invitations.length } };
+    if (path === 'users/invitations/inv-1' && method === 'DELETE') {
+      invitations = [];
+      return new Response(null, { status: 204 });
+    }
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    answerInvitations: true,
+    fetch: answerApi(calls),
+  });
+  expect(
+    await screen.findByRole('heading', { name: 'Invitations (1)' }),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Actions for the invitation to carol@example.test',
+    }),
+  );
+  // Someone else's invitation: its link stays with its inviter.
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual([enUS.invitations.resend, enUS.invitations.revoke]);
+  await user.click(
+    screen.getByRole('menuitem', { name: enUS.invitations.revoke }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.invitations.revoke }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('heading', { name: /Invitations/ }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(calls).toHaveBeenCalledWith(
+    expect.objectContaining({
+      method: 'DELETE',
+      path: 'users/invitations/inv-1',
+    }),
+  );
+});

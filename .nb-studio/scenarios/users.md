@@ -13,7 +13,12 @@ function: 用户管理
   {
     "key": "users.phone-list",
     "title": "An administrator finds and manages a user on a phone",
-    "expected": "At phone width the Users list shows one card per user with name, status as a compact label with a light background and no visible outline, email, assigned roles and an actions menu, and search, Filters and Sort share one row without horizontal scrolling."
+    "expected": "At phone width the Users list shows one card per user with name, status as a compact label with a light background and no visible outline, username, email, assigned roles, creation date and an actions menu, and search, Filters, Sort and Refresh share one row without horizontal scrolling."
+  },
+  {
+    "key": "users.sort",
+    "title": "An administrator sorts users by email or creation date",
+    "expected": "The Users list shows the accounts in the chosen order of email or creation date, on desktop through the column header and on a phone through the Sort menu, and keeps that order after a refresh."
   },
   {
     "key": "users.create",
@@ -61,6 +66,17 @@ function: 用户管理
     "key": "users.delete",
     "title": "An administrator removes a disposable user",
     "expected": "The removed account is absent from the Users list and can no longer sign in.",
+    "permission": true
+  },
+  {
+    "key": "users.delete-unavailable",
+    "title": "An administrator looks for Delete where user deletion is not configured",
+    "expected": "In an application without user deletion configured, no user's actions menu offers Delete, and in one with it configured every account but the administrator's own offers it."
+  },
+  {
+    "key": "users.create-needs-assign-role",
+    "title": "A member who may create users but not assign roles opens New user",
+    "expected": "Opening the New user address shows a dialog explaining that creating a user also sets roles and that the assign-role permission is needed, with no form to fill in.",
     "permission": true
   },
   {

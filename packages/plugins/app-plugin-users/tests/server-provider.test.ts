@@ -204,7 +204,10 @@ describe('@nocobase/app-plugin-users service', () => {
     );
     const service = createUserManagementService({
       database,
-      users: administrationService(database.connection()),
+      users: {
+        ...administrationService(database.connection()),
+        passwordPolicy: () => Promise.resolve({ minLength: 10, maxLength: 64 }),
+      },
       roleScopes: registry,
     });
 
@@ -222,6 +225,19 @@ describe('@nocobase/app-plugin-users service', () => {
           ],
         },
       ],
+      deletionEnabled: false,
+      passwordPolicy: { minLength: 10, maxLength: 64 },
+    });
+    // Deletion is configured once a scope both vets and cleans up a deleted user.
+    registry.register(
+      roleScope({
+        key: 'cleanup',
+        assertCanDelete: () => Promise.resolve(),
+        onDelete: () => Promise.resolve(),
+      }),
+    );
+    await expect(service.options()).resolves.toMatchObject({
+      deletionEnabled: true,
     });
   });
 

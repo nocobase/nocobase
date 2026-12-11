@@ -290,6 +290,23 @@ describe('user administration', () => {
     expect(ties.items.map((user) => user.id)).toEqual(['tie-a', 'tie-b']);
   });
 
+  it('sorts by email or creation time, newest first by default', async () => {
+    const { users } = await setupList();
+    const emails = (await users.list({ sort: 'email' })).items.map(
+      (user) => user.email,
+    );
+    expect(emails).toEqual([...emails].sort());
+    expect(
+      (await users.list({ sort: 'email', order: 'desc' })).items.map(
+        (user) => user.email,
+      ),
+    ).toEqual([...emails].reverse());
+    const created = (await users.list({ sort: 'createdAt' })).items.map(
+      (user) => user.createdAt.getTime(),
+    );
+    expect(created).toEqual([...created].sort((a, b) => b - a));
+  });
+
   it('combines status and ID filters and hides soft-deleted users', async () => {
     const { users } = await setupList();
     expect((await users.list({ status: 'enabled' })).total).toBe(4);

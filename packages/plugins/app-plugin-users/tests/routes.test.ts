@@ -98,6 +98,64 @@ describe('@nocobase/app-plugin-users API routes', () => {
     }
   });
 
+  it('audits and logs a revoked invitation', async () => {
+    const service = userService();
+    const logger = { info: vi.fn() };
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      audit: { transports: { capture: { driver: 'memory' } } },
+    });
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: import.meta.dirname }),
+    });
+    app.addServiceProvider(AuditProvider);
+    const events: AuditEvent[] = [];
+    app.container.resolve(auditServiceToken).registerDriver({
+      name: 'memory',
+      createTransport: () => ({
+        write: (event) => {
+          events.push(event);
+        },
+      }),
+    });
+    app.addRoutes(
+      defineApiRoutes(() =>
+        createUsersRouter(createApplication('allowed', service, { logger })),
+      ),
+    );
+    try {
+      const response = await app.fetch(
+        new Request('http://localhost/api/users/invitations/invitation-1', {
+          method: 'DELETE',
+        }),
+      );
+      expect(response.status).toBe(204);
+      expect(service.revokeInvitation).toHaveBeenCalledWith('invitation-1');
+      expect(events[0]).toMatchObject({
+        action: 'usersRevokeInvitation',
+        operationName: 'Revoke an invitation',
+        operationNameI18n: {
+          ns: '@nocobase/app-plugin-users',
+          key: 'audit.operations.revokeInvitation',
+        },
+        targets: [{ collection: 'userInvitations', key: 'invitation-1' }],
+      });
+      expect(logger.info).toHaveBeenCalledWith(
+        {
+          event: 'user.invitation.revoke',
+          actorId: 'admin-1',
+          targetUserId: 'admin-1',
+          invitationId: 'invitation-1',
+        },
+        'user.invitation.revoke',
+      );
+    } finally {
+      await app.shutdown();
+    }
+  });
+
   it.each(['anonymous', 'forbidden', 'allowed'] as const)(
     'guards latest user reads for %s callers',
     async (mode) => {

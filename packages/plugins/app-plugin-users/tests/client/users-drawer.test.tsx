@@ -542,9 +542,58 @@ it('focuses and describes the required role dropdown when creating without a rol
   await waitFor(() => expect(roles).toHaveFocus());
   expect(roles).toHaveAttribute('aria-invalid', 'true');
   expect(roles).toHaveAccessibleDescription(enUS.management.required);
+  expect(screen.getByText('Application *')).toBeVisible();
   expect(
     view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
   ).toHaveLength(0);
+  // The list and the New user form read the role scopes once each.
+  expect(
+    view.calls.mock.calls.filter(([call]) => call.path === 'users/options'),
+  ).toHaveLength(2);
+});
+
+it('marks only the creation-required role as required and puts a username conflict on Username', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers(
+    '/users',
+    '/alice/edit',
+    true,
+    true,
+    [],
+    {},
+    true,
+  );
+  await screen.findByRole('combobox', { name: 'Application', exact: true });
+  expect(screen.queryByText('Application *')).not.toBeInTheDocument();
+  const answer = view.calls.getMockImplementation()!;
+  view.calls.mockImplementation((call) =>
+    call.method === 'PATCH'
+      ? Response.json(
+          {
+            error: {
+              code: 409,
+              status: 'ALREADY_EXISTS',
+              reason: 'USER_USERNAME_CONFLICT',
+              domain: 'authentication',
+              message: 'internal details',
+            },
+          },
+          { status: 409 },
+        )
+      : answer(call),
+  );
+  const username = screen.getByRole('textbox', { name: 'Username' });
+  await user.clear(username);
+  await user.type(username, 'bob');
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
+  await waitFor(() => expect(username).toHaveFocus());
+  expect(username).toHaveAccessibleDescription(
+    enUS.management.errors.usernameConflict,
+  );
+  expect(screen.getByRole('textbox', { name: 'Email *' })).not.toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
 });
 
 it('uses Member only as a creation default and respects explicitly cleared selection', async () => {
