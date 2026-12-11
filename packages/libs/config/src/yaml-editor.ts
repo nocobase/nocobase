@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
 import {
+  isAlias,
   isMap,
   isNode,
   isScalar,
@@ -164,7 +165,7 @@ export function applyConfigChanges(
         replacement.commentBefore = current.commentBefore;
         replacement.comment = current.comment;
         replacement.spaceBefore = current.spaceBefore;
-        if ('anchor' in current && 'anchor' in replacement)
+        if (!isAlias(current) && !isAlias(replacement))
           replacement.anchor = current.anchor;
       }
       parent.set(key, replacement);
