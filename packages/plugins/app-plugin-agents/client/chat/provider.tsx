@@ -430,7 +430,9 @@ export function ChatProvider({
           // Arriving closes the panel: one conversation, one composer. "Open in side panel" opens it again on the
           // way out, which shows once the page has left.
           setState((current) =>
-            current.open ? { ...current, open: false, mode: 'docked' } : current,
+            current.open
+              ? { ...current, open: false, mode: 'docked' }
+              : current,
           );
           setOnChatPage(true);
         }

@@ -25,7 +25,10 @@ import {
 } from '../../chat.js';
 import { ConversationView } from '../../panel/conversation-view.js';
 import { useMediaQuery } from '../../panel/use-media-query.js';
-import { ChatWorkspace, type ChatWorkspaceProps } from '../../panel/workspace.js';
+import {
+  ChatWorkspace,
+  type ChatWorkspaceProps,
+} from '../../panel/workspace.js';
 import { useChatMode } from '../../panel/chat-mode.js';
 import { ModeSwitch } from '../../panel/panel-header.js';
 import type { ConversationMode } from '../../../shared/conversations.js';
