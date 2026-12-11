@@ -224,13 +224,15 @@ function ChannelRow({
           {channel.channelType === 'in-app' ? (
             <ToneBadge tone='info'>{t('channels.builtinBadge')}</ToneBadge>
           ) : null}
-          <ToneBadge>
-            {t(
-              channel.reachesUsers
-                ? 'channels.reachesUsers'
-                : 'channels.groupOnly',
-            )}
-          </ToneBadge>
+          {channel.enabled ? (
+            <ToneBadge>
+              {t(
+                channel.reachesUsers
+                  ? 'channels.reachesUsers'
+                  : 'channels.groupOnly',
+              )}
+            </ToneBadge>
+          ) : null}
         </div>
         {issues.map((issue) => (
           <p
@@ -383,11 +385,14 @@ function ChannelConfigDialog({
         },
         {
           label: t('channels.config.audience'),
-          value: t(
-            channel.reachesUsers
-              ? 'channels.reachesUsers'
-              : 'channels.groupOnly',
-          ),
+          // A disabled channel is not started, so who it reaches is unknown.
+          value: channel.enabled
+            ? t(
+                channel.reachesUsers
+                  ? 'channels.reachesUsers'
+                  : 'channels.groupOnly',
+              )
+            : '—',
         },
         ...(channel.channelType === 'in-app' && !channel.summary.length
           ? [
@@ -485,11 +490,16 @@ function ChannelGuide({
   const { t } = useNotificationText();
   const display = useChannelTypeDisplay();
   const toaster = useToaster();
-  const types = (channelTypes ?? channels).filter(
-    (item, index, list) =>
-      !GUIDE_HIDDEN_TYPES.has(item.type) &&
-      list.findIndex((other) => other.type === item.type) === index,
-  );
+  const known = Object.keys(CHANNEL_GUIDES);
+  const rank = (type: string) =>
+    known.includes(type) ? known.indexOf(type) : known.length;
+  const types = (channelTypes ?? channels)
+    .filter(
+      (item, index, list) =>
+        !GUIDE_HIDDEN_TYPES.has(item.type) &&
+        list.findIndex((other) => other.type === item.type) === index,
+    )
+    .sort((a, b) => rank(a.type) - rank(b.type));
   const tabs = [
     ...types.map((item) => ({
       key: item.type,

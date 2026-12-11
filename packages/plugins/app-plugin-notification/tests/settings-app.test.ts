@@ -111,13 +111,22 @@ test('checks notification read and manage on settings routes, and preferences on
       name: 'fixture',
       type: 'fixture-user',
       contributor: '@nocobase/fixture-channel',
-      summary: [{ label: 'Token', value: '••••' }],
+      // The label's translation key is resolved on the server, in the request's language.
+      summary: [{ label: 'Test notification', value: '••••', status: 'set' }],
+      issues: [
+        { message: 'Rotate the fixture token yearly.', blocksTest: false },
+      ],
       testable: true,
       reachesUsers: true,
     }),
   ]);
   expect(JSON.stringify(channels)).not.toContain('secret-token');
   expect(channels.meta.delivery.retry).toMatchObject({ maxAttempts: 1 });
+  expect(channels.meta.channelTypes).toContainEqual({
+    type: 'fixture-user',
+    channelType: 'fixture-user',
+  });
+
   expect((await test()).status).toBe(403);
   expect(
     (
@@ -210,6 +219,31 @@ test('filters and pages the delivery log, and retries a failed delivery with its
   } while (pageToken);
   expect(seen).toHaveLength(5);
   expect(new Set(seen).size).toBe(5);
+  // Pages by number cover the same deliveries, and say how many match.
+  const numbered: string[] = [];
+  for (const page of [1, 2, 3]) {
+    const listed = await (
+      await person.fetch(
+        `/notifications/deliveries?kind=fixture.assigned&pageSize=2&page=${page}`,
+      )
+    ).json();
+    expect(listed.meta).toMatchObject({ total: 5, page, pageSize: 2 });
+    numbered.push(
+      ...listed.data.map(
+        (item: { delivery: { id: string } }) => item.delivery.id,
+      ),
+    );
+  }
+  expect(numbered).toEqual(seen);
+  expect(
+    (
+      await (
+        await person.fetch(
+          '/notifications/deliveries?kind=fixture.assigned&status=failed',
+        )
+      ).json()
+    ).meta.total,
+  ).toBe(1);
 
   const failed = await (
     await person.fetch(

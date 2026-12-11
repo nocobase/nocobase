@@ -82,6 +82,7 @@ const idID: LocaleResource<typeof enUS> = {
     text: 'Teks',
     unknownVariables:
       'Variabel tidak dikenal {{variables}}. Perbaiki sebelum menyimpan.',
+    unsaved: 'Ada perubahan belum disimpan',
   },
   logs: {
     deliveryOperations: 'Operasi pengiriman',

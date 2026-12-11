@@ -78,6 +78,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     saved: '文案已儲存。',
     text: '文案',
     unknownVariables: '範本含有未知變數 {{variables}}，修正後才能儲存。',
+    unsaved: '有未儲存的修改',
   },
   logs: {
     deliveryOperations: '送貨業務',

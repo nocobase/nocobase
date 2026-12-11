@@ -82,6 +82,7 @@ const esES: LocaleResource<typeof enUS> = {
     text: 'Texto',
     unknownVariables:
       'Variables desconocidas {{variables}}. Corrígelas antes de guardar.',
+    unsaved: 'Cambios sin guardar',
   },
   logs: {
     deliveryOperations: 'Operaciones de entrega',

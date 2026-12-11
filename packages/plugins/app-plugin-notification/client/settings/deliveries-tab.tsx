@@ -143,7 +143,7 @@ export function DeliveriesTab({
     Awaited<ReturnType<NotificationSettingsApi['channels']>> | undefined
   >(
     () => (givenChannels ? Promise.resolve(undefined) : api.channels()),
-    givenChannels ? 'channels:given' : 'channels',
+    givenChannels ? 'channels:given' : `channels:${language}`,
   );
   const [ownKinds] = useLoaded<readonly NotificationKindListItem[] | undefined>(
     () => (givenKinds ? Promise.resolve(undefined) : api.kinds()),
@@ -770,7 +770,7 @@ function DeliveryDetail({
                       <span
                         aria-hidden
                         className={cn(
-                          'absolute top-1 -left-[1.6rem] size-2.5 rounded-full border-2 bg-background',
+                          'absolute top-1 -left-6.5 size-3 rounded-full border-2 bg-background',
                           attempt.status === 'accepted'
                             ? 'border-(--status-success)'
                             : attempt.status === 'failed'

@@ -172,6 +172,8 @@ export function NotificationKinds({
     }))
     .filter((group) => group.items.length);
   const categoryLabel = categories.find(([key]) => key === category)?.[1];
+  // A kind whose sender selects its channels spans the family columns, or takes one of its own when there are none.
+  const channelColumns = Math.max(families.length, 1);
   const filtered = Boolean(query) || category !== 'all' || family !== 'all';
   const close = () => {
     if (dirty) setConfirmClose(true);
@@ -278,12 +280,17 @@ export function NotificationKinds({
           </div>
           {groups.length ? (
             <div className='overflow-x-auto rounded-lg border'>
-              <table className='w-full min-w-[36rem] text-left text-sm'>
+              <table className='w-full min-w-xl text-left text-sm'>
                 <thead className='border-b bg-muted/40 text-xs text-muted-foreground'>
                   <tr>
                     <th className='px-3 py-2 font-medium'>
                       {t('templates.kind')}
                     </th>
+                    {families.length ? null : (
+                      <th className='px-3 py-2 font-medium'>
+                        {t('templates.channel')}
+                      </th>
+                    )}
                     {families.map((value) => {
                       return (
                         <th
@@ -316,7 +323,7 @@ export function NotificationKinds({
                       <th
                         id={`notification-kind-group-${index}`}
                         scope='rowgroup'
-                        colSpan={families.length + 2}
+                        colSpan={channelColumns + 2}
                         className='px-3 py-1.5 text-xs font-medium text-muted-foreground'
                       >
                         {group.label}
@@ -371,14 +378,14 @@ export function NotificationKinds({
                                 </td>
                               );
                             })
-                          ) : families.length ? (
+                          ) : (
                             <td
-                              colSpan={families.length}
+                              colSpan={channelColumns}
                               className='px-3 py-2.5 text-center text-xs text-muted-foreground'
                             >
                               {t('kinds.senderSelects')}
                             </td>
-                          ) : null}
+                          )}
                           <td className='px-3 py-2.5 text-right tabular-nums'>
                             {item.sentLast7Days ?? '—'}
                           </td>
@@ -523,8 +530,9 @@ function KindDetail({
     : detail.localeMode === 'combined'
       ? (detail.locales[0] ?? 'en-US')
       : chosenLocale || pickPreviewLocale(detail.locales, language);
+  // Nothing to preview until the kind, and so its language, is known.
   const [preview, reloadPreview] = useLoaded(
-    () => api.previewKind(id, locale),
+    () => (locale ? api.previewKind(id, locale) : new Promise<never>(() => {})),
     `preview:${id}:${locale}`,
   );
   const saved = preview.state === 'ready' ? preview.data : undefined;

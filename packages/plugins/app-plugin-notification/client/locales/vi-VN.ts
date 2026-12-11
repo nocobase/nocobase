@@ -82,6 +82,7 @@ const viVN: LocaleResource<typeof enUS> = {
     text: 'Nội dung',
     unknownVariables:
       'Biến không xác định {{variables}}. Hãy sửa trước khi lưu.',
+    unsaved: 'Có thay đổi chưa lưu',
   },
   logs: {
     deliveryOperations: 'Hoạt động giao hàng',

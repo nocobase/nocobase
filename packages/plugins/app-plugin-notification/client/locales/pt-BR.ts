@@ -82,6 +82,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     text: 'Texto',
     unknownVariables:
       'Variáveis desconhecidas {{variables}}. Corrija antes de salvar.',
+    unsaved: 'Alterações não salvas',
   },
   logs: {
     deliveryOperations: 'Operações de entrega',

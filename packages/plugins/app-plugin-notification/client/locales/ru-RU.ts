@@ -81,6 +81,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     text: 'Текст',
     unknownVariables:
       'Неизвестные переменные {{variables}}. Исправьте перед сохранением.',
+    unsaved: 'Есть несохранённые изменения',
   },
   logs: {
     deliveryOperations: 'Операции доставки',

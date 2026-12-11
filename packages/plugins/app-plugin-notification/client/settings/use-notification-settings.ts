@@ -8,6 +8,7 @@ import {
 } from './api.js';
 import { type DeliveriesTabProps } from './deliveries-tab.js';
 
+import { useNotificationText } from '../text.js';
 import { useLoaded, useSettingsApi, type Loaded } from './hooks.js';
 export const NOTIFICATION_SETTINGS_TABS = [
   'channels',
@@ -55,7 +56,12 @@ interface NotificationSettingsState {
 /** Load channel summaries and kinds, and manage the settings deep links. */
 export function useNotificationSettings(): NotificationSettingsState {
   const api = useSettingsApi();
-  const [loaded, reload] = useLoaded(() => api.channels(), 'channels');
+  const { language } = useNotificationText();
+  // The server names channel types and problems in the request's language, so a language switch loads them again.
+  const [loaded, reload] = useLoaded(
+    () => api.channels(),
+    `channels:${language}`,
+  );
   const [kinds, reloadKinds] = useLoaded(() => api.kinds(), 'kinds');
   const [revision, setRevision] = useState(0);
   const failures =

@@ -81,6 +81,7 @@ const koKR: LocaleResource<typeof enUS> = {
     text: '문구',
     unknownVariables:
       '알 수 없는 변수 {{variables}}가 있습니다. 수정한 뒤 저장하세요.',
+    unsaved: '저장하지 않은 변경 사항',
   },
   logs: {
     deliveryOperations: '발송 작업',

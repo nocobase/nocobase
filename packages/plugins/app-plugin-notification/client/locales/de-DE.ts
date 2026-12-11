@@ -85,6 +85,7 @@ const deDE: LocaleResource<typeof enUS> = {
     text: 'Text',
     unknownVariables:
       'Unbekannte Variablen {{variables}}. Vor dem Speichern korrigieren.',
+    unsaved: 'Ungespeicherte Änderungen',
   },
   logs: {
     deliveryOperations: 'Lieferbetriebe',

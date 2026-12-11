@@ -76,6 +76,7 @@ const zhCN: NotificationResource = {
     saved: '文案已保存。',
     text: '文案',
     unknownVariables: '模板含有未知变量 {{variables}}，修正后才能保存。',
+    unsaved: '有未保存的修改',
   },
   logs: {
     deliveryOperations: '投递操作',

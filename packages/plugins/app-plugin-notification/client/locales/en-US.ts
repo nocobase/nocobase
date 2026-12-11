@@ -80,6 +80,7 @@ const enUS = {
     text: 'Text',
     unknownVariables:
       'Unknown variables {{variables}}. Fix them before saving.',
+    unsaved: 'Unsaved changes',
   },
   logs: {
     deliveryOperations: 'Delivery operations',

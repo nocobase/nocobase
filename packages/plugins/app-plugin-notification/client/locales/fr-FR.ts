@@ -84,6 +84,7 @@ const frFR: LocaleResource<typeof enUS> = {
     text: 'Texte',
     unknownVariables:
       'Variables inconnues {{variables}}. Corrigez-les avant d’enregistrer.',
+    unsaved: 'Modifications non enregistrées',
   },
   logs: {
     deliveryOperations: 'Opérations de livraison',

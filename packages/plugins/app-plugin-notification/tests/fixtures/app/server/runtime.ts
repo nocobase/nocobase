@@ -41,7 +41,21 @@ class FixtureUserChannel implements ChannelInstance<FixtureMessage> {
   static readonly type = 'fixture-user';
   static readonly contributor = '@nocobase/fixture-channel';
   static summarize(config: { readonly token?: string }) {
-    return [{ label: 'Token', value: config.token ? '••••' : 'not set' }];
+    return [
+      {
+        // A translation key of a namespace with server locales, resolved in the request's language.
+        label: {
+          ns: '@nocobase/app-plugin-notification',
+          key: 'test.title',
+          defaultValue: 'Token',
+        },
+        value: config.token ? '••••' : 'not set',
+        status: config.token ? ('set' as const) : ('unset' as const),
+      },
+    ];
+  }
+  diagnose() {
+    return [{ message: 'Rotate the fixture token yearly.' }];
   }
   validateMessage(value: unknown) {
     const message = value as FixtureMessage;

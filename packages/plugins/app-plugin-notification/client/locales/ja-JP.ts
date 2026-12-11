@@ -82,6 +82,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     text: '文面',
     unknownVariables:
       '不明な変数 {{variables}} があります。修正してから保存してください。',
+    unsaved: '未保存の変更があります',
   },
   logs: {
     deliveryOperations: '配送業務',
