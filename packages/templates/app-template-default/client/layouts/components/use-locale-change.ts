@@ -29,11 +29,11 @@ export function useLocaleChange(): (value: unknown) => void {
     if (typeof value !== 'string' || value === locale) return;
 
     const localeChange = applyLocaleChange(value);
+    // A failed change leaves the interface in its language, so the message is in that language too.
     localeChange.catch(() => {
       toaster.show({
         type: 'error',
         title: t('notices.languageChangeFailed', {
-          lng: value,
           defaultValue:
             'Unable to complete the language change. Please try again.',
         }),

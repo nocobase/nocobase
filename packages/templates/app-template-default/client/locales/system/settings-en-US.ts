@@ -120,8 +120,13 @@ const settings = {
     empty: 'There are no personal settings yet.',
     appearance: {
       title: 'Preferences',
-      description:
-        'The same choices as Language and Theme in the account menu; they apply to you in this browser.',
+      description: 'Choose your interface language, color mode and theme.',
+      languageSection: 'Language and region',
+      language: 'Interface language',
+      searchLanguages: 'Search languages',
+      noLanguages: 'No languages found',
+      appearanceSection: 'Appearance and density',
+      preset: 'Theme preset',
     },
   },
   home: {

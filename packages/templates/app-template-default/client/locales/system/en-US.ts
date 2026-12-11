@@ -394,6 +394,7 @@ const systemEnUS = {
     dark: 'Dark',
     system: 'System',
     themes: { default: 'Spacious', compact: 'Compact' },
+    saveFailed: 'Unable to save your preference. Please try again.',
   },
   app: {
     title: 'NocoBase',

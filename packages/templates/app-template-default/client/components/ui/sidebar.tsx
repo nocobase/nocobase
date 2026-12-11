@@ -146,6 +146,21 @@ function SidebarProvider({
   );
 }
 
+/**
+ * Gives sidebar menus drawn outside the sidebar, such as the personal settings dialog's, the expanded state whatever
+ * the application sidebar's own, so collapsing the sidebar does not turn them into icons with tooltips.
+ */
+function SidebarExpandedScope({ children }: { children: React.ReactNode }) {
+  const context = useSidebar();
+  const value = React.useMemo<SidebarContextProps>(
+    () => ({ ...context, state: 'expanded', open: true }),
+    [context],
+  );
+  return (
+    <SidebarContext.Provider value={value}>{children}</SidebarContext.Provider>
+  );
+}
+
 function Sidebar({
   side = 'left',
   variant = 'sidebar',
@@ -695,6 +710,7 @@ function SidebarMenuSubButton({
 export {
   Sidebar,
   SidebarContent,
+  SidebarExpandedScope,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupAction,
