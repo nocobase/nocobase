@@ -28,12 +28,23 @@ const validPreset = (
 function ModeStorageSync({
   storageKey,
   defaultTheme,
+  signedIn,
 }: {
   storageKey: string;
   defaultTheme: string;
+  signedIn: { readonly current: unknown };
 }): null {
   useEffect(() => {
     const sync = (event: StorageEvent) => {
+      // While someone is signed in, the mode follows their account (`ThemeAccountSync`), not this browser's shared
+      // first-paint cache, which another tab signed in as someone else may write.
+      if (
+        signedIn.current &&
+        (event.key === storageKey || event.key === null)
+      ) {
+        event.stopImmediatePropagation();
+        return;
+      }
       if (
         event.key === null ||
         (event.key === storageKey &&
@@ -56,7 +67,7 @@ function ModeStorageSync({
     };
     window.addEventListener('storage', sync, true);
     return () => window.removeEventListener('storage', sync, true);
-  }, [defaultTheme, storageKey]);
+  }, [defaultTheme, storageKey, signedIn]);
   return null;
 }
 
@@ -88,7 +99,8 @@ export function AppThemeProvider({
   const [preset, setPreset] = useState(() =>
     validPreset(readThemePreference(presetKey), fallbackPreset),
   );
-  // Whoever is signed in saves choices to their account; this provider mounts before anyone is.
+  // Whoever is signed in saves choices to their account and decides the theme from it; this provider mounts before
+  // anyone is, and the browser's own keys only paint the first frame.
   const saver = useRef<ThemePreferenceSaver | null>(null);
   const context = useMemo<ThemeContextValue>(
     () => ({
@@ -116,6 +128,7 @@ export function AppThemeProvider({
   }, [preset]);
   useEffect(() => {
     const sync = (event: StorageEvent) => {
+      if (saver.current) return;
       if (event.key === presetKey || event.key === null)
         setPreset(validPreset(event.newValue, fallbackPreset));
     };
@@ -130,7 +143,11 @@ export function AppThemeProvider({
       enableSystem={enableSystem}
       storageKey={storageKey}
     >
-      <ModeStorageSync storageKey={storageKey} defaultTheme={mode} />
+      <ModeStorageSync
+        storageKey={storageKey}
+        defaultTheme={mode}
+        signedIn={saver}
+      />
       <ThemeColorSync />
       <ThemeContext.Provider value={context}>{children}</ThemeContext.Provider>
     </NextThemesProvider>

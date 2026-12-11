@@ -102,6 +102,56 @@ describe('preference failures and other tabs', () => {
       ),
     ).toEqual({});
   });
+  it('returns to the last saved value after several unsaved choices fail', async () => {
+    localStorage.setItem(
+      'nocobase:user-preferences:/:offline-twice',
+      JSON.stringify({ 'theme.mode': 'light' }),
+    );
+    const client = new UserPreferencesClient({} as never);
+    vi.spyOn(client, 'set').mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.spyOn(client, 'list').mockRejectedValue(
+      new TypeError('Failed to fetch'),
+    );
+    const store = new UserPreferenceStore(client, 'offline-twice');
+    const dark = store.set('theme.mode', 'dark').catch(() => undefined);
+    const system = store.set('theme.mode', 'system').catch(() => undefined);
+    expect(store.get('theme.mode')).toBe('system');
+    await Promise.all([dark, system]);
+    expect(store.get('theme.mode')).toBe('light');
+    expect(
+      JSON.parse(
+        localStorage.getItem('nocobase:user-preferences:/:offline-twice')!,
+      ),
+    ).toEqual({ 'theme.mode': 'light' });
+  });
+  it('publishes a choice to other tabs only once the server has saved it', async () => {
+    const client = new UserPreferencesClient({} as never);
+    let answer!: { resolve: () => void; reject: (error: Error) => void };
+    vi.spyOn(client, 'set').mockImplementation(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          answer = { resolve, reject };
+        }),
+    );
+    const store = new UserPreferenceStore(client, 'publish');
+    const cache = () =>
+      JSON.parse(
+        localStorage.getItem('nocobase:user-preferences:/:publish') ?? '{}',
+      ) as Record<string, unknown>;
+    const failed = store.set('i18n.locale', 'zh-CN').catch(() => undefined);
+    await waitFor(() => expect(answer).toBeDefined());
+    expect(store.get('i18n.locale')).toBe('zh-CN');
+    expect(cache()).toEqual({});
+    answer.reject(new TypeError('Failed to fetch'));
+    await failed;
+    expect(cache()).toEqual({});
+    const saved = store.set('i18n.locale', 'zh-CN');
+    await waitFor(() => expect(client.set).toHaveBeenCalledTimes(2));
+    expect(cache()).toEqual({});
+    answer.resolve();
+    await saved;
+    expect(cache()).toEqual({ 'i18n.locale': 'zh-CN' });
+  });
   it('takes the values another tab of the same person wrote', () => {
     const store = new UserPreferenceStore(
       new UserPreferencesClient({} as never),

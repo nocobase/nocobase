@@ -88,13 +88,17 @@ function writeCache(userId: string, values: UserPreferenceValues): void {
 }
 
 /**
- * One person's preferences: the cached values at once, the server's once loaded. Writes apply locally at once and
- * are sent to the server; a failed write is reported to `onError`, rolled back when still current (then read back from
- * the server when it can be reached), and rejected. Another tab of the same person writes the same cache, so its
- * changes arrive through the `storage` event while anything here is subscribed.
+ * One person's preferences: the cached values at once, the server's once loaded. A write shows at once and is sent to
+ * the server; only values the server has confirmed reach the cache, so another tab of the same person, which follows
+ * the cache through the `storage` event while anything here is subscribed, never sees an unsaved value. A failed
+ * write is reported to `onError` and rejected; when nothing newer was chosen, the key shows its last saved value again
+ * and is read back from the server when it can be reached.
  */
 export class UserPreferenceStore {
-  private values: Record<string, unknown>;
+  /** What the server has confirmed, or the cache holds until it answers. */
+  private saved: Record<string, unknown>;
+  /** The latest choice per key that the server has not confirmed yet. */
+  private readonly pending = new Map<string, unknown>();
   private serverKeys = new Set<string>();
   private loading: Promise<void> | null = null;
   private loadedFlag = false;
@@ -108,7 +112,7 @@ export class UserPreferenceStore {
     public readonly userId: string,
     private readonly onError: (error: unknown) => void = () => undefined,
   ) {
-    this.values = readCache(userId);
+    this.saved = readCache(userId);
   }
 
   public get loaded(): boolean {
@@ -129,24 +133,23 @@ export class UserPreferenceStore {
     };
   };
 
-  /** Takes the values another tab of this person wrote, without sending anything to the server. */
+  /** Takes the saved values another tab of this person wrote, without sending anything to the server. */
   private readonly receive = (event: StorageEvent): void => {
     if (event.key !== cacheKey(this.userId) || event.newValue === null) return;
     const values = parseCache(event.newValue);
-    if (JSON.stringify(values) === JSON.stringify(this.values)) return;
-    this.values = values;
+    if (JSON.stringify(values) === JSON.stringify(this.saved)) return;
+    this.saved = values;
     for (const key of Object.keys(values)) this.serverKeys.add(key);
-    this.version += 1;
-    for (const listener of this.listeners) listener();
+    this.changed();
   };
 
   public get(key: string): unknown {
-    return this.values[key];
+    return this.pending.has(key) ? this.pending.get(key) : this.saved[key];
   }
 
-  /** Whether the server holds a value for the key; false until loaded. */
+  /** Whether the server holds a value for the key, or one is being saved; false until loaded. */
   public stored(key: string): boolean {
-    return this.serverKeys.has(key);
+    return this.serverKeys.has(key) || this.pending.has(key);
   }
 
   /** Reads the server's values once; later calls wait for the same read. */
@@ -165,11 +168,18 @@ export class UserPreferenceStore {
             this.loading = null;
             return;
           }
-          const merged = { ...values };
+          // A key written since the read started keeps what its write settled.
+          const merged: Record<string, unknown> = { ...values };
           for (const [key, version] of this.writes) {
-            if (revision.get(key) !== version) merged[key] = this.values[key];
+            if (revision.get(key) === version) continue;
+            if (Object.hasOwn(this.saved, key)) merged[key] = this.saved[key];
+            else delete merged[key];
           }
-          this.replace(merged);
+          this.saved = merged;
+          this.serverKeys = new Set(Object.keys(merged));
+          this.loadedFlag = true;
+          writeCache(this.userId, this.saved);
+          this.changed();
         },
         (error: unknown) => {
           // Keep the cache; the next mount tries again.
@@ -186,14 +196,8 @@ export class UserPreferenceStore {
     active: () => boolean = () => true,
   ): Promise<void> {
     const revision = (this.writes.get(key) ?? 0) + 1;
-    const previous = {
-      present: Object.hasOwn(this.values, key),
-      value: this.values[key],
-      stored: this.serverKeys.has(key),
-    };
     this.writes.set(key, revision);
-    this.values = { ...this.values, [key]: value };
-    this.serverKeys.add(key);
+    this.pending.set(key, value);
     this.changed();
     try {
       const write = this.writeQueue.then(() => {
@@ -206,29 +210,22 @@ export class UserPreferenceStore {
       this.onError(error);
       this.loading = null;
       if (this.writes.get(key) === revision) {
-        // Nothing newer was chosen: put back what was there, so an unreachable server leaves no unsaved value behind.
-        const values = { ...this.values };
-        if (previous.present) values[key] = previous.value;
-        else delete values[key];
-        this.values = values;
-        if (!previous.stored) this.serverKeys.delete(key);
+        // Nothing newer was chosen: show the last saved value again, so an unreachable server leaves no unsaved value.
+        this.pending.delete(key);
         this.changed();
         if (active()) await this.load();
       }
       throw error;
     }
-  }
-
-  private replace(values: UserPreferenceValues): void {
-    this.values = { ...values };
-    this.serverKeys = new Set(Object.keys(values));
-    this.loadedFlag = true;
+    this.saved = { ...this.saved, [key]: value };
+    this.serverKeys.add(key);
+    if (this.writes.get(key) === revision) this.pending.delete(key);
+    writeCache(this.userId, this.saved);
     this.changed();
   }
 
   private changed(): void {
     this.version += 1;
-    writeCache(this.userId, this.values);
     for (const listener of this.listeners) listener();
   }
 }

@@ -23,10 +23,10 @@ const noSubscription = () => () => undefined;
 const noSnapshot = () => 0;
 
 /**
- * Connects the theme to the signed-in person's account: their saved color mode and preset replace this browser's
- * once the server answers, and whenever they change in another tab; a choice made here is saved to the account. The
- * browser keeps the last choice only so the next first paint matches. A person who never chose gets the application's
- * defaults, not the previous person's choice in this browser. Mount it where someone is signed in.
+ * Connects the theme to the signed-in person's account: their color mode and preset come from their own cache, then
+ * the server, then the application's defaults, and follow their other tabs; a choice made here is saved to the
+ * account. The browser's shared keys only make the next first paint match, so another account's choice there never
+ * carries over. Mount it where someone is signed in.
  */
 export function ThemeAccountSync(): null {
   const store = useUserPreferenceStore();
@@ -43,9 +43,11 @@ export function ThemeAccountSync(): null {
     store?.snapshot ?? noSnapshot,
     noSnapshot,
   );
-  const loaded = store?.loaded ?? false;
-  const savedMode = loaded ? store?.get(THEME_MODE_PREFERENCE) : undefined;
-  const savedPreset = loaded ? store?.get(THEME_PRESET_PREFERENCE) : undefined;
+  // The account's own cache paints at once and the server's values replace it once they arrive; an account with
+  // neither, or whose read failed, gets the application's defaults rather than the previous account's choice.
+  const signedIn = store !== null;
+  const savedMode = store?.get(THEME_MODE_PREFERENCE);
+  const savedPreset = store?.get(THEME_PRESET_PREFERENCE);
 
   // Compared without being a dependency: the account's value is applied when it changes, not whenever this browser's
   // choice moves, which another tab may change a moment before its saved value arrives.
@@ -55,19 +57,19 @@ export function ThemeAccountSync(): null {
   });
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!signedIn) return;
     const mode = isColorMode(savedMode) ? savedMode : defaults.mode;
     if (mode !== current.current.theme) current.current.setTheme(mode);
-  }, [loaded, savedMode, defaults.mode]);
+  }, [signedIn, savedMode, defaults.mode]);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!signedIn) return;
     const preset =
       themePresets.find((item) => item.id === savedPreset)?.id ??
       (defaults.preset as ThemePresetId);
     if (preset !== current.current.preset)
       current.current.context.showPreset(preset);
-  }, [loaded, savedPreset, defaults.preset]);
+  }, [signedIn, savedPreset, defaults.preset]);
 
   const { connect } = context;
   useEffect(() => {

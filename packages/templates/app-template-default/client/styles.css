@@ -267,14 +267,15 @@ label:has(> .sr-only:focus-visible),
   overflow-wrap: anywhere;
   text-align: center;
 }
-/* Route overlays compose the dialog primitives, so their close button sits where a dialog's does. */
+/* Route overlays compose the dialog primitives, so their close button sits where a dialog's does: at the end of
+   the first line, on the left in a right-to-left language, with the header keeping clear of it on the same side. */
 :is([data-slot='dialog-content'], [data-slot='route-overlay-content'])
   > [data-slot='dialog-close'] {
   top: calc(var(--spacing) * 4);
-  right: calc(var(--spacing) * 4);
+  inset-inline-end: calc(var(--spacing) * 4);
 }
 [data-slot='dialog-header'] {
-  padding-right: calc(var(--spacing) * 8);
+  padding-inline-end: calc(var(--spacing) * 8);
 }
 [data-slot='alert-dialog-media'] {
   border-radius: var(--radius-lg);

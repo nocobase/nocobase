@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -86,7 +86,7 @@ it('saves a color mode and preset to the account and applies them', async () => 
 });
 
 it('applies the account’s saved choices over this browser’s', async () => {
-  localStorage.setItem('nocobase:%2F:theme:color-scheme', 'light');
+  localStorage.setItem('nocobase:main:theme:color-scheme', 'light');
   await render(page, {
     prepare: async (server, session) => {
       for (const [key, value] of [
@@ -111,6 +111,41 @@ it('applies the account’s saved choices over this browser’s', async () => {
   );
   expect(screen.getByRole('radio', { name: 'Spacious' })).toBeChecked();
   expect(document.documentElement).toHaveClass('dark');
+});
+
+it('gives an account without saved choices the defaults, not the previous account’s, even when its preferences cannot be read', async () => {
+  // What the previous account left in this browser's first-paint cache.
+  localStorage.setItem('nocobase:main:theme:color-scheme', 'dark');
+  localStorage.setItem('nocobase:main:theme:preset', 'default');
+  await render(page, {
+    beforeRequest: (request) => {
+      if (request.method === 'GET' && request.url.includes('/preferences'))
+        throw new TypeError('Failed to fetch');
+    },
+  });
+  await waitFor(() =>
+    expect(screen.getByRole('radio', { name: /System/ })).toBeChecked(),
+  );
+  expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked();
+  expect(document.documentElement).not.toHaveClass('dark');
+  // Another tab signed in as someone else writes the shared cache; this tab keeps its account's appearance.
+  act(() => {
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'nocobase:main:theme:color-scheme',
+        newValue: 'dark',
+      }),
+    );
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'nocobase:main:theme:preset',
+        newValue: 'default',
+      }),
+    );
+  });
+  expect(screen.getByRole('radio', { name: /System/ })).toBeChecked();
+  expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked();
+  expect(document.documentElement).not.toHaveClass('dark');
 });
 
 it('finds a language by its own name, its name here or its code', async () => {

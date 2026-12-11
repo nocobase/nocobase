@@ -37,6 +37,16 @@ function: Personal settings
     "expected": "The chosen color mode and theme preset apply at once, another open tab follows them, and they are still selected when the user signs in on another browser."
   },
   {
+    "key": "personal-settings.account-isolation",
+    "title": "Two people take turns signing in on the same browser",
+    "expected": "Each person sees their own language, color mode and theme preset after signing in, and a person who never chose them sees the application defaults instead of the previous person's choices."
+  },
+  {
+    "key": "personal-settings.appearance-save-failure",
+    "title": "A user's color mode changes cannot be saved while offline",
+    "expected": "After several color mode choices fail to save, the page shows the last saved color mode again, with an error message, and a reload shows the same color mode."
+  },
+  {
     "key": "personal-settings.dialog",
     "title": "A user changes preferences in the personal settings dialog while the sidebar is collapsed",
     "expected": "The dialog's menu shows its full labels without tooltips, the change applies at once, and on a phone the dialog scrolls as one column with the close button in view."
