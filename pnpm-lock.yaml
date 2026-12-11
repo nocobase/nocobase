@@ -6440,9 +6440,6 @@ importers:
       '@nocobase/app-plugin-template-print':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-template-print
-      '@nocobase/app-plugin-verification':
-        specifier: workspace:*
-        version: link:../../plugins/app-plugin-verification
       '@nocobase/app-skills':
         specifier: workspace:*
         version: link:../../app/app-skills
