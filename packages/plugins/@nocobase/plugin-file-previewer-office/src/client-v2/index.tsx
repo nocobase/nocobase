@@ -10,13 +10,13 @@
 import { Plugin } from '@nocobase/client-v2';
 import { filePreviewTypes, wrapWithModalPreviewer } from '@nocobase/plugin-file-manager/client-v2';
 import { isOfficeFile } from './utils';
-import { OfficeInlinePreviewer } from './OfficeInlinePreviewer';
+import { createOfficePreviewer } from './OfficePreviewer';
 
 export class PluginFilePreviewerOfficeClientV2 extends Plugin {
   async load() {
     filePreviewTypes.add({
       match: isOfficeFile,
-      Previewer: wrapWithModalPreviewer(OfficeInlinePreviewer),
+      Previewer: createOfficePreviewer(wrapWithModalPreviewer),
     });
   }
 }
