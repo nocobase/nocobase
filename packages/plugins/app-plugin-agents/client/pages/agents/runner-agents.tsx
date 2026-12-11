@@ -333,11 +333,13 @@ function AgentRow({
     >
       <TableCell className='w-full max-w-0 sm:w-auto sm:max-w-none'>
         <div className='min-w-0 leading-tight'>
-          <div className='flex min-w-0 items-center gap-2'>
-            <span className='truncate font-medium'>{agent.name}</span>
+          <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
+            <span className='max-w-full truncate font-medium'>
+              {agent.name}
+            </span>
             <KindBadge kind={kind} />
             {teamDefault ? (
-              <AgTag tone='blue' data-testid='agent-team-default'>
+              <AgTag tone='violet' data-testid='agent-team-default'>
                 {t('agents.teamDefault.badge')}
               </AgTag>
             ) : null}
