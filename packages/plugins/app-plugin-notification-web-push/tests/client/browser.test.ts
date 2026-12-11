@@ -4,6 +4,7 @@ import {
   pushBase,
   registerWorker,
   currentDevice,
+  defaultDeviceName,
   rememberDevice,
   unsubscribeDevice,
 } from '../../client/browser.js';
@@ -86,4 +87,32 @@ it('opens a clicked notification target the worker could not navigate to, on thi
   expect(assign).toHaveBeenCalledExactlyOnceWith(
     'https://app.example.test/app/tasks/1',
   );
+});
+
+it('names a device after its browser and system from the user agent', () => {
+  expect(
+    defaultDeviceName(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      0,
+    ),
+  ).toBe('Chrome · macOS');
+  expect(
+    defaultDeviceName(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+      0,
+    ),
+  ).toBe('Edge · Windows');
+  expect(
+    defaultDeviceName(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+      5,
+    ),
+  ).toBe('Safari · iPhone');
+  expect(
+    defaultDeviceName(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+      5,
+    ),
+  ).toBe('Safari · iPad');
+  expect(defaultDeviceName('', 0)).toBe('Browser');
 });

@@ -5,23 +5,12 @@ const messages = {
   'push.pause': 'Pause',
   'push.resume': 'Resume',
   'push.title': 'Push devices',
-  'push.description':
-    'Receive reminders on each device, even when the app is closed.',
-  'push.subscribe': 'Subscribe this device',
   'push.name': 'Device name',
   'push.empty': 'No subscribed devices',
-  'push.emptyHint':
-    'Subscribe this device to receive reminders when the app is closed.',
-  'push.ios':
-    'On iOS or iPadOS 16.4 or later, open Safari’s Share menu, choose Add to Home Screen, then open the app from its icon to subscribe.',
-  'push.unsupported': 'Push needs HTTPS and a browser with Web Push support.',
   'push.unavailable':
     'Push is not configured. Ask an administrator to configure VAPID and the secrets key.',
-  'push.denied':
-    'Notifications are blocked. Allow them in your browser’s site settings, then try again.',
   'push.current': 'This device',
   'push.more': 'Device actions',
-  'push.test': 'Send test notification',
   'push.remove': 'Remove',
   'push.removeTitle': 'Remove device “{{name}}”?',
   'push.removeHint':
@@ -53,6 +42,41 @@ const messages = {
   'push.failed': 'Unable to update push notifications. Please try again.',
   'push.loadingFailed': 'Unable to load devices. Please try again.',
   'push.retry': 'Retry',
+  'push.description':
+    'Turn push on separately on each device that should receive it. Once on, reminders arrive even when the app is closed.',
+  'push.subscribe': 'Turn on push on this device',
+  'push.test': 'Send test',
+  'push.emptyHint':
+    'Turn this device on above, or open this page on another device to turn it on there.',
+  'push.nameHint': 'Leave the name empty to use the browser and system name.',
+  'push.subscribed': 'Push is on for this device.',
+  'push.removed': 'Device removed',
+  'push.subscribedAt': 'Subscribed {{date}}',
+  'push.emptyBlocked':
+    'Once notifications are allowed, you can turn push on for this device.',
+  'push.recheck': 'Check again',
+  'push.blocked.unconfigured.title': 'Push is not configured',
+  'push.blocked.unconfigured.hint':
+    'Ask an administrator to configure the browser push channel (VAPID and secrets) in config.yml.',
+  'push.blocked.unsupported.title': 'This browser cannot receive push',
+  'push.blocked.unsupported.hint':
+    'Push needs HTTPS and a browser with Web Push support. Open this page over HTTPS in a current browser.',
+  'push.blocked.ios.title': 'Add the app to the Home Screen first',
+  'push.blocked.ios.hint':
+    'On iPhone or iPad (iOS 16.4 or later), open Safari’s Share menu, choose Add to Home Screen, then open the app from its icon and turn push on there.',
+  'push.blocked.denied.title': 'This browser blocks notifications',
+  'push.blocked.denied.hint':
+    'Allow notifications in your browser’s site settings, then reload the page. On iPhone or iPad, add the app to the Home Screen and open it from there first.',
+  'push.status.unavailable': 'Unavailable',
+  'push.status.unavailableDetail': 'Push is not configured by an administrator',
+  'push.status.denied': 'This browser blocks notifications',
+  'push.status.unsupported': 'This browser cannot receive push',
+  'push.status.otherDevices': 'Other devices still receive it',
+  'push.status.active': 'Devices on: {{n}}',
+  'push.status.none': 'No devices on yet',
+  'push.status.thisDevice': 'Including this device',
+  'push.status.notThisDevice': 'Not on for this device',
+  'push.status.notOnThisBrowser': 'Not on this browser',
   'channelType.title': 'Browser push',
   'channelType.testHint':
     'Sends a test notification to the browsers you turned push on for. Turn it on under Personal settings › Notifications first.',

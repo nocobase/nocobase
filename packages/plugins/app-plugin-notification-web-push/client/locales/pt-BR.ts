@@ -9,24 +9,12 @@ const ptBR: LocaleResource<typeof enUS> = {
   'push.pause': 'Pause',
   'push.resume': 'Resume',
   'push.title': 'Notificações push',
-  'push.description':
-    'Receba lembretes em cada dispositivo, mesmo quando o aplicativo estiver fechado.',
-  'push.subscribe': 'Assine este dispositivo',
   'push.name': 'Nome do dispositivo',
   'push.empty': 'Nenhum dispositivo assinado',
-  'push.emptyHint':
-    'Assine este dispositivo para receber lembretes quando o aplicativo for fechado.',
-  'push.ios':
-    'No iOS ou iPadOS 16.4 ou posterior, abra o menu Compartilhar do Safari, escolha Adicionar à tela inicial e abra o aplicativo em seu ícone para assinar.',
-  'push.unsupported':
-    'O Push precisa do HTTPS e de um navegador com suporte para Web Push.',
   'push.unavailable':
     'Push não está configurado. Peça a um administrador para configurar o VAPID e a chave secreta.',
-  'push.denied':
-    'As notificações estão bloqueadas. Permita-os nas configurações do site do seu navegador e tente novamente.',
   'push.current': 'Este dispositivo',
   'push.more': 'Ações do dispositivo',
-  'push.test': 'Enviar notificação de teste',
   'push.remove': 'Remover',
   'push.removeTitle': 'Remover dispositivo “{{name}}”?',
   'push.removeHint':
@@ -61,6 +49,42 @@ const ptBR: LocaleResource<typeof enUS> = {
   'push.loadingFailed':
     'Não é possível carregar dispositivos. Por favor, tente novamente.',
   'push.retry': 'Tentar novamente',
+  'push.description':
+    'Ative o push separadamente em cada dispositivo que deve recebê-lo. Depois de ativado, os lembretes chegam mesmo com o aplicativo fechado.',
+  'push.subscribe': 'Ativar push neste dispositivo',
+  'push.test': 'Enviar teste',
+  'push.emptyHint':
+    'Ative este dispositivo acima ou abra esta página em outro dispositivo para ativá-lo lá.',
+  'push.nameHint': 'Sem nome, o navegador e o sistema são usados como nome.',
+  'push.subscribed': 'O push está ativado neste dispositivo.',
+  'push.removed': 'Dispositivo removido',
+  'push.subscribedAt': 'Inscrito em {{date}}',
+  'push.emptyBlocked':
+    'Depois de permitir as notificações, você poderá ativar o push neste dispositivo.',
+  'push.recheck': 'Verificar de novo',
+  'push.blocked.unconfigured.title': 'O push não está configurado',
+  'push.blocked.unconfigured.hint':
+    'Peça a um administrador para configurar o canal de push do navegador (VAPID e chaves) no config.yml.',
+  'push.blocked.unsupported.title': 'Este navegador não pode receber push',
+  'push.blocked.unsupported.hint':
+    'O push precisa de HTTPS e de um navegador com suporte a Web Push. Abra esta página por HTTPS em um navegador atual.',
+  'push.blocked.ios.title': 'Adicione o aplicativo à Tela de Início primeiro',
+  'push.blocked.ios.hint':
+    'No iPhone ou iPad (iOS 16.4 ou posterior), abra o menu Compartilhar do Safari, escolha Adicionar à Tela de Início e abra o aplicativo pelo ícone para ativar o push.',
+  'push.blocked.denied.title': 'Este navegador bloqueia notificações',
+  'push.blocked.denied.hint':
+    'Permita notificações nas configurações do site do navegador e recarregue a página. No iPhone ou iPad, adicione o aplicativo à Tela de Início e abra-o por lá primeiro.',
+  'push.status.unavailable': 'Indisponível',
+  'push.status.unavailableDetail':
+    'O push não foi configurado por um administrador',
+  'push.status.denied': 'Este navegador bloqueia notificações',
+  'push.status.unsupported': 'Este navegador não suporta push',
+  'push.status.otherDevices': 'Outros dispositivos continuam recebendo',
+  'push.status.active': 'Dispositivos ativados: {{n}}',
+  'push.status.none': 'Nenhum dispositivo ativado',
+  'push.status.thisDevice': 'Incluindo este dispositivo',
+  'push.status.notThisDevice': 'Não ativado neste dispositivo',
+  'push.status.notOnThisBrowser': 'Não neste navegador',
   'channelType.title': 'Push do navegador',
   'channelType.testHint':
     'Envia uma notificação de teste para os navegadores em que você ativou o push. Ative primeiro em Configurações pessoais › Notificações.',

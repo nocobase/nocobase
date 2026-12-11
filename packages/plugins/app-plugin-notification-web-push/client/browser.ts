@@ -147,3 +147,62 @@ export async function setAppBadge(
   ).catch(() => undefined);
   return true;
 }
+
+/** A name for this browser such as `Chrome · macOS`, from its user agent, for a device the person did not name. */
+export function defaultDeviceName(
+  agent: string = typeof navigator === 'undefined' ? '' : navigator.userAgent,
+  touchPoints: number = typeof navigator === 'undefined'
+    ? 0
+    : navigator.maxTouchPoints,
+): string {
+  const browser = /Edg(?:e|A|iOS)?\//u.test(agent)
+    ? 'Edge'
+    : /OPR\//u.test(agent)
+      ? 'Opera'
+      : /Firefox\/|FxiOS\//u.test(agent)
+        ? 'Firefox'
+        : /Chrome\/|CriOS\//u.test(agent)
+          ? 'Chrome'
+          : /Safari\//u.test(agent)
+            ? 'Safari'
+            : 'Browser';
+  const system = /iPhone/u.test(agent)
+    ? 'iPhone'
+    : /iPad/u.test(agent)
+      ? 'iPad'
+      : /Android/u.test(agent)
+        ? 'Android'
+        : /Macintosh|Mac OS X/u.test(agent)
+          ? // iPadOS reports itself as a Mac, but has a touch screen.
+            touchPoints > 1
+            ? 'iPad'
+            : 'macOS'
+          : /Windows/u.test(agent)
+            ? 'Windows'
+            : /CrOS/u.test(agent)
+              ? 'ChromeOS'
+              : /Linux/u.test(agent)
+                ? 'Linux'
+                : null;
+  return system ? `${browser} · ${system}` : browser;
+}
+
+const permissionListeners = new Set<() => void>();
+
+/** Whether the person blocked notifications for this site; `null` where the browser has no notifications. */
+export function notificationPermission(): NotificationPermission | null {
+  return typeof Notification === 'undefined' ? null : Notification.permission;
+}
+
+/** Calls `listener` whenever this page asked for or re-checked the notification permission. */
+export function subscribePermission(listener: () => void): () => void {
+  permissionListeners.add(listener);
+  return () => {
+    permissionListeners.delete(listener);
+  };
+}
+
+/** Tells every part of the page showing the notification permission to read it again. */
+export function permissionChanged(): void {
+  for (const listener of permissionListeners) listener();
+}

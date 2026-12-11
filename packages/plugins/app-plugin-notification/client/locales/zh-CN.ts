@@ -134,6 +134,8 @@ const zhCN: NotificationResource = {
     loading: '加载中…',
     retryLoad: '重试',
     errors: {
+      unauthorized: '登录已过期，请重新登录后继续。',
+      network: '无法连接服务器，请检查网络后重试。',
       forbidden: '你没有查看通知设置的权限。',
       notFound: '该条目已不存在。',
       failed: '加载失败，请检查网络后重试。',
@@ -270,13 +272,30 @@ const zhCN: NotificationResource = {
   preferences: {
     title: '通知',
     description: '选择每类通知在哪里接收。更改会自动保存。',
+    methods: {
+      title: '接收方式',
+      inApp: '已开启',
+      inAppDetail: '顶栏铃铛和站内信页面',
+      noEmail: '未设置邮箱',
+      emailDetail: '账号邮箱',
+    },
+    tableTitle: '通知接收偏好',
+    tableDescription: '每个开关单独保存，保存时不影响其他开关。',
     notification: '通知',
     required: '必收',
-    requiredHint: '必收渠道由该通知的接收策略规定。',
-    emailHint: '邮件发到你的账号邮箱。',
-    pushHint: '浏览器推送发到你在下方开启的设备。',
+    requiredHint: '带锁的「必收」由该通知的接收策略规定，不能关闭。',
+    notSent: '此渠道不发送',
     empty: '暂时没有可以设置的通知。',
+    emptyHint:
+      '当已安装的插件发送可由你选择接收方式的通知时，会出现在这里。成员邀请等由发送方决定渠道的通知不在此列。',
     saveFailed: '保存失败。',
+    errors: {
+      unauthorized: '登录已过期，请重新登录后查看通知设置。',
+      forbidden: '你没有查看个人通知设置的权限。',
+      notFound: '此应用未提供个人通知设置。',
+      network: '无法连接服务器，请检查网络后重试。',
+      failed: '无法加载通知设置，请重试。',
+    },
   },
 };
 

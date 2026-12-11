@@ -5,13 +5,16 @@ import { Button } from '../components/ui/button.js';
 import { useNotificationText } from '../text.js';
 import type { Loaded } from './hooks.js';
 
-/** A load in progress or failed, with a retry. */
+/** A load in progress or failed, with a retry where trying again can help. */
 export function LoadState({
   loaded,
   onRetry,
+  scope = 'settings',
 }: {
   readonly loaded: Exclude<Loaded<unknown>, { state: 'ready' }>;
   readonly onRetry: () => void;
+  /** Whose messages explain a failure: System settings' (the default) or the person's own notification settings. */
+  readonly scope?: 'settings' | 'preferences';
 }): ReactElement {
   const { t } = useNotificationText();
   if (loaded.state === 'loading')
@@ -22,8 +25,8 @@ export function LoadState({
     );
   return (
     <div role='alert' className='space-y-3 rounded-lg border p-6 text-sm'>
-      <p>{t(`settings.errors.${loaded.error}`)}</p>
-      {loaded.error === 'failed' ? (
+      <p>{t(`${scope}.errors.${loaded.error}`)}</p>
+      {loaded.error === 'failed' || loaded.error === 'network' ? (
         <Button variant='outline' onClick={onRetry}>
           {t('settings.retryLoad')}
         </Button>

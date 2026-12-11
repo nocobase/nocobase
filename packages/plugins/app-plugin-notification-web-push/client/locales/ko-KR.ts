@@ -9,22 +9,12 @@ const koKR: LocaleResource<typeof enUS> = {
   'push.pause': 'Pause',
   'push.resume': 'Resume',
   'push.title': '푸시 알림',
-  'push.description': '앱이 닫혀 있어도 각 기기에서 알림을 받습니다.',
-  'push.subscribe': '이 기기 구독',
   'push.name': '기기 이름',
   'push.empty': '구독한 기기가 없습니다',
-  'push.emptyHint': '앱이 닫혀 있을 때도 알림을 받으려면 이 기기를 구독하세요.',
-  'push.ios':
-    "iOS 또는 iPadOS 16.4 이상에서는 Safari의 공유 메뉴를 열고 '홈 화면에 추가'를 선택한 뒤, 아이콘으로 앱을 열어 구독하세요.",
-  'push.unsupported':
-    '푸시를 사용하려면 HTTPS와 Web Push를 지원하는 브라우저가 필요합니다.',
   'push.unavailable':
     '푸시가 설정되지 않았습니다. 관리자에게 VAPID와 비밀 키 설정을 요청하세요.',
-  'push.denied':
-    '알림이 차단되어 있습니다. 브라우저의 사이트 설정에서 허용한 뒤 다시 시도하세요.',
   'push.current': '이 기기',
   'push.more': '기기 작업',
-  'push.test': '테스트 알림 보내기',
   'push.remove': '삭제',
   'push.removeTitle': '기기 “{{name}}”을(를) 삭제할까요?',
   'push.removeHint':
@@ -56,6 +46,40 @@ const koKR: LocaleResource<typeof enUS> = {
   'push.failed': '푸시 알림을 업데이트할 수 없습니다. 다시 시도하세요.',
   'push.loadingFailed': '기기를 불러올 수 없습니다. 다시 시도하세요.',
   'push.retry': '다시 시도',
+  'push.description':
+    '푸시를 받을 기기마다 따로 켜세요. 켜면 앱을 닫아도 알림을 받습니다.',
+  'push.subscribe': '이 기기에서 푸시 켜기',
+  'push.test': '테스트 발송',
+  'push.emptyHint':
+    '위에서 이 기기를 켜거나, 다른 기기에서 이 페이지를 열어 켜세요.',
+  'push.nameHint': '이름을 비우면 브라우저와 시스템 이름을 사용합니다',
+  'push.subscribed': '이 기기에서 푸시를 켰습니다',
+  'push.removed': '기기를 제거했습니다',
+  'push.subscribedAt': '{{date}} 구독',
+  'push.emptyBlocked': '알림을 허용하면 이 기기에서 푸시를 켤 수 있습니다.',
+  'push.recheck': '다시 확인',
+  'push.blocked.unconfigured.title': '푸시가 설정되지 않음',
+  'push.blocked.unconfigured.hint':
+    '관리자에게 config.yml에서 브라우저 푸시 채널(VAPID와 비밀 키)을 설정해 달라고 요청하세요.',
+  'push.blocked.unsupported.title': '이 브라우저는 푸시를 받을 수 없음',
+  'push.blocked.unsupported.hint':
+    '푸시에는 HTTPS와 Web Push를 지원하는 브라우저가 필요합니다. 최신 브라우저에서 HTTPS로 이 페이지를 여세요.',
+  'push.blocked.ios.title': '먼저 앱을 홈 화면에 추가하세요',
+  'push.blocked.ios.hint':
+    'iPhone 또는 iPad(iOS 16.4 이상)에서는 Safari 공유 메뉴에서 홈 화면에 추가를 선택한 뒤 홈 화면 아이콘으로 앱을 열어 푸시를 켜세요.',
+  'push.blocked.denied.title': '이 브라우저가 알림을 차단함',
+  'push.blocked.denied.hint':
+    '브라우저의 사이트 설정에서 알림을 허용한 다음 페이지를 새로 고치세요. iPhone 또는 iPad에서는 먼저 앱을 홈 화면에 추가하고 거기서 여세요.',
+  'push.status.unavailable': '사용할 수 없음',
+  'push.status.unavailableDetail': '관리자가 푸시를 설정하지 않음',
+  'push.status.denied': '이 브라우저가 알림을 차단함',
+  'push.status.unsupported': '이 브라우저는 푸시를 지원하지 않음',
+  'push.status.otherDevices': '다른 기기에서는 계속 받습니다',
+  'push.status.active': '켜진 기기 {{n}}대',
+  'push.status.none': '켜진 기기 없음',
+  'push.status.thisDevice': '이 기기 포함',
+  'push.status.notThisDevice': '이 기기는 꺼짐',
+  'push.status.notOnThisBrowser': '이 브라우저에서는 받을 수 없음',
   'channelType.title': '브라우저 푸시',
   'channelType.testHint':
     '푸시를 켠 브라우저로 테스트 알림을 보냅니다. 먼저 개인 설정 › 알림에서 켜세요.',
