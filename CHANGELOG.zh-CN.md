@@ -2,6 +2,42 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-11.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-11.1)
+
+### 🎉 新特性
+
+- **[Agent]**
+  - 使用 Ollama Cloud 模型服务的聊天 Agent 现在可以用已配置的服务密钥搜索网页。 ([#11960](https://github.com/nocobase/nocobase/pull/11960))
+  - 在执行机上启用 Command Code 后，可在编码 Agent 和 ACP 个人会话中使用它。 ([#11989](https://github.com/nocobase/nocobase/pull/11989))
+  - 现在可以在执行机上启用 TRAE CLI，也可以在个人 ACP 会话中使用它。 ([#11990](https://github.com/nocobase/nocobase/pull/11990))
+- **[配置]**
+  - 构建时导出不含配置值的应用配置规则清单，并提示不属于所选驱动的字段。 ([#11969](https://github.com/nocobase/nocobase/pull/11969))
+  - 新增运行时配置存储，默认关闭；部署方开启后，可在应用运行期间保存支持修改的配置。 ([#11975](https://github.com/nocobase/nocobase/pull/11975))
+  - 可以通过 `/api/config` 或 `config set --target store` 查看和修改运行中应用的配置，了解每个值的来源和修改何时生效，并用 `config status` 查看各实例的配置状态；运行时配置存储默认关闭，可通过 `config.store.type: database` 开启。 ([#11981](https://github.com/nocobase/nocobase/pull/11981))
+- **[命令行]** 无需启动服务，即可通过命令行检查和导出应用的 OpenAPI 文档。 ([#11971](https://github.com/nocobase/nocobase/pull/11971))
+- **[应用托管]**
+  - App Host 在应用配置改动前先由运行中的应用检查，保留上一份配置以便回退，报告哪些配置等待重启，并允许单机托管的应用自行重启。 ([#11980](https://github.com/nocobase/nocobase/pull/11980))
+  - App Host 运维人员可以在容量不足时保留闲置应用，并检查是否还能启动一个应用。 ([#11996](https://github.com/nocobase/nocobase/pull/11996))
+
+### 🚀 优化
+
+- **[Skills]**
+  - 应用开发 Skill 的前端工作现在从简短的 UI 底线清单和按页面模式组织的界面参考示例开始，并以一份前端判定文件评判页面；默认模板的 lint 会检查写死的颜色、其他图标库、用 Badge 显示状态和浏览器原生校验。 ([#11943](https://github.com/nocobase/nocobase/pull/11943))
+  - 生成应用时可检查业务只读接口的开放声明，内置 Agent 会说明接口何时未向它开放。 ([#11967](https://github.com/nocobase/nocobase/pull/11967))
+- **[命令行]** OpenAPI 命令提供更清晰的业务动作修复提示并精简日志，导出帮助说明如何与运行中应用的会话 Cookie 名称保持一致。 ([#11977](https://github.com/nocobase/nocobase/pull/11977))
+- **[配置]** 已保存的敏感配置无法用当前密钥解密时，应用仍可正常启动：该项回到默认值，日志和 `config check` 会指出该项；插件改名或删除配置字段时也可以迁移已保存的值。 ([#11984](https://github.com/nocobase/nocobase/pull/11984))
+- **[应用模板]** 将默认 NocoBase 3 应用模板版本调整为从 `3.0.0-beta.1` 开始，避免与 NocoBase 2 混淆。 ([#11992](https://github.com/nocobase/nocobase/pull/11992))
+
+### 🐛 修复
+
+- **[知识库]** 修复演示模式下知识库空间和文档页面无法显示索引状态的问题。 ([#11959](https://github.com/nocobase/nocobase/pull/11959))
+- **[Agent]**
+  - 已有对话的所选模型不可用时，会使用允许清单中的首个可用模型继续对话，若没有可用模型则返回明确的错误。 ([#11961](https://github.com/nocobase/nocobase/pull/11961))
+  - 通过配置 API 刷新已有对话的允许模型清单并选用新启用的模型，同时保留已保存的提示词和工具。 ([#11962](https://github.com/nocobase/nocobase/pull/11962))
+- **[命令行]** 配置命令行会遮盖更多连接凭据，允许在空 YAML 节下写入子项，并在成功读取时返回 JSON 状态 `success`。 ([#11968](https://github.com/nocobase/nocobase/pull/11968))
+- **[Agent 运行器]** 保留 ACP Agent 为对话工具步骤报告的操作分类和文件位置。 ([#11988](https://github.com/nocobase/nocobase/pull/11988))
+- **[服务端]** 修复未提供配置节点 ID 时子应用部署失败的问题。 ([#11999](https://github.com/nocobase/nocobase/pull/11999))
+
 ## [nocobase-v3-beta/2026-12-09.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-09.1)
 
 ### 🎉 新特性
