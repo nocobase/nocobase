@@ -30,6 +30,7 @@ import {
   ChatWorkspace,
   type ChatWorkspaceProps,
 } from '../../panel/workspace.js';
+import type { WorkspaceLayout } from '../../panel/workspace-layout.js';
 import { useChatMode } from '../../panel/chat-mode.js';
 import { ModeSwitch } from '../../panel/panel-header.js';
 import type { ConversationMode } from '../../../shared/conversations.js';
@@ -111,8 +112,10 @@ export function ConversationWorkspace({
     };
   }, []);
   const focusComposer = useCallback(() => focusRef.current?.(), []);
-  // The list alone (a narrow page at the chat path): the composer is a new conversation's, not shown yet.
-  const listOnly = !id && !query.has('draft');
+  // The list alone: a narrow workspace (by its own measured width, as it lays itself out) at the chat path. Wider,
+  // the conversation's composer shows beside the list, and the button only focuses it.
+  const [layout, setLayout] = useState<WorkspaceLayout | null>(null);
+  const listOnly = layout === 'narrow' && !id && !query.has('draft');
   const listOnlyRef = useRef(listOnly);
   const setQueryRef = useRef(setQuery);
   useLayoutEffect(() => {
@@ -195,6 +198,7 @@ export function ConversationWorkspace({
           onNew={() => select(null)}
           onBack={() => setQuery({})}
           onDeleted={() => setQuery({})}
+          onLayoutChange={setLayout}
           onOpenInPanel={phone ? undefined : dock}
           storageKey={`agents:chat-workspace:${panel.memoryKey ?? ''}`}
           renderBody={(conversationId) => (

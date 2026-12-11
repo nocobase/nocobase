@@ -823,6 +823,43 @@ describe('the Agent button on My conversations', () => {
     );
     expect(screen.getByTestId('where')).toHaveTextContent('?draft=1');
   });
+
+  it('only focuses the message box where it already shows beside the list, keeping the address and history', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 1300,
+      height: 800,
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 1300,
+      bottom: 800,
+      toJSON: () => ({}),
+    } as DOMRect);
+    const entries: string[] = [];
+    function Where(): ReactElement {
+      const location = useLocation();
+      useEffect(() => {
+        entries.push(location.key);
+      }, [location.key]);
+      return <p data-testid='where'>{location.search}</p>;
+    }
+    render(
+      <Shell path='/chat'>
+        <Routes>
+          <Route path='/chat' element={<MyConversations />} />
+        </Routes>
+        <Where />
+      </Shell>,
+    );
+    const box = await screen.findByLabelText('Message to the agent');
+    await waitFor(() => expect(pageComposer.current?.readOnly).toBe(false));
+    act(() => pageComposer.current?.focus());
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(screen.getByTestId('where')).toHaveTextContent('');
+    expect(entries).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
 });
 
 describe('ChatConversationPage', () => {

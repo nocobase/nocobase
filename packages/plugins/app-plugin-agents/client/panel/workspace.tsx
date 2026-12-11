@@ -101,6 +101,8 @@ export interface ChatWorkspaceProps {
       }) => ReactNode)
     | undefined;
   readonly onDeleted?: (() => void) | undefined;
+  /** The layout the workspace chose for its width, once measured and whenever it changes. */
+  readonly onLayoutChange?: ((layout: WorkspaceLayout) => void) | undefined;
   readonly className?: string;
 }
 
@@ -141,6 +143,7 @@ export function ChatWorkspace({
   detailsTestId,
   scope,
   onDeleted,
+  onLayoutChange,
   className,
 }: ChatWorkspaceProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -157,6 +160,9 @@ export function ChatWorkspace({
   }, []);
   const layout = workspaceLayout(width ?? WIDE_FROM);
   const narrow = layout === 'narrow';
+  useLayoutEffect(() => {
+    if (width !== null) onLayoutChange?.(layout);
+  }, [width, layout, onLayoutChange]);
   const [choices, setChoices] = useState(() => readChoices(storageKey));
   const choice = choices[layout] ?? {};
   const choose = useCallback(

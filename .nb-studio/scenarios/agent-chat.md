@@ -259,7 +259,7 @@ function: Agent conversations
   {
     "key": "agent-chat.page-one-composer",
     "title": "A user presses the Agent button or ⌘J / Ctrl+J on My conversations",
-    "expected": "The side panel stays closed and the Agent button shows as active; the button and the shortcut move the focus to the page's message box, opening a new conversation first when only the list shows on a phone. On a shared conversation's read-only snapshot the button is disabled and says why, and the shortcut does nothing; no second chat window or message box appears."
+    "expected": "The side panel stays closed and the Agent button shows as active; the button and the shortcut move the focus to the page's message box without changing the address or adding a browser history entry where the message box already shows, and open a new conversation first when only the list shows on a phone. On a shared conversation's read-only snapshot the button is disabled and says why, and the shortcut does nothing; no second chat window or message box appears."
   },
   {
     "key": "agent-chat.open-full-page",
