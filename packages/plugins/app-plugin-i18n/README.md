@@ -53,7 +53,7 @@ Both `useAppLocale()` and `useSyncServerLocale()` must run inside `AppClientRoot
 | `locale`    | The language currently in use                                                          |
 | `locales`   | Every available language, each with a `label` in its own language and a `direction`    |
 | `setLocale` | Switches language and returns `{ locale, requestedLocale, fallback }` from the server  |
-| `switching` | True while resources load and the server request is pending, for disabling the control |
+| `switching` | True while any control of the application is switching, for disabling every control   |
 
 A label reads as short as stays unambiguous — "中文" rather than "中文（中国）" — and keeps the region only when two enabled languages share a language and the region is what tells them apart.
 
@@ -64,13 +64,13 @@ A label reads as short as stays unambiguous — "中文" rather than "中文（�
 `setLocale(next)` runs the whole chain:
 
 1. Loads every registered namespace's resources for the new language, in parallel
-2. Changes the interface language, which i18next broadcasts; the application runtime updates `<html lang>` and `<html dir>`
-3. Writes `localStorage`, so a refresh cannot lose the choice
-4. Tells the server which language was selected and returns its result
+2. Tells the server which language was selected (and, with the Users plugin, saves it as the signed-in person's preference)
+3. Changes the interface language, which i18next broadcasts; the application runtime updates `<html lang>` and `<html dir>`
+4. Writes `localStorage`, so a refresh cannot lose the choice, and returns the server's result
 
 Step 1 waits for every namespace together, so the interface switch is atomic: no frame renders half-translated. **Plugins need no code to follow a switch** — one i18next instance serves every namespace, and `useTranslation` subscribes to it.
 
-The interface remains in the selected language when the server does not support it. The server stores `en-US` and returns `fallback: true`; the template shows an informational toast using its client locale messages. An unsupported locale is a normal result, not an HTTP error. Transport failures reject `setLocale` and populate `error` without undoing the browser's choice, so a custom control must handle the rejection and tell the user that server synchronization failed.
+The interface switches to the selected language when the server does not support it. The server stores `en-US` and returns `fallback: true`; the template shows an informational toast using its client locale messages. An unsupported locale is a normal result, not an HTTP error. A failure in steps 1 or 2 rejects `setLocale` and populates `error` with the interface, the stored choice and the server still in the previous language, so a custom control reports the failure in that language. Other tabs of the application follow a switch: through `localStorage`, or through the person's preferences with the Users plugin.
 
 ## Keeping the server in step
 

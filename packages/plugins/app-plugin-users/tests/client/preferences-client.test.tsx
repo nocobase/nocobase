@@ -83,6 +83,50 @@ describe('useUserPreference', () => {
   });
 });
 
+describe('preference failures and other tabs', () => {
+  it('puts back the previous value when the server cannot be reached', async () => {
+    const client = new UserPreferencesClient({} as never);
+    vi.spyOn(client, 'set').mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.spyOn(client, 'list').mockRejectedValue(
+      new TypeError('Failed to fetch'),
+    );
+    const store = new UserPreferenceStore(client, 'offline');
+    await expect(store.set('theme.mode', 'dark')).rejects.toThrow(
+      'Failed to fetch',
+    );
+    expect(store.get('theme.mode')).toBeUndefined();
+    expect(store.stored('theme.mode')).toBe(false);
+    expect(
+      JSON.parse(
+        localStorage.getItem('nocobase:user-preferences:/:offline') ?? '{}',
+      ),
+    ).toEqual({});
+  });
+  it('takes the values another tab of the same person wrote', () => {
+    const store = new UserPreferenceStore(
+      new UserPreferencesClient({} as never),
+      'tabs',
+    );
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'nocobase:user-preferences:/:someone-else',
+        newValue: JSON.stringify({ 'theme.mode': 'light' }),
+      }),
+    );
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'nocobase:user-preferences:/:tabs',
+        newValue: JSON.stringify({ 'theme.mode': 'dark' }),
+      }),
+    );
+    expect(store.get('theme.mode')).toBe('dark');
+    expect(listener).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+});
+
 describe('preference request ordering', () => {
   it('does not let an old load replace a selection made while it was pending', async () => {
     let resolve!: (value: Record<string, unknown>) => void;

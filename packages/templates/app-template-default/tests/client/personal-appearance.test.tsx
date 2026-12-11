@@ -1,12 +1,19 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import AppearancePage from '../../client/pages/me/appearance.js';
-import { AppThemeProvider } from '../../client/theme/index.js';
-import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
+import {
+  AppThemeProvider,
+  ThemeAccountSync,
+} from '../../client/theme/index.js';
+import { createAuthenticatedClientRenderer } from '../helpers/authenticated-client.js';
+
+const render = createAuthenticatedClientRenderer();
 
 beforeEach(() => {
+  localStorage.clear();
+  document.documentElement.className = '';
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addListener() {},
@@ -16,18 +23,115 @@ beforeEach(() => {
   }));
 });
 
-it('changes the color mode and theme the account menu also offers', async () => {
-  await renderAuthenticatedClient(
-    <AppThemeProvider>
-      <AppearancePage />
-    </AppThemeProvider>,
-  );
-  const user = userEvent.setup();
+const page = (
+  <AppThemeProvider>
+    <ThemeAccountSync />
+    <AppearancePage />
+  </AppThemeProvider>
+);
+
+it('offers the language, color mode and theme preset as titled sections', async () => {
+  await render(page);
   expect(
     screen.getByRole('heading', { level: 1, name: 'Preferences' }),
   ).toBeVisible();
-  const mode = screen.getByRole('group', { name: 'Color mode' });
-  await user.click(within(mode).getByRole('radio', { name: 'Dark' }));
-  expect(within(mode).getByRole('radio', { name: 'Dark' })).toBeChecked();
+  const language = screen.getByRole('region', { name: 'Language and region' });
+  expect(
+    within(language).getByRole('combobox', { name: 'Interface language' }),
+  ).toHaveTextContent('English');
+  const appearance = screen.getByRole('region', {
+    name: 'Appearance and density',
+  });
+  const mode = within(appearance).getByRole('radiogroup', {
+    name: 'Color mode',
+  });
+  expect(within(mode).getAllByRole('radio')).toHaveLength(3);
+  // System shows which mode it currently gives.
+  expect(within(mode).getByRole('radio', { name: /System/ })).toHaveTextContent(
+    'System· Light',
+  );
+  const preset = within(appearance).getByRole('radiogroup', {
+    name: 'Theme preset',
+  });
+  expect(
+    within(preset)
+      .getAllByRole('radio')
+      .map((radio) => radio.textContent),
+  ).toEqual(['Compact', 'Spacious']);
+});
+
+it('saves a color mode and preset to the account and applies them', async () => {
+  const saved: [string, unknown][] = [];
+  await render(page, {
+    beforeRequest: async (request) => {
+      if (request.method === 'PUT' && request.url.includes('/preferences/'))
+        saved.push([
+          decodeURIComponent(request.url.split('/').at(-1) ?? ''),
+          ((await request.clone().json()) as { value: unknown }).value,
+        ]);
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('radio', { name: 'Dark' }));
+  await user.click(screen.getByRole('radio', { name: 'Spacious' }));
+  expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
   expect(document.documentElement).toHaveClass('dark');
+  expect(document.documentElement.dataset.theme).toBe('default');
+  await waitFor(() =>
+    expect(saved).toEqual([
+      ['theme.mode', 'dark'],
+      ['theme.preset', 'default'],
+    ]),
+  );
+});
+
+it('applies the account’s saved choices over this browser’s', async () => {
+  localStorage.setItem('nocobase:%2F:theme:color-scheme', 'light');
+  await render(page, {
+    prepare: async (server, session) => {
+      for (const [key, value] of [
+        ['theme.mode', 'dark'],
+        ['theme.preset', 'default'],
+      ]) {
+        const response = await server.request(`/users/me/preferences/${key}`, {
+          method: 'PUT',
+          headers: {
+            cookie: session.cookie,
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ value }),
+        });
+        expect(response.ok).toBe(true);
+      }
+    },
+  });
+  await waitFor(() =>
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked(),
+  );
+  expect(screen.getByRole('radio', { name: 'Spacious' })).toBeChecked();
+  expect(document.documentElement).toHaveClass('dark');
+});
+
+it('finds a language by its own name, its name here or its code', async () => {
+  await render(page);
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole('combobox', { name: 'Interface language' }),
+  );
+  const search = await screen.findByRole('combobox', {
+    name: 'Search languages',
+  });
+  await user.type(search, 'zh-cn');
+  expect(screen.getAllByRole('option')).toHaveLength(1);
+  await user.clear(search);
+  await user.type(search, 'chinese');
+  expect(screen.getByRole('option')).toHaveTextContent('中文Chinese (China)');
+  await user.clear(search);
+  await user.type(search, '中文');
+  expect(screen.getByRole('option')).toHaveTextContent('中文');
+  await user.clear(search);
+  await user.type(search, 'klingon');
+  expect(screen.queryByRole('option')).toBeNull();
+  expect(screen.getByText('No languages found')).toBeVisible();
 });

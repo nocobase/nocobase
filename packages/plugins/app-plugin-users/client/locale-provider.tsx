@@ -161,7 +161,16 @@ export function UserLocaleProvider({
     return () => {
       cancelled = true;
     };
-  }, [runtime, identity, ready, value, scope, enqueue, synchronize, guestChanges]);
+  }, [
+    runtime,
+    identity,
+    ready,
+    value,
+    scope,
+    enqueue,
+    synchronize,
+    guestChanges,
+  ]);
 
   const preference = useMemo<AppLocalePreference>(
     () => ({

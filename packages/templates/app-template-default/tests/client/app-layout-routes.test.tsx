@@ -1,12 +1,17 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { renderWithApp, answerApi } from '@nocobase/app-testing/client';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+
+import { SidebarProvider } from '#components/ui/sidebar';
 
 import { AppLayout } from '../../client/layouts/app-layout.js';
+import PersonalSettingsHomePage from '../../client/pages/me/personal-settings-home.js';
+import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import {
   createAppSidebarPreferenceStore,
   SidebarPreferenceProvider,
@@ -42,6 +47,10 @@ beforeEach(() =>
 afterEach(() => vi.unstubAllGlobals());
 vi.mock('../../client/layouts/components/header-actions.js', () => ({
   HeaderActions: () => null,
+}));
+// Saving the theme to the signed-in account is covered with the preferences page.
+vi.mock('../../client/theme/theme-account.js', () => ({
+  ThemeAccountSync: () => null,
 }));
 
 const detail: AppClientRegisteredRoute = {
@@ -159,6 +168,32 @@ it('opens a registered personal settings page over the current business route', 
   expect(screen.getByText('Current order')).toBeInTheDocument();
 });
 
+it('keeps the personal settings menu labelled while the application sidebar is collapsed', async () => {
+  localStorage.setItem('nocobase:sidebar:collapsed:app:/test-app', 'true');
+  onTestFinished(() => localStorage.clear());
+  const profile: AppClientRegisteredRoute = {
+    ...detail,
+    id: 'profile',
+    name: 'profile',
+    authz: 'skip',
+    surface: 'personalSettings',
+    path: '/me/profile',
+    packageName: packageMetadata.name,
+    navigation: { title: 'settings.personal.appearance.title' },
+    componentLoader: async () => ({ default: () => <h2>Profile settings</h2> }),
+  };
+  await renderLayout(
+    <h1>Current order</h1>,
+    '/orders/42?personalSettings=profile',
+    [profile, ...routes],
+  );
+  const dialog = await screen.findByRole('dialog');
+  const entry = within(dialog).getByRole('link', { name: 'Preferences' });
+  // A collapsed sidebar's menu names its icons with tooltips; the dialog's menu shows its labels instead.
+  await userEvent.setup().hover(entry);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+});
+
 it('keeps pages within the theme content width unless their route spans the column', async () => {
   await renderLayout(<h1>Detail page</h1>);
   const content = screen
@@ -187,3 +222,59 @@ it('lets a full-width route and its children span the content column', async () 
     'none',
   );
 });
+
+it.each([
+  { device: 'a phone', width: 390, outcome: 'lists the pages' },
+  { device: 'a desktop', width: 1280, outcome: 'opens the first page' },
+])(
+  'on $device, personal settings home $outcome',
+  async ({ width, outcome }) => {
+    vi.stubGlobal('innerWidth', width);
+    const profile: AppClientRegisteredRoute = {
+      ...detail,
+      id: 'profile',
+      name: 'profile',
+      authz: 'skip',
+      surface: 'personalSettings',
+      path: '/me/profile',
+      packageName: packageMetadata.name,
+      navigation: { title: 'settings.personal.appearance.title' },
+      componentLoader: async () => ({ default: () => null }),
+    };
+    await renderWithApp(
+      <SidebarProvider>
+        <RouteTreeProvider
+          routes={[profile]}
+          access={{ denied: new Set(), loading: false }}
+        >
+          <Routes>
+            <Route path='/me' element={<PersonalSettingsHomePage />} />
+            <Route path='/me/profile' element={<h1>Profile page</h1>} />
+          </Routes>
+        </RouteTreeProvider>
+      </SidebarProvider>,
+      {
+        route: '/me',
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: enUS },
+        fetch: answerApi(() => ({ data: {} })),
+      },
+    );
+    if (outcome.startsWith('lists')) {
+      // A page's way back on a phone leads here, so it stays rather than moving on to the first page.
+      await waitFor(() =>
+        expect(
+          screen.getByRole('heading', { name: 'Personal settings' }),
+        ).toBeVisible(),
+      );
+    expect(screen.getByRole('link', { name: 'Preferences' })).toHaveAttribute(
+        'href',
+        '/me/profile',
+      );
+    } else {
+      expect(
+        await screen.findByRole('heading', { name: 'Profile page' }),
+      ).toBeVisible();
+    }
+  },
+);
