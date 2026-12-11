@@ -1057,3 +1057,36 @@ it('names a table naming conflict that stops the whole list, without offering a 
   );
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
+
+it('names a naming conflict as this table’s problem when the list itself loaded', async () => {
+  const user = userEvent.setup();
+  const conflict = () =>
+    apiError(400, 'COLLECTION_UNRESOLVABLE', {
+      issues: ['COLLECTION_NAME_CONFLICT'],
+    });
+  await mount(({ path }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    if (path.endsWith('/collections'))
+      return { data: [table('orderLines', { tableName: 'order_lines' })] };
+    if (path.endsWith('/order_lines') || path.endsWith('/physicalSchema'))
+      return conflict();
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?table=order_lines');
+
+  const tableMessage =
+    'This table’s name does not fit the connection’s naming rules';
+  expect(await screen.findByRole('alert')).toHaveTextContent(tableMessage);
+  // The list loaded, so nothing says it could not be listed.
+  expect(
+    within(tableList()).getByRole('link', { name: 'orderLines' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/cannot be listed/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+
+  await user.click(screen.getByRole('tab', { name: 'Physical structure' }));
+  await vi.waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent(tableMessage),
+  );
+  expect(screen.queryByText(/cannot be listed/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});

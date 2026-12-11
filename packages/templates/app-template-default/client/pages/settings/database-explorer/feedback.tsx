@@ -29,6 +29,7 @@ const notices: Record<Notice, readonly [LucideIcon, boolean]> = {
   tableNotFound: [SearchX, true],
   unresolvable: [FileWarning, true],
   nameConflict: [FileWarning, true],
+  tableNameConflict: [FileWarning, true],
   readDenied: [ShieldAlert, true],
   invalidRequest: [CircleAlert, true],
   timeout: [Clock, true],

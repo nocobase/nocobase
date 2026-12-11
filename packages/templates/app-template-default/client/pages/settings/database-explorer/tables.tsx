@@ -110,10 +110,12 @@ export function TablesPanel({
   }, [ready, selected]);
 
   const failure =
-    tables.status === 'error' ? describeFailure(tables.error) : undefined;
+    tables.status === 'error'
+      ? describeFailure(tables.error, 'list')
+      : undefined;
   const partialFailure =
     ready && tables.data.error !== undefined
-      ? describeFailure(tables.data.error)
+      ? describeFailure(tables.data.error, 'list')
       : undefined;
 
   return (

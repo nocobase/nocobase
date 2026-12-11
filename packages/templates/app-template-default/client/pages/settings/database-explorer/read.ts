@@ -88,14 +88,21 @@ export type Failure =
   | 'tableNotFound'
   | 'unresolvable'
   | 'nameConflict'
+  | 'tableNameConflict'
   | 'readDenied'
   | 'invalidRequest'
   | 'timeout'
   | 'unavailable'
   | 'failed';
 
-/** Maps a failed read to what the person can do about it, using the API's stable reasons rather than its message. */
-export function describeFailure(error: unknown): Failure {
+/**
+ * Maps a failed read to what the person can do about it, using the API's stable reasons rather than its message.
+ * `scope` says what was being read: the same naming conflict stops a whole listing but only one table's details.
+ */
+export function describeFailure(
+  error: unknown,
+  scope: 'list' | 'table' = 'table',
+): Failure {
   if (!(error instanceof ApiClientError)) return 'failed';
   if (error.status === 401) return 'unauthenticated';
   if (error.status === 403) return 'forbidden';
@@ -105,12 +112,10 @@ export function describeFailure(error: unknown): Failure {
     case 'COLLECTION_NOT_FOUND':
       return 'tableNotFound';
     case 'COLLECTION_UNRESOLVABLE':
-      // A naming conflict breaks the whole listing, not one table's definition, so it is named on its own.
-      return resolutionIssues(error.payload).includes(
-        'COLLECTION_NAME_CONFLICT',
-      )
-        ? 'nameConflict'
-        : 'unresolvable';
+      // A naming conflict is named on its own, in terms of what failed to load: the list, or this one table.
+      if (!resolutionIssues(error.payload).includes('COLLECTION_NAME_CONFLICT'))
+        return 'unresolvable';
+      return scope === 'list' ? 'nameConflict' : 'tableNameConflict';
     case 'SCHEMA_READ_DENIED':
       return 'readDenied';
     case 'INVALID_LIST_OPTIONS':
