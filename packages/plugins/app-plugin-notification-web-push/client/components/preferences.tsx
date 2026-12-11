@@ -309,7 +309,7 @@ export function PushPreferences(): ReactElement {
                         </span>
                         {device.id === current ? (
                           <span
-                            className={`${pillClass} border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300`}
+                            className={`${pillClass} border-primary/30 bg-primary/10 text-primary`}
                           >
                             {t('push.current')}
                           </span>
@@ -500,7 +500,7 @@ export function PushMethodStatus(): ReactElement {
         devices.isPending
           ? '…'
           : active
-            ? t('push.status.active', { count: active })
+            ? t('push.status.active', { n: active })
             : t('push.status.none')
       }
       detail={t(

@@ -131,9 +131,12 @@ export function NotificationPreferenceTable({
       ...present(type),
       note: type === 'email' ? view.email : undefined,
     }));
-  const groups = [
-    ...new Map(view.kinds.map((kind) => [kind.categoryKey, kind.category])),
-  ].map(([key, category]) => ({
+  // In order of first appearance, each named as its first kind names it.
+  const categories = new Map<string, NotificationPreferenceKind['category']>();
+  for (const kind of view.kinds)
+    if (!categories.has(kind.categoryKey))
+      categories.set(kind.categoryKey, kind.category);
+  const groups = [...categories].map(([key, category]) => ({
     key,
     label: text(category),
     kinds: view.kinds.filter((kind) => kind.categoryKey === key),
