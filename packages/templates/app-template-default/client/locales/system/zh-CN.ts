@@ -150,7 +150,7 @@ const systemZhCN: SystemResource = {
   'status.reloadPage': '重新加载页面',
   'status.retryFailedDescription':
     '仍然无法加载。可以重新加载整个页面，但本页未保存的修改可能丢失。',
-  'navigation.brandHome': 'NocoBase 首页',
+  'navigation.brandHome': '{{title}} 首页',
   'navigation.brandApps': 'NocoBase 应用',
   'routeOverlay.close': '关闭',
   'routeOverlay.discardTitle': '放弃修改？',

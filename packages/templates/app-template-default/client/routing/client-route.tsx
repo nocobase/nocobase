@@ -38,7 +38,8 @@ export interface ClientRouteProps {
 type ClientRouteRegion = 'page' | 'child-page' | 'overlay';
 
 const REGION_CLASS_NAMES: Record<ClientRouteRegion, string> = {
-  page: 'min-h-[calc(100svh-4rem)]',
+  // The content area's height (`AppLayout`), whatever the header's and any banner's.
+  page: 'min-h-full',
   'child-page': 'min-h-full',
   overlay: 'min-h-40',
 };

@@ -15,6 +15,7 @@ import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
 import { SettingsRedirect } from './settings-redirect.js';
 import { SETTINGS_REDIRECTS } from '#lib/settings-redirects';
+import { useShellConfig } from '#lib/shell-config';
 
 export interface AppRouterProps {
   readonly clientRoutes: readonly AppClientRegisteredRoute[];
@@ -51,9 +52,15 @@ function RequiredPageLayout({
 }
 
 export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
+  // `client.systemSettings.enabled: false` mounts no System settings page, so `/settings` is not found.
+  const settingsEnabled = useShellConfig().systemSettings.enabled;
   const routeGroups = useMemo(() => {
     // Settings pages render in the same shell, under the application's own Settings group.
-    const routes = withSettingsShell(clientRoutes);
+    const routes = withSettingsShell(
+      settingsEnabled
+        ? clientRoutes
+        : clientRoutes.filter((route) => route.surface !== 'systemSettings'),
+    );
     const required = filterRouteTree(
       routes,
       (route) => route.auth === 'required',
@@ -64,7 +71,7 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
       required,
       hasStandalone: hasStandaloneRoutes(required),
     };
-  }, [clientRoutes]);
+  }, [clientRoutes, settingsEnabled]);
 
   return (
     <Routes>

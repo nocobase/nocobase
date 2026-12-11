@@ -34,7 +34,7 @@ export default function KnowledgePage({
 }: KnowledgePageProps = {}): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-knowledge');
   return (
-    <section className='h-[calc(100svh-4rem)] min-h-96 p-4 md:p-6'>
+    <section className='h-full min-h-96 p-4 md:p-6'>
       <KnowledgeView
         space={space}
         titleActions={titleActions}

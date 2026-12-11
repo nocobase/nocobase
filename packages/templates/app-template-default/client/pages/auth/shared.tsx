@@ -1,9 +1,11 @@
-import { resolveAssetUrl } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Blocks, ShieldCheck, Sparkles } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { AuthSplitLayout } from '#extensions/nocobase-auth-split-layout/auth-split-layout';
+import { useShellConfig } from '#lib/shell-config';
+
+import { ThemedLogo } from '../../layouts/components/app-brand.js';
 
 import './auth-page.css';
 
@@ -26,6 +28,8 @@ export function AuthPage({
   title,
 }: AuthPageProps): ReactElement {
   const { t } = useTranslation();
+  // The square mark and the title of `client.app`, as in the collapsed sidebar.
+  const { brand } = useShellConfig();
   return (
     <AuthSplitLayout
       aside={<BrandPanel />}
@@ -33,20 +37,14 @@ export function AuthPage({
       className={['auth-page', className].filter(Boolean).join(' ')}
       description={description}
       logo={
-        <>
-          <img
-            alt=''
-            className='dark:hidden'
-            src={resolveAssetUrl('/assets/logo-mark.png')}
-          />
-          <img
-            alt=''
-            className='hidden dark:block'
-            src={resolveAssetUrl('/assets/logo-mark-dark.png')}
-          />
-        </>
+        <ThemedLogo
+          alt=''
+          dark={brand.logo.markDark}
+          fallback={<span aria-hidden />}
+          light={brand.logo.mark}
+        />
       }
-      name={t('app.title')}
+      name={brand.title}
       title={title}
     >
       {children}

@@ -114,6 +114,10 @@ const settings = {
   title: 'System settings',
   back: 'Back',
   navigation: 'Settings navigation',
+  open: 'Open system settings',
+  search: 'Find a setting',
+  clearSearch: 'Clear search',
+  noMatches: 'No matching settings',
   personal: {
     title: 'Personal settings',
     navigation: 'Personal settings navigation',

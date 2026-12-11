@@ -32,6 +32,7 @@ import { NavigationMenu } from './components/navigation-menu.js';
 import { HeaderActions } from './components/header-actions.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
 import { SettingsBack } from './components/settings-back.js';
+import { SettingsNavigation } from './components/settings-navigation.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   buildPersonalSettingsNavigation,
@@ -41,6 +42,7 @@ import {
   selectedNavigationId,
 } from '../routing/route-navigation.js';
 import { SETTINGS_HOME } from '#lib/navigation-transform';
+import { useShellConfig } from '#lib/shell-config';
 import {
   isPersonalSettingsPath,
   isSettingsPath,
@@ -67,13 +69,15 @@ export function AppLayout({
 
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  // `client.systemSettings.entry` and `client.app.watermark` from config.yml, rendered into the page.
+  const { systemSettings, brand } = useShellConfig();
   // The router already gathers settings pages under the Settings group; a layout given the registered routes does too.
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
   const { items, denied, loading } = useRouteNavigation(routes);
   const access = useMemo(() => ({ denied, loading }), [denied, loading]);
   // System and personal settings pages replace the application's menu with their own, the way back first; elsewhere
-  // the single System settings entry stands apart at the bottom of the menu, and personal settings open from the
-  // account menu.
+  // the single System settings entry stands apart at the bottom of the menu or in the header, as the configuration
+  // places it, and personal settings open from the account menu.
   const hasPersonalSettings = routes.some(
     (route) => route.surface === 'personalSettings',
   );
@@ -133,7 +137,9 @@ export function AppLayout({
               footer={
                 <>
                   {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
-                  {!inSettings && settingsEntry.length ? (
+                  {!inSettings &&
+                  systemSettings.entry === 'sidebar' &&
+                  settingsEntry.length ? (
                     <div className='shrink-0 border-t border-sidebar-border'>
                       <NavigationMenu
                         items={settingsEntry}
@@ -142,17 +148,25 @@ export function AppLayout({
                       />
                     </div>
                   ) : null}
-                  <AppSidebarFooter />
+                  <AppSidebarFooter inSettings={inSettings} />
                 </>
               }
             >
               {inSettings ? <SettingsBack /> : null}
               {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
-              <NavigationMenu
-                items={menuItems}
-                label={navigationLabel}
-                selectedKey={selectedKey}
-              />
+              {inSettings && !inPersonalSettings ? (
+                <SettingsNavigation
+                  items={menuItems}
+                  label={navigationLabel}
+                  selectedKey={selectedKey}
+                />
+              ) : (
+                <NavigationMenu
+                  items={menuItems}
+                  label={navigationLabel}
+                  selectedKey={selectedKey}
+                />
+              )}
             </AppSidebar>
             <div className='flex min-w-0 flex-1 flex-col'>
               <LayoutHeader className='sticky top-0 z-40 justify-between'>
@@ -162,13 +176,20 @@ export function AppLayout({
                   {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
                   <Breadcrumbs denied={denied} />
                 </div>
-                <HeaderActions />
+                <HeaderActions
+                  systemSettings={
+                    systemSettings.entry === 'header' &&
+                    settingsEntry.length > 0
+                  }
+                />
               </LayoutHeader>
               {/* The content row: the page, and beside it the asides plugins register (such as the Agent panel),
             which take the width they need while the page narrows. */}
               <div className='relative flex min-h-0 flex-1'>
                 <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
-                  <BrandWatermark className='-z-10' />
+                  {brand.watermark ? (
+                    <BrandWatermark className='-z-10' />
+                  ) : null}
                   {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
                   <div className='h-full overflow-y-auto'>

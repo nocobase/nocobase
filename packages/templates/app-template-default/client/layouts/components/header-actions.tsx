@@ -35,7 +35,22 @@ import { useIsMobile } from '#hooks/use-mobile';
 
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { routeKey } from '../../routing/route-navigation.js';
+import { SystemSettingsButton } from './system-settings-button.js';
 import { UserMenu } from './user-menu.js';
+
+/**
+ * The System settings entry as a header action. It sits last among the ordinary actions, just left of the account
+ * menu, and on a phone moves into More with them.
+ */
+const SYSTEM_SETTINGS_HEADER_ACTION: AppClientRegisteredHeaderAction =
+  Object.freeze({
+    name: 'systemSettings',
+    order: Number.MAX_SAFE_INTEGER,
+    component: SystemSettingsButton,
+    auth: 'required',
+    packageName: '@nocobase/app-template-default',
+    source: 'application',
+  });
 
 /**
  * How many shown actions a phone's header holds beside the account menu. With more, the first stays and the rest move
@@ -45,9 +60,15 @@ const PHONE_INLINE_ACTIONS = 2;
 
 /**
  * The header's right-hand actions: the buttons the application and its plugins register (`headerActions`) that the
- * viewer may see, in their order, then the account menu, always last.
+ * viewer may see, in their order, then the account menu, always last. With `systemSettings`, the System settings entry
+ * (`client.systemSettings.entry: header`) follows the ordinary actions; the layout passes it only to a viewer who may
+ * open a settings page.
  */
-export function HeaderActions(): ReactElement {
+export function HeaderActions({
+  systemSettings = false,
+}: {
+  readonly systemSettings?: boolean;
+} = {}): ReactElement {
   const { session } = useAuthentication();
   const actions = useHeaderActions({ signedIn: Boolean(session?.user) });
   const routes = useRouteTree();
@@ -60,10 +81,13 @@ export function HeaderActions(): ReactElement {
       route.children?.forEach(visit);
     };
     if (!loading) routes.forEach(visit);
-    return actions.filter(
+    const allowed = actions.filter(
       ({ routeId }) => routeId === undefined || allowedPages.has(routeId),
     );
-  }, [actions, denied, loading, routes]);
+    return systemSettings
+      ? [...allowed, SYSTEM_SETTINGS_HEADER_ACTION]
+      : allowed;
+  }, [actions, denied, loading, routes, systemSettings]);
   return (
     <HeaderActionBar actions={visible}>
       <UserMenu />
