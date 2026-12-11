@@ -61,7 +61,7 @@ NocoBase packages may publish Skills under `.agents/skills/`. Current applicatio
 | -------------------------------------------------------------- | ------------------------------------------------------- |
 | Email, SMS, IM, or in-app messages                             | `@nocobase/app-plugin-notification`                     |
 | Setting up built-in channels: email, SMS, Feishu, DingTalk     | `@nocobase/app-plugin-notification-providers`           |
-| Verification codes, phone binding, step-up confirmation        | `@nocobase/app-plugin-verification` (install separately) |
+| Verification codes, phone binding, step-up confirmation        | `@nocobase/app-plugin-verification` (install on demand) |
 | Knowledge bases, document spaces, search and document review   | `@nocobase/app-plugin-knowledge`                        |
 | Approval processes, joint decisions and approval tasks         | `@nocobase/app-plugin-approval` (commercial Pro plugin) |
 | Roles, permissions, per-user or per-record access              | `@nocobase/app-plugin-authorization`                    |
