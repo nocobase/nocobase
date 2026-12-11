@@ -29,6 +29,17 @@ describe('applyConfigChanges', () => {
     expect(edited.revision).toBe(configTextRevision(edited.text));
   });
 
+  it('keeps the existing comment when replacing a value with a collection', () => {
+    const edited = applyConfigChanges(
+      'config:\n  locked: [] # Locked paths\n',
+      [{ op: 'set', path: 'config.locked', value: ['logging.level'] }],
+    );
+    expect(edited.text).toContain('# Locked paths');
+    expect(parse(edited.text)).toEqual({
+      config: { locked: ['logging.level'] },
+    });
+  });
+
   it('preserves the exact text for equal values and repeated changes that cancel out', () => {
     const text = 'logging: { level: "info", format: json }\n';
     expect(

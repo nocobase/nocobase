@@ -313,6 +313,64 @@ describe('runConfigSet', () => {
     ).rejects.toMatchObject({ reason: 'environment-variable-missing' });
   });
 
+  it('blocks an existing environment variable name on a sensitive path unless explicitly literal', async () => {
+    const { rootDir, configFile, loadRuntime } = await createApplication();
+    const options = {
+      rootDir,
+      loadRuntime,
+      assignments: ['database.connections.main.password=MAIN_DB_PASSWORD'],
+      environment: { MAIN_DB_PASSWORD: 'fixture-private-value' },
+    };
+    await expect(runConfigSet(options)).rejects.toMatchObject({
+      reason: 'invalid-assignment',
+      message: expect.stringContaining('--literal'),
+    });
+    expect(await readFile(configFile, 'utf8')).toBe(FILE);
+    const written = await runConfigSet({ ...options, literal: true });
+    expect(await readFile(configFile, 'utf8')).toContain(
+      'password: MAIN_DB_PASSWORD',
+    );
+    expect(JSON.stringify(written)).not.toContain('fixture-private-value');
+  });
+
+  it('validates a JSON file batch atomically and keeps comments on a valid write', async () => {
+    const fixture = await createApplication();
+    const patch = path.join(fixture.rootDir, 'patch.json');
+    const command = bindAppCommand(AppConfigSet, fixture);
+    const value = { provider: 'resend', from: 'App <a@b.example>' };
+    await writeFile(
+      patch,
+      JSON.stringify({ 'mailers.system': value, 'logging.level': 'loud' }),
+    );
+    const invalid = await runAppCommand(command, [
+      '--from-file',
+      patch,
+      '--json',
+    ]);
+    expect(invalid.exitCode).toBe(2);
+    expect(invalid.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_INVALID',
+        details: {
+          paths: [expect.objectContaining({ path: 'logging.level' })],
+        },
+      },
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toBe(FILE);
+    await writeFile(patch, JSON.stringify([{ path: 'mailers.system', value }]));
+    const valid = await runAppCommand(command, [
+      '--from-file',
+      patch,
+      '--json',
+    ]);
+    expect(valid.json()).toMatchObject({
+      result: { data: { target: 'file', takesEffect: 'restart' } },
+    });
+    const written = await readFile(fixture.configFile, 'utf8');
+    expect(written).toContain('# The application configuration.');
+    expect(written).toContain('from: App <a@b.example>');
+  });
+
   it('warns when a secret is given on the command line', async () => {
     const { rootDir, loadRuntime } = await createApplication();
 
@@ -341,7 +399,7 @@ describe('runConfigSet', () => {
 
     expect(result.warnings).toEqual([
       expect.stringContaining(
-        'server.port was written, but the application still reads a different value',
+        'server.port was changed in config.yml, but environment variable APP_SERVER_PORT overrides it',
       ),
     ]);
   });
@@ -438,13 +496,19 @@ describe('config set --json', () => {
           unknownToDefaults: [],
           unchanged: [],
           shadowed: [{ path: 'server.port', variable: 'APP_SERVER_PORT' }],
+          target: 'file',
+          storeName: 'none',
+          takesEffect: 'shadowed',
+          suggestions: [
+            { message: expect.stringContaining('APP_SERVER_PORT') },
+          ],
           unconfirmed: [],
         },
       },
       warnings: [
         expect.stringContaining('looks like a secret'),
         expect.stringContaining(
-          'server.port was written, but the application still reads a different value',
+          'server.port was changed in config.yml, but environment variable APP_SERVER_PORT overrides it',
         ),
       ],
     });
@@ -456,9 +520,9 @@ describe('config set --json', () => {
     });
 
     expect(output.stdout).toContain('Updated ');
-    expect(output.stdout).not.toContain('server.port was written');
+    expect(output.stdout).not.toContain('server.port was changed');
     // oclif wraps a warning to the terminal width, so only its start is compared.
-    expect(output.stderr).toContain('Warning: server.port was written');
+    expect(output.stderr).toContain('Warning: server.port was changed');
   });
 
   it('sends an unconfigured application to config init, as a command it can run', async () => {
@@ -594,6 +658,8 @@ describe('configuration file commands', () => {
     });
     const edit = await runAppCommand(bindAppCommand(AppConfigSet, context), [
       'logging.level=trace',
+      '--target',
+      'file',
       '--json',
     ]);
     expect(edit.json()).toMatchObject({
@@ -625,6 +691,8 @@ describe('configuration file commands', () => {
     };
     const edit = await runAppCommand(bindAppCommand(AppConfigSet, context), [
       'logging.level=info',
+      '--target',
+      'file',
       '--json',
     ]);
     expect(edit.json()).toMatchObject({ ok: true });
@@ -1339,6 +1407,137 @@ describe('configuration store commands', () => {
     context: Parameters<typeof bindAppCommand>[1],
     argv: readonly string[],
   ) => runAppCommand(bindAppCommand(command, context), [...argv, '--json']);
+
+  it('uses the probe revision to set and reset the store without removing the file baseline', async () => {
+    const context = await storeApplication(
+      {},
+      'config:\n  store:\n    type: memory\nlogging:\n  level: warn\n',
+    );
+    const probe = await run(AppConfigGet, context, [
+      'logging.level',
+      '--explain',
+    ]);
+    const revision = String(context.snapshot().revision);
+    expect(probe.json()).toMatchObject({
+      result: { data: { revisions: { store: revision } } },
+    });
+    const written = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--if-revision',
+      revision,
+    ]);
+    expect(written.json()).toMatchObject({
+      result: {
+        data: { target: 'store', storeName: 'memory', takesEffect: 'now' },
+      },
+    });
+    const stale = await run(AppConfigSet, context, [
+      'logging.level=trace',
+      '--if-revision',
+      revision,
+    ]);
+    expect(stale.exitCode).toBe(2);
+    expect(stale.json()).toMatchObject({
+      error: { code: 'CONFIG_REVISION_CONFLICT' },
+    });
+    expect(context.snapshot().entries).toMatchObject({
+      'logging.level': 'debug',
+    });
+    await run(AppConfigUnset, context, ['logging.level']);
+    const repeat = await run(AppConfigUnset, context, ['logging.level']);
+    expect(repeat.json()).toMatchObject({
+      result: {
+        data: {
+          target: 'store',
+          takesEffect: 'unchanged',
+          hint: expect.stringContaining('--target file'),
+        },
+      },
+    });
+    expect(await readFile(context.configFile, 'utf8')).toContain('level: warn');
+    expect(context.snapshot().entries).toEqual({});
+  });
+
+  it('edits only the file for bootstrap and locked paths, and refuses mixed batches before opening the store', async () => {
+    const fixture = await storeApplication(
+      {},
+      'config:\n  store:\n    type: memory\n  locked: [logging.level]\n',
+    );
+    const context = { ...fixture, createApp: vi.fn(fixture.createApp) };
+    const written = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      'database.connections.main.host=db.internal',
+    ]);
+    expect(written.json()).toMatchObject({
+      result: {
+        data: { target: 'file', storeName: 'memory', takesEffect: 'restart' },
+      },
+    });
+    const locked = await readFile(context.configFile, 'utf8');
+    expect(locked).toContain('host: db.internal');
+    const unlocked = FILE + 'config:\n  store:\n    type: memory\n';
+    await writeFile(context.configFile, unlocked);
+    const mixed = await run(AppConfigSet, context, [
+      'logging.level=trace',
+      'database.connections.main.host=elsewhere',
+    ]);
+    expect(mixed.exitCode).toBe(2);
+    expect(mixed.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_MIXED_TARGET',
+        details: {
+          filePaths: ['database.connections.main.host'],
+          storePaths: ['logging.level'],
+        },
+      },
+    });
+    expect(await readFile(context.configFile, 'utf8')).toBe(unlocked);
+    expect(context.createApp).not.toHaveBeenCalled();
+  });
+
+  it('reports the saved file edit on a strict shadowing failure', async () => {
+    const context = await storeApplication();
+    await run(AppConfigSet, context, ['logging.level=debug']);
+    const result = await run(AppConfigSet, context, [
+      'logging.level=warn',
+      '--target',
+      'file',
+      '--fail-on-shadowed',
+    ]);
+    expect(result.exitCode).toBe(2);
+    expect(result.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_SHADOWED',
+        details: {
+          target: 'file',
+          storeName: 'memory',
+          takesEffect: 'shadowed',
+        },
+        suggestions: expect.arrayContaining([
+          {
+            message: expect.stringContaining(
+              'config set logging.level=<value> --target store',
+            ),
+          },
+          expect.objectContaining({
+            run: {
+              command: 'pnpm',
+              args: [
+                'nocobase',
+                'config',
+                'unset',
+                'logging.level',
+                '--target',
+                'store',
+              ],
+            },
+          }),
+        ]),
+      },
+    });
+    expect(await readFile(context.configFile, 'utf8')).toContain('level: warn');
+    expect(context.snapshot().entries['logging.level']).toBe('debug');
+  });
 
   it('writes, previews and resets stored values without starting the application', async () => {
     const context = await storeApplication();
@@ -2141,12 +2340,18 @@ describe('configuration store commands', () => {
       '--target',
       'store',
     ]);
-    const unset = await run(AppConfigUnset, context, ['logging.level']);
+    const unset = await run(AppConfigUnset, context, [
+      'logging.level',
+      '--target',
+      'file',
+    ]);
     expect(unset.json()).toMatchObject({
       result: {
         data: { shadowed: [{ path: 'logging.level', by: 'store' }] },
       },
-      warnings: [expect.stringContaining('--target store')],
+      warnings: expect.arrayContaining([
+        expect.stringContaining('--target store'),
+      ]),
     });
     const listed = await run(AppConfigList, context, []);
     expect(listed.json()).toMatchObject({

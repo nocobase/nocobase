@@ -500,10 +500,24 @@ export class AppConfig {
     );
   }
 
-  public async preview(filePath: string): Promise<AppConfigPreview> {
-    const replacement = configFileSource(filePath);
-    const first = this.sources.findIndex(
-      (source) => source.filePath !== undefined,
+  public async preview(
+    filePath: string,
+    text?: string,
+  ): Promise<AppConfigPreview> {
+    let replacement = configFileSource(filePath);
+    if (text !== undefined) {
+      replacement = {
+        ...replacement,
+        provider: {
+          ...replacement.provider,
+          read: async () => ({ kind: 'bytes', value: Buffer.from(text) }),
+        },
+      };
+    }
+    const first = this.sources.findIndex((source) =>
+      text === undefined
+        ? source.filePath !== undefined
+        : source.filePath === replacement.filePath,
     );
     const sources = [...this.sources];
     sources.splice(first === -1 ? 0 : first, first === -1 ? 0 : 1, replacement);
@@ -1378,6 +1392,13 @@ export class AppConfig {
         ),
       ]);
     }
+  }
+
+  /** Whether deployment policy permits a store write, without consulting the backend. */
+  public canWriteToStore(path: string): boolean {
+    return (
+      this.refusalFor(path, this.candidate.known.raw(), true) === undefined
+    );
   }
 
   /** Why a store write to `path` is refused, leaving out an environment variable, which only hides the stored value. */

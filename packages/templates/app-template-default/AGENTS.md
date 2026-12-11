@@ -8,7 +8,7 @@ Build application-specific features directly in the application by default. Use 
 
 - Declare new fields, change code defaults, or grant store write access in `server/config/*.ts`.
 - Before choosing a write target, run `pnpm nocobase config get <path> --explain --json` and read its source, policy, and matching revision.
-- Use `pnpm nocobase config set <key>=<value>` for a deployment value. Add `--target store` for a writable runtime setting and use the corresponding target with `config unset`.
+- Use `pnpm nocobase config set <key>=<value>` or `config unset <key>`. The default `--target auto` selects the configured store for writable paths and `config.yml` for other paths.
 - Pin `--target file` or `--target store` in CI and deployment scripts. If an environment variable wins, change or remove it at its source.
 - Run `pnpm nocobase config check` after editing. Start with `get`, `set`, `unset`, and `check`, then follow the command's advice for discovery or repair.
 

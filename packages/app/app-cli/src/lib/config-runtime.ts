@@ -9,6 +9,7 @@ import {
   configNodeStatusReaderToken,
   configStoreHints,
   configStoreRegistryToken,
+  resolveConfigStoreType,
   type ConfigStoreHints,
   configNotifierToken,
   summarizeConfigNodes,
@@ -16,6 +17,7 @@ import {
   type AppConfigUpdateResult,
   type ConfigClusterStatus,
 } from '@nocobase/app-server/config';
+import { prepareRuntimeDatabaseDrivers } from '@nocobase/app-server/runtime';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import {
   ConfigStoreError,
@@ -23,7 +25,7 @@ import {
   type ConfigMap,
 } from '@nocobase/config';
 
-import { CommandError } from '../command/errors.ts';
+import { CommandError, type CommandSuggestion } from '../command/errors.ts';
 import { nocobaseCommand } from '../command/invocation.ts';
 import { withAppInstance } from '../command/lifecycle.ts';
 import type { AppCommandContext } from '../context.ts';
@@ -189,14 +191,23 @@ function storeDisabled(hints: ConfigStoreHints): CommandError {
 export async function withConfigStore<T>(
   context: Context,
   fn: (app: Application) => Promise<T>,
+  options?: { readonly prepareDatabaseDrivers?: boolean },
 ): Promise<T> {
   let showPath: ((path: string) => string) | undefined;
   let hints: ConfigStoreHints | undefined;
   try {
-    return await withAppInstance(context, async (app) => {
+    return await withAppInstance(context, async (app, runtime) => {
       showPath = (path) => publicStorePath(app, path);
       app.registerProviders();
       hints = storeHintsOf(app);
+      if (options?.prepareDatabaseDrivers) {
+        const registry = app.container.resolveIfCreated(
+          configStoreRegistryToken,
+        );
+        const type = resolveConfigStoreType(app.config);
+        if (registry?.optionsOf(type)?.requiresDatabase)
+          await prepareRuntimeDatabaseDrivers(runtime.config);
+      }
       await app.attachConfigStore({ allowInvalid: true });
       if (configOf(app).status().store.name === 'none')
         throw storeDisabled(hints);
@@ -224,12 +235,15 @@ async function announce(app: Application, revision: string): Promise<boolean> {
 /** The update result `PATCH /api/config` returns, for a store write from the command line. */
 export interface ConfigStoreWriteResult extends Omit<
   AppConfigUpdateResult,
-  'changed'
+  'changed' | 'takesEffect'
 > {
   /** Whether the store changed; `false` keeps the revision and announces nothing. */
   readonly changed: boolean;
   readonly changedPaths: readonly string[];
   readonly target: 'store';
+  readonly storeName: string;
+  readonly takesEffect: AppConfigUpdateResult['takesEffect'] | 'unchanged';
+  readonly suggestions?: readonly CommandSuggestion[];
   /** Whether running instances were told at once; otherwise they apply the change at their next poll. */
   readonly announced: boolean;
 }
@@ -299,8 +313,13 @@ export async function writeConfigStore(
     })),
     changed: changed.length > 0,
     changedPaths: show(changed),
-    hint: text(hint),
+    hint:
+      changed.length === 0
+        ? 'The stored configuration is unchanged.'
+        : text(hint),
+    takesEffect: changed.length === 0 ? 'unchanged' : rest.takesEffect,
     target: 'store',
+    storeName: configOf(app).status().store.name,
     announced,
   };
 }

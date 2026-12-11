@@ -1,7 +1,11 @@
-import { isDeepStrictEqual } from 'node:util';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { text } from 'node:stream/consumers';
 
-import { Config, type ConfigChange } from '@nocobase/config';
+import { Config, type ConfigChange, type ConfigValue } from '@nocobase/config';
 import {
+  AppConfigInvalidError,
+  resolveConfigStoreType,
   variantOf,
   type ConfigVariantMatch,
 } from '@nocobase/app-server/config';
@@ -13,16 +17,21 @@ import {
   assertRevision,
   editConfigFile,
   isMapping,
-  loadConfigSnapshot,
-  readConfigFile,
+  readConfigFileFromRuntime,
+  tryLoadRuntime,
   sensitivePath,
   valueAt,
   variableFor,
+  type ConfigFile,
+  type ConfigFileWriteOutcome,
   type ConfigSnapshot,
   type ConfigWriteOptions,
   type PlannedChange,
   type ShadowedPath,
 } from './config-edit.ts';
+import type { AppCommandRuntime } from '../context.ts';
+import { configStoreCommandError } from './config-runtime.ts';
+import { fileShadows, fileWriteOutcome } from './config-write.ts';
 import { closestKey, exampleSections } from './config-keys.ts';
 
 export { ConfigFileError as ConfigSetError } from './config-edit.ts';
@@ -30,9 +39,13 @@ export { ConfigFileError as ConfigSetError } from './config-edit.ts';
 export interface ConfigSetOptions extends ConfigWriteOptions {
   readonly assignments: readonly string[];
   readonly fromEnv?: boolean;
+  readonly literal?: boolean;
+  readonly jsonValue?: boolean;
+  readonly fromFile?: string;
+  readonly stdin?: boolean;
 }
 
-export interface ConfigSetResult {
+export interface ConfigSetResult extends ConfigFileWriteOutcome {
   readonly configFile: string;
   readonly revision: string;
   readonly changed: readonly string[];
@@ -46,25 +59,44 @@ export interface ConfigSetResult {
 }
 
 type Assignment = Extract<ConfigChange, { op: 'set' }>;
+type SetInput = Pick<
+  ConfigSetOptions,
+  | 'assignments'
+  | 'fromEnv'
+  | 'literal'
+  | 'jsonValue'
+  | 'fromFile'
+  | 'stdin'
+  | 'environment'
+>;
 
 export async function runConfigSet(
   options: ConfigSetOptions,
 ): Promise<ConfigSetResult> {
-  const changes = options.assignments.map((raw) =>
-    parseAssignment(
-      raw,
-      options.fromEnv === true,
-      options.environment ?? process.env,
-    ),
-  );
-  if (changes.length === 0) {
-    throw new ConfigFileError(
-      'invalid-assignment',
-      'Nothing to set. Pass one or more key=value assignments.',
+  const changes = await readConfigAssignments(options);
+  const runtime = await tryLoadRuntime(options.loadRuntime);
+  try {
+    checkSecretAssignments(changes, options, runtime);
+    const file = await readConfigFileFromRuntime(options, true, runtime, true);
+    return await setConfigFile(
+      file,
+      changes,
+      options,
+      runtime,
+      runtime ? resolveConfigStoreType(runtime.config) : 'none',
     );
+  } finally {
+    await runtime?.scope.destroy();
   }
+}
 
-  const file = await readConfigFile(options, true);
+export async function setConfigFile(
+  file: ConfigFile,
+  changes: readonly Assignment[],
+  options: SetInput & Pick<ConfigWriteOptions, 'dryRun' | 'ifRevision'>,
+  runtime: AppCommandRuntime | undefined,
+  storeName: string,
+): Promise<ConfigSetResult> {
   assertRevision(options.ifRevision, file.revision);
   const known = new Set([
     ...Object.keys(file.config?.defaults ?? {}),
@@ -73,8 +105,13 @@ export async function runConfigSet(
   ]);
   const warnings: string[] = [];
   const assignments = new Map(changes.map((change) => [change.path, change]));
-  for (const key of assignments.keys()) {
-    if (!options.fromEnv && sensitivePath(key, file.config)) {
+  for (const [key, { value }] of assignments) {
+    if (
+      !options.fromEnv &&
+      !options.fromFile &&
+      !options.stdin &&
+      containsSensitiveAssignment(key, value, file.config)
+    ) {
       warnings.push(
         `${key} looks like a secret and was given on the command line, where it stays in the shell history. Prefer --from-env.`,
       );
@@ -96,19 +133,35 @@ export async function runConfigSet(
     );
   }
 
-  const { missing: _missing, ...edit } = await editConfigFile(
-    file,
-    changes,
-    options,
-  );
-  const wrote = !options.dryRun && edit.changed.length > 0;
-  const config = wrote
-    ? await loadConfigSnapshot(options.loadRuntime, options.createApp)
-    : file.config;
-  const proposed =
-    wrote && config
-      ? config
-      : previewVariantSelectors(file.config, assignments.values());
+  let proposed = previewVariantSelectors(file.config, changes);
+  const validate =
+    options.jsonValue || options.fromFile !== undefined || options.stdin;
+  const publicPath = (key: string) => runtime?.config.publicPath(key) ?? key;
+  const { missing: _missing, ...edit } = await editConfigFile(file, changes, {
+    ...options,
+    ...(validate
+      ? {
+          preview: async (text: string) => {
+            if (!runtime)
+              throw new ConfigFileError(
+                'config-not-loadable',
+                'The application configuration could not be loaded to validate the JSON edit. Run config check first.',
+              );
+            const { desired, issues } = await runtime.config.preview(
+              file.configFile,
+              text,
+            );
+            if (file.config) proposed = { ...file.config, effective: desired };
+            if (issues.some(({ level }) => level === 'error'))
+              throw configStoreCommandError(
+                new AppConfigInvalidError(issues),
+                publicPath,
+              );
+          },
+        }
+      : {}),
+  });
+  const config = file.config;
   const unknownToDefaults: string[] = [];
   if (proposed) {
     const created = new Set(edit.created);
@@ -138,32 +191,40 @@ export async function runConfigSet(
       'The configuration does not load. Run pnpm nocobase config check for details.',
     );
   }
-  const shadowed: ShadowedPath[] = [];
-  for (const { path, value } of assignments.values()) {
-    if (config?.provenance?.[path]?.source === 'store') {
-      shadowed.push({ path, by: 'store' });
-      warnings.push(
-        `${path} is overridden by the application configuration store.`,
-      );
-      continue;
-    }
-    const variable = variableFor(config, path);
-    const different =
-      config && !isDeepStrictEqual(valueAt(config.effective, path), value);
-    if (!variable && (!different || options.dryRun)) continue;
-    shadowed.push({ path, ...(variable ? { variable } : {}) });
-    if (!options.dryRun && different && wrote) {
-      warnings.push(
-        `${path} was written, but the application still reads a different value: an environment variable overrides it, or this is not the file the application loads.`,
-      );
-    } else if (variable) {
-      warnings.push(`${path} is supplied by an environment variable.`);
+  const shadowed = [...assignments.keys()]
+    .flatMap((key) => fileShadows(config, key))
+    .map((shadow) => ({ ...shadow, path: publicPath(shadow.path) }));
+  const storeAssignments = new Map<string, string>();
+  // Only replay declared enum values that the runtime confirms are safe to show. Other values stay out of suggestions.
+  if (runtime && !options.fromEnv) {
+    for (const { path, by } of shadowed) {
+      const [section, ...parts] = path.split('.');
+      const allowed =
+        config?.rules.get(section)?.fields?.[parts.join('.')]?.enum;
+      const value = assignments.get(path)?.value;
+      if (
+        by === 'store' &&
+        allowed?.some((choice) => Object.is(choice, value)) &&
+        !sensitivePath(path, config) &&
+        !runtime.config.conceals(path, value)
+      )
+        storeAssignments.set(path, path + '=' + JSON.stringify(value));
     }
   }
+  const outcome = fileWriteOutcome(
+    edit.changed,
+    shadowed,
+    storeName,
+    'set',
+    options.dryRun,
+    storeAssignments,
+  );
+  warnings.push(...outcome.suggestions.map(({ message }) => message));
 
   return {
     configFile: file.configFile,
     ...edit,
+    ...outcome,
     unknownToDefaults,
     shadowed,
     unconfirmed,
@@ -219,6 +280,7 @@ export function parseAssignment(
   raw: string,
   fromEnv: boolean,
   environment: NodeJS.ProcessEnv,
+  jsonValue: boolean = false,
 ): Assignment {
   const separator = raw.indexOf('=');
   const key = separator === -1 ? '' : raw.slice(0, separator).trim();
@@ -250,6 +312,8 @@ export function parseAssignment(
     return { op: 'set', path: key, value };
   }
 
+  if (jsonValue) return { op: 'set', path: key, value: parseJson(text) };
+
   const document = parseDocument(text);
   if (document.errors.length > 0) {
     throw new ConfigFileError(
@@ -276,10 +340,164 @@ export function parseAssignment(
   )) {
     throw new ConfigFileError(
       'invalid-assignment',
-      `${key} would be set to a list, map or unsupported value. Set one scalar at a time, or edit the file directly.`,
+      `${key} would be set to a list, map or unsupported value. Use --json-value for a JSON array or object.`,
       undefined,
       { key },
     );
   }
   return { op: 'set', path: key, value };
+}
+
+export async function readConfigAssignments(
+  options: SetInput,
+  rootDir: string = process.cwd(),
+): Promise<readonly Assignment[]> {
+  const batch = options.fromFile !== undefined || options.stdin;
+  if (
+    (options.fromFile !== undefined && options.stdin) ||
+    (batch &&
+      (options.assignments.length || options.jsonValue || options.fromEnv)) ||
+    (options.fromEnv && (options.jsonValue || options.literal))
+  ) {
+    throw new ConfigFileError(
+      'invalid-assignment',
+      'Choose one input format: key=value assignments (optionally --json-value or --from-env), --from-file, or --stdin. --literal cannot be combined with --from-env.',
+    );
+  }
+  const changes = batch
+    ? await readJsonBatch(options, rootDir)
+    : options.assignments.map((raw) =>
+        parseAssignment(
+          raw,
+          options.fromEnv === true,
+          options.environment ?? process.env,
+          options.jsonValue,
+        ),
+      );
+  if (!changes.length)
+    throw new ConfigFileError(
+      'invalid-assignment',
+      'Nothing to set. Pass one or more key=value assignments or a non-empty JSON batch.',
+    );
+  return changes;
+}
+
+async function readJsonBatch(
+  options: SetInput,
+  rootDir: string,
+): Promise<Assignment[]> {
+  if (options.stdin && process.stdin.isTTY)
+    throw new ConfigFileError(
+      'invalid-assignment',
+      'Pipe a JSON batch into config set --stdin.',
+    );
+  let raw: string;
+  try {
+    raw =
+      options.fromFile !== undefined
+        ? await readFile(path.resolve(rootDir, options.fromFile), 'utf8')
+        : await text(process.stdin);
+  } catch {
+    throw new ConfigFileError(
+      'invalid-assignment',
+      'Could not read the JSON batch input.',
+    );
+  }
+  const input = parseJson(raw);
+  const entries: unknown[] = isMapping(input)
+    ? Object.entries(input).map(([path, value]) => ({ path, value }))
+    : Array.isArray(input)
+      ? input
+      : [];
+  return entries.map((entry, index) => {
+    if (
+      !isMapping(entry) ||
+      typeof entry.path !== 'string' ||
+      !isConfigPath(entry.path) ||
+      !Object.hasOwn(entry, 'value') ||
+      Object.keys(entry).length !== 2
+    )
+      throw new ConfigFileError(
+        'invalid-assignment',
+        `JSON assignment ${index + 1} must contain a valid dotted path and a value.`,
+      );
+    return { op: 'set', path: entry.path, value: entry.value };
+  });
+}
+
+function parseJson(raw: string): ConfigValue {
+  let value: ConfigValue;
+  try {
+    value = JSON.parse(raw, (key, value: ConfigValue) => {
+      if (
+        ['__proto__', 'constructor', 'prototype'].includes(key) ||
+        (typeof value === 'number' && !Number.isFinite(value))
+      )
+        throw new Error('Unsupported JSON value.');
+      return value;
+    }) as ConfigValue;
+  } catch {
+    // Node can include part of the input in its JSON syntax errors.
+    throw new ConfigFileError(
+      'invalid-assignment',
+      'Pass valid JSON, for example config set --json-value \'config.locked=["logging.level"]\', or pipe \'{"logging.level":"debug"}\' to config set --stdin.',
+    );
+  }
+  return value;
+}
+
+function containsSensitiveAssignment(
+  key: string,
+  value: ConfigValue,
+  config: Pick<ConfigSnapshot, 'rules'> | undefined,
+): boolean {
+  if (sensitivePath(key, config)) return true;
+  if (Array.isArray(value))
+    return value.some((item: ConfigValue) =>
+      containsSensitiveAssignment(key, item, config),
+    );
+  return (
+    isMapping(value) &&
+    Object.entries(value).some(([part, child]) =>
+      containsSensitiveAssignment(key + '.' + part, child, config),
+    )
+  );
+}
+
+export function checkSecretAssignments(
+  changes: readonly Assignment[],
+  options: SetInput,
+  runtime: AppCommandRuntime | undefined,
+): void {
+  if (options.fromEnv || options.literal) return;
+  const environment = options.environment ?? process.env;
+  const config = runtime ? { rules: runtime.config.sectionRules() } : undefined;
+  function matchesVariable(key: string, value: ConfigValue): boolean {
+    if (typeof value === 'string')
+      return (
+        /^[A-Z][A-Z0-9_]{2,}$/u.test(value) &&
+        Object.hasOwn(environment, value) &&
+        sensitivePath(key, config)
+      );
+    if (Array.isArray(value))
+      return value.some((item: ConfigValue) => matchesVariable(key, item));
+    return (
+      isMapping(value) &&
+      Object.entries(value).some(([part, child]) =>
+        matchesVariable(key + '.' + part, child),
+      )
+    );
+  }
+  for (const { path, value } of changes) {
+    if (!matchesVariable(path, value)) continue;
+    const subject =
+      typeof value === 'string'
+        ? JSON.stringify(value)
+        : 'A sensitive value in ' + (runtime?.config.publicPath(path) ?? path);
+    throw new ConfigFileError(
+      'invalid-assignment',
+      subject +
+        ' matches an existing environment variable name. Pass --from-env with a key=ENV_NAME assignment to read its value, or pass --literal to store that text.',
+    );
+  }
 }

@@ -160,6 +160,13 @@ export function applyConfigChanges(
         current.value = replacement.value;
       }
     } else {
+      if (isNode(current)) {
+        replacement.commentBefore = current.commentBefore;
+        replacement.comment = current.comment;
+        replacement.spaceBefore = current.spaceBefore;
+        if ('anchor' in current && 'anchor' in replacement)
+          replacement.anchor = current.anchor;
+      }
       parent.set(key, replacement);
     }
   }
