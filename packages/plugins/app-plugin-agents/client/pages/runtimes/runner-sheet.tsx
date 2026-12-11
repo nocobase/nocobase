@@ -1,8 +1,14 @@
 /** Runtime details: shared header and independent tabs, with settings actions only on Overview. */
-import { useGuardedClose, useUnsavedChangesGuard } from '@nocobase/app-client';
+import {
+  NavigationGuardContext,
+  useGuardedClose,
+  useNavigationGuard,
+  useUnsavedChangesGuard,
+  type UnsavedChangesGuard,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactElement } from 'react';
+import { useContext, useState, type ReactElement } from 'react';
 import {
   listedTools,
   type RunnerPatch,
@@ -47,9 +53,13 @@ export function RunnerSheet({
   readonly runner: RunnerListItem | null;
   readonly onClose: () => void;
 }): ReactElement {
-  // Escape, the backdrop, the close button and Cancel ask before dropping settings that were not saved.
+  // Escape, the backdrop, the close button and Cancel ask before dropping settings that were not saved. Inside the
+  // application the open runtime is in the address, so closing is navigation: one navigation guard asks for every way
+  // out, the browser's back and forward included; elsewhere the close asks itself.
   const guard = useUnsavedChangesGuard();
-  const close = useGuardedClose(guard, onClose);
+  const guarded = useContext(NavigationGuardContext) !== null;
+  const guardedClose = useGuardedClose(guard, onClose);
+  const close = guarded ? onClose : guardedClose;
   return (
     <Sheet
       open={runner !== null}
@@ -62,6 +72,7 @@ export function RunnerSheet({
         data-testid='runner-sheet'
       >
         <UnsavedChangesBoundary guard={guard}>
+          {guarded && runner ? <LeaveQuestion guard={guard} /> : null}
           {runner ? (
             <LoadRunnerDetail
               key={runner.id}
@@ -76,6 +87,16 @@ export function RunnerSheet({
       </SheetContent>
     </Sheet>
   );
+}
+
+/** Leaving the open runtime by any navigation asks about its unsaved settings first. */
+function LeaveQuestion({
+  guard,
+}: {
+  readonly guard: UnsavedChangesGuard;
+}): null {
+  useNavigationGuard(() => guard.confirmDiscard());
+  return null;
 }
 
 function LoadRunnerDetail({

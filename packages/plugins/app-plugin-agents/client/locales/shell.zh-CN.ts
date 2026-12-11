@@ -350,6 +350,7 @@ const shellZhCN: typeof shellEnUS = {
       saved: '已保存团队默认 Agent',
       badge: '团队默认',
       stale: '已不符合条件',
+      loadFailed: '无法加载团队默认 Agent',
     },
   },
   usage: { tabs: { usage: '用量', prices: '价格' } },

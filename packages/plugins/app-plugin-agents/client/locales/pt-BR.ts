@@ -608,6 +608,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       saved: 'Agente padrão da equipe salvo',
       badge: 'Padrão da equipe',
       stale: 'Não atende mais aos requisitos',
+      loadFailed: 'Não foi possível carregar o Agent padrão da equipe',
     },
     clearFilters: 'Limpar filtros',
     emptyDescription:
@@ -2359,6 +2360,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Criar uma habilidade exige permissão para gerenciar habilidades. Peça a um administrador.',
     noMatch: 'Nenhuma habilidade corresponde à pesquisa ou aos filtros.',
     search: 'Pesquisar por nome ou descrição',
+    globalLoadFailed:
+      'Não foi possível carregar quais habilidades estão anexadas globalmente',
+    globalUnknown: 'Desconhecido',
   },
   runWait: {
     capacity:

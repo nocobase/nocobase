@@ -612,6 +612,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       saved: 'Агент команды по умолчанию сохранён',
       badge: 'По умолчанию для команды',
       stale: 'Больше не подходит',
+      loadFailed: 'Не удалось загрузить Agent по умолчанию для команды',
     },
     clearFilters: 'Сбросить фильтры',
     emptyDescription:
@@ -2362,6 +2363,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       'Для создания навыка нужно право управлять навыками. Обратитесь к администратору.',
     noMatch: 'Нет навыков, соответствующих поиску или фильтрам.',
     search: 'Поиск по имени или описанию',
+    globalLoadFailed: 'Не удалось загрузить глобально подключённые навыки',
+    globalUnknown: 'Неизвестно',
   },
   runWait: {
     capacity:

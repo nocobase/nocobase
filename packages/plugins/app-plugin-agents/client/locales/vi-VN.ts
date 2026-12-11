@@ -581,6 +581,7 @@ const viVN: LocaleResource<typeof enUS> = {
       saved: 'Đã lưu tác tử mặc định của nhóm',
       badge: 'Mặc định của nhóm',
       stale: 'Không còn đủ điều kiện',
+      loadFailed: 'Không thể tải Agent mặc định của nhóm',
     },
     clearFilters: 'Xóa bộ lọc',
     emptyDescription:
@@ -2292,6 +2293,8 @@ const viVN: LocaleResource<typeof enUS> = {
       'Tạo kỹ năng cần quyền quản lý kỹ năng. Hãy hỏi quản trị viên.',
     noMatch: 'Không có kỹ năng nào khớp với tìm kiếm hoặc bộ lọc.',
     search: 'Tìm theo tên hoặc mô tả',
+    globalLoadFailed: 'Không thể tải các kỹ năng được đính kèm toàn cục',
+    globalUnknown: 'Không rõ',
   },
   runWait: {
     capacity:

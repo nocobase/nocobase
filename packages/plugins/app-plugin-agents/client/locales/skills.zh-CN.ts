@@ -174,6 +174,8 @@ const skillsZhCN: typeof skillsEnUS = {
     newForbiddenHint: '新建技能需要技能管理权限，请联系管理员。',
     noMatch: '没有符合搜索或筛选条件的技能。',
     search: '搜索名称或描述',
+    globalLoadFailed: '无法加载技能的全局挂载状态',
+    globalUnknown: '未知',
   },
 };
 

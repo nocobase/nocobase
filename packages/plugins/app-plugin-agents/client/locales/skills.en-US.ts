@@ -182,6 +182,8 @@ const skillsEnUS = {
       'Creating a skill needs permission to manage skills. Ask an administrator.',
     noMatch: 'No skill matches the search or filters.',
     search: 'Search name or description',
+    globalLoadFailed: 'Could not load which skills are attached globally',
+    globalUnknown: 'Unknown',
   },
 };
 

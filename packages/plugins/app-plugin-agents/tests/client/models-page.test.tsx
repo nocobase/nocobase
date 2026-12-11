@@ -546,6 +546,124 @@ describe('Agent management › Models', () => {
       expect(within(dialog).getByRole('button', { name })).toBeDisabled();
   });
 
+  it('fetches over the connection typed in this opening, not one typed in an earlier opening', async () => {
+    state.services = [service()];
+    api.routes['POST agents/discoverModels'] = (request) => {
+      const { baseUrl } = request.json as { baseUrl: string | null };
+      return {
+        ok: true,
+        items: [{ id: `from-${(baseUrl ?? '').slice(-3)}`, kind: 'chat' }],
+      };
+    };
+    renderPage(<ModelsPage />);
+    let dialog = await editTeam();
+    let url = within(dialog).getByLabelText('services.connection.baseUrl');
+    await userEvent.type(url, 'a');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'services.models.fetch' }),
+    );
+    expect(
+      await within(dialog).findByRole('listitem', { name: 'from-v1a' }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'actions.cancel' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'unsavedChanges.discard',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    dialog = await editTeam();
+    url = within(dialog).getByLabelText('services.connection.baseUrl');
+    await userEvent.type(url, 'b');
+    // The first change of this opening reads nothing from the earlier opening's list.
+    expect(
+      within(dialog).queryByRole('listitem', { name: 'from-v1a' }),
+    ).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'services.models.fetch' }),
+    );
+    expect(
+      await within(dialog).findByRole('listitem', { name: 'from-v1b' }),
+    ).toBeInTheDocument();
+  });
+
+  it('drops a model test that was still running when the connection changed', async () => {
+    state.services = [service()];
+    let answer!: (value: unknown) => void;
+    api.routes['POST agents/checkConnection'] = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'services.models.test(model=mock-model)',
+      }),
+    );
+    await userEvent.type(
+      within(dialog).getByLabelText('services.connection.baseUrl'),
+      '2',
+    );
+    answer({ ok: true, message: null });
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', {
+          name: 'services.models.test(model=mock-model)',
+        }),
+      ).toBeEnabled(),
+    );
+    expect(within(dialog).queryByText(/services\.models\.testOk/u)).toBeNull();
+  });
+
+  it('shows and saves the same vector size after a model’s kind changes and changes back', async () => {
+    state.services = [
+      service({
+        provider: 'openai',
+        models: [
+          {
+            value: 'embed',
+            label: 'embed',
+            kind: 'embedding',
+            dimensions: null,
+          },
+        ],
+      }),
+    ];
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    const size = () =>
+      within(dialog).getByLabelText('services.models.dimensions(model=embed)');
+    await userEvent.type(size(), '768');
+    const kind = within(dialog).getByRole('combobox', {
+      name: 'services.models.kind(model=embed)',
+    });
+    await userEvent.click(kind);
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'services.models.kinds.chat' }),
+    );
+    await userEvent.click(kind);
+    await userEvent.click(
+      await screen.findByRole('option', {
+        name: 'services.models.kinds.embedding',
+      }),
+    );
+    // A chat model keeps no vector size: the field shows what is saved, nothing.
+    expect(size()).toHaveValue(null);
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'actions.save' }),
+    );
+    await waitFor(() =>
+      expect(sent('PATCH', 'agents/services/team')[0]).toEqual(
+        expect.objectContaining({
+          models: [expect.objectContaining({ dimensions: null })],
+        }),
+      ),
+    );
+  });
+
   it('keeps a vector size out of range as typed, says why, and holds back saving', async () => {
     state.services = [
       service({

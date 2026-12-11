@@ -578,6 +578,7 @@ const idID: LocaleResource<typeof enUS> = {
       saved: 'Agen bawaan tim disimpan',
       badge: 'Default tim',
       stale: 'Tidak lagi memenuhi syarat',
+      loadFailed: 'Tidak dapat memuat Agent default tim',
     },
     clearFilters: 'Hapus filter',
     emptyDescription:
@@ -2297,6 +2298,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Membuat keterampilan memerlukan izin mengelola keterampilan. Minta administrator.',
     noMatch: 'Tidak ada keterampilan yang cocok dengan pencarian atau filter.',
     search: 'Cari nama atau deskripsi',
+    globalLoadFailed: 'Tidak dapat memuat keterampilan yang terikat global',
+    globalUnknown: 'Tidak diketahui',
   },
   runWait: {
     capacity:

@@ -540,6 +540,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       saved: '已儲存團隊預設 Agent',
       badge: '團隊預設',
       stale: '已不符合條件',
+      loadFailed: '無法載入團隊預設 Agent',
     },
     clearFilters: '清除篩選',
     emptyDescription:
@@ -2266,6 +2267,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     newForbiddenHint: '新增技能需要技能管理權限，請聯絡管理員。',
     noMatch: '沒有符合搜尋或篩選條件的技能。',
     search: '搜尋名稱或描述',
+    globalLoadFailed: '無法載入技能的全域附加狀態',
+    globalUnknown: '未知',
   },
   runWait: {
     capacity:

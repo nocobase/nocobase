@@ -19,7 +19,9 @@ export function renderPage(
 ): RenderResult {
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/config']}>{element}</MemoryRouter>
+      <MemoryRouter initialEntries={['/config']}>
+        <NavigationGuardProvider>{element}</NavigationGuardProvider>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

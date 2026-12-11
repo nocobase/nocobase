@@ -793,4 +793,99 @@ describe('skill pages', () => {
     await waitFor(() => expect(screen.queryByTestId('skill-s2')).toBeNull());
     expect(screen.getByTestId('skill-s1')).toBeInTheDocument();
   });
+
+  it('says when global attachments could not be read instead of listing every skill as not attached', async () => {
+    let fail = true;
+    api.routes['agents/skillAttachments/global/default'] = () => {
+      if (fail) throw new FakeApiError(500);
+      return { skillIds: ['s1'] };
+    };
+    renderPage(<SkillsPage />);
+    const error = await screen.findByTestId('skills-global-error');
+    expect(error).toHaveTextContent('skills.globalLoadFailed');
+    expect(
+      within(screen.getByTestId('skill-s1')).getByTestId('skill-global'),
+    ).toHaveTextContent('?');
+    expect(screen.getByTestId('skills-mount-filter')).toBeDisabled();
+    fail = false;
+    fireEvent.click(
+      within(error).getByRole('button', { name: 'common.retry' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('skill-s1')).getByTestId('skill-global'),
+      ).toHaveTextContent('skills.globalMounted'),
+    );
+    expect(screen.queryByTestId('skills-global-error')).toBeNull();
+  });
+
+  it('keeps the restore question open until the version is restored', async () => {
+    let finish!: () => void;
+    api.routes['POST agents/skills/s1/versions/1/restore'] = () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ ...current, version: 3 });
+      });
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    const old = await screen.findByTestId('skill-version-1');
+    fireEvent.click(
+      within(old).getByRole('button', { name: 'skills.versions.restore' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'skills.versions.restore' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(confirm).getByRole('button', { name: 'actions.cancel' }),
+      ).toBeDisabled(),
+    );
+    finish();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  it('offers retrying a version comparison that could not be read', async () => {
+    let fail = true;
+    const older = api.routes['agents/skills/s1/versions/1']!;
+    api.routes['agents/skills/s1/versions/1'] = (request) => {
+      if (fail) throw new FakeApiError(500);
+      return older(request);
+    };
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    const old = await screen.findByTestId('skill-version-1');
+    fireEvent.click(
+      within(old).getByRole('button', { name: 'skills.versions.compare' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('skills.versions.compareFailed'),
+    ).toBeInTheDocument();
+    fail = false;
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'common.retry' }),
+    );
+    expect(
+      await within(dialog).findByText('- Keep them tiny.'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before leaving a new skill draft', async () => {
+    renderRoute(<NewSkillPage />, '/skills/new', '/skills/new');
+    fireEvent.change(await screen.findByLabelText('skills.content'), {
+      target: { value: '---\nname: draft\n---\n' },
+    });
+    fireEvent.click(screen.getByRole('link', { name: 'skills.title' }));
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByLabelText('skills.content')).toHaveValue(
+      '---\nname: draft\n---\n',
+    );
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+  });
 });

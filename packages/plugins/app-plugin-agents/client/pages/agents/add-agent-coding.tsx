@@ -11,6 +11,7 @@ import {
   type AgentTool,
   type ToolInfo,
 } from '@nocobase/agent-protocol';
+import { useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useMutation,
@@ -411,6 +412,13 @@ export function RuntimeForm({
   const [slots, setSlots] = useState('3');
   const [step, setStep] = useState<'choose' | 'install'>('choose');
   const [before, setBefore] = useState<Before | null>(null);
+  // Choices that differ from the defaults, and a registration command already made, are lost when the drawer closes.
+  useUnsavedChanges(
+    step === 'install' ||
+      trust !== 'ownerOnly' ||
+      slots !== '3' ||
+      tools.join() !== DEFAULT_AGENT_TOOLS.join(),
+  );
   const slotsInvalid = !(
     Number.isInteger(Number(slots)) &&
     Number(slots) >= 1 &&

@@ -576,6 +576,7 @@ const koKR: LocaleResource<typeof enUS> = {
       saved: '팀 기본 에이전트를 저장했습니다',
       badge: '팀 기본값',
       stale: '더 이상 해당되지 않음',
+      loadFailed: '팀 기본 Agent를 불러올 수 없습니다',
     },
     clearFilters: '필터 지우기',
     emptyDescription:
@@ -2269,6 +2270,8 @@ const koKR: LocaleResource<typeof enUS> = {
       '스킬을 만들려면 스킬 관리 권한이 필요합니다. 관리자에게 요청하세요.',
     noMatch: '검색 또는 필터와 일치하는 스킬이 없습니다.',
     search: '이름 또는 설명 검색',
+    globalLoadFailed: '전역 연결된 스킬을 불러올 수 없습니다',
+    globalUnknown: '알 수 없음',
   },
   runWait: {
     capacity:

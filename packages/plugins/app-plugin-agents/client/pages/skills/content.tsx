@@ -74,8 +74,11 @@ export function SkillsContent({
     queryFn: () => api.scopeSkills('global', 'default'),
   });
   const global = new Set(globalMounts.data ?? []);
+  // Not read yet, or unreadable: the column and the filter say nothing rather than "not attached".
+  const mountsKnown = globalMounts.data !== undefined;
   const [search, setSearch] = useState('');
-  const [mount, setMount] = useState<MountFilter>('all');
+  const [chosenMount, setChosenMount] = useState<MountFilter>('all');
+  const mount: MountFilter = mountsKnown ? chosenMount : 'all';
   const needle = search.trim().toLowerCase();
   const filtered = needle !== '' || mount !== 'all';
   const matching = (skills.data ?? []).filter(
@@ -143,8 +146,9 @@ export function SkillsContent({
           <Select
             items={mountItems}
             value={mount}
+            disabled={!mountsKnown}
             onValueChange={(value: MountFilter | null) =>
-              setMount(value ?? 'all')
+              setChosenMount(value ?? 'all')
             }
           >
             <SelectTrigger
@@ -163,6 +167,22 @@ export function SkillsContent({
             </SelectContent>
           </Select>
         </div>
+        {globalMounts.isError && !mountsKnown ? (
+          <div
+            role='alert'
+            className='flex flex-wrap items-center gap-2 text-sm text-destructive'
+            data-testid='skills-global-error'
+          >
+            <span>{t('skills.globalLoadFailed')}</span>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => void globalMounts.refetch()}
+            >
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : null}
         {matching.length === 0 ? (
           <div
             className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
@@ -175,7 +195,7 @@ export function SkillsContent({
                 size='sm'
                 onClick={() => {
                   setSearch('');
-                  setMount('all');
+                  setChosenMount('all');
                 }}
               >
                 {t('skills.filters.clear')}
@@ -239,7 +259,15 @@ export function SkillsContent({
                       ) : null}
                     </TableCell>
                     <TableCell data-testid='skill-global'>
-                      {global.has(skill.id) ? (
+                      {!mountsKnown ? (
+                        <span
+                          className='text-muted-foreground'
+                          title={t('skills.globalUnknown')}
+                          aria-label={t('skills.globalUnknown')}
+                        >
+                          ?
+                        </span>
+                      ) : global.has(skill.id) ? (
                         <AgTag tone='violet' dot>
                           {t('skills.globalMounted')}
                         </AgTag>

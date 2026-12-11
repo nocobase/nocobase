@@ -16,7 +16,6 @@ import type { SkillView as SkillViewData } from '../../../../shared/skills.js';
 import { agentsKeys } from '../../../api/keys.js';
 import { AgSection } from '../../../components/ag-section.js';
 import { AgListSkeleton, AgLoadError } from '../../../components/ag-states.js';
-import { AgTag } from '../../../components/ag-tag.js';
 import { PageContainer } from '../../../components/page-container.js';
 import { PageHeader } from '../../../components/page-header.js';
 import {
@@ -143,9 +142,9 @@ function SkillBody({
         title={
           <span className='inline-flex flex-wrap items-center gap-3'>
             <span className='font-mono'>{skill.name}</span>
-            <AgTag tone='grey' className='font-mono'>
+            <Badge variant='secondary' className='font-mono'>
               v{skill.version}
-            </AgTag>
+            </Badge>
           </span>
         }
         description={skill.description}

@@ -590,6 +590,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       saved: 'チームの既定のエージェントを保存しました',
       badge: 'チームの既定',
       stale: '条件を満たしていません',
+      loadFailed: 'チームの既定 Agent を読み込めませんでした',
     },
     clearFilters: 'フィルターをクリア',
     emptyDescription:
@@ -2309,6 +2310,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       'スキルの作成にはスキルの管理権限が必要です。管理者に依頼してください。',
     noMatch: '検索またはフィルターに一致するスキルはありません。',
     search: '名前または説明で検索',
+    globalLoadFailed: 'グローバルに追加されたスキルを読み込めませんでした',
+    globalUnknown: '不明',
   },
   runWait: {
     capacity:

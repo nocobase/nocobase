@@ -24,7 +24,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { FlaskConicalIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 
 import {
   isOpenCodeUrl,
@@ -86,6 +86,9 @@ import {
 } from './model.js';
 import { useServiceAgentsReport } from './service-agents.js';
 import { useModelProviders } from './use-model-providers.js';
+
+/** Counts the editor's openings, so each keeps its own draft lists. */
+let editorSessions = 0;
 
 /** Saving the service, so its dialog stays open until the answer arrives. */
 const SAVE_KEY = ['agents', 'services', 'save'] as const;
@@ -186,6 +189,11 @@ function ServiceForm({
   const [key, setKey] = useState('');
   // Bumped when the provider, base URL or key changes: what was fetched or tested over the old connection is dropped.
   const [connectionRevision, setConnectionRevision] = useState(0);
+  // Read when an answer arrives, so one asked over an earlier connection is dropped.
+  const revisionRef = useRef(0);
+  // This opening of the editor: drafts typed in an earlier opening are never read back from the cache.
+  // oxlint-disable-next-line react/hook-use-state -- Keep this opening's number.
+  const [session] = useState(() => ++editorSessions);
   // What is typed into each embedding model's vector size, kept as typed so a value out of range can be corrected.
   const [dimensionsText, setDimensionsText] = useState<
     Readonly<Record<string, string>>
@@ -224,6 +232,7 @@ function ServiceForm({
         : [
             ...agentsKeys.providerModels(service?.name ?? ''),
             'draft',
+            session,
             connectionRevision,
           ],
     queryFn: async () => {
@@ -238,11 +247,12 @@ function ServiceForm({
       (service.apiKeySet || !provider?.keyRequired),
     retry: false,
     staleTime: 5 * 60_000,
-    // A new service's list is not kept for the next one added.
-    gcTime: service ? undefined : 0,
+    // A draft connection's list, and a new service's, are not kept once the editor closes.
+    gcTime: service && connectionRevision === 0 ? undefined : 0,
   });
   // One model, checked as the kind it is given: a mismatch says which kind it answers as instead.
   const testModel = async (id: string, kind: ModelKind) => {
+    const asked = revisionRef.current;
     setTests((current) => ({ ...current, [id]: { state: 'running' } }));
     const dimensions = offered.get(id)?.dimensions ?? null;
     let check: ModelCheck;
@@ -256,6 +266,8 @@ function ServiceForm({
     } catch (error) {
       check = { ok: false, message: messageOf(error) };
     }
+    // The connection changed while it ran: its answer is about another one.
+    if (revisionRef.current !== asked) return;
     setTests((current) => ({
       ...current,
       [id]: { state: 'done', kind, check },
@@ -319,7 +331,8 @@ function ServiceForm({
 
   /** Forgets what was fetched and tested over the connection as it was. */
   const connectionChanged = () => {
-    setConnectionRevision((current) => current + 1);
+    revisionRef.current += 1;
+    setConnectionRevision(revisionRef.current);
     setKindOf({});
     setTests({});
     test.reset();
@@ -395,9 +408,14 @@ function ServiceForm({
   const rows = modelRows(models, listed.data ?? []).map((row) =>
     row.on ? row : { ...row, kind: kindOf[row.id] ?? row.kind },
   );
+  /** Forgets a vector size typed for `id`: the model's own value shows and is saved again. */
+  const dropDimensionsText = (id: string) =>
+    setDimensionsText(({ [id]: _dropped, ...rest }) => rest);
   const changeKind = (id: string, kind: ModelKind) => {
     if (offered.has(id)) setModels(setModelKind(models, id, kind));
     else setKindOf((current) => ({ ...current, [id]: kind }));
+    // Only an embedding model keeps a vector size; what was typed goes with it.
+    dropDimensionsText(id);
     setTests(({ [id]: _dropped, ...rest }) => rest);
   };
   const query = search.trim().toLowerCase();
@@ -635,7 +653,8 @@ function ServiceForm({
                           checked={row.on}
                           aria-label={row.id}
                           disabled={!canManage}
-                          onCheckedChange={(on: boolean) =>
+                          onCheckedChange={(on: boolean) => {
+                            dropDimensionsText(row.id);
                             setModels(
                               toggleModel(
                                 models,
@@ -644,8 +663,8 @@ function ServiceForm({
                                 provider,
                                 row.kind,
                               ),
-                            )
-                          }
+                            );
+                          }}
                         />
                         <span className='truncate font-mono text-sm'>
                           {row.id}

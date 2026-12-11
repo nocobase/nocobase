@@ -614,6 +614,7 @@ const frFR: LocaleResource<typeof enUS> = {
       saved: 'Agent par défaut de l’équipe enregistré',
       badge: 'Par défaut de l’équipe',
       stale: 'N’est plus éligible',
+      loadFailed: 'Impossible de charger l’Agent par défaut de l’équipe',
     },
     clearFilters: 'Effacer les filtres',
     emptyDescription:
@@ -2383,6 +2384,9 @@ const frFR: LocaleResource<typeof enUS> = {
       'Créer une compétence nécessite l’autorisation de gérer les compétences. Demandez à un administrateur.',
     noMatch: 'Aucune compétence ne correspond à la recherche ou aux filtres.',
     search: 'Rechercher par nom ou description',
+    globalLoadFailed:
+      'Impossible de charger les compétences attachées globalement',
+    globalUnknown: 'Inconnu',
   },
   runWait: {
     capacity:

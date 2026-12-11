@@ -596,6 +596,7 @@ const deDE: LocaleResource<typeof enUS> = {
       saved: 'Standardagent des Teams gespeichert',
       badge: 'Team-Standard',
       stale: 'Nicht mehr zulässig',
+      loadFailed: 'Der Team-Standard-Agent konnte nicht geladen werden',
     },
     clearFilters: 'Filter zurücksetzen',
     emptyDescription:
@@ -2362,6 +2363,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Zum Erstellen eines Skills ist die Berechtigung zum Verwalten von Skills nötig. Wenden Sie sich an einen Administrator.',
     noMatch: 'Kein Skill entspricht der Suche oder den Filtern.',
     search: 'Nach Name oder Beschreibung suchen',
+    globalLoadFailed: 'Global gebundene Skills konnten nicht geladen werden',
+    globalUnknown: 'Unbekannt',
   },
   runWait: {
     capacity:

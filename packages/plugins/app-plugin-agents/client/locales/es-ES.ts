@@ -611,6 +611,7 @@ const esES: LocaleResource<typeof enUS> = {
       saved: 'Se ha guardado el agente predeterminado del equipo',
       badge: 'Predeterminado del equipo',
       stale: 'Ya no cumple los requisitos',
+      loadFailed: 'No se pudo cargar el Agent predeterminado del equipo',
     },
     clearFilters: 'Borrar filtros',
     emptyDescription:
@@ -2373,6 +2374,9 @@ const esES: LocaleResource<typeof enUS> = {
       'Crear una habilidad requiere permiso para gestionar habilidades. Pídeselo a un administrador.',
     noMatch: 'Ninguna habilidad coincide con la búsqueda o los filtros.',
     search: 'Buscar por nombre o descripción',
+    globalLoadFailed:
+      'No se pudo cargar qué habilidades están adjuntas globalmente',
+    globalUnknown: 'Desconocido',
   },
   runWait: {
     capacity:

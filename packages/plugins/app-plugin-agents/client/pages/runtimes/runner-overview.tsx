@@ -13,7 +13,7 @@ import {
   type RunnerTrust,
 } from '../../../shared/runners.js';
 import { AgSection } from '../../components/ag-section.js';
-import { AgTag } from '../../components/ag-tag.js';
+import { Badge } from '../../components/ui/badge.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -122,14 +122,18 @@ function SettingsForm({
   // Every supported tool stays selectable, including one that has not been installed yet.
   const limitTools = AGENT_TOOLS;
   // Compared with the runtime as last read, so a save that comes back leaves nothing unsaved.
+  // Tool switches count for who manages the runtime's tools even without editing its other settings.
+  const canSwitchTools =
+    runner.status !== 'revoked' && (runner.canManageTools ?? editable);
   const dirty =
-    editable &&
-    (name !== runner.name ||
-      slots !== String(runner.slots) ||
-      trust !== runner.trust ||
-      acceptJobs !== runner.acceptJobs ||
-      JSON.stringify(toolSlots) !==
-        JSON.stringify(toolSlotsDraft(runner.toolSlots ?? null)) ||
+    (editable &&
+      (name !== runner.name ||
+        slots !== String(runner.slots) ||
+        trust !== runner.trust ||
+        acceptJobs !== runner.acceptJobs ||
+        JSON.stringify(toolSlots) !==
+          JSON.stringify(toolSlotsDraft(runner.toolSlots ?? null)))) ||
+    (canSwitchTools &&
       AGENT_TOOLS.some(
         (tool) => switched.has(tool) !== toolEnabled(runner, tool),
       ));
@@ -381,9 +385,9 @@ function PolicyView({
             <dd className='flex min-w-0 flex-wrap gap-1'>
               {rule.kind === 'only' ? (
                 rule.patterns.map((pattern) => (
-                  <AgTag key={pattern} tone='grey' className='font-mono'>
+                  <Badge key={pattern} variant='outline' className='font-mono'>
                     {pattern}
-                  </AgTag>
+                  </Badge>
                 ))
               ) : (
                 <span
@@ -419,9 +423,9 @@ function VariablesView({
   return (
     <div className='flex flex-wrap gap-1' data-runner-variables>
       {names.map((name) => (
-        <AgTag key={name} tone='grey' className='font-mono'>
+        <Badge key={name} variant='outline' className='font-mono'>
           {name}
-        </AgTag>
+        </Badge>
       ))}
     </div>
   );

@@ -2273,4 +2273,86 @@ describe('the Agent page', () => {
     await within(sheet).findByTestId('add-agent-source-gemini');
     expect(within(sheet).queryByTestId('add-agent-recheck-gemini')).toBeNull();
   });
+
+  it('asks before closing Add agent with checked models, and keeps them on Keep editing', async () => {
+    api.routes['agents/services'] = () => [deepseek];
+    granted.add('agents.services/read');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    const model = await within(source).findByTestId('add-agent-model-reasoner');
+    fireEvent.click(within(model).getByRole('checkbox'));
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(within(model).getByRole('checkbox')).toBeChecked();
+    fireEvent.keyDown(document.activeElement ?? sheet, { key: 'Escape' });
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'unsavedChanges.discard',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('add-agent')).toBeNull());
+  });
+
+  it('asks before closing Add agent with a typed service key', async () => {
+    api.routes['agents/services'] = () => [];
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        defaultBaseUrl: 'https://api.deepseek.com',
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    fireEvent.change(within(form).getByTestId('add-agent-service-key'), {
+      target: { value: 'sk-typed' },
+    });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(within(form).getByTestId('add-agent-service-key')).toHaveValue(
+      'sk-typed',
+    );
+  });
+
+  it('says the team default could not be read and offers retrying, instead of showing None', async () => {
+    let fail = true;
+    api.routes['agents/chatSettings'] = () => {
+      if (fail) throw new FakeApiError(500);
+      return { defaultAgentId: 'sonnet' };
+    };
+    renderPage(<AgentsPage />);
+    const error = await screen.findByTestId('agents-team-default-error');
+    expect(error).toHaveTextContent('agents.teamDefault.loadFailed');
+    expect(screen.queryByTestId('agents-team-default-select')).toBeNull();
+    fail = false;
+    fireEvent.click(
+      within(error).getByRole('button', { name: 'common.retry' }),
+    );
+    expect(
+      await screen.findByTestId('agents-team-default-select'),
+    ).toHaveTextContent('Claude · Sonnet 5');
+  });
 });

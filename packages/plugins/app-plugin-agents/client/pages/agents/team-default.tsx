@@ -12,10 +12,7 @@ import type { ReactElement } from 'react';
 import type { AgentView } from '../../../shared/agents.js';
 import type { ChatSettings } from '../../../shared/conversations.js';
 import { chatKeys } from '../../chat/keys.js';
-import {
-  eligibleTeamDefault,
-  useTeamDefaultAgentId,
-} from './team-default-state.js';
+import { eligibleTeamDefault, useTeamSettings } from './team-default-state.js';
 import { useChatApi } from '../../chat/use-chat.js';
 import { AgTag } from '../../components/ag-tag.js';
 import {
@@ -25,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select.js';
+import { Button } from '../../components/ui/button.js';
 import { Skeleton } from '../../components/ui/skeleton.js';
 import { useSetting } from '../../hooks/use-access.js';
 import { useNotify } from '../../hooks/use-notify.js';
@@ -41,7 +39,9 @@ export function TeamDefaultBar({
   const notify = useNotify();
   const queryClient = useQueryClient();
   const canManage = useSetting('agents.agents', 'manage');
-  const current = useTeamDefaultAgentId();
+  const settings = useTeamSettings();
+  // Unknown until read: an unreadable setting is never shown as "None", which saving would then write.
+  const current = settings.data?.defaultAgentId;
   const save = useMutation({
     mutationFn: (defaultAgentId: string | null) =>
       api.updateSettings({ defaultAgentId }),
@@ -83,7 +83,22 @@ export function TeamDefaultBar({
           {t('agents.teamDefault.hint')}
         </span>
       </div>
-      {current === undefined ? (
+      {settings.isError && !settings.data ? (
+        <div
+          className='flex items-center gap-2 text-sm text-destructive'
+          role='alert'
+          data-testid='agents-team-default-error'
+        >
+          <span>{t('agents.teamDefault.loadFailed')}</span>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => void settings.refetch()}
+          >
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : current === undefined ? (
         <Skeleton className='h-8 w-full sm:w-64' />
       ) : (
         <Select

@@ -378,6 +378,7 @@ const shellEnUS = {
       saved: 'Team default Agent saved',
       badge: 'Team default',
       stale: 'No longer eligible',
+      loadFailed: 'Could not load the team default Agent',
     },
   },
   usage: { tabs: { usage: 'Usage', prices: 'Prices' } },

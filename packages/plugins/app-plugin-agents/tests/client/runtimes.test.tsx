@@ -8,7 +8,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { RUNNERS_TOPIC } from '../../shared/realtime.js';
 import type { RunnerSummary } from '../../shared/runners.js';
@@ -1941,5 +1941,92 @@ describe('runtimes page', () => {
       await screen.findByRole('option', { name: 'tools.claude' }),
     );
     await waitFor(() => expect(screen.queryByTestId('runner-r3')).toBeNull());
+  });
+
+  function HistoryButtons(): ReactElement {
+    const navigate = useNavigate();
+    return (
+      <>
+        <button type='button' onClick={() => void navigate(-1)}>
+          history-back
+        </button>
+        <button type='button' onClick={() => void navigate(1)}>
+          history-forward
+        </button>
+      </>
+    );
+  }
+
+  it('closes and reopens a runtime with the browser’s back and forward, and keeps unsaved settings when asked', async () => {
+    renderPage(
+      <>
+        <RuntimesPage />
+        <LocationSearch />
+        <HistoryButtons />
+      </>,
+    );
+    await openSheet();
+    fireEvent.click(screen.getByText('history-back'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('runner-sheet')).toBeNull(),
+    );
+    expect(screen.getByTestId('search')).toHaveTextContent(/^$/u);
+    fireEvent.click(screen.getByText('history-forward'));
+    const sheet = await screen.findByTestId('runner-sheet');
+    await within(sheet).findByText('runtimes.detail.general');
+    expect(screen.getByTestId('search')).toHaveTextContent('?runtime=r1');
+    fireEvent.change(within(sheet).getByLabelText('runtimes.edit.name'), {
+      target: { value: 'Studio' },
+    });
+    fireEvent.click(screen.getByText('history-back'));
+    // Asked from the history rather than from inside the sheet, the question is the page's top layer.
+    const confirm = await screen.findByRole('alertdialog', { hidden: true });
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByTestId('search')).toHaveTextContent('?runtime=r1');
+    expect(within(sheet).getByLabelText('runtimes.edit.name')).toHaveValue(
+      'Studio',
+    );
+  });
+
+  it('asks before dropping a tool switch made by who manages only the runtime’s tools', async () => {
+    runners[0] = {
+      ...runners[0]!,
+      canManage: false,
+      canManageTools: true,
+    };
+    renderPage(<RuntimesPage />);
+    const sheet = await openSheet();
+    fireEvent.click(
+      within(within(sheet).getByTestId('runner-tool-claude')).getByRole(
+        'switch',
+      ),
+    );
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'unsavedChanges.title',
+    );
+  });
+
+  it('covers the runtime’s sheet with a backdrop while asking before sharing it', async () => {
+    renderPage(<RuntimesPage />);
+    const sheet = await openSheet();
+    fireEvent.click(
+      within(sheet).getByRole('radio', { name: /^runtimes\.trust\.team/u }),
+    );
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.save' }),
+    );
+    await screen.findByRole('alertdialog');
+    // The nested question renders its own backdrop above the sheet, so the sheet behind cannot be clicked.
+    expect(
+      document.querySelectorAll('[data-slot="alert-dialog-overlay"]'),
+    ).toHaveLength(1);
   });
 });
