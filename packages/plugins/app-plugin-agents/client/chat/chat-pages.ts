@@ -39,3 +39,19 @@ export function useChatPages(chatPath: string): ChatPages {
     return { list, detail };
   }, [routes, chatPath]);
 }
+
+/**
+ * Where "Open in side panel" leaves a full-page conversation for: the location before the chat pages (`returnTo`),
+ * or the application's home when there is none or it is a chat page itself, where the panel stays closed.
+ */
+export function sidePanelTarget(
+  returnTo: string | null | undefined,
+  chatPath: string,
+): string {
+  if (!returnTo) return '/';
+  const pathname = returnTo.split(/[?#]/u, 1)[0] ?? '';
+  const trimmed = pathname.replace(/\/+$/u, '');
+  return trimmed === chatPath || trimmed.startsWith(`${chatPath}/`)
+    ? '/'
+    : returnTo;
+}

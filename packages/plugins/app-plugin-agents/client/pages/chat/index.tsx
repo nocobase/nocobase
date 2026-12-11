@@ -1,14 +1,17 @@
-import {
-  ChatConversationPage,
-  useConversationRoute,
-} from '@nocobase/app-plugin-agents/client/page-kit/agentChat';
+import { useConversationRoute } from '@nocobase/app-plugin-agents/client/page-kit/agentChat';
 import { withAgents } from '@nocobase/app-plugin-agents/client/page-scope';
 import type { ComponentType, ReactElement } from 'react';
+import { Navigate, useLocation } from 'react-router';
 
-/** Compose the agentChat route. */
+/**
+ * Compose the agentChat route: the conversation opens in the conversations workspace, keeping a draft handed over
+ * with the navigation. An application that wants the single-conversation page renders `ChatConversationPage` (also
+ * exported from the page kit) with `useConversationRoute()` here instead.
+ */
 export function AgentChatPage(): ReactElement {
-  const conversation = useConversationRoute();
-  return <ChatConversationPage {...conversation} />;
+  const { workspacePath } = useConversationRoute();
+  const { state, hash } = useLocation();
+  return <Navigate replace to={workspacePath + hash} state={state} />;
 }
 
 const Page: ComponentType = withAgents(AgentChatPage);

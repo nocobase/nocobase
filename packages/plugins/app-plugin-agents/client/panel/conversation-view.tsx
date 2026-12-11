@@ -1039,7 +1039,13 @@ function ConversationBody({
                 {t('chat.emptyTitle', { name: currentName })}
               </p>
               <p className='text-sm text-muted-foreground'>
-                {newChatAgent?.agent?.description || t('chat.emptyDescription')}
+                {newChatAgent?.agent?.description ||
+                  // A full-page conversation has no page behind it to take as context.
+                  t(
+                    panel.onChatPage
+                      ? 'chat.emptyDescriptionPage'
+                      : 'chat.emptyDescription',
+                  )}
               </p>
               <AgentSlotOutlet
                 name='emptyState'

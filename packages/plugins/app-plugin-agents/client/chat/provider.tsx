@@ -124,6 +124,11 @@ export interface ChatPanelValue extends ChatPanelState {
    * `ChatProvider` no `conversationPath`.
    */
   readonly openPage: ((conversationId: string) => void) | null;
+  /**
+   * A full-page conversation view is showing (`ChatPageTracking.enter`). The panel stays closed there, so the same
+   * conversation is never shown twice with two composers; the Agent button and ⌘J / Ctrl+J focus the page's composer.
+   */
+  readonly onChatPage?: boolean;
   /** The full-page view's path of a conversation; null without one. */
   readonly conversationPath: ((conversationId: string) => string) | null;
   /** Switches the panel to one kind of agent (`online` or `runner`); null goes back to choosing it from the agents. */
@@ -165,11 +170,13 @@ export const ChatPanelScope: Provider<ChatPanelValue | null> =
 
 /**
  * Where the person was before they opened the full-page view, so that moving the conversation to the panel ("Open in
- * side panel") takes them back there. The page tells the provider while it is mounted (`enter`); the provider remembers
- * every other location (`returnTo`: path, search and hash; null when the application opened on the page).
+ * side panel") takes them back there. The page tells the provider while it is mounted (`enter`), which closes the panel
+ * and keeps it closed until the last page leaves; the provider remembers every other location (`returnTo`: path,
+ * search and hash; null when the application opened on the page). `focus` is how the Agent button and ⌘J / Ctrl+J
+ * reach the page's composer meanwhile.
  */
 export interface ChatPageTracking {
-  readonly enter: () => () => void;
+  readonly enter: (page?: { readonly focus?: () => void }) => () => void;
   readonly returnTo: () => string | null;
 }
 
@@ -397,6 +404,8 @@ export function ChatProvider({
   // with its location, so the page's own location is not recorded; a page loaded lazily mounts a commit later, after
   // its location was recorded, and then the location before it is the one to go back to.
   const pagesRef = useRef(0);
+  const [onChatPage, setOnChatPage] = useState(false);
+  const pageFocusRef = useRef<(() => void) | null>(null);
   const lastRef = useRef<string | null>(null);
   const beforeRef = useRef<string | null>(null);
   const outsideRef = useRef<string | null>(null);
@@ -412,15 +421,26 @@ export function ChatProvider({
   }, [here]);
   const pageTracking = useMemo<ChatPageTracking>(
     () => ({
-      enter: () => {
-        if (pagesRef.current === 0)
+      enter: (page) => {
+        if (pagesRef.current === 0) {
           outsideRef.current =
             lastRef.current === hereRef.current
               ? beforeRef.current
               : lastRef.current;
+          // Arriving closes the panel: one conversation, one composer. "Open in side panel" opens it again on the
+          // way out, which shows once the page has left.
+          setState((current) =>
+            current.open ? { ...current, open: false, mode: 'docked' } : current,
+          );
+          setOnChatPage(true);
+        }
         pagesRef.current += 1;
+        const focus = page?.focus ?? null;
+        if (focus) pageFocusRef.current = focus;
         return () => {
           pagesRef.current -= 1;
+          if (pageFocusRef.current === focus) pageFocusRef.current = null;
+          if (pagesRef.current === 0) setOnChatPage(false);
         };
       },
       returnTo: () => outsideRef.current,
@@ -446,15 +466,19 @@ export function ChatProvider({
   );
 
   const toggleChat = useCallback(() => {
-    if (state.open) closeChat();
+    // On a full-page conversation the page is the chat: go to its composer rather than opening a second one.
+    if (onChatPage) pageFocusRef.current?.();
+    else if (state.open) closeChat();
     else openChat();
-  }, [state.open, closeChat, openChat]);
+  }, [onChatPage, state.open, closeChat, openChat]);
 
   // ⌘J / Ctrl+J: closed, open and focus the composer; open with focus elsewhere, bring the focus in; inside, close.
+  // On a full-page conversation, focus its composer.
   const shortcutRef = useRef<() => void>(noop);
   useEffect(() => {
     shortcutRef.current = () => {
-      if (!state.open) openChat();
+      if (onChatPage) pageFocusRef.current?.();
+      else if (!state.open) openChat();
       else if (!focusIsInPanel()) {
         if (state.view !== 'chat')
           setState((current) => ({ ...current, view: 'chat' }));
@@ -505,7 +529,8 @@ export function ChatProvider({
   const value = useMemo<ChatPanelValue>(
     () => ({
       ...state,
-      open: available && state.open,
+      open: available && state.open && !onChatPage,
+      onChatPage,
       available,
       openChat,
       closeChat,
@@ -556,6 +581,7 @@ export function ChatProvider({
       openPage,
       pathOf,
       state,
+      onChatPage,
       available,
       openChat,
       closeChat,
