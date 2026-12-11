@@ -68,7 +68,7 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.cli-explain",
     "title": "An operator finds which layer decides a setting and which settings were changed at runtime",
-    "expected": "`config get <path> --explain` lists the value in each layer and the winning layer; `config list --status customized` lists only values changed in the store."
+    "expected": "One CLI lookup shows the winning layer, whether the store accepts writes, when a change takes effect, the recommended target, and separate file and store revisions."
   },
   {
     "key": "configuration-api.store-transfer",
@@ -94,6 +94,16 @@ function: Runtime configuration API and store commands
     "key": "configuration-api.cli-repair-invalid-store",
     "title": "An operator repairs a stored value that keeps the application from starting",
     "expected": "`config status` lists the invalid path, and after `config set <path>=<value> --target store` or `config store clear` the application starts."
+  },
+  {
+    "key": "configuration-api.validation-details",
+    "title": "An administrator corrects an invalid runtime setting",
+    "expected": "The CLI and API identify the rejected path, explain why its value is invalid, and include the validator’s repair guidance when available."
+  },
+  {
+    "key": "configuration-api.external-store-unavailable",
+    "title": "An operator diagnoses a connection failure for a custom configuration store",
+    "expected": "The CLI and API name the selected store and show how to edit config.yml offline."
   }
 ]
 ```

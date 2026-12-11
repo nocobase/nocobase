@@ -816,6 +816,10 @@ describe('config check --json', () => {
       error: {
         code: 'CONFIG_INVALID',
         message: expect.stringContaining('1 error'),
+        suggestions: [
+          { message: expect.stringContaining('openssl rand -hex 32') },
+          { message: expect.stringContaining('Retry:') },
+        ],
         details: { mode: 'source', connections: [], public: {} },
       },
     });

@@ -11,7 +11,7 @@ export interface ConfigEnvVariable {
   readonly name: string;
   /** The configuration path the variable sets, for one a section declares. */
   readonly path?: string;
-  /** What the runtime does with it, for one the runtime reads itself. */
+  /** What the variable controls, when documented. */
   readonly description?: string;
   /** Whether the environment the application would start with sets it. The value is never reported. */
   readonly set: boolean;
@@ -31,6 +31,8 @@ export interface ConfigEnvResult {
 export interface ConfigEnvOptions {
   /** Loads the application exactly as a start would, without starting it. */
   readonly loadRuntime: () => Promise<AppCommandRuntime>;
+  readonly sections?: readonly string[];
+  readonly missingRequired?: boolean;
 }
 
 /**
@@ -54,6 +56,9 @@ export async function runConfigEnv(
       .map(([name, mapping]) => ({
         name,
         path: mapping.path,
+        ...(mapping.description === undefined
+          ? {}
+          : { description: mapping.description }),
         set: isSet(name),
         secret: mapping.secret ?? isSecretPath(mapping.path),
         required: requiredOf(mapping, defaults, example),
@@ -64,7 +69,18 @@ export async function runConfigEnv(
       description: variable.description,
       set: isSet(variable.name),
     }));
-    return { variables: [...declared, ...runtimeRead] };
+    const selected = declared.filter(
+      ({ path, required, set }) =>
+        (!options.sections?.length ||
+          options.sections.includes(path.split('.')[0])) &&
+        (!options.missingRequired || (required && !set)),
+    );
+    return {
+      variables:
+        options.sections?.length || options.missingRequired
+          ? selected
+          : [...selected, ...runtimeRead],
+    };
   } finally {
     await runtime.scope.destroy();
   }

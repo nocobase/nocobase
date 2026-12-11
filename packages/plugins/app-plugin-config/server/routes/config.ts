@@ -9,6 +9,9 @@ import {
   configItemActions,
   configNodeOfflineAfterMs,
   configNodeStatusReaderToken,
+  configStoreHints,
+  configStoreRegistryToken,
+  type ConfigStoreHints,
   configNotifierToken,
   restartOrchestratorToken,
   summarizeConfigNodes,
@@ -74,6 +77,8 @@ const inputReasons = new Set([
 export function configApiError(
   error: unknown,
   current?: string,
+  hints: ConfigStoreHints = configStoreHints(),
+  showPath: (path: string) => string = (path) => path,
 ): ApiError | undefined {
   const fail = (
     status: ConstructorParameters<typeof ApiError>[0]['status'],
@@ -96,7 +101,12 @@ export function configApiError(
       {
         paths: error.issues
           .filter((issue) => issue.level === 'error')
-          .map((issue) => ({ path: issue.path, reason: 'invalid' })),
+          .map(({ path, message, fix }) => ({
+            path,
+            reason: 'invalid',
+            message,
+            ...(fix === undefined ? {} : { fix }),
+          })),
         hint: 'Correct the listed paths and submit the changes again with dryRun first.',
       },
     );
@@ -118,15 +128,27 @@ export function configApiError(
       hint: 'Read GET /api/config again and resubmit against revision.store.',
     });
   if (error.code === 'CONFIG_STORE_UNAVAILABLE')
-    return fail('UNAVAILABLE', error.code, error.message, {
-      hint: 'Check the default database and apply pending migrations.',
-    });
+    return fail(
+      'UNAVAILABLE',
+      error.code,
+      'The configuration store is unavailable.',
+      {
+        hint: `${hints.unavailable} To edit config.yml offline, use nocobase config set --target file.`,
+      },
+    );
   if (inputReasons.has(error.code)) {
     const details = Array.isArray(error.details)
       ? error.details
       : error.details
         ? [error.details]
         : [];
+    const paths = details.map((detail: { path: string; reason?: string }) => ({
+      path: detail.path,
+      reason: detail.reason ?? error.code,
+      ...(detail.reason && detail.reason !== error.code
+        ? { readonlyReason: detail.reason }
+        : {}),
+    }));
     return fail(
       error.code === 'CONFIG_STORE_DISABLED'
         ? 'FAILED_PRECONDITION'
@@ -134,17 +156,21 @@ export function configApiError(
       error.code,
       error.message,
       {
-        paths: details.map((detail: { path: string; reason?: string }) => ({
-          path: detail.path,
-          reason: detail.reason ?? error.code,
-          ...(detail.reason && detail.reason !== error.code
-            ? { readonlyReason: detail.reason }
-            : {}),
-        })),
+        paths,
         hint:
           error.code === 'CONFIG_STORE_DISABLED'
-            ? 'Set config.store.type to database, or change the deployment file with nocobase config set --target file.'
-            : 'Read the items with GET /api/config; only items whose actions include set can be written.',
+            ? `${hints.disabled} To edit config.yml offline, use nocobase config set --target file.`
+            : error.code === 'CONFIG_SECRET_REQUIRES_SEALED_STORE'
+              ? 'Configure secrets.keys or switch to a configuration store that supports sealing secrets.'
+              : error.code === 'CONFIG_PATH_NOT_WRITABLE' && paths.length
+                ? paths
+                    .map(
+                      ({ path, reason }) =>
+                        `Path ${showPath(path)} is not writable in the runtime store (${reason}).`,
+                    )
+                    .join(' ') +
+                  ' To edit config.yml, use nocobase config set --target file.'
+                : 'Read the items with GET /api/config; only items whose actions include set can be written.',
       },
     );
   }
@@ -171,7 +197,7 @@ function nodeStatusUnavailable(store: string): ApiError {
         : `The "${store}" configuration store does not provide shared node status.`,
     metadata: {
       store,
-      hint: 'Read GET /api/config for this instance. Set config.store.type to a store that tracks node status, such as database.',
+      hint: 'Read GET /api/config for this instance. Set config.store.type to a store that tracks node status, if one is available.',
     },
   });
 }
@@ -246,7 +272,15 @@ const route: AppApiRouteContribution<AppPluginApplication> =
                 .storeRevision()
                 .catch(() => undefined)
             : undefined;
-        const translated = configApiError(error, current);
+        const translated = configApiError(
+          error,
+          current,
+          configStoreHints(
+            config,
+            container.resolveIfCreated(configStoreRegistryToken),
+          ),
+          (path) => config.publicPath?.(path) ?? path,
+        );
         return apiErrorHandler(translated ?? error, context);
       })
       .get(
@@ -357,7 +391,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             ...apiErrorResponses,
             400: apiErrorResponse(
               400,
-              'A path is read-only or a value is invalid (`metadata.paths`), or the store is disabled (`CONFIG_STORE_DISABLED`).',
+              'A path is read-only or a value is invalid (`metadata.paths`, including validation messages and available fixes), or the store is disabled (`CONFIG_STORE_DISABLED`).',
             ),
             409: apiErrorResponse(
               409,

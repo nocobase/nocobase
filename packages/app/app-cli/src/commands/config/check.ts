@@ -85,9 +85,9 @@ export default class AppConfigCheck extends AppCommand {
     const errors = count(result, 'error');
     const warnings = count(result, 'warning');
     if (!ok) {
-      const repairs = result.findings
-        .filter((f) => f.code === 'driver-dependency')
-        .map((f) => f.fix);
+      const repairs = result.findings.flatMap(({ level, fix }) =>
+        level === 'error' && fix ? [fix] : [],
+      );
       throw new CommandError(
         `The configuration has ${plural(errors, 'error')} that would stop the application from starting.`,
         {

@@ -1,6 +1,11 @@
 // db-test-portability: sqlite-only — the driver runtime under test is the SQLite driver's
 import { resolveDatabaseConfig } from '../src/database/resolve-config.js';
+import { databaseManagerToken } from '@nocobase/db';
+import { Application } from '../src/application/index.js';
+import { AppConfig, createAppPaths } from '../src/config/index.js';
 import { createAppDatabaseManager } from '../src/database/manager.js';
+import { DatabaseProvider } from '../src/database/provider.js';
+import { prepareRuntimeDatabaseDrivers } from '../src/runtime/definition.js';
 import { execFileSync } from 'node:child_process';
 import {
   mkdtempSync,
@@ -138,5 +143,33 @@ it('creates a synchronous manager after async preparation and executes SQLite qu
     ).toEqual([{ id: 1 }]);
   } finally {
     await manager.destroy();
+  }
+});
+
+it('lets store inspection prepare the database driver after provider registration', async () => {
+  const config = new AppConfig();
+  await config.loadAll();
+  config.mergeDefaults({
+    database: {
+      connections: { main: { dialect: 'sqlite', filename: ':memory:' } },
+    },
+  });
+  const app = new Application({
+    config,
+    paths: createAppPaths({ rootDir: process.cwd() }),
+  });
+  try {
+    app.addServiceProvider(DatabaseProvider);
+    app.registerProviders();
+    await prepareRuntimeDatabaseDrivers(config);
+    const manager = app.container.resolve(databaseManagerToken);
+    await manager.builder().createCollection('items', (collection) => {
+      collection.increments('id');
+    });
+    expect(
+      await manager.query().selectFrom('items').selectAll().execute(),
+    ).toEqual([]);
+  } finally {
+    await app.shutdown();
   }
 });

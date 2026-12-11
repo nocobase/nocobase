@@ -27,6 +27,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import {
   applyConfigStoreChanges,
   ConfigRevisionConflictError,
+  ConfigStoreUnavailableError,
   type ConfigStore,
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
@@ -126,7 +127,9 @@ async function createApplication(
         validate: (value: { level?: string }, context) => {
           // Stands in for the runtime's level check, which refuses startup on an unsupported level.
           if (value.level === 'loud')
-            context.error('level', 'Use a supported logging level.');
+            context.error('level', 'Use a supported logging level.', {
+              fix: 'Set logging.level to info or debug.',
+            });
         },
       }),
       mailers: defineAppConfig({ defaults: {} }),
@@ -1520,6 +1523,143 @@ describe('configuration store commands', () => {
     });
   });
 
+  it('reports the file and store revisions separately and accepts the probe’s store revision', async () => {
+    const context = await storeApplication({ APP_LOG_LEVEL: 'warn' });
+    const probe = await run(AppConfigGet, context, [
+      'logging.level',
+      '--explain',
+    ]);
+    const revision = configTextRevision(
+      await readFile(context.configFile, 'utf8'),
+    );
+    expect(probe.json()).toMatchObject({
+      result: {
+        data: {
+          revision,
+          revisions: { file: revision, store: '0' },
+          store: { name: 'memory', shared: false },
+          items: [
+            {
+              source: 'env',
+              editable: true,
+              apply: 'live',
+              recommendedTarget: 'env',
+            },
+          ],
+        },
+      },
+    });
+    const {
+      data: {
+        revisions: { store: storeRevision },
+      },
+    } = probe.json().result as { data: { revisions: { store: string } } };
+    const written = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+      '--if-revision',
+      storeRevision,
+    ]);
+    expect(written.json()).toMatchObject({
+      ok: true,
+      result: { data: { revision: '1' } },
+    });
+  });
+
+  it('filters list items by repeatable sections and path prefixes as well as write policy', async () => {
+    const context = await storeApplication();
+    const listed = await run(AppConfigList, context, [
+      '--section',
+      'logging',
+      '--section',
+      'server',
+      '--path',
+      'logging',
+      '--path',
+      'server.port',
+      '--editable',
+      'true',
+    ]);
+    expect(listed.json()).toMatchObject({
+      result: { data: { items: [{ path: 'logging.level' }] } },
+    });
+  });
+
+  it('reports validation messages and fixes for refused writes', async () => {
+    const context = await storeApplication();
+    const refused = await run(AppConfigSet, context, [
+      'logging.level=loud',
+      '--target',
+      'store',
+    ]);
+    expect(refused.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_INVALID',
+        details: {
+          paths: [
+            {
+              path: 'logging.level',
+              reason: 'invalid',
+              message: 'Use a supported logging level.',
+              fix: 'Set logging.level to info or debug.',
+            },
+          ],
+        },
+      },
+    });
+    expect(context.snapshot().revision).toBe('0');
+  });
+
+  it('points to the selected external store and offline file edits when the store cannot be read', async () => {
+    const context = await storeApplication(
+      {},
+      'config:\n  store:\n    type: nacos\n',
+    );
+    class UnavailableStore extends ServiceProvider<Application<AppConfig>> {
+      public readonly name: string = 'test/unavailable-store';
+      public override register(): void {
+        this.app.container.resolve(configStoreRegistryToken).register(
+          'nacos',
+          () => ({
+            name: 'nacos',
+            shared: true,
+            read: () =>
+              Promise.reject(
+                new ConfigStoreUnavailableError('private backend diagnostic'),
+              ),
+            write: () => Promise.reject(new Error('Unexpected write.')),
+          }),
+          { requiresDatabase: false },
+        );
+      }
+    }
+    const refused = await run(
+      AppConfigSet,
+      {
+        ...context,
+        createApp(runtime) {
+          const app = context.createApp(runtime);
+          app.addServiceProvider(UnavailableStore);
+          return app;
+        },
+      },
+      ['logging.level=debug', '--target', 'store'],
+    );
+    expect(refused.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_STORE_UNAVAILABLE',
+        suggestions: [
+          { message: 'Check the "nacos" configuration store connection.' },
+          { message: expect.stringContaining('--target file') },
+        ],
+      },
+    });
+    expect(refused.stdout + refused.stderr).not.toMatch(
+      /db apply|database|private backend diagnostic/u,
+    );
+  });
+
   it('refuses store commands without a store and points to the file', async () => {
     const context = await storeApplication(
       {},
@@ -1541,6 +1681,7 @@ describe('configuration store commands', () => {
               args: expect.arrayContaining(['config', 'set', '--help']),
             }),
           },
+          { message: expect.stringContaining('available: memory') },
         ],
       },
     });

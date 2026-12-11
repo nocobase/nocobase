@@ -1,13 +1,22 @@
 import type { ConfigMap } from '@nocobase/config';
+import { isSecretPath } from '@nocobase/config/providers/env';
 
-import { configValueAt, type ConfigRules } from './config-rules.js';
+import {
+  configValueAt,
+  isConfigMapping,
+  isSecret,
+  own,
+  type ConfigRules,
+} from './config-rules.js';
+import { redactConnection } from './credentials.js';
 import { configEntries } from './declaration-issues.js';
 import {
   normalizeAppConfigRules,
   type AppConfigRules,
+  type AppConfigField,
 } from './define-app-config.js';
 
-export interface ConfigManifestPath {
+export interface ConfigManifestPath extends AppConfigField {
   /** Dotted path relative to its section. */
   readonly path: string;
   readonly type:
@@ -19,6 +28,11 @@ export interface ConfigManifestPath {
     | 'object'
     | 'function'
     | 'unknown';
+  readonly default?: unknown;
+  readonly env?: readonly {
+    readonly name: string;
+    readonly description?: string;
+  }[];
 }
 
 export interface ConfigManifestSection extends ConfigRules {
@@ -36,6 +50,8 @@ export function buildConfigManifest(
   rulesBySection: ReadonlyMap<string, AppConfigRules>,
   defaults: ConfigMap,
   example: ConfigMap = {},
+  selectedSections: readonly string[] = [],
+  conceals?: (path: string, value: unknown) => boolean,
 ): ConfigManifest {
   const sections = new Set([
     ...Object.keys(defaults),
@@ -43,49 +59,135 @@ export function buildConfigManifest(
     ...rulesBySection.keys(),
   ]);
   const emptyRules = normalizeAppConfigRules();
+  const sensitive = (section: string, path: string) =>
+    isSecretPath(`${section}.${path}`) ||
+    isSecret(rulesBySection.get(section) ?? emptyRules, path);
+  const copies = new Set<string>();
+  const collect = (value: unknown, section: string, path: string): void => {
+    if (typeof value === 'string') {
+      if (value && sensitive(section, path)) copies.add(value);
+      redactConnection(value, (secret) => {
+        if (secret) copies.add(secret);
+      });
+    } else if (Array.isArray(value) || isConfigMapping(value)) {
+      for (const [part, child] of Object.entries(value))
+        collect(child, section, path ? `${path}.${part}` : part);
+    }
+  };
+  for (const [section, value] of Object.entries(defaults))
+    collect(value, section, '');
+
+  const canShow = (value: unknown, section: string, path: string): boolean => {
+    if (sensitive(section, path)) return false;
+    if (typeof value === 'string')
+      return !copies.has(value) && redactConnection(value) === value;
+    if (Array.isArray(value) || isConfigMapping(value))
+      return Object.entries(value).every(([part, child]) =>
+        canShow(child, section, `${path}.${part}`),
+      );
+    return (
+      value === null ||
+      typeof value === 'boolean' ||
+      (typeof value === 'number' && Number.isFinite(value))
+    );
+  };
   return {
     schemaVersion: 1,
     sections: Object.fromEntries(
-      [...sections].sort().map((section) => {
-        const rules = rulesBySection.get(section) ?? emptyRules;
-        const paths = new Map<string, ConfigManifestPath['type']>();
-        for (const [path, value] of configEntries(
-          configValueAt(defaults, section),
-        )) {
-          paths.set(path, typeOf(value));
-        }
-        for (const [path, value] of configEntries(
-          configValueAt(example, section),
-        )) {
-          if (!paths.has(path)) paths.set(path, typeOf(value));
-        }
-        const {
-          bootstrap,
-          writable,
-          readonly,
-          apply,
-          liveMode,
-          secret,
-          variants,
-          public: publicPaths,
-        } = rules;
-        return [
-          section,
-          {
+      [...sections]
+        .filter(
+          (section) =>
+            !selectedSections.length || selectedSections.includes(section),
+        )
+        .sort()
+        .map((section) => {
+          const rules = rulesBySection.get(section) ?? emptyRules;
+          const defaultValues = new Map(
+            configEntries(configValueAt(defaults, section)),
+          );
+          const paths = new Map<string, ConfigManifestPath['type']>();
+          for (const [path, value] of defaultValues) {
+            paths.set(path, typeOf(value));
+          }
+          for (const [path, value] of configEntries(
+            configValueAt(example, section),
+          )) {
+            if (!paths.has(path)) paths.set(path, typeOf(value));
+          }
+          const envByPath = new Map<
+            string,
+            NonNullable<ConfigManifestPath['env']>[number][]
+          >();
+          for (const [name, { path, description }] of Object.entries(
+            rules.env ?? {},
+          )) {
+            const entries = envByPath.get(path) ?? [];
+            entries.push({
+              name,
+              ...(description === undefined ? {} : { description }),
+            });
+            envByPath.set(path, entries);
+            if (!paths.has(path)) paths.set(path, 'unknown');
+          }
+          for (const path of Object.keys(rules.fields ?? {})) {
+            if (!paths.has(path)) paths.set(path, 'unknown');
+          }
+          const visiblePath = (path: string) => {
+            const parts = path.split('.');
+            return !parts
+              .slice(1)
+              .some((_, index) =>
+                sensitive(section, parts.slice(0, index + 1).join('.')),
+              );
+          };
+          const {
             bootstrap,
             writable,
             readonly,
-            apply: apply.length > 0 ? apply : [{ '*': 'restart' }],
+            apply,
             liveMode,
             secret,
             variants,
             public: publicPaths,
-            knownPaths: [...paths]
-              .sort(([left], [right]) => left.localeCompare(right, 'en'))
-              .map(([path, type]) => ({ path, type })),
-          },
-        ];
-      }),
+          } = rules;
+          return [
+            section,
+            {
+              bootstrap,
+              writable,
+              readonly,
+              apply: apply.length > 0 ? apply : [{ '*': 'restart' }],
+              liveMode,
+              secret,
+              variants,
+              public: publicPaths,
+              knownPaths: [...paths]
+                .sort(([left], [right]) => left.localeCompare(right, 'en'))
+                .filter(([path]) => visiblePath(path))
+                .map(([path, type]) => {
+                  const value = defaultValues.get(path);
+                  const env = envByPath.get(path);
+                  const field = rules.fields && own(rules.fields, path);
+                  const safe = (entry: unknown) =>
+                    canShow(entry, section, path) &&
+                    !conceals?.(`${section}.${path}`, entry);
+                  return {
+                    path,
+                    type,
+                    ...(safe(value) ? { default: value } : {}),
+                    ...(env ? { env } : {}),
+                    ...(field?.description === undefined
+                      ? {}
+                      : { description: field.description }),
+                    ...(field?.enum?.every(safe) ? { enum: field.enum } : {}),
+                    ...(field?.examples?.every(safe)
+                      ? { examples: field.examples }
+                      : {}),
+                  };
+                }),
+            },
+          ];
+        }),
     ),
   };
 }

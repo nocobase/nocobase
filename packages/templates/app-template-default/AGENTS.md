@@ -4,6 +4,14 @@ This is a NocoBase 3 application. Do not apply globally installed NocoBase 2 Ski
 
 Build application-specific features directly in the application by default. Use a plugin when the user requests one or when code reuse or modular organization calls for a separately registered, maintainable feature. Local plugins belong under `packages/`; the App builds and packages registered local plugins for deployment, so publishing is optional and only needed when distributing the plugin through a package registry. Follow [the project plugin development Skill](.agents/skills/nocobase-app-plugin-development/SKILL.md). Ordinary internal packages can share code without plugin registration; follow [internal packages](.agents/rules/workspace.md) when that is the boundary the application needs.
 
+## Configuration
+
+- Declare new fields, change code defaults, or grant store write access in `server/config/*.ts`.
+- Before choosing a write target, run `pnpm nocobase config get <path> --explain --json` and read its source, policy, and matching revision.
+- Use `pnpm nocobase config set <key>=<value>` for a deployment value. Add `--target store` for a writable runtime setting and use the corresponding target with `config unset`.
+- Pin `--target file` or `--target store` in CI and deployment scripts. If an environment variable wins, change or remove it at its source.
+- Run `pnpm nocobase config check` after editing. Start with `get`, `set`, `unset`, and `check`, then follow the command's advice for discovery or repair.
+
 ## Default template scope
 
 Default is the clean application starting point. It registers product capabilities but no `app-plugin-*-example` plugins, example pages, application sample services, or sample APIs. Application-owned business server routes start empty; Users supplies the standard Permission Set role scope. The application owns the localized homepage. The Users and Authorization plugins register their respective settings pages, and the notification plugins register the inbox and the notification pages.

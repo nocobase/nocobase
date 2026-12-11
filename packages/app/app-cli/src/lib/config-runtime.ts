@@ -7,6 +7,9 @@ import {
   AppConfigInvalidError,
   AppConfigRevisionConflictError,
   configNodeStatusReaderToken,
+  configStoreHints,
+  configStoreRegistryToken,
+  type ConfigStoreHints,
   configNotifierToken,
   summarizeConfigNodes,
   type AppConfigItem,
@@ -47,16 +50,12 @@ const INPUT_CODES = new Set([
 ]);
 
 const HINTS: Readonly<Record<string, string>> = {
-  CONFIG_PATH_NOT_WRITABLE:
-    'Run config list --status readonly to see which paths only the deployment file or environment can set, and set those with --target file.',
   CONFIG_TYPE_MISMATCH: 'Keep the type the current value has.',
   CONFIG_INVALID: 'Correct the value; --dry-run validates without writing.',
   CONFIG_REVISION_CONFLICT:
-    'Read the current store revision with config status and retry with --if-revision set to it.',
-  CONFIG_STORE_UNAVAILABLE:
-    'Check the default database and apply pending migrations with db apply.',
+    'Read revisions.store with config get --json and retry with --if-revision set to it.',
   CONFIG_SECRET_REQUIRES_SEALED_STORE:
-    'Configure secrets.keys, or use the database store, before storing a sensitive value.',
+    'Configure secrets.keys or switch to a configuration store that supports sealing secrets.',
   CONFIG_PATH_INVALID:
     'Pass a dotted path that config get lists, such as logging.level.',
   CONFIG_VALUE_NOT_LEAF:
@@ -65,9 +64,16 @@ const HINTS: Readonly<Record<string, string>> = {
     'Store a smaller value, or keep large values in the deployment file with --target file.',
   CONFIG_STORE_FULL:
     'Remove stored values you no longer need with config store clear --path <path>, or move them to the deployment file.',
-  CONFIG_STORE_DISABLED:
-    'Write the deployment file with --target file, or set config.store.type to database.',
 };
+
+const FILE_HINT = 'Pass --target file to write config.yml offline.';
+
+function storeHintsOf(app: Application): ConfigStoreHints {
+  return configStoreHints(
+    app.config,
+    app.container.resolveIfCreated(configStoreRegistryToken),
+  );
+}
 
 /** What to try for a store error the CLI has no specific advice for. */
 const GENERIC_HINT =
@@ -81,6 +87,7 @@ const GENERIC_HINT =
 export function configStoreCommandError(
   error: unknown,
   showPath?: (path: string) => string,
+  hints: ConfigStoreHints = configStoreHints(),
 ): CommandError {
   if (error instanceof CommandError) return error;
   const code =
@@ -89,27 +96,38 @@ export function configStoreCommandError(
       : error instanceof ConfigStoreError
         ? error.code
         : undefined;
-  if (!code)
+  if (!code || code === 'CONFIG_STORE_UNAVAILABLE')
     return new CommandError('Could not access the configuration store.', {
       code: 'CONFIG_STORE_UNAVAILABLE',
-      suggestions: [HINTS.CONFIG_STORE_UNAVAILABLE],
-      cause: error,
+      suggestions: [hints.unavailable, FILE_HINT],
     });
   const details =
     error instanceof AppConfigInvalidError
       ? {
           paths: error.issues
             .filter((issue) => issue.level === 'error')
-            .map((issue) => ({ path: issue.path, reason: 'invalid' })),
+            .map(({ path, message, fix }) => ({
+              path,
+              reason: 'invalid',
+              message,
+              ...(fix === undefined ? {} : { fix }),
+            })),
         }
       : error instanceof AppConfigRevisionConflictError
         ? { current: error.current }
         : error instanceof ConfigStoreError && error.details
           ? { paths: [error.details].flat() }
           : undefined;
-  if (showPath && details && 'paths' in details) {
+  if (showPath && details?.paths) {
     const seen = new Set<string>();
-    details.paths = (details.paths as { path: string }[]).flatMap((entry) => {
+    details.paths = (
+      details.paths as {
+        path: string;
+        reason?: string;
+        message?: string;
+        fix?: string;
+      }[]
+    ).flatMap((entry) => {
       const shown = { ...entry, path: showPath(entry.path) };
       const key = JSON.stringify(shown);
       if (seen.has(key)) return [];
@@ -117,6 +135,18 @@ export function configStoreCommandError(
       return [shown];
     });
   }
+  const suggestions =
+    code === 'CONFIG_STORE_DISABLED'
+      ? [FILE_HINT, hints.disabled]
+      : code === 'CONFIG_PATH_NOT_WRITABLE'
+        ? (
+            (details?.paths as
+              { path: string; reason?: string }[] | undefined) ?? []
+          ).map(
+            ({ path, reason }) =>
+              `Path ${path} is not writable in the runtime store${reason ? ` (${reason})` : ''}. ${FILE_HINT}`,
+          )
+        : [HINTS[code] ?? GENERIC_HINT];
   return new CommandError(
     error instanceof AppConfigInvalidError
       ? 'The changed configuration does not pass its validation.'
@@ -124,14 +154,14 @@ export function configStoreCommandError(
     {
       code,
       exit: INPUT_CODES.has(code) ? 2 : 1,
-      suggestions: [HINTS[code] ?? GENERIC_HINT],
+      suggestions,
       details,
       ...(showPath ? {} : { cause: error }),
     },
   );
 }
 
-function storeDisabled(): CommandError {
+function storeDisabled(hints: ConfigStoreHints): CommandError {
   return new CommandError(
     'The application has no configuration store to write: config.store.type is none, or the store plugin is not registered.',
     {
@@ -144,6 +174,7 @@ function storeDisabled(): CommandError {
             'Write the deployment configuration file instead: config set <path>=<value> --target file. Its options:',
           run: nocobaseCommand(['config', 'set', '--help']),
         },
+        hints.disabled,
       ],
     },
   );
@@ -160,16 +191,19 @@ export async function withConfigStore<T>(
   fn: (app: Application) => Promise<T>,
 ): Promise<T> {
   let showPath: ((path: string) => string) | undefined;
+  let hints: ConfigStoreHints | undefined;
   try {
     return await withAppInstance(context, async (app) => {
       showPath = (path) => publicStorePath(app, path);
       app.registerProviders();
+      hints = storeHintsOf(app);
       await app.attachConfigStore({ allowInvalid: true });
-      if (configOf(app).status().store.name === 'none') throw storeDisabled();
+      if (configOf(app).status().store.name === 'none')
+        throw storeDisabled(hints);
       return fn(app);
     });
   } catch (error) {
-    throw configStoreCommandError(error, showPath);
+    throw configStoreCommandError(error, showPath, hints);
   }
 }
 
@@ -215,7 +249,11 @@ export async function writeConfigStore(
     });
   } catch (error) {
     // A refused import must not print the keys its sealed groups hold: report them by their public parent too.
-    throw configStoreCommandError(error, (path) => publicStorePath(app, path));
+    throw configStoreCommandError(
+      error,
+      (path) => publicStorePath(app, path),
+      storeHintsOf(app),
+    );
   }
   const { changed, ...rest } = result;
   const announced =
@@ -284,14 +322,16 @@ export async function readConfigStatus(
   context: Context,
 ): Promise<ConfigStatusResult> {
   let showPath: ((path: string) => string) | undefined;
+  let hints: ConfigStoreHints | undefined;
   try {
     return await withAppInstance(context, async (app) => {
       showPath = (path) => publicStorePath(app, path);
       app.registerProviders();
+      hints = storeHintsOf(app);
       // Status is what an operator reads to repair an invalid configuration, so it reports the errors instead.
       await app.attachConfigStore({ allowInvalid: true });
       const { store, errors: issues } = configOf(app).status();
-      // Issue messages pass the configuration's redaction; the issue's fix is left out, as the configuration API does.
+      // Status summarizes validation errors; writes report the full issue.
       const errors = issues.map(({ path, message }) => ({ path, message }));
       const reported = errors.length ? { errors } : {};
       if (
@@ -303,7 +343,7 @@ export async function readConfigStatus(
           ...reported,
           hint:
             store.name === 'none'
-              ? 'The configuration store is off or its backend plugin is not registered, so there is no shared node status. Set config.store.type to a registered store such as database.'
+              ? `The configuration store is off or its backend plugin is not registered, so there is no shared node status. ${hints.disabled}`
               : `The "${store.name}" configuration store does not provide shared node status.`,
         };
       const reader = app.container.resolve(configNodeStatusReaderToken);
@@ -319,7 +359,7 @@ export async function readConfigStatus(
       };
     });
   } catch (error) {
-    throw configStoreCommandError(error, showPath);
+    throw configStoreCommandError(error, showPath, hints);
   }
 }
 

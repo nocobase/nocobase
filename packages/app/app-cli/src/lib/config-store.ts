@@ -1,5 +1,6 @@
 import {
   configStoreRegistryToken,
+  configStoreHints,
   type AppConfigStoreSettings,
   type AppConfigWarning,
 } from '@nocobase/app-server/config';
@@ -39,6 +40,7 @@ export async function inspectConfigStore(
     config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';
   // A store turned off: nothing is read and there is nothing to report.
   if (type === 'none') return [];
+  let hints = configStoreHints();
   try {
     const app = await createApp(runtime);
     try {
@@ -46,6 +48,7 @@ export async function inspectConfigStore(
       const registry = app.container.has(configStoreRegistryToken)
         ? app.container.resolve(configStoreRegistryToken)
         : undefined;
+      hints = configStoreHints(app.config, registry);
       const hasStore = Boolean(registry?.has(type));
       if (!hasStore) {
         if (valueAt(config.layers().overrides, 'config.store.type') !== type)
@@ -104,8 +107,7 @@ export async function inspectConfigStore(
         level: 'warning',
         code: 'CONFIG_STORE_UNAVAILABLE',
         path: 'config.store',
-        message:
-          'Could not read the application configuration store. Verify the configured store backend and any pending database migrations.',
+        message: `Could not read the application configuration store. ${hints.unavailable}`,
       },
     ];
   }

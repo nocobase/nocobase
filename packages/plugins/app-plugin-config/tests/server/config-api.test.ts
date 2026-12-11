@@ -11,6 +11,7 @@ import {
   configNotifierRegistryToken,
   configNotifierToken,
   configStoreRegistryToken,
+  configStoreToken,
   restartOrchestratorToken,
   summarizeConfigNodes,
   type ConfigChangeListener,
@@ -20,6 +21,7 @@ import {
 import {
   applyConfigStoreChanges,
   ConfigRevisionConflictError,
+  ConfigStoreUnavailableError,
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -157,7 +159,7 @@ async function application(
   options: {
     readonly env?: Record<string, string>;
     readonly adapter?: string;
-    readonly providers?: readonly (typeof SharedBusProvider)[];
+    readonly providers?: Parameters<typeof start>[1];
     readonly restartOrchestrator?: AppRestartOrchestrator;
   } = {},
 ): Promise<TestApp> {
@@ -270,6 +272,10 @@ async function routerFor(
       configNotifierToken,
       fixture.application.container.resolve(configNotifierToken),
     );
+  container.instance(
+    configStoreRegistryToken,
+    fixture.application.container.resolve(configStoreRegistryToken),
+  );
   const router = await configRoutes.createRouter({
     container,
     config: fixture.application.config,
@@ -481,6 +487,29 @@ describe('configuration API', () => {
         },
       },
     });
+    const invalid = await call('PATCH', '/config', {
+      expectedRevision: '1',
+      changes: [{ op: 'set', path: 'feature.level', value: 'loud' }],
+    });
+    expect(invalid).toMatchObject({
+      status: 400,
+      body: {
+        error: {
+          reason: 'CONFIG_INVALID',
+          metadata: {
+            paths: [
+              {
+                path: 'feature.level',
+                reason: 'invalid',
+                message: 'Use info or debug. Key: [redacted]',
+                fix: 'Set feature.level to info. Key: [redacted]',
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(audit).toHaveBeenCalledTimes(1);
     const mismatch = await call('PATCH', '/config', {
       expectedRevision: '1',
       changes: [{ op: 'set', path: 'feature.level', value: 3 }],
@@ -497,6 +526,36 @@ describe('configuration API', () => {
         })
       ).status,
     ).toBe(400);
+  });
+
+  it('reports the selected external store when a PATCH cannot reach it', async () => {
+    const fixture = await application({
+      env: { APP_CONFIG_STORE: 'custom' },
+      providers: [CustomStoreProvider],
+    });
+    const { call } = await routerFor(fixture, () => 'update');
+    const store = fixture.application.container.resolve(configStoreToken);
+    vi.spyOn(store, 'read').mockRejectedValueOnce(
+      new ConfigStoreUnavailableError('private backend diagnostic'),
+    );
+    const failed = await call('PATCH', '/config', {
+      expectedRevision: 'c-0',
+      changes: [{ op: 'set', path: 'feature.level', value: 'debug' }],
+    });
+    expect(failed).toMatchObject({
+      status: 503,
+      body: {
+        error: {
+          reason: 'CONFIG_STORE_UNAVAILABLE',
+          metadata: {
+            hint: 'Check the "custom" configuration store connection. To edit config.yml offline, use nocobase config set --target file.',
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(failed.body)).not.toMatch(
+      /db apply|database|private backend diagnostic/u,
+    );
   });
 
   it('restarts through a registered orchestrator only when something waits', async () => {

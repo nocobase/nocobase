@@ -132,6 +132,8 @@ export const configWriteFlags: ConfigWriteFlags = {
 };
 
 export interface ConfigSnapshot {
+  readonly store: ReturnType<AppCommandRuntime['config']['status']>['store'];
+  readonly storeRevision?: string;
   readonly defaults: ConfigMap;
   readonly overrides: ConfigMap;
   readonly effective: ConfigMap;
@@ -294,7 +296,10 @@ function snapshot(
   )) {
     if (loaded.has(name)) variables.set(mapping.path, name);
   }
+  const { store: activeStore, revision } = config.status();
   return {
+    store: activeStore,
+    ...(activeStore.name !== 'none' ? { storeRevision: revision } : {}),
     defaults,
     overrides,
     effective: config.raw(),

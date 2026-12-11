@@ -28,6 +28,7 @@ export {
   defaultAppConfigs,
   type AppConfigDefinition,
   type AppConfigFactory,
+  type AppConfigField,
   type AppConfigRules,
   type AppConfigRuleInput,
   type AppIdentityConfig,
@@ -95,3 +96,4 @@ export {
   type ConfigStoreRegistrationOptions,
   type ConfigStoreRegistry,
 } from './store-config.js';
+export { configStoreHints, type ConfigStoreHints } from './store-hints.js';
