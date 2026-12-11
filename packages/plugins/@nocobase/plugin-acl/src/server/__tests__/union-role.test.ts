@@ -677,5 +677,21 @@ describe('union role: full permissions', async () => {
     expect(rolesResponse.body.data.actions['users:create']).toHaveProperty('filter');
     expect(rolesResponse.body.data.actions['users:create']).toHaveProperty('whitelist');
     expect(rolesResponse.body.data.actions['users:update']).toStrictEqual({});
+
+    // A collection override on the role supplying the general grant must only affect that collection.
+    const override = await rootAgent.resource('roles.dataSourceResources', role1.name).create({
+      values: {
+        name: 'roles',
+        dataSourceKey: 'main',
+        usingActionsConfig: true,
+        actions: [{ name: 'view', fields: ['name'] }],
+      },
+    });
+    expect(override.status).toBe(200);
+    const afterOverride = await agent.resource('roles').check();
+    expect(afterOverride.status).toBe(200);
+    const actions = afterOverride.body.data.actions;
+    expect(actions['users:update']).toEqual({});
+    expect(actions['roles:update']).toBeUndefined();
   });
 });

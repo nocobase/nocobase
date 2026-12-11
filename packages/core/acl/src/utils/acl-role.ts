@@ -30,63 +30,33 @@ export function mergeRole(roles: ACLRole[]) {
     }
   }
   result.snippets = mergeRoleSnippets(allSnippets);
-  adjustActionByStrategy(roles, result);
+  applyInheritedActions(roles, result.resources ?? [], result.actions);
   return result;
 }
 
-/**
- * When merging permissions from multiple roles, if strategy.actions allows certain actions, then those actions have higher priority.
- * For example, [
- * {
- *  actions: {
- *    'users:view': {...},
- *    'users:create': {...}
- *  },
- *  strategy: {
- *    actions: ['view']
- *  }
- * }]
- * finally result: [{
- *  actions: {
- *    'users:create': {...},
- *    'users:view': {} // all view
- * },
- * {
- *  strategy: {
- *    actions: ['view']
- * }]
- **/
-function adjustActionByStrategy(
-  roles,
-  result: {
-    actions?: Record<string, object>;
-    strategy?: { actions?: string[] };
-    resources?: string[];
-  },
-) {
-  const { actions, strategy } = result;
-  const actionSet = getAdjustActions(roles);
-  if (!_.isEmpty(actions) && !_.isEmpty(strategy?.actions) && !_.isEmpty(result.resources)) {
-    for (const resource of result.resources) {
-      for (const action of strategy.actions) {
-        if (actionSet.has(action)) {
-          actions[`${resource}:${action}`] = {};
-        }
+function applyInheritedActions(roles: ACLRole[], resources: string[], actions: Record<string, object>) {
+  for (const role of roles) {
+    const strategy = role.getStrategy();
+    // A scoped action cannot be represented by an unrestricted grant in the client ACL.
+    const unrestrictedActions =
+      strategy?.options.actions === '*'
+        ? [...role.acl.getAvailableActions().keys()]
+        : Object.entries(strategy?.actionsAsObject ?? {})
+            .filter(([, scope]) => !scope || scope === 'all')
+            .map(([action]) => action);
+    if (!unrestrictedActions.length) {
+      continue;
+    }
+
+    for (const resource of resources) {
+      if (role.resources.has(resource) || !role.acl.isStrategyResource(resource)) {
+        continue;
+      }
+      for (const action of unrestrictedActions) {
+        actions[`${resource}:${action}`] = {};
       }
     }
   }
-}
-
-function getAdjustActions(roles: ACLRole[]) {
-  const actionSet = new Set<string>();
-  for (const role of roles) {
-    const jsonRole = role.toJSON();
-    // Within the same role, actions have higher priority than strategy.actions.
-    if (!_.isEmpty(jsonRole.strategy?.['actions']) && _.isEmpty(jsonRole.actions)) {
-      jsonRole.strategy['actions'].forEach((x) => !x.includes('own') && actionSet.add(x));
-    }
-  }
-  return actionSet;
 }
 
 function mergeRoleNames(sourceRoleNames, newRoleName) {

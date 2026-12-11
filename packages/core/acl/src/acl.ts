@@ -165,6 +165,10 @@ export class ACL extends EventEmitter {
     return this.strategyResources ? [...this.strategyResources] : null;
   }
 
+  isStrategyResource(resource: string) {
+    return this.strategyResources === null || this.strategyResources.has(resource);
+  }
+
   appendStrategyResource(resource: string) {
     if (!this.strategyResources) {
       this.strategyResources = new Set();
@@ -329,7 +333,7 @@ export class ACL extends EventEmitter {
 
     let roleStrategyParams;
 
-    if (this.strategyResources === null || this.strategyResources.has(resource)) {
+    if (this.isStrategyResource(resource)) {
       roleStrategyParams = roleStrategy?.allow(resource, this.resolveActionAlias(action));
     }
 

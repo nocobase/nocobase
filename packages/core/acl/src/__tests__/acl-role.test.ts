@@ -6,12 +6,57 @@
  * This project is dual-licensed under AGPL-3.0 and NocoBase Commercial License.
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
-import { ACL } from '..';
+import { ACL, mergeRole } from '..';
 describe('multiple roles merge', () => {
   let acl: ACL;
   beforeEach(() => {
     acl = new ACL();
   });
+  test('should inherit general actions per resource in either role order', () => {
+    acl.setStrategyResources(['notices', 'employees']);
+    const manager = acl.define({
+      role: 'manager',
+      strategy: { actions: ['create:all', 'update', 'destroy:own'] },
+      actions: { 'employees:view': {} },
+    });
+    const staff = acl.define({
+      role: 'staff',
+      actions: {
+        'notices:view': {},
+        'notices:destroy': { filter: { archived: true } },
+        'settings:view': {},
+      },
+    });
+
+    for (const roles of [
+      [manager, staff],
+      [staff, manager],
+    ]) {
+      expect(mergeRole(roles).actions).toEqual({
+        'employees:view': {},
+        'notices:view': {},
+        'notices:create': {},
+        'notices:update': {},
+        'notices:destroy': { filter: { archived: true } },
+        'settings:view': {},
+      });
+    }
+  });
+
+  test('should inherit registered actions from a named wildcard strategy', () => {
+    acl.setAvailableAction('view');
+    acl.setAvailableAction('update');
+    acl.setAvailableStrategy('all', { actions: '*' });
+    const manager = acl.define({ role: 'manager', strategy: 'all', actions: { 'employees:view': {} } });
+    const staff = acl.define({ role: 'staff', actions: { 'notices:view': {} } });
+
+    expect(mergeRole([manager, staff]).actions).toEqual({
+      'employees:view': {},
+      'notices:view': {},
+      'notices:update': {},
+    });
+  });
+
   describe('filter merge', () => {
     test('should allow all(params:{}) when filter1 = undefined, filter2 is not exists', () => {
       acl.setAvailableAction('edit', {
