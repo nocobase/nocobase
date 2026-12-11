@@ -9,9 +9,40 @@
 
 import { ISchema } from '@formily/react';
 import { uid } from '@formily/shared';
+import { useCollectionRecordData } from '@nocobase/client';
+import JSON5 from 'json5';
+import { useTranslation } from 'react-i18next';
 import { useRoleResourceValues } from './useRoleResourceValues';
 import { useSaveRoleResourceAction } from './useSaveRoleResourceAction';
 import { PermissionResourceActionProvider } from '../PermissionResourceActionProvider';
+
+// db2cm marks preset collections synced into the collection manager.
+function useCollectionTitleProps({ value }: { value?: string }) {
+  const record = useCollectionRecordData<{ from?: string }>();
+  const { t } = useTranslation();
+  if (record?.from !== 'db2cm' || typeof value !== 'string') {
+    return {};
+  }
+  const marker = /^{{\s*t\s*\(([\s\S]*)\)\s*}}$/.exec(value.trim());
+  if (!marker) {
+    return {};
+  }
+  // Parse the literal arguments used in collection definitions, including { ns: '...' }.
+  try {
+    const [key, options] = JSON5.parse<[unknown, { ns?: unknown }?]>(`[${marker[1]}]`);
+    if (typeof key === 'string') {
+      const ns = options?.ns;
+      if (typeof ns === 'string' || (Array.isArray(ns) && ns.every((item) => typeof item === 'string'))) {
+        return { value: t(key, { ns }) };
+      }
+      return { value: t(key) };
+    }
+  } catch {
+    // Keep unsupported expressions as display text.
+  }
+  return {};
+}
+
 const collection = {
   name: 'dataSourcesCollections',
   targetKey: 'name',
@@ -25,6 +56,7 @@ const collection = {
         title: '{{t("Collection display name")}}',
         type: 'number',
         'x-component': 'Input',
+        'x-use-component-props': useCollectionTitleProps,
         required: true,
       } as ISchema,
     },

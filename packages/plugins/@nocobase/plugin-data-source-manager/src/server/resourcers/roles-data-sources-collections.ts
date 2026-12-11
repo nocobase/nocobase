@@ -74,6 +74,7 @@ const rolesRemoteCollectionsResourcer = {
             type: 'collection',
             name: collectionName,
             collectionName,
+            from: collection.options.from,
             title: collection.options.uiSchema?.title || collection.options.title,
             roleName: role,
             usingConfig,

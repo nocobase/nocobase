@@ -16,11 +16,25 @@ import {
   useFormBlockContext,
   withDynamicSchemaProps,
   useCollectionRecord,
+  useCollectionRecordData,
   Action,
   useDestroyActionProps,
 } from '@nocobase/client';
 import React, { useContext, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { RoleResourceCollectionContext } from '../RolesResourcesActions';
+
+function useScopeNameProps({ value }: { value?: string }) {
+  const record = useCollectionRecordData<{ key?: string }>();
+  const { t } = useTranslation();
+  if (record?.key === 'all' && value === '{{t("All records")}}') {
+    return { value: t('All records') };
+  }
+  if (record?.key === 'own' && value === '{{t("Own records")}}') {
+    return { value: t('Own records') };
+  }
+  return {};
+}
 
 export const rolesResourcesScopesCollection = (dataSourceKey = 'main') => {
   return {
@@ -34,6 +48,7 @@ export const rolesResourcesScopesCollection = (dataSourceKey = 'main') => {
           title: '{{t("Scope name")}}',
           type: 'string',
           'x-component': 'Input',
+          'x-use-component-props': useScopeNameProps,
           required: true,
         } as ISchema,
       },
@@ -48,7 +63,7 @@ const useFormBlockProps = () => {
     ctx.form.setInitialValues({
       resourceName: name,
     });
-  }, [name]);
+  }, [ctx.form, name]);
   return {
     form: ctx.form,
   };
