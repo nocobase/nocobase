@@ -230,6 +230,8 @@ function MoreActions({
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
 }): ReactElement {
   const { t } = useTranslation();
+  // Controlled so that following a link inside, such as System settings, closes it; focus then returns to More.
+  const [open, setOpen] = useState(false);
   const count = actions.reduce(
     (sum, action) => sum + badgeCount(badges[action.name]),
     0,
@@ -240,7 +242,7 @@ function MoreActions({
       badges[action.name]?.tone === 'attention',
   );
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <Button
@@ -260,6 +262,9 @@ function MoreActions({
         align='end'
         className='w-auto flex-row flex-wrap items-center gap-2 p-2'
         aria-label={t('navigation.moreActions')}
+        onClick={(event) => {
+          if ((event.target as Element).closest('a[href]')) setOpen(false);
+        }}
       >
         {actions.map((action) => (
           <HeaderActionSlot

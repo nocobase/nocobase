@@ -11,23 +11,35 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
-import { isSettingsPath } from '../../routing/settings-shell.js';
+import {
+  isOpeningLocation,
+  isSettingsPath,
+  readSettingsReturn,
+} from '../../routing/settings-shell.js';
 
 /**
  * The System settings entry in the header (`client.systemSettings.entry: header`), the same size as the other header
- * buttons and marked as current on every settings page.
+ * buttons and marked as current on every settings page. There it leads back where the sidebar's Back does: the page
+ * the viewer left, or home when the document opened on a settings page (`settings-back.tsx`).
  */
 export function SystemSettingsButton(): ReactElement {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
-  const current = isSettingsPath(pathname);
-  const label = t('settings.open', { defaultValue: 'Open system settings' });
+  const location = useLocation();
+  const current = isSettingsPath(location.pathname);
+  const to = !current
+    ? SYSTEM_SETTINGS_ROUTE_PATH
+    : isOpeningLocation(location)
+      ? '/'
+      : readSettingsReturn();
+  const label = current
+    ? t('settings.leave', { defaultValue: 'Leave system settings' })
+    : t('settings.open', { defaultValue: 'Open system settings' });
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Link
-            to={SYSTEM_SETTINGS_ROUTE_PATH}
+            to={to}
             aria-current={current ? 'page' : undefined}
             className={cn(
               'inline-flex size-10 items-center justify-center rounded-xl border border-border bg-background/60 text-foreground transition-colors hover:bg-muted [&_svg]:size-4',
@@ -41,9 +53,7 @@ export function SystemSettingsButton(): ReactElement {
       >
         <Settings aria-hidden />
       </TooltipTrigger>
-      <TooltipContent side='bottom'>
-        {t('settings.title', { defaultValue: 'System settings' })}
-      </TooltipContent>
+      <TooltipContent side='bottom'>{label}</TooltipContent>
     </Tooltip>
   );
 }

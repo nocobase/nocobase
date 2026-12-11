@@ -37,30 +37,7 @@ describe('application title', () => {
   });
 });
 
-it('replaces the page icons with the configured favicon while the application runs', async () => {
-  document.head.innerHTML =
-    '<link rel="icon" href="/assets/favicon.ico" sizes="32x32" /><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />';
-  const app = await createTestApp('Acme', {
-    favicon: 'https://cdn.example/acme.ico',
-  });
-
-  await app.start();
-
-  expect(
-    [...document.querySelectorAll('link[rel~="icon"]')].map((link) =>
-      link.getAttribute('href'),
-    ),
-  ).toEqual(['https://cdn.example/acme.ico']);
-
-  await app.shutdown();
-  expect(
-    [...document.querySelectorAll('link[rel~="icon"]')].map((link) =>
-      link.getAttribute('href'),
-    ),
-  ).toEqual(['/assets/favicon.ico', '/assets/favicon.svg']);
-});
-
-async function createTestApp(title: string, app: Record<string, unknown> = {}) {
+async function createTestApp(title: string) {
   const runtime = await resolveAppRuntime(
     defineAppRuntime({
       packageName: '@example/app',
@@ -70,7 +47,7 @@ async function createTestApp(title: string, app: Record<string, unknown> = {}) {
       routes: [],
       plugins: defineClientPlugins([]),
     }),
-    { rawConfig: { app: { title, ...app } } },
+    { rawConfig: { app: { title } } },
   );
   return createApp(runtime);
 }

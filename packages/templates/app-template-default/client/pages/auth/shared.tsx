@@ -18,7 +18,7 @@ export interface AuthPageProps {
 
 /**
  * The frame every sign-in, sign-up and password page shares: the form on the left, and on wide screens the NocoBase
- * brand panel on the right. Replace `BrandPanel` with the application's own content, or install
+ * brand panel on the right, unless the application brands itself with its own logo. Replace `BrandPanel` with the application's own content, or install
  * `auth-centered-layout` from the UI Library to drop the panel.
  */
 export function AuthPage({
@@ -32,8 +32,9 @@ export function AuthPage({
   const { brand } = useShellConfig();
   return (
     <AuthSplitLayout
-      aside={<BrandPanel />}
-      asideLabel={t('auth.about')}
+      // The panel speaks for NocoBase, so an application with its own logo (`client.app.logo`) leaves it out.
+      aside={brand.customLogo ? undefined : <BrandPanel />}
+      asideLabel={brand.customLogo ? undefined : t('auth.about')}
       className={['auth-page', className].filter(Boolean).join(' ')}
       description={description}
       logo={

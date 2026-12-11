@@ -105,6 +105,7 @@ const settings = {
   back: '返回',
   navigation: '设置导航',
   open: '打开系统设置',
+  leave: '退出系统设置',
   search: '快速定位设置项',
   clearSearch: '清除搜索',
   noMatches: '无匹配设置项',

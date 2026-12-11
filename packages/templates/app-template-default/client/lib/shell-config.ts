@@ -13,7 +13,8 @@ import type {
 
 /**
  * The shell's settings from the `client` section of `config.yml`, read once per page from the configuration the server
- * renders into the HTML, so the first paint already follows them. A value of the wrong shape falls back to the default
+ * renders into the HTML, so the first paint already follows them. The server also writes `app.title`, `app.favicon`
+ * and the logo's mark (shared-link image) into the page's head (`@nocobase/app-server`'s SPA runtime HTML). A value of the wrong shape falls back to the default
  * rather than breaking the shell.
  */
 export interface ShellConfig {
@@ -33,9 +34,8 @@ export interface AppLogo {
 export interface AppBranding {
   readonly title: string;
   readonly logo: AppLogo;
-  /** Whether the application configured its own logo. */
+  /** Whether the application configured its own logo: a white label, which drops the NocoBase marketing as well. */
   readonly customLogo: boolean;
-  readonly favicon: string | undefined;
   readonly watermark: boolean;
 }
 
@@ -64,14 +64,12 @@ export function readShellConfig(config: ConfigReader | undefined): ShellConfig {
 export function readAppBranding(config: ConfigReader | undefined): AppBranding {
   const title = config?.get<unknown>('app.title');
   const logo = resolveLogo(config?.get<unknown>('app.logo'));
-  const favicon = imageUrl(config?.get<unknown>('app.favicon'));
   const watermark = config?.get<unknown>('app.watermark');
   return {
     title:
       typeof title === 'string' && title.trim() ? title.trim() : DEFAULT_TITLE,
     logo: logo ?? DEFAULT_LOGO,
     customLogo: logo !== undefined,
-    favicon,
     // A custom logo next to the NocoBase geometry would give the white label away, so it turns the watermark off
     // unless the application asks for it.
     watermark: typeof watermark === 'boolean' ? watermark : logo === undefined,

@@ -78,6 +78,56 @@ describe('SPA runtime HTML', () => {
     expect(injectSpaRuntimeHtml(html)).toContain('src="./assets/index.js"');
   });
 
+  it('writes the configured title, icon and shared-link image into the head', () => {
+    const html = [
+      '<head>',
+      '<link rel="icon" href="./assets/favicon.ico" sizes="32x32" />',
+      '<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />',
+      '<meta data-rh="true" property="og:image" content="./assets/logo-mark.png" />',
+      '<meta data-rh="true" name="twitter:image" content="./assets/logo-mark.png" />',
+      '<title>NocoBase</title>',
+      '</head>',
+    ].join('\n');
+    const brand = (app: SpaClientConfigMap, publicBasePath?: string) =>
+      injectSpaRuntimeHtml(html, { clientConfig: { app }, publicBasePath });
+
+    const mounted = brand(
+      {
+        title: 'Acme <Cloud>',
+        favicon: '/assets/acme.ico',
+        logo: { light: '/assets/acme.svg', mark: 'https://cdn.example/m.png' },
+      },
+      '/crm',
+    );
+    expect(mounted).toContain('<title>Acme &lt;Cloud&gt;</title>');
+    expect(mounted.match(/<link rel="icon"[^>]*>/gu)).toEqual([
+      '<link rel="icon" href="/crm/assets/acme.ico" />',
+    ]);
+    expect(mounted).toContain(
+      '<meta data-rh="true" property="og:image" content="https://cdn.example/m.png" />',
+    );
+    expect(mounted).toContain(
+      '<meta data-rh="true" name="twitter:image" content="https://cdn.example/m.png" />',
+    );
+
+    // Without a mark the full logo is shared; a string is every variant.
+    expect(brand({ logo: { light: '/assets/acme.svg' } }, '')).toContain(
+      'property="og:image" content="/assets/acme.svg"',
+    );
+    expect(brand({ logo: '/assets/acme.svg' })).toContain(
+      'name="twitter:image" content="/assets/acme.svg"',
+    );
+
+    // Unsafe addresses and an unconfigured brand leave the head as it was.
+    const head = (page: string) => page.split('<script id=')[0];
+    expect(
+      head(
+        brand({ favicon: 'javascript:alert(1)', logo: '//evil.example/x.png' }),
+      ),
+    ).toBe(head(injectSpaRuntimeHtml(html)));
+    expect(head(brand({}))).toBe(head(injectSpaRuntimeHtml(html)));
+  });
+
   it('uses en-US when the configured HTML language is invalid', () => {
     const withInvalidLocale = injectSpaRuntimeHtml(
       '<html lang="en-US"><body></body></html>',

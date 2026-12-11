@@ -16,7 +16,6 @@ describe('shell configuration', () => {
         title: 'NocoBase',
         logo: DEFAULT_LOGO,
         customLogo: false,
-        favicon: undefined,
         watermark: true,
       },
       systemSettings: { entry: 'sidebar', enabled: true },
@@ -68,7 +67,6 @@ describe('shell configuration', () => {
       app: {
         title: '  ',
         logo: 'javascript:alert(1)',
-        favicon: '//evil.example/x.ico',
       },
       systemSettings: { entry: 'top', enabled: 'no' },
       layout: { sidebarFooter: { subtitle: 'No title' } },
@@ -77,7 +75,6 @@ describe('shell configuration', () => {
       title: 'NocoBase',
       logo: DEFAULT_LOGO,
       customLogo: false,
-      favicon: undefined,
     });
     expect(config.systemSettings).toEqual({ entry: 'sidebar', enabled: true });
     expect(config.sidebarFooter).toBe('default');

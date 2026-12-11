@@ -13,7 +13,7 @@ client:
     enabled: true # false mounts no /settings page at all
 ```
 
-- `header` shows a settings button left of the account menu, after the other header actions, highlighted on settings pages; on a phone it moves into More with them. Like the sidebar entry, it appears only to a viewer who may open a settings page.
+- `header` shows a settings button left of the account menu, after the other header actions. On settings pages it is highlighted and leads back where Back does, the page the viewer left; on a phone it moves into More with them, and More closes once it is picked. Like the sidebar entry, it appears only to a viewer who may open a settings page.
 - `none` shows no entry; `/settings` still opens for those allowed, for example from a link the application places itself.
 - `enabled: false` leaves every System settings page out of the router, a plugin's included, so `/settings` and its pages lead home. Header actions linked to a settings page disappear with it.
 

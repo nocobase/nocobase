@@ -31,7 +31,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.settings-entry-placement",
     "title": "An operator moves the System settings entry to the header or hides it",
-    "expected": "With systemSettings.entry set to header, the settings button sits left of the account menu on every page, is highlighted on settings pages and on a 390px phone moves into More without wrapping the header; with none, no entry is shown and /settings still opens. A member who may open no settings page never sees the button.",
+    "expected": "With systemSettings.entry set to header, the settings button sits left of the account menu on every page, is highlighted on settings pages and from any of them leads back to the page the user left, and on a 390px phone moves into More without wrapping the header, More closing once the user picks it; with none, no entry is shown and /settings still opens. A member who may open no settings page never sees the button.",
     "permission": true
   },
   {
@@ -52,7 +52,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.white-label",
     "title": "An operator brands the application with its own logo, title and icon",
-    "expected": "After app.title, app.logo and app.favicon are configured, the expanded sidebar, the collapsed sidebar, the sign-in page and the browser tab show the configured title, logo, square mark and icon from the first paint, the NocoBase background geometry is gone, and a logo that fails to load gives way to the title."
+    "expected": "After app.title, app.logo and app.favicon are configured, the expanded sidebar, the collapsed sidebar, the sign-in page and the browser tab show the configured title, logo, square mark and icon from the first paint, a link to the application shared elsewhere previews the square mark, the NocoBase background geometry and the sign-in page's NocoBase panel are gone, and a logo that fails to load gives way to the title."
   },
   {
     "key": "application.sidebar-footer",

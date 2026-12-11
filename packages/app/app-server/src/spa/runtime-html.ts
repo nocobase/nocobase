@@ -1,4 +1,4 @@
-import type { SpaClientConfigMap } from './types.js';
+import type { SpaClientConfigMap, SpaClientConfigValue } from './types.js';
 
 const runtimeConfigElementId = 'nocobase-runtime-config';
 const defaultHtmlLocale = 'en-US';
@@ -18,10 +18,15 @@ export function injectSpaRuntimeHtml(
     readonly publicBasePath?: string;
   } = {},
 ): string {
+  const branded = applyAppBranding(
+    html,
+    options.clientConfig,
+    options.publicBasePath !== undefined,
+  );
   const withUrls =
     options.publicBasePath === undefined
-      ? html
-      : resolveRelativeUrls(html, options.publicBasePath);
+      ? branded
+      : resolveRelativeUrls(branded, options.publicBasePath);
   // SPA templates provide this stable pre-runtime marker. The client keeps `lang` synchronized after it starts.
   const withLocale = withUrls.replace(
     defaultHtmlLocaleMarker,
@@ -55,6 +60,82 @@ function resolveRelativeUrls(html: string, publicBasePath: string): string {
     /(\s(?:src|href|content)\s*=\s*["'])\.\//giu,
     (_match, attribute: string) => `${attribute}${prefix}`,
   );
+}
+
+/**
+ * The application's own brand from the `client.app` section, written into the page so the first response already
+ * carries it: `title` as the document title, `favicon` in place of the page's icons, and the square mark of `logo`
+ * (its `mark`, else `light`, `dark` or `markDark`; a string is every variant) as the image links shared to other sites
+ * show. An address the browser could be tricked by is ignored: only a path served by the application, an `http(s)` URL
+ * and, for the icon, an inline image are taken. A path becomes relative (`./…`) when the page's relative URLs are
+ * pointed at the mount path, so it lands under that path like the page's own files.
+ */
+function applyAppBranding(
+  html: string,
+  clientConfig: SpaClientConfigMap | undefined,
+  mounted: boolean,
+): string {
+  const app = clientConfig?.app;
+  if (!isClientConfigMap(app)) return html;
+  let result = html;
+  const title = typeof app.title === 'string' ? app.title.trim() : '';
+  if (title)
+    result = result.replace(
+      /<title>[^<]*<\/title>/iu,
+      `<title>${escapeHtmlText(title)}</title>`,
+    );
+  const favicon = brandUrl(app.favicon, true, mounted);
+  if (favicon) {
+    let replaced = false;
+    result = result.replace(
+      /[ \t]*<link\b[^>]*\brel=["'][^"']*\bicon\b[^"']*["'][^>]*>\s*/giu,
+      () => {
+        if (replaced) return '';
+        replaced = true;
+        return `<link rel="icon" href="${escapeHtmlAttribute(favicon)}" />\n`;
+      },
+    );
+  }
+  const logo = app.logo;
+  const share = brandUrl(
+    isClientConfigMap(logo)
+      ? [logo.mark, logo.light, logo.dark, logo.markDark].find(
+          (value) => brandUrl(value, false, mounted) !== undefined,
+        )
+      : logo,
+    false,
+    mounted,
+  );
+  if (share)
+    result = result.replace(
+      /<meta\b[^>]*\b(?:property|name)=["'](?:og|twitter):image["'][^>]*>/giu,
+      (tag) =>
+        tag.replace(
+          /\bcontent=(["'])[^"']*\1/iu,
+          `content="${escapeHtmlAttribute(share)}"`,
+        ),
+    );
+  return result;
+}
+
+function brandUrl(
+  value: SpaClientConfigValue | undefined,
+  allowInlineImage: boolean,
+  mounted: boolean,
+): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const url = value.trim();
+  if (/^\/(?![/\\])/u.test(url)) return mounted ? `.${url}` : url;
+  if (/^https?:\/\//iu.test(url)) return url;
+  if (allowInlineImage && /^data:image\//iu.test(url)) return url;
+  return undefined;
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function readHtmlLocale(clientConfig: SpaClientConfigMap | undefined): string {

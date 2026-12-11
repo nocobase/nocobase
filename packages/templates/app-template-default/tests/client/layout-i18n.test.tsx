@@ -591,10 +591,23 @@ describe('configured shell', () => {
     expect(button).toHaveAttribute('href', '/settings');
     expect(button).not.toHaveAttribute('aria-current');
     fireEvent.click(button);
-    await screen.findByRole('navigation', { name: 'Settings navigation' });
+    const menu = await screen.findByRole('navigation', {
+      name: 'Settings navigation',
+    });
+    // On settings pages it leads back to the page the viewer left, as Back does, from whichever settings page.
+    fireEvent.click(within(menu).getByRole('link', { name: 'Users' }));
+    const leave = await screen.findByRole('link', {
+      name: 'Leave system settings',
+    });
+    expect(leave).toHaveAttribute('aria-current', 'page');
+    expect(leave).toHaveAttribute('href', '/projects');
+    fireEvent.click(leave);
+    expect(
+      await screen.findByRole('navigation', { name: 'Application navigation' }),
+    ).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'Open system settings' }),
-    ).toHaveAttribute('aria-current', 'page');
+    ).not.toHaveAttribute('aria-current');
   });
 
   it('shows no entry with entry: none and keeps the sidebar entry by default', async () => {
