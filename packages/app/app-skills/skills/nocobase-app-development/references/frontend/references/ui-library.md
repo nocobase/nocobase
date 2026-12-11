@@ -515,7 +515,7 @@ A child route presented as a non-modal page covering the content area, keeping t
 
 ### task-center-ui
 
-Presentational components for a personal task center layered as source → subject → status → task cards: a source navigation with subjects folded under each source, pending counts and a client-side subject search; To do / Done / All tabs; day-grouped task cards whose summary each task type contributes; one-type-at-a-time batch selection with a floating action bar and confirmation; and a right-side detail drawer whose form and actions the task's business supplies. Takes data already shaped and translated; pairs with a task index such as @nocobase/app-plugin-task-center.
+Presentational components for a personal task center layered as source → subject → status → task cards: a source navigation with subjects folded under each source, pending counts and a client-side subject search; To do / Done / All tabs; day-grouped task cards whose summary each task type contributes; one-type-at-a-time batch selection with a floating action bar and confirmation; and a right-side detail drawer whose form and actions the task's business supplies. The application supplies translated task data and counts. For approval tasks, use the center included in @nocobase/app-plugin-approval-flows.
 
 - Kind: block
 - Install: `yes n | pnpm exec shadcn add @nocobase/task-center-ui`

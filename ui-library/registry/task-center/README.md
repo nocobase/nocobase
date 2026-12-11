@@ -1,6 +1,6 @@
 # NocoBase task center components
 
-Presentational components for a person's task center, installed as one block, `task-center-ui`, into `client/extensions/nocobase-task-center-ui/` and imported from `#extensions/nocobase-task-center-ui/index`. They depend on no plugin and fetch nothing. The page that renders them reads its task index, such as `@nocobase/app-plugin-task-center`'s `/api/userTasks`, maps it into the shapes in `types.ts` with its translations applied, and decides what each task type contributes.
+Presentational components for a person's task center, installed as one block, `task-center-ui`, into `client/extensions/nocobase-task-center-ui/` and imported from `#extensions/nocobase-task-center-ui/index`. They depend on no plugin and fetch nothing. The page supplies translated task data and counts in the shapes defined in `types.ts` and decides what each task type contributes. For approval tasks, use the center included in `@nocobase/app-plugin-approval-flows`.
 
 The page is layered, each layer narrowing the one above:
 
