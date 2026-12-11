@@ -22,6 +22,7 @@
   "My manual tasks": "我的人工任务",
   "Negotiation": "协商机制",
   "Please check one of your update record form, and add at least one filter condition in form settings.": "请检查您的其中的更新数据表单，并在表单设置中至少添加一个筛选条件。",
+  "This form uses the legacy interface. Ask your workflow administrator to migrate it to v2.": "此表单为旧版表单，请联系工作流管理员迁移至新版。",
   "Return to legacy page": "返回旧版页面",
   "Save temporarily": "暂存",
   "Separately": "分别处理",
