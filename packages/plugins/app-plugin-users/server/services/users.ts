@@ -175,6 +175,10 @@ class DefaultUserManagementService implements UserManagementService {
           options: await scope.options(),
         })),
       ),
+      deletionEnabled: this.deletionEnabled(),
+      ...(this.services.users.passwordPolicy
+        ? { passwordPolicy: await this.services.users.passwordPolicy() }
+        : {}),
     };
   }
 
@@ -308,16 +312,19 @@ class DefaultUserManagementService implements UserManagementService {
     return this.withRoleScopes(user, this.connection());
   }
 
+  /** A role scope must both vet and clean up a deleted user; without one, deletion is not configured. */
+  private deletionEnabled(): boolean {
+    return this.services.roleScopes
+      .list()
+      .some(
+        (scope) =>
+          typeof scope.assertCanDelete === 'function' &&
+          typeof scope.onDelete === 'function',
+      );
+  }
+
   async remove(userId: string, actorId: string): Promise<void> {
-    if (
-      !this.services.roleScopes
-        .list()
-        .some(
-          (scope) =>
-            typeof scope.assertCanDelete === 'function' &&
-            typeof scope.onDelete === 'function',
-        )
-    )
+    if (!this.deletionEnabled())
       throw new UserManagementError(
         'USER_DELETION_NOT_CONFIGURED',
         'User deletion is not configured for this application.',

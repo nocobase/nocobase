@@ -1,7 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useId, type ReactElement, type ReactNode } from 'react';
+import {
+  useId,
+  type ChangeEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { FeedbackForm } from '../../components/feedback-form.js';
+import { PasswordInput } from '../../components/password-input.js';
 import { PendingButton } from '../../components/pending-button.js';
 import { RouteDialog } from '../../components/route-dialog.js';
 import { RouteDrawer } from '../../components/route-drawer.js';
@@ -15,6 +21,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from '../../components/ui/combobox.js';
+import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Input } from '../../components/ui/input.js';
 import { Label } from '../../components/ui/label.js';
 import { USERS_NAMESPACE } from '../../namespace.js';
@@ -31,7 +38,10 @@ import type {
   UserFormValues,
 } from './use-user-form.js';
 
-/** Selection of one role scope's roles, honoring options that may not be assigned or removed. */
+/**
+ * Selection of one role scope's roles, honoring options that may not be assigned or removed. `required` marks the label;
+ * it defaults to the scope's `requiredOnCreate`, so pass `false` where the user already exists.
+ */
 export function RoleSelection({
   scope,
   value,
@@ -39,6 +49,7 @@ export function RoleSelection({
   disabled = false,
   id,
   error,
+  required = scope.requiredOnCreate,
 }: {
   readonly scope: UserRoleScopeOption;
   readonly value: UserRoleValue;
@@ -46,6 +57,7 @@ export function RoleSelection({
   readonly disabled?: boolean;
   readonly id?: string;
   readonly error?: string;
+  readonly required?: boolean;
 }): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
   const generatedId = useId();
@@ -89,7 +101,7 @@ export function RoleSelection({
     <div className='flex flex-col gap-2'>
       <Label htmlFor={triggerId}>
         {label}
-        {scope.requiredOnCreate ? ' *' : ''}
+        {required ? ' *' : ''}
       </Label>
       <Combobox
         items={items}
@@ -165,7 +177,12 @@ export function RoleSelection({
       </Combobox>
       {scope.key === 'app' && selected.length === 0 && (
         <p className='text-sm text-muted-foreground'>
-          {t('management.noRoleAccess')}
+          {t(
+            // Permissions every signed-in user has still apply when the scope grants them alongside its roles.
+            scope.hasAuthenticatedDefaultAccess
+              ? 'management.noRoleDefaultAccess'
+              : 'management.noRoleAccess',
+          )}
         </p>
       )}
     </div>
@@ -197,9 +214,12 @@ export interface UserFormTextFieldProps<
   readonly label: ReactNode;
   /** Marks the label and the control as required; what is checked is the plugin's own rules and `validate`. */
   readonly required?: boolean;
+  /** `password` adds a button that shows or hides what was typed. */
   readonly type?: 'text' | 'email' | 'password' | 'tel' | 'url' | 'number';
   /** `off` by default; `new-password` for a password. */
   readonly autoComplete?: string;
+  /** A hint under the control, such as the password rules. */
+  readonly description?: ReactNode;
 }
 
 /** A labeled text input bound to one field of the user form, with its error message once the viewer tried to save. */
@@ -213,26 +233,42 @@ export function UserFormTextField<
   required = false,
   type = 'text',
   autoComplete = 'off',
+  description,
 }: UserFormTextFieldProps<TUser, TExtra>): ReactElement {
   const field = form.field(name);
+  const descriptionId = `${field.id}-description`;
+  const describedBy =
+    [field.error ? field.errorId : '', description ? descriptionId : '']
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const props = {
+    id: field.id,
+    name: field.name,
+    required,
+    autoComplete,
+    disabled: field.disabled,
+    value: field.value,
+    'aria-invalid': Boolean(field.error),
+    'aria-describedby': describedBy,
+    onChange: (event: ChangeEvent<HTMLInputElement>) =>
+      field.onChange(event.target.value),
+  };
   return (
     <div className='flex flex-col gap-2'>
       <Label htmlFor={field.id}>
         {label}
         {required ? ' *' : ''}
       </Label>
-      <Input
-        id={field.id}
-        name={field.name}
-        required={required}
-        type={type}
-        autoComplete={autoComplete}
-        disabled={field.disabled}
-        value={field.value}
-        aria-invalid={Boolean(field.error)}
-        aria-describedby={field.error ? field.errorId : undefined}
-        onChange={(event) => field.onChange(event.target.value)}
-      />
+      {type === 'password' ? (
+        <PasswordInput {...props} />
+      ) : (
+        <Input {...props} type={type} />
+      )}
+      {description ? (
+        <p id={descriptionId} className='text-xs text-muted-foreground'>
+          {description}
+        </p>
+      ) : null}
       <FieldError id={field.errorId} error={field.error} />
     </div>
   );
@@ -254,6 +290,7 @@ export function UserFormRoleFields({
             id={roles.fieldId(scope.key)}
             error={roles.error(scope.key)}
             disabled={roles.disabled}
+            required={roles.required(scope)}
             value={roles.value(scope)}
             onChange={(value) => roles.set(scope.key, value)}
           />
@@ -306,7 +343,13 @@ export function UserFormFrame<
     <>
       <SettingsError error={frame.loadError} retry={frame.reloadUser} />
       <SettingsError error={frame.optionsError} retry={frame.reloadOptions} />
-      {frame.loading ? (
+      {frame.assignRoleRequired ? (
+        <Alert>
+          <AlertDescription>
+            {t('management.assignRoleRequired')}
+          </AlertDescription>
+        </Alert>
+      ) : frame.loading ? (
         <SettingsLoading />
       ) : (
         !frame.loadError && (

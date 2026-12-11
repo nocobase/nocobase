@@ -24,6 +24,9 @@ export type {
   UserRoleValue,
   UsersOptions,
   PublicUserInvitation,
+  UserInvitation,
+  UserInvitationResult,
+  InviteUsersInput,
 } from './user-client.js';
 export { USERS_NAMESPACE } from './namespace.js';
 export { useUserPermission } from './pages/users/hooks.js';
@@ -37,7 +40,10 @@ export {
 export {
   NewUserButton,
   UserActions,
+  UserCard,
+  UserCreatedAt,
   UserName,
+  UserRoles,
   UserRoleFilter,
   UserSearch,
   UserStatus,
@@ -46,6 +52,14 @@ export {
   UsersTable,
   type UsersTableProps,
 } from './pages/users/user-list-components.js';
+export {
+  InviteUsersButton,
+  UserInvitations,
+} from './pages/users/user-invitations.js';
+export {
+  useUserInvitations,
+  type UserInvitationsState,
+} from './pages/users/use-user-invitations.js';
 export {
   useUserForm,
   type NoExtraUserFields,

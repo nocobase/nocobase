@@ -159,7 +159,7 @@ it('uses role labels and paired server filters, retaining the source and orderin
       fetch: answerApi(calls),
     },
   );
-  expect(await screen.findByText('Sales team, retired-role')).toBeVisible();
+  expect(await screen.findByTitle('Sales team, retired-role')).toBeVisible();
   expect(
     screen.getByRole('link', { name: 'Return to previous page' }),
   ).toHaveAttribute('href', source);
@@ -271,7 +271,7 @@ it('resolves localized role descriptors through their namespace without rewritin
     ),
   });
   expect(
-    await screen.findByText(`${zhCN.management.roleFilter}, retired-role`),
+    await screen.findByTitle(`${zhCN.management.roleFilter}, retired-role`),
   ).toBeVisible();
 });
 
@@ -388,7 +388,7 @@ it('keeps loaded users visible when role labels fail and provides retry without 
     ),
   });
   expect(await screen.findByText('Alice', { exact: true })).toBeVisible();
-  expect(await screen.findByText('sales, retired-role')).toBeVisible();
+  expect(await screen.findByTitle('sales, retired-role')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
   expect(
     screen.queryByRole('button', { name: 'Actions for Alice' }),

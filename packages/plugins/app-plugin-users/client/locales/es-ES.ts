@@ -63,6 +63,47 @@ const esES: LocaleResource<typeof enUS> = {
     refreshing: 'Actualizando',
   },
   management: {
+    assignRoleRequired:
+      'Crear un usuario también define sus roles y no tienes permiso para asignar roles. Pide ese permiso a un administrador.',
+    createdAt: 'Creado',
+    delete: 'Eliminar',
+    deleteHint:
+      'La cuenta se elimina y ya no podrá iniciar sesión. Esta acción no se puede deshacer.',
+    deleteTitle: '¿Eliminar al usuario «{{name}}»?',
+    edit: 'Editar',
+    hidePassword: 'Ocultar contraseña',
+    moreRoles: '+{{count}}',
+    newPassword: 'Nueva contraseña',
+    noRoleDefaultAccess:
+      'No hay roles seleccionados. Este usuario conserva el acceso que tiene cualquier usuario con sesión iniciada.',
+    passwordHint: 'Entre {{min}} y {{max}} caracteres.',
+    refresh: 'Actualizar',
+    resetPassword: 'Restablecer contraseña',
+    resetPasswordHint:
+      'Define una nueva contraseña y compártela con el usuario de forma segura. Su contraseña actual dejará de funcionar.',
+    resetPasswordTitle: '¿Restablecer la contraseña de «{{name}}»?',
+    showPassword: 'Mostrar contraseña',
+    errors: {
+      deletionNotConfigured:
+        'Esta aplicación no permite eliminar usuarios. Desactiva la cuenta en su lugar.',
+      emailConflict: 'Este correo ya lo usa otra cuenta.',
+      invalidInvitation:
+        'No se puede invitar a una o más direcciones. Revísalas e inténtalo de nuevo.',
+      invitationClosed:
+        'Esta invitación ya se aceptó o se revocó. Actualiza la lista.',
+      invitationLinkForbidden:
+        'Solo quien envió la invitación puede obtener su enlace. Reenvíala por correo en su lugar.',
+      lastAssignment:
+        'Es la última cuenta con un rol que siempre debe tener alguien. Asigna primero ese rol a otra cuenta.',
+      precondition:
+        'Esta acción no está permitida en el estado actual de la cuenta.',
+      protectedRole:
+        'Este rol está protegido y no se puede asignar ni quitar aquí.',
+      selfDelete: 'No puedes eliminar tu propia cuenta.',
+      serviceAccountPassword:
+        'Una cuenta de servicio no tiene contraseña; solo accede con claves de API.',
+      usernameConflict: 'Este nombre de usuario ya lo usa otra cuenta.',
+    },
     actions: 'Acciones',
     actionsFor: 'Acciones para {{name}}',
     all: 'Todos los estados',
@@ -129,6 +170,8 @@ const esES: LocaleResource<typeof enUS> = {
     total_one: '{{count}} usuario',
     total_other: '{{count}} usuarios',
     userActionSaved: {
+      resetPassword: 'Contraseña de «{{name}}» restablecida',
+      delete: 'Usuario «{{name}}» eliminado',
       disable: 'Usuario "{{name}}" desactivado',
       enable: 'Usuario "{{name}}" activado',
       revokeSessions: 'Sesiones activas de "{{name}}" revocadas',
@@ -138,6 +181,52 @@ const esES: LocaleResource<typeof enUS> = {
     users: 'Usuarios',
     usersDescription: 'Gestiona cuentas, accesos y sesiones activas.',
     total_many: '{{count}} de usuarios',
+  },
+  invitations: {
+    actionFailed: 'No se pudo actualizar la invitación',
+    actionsFor: 'Acciones de la invitación a {{email}}',
+    copyLink: 'Copiar enlace',
+    copyManually:
+      'No se pudo copiar automáticamente. El enlace está seleccionado; cópialo tú.',
+    done: 'Listo',
+    emails: 'Direcciones de correo',
+    emailsPlaceholder: 'Una por línea o separadas por comas',
+    emailsRequired: 'Introduce al menos una dirección de correo.',
+    expired: 'Caducada',
+    expiredAt: 'Caducó el {{date}}',
+    expiresAt: 'Caduca el {{date}}',
+    invalidEmails: 'Direcciones de correo no válidas: {{emails}}',
+    invite: 'Invitar usuarios',
+    inviteHint:
+      'Cada dirección recibe una invitación para crear una cuenta. Las direcciones que ya tienen cuenta se omiten.',
+    inviteTitle: 'Invitar usuarios',
+    invitedBy: 'Invitado por {{name}}',
+    inviting: 'Invitando…',
+    linkCopied: 'Enlace copiado',
+    linkFor: 'Enlace de invitación para {{email}}',
+    linkHint: 'Este enlace nuevo sustituye al anterior, que ya no funciona.',
+    linkTitle: 'Enlace de invitación para {{email}}',
+    newLink: 'Copiar enlace nuevo',
+    notSent:
+      'No se pudo enviar el correo de invitación a {{email}}. Inténtalo más tarde.',
+    outcome: {
+      emailSent: 'Correo de invitación enviado.',
+      existingUser: 'Ya tiene una cuenta; no se creó ninguna invitación.',
+      linkOnly:
+        'No se envió ningún correo. Copia el enlace y compártelo con esta persona.',
+    },
+    pending: 'Pendiente',
+    resend: 'Reenviar correo',
+    resent: 'Invitación reenviada a {{email}}',
+    results: 'Resultados de la invitación',
+    resultsHint: 'Resultado de cada dirección:',
+    revoke: 'Revocar',
+    revokeHint:
+      'Su enlace dejará de funcionar. Puedes invitar a esta dirección más adelante.',
+    revokeTitle: '¿Revocar la invitación a {{email}}?',
+    revoked: 'Invitación a {{email}} revocada',
+    send: 'Enviar invitaciones',
+    title: 'Invitaciones ({{count}})',
   },
   humanOnly: {
     manageAccounts:

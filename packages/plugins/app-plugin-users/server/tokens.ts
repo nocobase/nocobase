@@ -135,7 +135,17 @@ export interface UserManagementOptions {
     defaultValue?: UserRoleValue;
     options: readonly UserRoleOption[];
   }[];
+  /** Whether a role scope cleans deleted users up, so `DELETE /users/:userId` can succeed at all. */
+  readonly deletionEnabled: boolean;
+  /** The password lengths the application accepts, when the account service reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
+
+/** The fields the user list sorts by. */
+export type ManagedUserSortField = 'name' | 'email' | 'createdAt';
 
 export interface ListManagedUsersInput {
   readonly page?: number;
@@ -143,7 +153,7 @@ export interface ListManagedUsersInput {
   readonly search?: string;
   readonly status?: 'enabled' | 'disabled';
   readonly roleScope?: string;
-  readonly sort?: 'name';
+  readonly sort?: ManagedUserSortField;
   readonly order?: 'asc' | 'desc';
   readonly role?: string;
 }

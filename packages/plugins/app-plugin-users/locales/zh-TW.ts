@@ -5,6 +5,7 @@ const zhTW: AuditLocaleResource = {
     operations: {
       inviteUsers: '以電子郵件邀請使用者',
       resendInvitation: '重新傳送邀請',
+      revokeInvitation: '撤銷邀請',
       createUser: '建立使用者',
       updateUser: '編輯使用者',
       deleteUser: '刪除使用者',

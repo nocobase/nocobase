@@ -196,7 +196,7 @@ it.each(['/users', '/settings/users'])(
     await user.click(menu);
     expect(
       (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
-    ).toEqual(['Disable', 'Revoke sessions']);
+    ).toEqual(['Edit', 'Disable', 'Reset password', 'Revoke sessions']);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(menu).toHaveFocus());
     if (base === '/users') {
@@ -402,9 +402,12 @@ it('lets role-only managers save only roleScopes and prevents protected role sel
     name: 'Alice',
     exact: true,
   });
+  // Assigning roles is editing: the row's menu offers Edit and none of the account actions.
+  await user.click(screen.getByRole('button', { name: 'Actions for Alice' }));
   expect(
-    screen.queryByRole('button', { name: 'Actions for Alice' }),
-  ).not.toBeInTheDocument();
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual(['Edit']);
+  await user.keyboard('{Escape}');
   await user.click(edit);
   expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled();
   await user.click(

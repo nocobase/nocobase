@@ -63,6 +63,46 @@ const idID: LocaleResource<typeof enUS> = {
     refreshing: 'Menyegarkan',
   },
   management: {
+    assignRoleRequired:
+      'Membuat pengguna juga menetapkan perannya, dan Anda tidak punya izin untuk menetapkan peran. Minta izin tersebut kepada administrator.',
+    createdAt: 'Dibuat',
+    delete: 'Hapus',
+    deleteHint:
+      'Akun akan dihapus dan tidak bisa masuk lagi. Tindakan ini tidak dapat dibatalkan.',
+    deleteTitle: 'Hapus pengguna "{{name}}"?',
+    edit: 'Ubah',
+    hidePassword: 'Sembunyikan kata sandi',
+    moreRoles: '+{{count}}',
+    newPassword: 'Kata sandi baru',
+    noRoleDefaultAccess:
+      'Tidak ada peran yang dipilih. Pengguna ini tetap memiliki akses yang dimiliki setiap pengguna yang masuk.',
+    passwordHint: 'Gunakan {{min}} hingga {{max}} karakter.',
+    refresh: 'Muat ulang',
+    resetPassword: 'Atur ulang kata sandi',
+    resetPasswordHint:
+      'Tetapkan kata sandi baru dan bagikan kepada pengguna ini dengan aman. Kata sandi saat ini tidak akan berlaku lagi.',
+    resetPasswordTitle: 'Atur ulang kata sandi "{{name}}"?',
+    showPassword: 'Tampilkan kata sandi',
+    errors: {
+      deletionNotConfigured:
+        'Aplikasi ini tidak mendukung penghapusan pengguna. Nonaktifkan akun sebagai gantinya.',
+      emailConflict: 'Email ini sudah digunakan akun lain.',
+      invalidInvitation:
+        'Satu atau beberapa alamat tidak dapat diundang. Periksa lalu coba lagi.',
+      invitationClosed:
+        'Undangan ini sudah diterima atau dicabut. Muat ulang daftar.',
+      invitationLinkForbidden:
+        'Hanya pengirim undangan yang dapat memperoleh tautannya. Kirim ulang lewat email sebagai gantinya.',
+      lastAssignment:
+        'Ini akun terakhir yang memegang peran yang harus selalu dimiliki seseorang. Tetapkan peran itu ke akun lain terlebih dahulu.',
+      precondition: 'Tindakan ini tidak diizinkan dalam status akun saat ini.',
+      protectedRole:
+        'Peran ini dilindungi dan tidak dapat ditetapkan atau dihapus di sini.',
+      selfDelete: 'Anda tidak dapat menghapus akun Anda sendiri.',
+      serviceAccountPassword:
+        'Akun layanan tidak memiliki kata sandi; akun ini hanya masuk dengan kunci API.',
+      usernameConflict: 'Nama pengguna ini sudah digunakan akun lain.',
+    },
     actions: 'Tindakan',
     actionsFor: 'Tindakan untuk {{name}}',
     all: 'Semua status',
@@ -128,6 +168,8 @@ const idID: LocaleResource<typeof enUS> = {
     total_one: '{{count}} pengguna',
     total_other: '{{count}} pengguna',
     userActionSaved: {
+      resetPassword: 'Kata sandi "{{name}}" telah diatur ulang',
+      delete: 'Pengguna "{{name}}" telah dihapus',
       disable: 'Pengguna "{{name}}" dinonaktifkan',
       enable: 'Pengguna "{{name}}" diaktifkan',
       revokeSessions: 'Sesi aktif "{{name}}" dicabut',
@@ -136,6 +178,53 @@ const idID: LocaleResource<typeof enUS> = {
     username: 'Nama pengguna',
     users: 'Pengguna',
     usersDescription: 'Kelola akun, akses, dan sesi aktif.',
+  },
+  invitations: {
+    actionFailed: 'Undangan tidak dapat diperbarui',
+    actionsFor: 'Tindakan untuk undangan ke {{email}}',
+    copyLink: 'Salin tautan',
+    copyManually:
+      'Tidak dapat menyalin otomatis. Tautan sudah dipilih; salin sendiri.',
+    done: 'Selesai',
+    emails: 'Alamat email',
+    emailsPlaceholder: 'Satu per baris, atau pisahkan dengan koma',
+    emailsRequired: 'Masukkan setidaknya satu alamat email.',
+    expired: 'Kedaluwarsa',
+    expiredAt: 'Kedaluwarsa pada {{date}}',
+    expiresAt: 'Kedaluwarsa {{date}}',
+    invalidEmails: 'Alamat email tidak valid: {{emails}}',
+    invite: 'Undang pengguna',
+    inviteHint:
+      'Setiap alamat menerima undangan untuk membuat akun. Alamat yang sudah memiliki akun dilewati.',
+    inviteTitle: 'Undang pengguna',
+    invitedBy: 'Diundang oleh {{name}}',
+    inviting: 'Mengundang…',
+    linkCopied: 'Tautan disalin',
+    linkFor: 'Tautan undangan untuk {{email}}',
+    linkHint:
+      'Tautan baru ini menggantikan tautan sebelumnya, yang tidak berlaku lagi.',
+    linkTitle: 'Tautan undangan untuk {{email}}',
+    newLink: 'Salin tautan baru',
+    notSent:
+      'Email undangan ke {{email}} tidak dapat dikirim. Coba lagi nanti.',
+    outcome: {
+      emailSent: 'Email undangan terkirim.',
+      existingUser: 'Sudah memiliki akun; tidak ada undangan yang dibuat.',
+      linkOnly:
+        'Tidak ada email yang dikirim. Salin tautan dan bagikan kepada orang ini.',
+    },
+    pending: 'Menunggu',
+    resend: 'Kirim ulang email',
+    resent: 'Undangan dikirim ulang ke {{email}}',
+    results: 'Hasil undangan',
+    resultsHint: 'Hasil untuk setiap alamat:',
+    revoke: 'Cabut',
+    revokeHint:
+      'Tautannya tidak akan berlaku lagi. Anda dapat mengundang alamat ini lagi nanti.',
+    revokeTitle: 'Cabut undangan ke {{email}}?',
+    revoked: 'Undangan ke {{email}} dicabut',
+    send: 'Kirim undangan',
+    title: 'Undangan ({{count}})',
   },
   humanOnly: {
     manageAccounts:
