@@ -110,6 +110,18 @@ describe('planPluginUpdate', () => {
     ).toEqual([packageName]);
   });
 
+  it('updates a Skills-only plugin the application declares in dependencies', async () => {
+    const packageName = '@nocobase/app-plugin-template-print';
+    const appRoot = await createApp([], {
+      dependencies: { [packageName]: '1' },
+    });
+
+    expect(
+      (await planPluginUpdate({ appRoot, plugins: ['template-print'] }))
+        .packageNames,
+    ).toEqual([packageName]);
+  });
+
   it('refuses a plugin the application does not register', async () => {
     const appRoot = await createApp(['@nocobase/app-plugin-alpha']);
 

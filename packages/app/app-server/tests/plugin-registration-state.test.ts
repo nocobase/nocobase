@@ -62,6 +62,24 @@ describe('classifyPluginRegistration', () => {
       ['PARTIALLY_REGISTERED'],
     ],
     [
+      'registered for its page and API but not its commands',
+      facts({
+        entries: { client: true, server: true, cli: true },
+        registered: { client: true, server: true, cli: false },
+      }),
+      'inconsistent',
+      ['PARTIALLY_REGISTERED'],
+    ],
+    [
+      'registered for its commands only',
+      facts({
+        entries: { client: false, server: true, cli: true },
+        registered: { client: false, server: false, cli: true },
+      }),
+      'inconsistent',
+      ['PARTIALLY_REGISTERED'],
+    ],
+    [
       'a client-only plugin',
       facts({
         entries: { client: true, server: false, cli: false },
@@ -97,6 +115,24 @@ describe('classifyPluginRegistration', () => {
     expect(result.issues.map(({ code }) => code)).toEqual(codes);
     expect(result.skillsOnly).toBe(false);
   });
+
+  it.each([
+    [{ client: false, server: true, cli: false }, ['client', 'cli']],
+    [{ client: true, server: false, cli: true }, ['server']],
+    [{ client: true, server: true, cli: false }, ['cli']],
+    [{ client: false, server: false, cli: false }, []],
+  ] as const)(
+    'names the entries a partial registration leaves out: %o',
+    (registered, missing) => {
+      const result = classifyPluginRegistration(
+        facts({
+          entries: { client: true, server: true, cli: true },
+          registered,
+        }),
+      );
+      expect(result.unregisteredEntries).toEqual(missing);
+    },
+  );
 
   it('treats a Skills-only plugin in dependencies as registered', () => {
     const result = classifyPluginRegistration(

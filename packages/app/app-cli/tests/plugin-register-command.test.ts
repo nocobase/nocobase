@@ -491,6 +491,71 @@ describe('app plugin register command', () => {
     );
   });
 
+  it('refuses to enable a plugin whose required plugins are not registered, unless the command names them', async () => {
+    const appRoot = await createAppWithInstalledPlugin();
+    const knowledge = path.join(
+      appRoot,
+      'node_modules',
+      '@nocobase',
+      'app-plugin-knowledge',
+    );
+    await mkdir(knowledge, { recursive: true });
+    await writeFile(
+      path.join(knowledge, 'package.json'),
+      JSON.stringify({
+        name: '@nocobase/app-plugin-knowledge',
+        version: '1.0.0',
+        exports: { './server': './server/index.js' },
+        peerDependencies: {
+          '@nocobase/app-plugin-audit-log': '*',
+          '@nocobase/app-plugin-agents': '*',
+        },
+        peerDependenciesMeta: {
+          '@nocobase/app-plugin-agents': { optional: true },
+        },
+      }),
+    );
+    const previousExitCode = process.exitCode;
+    let refused: string;
+    try {
+      ({ stdout: refused } = await runCommand(config, 'plugin:register', [
+        'knowledge',
+        '--dir',
+        appRoot,
+        '--no-install',
+        '--no-skills',
+        '--json',
+      ]));
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+    expect(JSON.parse(refused)).toMatchObject({
+      ok: false,
+      error: {
+        code: 'PLUGIN_REQUIREMENT_MISSING',
+        message: expect.stringContaining(
+          'requires @nocobase/app-plugin-audit-log, which is not registered; nothing was registered.',
+        ),
+      },
+    });
+    expect(
+      JSON.parse(await readFile(path.join(appRoot, 'package.json'), 'utf8'))
+        .dependencies ?? {},
+    ).not.toHaveProperty('@nocobase/app-plugin-knowledge');
+
+    // The optional peer is never required; the required one may follow in the same command.
+    const { stdout } = await runCommand(config, 'plugin:register', [
+      'knowledge',
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+      '--no-skills',
+      '--json',
+    ]);
+    expect(JSON.parse(stdout)).toMatchObject({ ok: true, status: 'success' });
+  });
+
   it('keeps what it registered when a later plugin fails, and checks every name before writing', async () => {
     const appRoot = await createAppWithInstalledPlugin();
     const previousExitCode = process.exitCode;
@@ -1022,6 +1087,17 @@ describe('app plugin register command', () => {
         ),
       ),
     ).resolves.toEqual(before);
+
+    // Like unregister, remove refuses while the application's own code still imports the plugin.
+    const consumer = path.join(appRoot, 'client', 'consumer.ts');
+    await writeFile(
+      consumer,
+      `export * from '@nocobase/app-plugin-audit-log/client';`,
+    );
+    await expect(runCommand(config, 'plugin:remove', args)).rejects.toThrow(
+      'client/consumer.ts',
+    );
+    await rm(consumer);
 
     await runCommand(config, 'plugin:remove', args);
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {

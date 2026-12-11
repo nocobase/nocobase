@@ -133,8 +133,14 @@ describe('server package generation', () => {
     writeJson(path.join(root, 'node_modules', portal, 'package.json'), {
       name: portal,
       version: '1.0.0',
-      nocobase: { title: 'Help', privateSetting: 'omit' },
+      nocobase: {
+        title: 'Help',
+        privateSetting: 'omit',
+        edition: 'enterprise',
+        pluginPolicy: 'preinstall-only',
+      },
       exports: { './client': './dist/client.js', './private': './private.js' },
+      dependencies: { '@acme/app-plugin-search': '^1', lodash: '^4' },
       peerDependencies: { [peer]: '^2', react: '^19' },
       peerDependenciesMeta: { [peer]: { optional: true } },
     });
@@ -147,7 +153,12 @@ describe('server package generation', () => {
         [portal]: {
           version: '1.0.0',
           exports: { './client': true },
-          nocobase: { title: 'Help' },
+          nocobase: {
+            title: 'Help',
+            edition: 'enterprise',
+            pluginPolicy: 'preinstall-only',
+          },
+          dependencies: { '@acme/app-plugin-search': '*' },
           peerDependencies: { [peer]: '*' },
           peerDependenciesMeta: { [peer]: { optional: true } },
         },

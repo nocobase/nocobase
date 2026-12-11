@@ -208,7 +208,11 @@ async function inspectPlugin(
     ({ code, severity }) => ({
       code,
       severity,
-      message: issueMessage(code, packageName),
+      message: issueMessage(
+        code,
+        packageName,
+        registration.unregisteredEntries,
+      ),
     }),
   );
 
@@ -365,9 +369,16 @@ async function hashDirectory(directory: string): Promise<string> {
   return hash.digest('hex');
 }
 
+const SURFACE_NAMES = {
+  client: 'Client',
+  server: 'Server',
+  cli: 'CLI',
+} as const;
+
 function issueMessage(
   code: PluginRegistrationIssueCode,
   packageName: string,
+  unregistered: readonly (keyof typeof SURFACE_NAMES)[],
 ): string {
   switch (code) {
     case 'PLUGIN_NOT_INSTALLED':
@@ -377,7 +388,7 @@ function issueMessage(
     case 'REGISTERED_DEV_DEPENDENCY':
       return 'Run plugin register to include this registered plugin in deployment dependencies.';
     case 'PARTIALLY_REGISTERED':
-      return 'Only one of the Client and Server composition roots registers this plugin. Run plugin register to register the other.';
+      return `The ${unregistered.map((surface) => SURFACE_NAMES[surface]).join(' and ')} composition ${unregistered.length === 1 ? 'root does' : 'roots do'} not register this plugin, while another one does. Run plugin register to register the rest.`;
     case 'CLIENT_ENTRY_UNEXPECTED':
       return 'Client registration has no matching package export.';
     case 'SERVER_ENTRY_UNEXPECTED':

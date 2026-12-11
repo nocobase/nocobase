@@ -31,17 +31,22 @@ The settings item «Plugins · View» (`foundation.plugins`, action `read`, in t
 
 The page classifies each plugin the way `pnpm nocobase plugin inspect <name>` does; both call `classifyPluginRegistration` from `@nocobase/app-server/plugins`.
 
-| Page                                 | `plugin inspect`                             | Meaning                                                                             |
-| ------------------------------------ | -------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Enabled                              | `registered`                                 | Registered and deployed with the application.                                       |
-| Enabled · Skills only                | `registered`, `skillsOnly`                   | Ships only Agent Skills; being in `dependencies` enables it.                        |
-| Not enabled                          | `unregistered`                               | In `dependencies`, not registered.                                                  |
-| Not enabled · Development dependency | `preinstalled`                               | In `devDependencies`; a deployed application does not have it.                      |
-| Enabled · Needs attention            | `inconsistent` (`PARTIALLY_REGISTERED`)      | Registered in only one of `client/plugins.ts` and `server/plugins.ts`.              |
-| Enabled · Needs attention            | `inconsistent` (`REGISTERED_DEV_DEPENDENCY`) | Registered but declared in `devDependencies`, so a deployment would miss it.        |
-| Enabled · Needs attention            | `registered`, with missing requirements      | A plugin it requires (a non-optional `@nocobase/app-plugin-*` peer) is not enabled. |
+| Page                       | `plugin inspect`                             | Meaning                                                                                                                                                |
+| -------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Enabled                    | `registered`                                 | Registered and deployed with the application.                                                                                                          |
+| Enabled · Skills only      | `registered`, `skillsOnly`                   | Ships only Agent Skills; being in `dependencies` enables it.                                                                                           |
+| Not enabled                | `unregistered`                               | In `dependencies`, not registered.                                                                                                                     |
+| Not enabled · Preinstalled | `preinstalled`                               | In `devDependencies`; a deployed application does not have it.                                                                                         |
+| Enabled · Needs attention  | `inconsistent` (`PARTIALLY_REGISTERED`)      | Registered in some of `client/plugins.ts`, `server/plugins.ts` and `cli/plugins.ts` it has an entry for, not all; the page says which part is missing. |
+| Enabled · Needs attention  | `inconsistent` (`REGISTERED_DEV_DEPENDENCY`) | Registered but declared in `devDependencies`, so a deployment would miss it.                                                                           |
+| Enabled · Needs attention  | `inconsistent` (`DEPENDENCY_MISSING`)        | Registered but not declared in `package.json`.                                                                                                         |
+| Enabled · Needs attention  | `registered`, with missing requirements      | A plugin it requires (an `app-plugin-*` dependency or non-optional peer) is not enabled.                                                               |
 
-Every situation needing attention is fixed by running `pnpm nocobase plugin register` again for the plugin, together with the plugins it requires: `pnpm nocobase plugin register agents knowledge`. Restart `pnpm dev` afterwards; a deployment is rebuilt with `pnpm build --tar` and upgraded with the installer.
+A plugin's requirements are the `app-plugin-*` and `app-portal-*` packages among its `dependencies` and non-optional `peerDependencies`; `pnpm nocobase plugin register` refuses to enable it before them unless the same command names them. Its optional peers only add features: the enable command leaves them out and the dialog lists them apart. A Commercial plugin shows the edition it needs (`nocobase.edition`), and a retired one (`nocobase.pluginPolicy: deprecated`) is marked deprecated.
+
+Every situation needing attention is fixed by running `pnpm nocobase plugin register` again for the plugin, together with the plugins it requires: `pnpm nocobase plugin register agents knowledge`. Restart `pnpm dev` afterwards; a deployment is rebuilt with `pnpm build --tar` and upgraded with the installer. The commands start with the application's package manager (`pnpm nocobase`, `yarn nocobase` or `npm run nocobase --`), and each has its own copy button.
+
+The disable command is withheld, with the reason, while an enabled plugin still requires the plugin (directly or through another, listed in the order to disable them), while the application's own code imports it outside the composition roots, or while its `package.json` declaration is missing — the cases in which `plugin unregister` and `plugin remove` refuse.
 
 A deployed application (its `package.json` records `nocobase.builtAt`) lists development plugins from the metadata recorded by the build in `nocobase.developmentPlugins`. To enable one, register it in the source project and redeploy. Older builds require a rebuild to list these plugins.
 

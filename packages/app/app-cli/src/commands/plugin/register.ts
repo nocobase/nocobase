@@ -1,5 +1,6 @@
 import { Args, Flags } from '@oclif/core';
 import type { Command, Interfaces } from '@oclif/core';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { CommandSuccessStatus } from '@nocobase/cli-envelope';
@@ -29,6 +30,7 @@ import {
   type PluginCommandIssue,
   type PluginPlanJson,
 } from '../../lib/plugin-json.ts';
+import { isPluginPackageName } from '../../lib/plugin-package-name.ts';
 import { checkRetainedPluginReferences } from '../../lib/plugin-references.ts';
 import { runAttached, runCommand } from '../../lib/run-command.ts';
 import { resolveAppRoot } from '../../lib/workspace-app.ts';
@@ -162,6 +164,8 @@ export default class PluginRegister extends AppCommand {
   static override strict = false;
 
   #lastStatus: CommandSuccessStatus = 'success';
+  /** Every plugin this run registers, so one may require another named in the same command. */
+  #registering: ReadonlySet<string> = new Set();
 
   static override flags: {
     dir: Interfaces.OptionFlag<string | undefined>;
@@ -212,6 +216,7 @@ export default class PluginRegister extends AppCommand {
     const { argv, flags } = await this.parse(PluginRegister);
     const names = [...new Set(argv as string[])];
     try {
+      this.#registering = new Set(names.map((name) => pluginPackageName(name)));
       if (names.length === 1) return await this.register(names[0], flags);
       if (flags.version !== undefined)
         throw pluginError(
@@ -310,6 +315,13 @@ export default class PluginRegister extends AppCommand {
       return installed;
     }
 
+    if (!flags.disabled)
+      await this.checkRequiredPlugins(
+        appRoot,
+        packageName,
+        installed.directory,
+      );
+
     const plan = await planPluginRegistration({
       appRoot,
       dependencyRange: await this.dependencyRange(appRoot, packageName),
@@ -385,6 +397,39 @@ export default class PluginRegister extends AppCommand {
       this.setStatus('partial-success');
       return { ...registered, issues: [pluginCommandIssue(error)] };
     }
+  }
+
+  /**
+   * Refuses to enable a plugin whose required plugins, its non-optional `app-plugin-*` and `app-portal-*` peers, are
+   * neither registered nor named in this command: the application would fail to start. An optional peer only adds
+   * features and is never required.
+   */
+  private async checkRequiredPlugins(
+    appRoot: string,
+    packageName: string,
+    pluginDirectory: string,
+  ): Promise<void> {
+    const manifest = JSON.parse(
+      await readFile(path.join(pluginDirectory, 'package.json'), 'utf8'),
+    ) as {
+      peerDependencies?: Record<string, string>;
+      peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+    };
+    const required = Object.keys(manifest.peerDependencies ?? {}).filter(
+      (name) =>
+        isPluginPackageName(name) &&
+        name !== packageName &&
+        manifest.peerDependenciesMeta?.[name]?.optional !== true,
+    );
+    if (required.length === 0) return;
+    const registered = new Set(await resolveRegisteredPluginNames(appRoot));
+    const missing = required
+      .filter((name) => !registered.has(name) && !this.#registering.has(name))
+      .sort();
+    if (missing.length === 0) return;
+    throw pluginError(
+      `${packageName} requires ${missing.join(', ')}, which ${missing.length === 1 ? 'is' : 'are'} not registered; nothing was registered. Register ${missing.length === 1 ? 'it' : 'them'} in the same command, before it: nocobase plugin register ${[...missing, packageName].join(' ')}`,
+    );
   }
 
   /**

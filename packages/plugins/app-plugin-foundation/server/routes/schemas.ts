@@ -1,10 +1,22 @@
 import { z } from 'zod';
 
-import type {
-  FoundationLocalizedText,
-  FoundationPluginView,
-  FoundationPluginsMeta,
+import {
+  FOUNDATION_PLUGIN_EDITIONS,
+  FOUNDATION_PLUGIN_POLICIES,
+  type FoundationLocalizedText,
+  type FoundationPackageManager,
+  type FoundationPluginEdition,
+  type FoundationPluginPolicy,
+  type FoundationPluginView,
+  type FoundationPluginsMeta,
 } from '../../shared/plugins.js';
+
+/** npm's limit on a package name's length. */
+const PACKAGE_NAME_MAX_LENGTH = 214;
+/** More client registrations than any application has; a longer list is not a browser's. */
+const CLIENT_PLUGINS_MAX = 500;
+
+const ClientPackage = z.string().min(1).max(PACKAGE_NAME_MAX_LENGTH);
 
 export const PluginsQuery: z.ZodObject<{
   client: z.ZodOptional<
@@ -12,7 +24,7 @@ export const PluginsQuery: z.ZodObject<{
   >;
 }> = z.strictObject({
   client: z
-    .union([z.string(), z.array(z.string())])
+    .union([ClientPackage, z.array(ClientPackage).max(CLIENT_PLUGINS_MAX)])
     .optional()
     .meta({
       description:
@@ -27,7 +39,39 @@ const LocalizedText: z.ZodType<FoundationLocalizedText> = z
     description: 'One text, or one per locale such as `en-US` and `zh-CN`.',
   });
 
-export const PluginSchema: z.ZodType<FoundationPluginView> = z
+const Surface = z.enum(['client', 'server', 'cli']);
+
+type PluginShape = {
+  packageName: z.ZodString;
+  name: z.ZodString;
+  version: z.ZodOptional<z.ZodString>;
+  title: z.ZodOptional<z.ZodType<FoundationLocalizedText>>;
+  description: z.ZodOptional<z.ZodType<FoundationLocalizedText>>;
+  docs: z.ZodOptional<z.ZodType<FoundationLocalizedText>>;
+  edition: z.ZodOptional<z.ZodType<FoundationPluginEdition>>;
+  pluginPolicy: z.ZodOptional<z.ZodType<FoundationPluginPolicy>>;
+  dependencyField: z.ZodOptional<
+    z.ZodEnum<{
+      dependencies: 'dependencies';
+      devDependencies: 'devDependencies';
+    }>
+  >;
+  enabled: z.ZodBoolean;
+  state: z.ZodType<FoundationPluginView['state']>;
+  skillsOnly: z.ZodBoolean;
+  registrationUnknown: z.ZodBoolean;
+  issues: z.ZodArray<z.ZodType<FoundationPluginView['issues'][number]>>;
+  unregisteredEntries: z.ZodArray<
+    z.ZodType<FoundationPluginView['unregisteredEntries'][number]>
+  >;
+  requires: z.ZodArray<z.ZodString>;
+  optionalRequires: z.ZodArray<z.ZodString>;
+  missingRequires: z.ZodArray<z.ZodString>;
+  referencedBy: z.ZodArray<z.ZodString>;
+};
+
+/** A `ZodObject`, so an application that ejects the route can `.extend()` it. */
+export const PluginSchema: z.ZodObject<PluginShape> = z
   .object({
     packageName: z.string(),
     name: z.string().meta({
@@ -39,7 +83,22 @@ export const PluginSchema: z.ZodType<FoundationPluginView> = z
     }),
     title: LocalizedText.optional(),
     description: LocalizedText.optional(),
-    docs: LocalizedText.optional(),
+    docs: LocalizedText.optional().meta({
+      description: 'Its documentation, an `http:` or `https:` address.',
+    }),
+    edition: z
+      .enum(FOUNDATION_PLUGIN_EDITIONS as [FoundationPluginEdition])
+      .optional()
+      .meta({
+        description:
+          'The lowest commercial edition it needs; absent for a Community plugin.',
+      }),
+    pluginPolicy: z
+      .enum(FOUNDATION_PLUGIN_POLICIES as [FoundationPluginPolicy])
+      .optional()
+      .meta({
+        description: "How its edition's application template installs it.",
+      }),
     dependencyField: z
       .enum(['dependencies', 'devDependencies'])
       .optional()
@@ -83,8 +142,13 @@ export const PluginSchema: z.ZodType<FoundationPluginView> = z
       .meta({
         description: 'Registration problems, as `plugin inspect` codes.',
       }),
+    unregisteredEntries: z.array(Surface).meta({
+      description:
+        'For a plugin only partly registered, the places it exports an entry for that the application does not register it in.',
+    }),
     requires: z.array(z.string()).meta({
-      description: 'Application plugins this one builds on.',
+      description:
+        'Application plugins this one builds on, from its dependencies and peerDependencies.',
     }),
     optionalRequires: z.array(z.string()).meta({
       description:
@@ -92,14 +156,28 @@ export const PluginSchema: z.ZodType<FoundationPluginView> = z
     }),
     missingRequires: z.array(z.string()).meta({
       description:
-        'Those of `requires` the application has not enabled; for an enabled plugin, only those it cannot work without. One whose registration cannot be told is not counted.',
+        'Those of `requires` it cannot work without that the application has not enabled. Optional ones and one whose registration cannot be told are not counted.',
+    }),
+    referencedBy: z.array(z.string()).meta({
+      description:
+        "The application's own source files that import it outside its composition roots; unregistering it first needs them changed. Empty in a deployment.",
     }),
   })
-  .meta({ ref: 'FoundationPlugin' });
+  .meta({ ref: 'FoundationPlugin' }) satisfies z.ZodType<FoundationPluginView>;
 
-export const PluginsMetaSchema: z.ZodType<FoundationPluginsMeta> = z.object({
+type PluginsMetaShape = {
+  deployed: z.ZodBoolean;
+  packageManager: z.ZodType<FoundationPackageManager>;
+};
+
+/** A `ZodObject`, so an application that ejects the route can `.extend()` it. */
+export const PluginsMetaSchema: z.ZodObject<PluginsMetaShape> = z.object({
   deployed: z.boolean().meta({
     description:
       'The application runs from a build, which installs only dependencies.',
   }),
-});
+  packageManager: z.enum(['pnpm', 'npm', 'yarn']).meta({
+    description:
+      "The package manager the application's commands run with, from its packageManager field or lockfile.",
+  }),
+}) satisfies z.ZodType<FoundationPluginsMeta>;

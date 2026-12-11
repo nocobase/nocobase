@@ -1,6 +1,7 @@
 import type {
   PluginRegistrationIssueCode,
   PluginRegistrationStateName,
+  PluginRegistrationSurface,
 } from '@nocobase/app-server/plugins';
 
 /**
@@ -9,12 +10,40 @@ import type {
  */
 export type FoundationLocalizedText = string | Readonly<Record<string, string>>;
 
+/** The lowest commercial edition a plugin needs, as its `nocobase.edition` declares; a Community plugin declares none. */
+export type FoundationPluginEdition = 'pro' | 'enterprise';
+
+export const FOUNDATION_PLUGIN_EDITIONS: readonly FoundationPluginEdition[] = [
+  'pro',
+  'enterprise',
+];
+
+/** How an edition's application template installs a plugin, as its `nocobase.pluginPolicy` declares. */
+export type FoundationPluginPolicy =
+  | 'preinstall-and-enable'
+  | 'preinstall-only'
+  | 'do-not-preinstall'
+  | 'deprecated';
+
+export const FOUNDATION_PLUGIN_POLICIES: readonly FoundationPluginPolicy[] = [
+  'preinstall-and-enable',
+  'preinstall-only',
+  'do-not-preinstall',
+  'deprecated',
+];
+
 /** What a plugin's `package.json` declares under `nocobase` for people to read. */
 export interface FoundationPluginMetadata {
   readonly title?: FoundationLocalizedText;
   readonly description?: FoundationLocalizedText;
+  /** Only `http:` and `https:` addresses; any other is left out. */
   readonly docs?: FoundationLocalizedText;
+  readonly edition?: FoundationPluginEdition;
+  readonly pluginPolicy?: FoundationPluginPolicy;
 }
+
+/** The command line an application runs its `nocobase` script with. */
+export type FoundationPackageManager = 'pnpm' | 'npm' | 'yarn';
 
 /** One plugin the application declares or registers, as `GET /api/foundation/plugins` returns it. */
 export interface FoundationPluginView extends FoundationPluginMetadata {
@@ -35,21 +64,35 @@ export interface FoundationPluginView extends FoundationPluginMetadata {
    */
   readonly registrationUnknown: boolean;
   readonly issues: readonly PluginRegistrationIssueCode[];
-  /** The application plugins this one builds on: the `app-plugin-*` and `app-portal-*` packages among its `peerDependencies`. */
+  /**
+   * For a plugin only partly registered (`PARTIALLY_REGISTERED`), the places it exports an entry for that the
+   * application does not register it in; empty otherwise.
+   */
+  readonly unregisteredEntries: readonly PluginRegistrationSurface[];
+  /**
+   * The plugins this one builds on: the `app-plugin-*` and `app-portal-*` packages among its `dependencies` and
+   * `peerDependencies`.
+   */
   readonly requires: readonly string[];
-  /** Those of `requires` its manifest marks optional: it starts without them and loses only the features that need them. */
+  /** Those of `requires` its manifest marks optional peers: it starts without them and loses only the features that need them. */
   readonly optionalRequires: readonly string[];
   /**
-   * Those of `requires` the application has not enabled. For a plugin that is enabled, only those it cannot work
-   * without; the ones its manifest marks optional are left out. One whose registration cannot be told
-   * (`registrationUnknown`) is not counted as missing.
+   * Those of `requires` it cannot work without that the application has not enabled; the optional ones are never
+   * counted. One whose registration cannot be told (`registrationUnknown`) is not counted as missing either.
    */
   readonly missingRequires: readonly string[];
+  /**
+   * The application's own source files, relative to its root, that import this plugin outside the composition roots
+   * that register it: unregistering it would leave them importing a plugin that is gone. Empty in a deployment.
+   */
+  readonly referencedBy: readonly string[];
 }
 
 export interface FoundationPluginsMeta {
   /** The application runs from a build (`pnpm build`), which installs only `dependencies`. */
   readonly deployed: boolean;
+  /** The package manager the application's commands run with, from its `packageManager` field or lockfile. */
+  readonly packageManager: FoundationPackageManager;
 }
 
 /**

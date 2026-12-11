@@ -24,6 +24,7 @@ export {
   type PluginRegistrationIssueCode,
   type PluginRegistrationState,
   type PluginRegistrationStateName,
+  type PluginRegistrationSurface,
   type PluginRegistrationSurfaces,
 } from './registration-state.js';
 export {
@@ -32,6 +33,11 @@ export {
   readCliPluginRegistrations,
   type CliPluginRegistrationsManifest,
 } from './cli-registrations.js';
+export {
+  APPLICATION_SOURCE_DIRECTORIES,
+  findPluginSourceReferences,
+  type PluginSourceReferenceOptions,
+} from './source-references.js';
 export type * from './types.js';
 
 import type { Hono } from 'hono';
