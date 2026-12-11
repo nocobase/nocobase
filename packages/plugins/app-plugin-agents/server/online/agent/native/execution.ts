@@ -1,5 +1,6 @@
 import { ApiError } from '@nocobase/app-server/router';
 import { AGENTS_ERROR_DOMAIN } from '@nocobase/agent-protocol';
+import { chatAgentId } from '../../../core/agents/agent.service.js';
 import type { OnlineTurnRecorder } from '../../../core/runs/online-turns.js';
 import {
   ModelError,
@@ -655,7 +656,11 @@ export class NativeOnlineAgent {
       await onlineTurns
         .record({
           executionId,
-          agentId: config.agentId ?? 'online',
+          // A conversation's Chat Agent is the one of the model service and model that answered, as its list says.
+          agentId:
+            config.agentId && config.agentId !== 'online'
+              ? config.agentId
+              : chatAgentId(selected.modelService, selected.model),
           conversationId: id,
           userId: context.user.id,
           // Prices are configured for the selected catalog ID.

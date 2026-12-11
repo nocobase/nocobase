@@ -2,6 +2,7 @@ import { MockLanguageModelV4, simulateReadableStream } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { chatAgentId } from '../server/core/agents/agent.service.js';
 import { NativeFileInputs } from '../server/online/files/service.js';
 import { createHarness, type Harness } from './harness.js';
 
@@ -140,7 +141,7 @@ describe('Chat Agent turn usage', () => {
         [ticket, scopedOnline, defaultOnline].map((id) =>
           expect.objectContaining({
             agentType: 'online',
-            agentId: 'online',
+            agentId: chatAgentId(modelRef.modelService, modelRef.model),
             tool: 'online',
             ...modelRef,
             status: 'completed',
