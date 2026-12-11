@@ -11,18 +11,20 @@ export const publicRegistries = [
 ];
 const repository = 'nocobase/studio-ce';
 
-const INSPECT_TIMEOUT_SECONDS = 60;
-const PULL_TIMEOUT_SECONDS = 300;
-const PUSH_TIMEOUT_SECONDS = 480;
-const SAME_REGISTRY_TIMEOUT_SECONDS = 120;
-const TIMEOUT_GRACE_MS = 30_000;
+export const BUDGET = Object.freeze({
+  inspectTimeoutSeconds: 30,
+  inspectAttempts: 2,
+  pullTimeoutSeconds: 180,
+  pullAttempts: 2,
+  pushTimeoutSeconds: 300,
+  pushAttempts: 3,
+  sameRegistryTimeoutSeconds: 60,
+  sameRegistryAttempts: 2,
+  timeoutGraceMs: 15_000,
+  retryDelayMs: 5_000,
+  pushRetryDelayMs: 10_000,
+});
 const SKOPEO_RETRY_TIMES = '3';
-const INSPECT_ATTEMPTS = 3;
-const PULL_ATTEMPTS = 3;
-const PUSH_ATTEMPTS = 4;
-const SAME_REGISTRY_ATTEMPTS = 3;
-const RETRY_DELAY_MS = 5_000;
-const PUSH_RETRY_DELAY_MS = 10_000;
 const PARALLEL_COPIES = 2;
 
 let cachedParallelCopiesSupport;
@@ -77,10 +79,10 @@ function supportsImageParallelCopies(exec = execFileSync) {
 export function digestOf(reference, anonymous = false, options = {}) {
   const {
     exec = execFileSync,
-    attempts = INSPECT_ATTEMPTS,
-    delayMs = RETRY_DELAY_MS,
+    attempts = BUDGET.inspectAttempts,
+    delayMs = BUDGET.retryDelayMs,
     sleep = waitSync,
-    timeoutSeconds = INSPECT_TIMEOUT_SECONDS,
+    timeoutSeconds = BUDGET.inspectTimeoutSeconds,
   } = options;
   return withRetry(
     'Inspect ' + reference,
@@ -100,7 +102,7 @@ export function digestOf(reference, anonymous = false, options = {}) {
           ],
           {
             stdio: ['ignore', 'pipe', 'pipe'],
-            timeout: timeoutSeconds * 1000 + TIMEOUT_GRACE_MS,
+            timeout: timeoutSeconds * 1000 + BUDGET.timeoutGraceMs,
             killSignal: 'SIGKILL',
           },
         );
@@ -123,14 +125,14 @@ export function copy(source, target, options = {}) {
   const {
     exec = execFileSync,
     sleep = waitSync,
-    pullAttempts = PULL_ATTEMPTS,
-    pushAttempts = PUSH_ATTEMPTS,
-    sameRegistryAttempts = SAME_REGISTRY_ATTEMPTS,
-    retryDelayMs = RETRY_DELAY_MS,
-    pushRetryDelayMs = PUSH_RETRY_DELAY_MS,
-    pullTimeoutSeconds = PULL_TIMEOUT_SECONDS,
-    pushTimeoutSeconds = PUSH_TIMEOUT_SECONDS,
-    sameRegistryTimeoutSeconds = SAME_REGISTRY_TIMEOUT_SECONDS,
+    pullAttempts = BUDGET.pullAttempts,
+    pushAttempts = BUDGET.pushAttempts,
+    sameRegistryAttempts = BUDGET.sameRegistryAttempts,
+    retryDelayMs = BUDGET.retryDelayMs,
+    pushRetryDelayMs = BUDGET.pushRetryDelayMs,
+    pullTimeoutSeconds = BUDGET.pullTimeoutSeconds,
+    pushTimeoutSeconds = BUDGET.pushTimeoutSeconds,
+    sameRegistryTimeoutSeconds = BUDGET.sameRegistryTimeoutSeconds,
     parallelCopies = supportsImageParallelCopies(exec) ? PARALLEL_COPIES : null,
   } = options;
 
@@ -153,7 +155,7 @@ export function copy(source, target, options = {}) {
       ],
       {
         stdio: 'inherit',
-        timeout: timeoutSeconds * 1000 + TIMEOUT_GRACE_MS,
+        timeout: timeoutSeconds * 1000 + BUDGET.timeoutGraceMs,
         killSignal: 'SIGKILL',
       },
     );
@@ -189,7 +191,12 @@ export function copy(source, target, options = {}) {
       () => {
         rmSync(stage, { recursive: true, force: true });
         mkdirSync(stage, { recursive: true });
-        runCopy('docker://' + source, 'oci:' + stage, pullTimeoutSeconds, false);
+        runCopy(
+          'docker://' + source,
+          'oci:' + stage,
+          pullTimeoutSeconds,
+          false,
+        );
       },
       sleep,
     );

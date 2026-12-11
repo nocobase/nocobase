@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import test from 'node:test';
 import {
+  BUDGET,
   copy,
   digestOf,
   publicRegistries,
@@ -166,8 +167,12 @@ test('same-registry copy skips local staging and retries transient errors', () =
   );
   assert.equal(calls.length, 2);
   for (const args of calls) {
-    assert.ok(args.at(-2).startsWith('docker://registry.cn-shanghai.aliyuncs.com/'));
-    assert.ok(args.at(-1).startsWith('docker://registry.cn-shanghai.aliyuncs.com/'));
+    assert.ok(
+      args.at(-2).startsWith('docker://registry.cn-shanghai.aliyuncs.com/'),
+    );
+    assert.ok(
+      args.at(-1).startsWith('docker://registry.cn-shanghai.aliyuncs.com/'),
+    );
     assert.equal(args.includes('--image-parallel-copies'), false);
   }
 });
@@ -211,4 +216,48 @@ test('digestOf returns null immediately on missing tags and retries transient fa
   );
   assert.equal(resolved, expected);
   assert.equal(transientCalls, 2);
+});
+
+test('worst-case retry budget fits inside the public-ce workflow job timeout', () => {
+  const yaml = readFileSync(
+    new URL('../../.github/workflows/v3-studio-release.yml', import.meta.url),
+    'utf8',
+  );
+  const job = yaml.split('\n  public-ce:\n')[1].split('\n  release:\n')[0];
+  const match = job.match(/^\s+timeout-minutes:\s*(\d+)/m);
+  assert.ok(match, 'public-ce job must declare timeout-minutes');
+  const jobTimeoutSeconds = Number(match[1]) * 60;
+
+  const graceSeconds = BUDGET.timeoutGraceMs / 1000;
+  const retryDelaySeconds = BUDGET.retryDelayMs / 1000;
+  const pushDelaySeconds = BUDGET.pushRetryDelayMs / 1000;
+  const phase = (attempts, timeoutSeconds, delaySeconds) =>
+    attempts * (timeoutSeconds + graceSeconds) + (attempts - 1) * delaySeconds;
+
+  const maxTargets = 3; // version tag + up to two aliases (beta, latest)
+  const crossRegistryCopy =
+    phase(BUDGET.pullAttempts, BUDGET.pullTimeoutSeconds, retryDelaySeconds) +
+    phase(BUDGET.pushAttempts, BUDGET.pushTimeoutSeconds, pushDelaySeconds);
+  const aliasCopies =
+    (maxTargets - 1) *
+    phase(
+      BUDGET.sameRegistryAttempts,
+      BUDGET.sameRegistryTimeoutSeconds,
+      retryDelaySeconds,
+    );
+  const inspects =
+    maxTargets *
+    3 *
+    phase(
+      BUDGET.inspectAttempts,
+      BUDGET.inspectTimeoutSeconds,
+      retryDelaySeconds,
+    );
+  const setupHeadroomSeconds = 300;
+
+  assert.ok(
+    crossRegistryCopy + aliasCopies + inspects + setupHeadroomSeconds <=
+      jobTimeoutSeconds,
+    `Worst-case publish budget (${crossRegistryCopy + aliasCopies + inspects}s + ${setupHeadroomSeconds}s setup) exceeds public-ce timeout-minutes (${jobTimeoutSeconds}s)`,
+  );
 });
