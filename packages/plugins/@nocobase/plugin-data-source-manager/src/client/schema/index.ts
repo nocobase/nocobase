@@ -9,6 +9,8 @@
 
 import { ISchema } from '@formily/react';
 import { uid } from '@formily/shared';
+import { DEFAULT_DATA_SOURCE_KEY, DEFAULT_DATA_SOURCE_TITLE, useCollectionRecordData } from '@nocobase/client';
+import { useTranslation } from 'react-i18next';
 import { NAMESPACE } from '../locale';
 export const statusEnum = [
   { value: 'loading', label: `{{t("Loading",{ns:"${NAMESPACE}"})}}`, color: 'orange' },
@@ -16,6 +18,13 @@ export const statusEnum = [
   { value: 'loaded', label: `{{t("Loaded",{ns:"${NAMESPACE}"})}}`, color: 'green' },
   { value: 'reloading', label: `{{t("Reloading",{ns:"${NAMESPACE}"})}}`, color: 'orange' },
 ];
+
+function useDisplayNameProps({ value }: { value?: string }) {
+  const record = useCollectionRecordData<{ key: string }>();
+  const { t } = useTranslation();
+  return record?.key === DEFAULT_DATA_SOURCE_KEY && value === DEFAULT_DATA_SOURCE_TITLE ? { value: t('Main') } : {};
+}
+
 const collection = {
   name: 'collections-' + uid(),
   disableTranslation: true,
@@ -39,6 +48,7 @@ const collection = {
         title: `{{t("Data source display name",{ ns: "${NAMESPACE}" })}}`,
         type: 'string',
         'x-component': 'Input',
+        'x-use-component-props': useDisplayNameProps,
         required: true,
       } as ISchema,
     },
