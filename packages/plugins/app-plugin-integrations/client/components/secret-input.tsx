@@ -10,29 +10,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from './ui/field.js';
 import { Input } from './ui/input.js';
 
 import { INTEGRATIONS_NS } from '../constants.js';
-import type { IntegrationSecretsDraft } from '../registry.js';
+import type { IntegrationSecretInputProps } from '@nocobase/integrations/client';
 
-export interface IntegrationSecretInputProps {
-  /** The secret field's name, as the integration registers it. */
-  readonly field: string;
-  readonly label: string;
-  readonly description?: string;
-  readonly id?: string;
-  readonly secrets: IntegrationSecretsDraft;
-  readonly secretsSet: readonly string[];
-  readonly onSecretsChange: (secrets: IntegrationSecretsDraft) => void;
-  readonly disabled?: boolean;
-  /**
-   * The connection does not work without it: the label is marked, a new value is asked for until one is saved, and a
-   * saved one cannot be cleared, only replaced.
-   */
-  readonly required?: boolean;
-  /**
-   * The person chooses the value and enters it on the integration too, such as a webhook's signing secret: Generate fills
-   * in a random one, shown with Copy until it is saved, after which it is write-only like any other.
-   */
-  readonly generate?: boolean;
-}
+export type { IntegrationSecretInputProps };
 
 /** 32 random bytes as hex: long enough for any signing secret, and safe to paste anywhere. */
 const randomSecret = (): string =>

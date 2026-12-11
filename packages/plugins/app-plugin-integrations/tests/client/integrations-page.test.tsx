@@ -22,7 +22,6 @@ import connections, {
   INTEGRATIONS_NS,
   IntegrationActionLink,
   IntegrationSecretInput,
-  IntegrationsPageCard,
   integrationsPageToken,
   integrationTabsToken,
   type IntegrationActionProps,
@@ -80,9 +79,10 @@ afterEach(() => {
   connection = saved;
 });
 
+// Drawn with the page's own pieces (`ui`), as a plugin that does not import this one draws its form.
 function FakeForm(props: IntegrationFormProps): ReactElement {
   return (
-    <IntegrationSecretInput
+    <props.ui.SecretInput
       field='token'
       label='Bot token'
       secrets={props.secrets}
@@ -1203,7 +1203,7 @@ describe('Connections settings page', () => {
           id: 'app.form',
           group: 'chats',
           position: 'start',
-          Component: () => <IntegrationsPageCard icon='F' title='Web form' />,
+          Component: ({ ui }) => <ui.PageCard icon='F' title='Web form' />,
         });
         // Renders nothing for this viewer, so its group is left out.
         page.addCard({

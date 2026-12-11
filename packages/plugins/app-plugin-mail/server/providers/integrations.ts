@@ -14,13 +14,14 @@ import {
 export class MailIntegrationsProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-mail/integrations';
 
-  public override async boot(): Promise<void> {
-    const registry = await resolveIntegrationsRegistry(this.app.container);
-    if (!registry) return;
-    for (const definition of mailIntegrationDefinitions(
-      this.app,
-      this.app.container,
-    ))
-      registry.register(definition);
+  public override boot(): Promise<void> {
+    const registry = resolveIntegrationsRegistry(this.app.container);
+    if (registry)
+      for (const definition of mailIntegrationDefinitions(
+        this.app,
+        this.app.container,
+      ))
+        registry.register(definition);
+    return Promise.resolve();
   }
 }

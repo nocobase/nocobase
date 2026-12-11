@@ -1,19 +1,8 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { Link } from 'react-router';
+import type { IntegrationActionLinkProps } from '@nocobase/integrations/client';
 
-export type IntegrationActionLinkProps =
-  | {
-      /** A path within the application, such as `/me/mail`, opened by the router without reloading the page. */
-      readonly to: string;
-      readonly href?: never;
-      readonly children: ReactNode;
-    }
-  | {
-      /** An address outside the application, opened in a new window without access back to this one. */
-      readonly href: string;
-      readonly to?: never;
-      readonly children: ReactNode;
-    };
+export type { IntegrationActionLinkProps };
 
 /**
  * A text link for an action at the foot of an integration's card, styled as the page's own: a route within the

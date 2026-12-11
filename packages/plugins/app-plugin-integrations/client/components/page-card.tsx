@@ -1,17 +1,8 @@
 import { cn } from 'cn';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
+import type { IntegrationsPageCardProps } from '@nocobase/integrations/client';
 
-export interface IntegrationsPageCardProps {
-  /** The mark in the square at its start, such as an integration's logo at `size-5`. */
-  readonly icon: ReactNode;
-  readonly title: ReactNode;
-  /** At the top right, beside the title: an integration's purpose tags, or a state. */
-  readonly aside?: ReactNode;
-  /** Dashed, as an integration not connected yet is drawn. */
-  readonly dashed?: boolean;
-  /** Its lines, and a full-width button with `mt-auto` at its foot. */
-  readonly children?: ReactNode;
-}
+export type { IntegrationsPageCardProps };
 
 /**
  * One card on the Connections page, as every connection's is drawn: a mark, a title and what stands beside it, then its

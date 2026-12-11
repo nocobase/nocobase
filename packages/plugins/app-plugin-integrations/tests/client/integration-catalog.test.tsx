@@ -165,9 +165,7 @@ class ApplicationExtensions extends ServiceProvider<ClientApplication> {
     const page = this.app.container.resolve(integrationsPageToken);
     page.addCard({
       id: 'app.portal',
-      Component: () => (
-        <IntegrationsPageCard icon='P' title='Customer portal' />
-      ),
+      Component: ({ ui }) => <ui.PageCard icon='P' title='Customer portal' />,
     });
     page.addCard({
       id: 'app.inbox-rules',
@@ -527,9 +525,9 @@ describe('integrations kept in the application configuration', () => {
     extra: [
       (props: IntegrationActionProps) =>
         props.saved && props.enabled ? (
-          <span>
+          <props.ui.ActionLink to={`/told/${props.name}`}>
             {`Told ${props.mode} ${props.name} ${props.editable ? 'editable' : 'read-only'}`}
-          </span>
+          </props.ui.ActionLink>
         ) : null,
     ],
   };
@@ -543,9 +541,12 @@ describe('integrations kept in the application configuration', () => {
     const page = await childPage();
     // The file's entry, read-only even to an editor.
     let panel = await page.findByRole('tabpanel', { name: 'Mail' });
+    // Drawn with the page's own link (`ui.ActionLink`).
     expect(
-      await within(panel).findByText('Told view from-file read-only'),
-    ).toBeInTheDocument();
+      await within(panel).findByRole('link', {
+        name: 'Told view from-file read-only',
+      }),
+    ).toHaveAttribute('href', '/told/from-file');
     fireEvent.click(within(panel).getByRole('button', { name: 'Add another' }));
     await within(panel).findByLabelText(/^Name/u);
     expect(within(panel).queryByText(/^Told/u)).toBeNull();

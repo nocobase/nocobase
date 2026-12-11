@@ -23,7 +23,8 @@ export class MailClientServiceProvider extends ServiceProvider<ClientApplication
   }
 
   public override boot(): Promise<void> {
-    return registerMailIntegrationForms(this.app.container);
+    registerMailIntegrationForms(this.app.container);
+    return Promise.resolve();
   }
 }
 

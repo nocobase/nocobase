@@ -274,11 +274,11 @@
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
-    "@nocobase/app-plugin-integrations": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
+    "@nocobase/integrations": "workspace:^",
     "@nocobase/jobs": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "class-variance-authority": "catalog:",
@@ -289,11 +289,6 @@
     "react-day-picker": "^10.0.1",
     "react-dom": "^19.0.0"
   },
-  "peerDependenciesMeta": {
-    "@nocobase/app-plugin-integrations": {
-      "optional": true
-    }
-  },
   "dependencies": {
     "@sinclair/typebox": "catalog:",
     "hono": "catalog:",
@@ -303,6 +298,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@nocobase/app-plugin-integrations": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/config": "workspace:*",
     "@nocobase/dev-config": "workspace:*",

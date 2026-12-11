@@ -1,7 +1,9 @@
-import { createRequire } from 'node:module';
-
 import type { AppIdentityConfig } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  integrationsToken,
+  type IntegrationDefinition,
+} from '@nocobase/integrations/server';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import { z } from 'zod';
 
@@ -27,28 +29,19 @@ interface Issue {
   readonly message: string;
 }
 
-/**
- * What Mail registers with `@nocobase/app-plugin-integrations` for each kind of service, kept as structural types so
- * this plugin builds and runs in an application without that optional plugin.
- */
-export interface MailIntegrationDefinition {
-  readonly id: string;
-  /** The external service's card it is on: Google, Microsoft, or IMAP/SMTP, which no vendor owns. */
-  readonly family: string;
-  readonly secretFields: readonly string[];
-  readonly settingsSchema: z.ZodType<Record<string, unknown>>;
-  readonly config: {
-    readonly path: string;
-    readonly entries: 'named';
-    readonly defaultName: string;
-    readonly fixed: { readonly type: string };
-  };
-  validateConfig(value: Readonly<Record<string, unknown>>): readonly Issue[];
-  usage(names: readonly string[]): Promise<Readonly<Record<string, number>>>;
-  clientContext(request: {
-    readonly origin: string;
-  }): Readonly<Record<string, unknown>>;
-}
+/** What Mail registers with the Integrations plugin for each kind of service. */
+export type MailIntegrationDefinition = IntegrationDefinition &
+  Required<
+    Pick<
+      IntegrationDefinition,
+      | 'family'
+      | 'settingsSchema'
+      | 'config'
+      | 'validateConfig'
+      | 'usage'
+      | 'clientContext'
+    >
+  >;
 
 const text = z.string().trim().min(1);
 const positiveInteger = z
@@ -225,23 +218,10 @@ export function mailIntegrationDefinitions(
   }));
 }
 
-/** The integrations registry, when the optional Integrations plugin is installed and registered; undefined otherwise. */
-export async function resolveIntegrationsRegistry(
+/** The integrations registry, when the application registers the Integrations plugin; undefined otherwise. */
+export function resolveIntegrationsRegistry(
   container: ServiceResolver,
-): Promise<
-  { register(definition: MailIntegrationDefinition): void } | undefined
-> {
-  try {
-    createRequire(import.meta.url).resolve(
-      '@nocobase/app-plugin-integrations/package.json',
-    );
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'MODULE_NOT_FOUND')
-      return undefined;
-    throw error;
-  }
-  const { integrationsToken } =
-    await import('@nocobase/app-plugin-integrations/server/tokens');
+): { register(definition: IntegrationDefinition): void } | undefined {
   return container.has(integrationsToken)
     ? container.resolve(integrationsToken)
     : undefined;

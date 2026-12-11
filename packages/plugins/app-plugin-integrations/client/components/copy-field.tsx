@@ -6,15 +6,9 @@ import type { ReactElement } from 'react';
 import { Button } from './ui/button.js';
 
 import { INTEGRATIONS_NS } from '../constants.js';
+import type { IntegrationCopyFieldProps } from '@nocobase/integrations/client';
 
-export interface IntegrationCopyFieldProps {
-  /** The text shown and copied, such as a webhook address or an invite link. */
-  readonly value: string;
-  /** What the value is, named on its Copy and Open buttons for a screen reader. */
-  readonly label: string;
-  /** Adds an Open button that opens the value in a new tab, for a link the person follows. */
-  readonly openable?: boolean;
-}
+export type { IntegrationCopyFieldProps };
 
 /**
  * A read-only value to copy, for a connection's addresses and links: monospaced on a muted block, so a long URL reads

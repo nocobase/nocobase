@@ -212,6 +212,7 @@
     "@nocobase/app-plugin-authz-sharing-rules": "workspace:*",
     "@nocobase/app-plugin-authz-restriction-rules": "workspace:*",
     "@nocobase/authorization": "workspace:*",
+    "@nocobase/integrations": "workspace:*",
     "@nocobase/queue": "workspace:*",
     "@nocobase/message-broker": "workspace:*",
     "@nocobase/jobs": "workspace:*",

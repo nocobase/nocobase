@@ -28,6 +28,7 @@ import {
 import { INTEGRATIONS_NS, INTEGRATIONS_SETTINGS } from '../constants.js';
 import { EnableInstructions } from '../components/enable-dialog.js';
 import { integrationFormsToken, integrationTabsToken } from '../registry.js';
+import { integrationUi } from '../ui.js';
 import type {
   ConnectionView,
   IntegrationCatalogEntryView,
@@ -372,6 +373,7 @@ function KindTabs({
                   connections={connections}
                   integration={card.key}
                   editable={editable}
+                  ui={integrationUi}
                 />
               </DetailCard>
             </TabsContent>
@@ -738,6 +740,7 @@ function StaticEntryPanel({
               busy: false,
               save: null,
               remove: null,
+              ui: integrationUi,
             }}
           />
         }
@@ -765,6 +768,7 @@ function StaticEntryPanel({
                 disabled
                 name={entry.name}
                 context={kind.definition?.context ?? {}}
+                ui={integrationUi}
               />
             </fieldset>
           </Suspense>

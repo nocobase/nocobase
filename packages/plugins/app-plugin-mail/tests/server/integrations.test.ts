@@ -161,11 +161,10 @@ describe('Mail services as integrations', () => {
     ).toEqual({});
   });
 
-  it('finds the integrations registry only when the plugin is registered', async () => {
+  it('finds the registry the Integrations plugin binds, and none without it', async () => {
     const container = new ServiceContainer();
-    await expect(
-      resolveIntegrationsRegistry(container),
-    ).resolves.toBeUndefined();
+    expect(resolveIntegrationsRegistry(container)).toBeUndefined();
+    // The token as the Integrations plugin exports it: the contract's own, which Mail resolves without importing the plugin.
     const { integrationsToken } =
       await import('@nocobase/app-plugin-integrations/server/tokens');
     const registry = {
@@ -174,8 +173,6 @@ describe('Mail services as integrations', () => {
       list: () => [],
     };
     container.instance(integrationsToken, registry);
-    await expect(resolveIntegrationsRegistry(container)).resolves.toBe(
-      registry,
-    );
+    expect(resolveIntegrationsRegistry(container)).toBe(registry);
   });
 });

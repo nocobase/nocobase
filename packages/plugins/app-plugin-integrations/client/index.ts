@@ -13,10 +13,13 @@ export {
   IntegrationDetailPage,
 } from './pages/integration-page.js';
 export {
-  IntegrationWebhookSection,
   FORM_SAVED_EVENT,
   FORM_SUBMIT_EVENT,
 } from './pages/connection-parts.js';
+export {
+  IntegrationWebhookSection,
+  type IntegrationWebhookSectionProps,
+} from './pages/webhook-section.js';
 export {
   integrationFormsToken,
   integrationsPageToken,
@@ -40,6 +43,8 @@ export {
   familyIdOf,
   type IntegrationTitle,
   type IntegrationSecretsDraft,
+  type IntegrationCardProps,
+  type IntegrationUi,
 } from './registry.js';
 export {
   IntegrationSecretInput,

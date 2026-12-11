@@ -1,3 +1,4 @@
+import { integrationFormsToken } from '@nocobase/integrations/client';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import { lazy } from 'react';
 
@@ -34,21 +35,15 @@ const shared = {
  * its credentials come from (Google, Microsoft, IMAP / SMTP). Without the plugin nothing is registered and Mail is as
  * it was.
  */
-export async function registerMailIntegrationForms(
+export function registerMailIntegrationForms(
   container: ServiceContainer,
-): Promise<void> {
-  let integrations: typeof import('@nocobase/app-plugin-integrations/client');
-  try {
-    integrations = await import('@nocobase/app-plugin-integrations/client');
-  } catch {
-    return;
-  }
-  if (!container.has(integrations.integrationFormsToken)) return;
-  const forms = container.resolve(integrations.integrationFormsToken);
+): void {
+  if (!container.has(integrationFormsToken)) return;
+  const forms = container.resolve(integrationFormsToken);
   const load = () => import('./forms.js');
   // Each service's card ends with Connect my mailbox, opening Connect account on that service.
   const actions = (type: string) => ({
-    extra: [connectMailboxAction(type, integrations.IntegrationActionLink)],
+    extra: [connectMailboxAction(type)],
   });
   forms.register({
     ...shared,

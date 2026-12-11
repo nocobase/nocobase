@@ -22,6 +22,7 @@ import {
   type IntegrationCardDefinition,
   type IntegrationGroupDefinition,
 } from '../registry.js';
+import { integrationUi } from '../ui.js';
 import { DisplayStateTag, PurposeTags, StateCell } from './connection-parts.js';
 import {
   accountLabel,
@@ -269,7 +270,7 @@ function AddedCards({
     )
     .map(({ id, Component }) => (
       <Suspense key={id} fallback={null}>
-        <Component />
+        <Component ui={integrationUi} />
       </Suspense>
     ));
 }

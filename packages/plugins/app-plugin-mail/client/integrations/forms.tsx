@@ -1,10 +1,5 @@
-import {
-  IntegrationCopyField,
-  IntegrationRequiredMark,
-  IntegrationSecretInput,
-  type IntegrationFormProps,
-} from '@nocobase/app-plugin-integrations/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import type { IntegrationFormProps } from '@nocobase/integrations/client';
 import { useId, type ReactElement } from 'react';
 
 import { Checkbox } from '../components/ui/checkbox.js';
@@ -79,7 +74,7 @@ function SettingField({
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor={id}>
         {label}
-        {required ? <IntegrationRequiredMark /> : null}
+        {required ? <props.ui.RequiredMark /> : null}
       </FieldLabel>
       <Input
         id={id}
@@ -134,7 +129,7 @@ function OAuthFields({
         required
       />
       <div className='flex flex-col gap-2'>
-        <IntegrationSecretInput
+        <props.ui.SecretInput
           field='clientSecret'
           label={t('integrations.clientSecret')}
           secrets={props.secrets}
@@ -148,7 +143,7 @@ function OAuthFields({
       {typeof callback === 'string' && callback ? (
         <Field className='col-span-full'>
           <FieldLabel>{t('integrations.callbackUrl')}</FieldLabel>
-          <IntegrationCopyField
+          <props.ui.CopyField
             value={callback}
             label={t('integrations.callbackUrl')}
           />

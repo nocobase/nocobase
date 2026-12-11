@@ -1,15 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRightIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
 import { INTEGRATIONS_NS } from '../constants.js';
+import type { IntegrationSetupStepsProps } from '@nocobase/integrations/client';
 
-export interface IntegrationSetupStepsProps {
-  /** Open at first: pass `mode === 'create'`, so a new connection shows its steps and a saved one keeps them folded. */
-  readonly defaultOpen?: boolean;
-  /** The steps, usually an ordered list. */
-  readonly children: ReactNode;
-}
+export type { IntegrationSetupStepsProps };
 
 /** An integration's setup steps under a "Setup steps" heading that folds them away once the connection is saved. */
 export function IntegrationSetupSteps({

@@ -55,7 +55,6 @@ import {
   TabsTrigger,
 } from '../components/ui/tabs.js';
 
-import { IntegrationCopyField } from '../components/copy-field.js';
 import { IntegrationRequiredMark } from '../components/required-mark.js';
 import { INTEGRATIONS_NS } from '../constants.js';
 import {
@@ -92,6 +91,11 @@ import {
   type DisplayState,
   type T,
 } from './connection-utils.js';
+import {
+  IntegrationWebhookSection,
+  type ConnectionWebhookView,
+} from './webhook-section.js';
+import { integrationUi } from '../ui.js';
 
 /** Two settings documents with the same values, whatever the order of their keys. */
 function sameSettings(
@@ -556,6 +560,7 @@ export function ConnectionBody({
             busy: false,
             save: null,
             remove: null,
+            ui: integrationUi,
           }}
         />
       }
@@ -672,6 +677,7 @@ export function ConnectionBody({
                 integration={integration}
                 editable={editable}
                 onAlerts={reportAlerts(tab.id)}
+                ui={integrationUi}
               />
             </DetailCard>
           </TabsContent>
@@ -1274,6 +1280,7 @@ export function ConnectionEditor({
               name={named ? name : null}
               lockedFields={lockedFields}
               context={definition?.context ?? {}}
+              ui={integrationUi}
             />
           </Suspense>
         ) : mode === 'edit' ? (
@@ -1299,6 +1306,7 @@ export function ConnectionEditor({
     busy,
     save: () => formRef.current?.requestSubmit(),
     remove: onRemove ?? null,
+    ui: integrationUi,
   };
   const custom = form?.actions;
   const CustomSave =
@@ -1621,115 +1629,6 @@ function fieldErrors(
       errors[`settings.${issue.path}`] = issue.message;
   }
   return errors;
-}
-
-interface ConnectionWebhookView {
-  readonly supported: boolean;
-  readonly path: string;
-  readonly lastReceivedAt: string | null;
-  readonly pending: number;
-  readonly failed: number;
-  readonly lastError: string | null;
-}
-
-/**
- * Where the integration sends its webhooks; what its inbox holds shows with the runs. An integration form whose definition sets `webhookInForm` places it itself, with the secrets the webhook is signed or
- * verified with as its children, so the address and its secrets read as one; before the connection is saved it says
- * the address follows.
- */
-export function IntegrationWebhookSection({
-  connection,
-  children,
-  description,
-  className,
-}: {
-  /** The saved connection; absent while one is being connected, when there is no address yet. */
-  readonly connection?: ConnectionView | null;
-  /** The webhook's own fields, such as its signing secret. */
-  readonly children?: ReactNode;
-  /**
-   * What this integration's webhook brings, in place of the general line, such as what arrives faster with it and what
-   * happens without it. How to add it on the integration belongs in the form's setup steps.
-   */
-  readonly description?: ReactNode;
-  readonly className?: string;
-}): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  // Set apart from the fields above by a rule, unless it opens the card.
-  return (
-    <section
-      className={cn(
-        'flex flex-col gap-4 border-t pt-5 first:border-t-0 first:pt-0',
-        className,
-      )}
-    >
-      <div className='flex flex-col gap-1'>
-        <h3 className='text-base font-medium'>{t('webhook.title')}</h3>
-        <p className='text-sm text-muted-foreground'>
-          {description ?? t('webhook.description')}
-        </p>
-      </div>
-      {connection ? (
-        <WebhookInbox connection={connection}>{children}</WebhookInbox>
-      ) : (
-        <div className={WEBHOOK_FIELDS}>
-          <div className='flex flex-col gap-2'>
-            <span className='text-sm font-medium'>{t('webhook.address')}</span>
-            <p className='text-sm text-muted-foreground'>
-              {t('webhook.addressLater')}
-            </p>
-          </div>
-          {children}
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** The address and the webhook's own fields, two to a row on a wide screen, like the form's fields above. */
-const WEBHOOK_FIELDS = 'grid items-start gap-x-6 gap-y-4 md:grid-cols-2';
-
-/** A saved connection's webhook address beside its fields. */
-function WebhookInbox({
-  connection,
-  children,
-}: {
-  readonly connection: ConnectionView;
-  readonly children: ReactNode;
-}): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  const api = useApiClient();
-  const load = useCallback(
-    () =>
-      api.request<{ data: ConnectionWebhookView }>({
-        path: `integrations/connections/${encodeURIComponent(connection.id)}/webhook`,
-      }),
-    [api, connection.id],
-  );
-  const webhook = useLoad(load);
-  const data = webhook.data?.data;
-  const address = data ? `${window.location.origin}${data.path}` : '';
-  // The secrets stay editable whatever happens to the address beside them.
-  return (
-    <div className={WEBHOOK_FIELDS}>
-      <div className='flex min-w-0 flex-col gap-2'>
-        <span className='text-sm font-medium'>{t('webhook.address')}</span>
-        {webhook.error ? (
-          <div role='alert' className='flex items-center gap-3 text-sm'>
-            {t('webhook.loadFailed')}
-            <Button variant='outline' size='sm' onClick={webhook.reload}>
-              {t('actions.retry')}
-            </Button>
-          </div>
-        ) : !data ? (
-          <Loader2Icon className='size-4 animate-spin' />
-        ) : (
-          <IntegrationCopyField value={address} label={t('webhook.address')} />
-        )}
-      </div>
-      {children}
-    </div>
-  );
 }
 
 /** The kinds of run this plugin and the integration plugins it ships with record, each translated. */

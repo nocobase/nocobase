@@ -1,8 +1,5 @@
-import type {
-  IntegrationActionLinkProps,
-  IntegrationActionProps,
-} from '@nocobase/app-plugin-integrations/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import type { IntegrationActionProps } from '@nocobase/integrations/client';
 import type { ComponentType, ReactElement } from 'react';
 
 import { mailAccountsConnectPath } from '../../shared/paths.js';
@@ -15,19 +12,19 @@ import { MAIL_PLUGIN_NS } from '../namespace.js';
  */
 export function connectMailboxAction(
   type: string,
-  Link: ComponentType<IntegrationActionLinkProps>,
 ): ComponentType<IntegrationActionProps> {
   return function ConnectMailbox({
     saved,
     enabled,
     name,
+    ui,
   }: IntegrationActionProps): ReactElement | null {
     const { t } = useTranslation(MAIL_PLUGIN_NS);
     if (!saved || !enabled || !name) return null;
     return (
-      <Link to={mailAccountsConnectPath({ type, name })}>
+      <ui.ActionLink to={mailAccountsConnectPath({ type, name })}>
         {t('integrations.connectMailbox')}
-      </Link>
+      </ui.ActionLink>
     );
   };
 }
