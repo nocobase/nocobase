@@ -96,6 +96,14 @@ describe('the social sign-in guide', () => {
     );
   });
 
+  it('shows the callback address in the theme’s colors, so it stays readable in dark mode', () => {
+    settings.current = read;
+    renderGuide();
+    const box = screen.getByTestId('sso-callback').parentElement!;
+    expect(box).toHaveClass('bg-muted', 'text-foreground');
+    expect(box.className).not.toMatch(/zinc|gray|slate|neutral/u);
+  });
+
   it('lets Other take any id, through genericOAuth', () => {
     settings.current = read;
     renderGuide();

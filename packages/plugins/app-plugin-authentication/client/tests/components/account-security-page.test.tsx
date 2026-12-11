@@ -57,6 +57,23 @@ vi.mock('../../settings/data.js', () => ({
 const { PasswordPanel, DevicesPanel, LinkedAccountsPanel } =
   await import('../../pages/account-security-page-content.js');
 const { useList } = await import('../../pages/use-account-security.js');
+// The page itself, with its panels left out: only its frame is under test here.
+vi.mock('../../pages/account-security-page-parts.js', () => ({
+  useAccountSecurity: () => ({
+    client: {},
+    sessions: {},
+    accounts: {},
+    user: { email: 'ada@example.com' },
+    currentToken: undefined,
+    credential: undefined,
+    passwordChanged: () => undefined,
+  }),
+  PasswordPanel: () => null,
+  DevicesPanel: () => null,
+  LinkedAccountsPanel: () => null,
+}));
+const { default: AccountSecurityPage } =
+  await import('../../pages/account-security-page.js');
 
 /** Answers each read with the next result: an array, or `fail` for a rejected read. */
 function reads<TItem>(
@@ -86,6 +103,19 @@ function list<TItem>(overrides: Partial<ListQuery<TItem>>): ListQuery<TItem> {
 }
 
 const ok = <TData,>(data: TData) => Promise.resolve({ data, error: null });
+
+describe('the frame of the Account and security page', () => {
+  it('has the shared page header and container of the other settings pages', () => {
+    render(<AccountSecurityPage />);
+    const [heading, ...others] = screen.getAllByRole('heading', { level: 1 });
+    expect(others).toEqual([]);
+    expect(heading).toHaveTextContent('Account & security');
+    expect(heading?.closest('section')).not.toBeNull();
+    expect(heading?.closest('section')).toBe(
+      screen.getByText('ada@example.com').closest('section'),
+    );
+  });
+});
 
 describe('the password section', () => {
   const client = {} as AuthClient;
