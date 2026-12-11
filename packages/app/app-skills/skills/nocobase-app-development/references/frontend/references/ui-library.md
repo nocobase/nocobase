@@ -367,7 +367,7 @@ Preserves form input, maps safe field errors and focuses the first editable erro
 
 ### inbox
 
-The /inbox page of @nocobase/app-plugin-notification-in-app, generated from the plugin's own source, for an application that copies the page out to own it entirely: a rail with All, Unread, Pending and the notification categories, a list grouped as Pending, Today and Earlier, a detail pane with read, unread, delete and open, decisions through registered renderers and pending sources, j / k navigation and realtime refresh. Normally register the plugin instead: it provides this page at /inbox and the header inbox button, and is customized through its options, its extension points and routeComponentOverrides.
+The /inbox page of @nocobase/app-plugin-notification-in-app, generated from the plugin's own source, for an application that copies the page out to own it entirely: a two-column workspace whose list column has Pending, Unread and All tabs and one type filter with the notification categories, a list grouped as Pending, Today and Earlier, a detail pane with read, unread, delete and open, decisions through registered renderers and pending sources, j / k navigation and realtime refresh. Normally register the plugin instead: it provides this page at /inbox and the header inbox button, and is customized through its options, its extension points and routeComponentOverrides.
 
 - Kind: block
 - Install: `yes n | pnpm exec shadcn add @nocobase/inbox`

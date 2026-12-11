@@ -67,7 +67,6 @@ const idID: LocaleResource<typeof enUS> = {
       withdrawn: 'Ditarik',
     },
     pendingDecisions: '{{count}} menunggu',
-    preferences: 'Preferensi notifikasi',
     request: {
       approve: 'Setujui',
       commentFor: '{{action}}: {{title}}',

@@ -27,10 +27,8 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   unread: 0,
-  mark: vi.fn(),
   readAll: vi.fn(),
   toast: vi.fn(),
-  routes: [] as string[],
 }));
 
 // The plugin's query hooks, answering from memory: what the popover does with them is under test.
@@ -38,7 +36,7 @@ vi.mock('../client/inbox/index.js', () => ({
   useInboxItems: () => mocks.items,
   useInboxUnreadCount: () => ({ data: mocks.unread }),
   useInboxActions: () => ({
-    mark: mocks.mark,
+    mark: vi.fn(),
     readAll: mocks.readAll,
     pending: false,
   }),
@@ -49,8 +47,6 @@ vi.mock('../client/components/inbox-badge.js', () => ({
 }));
 
 vi.mock('@nocobase/app-client', () => ({
-  PERSONAL_SETTINGS_ROUTE_PATH: '/me',
-  useHasRoute: (id: string) => mocks.routes.includes(id),
   useToaster: () => ({ show: mocks.toast, close: vi.fn() }),
 }));
 
@@ -102,44 +98,11 @@ beforeEach(() => {
   };
   mocks.items.refetch.mockReset();
   mocks.unread = 1;
-  mocks.mark.mockReset().mockResolvedValue(undefined);
   mocks.readAll.mockReset().mockResolvedValue(1);
   mocks.toast.mockReset();
-  mocks.routes = [];
 });
 
 describe('the header inbox popover', () => {
-  it('lists each message with a one-line summary and marks an unread one read in place', async () => {
-    const popover = openPopover();
-    expect(within(popover).getByText('Body a')).toHaveClass('line-clamp-1');
-    // A message without a body takes no summary line.
-    expect(
-      popover.querySelectorAll('[data-slot=inbox-popover-summary]'),
-    ).toHaveLength(1);
-    const [markRead, ...others] = within(popover).getAllByRole('button', {
-      name: 'Mark as read',
-    });
-    // Only the unread message offers it.
-    expect(others).toHaveLength(0);
-    fireEvent.click(markRead!);
-    await waitFor(() => expect(mocks.mark).toHaveBeenCalledWith('a', 'read'));
-    expect(screen.getByTestId('inbox-header-popover')).toBeInTheDocument();
-  });
-
-  it('says when a message could not be marked read', async () => {
-    mocks.mark.mockRejectedValue(new Error('Unavailable'));
-    const popover = openPopover();
-    fireEvent.click(
-      within(popover).getByRole('button', { name: 'Mark as read' }),
-    );
-    await waitFor(() =>
-      expect(mocks.toast).toHaveBeenCalledWith({
-        type: 'error',
-        title: 'The request failed. Try again.',
-      }),
-    );
-  });
-
   it('offers a retry instead of the empty state when the messages fail to load', () => {
     mocks.items.isError = true;
     mocks.items.data = undefined;
@@ -164,27 +127,5 @@ describe('the header inbox popover', () => {
         title: "Couldn't mark everything as read. Try again later.",
       }),
     );
-  });
-
-  it('links to the notification preferences only when the application has the page', () => {
-    const popover = openPopover();
-    expect(
-      within(popover).getByRole('link', { name: 'Open inbox' }),
-    ).toHaveAttribute('href', '/inbox');
-    expect(
-      within(popover).queryByRole('link', {
-        name: 'Notification preferences',
-      }),
-    ).toBeNull();
-  });
-
-  it('links to the notification preferences page when it is registered', () => {
-    mocks.routes = [
-      '@nocobase/app-plugin-notification:notificationPreferences',
-    ];
-    const popover = openPopover();
-    expect(
-      within(popover).getByRole('link', { name: 'Notification preferences' }),
-    ).toHaveAttribute('href', '/me/notifications');
   });
 });

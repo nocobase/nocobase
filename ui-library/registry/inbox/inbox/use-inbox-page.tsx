@@ -39,7 +39,6 @@ import {
   type InboxCollectionState,
   type InboxEntry,
 } from './model.js';
-import { useNotificationPreferencesPath } from './preferences.js';
 import { ContributorScope } from './registry-scope.js';
 import {
   categoriesOfRegistry,
@@ -163,7 +162,6 @@ export function useInboxPage({
   const unreadTotal = useInboxUnreadCount();
   const pending = useInboxPending(source);
   const actions = useInboxActions();
-  const preferencesPath = useNotificationPreferencesPath();
 
   const entries = useMemo(
     () =>
@@ -413,7 +411,6 @@ export function useInboxPage({
       retry: () => {
         for (const query of failedDetails) void query.refetch();
       },
-      preferencesPath,
     },
     rail: {
       filter,

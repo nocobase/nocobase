@@ -557,10 +557,6 @@ describe('the inbox detail', () => {
         .getAllByRole('button')
         .map((button) => button.ariaLabel ?? button.textContent),
     ).toEqual(['Back to the list', 'Mark as read', 'Delete']);
-    // The way back shows only while the page lists and details one at a time.
-    expect(
-      screen.getByRole('button', { name: 'Back to the list' }),
-    ).toHaveClass('@[768px]:hidden');
     // The title is the way to what the item is about.
     const link = within(title).getByRole('link', { name: 'Title a' });
     expect(link).toHaveAttribute('href', '/things/a');

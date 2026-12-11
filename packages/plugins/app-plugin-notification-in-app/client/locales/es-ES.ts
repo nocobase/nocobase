@@ -69,7 +69,6 @@ const esES: LocaleResource<typeof enUS> = {
       withdrawn: 'Retirado',
     },
     pendingDecisions: '{{count}} pendientes',
-    preferences: 'Preferencias de notificación',
     request: {
       approve: 'Aprobar',
       commentFor: '{{action}}: {{title}}',

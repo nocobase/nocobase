@@ -54,7 +54,6 @@ const enUS = {
       withdrawn: 'Withdrawn',
     },
     pendingDecisions: '{{count}} waiting',
-    preferences: 'Notification preferences',
     readAll: 'Mark all as read',
     readAllFailed: "Couldn't mark everything as read. Try again later.",
     request: {

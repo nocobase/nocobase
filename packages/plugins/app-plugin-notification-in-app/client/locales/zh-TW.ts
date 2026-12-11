@@ -62,7 +62,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     notificationCategories: '通知分類',
     outcomes: { approved: '已核准', rejected: '已駁回', withdrawn: '已撤回' },
     pendingDecisions: '{{count}} 項待處理',
-    preferences: '通知偏好',
     request: {
       approve: '核准',
       commentFor: '{{action}}：{{title}}',

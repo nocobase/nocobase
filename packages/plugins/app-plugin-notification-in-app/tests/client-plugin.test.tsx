@@ -97,10 +97,10 @@ describe('in-app notification client plugin', () => {
     expect(JSON.stringify(routesOf(registration))).toContain(
       '"name":"inbox","path":"/inbox"',
     );
-    // A workspace spanning the content area, however wide the screen.
-    expect(JSON.stringify(routesOf(registration))).toContain(
-      '"layout":"fullWidth"',
-    );
+    // A workspace spanning the content area, however wide the screen, under its own breadcrumb.
+    const routes = JSON.stringify(routesOf(registration));
+    expect(routes).toContain('"layout":"fullWidth"');
+    expect(routes).toContain('"breadcrumb":{"title":"inbox.title"}');
     expect(registration.headerActions.map((action) => action.name)).toEqual([
       'inbox',
     ]);

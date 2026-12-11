@@ -66,7 +66,6 @@ const viVN: LocaleResource<typeof enUS> = {
       withdrawn: 'Đã rút lại',
     },
     pendingDecisions: '{{count}} đang chờ',
-    preferences: 'Tùy chọn thông báo',
     request: {
       approve: 'Phê duyệt',
       commentFor: '{{action}}: {{title}}',

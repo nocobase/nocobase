@@ -70,7 +70,6 @@ const deDE: LocaleResource<typeof enUS> = {
       withdrawn: 'Zurückgezogen',
     },
     pendingDecisions: '{{count}} wartend',
-    preferences: 'Benachrichtigungseinstellungen',
     request: {
       approve: 'Genehmigen',
       commentFor: '{{action}}: {{title}}',

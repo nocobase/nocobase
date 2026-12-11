@@ -64,7 +64,6 @@ const frFR: LocaleResource<typeof enUS> = {
     notification: 'Notification',
     outcomes: { approved: 'Approuvé', rejected: 'Refusé', withdrawn: 'Retiré' },
     pendingDecisions: '{{count}} en attente',
-    preferences: 'Préférences de notification',
     request: {
       approve: 'Approuver',
       commentFor: '{{action}} : {{title}}',

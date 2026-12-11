@@ -7,6 +7,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from '../components/ui/alert.js';
+import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import {
   Empty,
@@ -30,8 +31,6 @@ import {
 import { Skeleton } from '../components/ui/skeleton.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
-import { cn } from 'cn';
-
 import type { InboxCategoryOption } from './categories.js';
 
 import { useInboxFrameText } from './frame.js';
@@ -179,7 +178,6 @@ export function InboxList({
     readonly label: string;
     readonly count?: number;
     readonly countLabel?: string;
-    readonly attention?: boolean;
   }[] = [
     {
       view: 'todo',
@@ -189,7 +187,6 @@ export function InboxList({
         count: pending,
         defaultValue: '{{count}} waiting',
       }),
-      attention: true,
     },
     {
       view: 'unread',
@@ -316,7 +313,7 @@ export function InboxList({
                 <section aria-labelledby={heading} className='space-y-1'>
                   <h2
                     id={heading}
-                    className='flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase'
+                    className='flex items-center gap-2 px-3 text-xs font-medium tracking-wider text-muted-foreground uppercase'
                   >
                     {category.title(t)}
                     {/* What still waits, as To do counts it; handled items stay listed in All but are not counted. */}
@@ -366,7 +363,7 @@ export function InboxList({
 
   return (
     <>
-      <div className='shrink-0 border-b border-border px-4 pt-2'>
+      <div className='shrink-0 space-y-2 border-b px-3 py-2.5'>
         <Tabs
           value={view}
           onValueChange={(next: InboxView) =>
@@ -379,36 +376,29 @@ export function InboxList({
         >
           <TabsList
             variant='line'
-            className='h-10 w-full justify-start gap-5 border-b border-border p-0'
+            className='w-full'
             aria-label={t('inbox.filters', { defaultValue: 'Inbox filters' })}
             data-testid={`${idPrefix}-views`}
           >
             {views.map((item) => (
-              <TabsTrigger
-                key={item.view}
-                value={item.view}
-                className='h-full flex-none px-0.5 group-data-horizontal/tabs:after:bottom-[-1px]'
-              >
+              <TabsTrigger key={item.view} value={item.view}>
                 {item.label}
                 {item.count !== undefined ? (
-                  <span
+                  <Badge
+                    data-size='sm'
+                    variant={item.view === 'todo' ? 'outline' : 'secondary'}
+                    className='h-4 px-1.5 tabular-nums'
                     aria-label={item.countLabel}
-                    className={cn(
-                      'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums',
-                      item.attention && item.count > 0
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-foreground/8 text-muted-foreground dark:bg-foreground/15',
-                    )}
                   >
                     {item.count}
-                  </span>
+                  </Badge>
                 ) : null}
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
         {showTypeFilter || footer ? (
-          <div className='flex flex-wrap items-center justify-between gap-2 py-2.5'>
+          <div className='flex flex-wrap items-center justify-between gap-2'>
             {showTypeFilter ? (
               <Select
                 items={typeOptions}
@@ -426,7 +416,7 @@ export function InboxList({
               >
                 <SelectTrigger
                   size='sm'
-                  className='w-44 max-w-full'
+                  className='w-40'
                   aria-label={t('inbox.kinds.label', { defaultValue: 'Type' })}
                 >
                   <SelectValue />
@@ -477,12 +467,10 @@ export function InboxList({
             )}
             {footer}
           </div>
-        ) : (
-          <div className='h-2' />
-        )}
+        ) : null}
       </div>
-      <div className='min-h-0 flex-1 overflow-y-auto px-3 py-3'>{content}</div>
-      <p className='hidden shrink-0 items-center gap-3 border-t px-4 py-2 text-xs text-muted-foreground @[768px]:flex'>
+      <div className='min-h-0 flex-1 overflow-y-auto px-2 py-3'>{content}</div>
+      <p className='hidden shrink-0 items-center gap-3 border-t px-4 py-2 text-xs text-muted-foreground lg:flex'>
         <span className='inline-flex items-center gap-1'>
           <Kbd>J</Kbd>
           <Kbd>K</Kbd>
@@ -507,7 +495,7 @@ function ListEmpty({
   readonly action?: ReactNode;
 }): ReactElement {
   return (
-    <Empty className='min-h-48'>
+    <Empty className='mx-1 min-h-48'>
       <EmptyHeader>
         <EmptyMedia variant='icon'>
           <InboxIcon />

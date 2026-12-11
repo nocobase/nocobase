@@ -40,24 +40,19 @@ function: Notification delivery and inbox
     "expected": "After choosing the Unread tab and a category in the single type dropdown, the list shows only that category's unread messages and the address keeps both choices when the page is reloaded."
   },
   {
-    "key": "notifications.inbox-narrow-panel",
-    "title": "A recipient reads a message with the Agent panel open",
-    "expected": "With the Agent panel open beside the inbox, the page shows one column: opening a message shows it full width with Back to the list, and going back shows the list again without horizontal scrolling."
+    "key": "notifications.inbox-narrow-screen",
+    "title": "A recipient reads a message on a phone",
+    "expected": "On a phone-width screen the inbox shows the list first; opening a message shows it full width with a back button, and going back shows the list again without horizontal scrolling."
   },
   {
-    "key": "notifications.popover-mark-read",
-    "title": "A recipient marks one message read from the top bar",
-    "expected": "In the top bar inbox popover, each message shows a one-line summary; marking an unread message read removes its unread dot and lowers the badge without leaving the current page."
+    "key": "notifications.popover-read-all-failed",
+    "title": "A recipient marks everything read from the top bar while the server fails",
+    "expected": "An error toast says not everything could be marked read, and the messages keep their unread state."
   },
   {
     "key": "notifications.popover-load-failed",
     "title": "A recipient opens the top bar inbox while messages cannot load",
     "expected": "The popover says the inbox could not be loaded with a Retry button instead of saying there are no messages, and Retry lists the messages once the server answers again."
-  },
-  {
-    "key": "notifications.inbox-preferences-link",
-    "title": "A recipient goes from the inbox to their notification preferences",
-    "expected": "The Notification preferences button on the inbox page and the link in the top bar popover open Personal settings › Notifications; an application without that page shows neither."
   },
   {
     "key": "notifications.preferences",

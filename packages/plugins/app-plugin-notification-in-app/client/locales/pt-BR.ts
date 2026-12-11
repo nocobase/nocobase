@@ -69,7 +69,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       withdrawn: 'Retirada',
     },
     pendingDecisions: '{{count}} aguardando',
-    preferences: 'Preferências de notificação',
     request: {
       approve: 'Aprovar',
       commentFor: '{{action}}: {{title}}',

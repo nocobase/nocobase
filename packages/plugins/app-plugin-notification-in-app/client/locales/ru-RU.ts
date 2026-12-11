@@ -68,7 +68,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       withdrawn: 'Отозвано',
     },
     pendingDecisions: 'Ожидают: {{count}}',
-    preferences: 'Настройки уведомлений',
     request: {
       approve: 'Одобрить',
       commentFor: '{{action}}: {{title}}',

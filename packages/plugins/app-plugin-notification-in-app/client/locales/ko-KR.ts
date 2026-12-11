@@ -63,7 +63,6 @@ const koKR: LocaleResource<typeof enUS> = {
     notification: '알림',
     outcomes: { approved: '승인됨', rejected: '거절됨', withdrawn: '철회됨' },
     pendingDecisions: '대기 중 {{count}}개',
-    preferences: '알림 설정',
     request: {
       approve: '승인',
       commentFor: '{{action}}: {{title}}',

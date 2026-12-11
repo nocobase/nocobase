@@ -22,7 +22,6 @@ const plugin = vi.hoisted(() => ({
   readAll: vi.fn(),
   refresh: vi.fn(),
   toast: vi.fn(),
-  routes: [] as string[],
 }));
 
 // The plugin's hooks, answering from memory: what the page does with them is under test, not the plugin.
@@ -66,8 +65,6 @@ vi.mock('@nocobase/app-plugin-notification-in-app/client', () => ({
 
 vi.mock('@nocobase/app-client', () => ({
   ApiClientError: class extends Error {},
-  PERSONAL_SETTINGS_ROUTE_PATH: '/me',
-  useHasRoute: (id: string) => plugin.routes.includes(id),
   // The categories come from the notification plugin's kinds.
   useApiClient: () => ({
     request: () =>
@@ -86,7 +83,6 @@ beforeEach(() => {
   plugin.readAll.mockReset().mockResolvedValue(0);
   plugin.refresh.mockReset();
   plugin.toast.mockReset();
-  plugin.routes = [];
   plugin.filters = [];
   plugin.renderers = [];
   plugin.source = { id: 'notifications' };
@@ -163,32 +159,8 @@ describe('the inbox page', () => {
     );
   });
 
-  it('links to the notification preferences only when the application has the page', async () => {
-    const { unmount } = render(
-      <Frame>
-        <InboxPage />
-      </Frame>,
-    );
-    await screen.findByRole('button', { name: 'Mark all as read' });
-    expect(
-      screen.queryByRole('link', { name: 'Notification preferences' }),
-    ).toBeNull();
-    unmount();
-    plugin.routes = [
-      '@nocobase/app-plugin-notification:notificationPreferences',
-    ];
+  it('no longer renders a rail passed to the layout', () => {
     render(
-      <Frame>
-        <InboxPage />
-      </Frame>,
-    );
-    expect(
-      await screen.findByRole('link', { name: 'Notification preferences' }),
-    ).toHaveAttribute('href', '/me/notifications');
-  });
-
-  it('places the list and the detail by the page width, and no longer renders a rail', () => {
-    const { container } = render(
       <InboxLayout
         showsDetail
         header={<h1>Inbox</h1>}
@@ -198,16 +170,8 @@ describe('the inbox page', () => {
       />,
     );
     expect(screen.queryByText('rail')).toBeNull();
-    expect(
-      container.querySelector('[data-slot=inbox-layout-body]'),
-    ).toHaveClass('@container');
-    // While a record is shown, a page narrower than 768px shows only the detail.
-    expect(screen.getByText('list').parentElement).toHaveClass(
-      '@max-[768px]:hidden',
-    );
-    expect(screen.getByText('detail').parentElement).not.toHaveClass(
-      '@max-[768px]:hidden',
-    );
+    expect(screen.getByText('list')).toBeInTheDocument();
+    expect(screen.getByText('detail')).toBeInTheDocument();
   });
 
   it('adds what a source knows: decisions first, counted on Pending, refreshed by its topics', async () => {

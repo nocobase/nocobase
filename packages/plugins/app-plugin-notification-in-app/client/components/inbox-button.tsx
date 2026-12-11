@@ -1,6 +1,6 @@
 import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertCircleIcon, CheckIcon, Inbox, Settings2Icon } from 'lucide-react';
+import { AlertCircleIcon, Inbox } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -11,7 +11,6 @@ import {
   useInboxUnreadCount,
 } from '../inbox/index.js';
 import { relativeTime } from '../inbox-page/model.js';
-import { useNotificationPreferencesPath } from '../inbox-page/preferences.js';
 import { usePendingTotal } from './inbox-badge.js';
 import { Button } from './ui/button.js';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
@@ -26,10 +25,7 @@ export interface InboxButtonOptions {
   readonly path: string;
 }
 
-/**
- * The header's inbox button: a popover with the latest messages, each with a one-line summary and, while unread, a
- * button that marks it read; "Mark all read"; and links to the inbox page and to the viewer's notification preferences.
- */
+/** The header's inbox button: a popover with the latest messages, "Mark all read" and a link to the inbox page. */
 export function InboxButton({ path }: InboxButtonOptions): ReactElement {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -112,11 +108,7 @@ function InboxPopoverBody({
   const toaster = useToaster();
   const items = useInboxItems(RECENT_COUNT);
   const actions = useInboxActions();
-  const preferencesPath = useNotificationPreferencesPath();
   const recent = items.data?.pages[0]?.data ?? [];
-  // The hooks restore the read state when a request fails; the viewer is told here.
-  const failed = (title: string) => (): void =>
-    void toaster.show({ type: 'error', title });
   return (
     <div className='flex flex-col' data-testid='inbox-header-popover'>
       <div className='flex items-center justify-between gap-2 border-b px-3 py-2'>
@@ -126,13 +118,15 @@ function InboxPopoverBody({
           size='sm'
           disabled={unread === 0 || actions.pending}
           onClick={() =>
-            void actions.readAll().catch(
-              failed(
-                t('inbox.readAllFailed', {
+            // The hook restores the read state when the request fails; the viewer is told here.
+            void actions.readAll().catch(() =>
+              toaster.show({
+                type: 'error',
+                title: t('inbox.readAllFailed', {
                   defaultValue:
                     "Couldn't mark everything as read. Try again later.",
                 }),
-              ),
+              }),
             )
           }
         >
@@ -194,13 +188,10 @@ function InboxPopoverBody({
         ) : (
           <ul className='divide-y'>
             {recent.map((item) => (
-              <li key={item.id} className='group/item relative'>
+              <li key={item.id}>
                 <button
                   type='button'
-                  className={cn(
-                    'flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none',
-                    item.readAt ? undefined : 'pr-11',
-                  )}
+                  className='flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none'
                   onClick={() => onOpenItem(item)}
                 >
                   <span
@@ -219,79 +210,23 @@ function InboxPopoverBody({
                     >
                       {item.title}
                     </span>
-                    {item.body.trim() ? (
-                      <span
-                        className='line-clamp-1 text-xs text-muted-foreground'
-                        data-slot='inbox-popover-summary'
-                      >
-                        {item.body}
-                      </span>
-                    ) : null}
                     <span className='block text-xs text-muted-foreground'>
                       {relativeTime(item.createdAt, locale)}
                     </span>
                   </span>
                 </button>
-                {item.readAt ? null : (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          variant='ghost'
-                          size='icon-sm'
-                          className='absolute top-2 right-2 pointer-fine:opacity-0 pointer-fine:group-hover/item:opacity-100 pointer-fine:group-focus-within/item:opacity-100'
-                          aria-label={t('inbox.actions.read', {
-                            defaultValue: 'Mark as read',
-                          })}
-                          disabled={actions.pending}
-                          onClick={() =>
-                            void actions.mark(item.id, 'read').catch(
-                              failed(
-                                t('inbox.requestFailed', {
-                                  defaultValue:
-                                    'The request failed. Try again.',
-                                }),
-                              ),
-                            )
-                          }
-                        />
-                      }
-                    >
-                      <CheckIcon />
-                    </TooltipTrigger>
-                    <TooltipContent side='left'>
-                      {t('inbox.actions.read', {
-                        defaultValue: 'Mark as read',
-                      })}
-                    </TooltipContent>
-                  </Tooltip>
-                )}
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div className='flex items-center justify-between gap-2 border-t px-1 py-1'>
-        <Link
-          to={pageUrl}
-          onClick={onLeave}
-          className='rounded-md px-2 py-1.5 font-medium text-primary hover:bg-muted/60'
-        >
-          {t('inboxButton.viewAll')}
-        </Link>
-        {preferencesPath ? (
-          <Link
-            to={preferencesPath}
-            onClick={onLeave}
-            className='inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-muted/60 hover:text-foreground [&_svg]:size-4'
-          >
-            <Settings2Icon aria-hidden='true' />
-            {t('inbox.preferences', {
-              defaultValue: 'Notification preferences',
-            })}
-          </Link>
-        ) : null}
-      </div>
+      <Link
+        to={pageUrl}
+        onClick={onLeave}
+        className='border-t px-3 py-2 text-center text-primary hover:bg-muted/60'
+      >
+        {t('inboxButton.viewAll')}
+      </Link>
     </div>
   );
 }

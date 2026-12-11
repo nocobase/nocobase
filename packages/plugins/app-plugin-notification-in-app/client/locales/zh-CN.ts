@@ -54,7 +54,6 @@ const zhCN: InAppNotificationClientResource = {
       withdrawn: '已撤回',
     },
     pendingDecisions: '{{count}} 项待处理',
-    preferences: '通知偏好',
     readAll: '全部标为已读',
     readAllFailed: '全部标为已读失败，请稍后重试。',
     request: {

@@ -67,7 +67,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       withdrawn: '取り下げ済み',
     },
     pendingDecisions: '対応待ち {{count}} 件',
-    preferences: '通知設定',
     request: {
       approve: '承認',
       commentFor: '{{action}}：{{title}}',
