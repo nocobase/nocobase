@@ -504,24 +504,18 @@ export class Application<
       ? this.container.resolve(configStoreRegistryToken)
       : undefined;
     let store = undefined;
-    if (type !== 'none') {
-      if (this.container.has(configStoreToken)) {
-        store = this.container.resolve(configStoreToken);
-      } else if (registry?.has(type)) {
-        const context = {
-          config: this.config,
-          paths: this.paths,
-          managedConfig: this.managedConfig,
-          settings: this.config.get<AppConfigStoreSettings>('config') ?? {},
-        };
-        store = registry.create(type, context);
-        this.container.instance(configStoreToken, store);
-        if (!this.container.has(configNodeStatusReaderToken)) {
-          const reader = registry.createNodeStatusReader(type, context);
-          if (reader) {
-            this.container.instance(configNodeStatusReaderToken, reader);
-          }
-        }
+    if (type !== 'none' && registry?.has(type)) {
+      const context = {
+        config: this.config,
+        paths: this.paths,
+        managedConfig: this.managedConfig,
+        settings: this.config.get<AppConfigStoreSettings>('config') ?? {},
+      };
+      store = registry.create(type, context);
+      this.container.instance(configStoreToken, store);
+      const reader = registry.createNodeStatusReader(type, context);
+      if (reader) {
+        this.container.instance(configNodeStatusReaderToken, reader);
       }
     }
     await this.config.attachStore(store, {

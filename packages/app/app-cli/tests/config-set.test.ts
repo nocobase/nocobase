@@ -14,7 +14,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AppConfig,
   configStoreRegistryToken,
-  configStoreToken,
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
@@ -1670,7 +1669,17 @@ describe('configuration store commands', () => {
           config: runtime.config,
           paths: runtime.paths,
         });
-        app.container.instance(configStoreToken, store);
+        class SealedStoreProvider extends ServiceProvider<
+          Application<AppConfig>
+        > {
+          public readonly name: string = 'test/sealed-store';
+          public override register(): void {
+            this.app.container
+              .resolve(configStoreRegistryToken)
+              .register('database', () => store);
+          }
+        }
+        app.addServiceProvider(SealedStoreProvider);
         app.container.instance(secretsServiceToken, secrets as never);
         return app;
       },

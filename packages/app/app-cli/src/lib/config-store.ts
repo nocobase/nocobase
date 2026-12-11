@@ -1,6 +1,5 @@
 import {
   configStoreRegistryToken,
-  configStoreToken,
   type AppConfigStoreSettings,
   type AppConfigWarning,
 } from '@nocobase/app-server/config';
@@ -47,8 +46,7 @@ export async function inspectConfigStore(
       const registry = app.container.has(configStoreRegistryToken)
         ? app.container.resolve(configStoreRegistryToken)
         : undefined;
-      const hasStore =
-        app.container.has(configStoreToken) || Boolean(registry?.has(type));
+      const hasStore = Boolean(registry?.has(type));
       if (!hasStore) {
         if (valueAt(config.layers().overrides, 'config.store.type') !== type)
           return [];
@@ -64,8 +62,8 @@ export async function inspectConfigStore(
           },
         ];
       }
+      if (!connect) return [];
       if (registry?.optionsOf(type)?.requiresDatabase) {
-        if (!connect) return [];
         const database = config.get<AppDatabaseConfig>('database');
         if (!database || database.default === 'none') return [];
         const name = defaultConnectionName(database);

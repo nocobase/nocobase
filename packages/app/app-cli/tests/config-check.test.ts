@@ -2,7 +2,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Application } from '@nocobase/app-server/application';
 import {
@@ -568,7 +568,6 @@ describe('config check --json', () => {
     });
     const result = await runConfigCheck({
       rootDir,
-      connect: 'never',
       loadRuntime: async () => runtime,
       createApp: ({ config, paths }) => {
         const app = new Application({ config, paths });
@@ -634,7 +633,6 @@ describe('config check --json', () => {
     }
     const result = await runConfigCheck({
       rootDir,
-      connect: 'never',
       loadRuntime: async () => runtime,
       createApp: ({ config, paths }) => {
         const app = new Application({ config, paths });
@@ -678,7 +676,6 @@ describe('config check --json', () => {
       });
       return runConfigCheck({
         rootDir,
-        connect: 'never',
         loadRuntime: async () => runtime,
         createApp: ({ config, paths }) => {
           const app = new Application({ config, paths });
@@ -731,6 +728,51 @@ describe('config check --json', () => {
         message: expect.stringContaining('(registered: memory)'),
       }),
     );
+  });
+
+  it('skips reading a non-database configuration store when connect is never', async () => {
+    const read = vi.fn(async () => ({
+      revision: '1',
+      entries: { 'feature.enabled': true },
+    }));
+    class ExternalStoreProvider extends ServiceProvider<
+      Application<AppConfig>
+    > {
+      public readonly name: string = 'test/external-store';
+      public override register(): void {
+        this.app.container.resolve(configStoreRegistryToken).register(
+          'nacos',
+          () => ({
+            name: 'nacos',
+            shared: true,
+            read,
+            write: () => Promise.reject(new Error('read-only')),
+          }),
+          { requiresDatabase: false },
+        );
+      }
+    }
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS + '\nconfig:\n  store:\n    type: nacos\n',
+      sections: {
+        feature: defineAppConfig({
+          defaults: { enabled: false },
+          writable: true,
+        }),
+      },
+    });
+    const result = await runConfigCheck({
+      rootDir,
+      connect: 'never',
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.addServiceProvider(ExternalStoreProvider);
+        return app;
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('returns findings, connections and what the browser receives', async () => {
