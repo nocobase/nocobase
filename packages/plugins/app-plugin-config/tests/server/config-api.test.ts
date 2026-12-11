@@ -22,6 +22,7 @@ import {
   applyConfigStoreChanges,
   ConfigRevisionConflictError,
   ConfigStoreUnavailableError,
+  ConfigStoreError,
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -483,7 +484,7 @@ describe('configuration API', () => {
       body: {
         error: {
           reason: 'CONFIG_PATH_NOT_WRITABLE',
-          metadata: { paths: [{ path: 'secrets.keys' }] },
+          metadata: { paths: [{ path: 'secrets' }] },
         },
       },
     });
@@ -526,6 +527,45 @@ describe('configuration API', () => {
         })
       ).status,
     ).toBe(400);
+  });
+
+  it('reports each masked path refusal once in the response and hint', async () => {
+    const fixture = await application({
+      env: { APP_CONFIG_STORE: 'custom' },
+      providers: [CustomStoreProvider],
+    });
+    const { call } = await routerFor(fixture, () => 'update');
+    const store = fixture.application.container.resolve(configStoreToken);
+    vi.spyOn(store, 'read').mockRejectedValueOnce(
+      new ConfigStoreError('CONFIG_PATH_NOT_WRITABLE', 'Write refused.', [
+        { path: 'feature.apiKeys.private-fixture-one', reason: 'locked' },
+        { path: 'feature.apiKeys.private-fixture-two', reason: 'locked' },
+      ]),
+    );
+    const failed = await call('PATCH', '/config', {
+      expectedRevision: 'c-0',
+      changes: [{ op: 'set', path: 'feature.level', value: 'debug' }],
+    });
+    expect(failed).toMatchObject({
+      status: 400,
+      body: {
+        error: {
+          reason: 'CONFIG_PATH_NOT_WRITABLE',
+          metadata: {
+            paths: [
+              {
+                path: 'feature.apiKeys',
+                reason: 'locked',
+                readonlyReason: 'locked',
+              },
+            ],
+          },
+        },
+      },
+    });
+    const serialized = JSON.stringify(failed.body);
+    expect(serialized).not.toContain('private-fixture');
+    expect(serialized.match(/feature\.apiKeys/gu)).toHaveLength(2);
   });
 
   it('reports the selected external store when a PATCH cannot reach it', async () => {

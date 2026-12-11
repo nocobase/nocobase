@@ -40,8 +40,10 @@ export interface ConfigGetItem {
   readonly storeValue?: unknown;
   readonly shadowedBy?: string;
   readonly status?: AppConfigItemStatus;
-  /** Whether the store accepts a write, even if an environment variable currently wins. */
+  /** Whether a Store edit can change the effective value. */
   readonly editable?: boolean;
+  /** Whether the Store accepts a write, even if an environment variable currently wins. */
+  readonly storeWritable?: boolean;
   readonly apply?: AppConfigItem['apply'];
   readonly recommendedTarget?: 'file' | 'store' | 'env';
   /** Store operations allowed on the item, as `GET /api/config` reports them for a caller who may update. */
@@ -206,7 +208,8 @@ function describedFields(
       ? { storeValue: shown(item.storeValue), shadowedBy: item.shadowedBy }
       : {}),
     status: item.status,
-    editable: item.editable || (item.source === 'env' && item.storeWritable),
+    editable: item.editable,
+    storeWritable: item.storeWritable,
     apply: item.apply,
     ...(item.readonlyReason ? { readonlyReason: item.readonlyReason } : {}),
     actions: configItemActions(item),
