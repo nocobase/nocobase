@@ -189,7 +189,7 @@ function RunnerDetail({
           ) : null}
         </SheetDescription>
         <div className='flex flex-wrap items-center gap-1.5'>
-          <RunnerStatusCell runner={runner} badgeOnly />
+          <RunnerStatusCell runner={runner} />
           {marks.length ? (
             <AgTag tone='amber' dot>
               {t('runtimes.quota.marks', { count: marks.length })}

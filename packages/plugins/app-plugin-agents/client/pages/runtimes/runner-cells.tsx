@@ -19,8 +19,7 @@ import {
   type ToolState,
 } from '../../../shared/runners.js';
 import { AgTag } from '../../components/ag-tag.js';
-import { TONE_CLASS, type Tone } from '../../components/ag-tag-tones.js';
-import { Badge } from '../../components/ui/badge.js';
+import type { Tone } from '../../components/ag-tag-tones.js';
 import { CommandLine } from '../../components/command-line.js';
 import {
   Popover,
@@ -53,9 +52,7 @@ const ACTIVITY_TONE: Readonly<Record<RunnerActivity, Tone>> = {
  */
 export function RunnerStatusCell({
   runner,
-  badgeOnly = false,
 }: {
-  readonly badgeOnly?: boolean;
   readonly runner: Pick<
     RunnerListItem,
     | 'status'
@@ -84,17 +81,8 @@ export function RunnerStatusCell({
       ? t('runtimes.activity.offline', values)
       : t('runtimes.activity.offlineNever');
   else label = t(`runtimes.status.${activity}`);
-  return badgeOnly ? (
-    <Badge
-      variant='secondary'
-      data-size='sm'
-      className={`tabular-nums ${TONE_CLASS[ACTIVITY_TONE[activity]]}`}
-      title={format.dateTime(runner.lastSeenAt)}
-    >
-      <span aria-hidden='true' className='size-1.5 rounded-full bg-current' />
-      {label}
-    </Badge>
-  ) : (
+  // A state is a coloured tag wherever it shows, in the list and in the sheet's header alike.
+  return (
     <AgTag
       tone={ACTIVITY_TONE[activity]}
       dot

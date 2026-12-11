@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 
 import { quotaTargetLabel } from '../../../shared/model-catalog.js';
 import { QuotaLabel } from '../../components/quota-status.js';
-import { Badge } from '../../components/ui/badge.js';
+import { AgTag } from '../../components/ag-tag.js';
 import {
   Tooltip,
   TooltipContent,
@@ -105,14 +105,14 @@ export function ToolQuota({
     summary = <QuotaLabel resetsAt={lastReset(own.marks)} reset />;
   else if (blocked > 0)
     summary = (
-      <Badge variant='secondary' className='bg-destructive/10 text-destructive'>
+      <AgTag tone='red'>
         {t(
           providerTool(tool)
             ? 'runtimes.quota.providers'
             : 'runtimes.quota.models',
           { count: blocked },
         )}
-      </Badge>
+      </AgTag>
     );
   else {
     const level =

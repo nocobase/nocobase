@@ -1,14 +1,16 @@
 /**
  * Route `/skills`: the skill library, reusable SKILL.md instructions with supporting files that agents read when a
  * task matches, each named and described by its front matter, with its compatibility. A row opens `/skills/:skillId`, "New skill" opens `new`, "Import" takes a zip
- * in the Agent Skills layout.
+ * in the Agent Skills layout. The library is read whole, then searched (name, description), filtered by whether a skill
+ * is attached globally (every run gets it; `GET skillAttachments/global/default`, which reading skills allows) and paged
+ * in the browser.
  *
  * Mirrors NocoProject's skills page (`nocoproject/client/pages/np/skills/index.tsx`), with each skill's version.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
-import { PlusIcon, PuzzleIcon } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { PlusIcon, PuzzleIcon, SearchIcon } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
 
 import { agentsKeys } from '../../api/keys.js';
@@ -17,7 +19,24 @@ import {
   AgListSkeleton,
   AgLoadError,
 } from '../../components/ag-states.js';
+import { AgTag } from '../../components/ag-tag.js';
+import {
+  ListPagination,
+  useClientPage,
+} from '../../components/list-pagination.js';
 import { Button } from '../../components/ui/button.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '../../components/ui/input-group.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select.js';
 import {
   Table,
   TableBody,
@@ -32,6 +51,9 @@ import { useFormatters } from '../../lib/format.js';
 import { ImportSkillButton } from './import-button.js';
 
 import type { PageLayoutComponent } from '../page-layout.js';
+
+const MOUNT_FILTERS = ['all', 'global', 'notGlobal'] as const;
+type MountFilter = (typeof MOUNT_FILTERS)[number];
 
 /** Load and manage the skills displayed in the route layout. */
 export function SkillsContent({
@@ -48,6 +70,27 @@ export function SkillsContent({
     queryKey: agentsKeys.skills,
     queryFn: () => api.skills(),
   });
+  // The same read as a skill's own "Global attachment" switch, so changing it there shows here.
+  const globalMounts = useQuery({
+    queryKey: agentsKeys.scopeSkills('global', 'default'),
+    queryFn: () => api.scopeSkills('global', 'default'),
+  });
+  const global = new Set(globalMounts.data ?? []);
+  const [search, setSearch] = useState('');
+  const [mount, setMount] = useState<MountFilter>('all');
+  const needle = search.trim().toLowerCase();
+  const filtered = needle !== '' || mount !== 'all';
+  const matching = (skills.data ?? []).filter(
+    (skill) =>
+      (mount === 'all' || (mount === 'global') === global.has(skill.id)) &&
+      (!needle ||
+        `${skill.name}\n${skill.description}`.toLowerCase().includes(needle)),
+  );
+  const page = useClientPage(matching, `${needle}\u0000${mount}`);
+  const mountItems = MOUNT_FILTERS.map((value) => ({
+    value,
+    label: t(`skills.filters.${value}`),
+  }));
 
   const newButton = () =>
     canManage ? (
@@ -85,71 +128,143 @@ export function SkillsContent({
     );
   else
     content = (
-      <div className='rounded-lg border'>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('skills.columns.name')}</TableHead>
-              <TableHead>{t('skills.columns.description')}</TableHead>
-              <TableHead className='text-right'>
-                {t('skills.columns.files')}
-              </TableHead>
-              <TableHead className='text-right'>
-                {t('skills.columns.version')}
-              </TableHead>
-              <TableHead>{t('skills.columns.updated')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {skills.data.map((skill) => (
-              <TableRow
-                key={skill.id}
-                data-testid={`skill-${skill.id}`}
-                className='cursor-pointer'
-                onClick={() => void navigate(encodeURIComponent(skill.id))}
+      <div className='flex min-w-0 flex-col gap-3'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <InputGroup className='h-9 w-full sm:w-64'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('skills.search')}
+              aria-label={t('skills.search')}
+              data-testid='skills-search'
+            />
+          </InputGroup>
+          <Select
+            items={mountItems}
+            value={mount}
+            onValueChange={(value: MountFilter | null) =>
+              setMount(value ?? 'all')
+            }
+          >
+            <SelectTrigger
+              className='h-9 min-w-0 flex-1 sm:w-48 sm:flex-none'
+              aria-label={t('skills.filters.label')}
+              data-testid='skills-mount-filter'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {mountItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {matching.length === 0 ? (
+          <div
+            className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
+            data-testid='skills-no-match'
+          >
+            <p>{t('skills.noMatch')}</p>
+            {filtered ? (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => {
+                  setSearch('');
+                  setMount('all');
+                }}
               >
-                <TableCell>
-                  <div className='flex min-w-0 flex-col items-start gap-1'>
-                    <Link
-                      to={encodeURIComponent(skill.id)}
-                      onClick={(event) => event.stopPropagation()}
-                      className='block max-w-full truncate font-mono font-medium hover:underline'
-                    >
-                      {skill.name}
-                    </Link>
-                  </div>
-                </TableCell>
-                <TableCell className='max-w-md'>
-                  <span
-                    className='line-clamp-2 whitespace-normal text-muted-foreground'
-                    title={skill.description}
+                {t('skills.filters.clear')}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <div className='min-w-0 overflow-x-auto rounded-lg border'>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('skills.columns.name')}</TableHead>
+                  <TableHead className='hidden md:table-cell'>
+                    {t('skills.columns.description')}
+                  </TableHead>
+                  <TableHead>{t('skills.columns.global')}</TableHead>
+                  <TableHead className='text-right'>
+                    {t('skills.columns.files')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('skills.columns.version')}
+                  </TableHead>
+                  <TableHead>{t('skills.columns.updated')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.rows.map((skill) => (
+                  <TableRow
+                    key={skill.id}
+                    data-testid={`skill-${skill.id}`}
+                    className='cursor-pointer'
+                    onClick={() => void navigate(encodeURIComponent(skill.id))}
                   >
-                    {skill.description || '—'}
-                  </span>
-                  {skill.compatibility ? (
-                    <span
-                      className='mt-1 block truncate text-xs text-muted-foreground'
-                      title={skill.compatibility}
-                    >
-                      {t('skills.compatibility', {
-                        value: skill.compatibility,
-                      })}
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {skill.fileCount}
-                </TableCell>
-                <TableCell className='text-right font-mono text-xs'>
-                  v{skill.version}
-                </TableCell>
-                <TableCell className='text-muted-foreground'>
-                  {format.relative(skill.updatedAt)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                    <TableCell>
+                      <div className='flex min-w-0 flex-col items-start gap-1'>
+                        <Link
+                          to={encodeURIComponent(skill.id)}
+                          onClick={(event) => event.stopPropagation()}
+                          className='block max-w-full truncate font-mono font-medium hover:underline'
+                        >
+                          {skill.name}
+                        </Link>
+                      </div>
+                    </TableCell>
+                    <TableCell className='hidden max-w-md md:table-cell'>
+                      <span
+                        className='line-clamp-2 whitespace-normal text-muted-foreground'
+                        title={skill.description}
+                      >
+                        {skill.description || '—'}
+                      </span>
+                      {skill.compatibility ? (
+                        <span
+                          className='mt-1 block truncate text-xs text-muted-foreground'
+                          title={skill.compatibility}
+                        >
+                          {t('skills.compatibility', {
+                            value: skill.compatibility,
+                          })}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell data-testid='skill-global'>
+                      {global.has(skill.id) ? (
+                        <AgTag tone='violet' dot>
+                          {t('skills.globalMounted')}
+                        </AgTag>
+                      ) : (
+                        <span className='text-muted-foreground'>—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className='text-right tabular-nums'>
+                      {skill.fileCount}
+                    </TableCell>
+                    <TableCell className='text-right font-mono text-xs'>
+                      v{skill.version}
+                    </TableCell>
+                    <TableCell className='text-muted-foreground'>
+                      {format.relative(skill.updatedAt)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+        <ListPagination page={page} label={t('skills.title')} />
       </div>
     );
 

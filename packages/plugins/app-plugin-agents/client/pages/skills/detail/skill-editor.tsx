@@ -3,8 +3,9 @@
  * version's note and Cancel / Save. Saving is one `PATCH`, a new version: `SKILL.md` names and describes the skill (a
  * new `name` renames it) and the files go as text or by the hash of uploaded bytes; empty folders are not kept.
  *
- * The save names the version the editor opened (`expectedRevision`). When someone saved a version since, the draft
- * stays, saving is held back, and a banner offers to load the latest version, which discards the draft. Front matter
+ * The save names the version the editor opened (`expectedRevision`). When someone saved a version since — refused by
+ * the server, or already read by the page while editing — the draft stays, saving is held back, and a banner offers to
+ * load the latest version, which discards the draft. Leaving the page with a draft asks first (`leave-guard.tsx`). Front matter
  * the server refuses (a name another skill has) is listed with the browser's own checks above the source.
  */
 import { useTranslation } from '@nocobase/i18n/client';
@@ -31,6 +32,7 @@ import { useNotify } from '../../../hooks/use-notify.js';
 import { isRevisionConflict } from '../../../lib/revision.js';
 import { draftOf, filesInput, SKILL_MD } from '../workbench/model.js';
 import { DiscardDialog } from '../workbench/discard-dialog.js';
+import { useLeaveGuard } from '../leave-guard.js';
 import { SkillWorkbench } from '../workbench/skill-workbench.js';
 import {
   checkDraft,
@@ -69,8 +71,12 @@ export function SkillEditor({
   const notify = useNotify();
   const queryClient = useQueryClient();
   const state = useWorkbench(draftOf(skill));
+  // The version this draft started from; the page's `skill` may move on while editing.
+  const [openedVersion] = useState(skill.version);
   const [note, setNote] = useState('');
-  const [conflict, setConflict] = useState(false);
+  const [refusedConflict, setConflict] = useState(false);
+  const conflict = refusedConflict || skill.version !== openedVersion;
+  const guard = useLeaveGuard(state.dirty || note.trim() !== '');
   const [leaving, setLeaving] = useState(false);
   const [refused, setRefused] = useState<{
     readonly content: string;
@@ -87,9 +93,10 @@ export function SkillEditor({
         content: state.draft.content,
         files: filesInput(state.draft),
         note: note.trim() || null,
-        expectedRevision: skill.version,
+        expectedRevision: openedVersion,
       }),
     onSuccess: (saved) => {
+      guard.release();
       notify.success(t('skills.saved', { version: saved.version }));
       queryClient.setQueryData(agentsKeys.skill(skill.id), saved);
       void queryClient.invalidateQueries({ queryKey: agentsKeys.skills });
@@ -115,7 +122,8 @@ export function SkillEditor({
 
   return (
     <div className='flex min-w-0 flex-col gap-4' data-testid='skill-editor'>
-      <div className='sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur-md md:-mx-6 md:px-6'>
+      {/* Edge to edge across the page's padding (`PageContainer`: p-4, sm:p-6, md:p-8). */}
+      <div className='sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 md:-mx-8 md:px-8'>
         <span className='shrink-0 text-sm font-medium'>
           {t('skills.editing')}
         </span>
@@ -173,9 +181,10 @@ export function SkillEditor({
       <SkillWorkbench
         state={state}
         editable
-        saved={{ id: skill.id, version: skill.version }}
+        saved={{ id: skill.id, version: openedVersion }}
         serverProblems={serverProblems}
       />
+      {guard.dialog}
       <DiscardDialog
         open={leaving}
         onKeep={() => setLeaving(false)}
