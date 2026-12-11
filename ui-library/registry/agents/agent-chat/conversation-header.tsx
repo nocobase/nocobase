@@ -2,7 +2,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { CONVERSATION_TITLE_MAX } from '@nocobase/app-plugin-agents/shared/conversations';
 import {
   ArrowLeftIcon,
-  ExternalLinkIcon,
+  FullscreenIcon,
   HistoryIcon,
   SquarePenIcon,
   ListIcon,
@@ -153,7 +153,7 @@ export function ConversationHeader({
             disabled={openPageBlocked}
             onClick={onOpenPage}
           >
-            <ExternalLinkIcon />
+            <FullscreenIcon />
           </Button>
         )}
         {onOpenInPanel && (
