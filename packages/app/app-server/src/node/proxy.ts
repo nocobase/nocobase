@@ -6,6 +6,7 @@ import {
   type RequestOptions,
 } from 'node:http';
 import { Agent as HttpsAgent, request as httpsRequest } from 'node:https';
+import type { LookupFunction } from 'node:net';
 import { Duplex, Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -29,14 +30,30 @@ export interface NodeServerProxyOptions {
     headers: Headers,
     request: Request,
   ) => void | Promise<void>;
+  /**
+   * Choose how a resolved target's host name becomes the address actually connected to, for both HTTP requests and
+   * WebSocket upgrades. Undefined keeps the default DNS lookup. The returned function is used for the TCP connection
+   * only: the request still names the target's host, so the Host header, TLS SNI and certificate verification use that
+   * name. Node skips the lookup for an IP literal. Return a stable function: each distinct one keeps its own connection
+   * pool, so a connection made with one lookup is never reused by a request that asked for another.
+   */
+  readonly lookup?: (
+    target: URL,
+    request: Request,
+  ) => LookupFunction | undefined;
+}
+
+interface ProxyAgents {
+  readonly http: HttpAgent;
+  readonly https: HttpsAgent;
 }
 
 /** A standalone listener's proxy; application routes never pass through this layer. */
 export class NodeServerProxy {
   // Internal forwarding must not inherit the global agent's environment proxy:
   // its destination differs from the public Host header we intentionally preserve.
-  private readonly httpAgent = new HttpAgent({ keepAlive: true });
-  private readonly httpsAgent = new HttpsAgent({ keepAlive: true });
+  private readonly agents = createAgents();
+  private readonly lookupAgents = new Map<LookupFunction, ProxyAgents>();
   private readonly requests = new Set<ClientRequest>();
   private readonly webSockets = new Set<Duplex>();
   private closed = false;
@@ -56,7 +73,7 @@ export class NodeServerProxy {
       await this.options.prepareHeaders?.(headers, request);
       if (this.closed) return unavailableResponse();
       return await new Promise<Response>((resolve, reject) => {
-        const outgoing = this.request(target, {
+        const outgoing = this.request(target, request, {
           method: request.method,
           headers: Object.fromEntries(headers),
           signal: request.signal,
@@ -157,7 +174,7 @@ export class NodeServerProxy {
       headers.set('connection', 'Upgrade');
       headers.set('upgrade', 'websocket');
       await new Promise<void>((resolve) => {
-        const outgoing = this.request(target, {
+        const outgoing = this.request(target, request, {
           method: req.method ?? 'GET',
           headers: Object.fromEntries(headers),
           signal: controller.signal,
@@ -238,16 +255,29 @@ export class NodeServerProxy {
     this.closeWebSockets();
     for (const request of this.requests) request.destroy();
     this.requests.clear();
-    this.httpAgent.destroy();
-    this.httpsAgent.destroy();
+    for (const agents of [this.agents, ...this.lookupAgents.values()]) {
+      agents.http.destroy();
+      agents.https.destroy();
+    }
+    this.lookupAgents.clear();
   }
 
-  private request(target: URL, options: RequestOptions): ClientRequest {
-    const outgoing = (
-      target.protocol === 'https:' ? httpsRequest : httpRequest
-    )(target, {
+  private request(
+    target: URL,
+    request: Request,
+    options: RequestOptions,
+  ): ClientRequest {
+    const lookup = this.options.lookup?.(target, request);
+    let agents = this.agents;
+    if (lookup) {
+      agents = this.lookupAgents.get(lookup) ?? createAgents();
+      this.lookupAgents.set(lookup, agents);
+    }
+    const secure = target.protocol === 'https:';
+    const outgoing = (secure ? httpsRequest : httpRequest)(target, {
       ...options,
-      agent: target.protocol === 'https:' ? this.httpsAgent : this.httpAgent,
+      ...(lookup ? { lookup } : {}),
+      agent: secure ? agents.https : agents.http,
     });
     this.requests.add(outgoing);
     outgoing.once('close', () => this.requests.delete(outgoing));
@@ -268,6 +298,13 @@ export class NodeServerProxy {
     target.hash = '';
     return target;
   }
+}
+
+function createAgents(): ProxyAgents {
+  return {
+    http: new HttpAgent({ keepAlive: true }),
+    https: new HttpsAgent({ keepAlive: true }),
+  };
 }
 
 function forwardedHeaders(request: Request): Headers {
