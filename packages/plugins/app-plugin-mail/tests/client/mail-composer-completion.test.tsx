@@ -9,6 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailClient } from '../../client/mail-client.js';
@@ -1118,19 +1119,17 @@ describe('workspace composer account and identity switching', () => {
     const sender = await screen.findByRole('combobox', {
       name: 'From address',
     });
-    await waitFor(() =>
-      expect(
-        screen.getByRole('option', { name: 'alias-account-2@example.com' }),
-      ).toBeInTheDocument(),
-    );
-    fireEvent.change(sender, {
-      target: { value: JSON.stringify(['account-1', 'account-1-alias']) },
-    });
+    // Chooses a sender in the From address list, once both accounts' addresses are offered.
+    const chooseSender = async (address: string) => {
+      const user = userEvent.setup();
+      await waitFor(() => expect(sender).toBeEnabled());
+      await user.click(sender);
+      await user.click(await screen.findByRole('option', { name: address }));
+    };
+    await chooseSender('alias-account-1@example.com');
     fireEvent.click(screen.getByRole('button', { name: 'Send', exact: true }));
     await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(1));
-    fireEvent.change(sender, {
-      target: { value: JSON.stringify(['account-2', 'account-2-alias']) },
-    });
+    await chooseSender('alias-account-2@example.com');
     await waitFor(() => expect(screen.getByLabelText('To')).toHaveValue(''));
     fireEvent.change(screen.getByLabelText('To'), {
       target: { value: 'second@example.com' },

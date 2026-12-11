@@ -109,8 +109,7 @@ const frFR: LocaleResource<typeof enUS> = {
     allMail: 'Tout le courrier',
     search: 'Rechercher du courrier',
     participant: 'Participant',
-    participantHint:
-      'Adresse e-mail complète ou @domaine. Correspond uniquement à De, À et Cc.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid: 'Entrez une adresse e-mail complète valide ou @domain.',
     unreadOnly: 'Non lu',
     starredOnly: 'Favoris',

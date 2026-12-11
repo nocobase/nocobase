@@ -269,9 +269,10 @@ for (const width of [375, 1280]) {
   }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('connector');
+    await page.getByRole('combobox', { name: 'Mail account type' }).click();
     await page
-      .getByLabel('Mail account type')
-      .selectOption('imap-smtp:fixture-credentials');
+      .getByRole('option', { name: 'IMAP / SMTP · fixture-credentials' })
+      .click();
     const email = await page
       .getByLabel('Email address', { exact: true })
       .boundingBox();
@@ -551,7 +552,11 @@ test('drawer folder, account, smart view and label use the existing MailClient q
   );
   await choose(
     async (dialog) => {
-      await dialog.getByRole('combobox').selectOption('beta');
+      await dialog.getByRole('combobox').click();
+      await dialog
+        .page()
+        .getByRole('option', { name: 'beta@example.test' })
+        .click();
     },
     {
       accountId: 'beta',

@@ -26,7 +26,7 @@ import { PageHeader } from '../components/page-header.js';
 import { Button } from '../components/ui/button.js';
 import { Card } from '../components/ui/card.js';
 import { Input } from '../components/ui/input.js';
-import { NativeSelect } from '../components/ui/native-select.js';
+import { MailSelect } from '../components/mail-select.js';
 import { useMailExtensions } from '../extensions.js';
 import {
   mailErrorMessage,
@@ -456,25 +456,26 @@ function AccountsTab({
             {count !== undefined ? ` ${count}` : ''}
           </Button>
         ))}
-        <NativeSelect
+        <MailSelect
           aria-label={t('pages.settings.accounts.provider', {
             defaultValue: 'Provider',
           })}
           className='w-auto'
-          onChange={(event) => setProvider(event.target.value)}
+          onValueChange={setProvider}
+          options={[
+            {
+              value: '',
+              label: t('pages.settings.accounts.allProviders', {
+                defaultValue: 'All Providers',
+              }),
+            },
+            ...(overview?.providers ?? []).map((item) => ({
+              value: item.name,
+              label: item.name,
+            })),
+          ]}
           value={provider}
-        >
-          <option value=''>
-            {t('pages.settings.accounts.allProviders', {
-              defaultValue: 'All Providers',
-            })}
-          </option>
-          {(overview?.providers ?? []).map((item) => (
-            <option key={`${item.type}:${item.name}`} value={item.name}>
-              {item.name}
-            </option>
-          ))}
-        </NativeSelect>
+        />
         <MemberSelect members={members} onChange={setUserId} value={userId} />
         <Input
           aria-label={t('pages.settings.accounts.search', {
@@ -605,21 +606,19 @@ function MemberSelect({
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   return (
-    <NativeSelect
+    <MailSelect
       aria-label={t('pages.member', { defaultValue: 'Member' })}
       className='w-auto'
-      onChange={(event) => onChange(event.target.value)}
+      onValueChange={onChange}
+      options={[
+        {
+          value: '',
+          label: t('pages.allMembers', { defaultValue: 'All members' }),
+        },
+        ...members.map(([id, name]) => ({ value: id, label: name })),
+      ]}
       value={value}
-    >
-      <option value=''>
-        {t('pages.allMembers', { defaultValue: 'All members' })}
-      </option>
-      {members.map(([id, name]) => (
-        <option key={id} value={id}>
-          {name}
-        </option>
-      ))}
-    </NativeSelect>
+    />
   );
 }
 
@@ -647,36 +646,30 @@ function LogFilters({
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   return (
     <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
-      <NativeSelect
+      <MailSelect
         aria-label={t('pages.logs.result', { defaultValue: 'Result' })}
         className='w-auto'
-        onChange={(event) => onStatusChange(event.target.value)}
+        onValueChange={onStatusChange}
+        options={[
+          {
+            value: '',
+            label: t('pages.logs.allResults', { defaultValue: 'All results' }),
+          },
+          ...statuses.map((value) => ({ value, label: statusLabel(value) })),
+        ]}
         value={status}
-      >
-        <option value=''>
-          {t('pages.logs.allResults', { defaultValue: 'All results' })}
-        </option>
-        {statuses.map((value) => (
-          <option key={value} value={value}>
-            {statusLabel(value)}
-          </option>
-        ))}
-      </NativeSelect>
+      />
       <MemberSelect members={members} onChange={onUserChange} value={userId} />
-      <NativeSelect
+      <MailSelect
         aria-label={t('pages.logs.window', { defaultValue: 'Time' })}
         className='w-auto'
-        onChange={(event) =>
-          onWindowChange(event.target.value as MailTimeWindow)
-        }
+        onValueChange={(next) => onWindowChange(next as MailTimeWindow)}
+        options={MAIL_TIME_WINDOWS.map((value) => ({
+          value,
+          label: t(`pages.logs.windows.${value}`, { defaultValue: value }),
+        }))}
         value={timeWindow}
-      >
-        {MAIL_TIME_WINDOWS.map((value) => (
-          <option key={value} value={value}>
-            {t(`pages.logs.windows.${value}`, { defaultValue: value })}
-          </option>
-        ))}
-      </NativeSelect>
+      />
     </div>
   );
 }

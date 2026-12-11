@@ -100,7 +100,7 @@ const zhCN: MailResource = {
     allMail: '全部邮件',
     search: '搜索邮件',
     participant: '往来对象',
-    participantHint: '完整邮箱地址或 @域名，仅匹配发件人、收件人和抄送地址。',
+    participantPlaceholder: '发件人、收件人或 @域名',
     participantInvalid: '请输入有效的完整邮箱地址或 @域名。',
     unreadOnly: '未读',
     starredOnly: '星标',
