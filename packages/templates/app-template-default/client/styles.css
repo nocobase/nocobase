@@ -459,6 +459,16 @@ label:has(> .sr-only:focus-visible),
   height: calc(var(--spacing) * 4);
 }
 
+/* The preset pictures on Preferences (pages/me/appearance.tsx) draw a page in
+   the preset's own tokens. Their lengths follow the preset's --spacing ten
+   times as steeply as the page does, so the step from Compact (0.225rem) to
+   Spacious (0.25rem) reads at thumbnail size: rows of 13 and 18 pixels. */
+.theme-preview {
+  --preview-pad: calc(var(--spacing) * 7.5 - 1.3125rem);
+  --preview-gap: calc(var(--spacing) * 7.5 - 1.4375rem);
+  --preview-row: calc(var(--spacing) * 12.5 - 2rem);
+}
+
 /* Brand tint belongs to the application shell, independent of each page's content. */
 .app-brand-surface {
   background-image: radial-gradient(

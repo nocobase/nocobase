@@ -1,13 +1,12 @@
 import {
   AppLocalePreferenceContext,
-  readStoredLocale,
   writeStoredLocale,
   resolveAppBase,
   useApiClient,
   type AppLocalePreference,
   type ApiClient,
 } from '@nocobase/app-client';
-import { useOptionalI18nRuntime } from '@nocobase/i18n/client';
+import { useOptionalI18nRuntime, useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import {
   useEffect,
@@ -18,17 +17,34 @@ import {
   type ReactElement,
 } from 'react';
 import { USER_LOCALE_PREFERENCE_KEY } from '../shared/preference-keys.js';
+import { USERS_NAMESPACE } from './namespace.js';
 import { useUserPreferenceStore } from './preferences.js';
+
+function guestLocaleKey(): string {
+  return `nocobase.guest-locale:${resolveAppBase()}`;
+}
 
 function guestLocale(): string | undefined {
   try {
-    return (
-      localStorage.getItem(`nocobase.guest-locale:${resolveAppBase()}`) ??
-      undefined
-    );
+    return localStorage.getItem(guestLocaleKey()) ?? undefined;
   } catch {
     return undefined;
   }
+}
+
+/** Counts changes another tab makes to the visitor's language while nobody is signed in. */
+function useGuestLocaleChanges(enabled: boolean): number {
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const receive = (event: StorageEvent) => {
+      if (event.key === guestLocaleKey() || event.key === null)
+        setChanges((count) => count + 1);
+    };
+    window.addEventListener('storage', receive);
+    return () => window.removeEventListener('storage', receive);
+  }, [enabled]);
+  return changes;
 }
 
 class LocaleWork {
@@ -104,6 +120,8 @@ export function UserLocaleProvider({
   const value = store?.loaded
     ? store.get(USER_LOCALE_PREFERENCE_KEY)
     : undefined;
+  // A signed-in person's choice arrives from other tabs through the preference store; a visitor's through storage.
+  const guestChanges = useGuestLocaleChanges(identity === null);
   const [visibleIdentity, setVisibleIdentity] = useState<
     string | null | undefined
   >();
@@ -143,7 +161,7 @@ export function UserLocaleProvider({
     return () => {
       cancelled = true;
     };
-  }, [runtime, identity, ready, value, scope, enqueue, synchronize]);
+  }, [runtime, identity, ready, value, scope, enqueue, synchronize, guestChanges]);
 
   const preference = useMemo<AppLocalePreference>(
     () => ({
@@ -157,27 +175,36 @@ export function UserLocaleProvider({
             throw new Error('The signed-in account changed.');
           if (!runtime || !runtime.getLocales().includes(next))
             throw new Error('Unsupported locale.');
-          await runtime.changeLanguage(next);
+          // Load the language and save the choice before showing it, so a failure at any step leaves the interface,
+          // the control and the saved choice in the language they were in.
+          const previous = runtime.getLocale();
+          await runtime.ensureLocaleLoaded(next);
           if (!scope.active) throw new Error('The signed-in account changed.');
-          writeStoredLocale(runtime.getLocale());
-          if (store)
-            await store.set(
-              USER_LOCALE_PREFERENCE_KEY,
-              next,
-              () => scope.active,
-            );
-          else {
+          const result = await synchronize(next);
+          if (!scope.active) throw new Error('The signed-in account changed.');
+          if (store) {
             try {
-              localStorage.setItem(
-                `nocobase.guest-locale:${resolveAppBase()}`,
-                readStoredLocale() ?? next,
+              await store.set(
+                USER_LOCALE_PREFERENCE_KEY,
+                next,
+                () => scope.active,
               );
+            } catch (error) {
+              if (scope.active)
+                await synchronize(previous).catch(() => undefined);
+              throw error;
+            }
+          } else {
+            try {
+              localStorage.setItem(guestLocaleKey(), next);
             } catch {
               /* Browser storage is optional. */
             }
           }
           if (!scope.active) throw new Error('The signed-in account changed.');
-          return synchronize(next);
+          await runtime.changeLanguage(next);
+          writeStoredLocale(runtime.getLocale());
+          return result;
         });
       },
     }),
@@ -194,11 +221,25 @@ export function UserLocaleProvider({
     ],
   );
 
-  // Hide the previous identity's UI until its language has been replaced.
-  if (runtime && visibleIdentity !== identity) return null;
+  // Hide the previous identity's UI until its language has been replaced, showing that the application is loading.
+  if (runtime && visibleIdentity !== identity) return <LocaleLoading />;
   return (
     <AppLocalePreferenceContext.Provider value={preference}>
       {children}
     </AppLocalePreferenceContext.Provider>
+  );
+}
+
+function LocaleLoading(): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
+  return (
+    <div
+      role='progressbar'
+      aria-busy='true'
+      aria-label={t('listFeedback.loading')}
+      className='grid min-h-svh place-items-center bg-background'
+    >
+      <span className='size-8 animate-spin rounded-full border-2 border-muted border-t-primary motion-reduce:animate-none' />
+    </div>
   );
 }

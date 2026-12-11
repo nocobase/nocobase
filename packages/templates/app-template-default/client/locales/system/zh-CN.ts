@@ -371,6 +371,7 @@ const systemZhCN: SystemResource = {
     dark: '深色',
     system: '跟随系统',
     themes: { default: '宽松', compact: '紧凑' },
+    saveFailed: '未能保存偏好设置，请重试。',
   },
   app: {
     title: 'NocoBase',

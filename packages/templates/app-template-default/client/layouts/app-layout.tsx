@@ -12,6 +12,7 @@ import { BrandWatermark } from '#components/brand-watermark';
 import { Breadcrumbs } from '#components/breadcrumbs';
 
 import { PersonalSettingsDialog } from '../routing/personal-settings-dialog.js';
+import { ThemeAccountSync } from '../theme/theme-account.js';
 import { RouteTreeProvider } from '../routing/route-context.js';
 import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 
@@ -125,6 +126,8 @@ export function AppLayout({
     // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers (such as
     // the Agent panel's) wrap all of it, so the header, the pages and the asides share them.
     <AppLayoutProviders>
+      {/* The signed-in person's saved color mode and preset; choices made in the shell are saved to their account. */}
+      <ThemeAccountSync />
       <RouteTreeProvider routes={routes} access={access}>
         <PageBreadcrumbProvider>
           <AppSidebarProvider>

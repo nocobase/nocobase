@@ -56,11 +56,12 @@ export class UserPreferencesClient {
   }
 }
 
-function readCache(userId: string): Record<string, unknown> {
+function cacheKey(userId: string): string {
+  return `${CACHE_PREFIX}${resolveAppBase()}:${userId}`;
+}
+
+function parseCache(text: string | null | undefined): Record<string, unknown> {
   try {
-    const text = globalThis.localStorage?.getItem(
-      `${CACHE_PREFIX}${resolveAppBase()}:${userId}`,
-    );
     const value: unknown = text ? JSON.parse(text) : {};
     return typeof value === 'object' && value !== null && !Array.isArray(value)
       ? { ...(value as Record<string, unknown>) }
@@ -70,12 +71,17 @@ function readCache(userId: string): Record<string, unknown> {
   }
 }
 
+function readCache(userId: string): Record<string, unknown> {
+  try {
+    return parseCache(globalThis.localStorage?.getItem(cacheKey(userId)));
+  } catch {
+    return {};
+  }
+}
+
 function writeCache(userId: string, values: UserPreferenceValues): void {
   try {
-    globalThis.localStorage?.setItem(
-      `${CACHE_PREFIX}${resolveAppBase()}:${userId}`,
-      JSON.stringify(values),
-    );
+    globalThis.localStorage?.setItem(cacheKey(userId), JSON.stringify(values));
   } catch {
     // Storage refused (private mode): the server still keeps the values.
   }
@@ -83,7 +89,9 @@ function writeCache(userId: string, values: UserPreferenceValues): void {
 
 /**
  * One person's preferences: the cached values at once, the server's once loaded. Writes apply locally at once and
- * are sent to the server; a failed write is reported to `onError`, read back when still current, and rejected.
+ * are sent to the server; a failed write is reported to `onError`, rolled back when still current (then read back from
+ * the server when it can be reached), and rejected. Another tab of the same person writes the same cache, so its
+ * changes arrive through the `storage` event while anything here is subscribed.
  */
 export class UserPreferenceStore {
   private values: Record<string, unknown>;
@@ -111,8 +119,25 @@ export class UserPreferenceStore {
   public snapshot = (): number => this.version;
 
   public subscribe = (listener: () => void): (() => void) => {
+    if (this.listeners.size === 0)
+      globalThis.addEventListener?.('storage', this.receive);
     this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return () => {
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0)
+        globalThis.removeEventListener?.('storage', this.receive);
+    };
+  };
+
+  /** Takes the values another tab of this person wrote, without sending anything to the server. */
+  private readonly receive = (event: StorageEvent): void => {
+    if (event.key !== cacheKey(this.userId) || event.newValue === null) return;
+    const values = parseCache(event.newValue);
+    if (JSON.stringify(values) === JSON.stringify(this.values)) return;
+    this.values = values;
+    for (const key of Object.keys(values)) this.serverKeys.add(key);
+    this.version += 1;
+    for (const listener of this.listeners) listener();
   };
 
   public get(key: string): unknown {
@@ -161,6 +186,11 @@ export class UserPreferenceStore {
     active: () => boolean = () => true,
   ): Promise<void> {
     const revision = (this.writes.get(key) ?? 0) + 1;
+    const previous = {
+      present: Object.hasOwn(this.values, key),
+      value: this.values[key],
+      stored: this.serverKeys.has(key),
+    };
     this.writes.set(key, revision);
     this.values = { ...this.values, [key]: value };
     this.serverKeys.add(key);
@@ -175,7 +205,16 @@ export class UserPreferenceStore {
     } catch (error) {
       this.onError(error);
       this.loading = null;
-      if (active() && this.writes.get(key) === revision) await this.load();
+      if (this.writes.get(key) === revision) {
+        // Nothing newer was chosen: put back what was there, so an unreachable server leaves no unsaved value behind.
+        const values = { ...this.values };
+        if (previous.present) values[key] = previous.value;
+        else delete values[key];
+        this.values = values;
+        if (!previous.stored) this.serverKeys.delete(key);
+        this.changed();
+        if (active()) await this.load();
+      }
       throw error;
     }
   }

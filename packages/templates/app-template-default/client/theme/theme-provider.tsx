@@ -1,11 +1,18 @@
-import { PresetContext } from './theme-context';
 import { resolveAppBase } from '@nocobase/app-client';
 import {
   ThemeProvider as NextThemesProvider,
+  useTheme,
   type ThemeProviderProps,
 } from 'next-themes';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+
 import {
+  ThemeContext,
+  type ThemeContextValue,
+  type ThemePreferenceSaver,
+} from './theme-context';
+import {
+  applyThemeColor,
   readThemeDefaults,
   readThemePreference,
   themeStorageKeys,
@@ -53,6 +60,16 @@ function ModeStorageSync({
   return null;
 }
 
+/** Keeps the browser's toolbar color on the mode actually shown. */
+function ThemeColorSync(): null {
+  const { resolvedTheme } = useTheme();
+  useEffect(() => {
+    if (resolvedTheme)
+      applyThemeColor(resolvedTheme === 'dark' ? 'dark' : 'light');
+  }, [resolvedTheme]);
+  return null;
+}
+
 export function AppThemeProvider({
   children,
   attribute = 'class',
@@ -71,14 +88,29 @@ export function AppThemeProvider({
   const [preset, setPreset] = useState(() =>
     validPreset(readThemePreference(presetKey), fallbackPreset),
   );
-  const selectPreset = (value: ThemePresetId) => {
-    setPreset(value);
-    try {
-      localStorage.setItem(presetKey, value);
-    } catch {
-      /* Keep the in-memory selection. */
-    }
-  };
+  // Whoever is signed in saves choices to their account; this provider mounts before anyone is.
+  const saver = useRef<ThemePreferenceSaver | null>(null);
+  const context = useMemo<ThemeContextValue>(
+    () => ({
+      preset,
+      showPreset: (value) => {
+        setPreset(value);
+        try {
+          localStorage.setItem(presetKey, value);
+        } catch {
+          /* Keep the in-memory selection. */
+        }
+      },
+      save: (key, value) => saver.current?.(key, value),
+      connect: (next) => {
+        saver.current = next;
+        return () => {
+          if (saver.current === next) saver.current = null;
+        };
+      },
+    }),
+    [preset, presetKey],
+  );
   useEffect(() => {
     document.documentElement.dataset.theme = preset;
   }, [preset]);
@@ -99,9 +131,8 @@ export function AppThemeProvider({
       storageKey={storageKey}
     >
       <ModeStorageSync storageKey={storageKey} defaultTheme={mode} />
-      <PresetContext.Provider value={{ preset, setPreset: selectPreset }}>
-        {children}
-      </PresetContext.Provider>
+      <ThemeColorSync />
+      <ThemeContext.Provider value={context}>{children}</ThemeContext.Provider>
     </NextThemesProvider>
   );
 }
