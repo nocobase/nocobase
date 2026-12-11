@@ -117,6 +117,7 @@ const deDE: LocaleResource<typeof enUS> = {
       details: 'Details',
       howToEnable: 'So aktivieren Sie es',
       addProvider: 'Anbieter hinzufügen',
+      migration: 'Datenbankmigration',
       noteRedeploy:
         'Eine Anmeldemethode zu aktivieren heißt, Code oder Konfiguration zu ändern und erneut bereitzustellen; Methoden, die neue Tabellen brauchen (Zwei-Faktor-Authentifizierung, Passkeys), erfordern zusätzlich eine Datenbankmigration. Diese Seite speichert nichts.',
       noteUsers:
@@ -340,6 +341,20 @@ const deDE: LocaleResource<typeof enUS> = {
     testsProvider:
       'Füge einen Test für den Anmeldeablauf hinzu und führe lint, typecheck, test und build aus. Eine Datenbankmigration ist nicht nötig.',
     configIntro: 'Konfiguration als Ausgangspunkt:',
+    config: {
+      noImplicitLinking:
+        'Nie eine Anmeldung per E-Mail mit einem bestehenden Benutzer verknüpfen',
+      chooseOne: 'Verwende eine der beiden Varianten.',
+      discovery:
+        'A. Der Anbieter veröffentlicht OIDC-Discovery: Better Auth übernimmt die Konto-ID aus dem sub-Claim; accountSubject nicht setzen.',
+      plainOauth:
+        'B. Reines OAuth 2.0: Better Auth liest die Konto-ID aus dem Feld id der Benutzerinformationen.',
+      accountSubject:
+        'Nur wenn der Anbieter seine stabile Konto-ID anders benennt, etwa user_id:',
+      profileOnly: 'Nur Profildaten: Die Konto-ID stammt nie von hier.',
+      noClientPlugin:
+        'Der Browser braucht kein Client-Plugin: Anmeldung und Verknüpfung laufen über signIn.social und linkSocial.',
+    },
     doneProvider:
       'Sag mir danach, welche Dateien du geändert hast und welche Umgebungsvariablen die Bereitstellung setzen muss.',
     twoFactor: {

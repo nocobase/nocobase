@@ -101,7 +101,15 @@ const settings = {
   methods: [
     method('sso', 'sso', ['acme-sso']),
     method('social', 'social', ['github']),
-    method('twoFactor', 'twoFactor', []),
+    {
+      ...method('twoFactor', 'twoFactor', []),
+      config: 'twoFactor()',
+      configNote: {
+        key: 'settings.methods.migration',
+        ns: 'x',
+        defaultValue: 'Database migration',
+      },
+    },
   ],
   signInPage: { password: true, signUp: true, forgotPassword: true },
   registration: {
@@ -167,6 +175,17 @@ describe('the sign-in methods of the Authentication page', () => {
     expect(screen.getByTestId('sign-in-method-twoFactor')).toHaveTextContent(
       'How to enable',
     );
+  });
+});
+
+describe('the sign-in methods in Chinese', () => {
+  it('translates what a method needs besides its code', () => {
+    i18n.resource = zhCN;
+    show(<MethodsTab settings={settings} />);
+    const row = screen.getByTestId('sign-in-method-twoFactor');
+    expect(row).toHaveTextContent('twoFactor()');
+    expect(row).toHaveTextContent('数据库迁移');
+    expect(row).not.toHaveTextContent('database migration');
   });
 });
 

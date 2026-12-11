@@ -117,6 +117,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       details: '詳細',
       howToEnable: '有効にする方法',
       addProvider: 'プロバイダーを追加',
+      migration: 'データベース移行',
       noteRedeploy:
         'サインイン方法を有効にするには、コードまたは設定を変更して再デプロイする必要があります。新しいテーブルが必要な方法（2 要素認証、パスキー）では、データベースのマイグレーションも必要です。このページでは何も保存されません。',
       noteUsers:
@@ -338,6 +339,21 @@ const jaJP: LocaleResource<typeof enUS> = {
     testsProvider:
       'サインインフローのテストを追加し、lint, typecheck, test and build を実行してください。データベースのマイグレーションは不要です。',
     configIntro: '出発点となる設定:',
+    config: {
+      noImplicitLinking:
+        'メールアドレスで、サインインを既存ユーザーに自動で紐付けない',
+      chooseOne: 'どちらか一方を使用します。',
+      discovery:
+        'A. プロバイダーが OIDC discovery を公開している場合: Better Auth は sub クレームからアカウント ID を取得します。accountSubject は設定しません。',
+      plainOauth:
+        'B. 通常の OAuth 2.0: Better Auth はユーザー情報の id フィールドからアカウント ID を読み取ります。',
+      accountSubject:
+        'プロバイダーが安定したアカウント ID を別の名前で提供している場合のみ（例: user_id）:',
+      profileOnly:
+        'プロフィールデータ専用: アカウント ID はここからは取得されません。',
+      noClientPlugin:
+        'ブラウザーにクライアントプラグインは不要です。サインインとリンクは signIn.social と linkSocial を通じて行われます。',
+    },
     doneProvider:
       '完了したら、変更したファイルと、デプロイ時に設定が必要な環境変数を教えてください。',
     twoFactor: {

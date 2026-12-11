@@ -112,6 +112,7 @@ const idID: LocaleResource<typeof enUS> = {
       details: 'Detail',
       howToEnable: 'Cara mengaktifkan',
       addProvider: 'Tambahkan penyedia',
+      migration: 'Migrasi basis data',
       noteRedeploy:
         'Mengaktifkan cara masuk berarti mengubah kode atau konfigurasi lalu deploy ulang; cara yang memerlukan tabel baru (autentikasi dua faktor, passkey) juga memerlukan migrasi database. Halaman ini tidak menyimpan apa pun.',
       noteUsers:
@@ -333,6 +334,20 @@ const idID: LocaleResource<typeof enUS> = {
     testsProvider:
       'Tambahkan pengujian alur masuk dan jalankan lint, typecheck, test and build. Tidak perlu migrasi database.',
     configIntro: 'Konfigurasi sebagai titik awal:',
+    config: {
+      noImplicitLinking:
+        'jangan pernah menautkan proses masuk ke pengguna yang sudah ada berdasarkan email',
+      chooseOne: 'Gunakan salah satu dari keduanya.',
+      discovery:
+        'A. Penyedia menerbitkan OIDC discovery: Better Auth mengambil ID akun dari klaim sub; jangan atur accountSubject.',
+      plainOauth:
+        'B. OAuth 2.0 biasa: Better Auth membaca ID akun dari kolom id pada informasi pengguna.',
+      accountSubject:
+        'Hanya jika penyedia menamai ID akun stabilnya secara berbeda, seperti user_id:',
+      profileOnly: 'Hanya data profil: ID akun tidak pernah berasal dari sini.',
+      noClientPlugin:
+        'Browser tidak memerlukan plugin klien: proses masuk dan penautan berjalan melalui signIn.social dan linkSocial.',
+    },
     doneProvider:
       'Setelah selesai, beri tahu saya file apa saja yang Anda ubah dan variabel lingkungan apa yang harus diatur oleh deployment.',
     twoFactor: {

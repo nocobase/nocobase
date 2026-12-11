@@ -79,6 +79,12 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.users-link-permission",
+    "title": "An administrator who can open Authentication settings looks for where to invite users",
+    "expected": "On the Registration tab, an identity that may also read users sees Invite in Users, which opens User management; an identity that may open Authentication settings but not read users sees no such entry.",
+    "permission": true
+  },
+  {
     "key": "authentication-settings.guide-switch-type",
     "title": "An administrator switches a provider guide between single sign-on and social sign-in in the address",
     "expected": "The guide starts over with the first provider of the new type, nothing stays locked, and its title and breadcrumb name the new type.",

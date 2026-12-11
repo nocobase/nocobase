@@ -1,6 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
-import { Outlet } from 'react-router';
 import { Spinner } from '#components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
@@ -69,8 +68,6 @@ export default function AuthenticationSettingsPage(): ReactElement {
           retrying={settings.isFetching}
         />
       )}
-      {/* The guides cover this page as child pages. */}
-      <Outlet />
     </PageContainer>
   );
 }

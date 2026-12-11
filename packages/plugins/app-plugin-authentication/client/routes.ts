@@ -28,9 +28,9 @@ const readSettings = {
 
 /**
  * The read-only Authentication page in the built-in Accounts category, for whoever may read the
- * `authentication.settings` settings item, with its guides as child pages that cover it and keep it in their
- * breadcrumb. An application replaces either page through `routeComponentOverrides` with the route ids above; a
- * replacement of the Authentication page renders an `<Outlet />` for the guides.
+ * `authentication.settings` settings item, and its guides. The guides are pages of their own beside it rather than its
+ * children, so a page that replaces it through `routeComponentOverrides` with the route ids above keeps them; each
+ * guide declares its breadcrumb through Authentication.
  */
 export const systemSettingsRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
@@ -47,29 +47,30 @@ export const systemSettingsRoutes: AppClientRouteContribution =
       },
       breadcrumb: { title: 'settings.title' },
       componentLoader: () => import('./pages/authentication-settings-page.js'),
-      children: [
-        {
-          name: 'authenticationSsoGuide',
-          path: 'sso',
-          breadcrumb: { title: 'sso.breadcrumb' },
-          presentation: { kind: 'child-page' },
-          componentLoader: () => import('./pages/sso-guide-page.js'),
-        },
-        {
-          name: 'authenticationTwoFactorGuide',
-          path: 'two-factor',
-          breadcrumb: { title: 'guide.twoFactor.title' },
-          presentation: { kind: 'child-page' },
-          componentLoader: () => import('./pages/two-factor-guide-page.js'),
-        },
-        {
-          name: 'authenticationPasskeyGuide',
-          path: 'passkey',
-          breadcrumb: { title: 'guide.passkey.title' },
-          presentation: { kind: 'child-page' },
-          componentLoader: () => import('./pages/passkey-guide-page.js'),
-        },
-      ],
+    },
+    {
+      parent: SYSTEM_SETTINGS_CATEGORIES.account,
+      name: 'authenticationSsoGuide',
+      path: '/authentication/sso',
+      authz: readSettings,
+      breadcrumb: { title: 'sso.breadcrumb' },
+      componentLoader: () => import('./pages/sso-guide-page.js'),
+    },
+    {
+      parent: SYSTEM_SETTINGS_CATEGORIES.account,
+      name: 'authenticationTwoFactorGuide',
+      path: '/authentication/two-factor',
+      authz: readSettings,
+      breadcrumb: { title: 'guide.twoFactor.title' },
+      componentLoader: () => import('./pages/two-factor-guide-page.js'),
+    },
+    {
+      parent: SYSTEM_SETTINGS_CATEGORIES.account,
+      name: 'authenticationPasskeyGuide',
+      path: '/authentication/passkey',
+      authz: readSettings,
+      breadcrumb: { title: 'guide.passkey.title' },
+      componentLoader: () => import('./pages/passkey-guide-page.js'),
     },
   ]);
 

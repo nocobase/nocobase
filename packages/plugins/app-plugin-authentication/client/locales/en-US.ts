@@ -111,6 +111,7 @@ const messages = {
       details: 'Details',
       howToEnable: 'How to enable',
       addProvider: 'Add a provider',
+      migration: 'Database migration',
       noteRedeploy:
         'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration. This page saves nothing.',
       noteUsers:
@@ -330,6 +331,19 @@ const messages = {
     testsProvider:
       'Add a sign-in flow test and run lint, typecheck, test and build. No database migration is needed.',
     configIntro: 'Configuration to start from:',
+    config: {
+      noImplicitLinking: 'never link a sign-in to an existing user by email',
+      chooseOne: 'Use one of the two.',
+      discovery:
+        'A. The provider publishes OIDC discovery: Better Auth takes the account id from the sub claim; set no accountSubject.',
+      plainOauth:
+        "B. Plain OAuth 2.0: Better Auth reads the account id from the user info's id field.",
+      accountSubject:
+        'Only when the provider names its stable account id differently, such as user_id:',
+      profileOnly: 'Profile data only: the account id never comes from here.',
+      noClientPlugin:
+        'The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+    },
     doneProvider:
       'When you are done, tell me which files you changed and which environment variables the deployment must set.',
     twoFactor: {

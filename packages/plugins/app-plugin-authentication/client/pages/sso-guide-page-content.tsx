@@ -70,7 +70,8 @@ export function SsoGuideContent({
   const [params] = useSearchParams();
   const type = params.get('type') === 'social' ? 'social' : 'sso';
   const title = type === 'social' ? t('sso.socialTitle') : t('sso.title');
-  // One route serves both guides, so the page names itself in the trail.
+  // The guide sits beside Authentication rather than under it, and one route serves both types, so the page declares
+  // its trail.
   const settingsPath = useResolvedPath('..', { relative: 'path' }).pathname;
   usePageBreadcrumb([
     { label: t('settings.title'), to: settingsPath },

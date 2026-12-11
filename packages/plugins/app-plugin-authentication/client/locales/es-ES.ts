@@ -118,6 +118,7 @@ const esES: LocaleResource<typeof enUS> = {
       details: 'Detalles',
       howToEnable: 'Cómo activarlo',
       addProvider: 'Añadir un proveedor',
+      migration: 'Migración de base de datos',
       noteRedeploy:
         'Activar un método de inicio de sesión implica cambiar código o configuración y volver a desplegar; los métodos que necesitan tablas nuevas (autenticación de dos factores, claves de acceso) también requieren una migración de la base de datos. Esta página no guarda nada.',
       noteUsers:
@@ -345,6 +346,21 @@ const esES: LocaleResource<typeof enUS> = {
     testsProvider:
       'Añade una prueba del flujo de inicio de sesión y ejecuta lint, typecheck, test y build. No hace falta ninguna migración de la base de datos.',
     configIntro: 'Configuración de partida:',
+    config: {
+      noImplicitLinking:
+        'no vincular nunca un inicio de sesión a un usuario existente por correo electrónico',
+      chooseOne: 'Usa una de las dos.',
+      discovery:
+        'A. El proveedor publica el descubrimiento OIDC: Better Auth toma el ID de cuenta de la declaración sub; no definas accountSubject.',
+      plainOauth:
+        'B. OAuth 2.0 simple: Better Auth lee el ID de cuenta del campo id de la información de usuario.',
+      accountSubject:
+        'Solo cuando el proveedor nombra de otro modo su ID de cuenta estable, como user_id:',
+      profileOnly:
+        'Solo datos de perfil: el ID de cuenta nunca proviene de aquí.',
+      noClientPlugin:
+        'El navegador no necesita ningún plugin de cliente: el inicio de sesión y la vinculación pasan por signIn.social y linkSocial.',
+    },
     doneProvider:
       'Cuando termines, dime qué archivos has cambiado y qué variables de entorno debe definir el despliegue.',
     twoFactor: {

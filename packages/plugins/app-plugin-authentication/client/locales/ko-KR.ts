@@ -112,6 +112,7 @@ const koKR: LocaleResource<typeof enUS> = {
       details: '자세히',
       howToEnable: '켜는 방법',
       addProvider: '제공자 추가',
+      migration: '데이터베이스 마이그레이션',
       noteRedeploy:
         '로그인 방식을 켜려면 코드나 구성을 변경하고 다시 배포해야 합니다. 새 테이블이 필요한 방식(2단계 인증, 패스키)은 데이터베이스 마이그레이션도 필요합니다. 이 페이지에서는 아무것도 저장되지 않습니다.',
       noteUsers:
@@ -329,6 +330,19 @@ const koKR: LocaleResource<typeof enUS> = {
     testsProvider:
       '로그인 흐름 테스트를 추가하고 lint, typecheck, test and build를 실행하세요. 데이터베이스 마이그레이션은 필요 없습니다.',
     configIntro: '시작점이 되는 구성:',
+    config: {
+      noImplicitLinking: '이메일로 로그인을 기존 사용자에 자동 연결하지 않음',
+      chooseOne: '둘 중 하나를 사용하세요.',
+      discovery:
+        'A. 제공자가 OIDC discovery를 게시하는 경우: Better Auth는 sub 클레임에서 계정 ID를 가져오므로 accountSubject를 설정하지 마세요.',
+      plainOauth:
+        'B. 일반 OAuth 2.0: Better Auth는 사용자 정보의 id 필드에서 계정 ID를 읽습니다.',
+      accountSubject:
+        '제공자가 안정적인 계정 ID를 다른 이름으로 지정하는 경우에만(예: user_id):',
+      profileOnly: '프로필 데이터 전용: 계정 ID는 여기서 가져오지 않습니다.',
+      noClientPlugin:
+        '브라우저에는 클라이언트 플러그인이 필요 없습니다. 로그인과 연결은 signIn.social과 linkSocial을 통해 처리됩니다.',
+    },
     doneProvider:
       '작업이 끝나면 변경한 파일과 배포 환경에서 설정해야 할 환경 변수를 알려주세요.',
     twoFactor: {

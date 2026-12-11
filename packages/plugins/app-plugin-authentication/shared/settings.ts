@@ -34,6 +34,8 @@ export interface AuthenticationSignInMethod {
   readonly title: SignInMethodText;
   readonly description?: SignInMethodText;
   readonly config?: string;
+  /** A step the method needs besides `config`, such as a database migration, in the reader's language. */
+  readonly configNote?: SignInMethodText;
   readonly status: 'enabled' | 'notConfigured';
   readonly origin?: ConfigOrigin;
   readonly signInEntry: boolean;

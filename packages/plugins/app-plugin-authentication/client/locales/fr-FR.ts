@@ -120,6 +120,7 @@ const frFR: LocaleResource<typeof enUS> = {
       details: 'Détails',
       howToEnable: 'Comment activer',
       addProvider: 'Ajouter un fournisseur',
+      migration: 'Migration de base de données',
       noteRedeploy:
         "Activer une méthode de connexion implique de modifier le code ou la configuration et de redéployer ; les méthodes qui nécessitent de nouvelles tables (authentification à deux facteurs, clés d'accès) demandent aussi une migration de base de données. Cette page n'enregistre rien.",
       noteUsers:
@@ -348,6 +349,21 @@ const frFR: LocaleResource<typeof enUS> = {
     testsProvider:
       'Ajoutez un test du parcours de connexion et exécutez lint, typecheck, test et build. Aucune migration de base de données n’est nécessaire.',
     configIntro: 'Configuration de départ :',
+    config: {
+      noImplicitLinking:
+        'ne jamais lier une connexion à un utilisateur existant par e-mail',
+      chooseOne: "Utilisez l'une des deux.",
+      discovery:
+        "A. Le fournisseur publie la découverte OIDC : Better Auth prend l'ID de compte dans la revendication sub ; ne définissez pas accountSubject.",
+      plainOauth:
+        "B. OAuth 2.0 simple : Better Auth lit l'ID de compte dans le champ id des informations utilisateur.",
+      accountSubject:
+        'Uniquement si le fournisseur nomme autrement son ID de compte stable, par exemple user_id :',
+      profileOnly:
+        "Données de profil uniquement : l'ID de compte ne vient jamais d'ici.",
+      noClientPlugin:
+        "Le navigateur n'a besoin d'aucun plugin client : la connexion et la liaison passent par signIn.social et linkSocial.",
+    },
     doneProvider:
       'Une fois terminé, indiquez-moi les fichiers que vous avez modifiés et les variables d’environnement que le déploiement doit définir.',
     twoFactor: {

@@ -118,6 +118,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       details: 'Detalhes',
       howToEnable: 'Como ativar',
       addProvider: 'Adicionar um provedor',
+      migration: 'Migração de banco de dados',
       noteRedeploy:
         'Ativar um método de login significa alterar código ou configuração e reimplantar; os métodos que precisam de novas tabelas (autenticação em duas etapas, passkeys) também exigem uma migração do banco de dados. Esta página não salva nada.',
       noteUsers:
@@ -344,6 +345,20 @@ const ptBR: LocaleResource<typeof enUS> = {
     testsProvider:
       'Adicione um teste do fluxo de login e execute lint, typecheck, test e build. Nenhuma migração do banco de dados é necessária.',
     configIntro: 'Configuração para começar:',
+    config: {
+      noImplicitLinking:
+        'nunca vincular um login a um usuário existente por e-mail',
+      chooseOne: 'Use uma das duas.',
+      discovery:
+        'A. O provedor publica o discovery OIDC: o Better Auth obtém o ID da conta da claim sub; não defina accountSubject.',
+      plainOauth:
+        'B. OAuth 2.0 simples: o Better Auth lê o ID da conta do campo id das informações do usuário.',
+      accountSubject:
+        'Somente quando o provedor nomeia de outra forma seu ID de conta estável, como user_id:',
+      profileOnly: 'Somente dados de perfil: o ID da conta nunca vem daqui.',
+      noClientPlugin:
+        'O navegador não precisa de plugin de cliente: login e vinculação passam por signIn.social e linkSocial.',
+    },
     doneProvider:
       'Quando terminar, diga-me quais arquivos você alterou e quais variáveis de ambiente a implantação deve definir.',
     twoFactor: {

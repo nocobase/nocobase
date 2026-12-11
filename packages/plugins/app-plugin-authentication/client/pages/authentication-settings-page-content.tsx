@@ -150,6 +150,11 @@ export function MethodsTab({
                   {method.config}
                 </code>
               ) : null}
+              {method.configNote ? (
+                <span className='ml-1.5 text-xs text-muted-foreground'>
+                  + {methodText(t, method.configNote)}
+                </span>
+              ) : null}
             </div>
             <div className='flex flex-wrap items-center gap-2 lg:contents'>
               <div>

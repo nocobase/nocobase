@@ -1,11 +1,11 @@
 import { InfoIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { Link } from 'react-router';
+import { Link, useResolvedPath } from 'react-router';
 
 import { Button } from '../components/ui/button.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { useAuthenticationSettings } from '../settings/data.js';
-import { useClientApplication } from '@nocobase/app-client';
+import { useClientApplication, usePageBreadcrumb } from '@nocobase/app-client';
 
 import {
   guideContext,
@@ -35,6 +35,12 @@ export function MethodGuideContent({
   readonly t: ReturnType<typeof useTranslation>['t'];
 }): ReactElement {
   const settings = useAuthenticationSettings();
+  // The guide sits beside Authentication rather than under it, so it names the way back in its trail.
+  const settingsPath = useResolvedPath('..', { relative: 'path' }).pathname;
+  usePageBreadcrumb([
+    { label: t('settings.title'), to: settingsPath },
+    { label: t(`guide.${method}.title`) },
+  ]);
   const context = guideContext({
     configuredTitle: useClientApplication().config.get<unknown>('app.title'),
     documentTitle: document.title,

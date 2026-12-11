@@ -114,6 +114,7 @@ const viVN: LocaleResource<typeof enUS> = {
       details: 'Chi tiết',
       howToEnable: 'Cách bật',
       addProvider: 'Thêm nhà cung cấp',
+      migration: 'Di chuyển cơ sở dữ liệu',
       noteRedeploy:
         'Bật một cách đăng nhập nghĩa là thay đổi mã hoặc cấu hình rồi triển khai lại; các cách cần bảng mới (xác thực hai yếu tố, khóa truy cập) còn cần di chuyển cơ sở dữ liệu. Trang này không lưu gì cả.',
       noteUsers:
@@ -333,6 +334,21 @@ const viVN: LocaleResource<typeof enUS> = {
     testsProvider:
       'Thêm một bài kiểm thử luồng đăng nhập và chạy lint, typecheck, test and build. Không cần di chuyển cơ sở dữ liệu.',
     configIntro: 'Cấu hình để bắt đầu:',
+    config: {
+      noImplicitLinking:
+        'không bao giờ liên kết lượt đăng nhập với người dùng hiện có theo email',
+      chooseOne: 'Dùng một trong hai cách.',
+      discovery:
+        'A. Nhà cung cấp công bố OIDC discovery: Better Auth lấy ID tài khoản từ claim sub; không đặt accountSubject.',
+      plainOauth:
+        'B. OAuth 2.0 thuần: Better Auth đọc ID tài khoản từ trường id trong thông tin người dùng.',
+      accountSubject:
+        'Chỉ khi nhà cung cấp đặt tên khác cho ID tài khoản ổn định của mình, chẳng hạn user_id:',
+      profileOnly:
+        'Chỉ là dữ liệu hồ sơ: ID tài khoản không bao giờ lấy từ đây.',
+      noClientPlugin:
+        'Trình duyệt không cần plugin client: đăng nhập và liên kết đi qua signIn.social và linkSocial.',
+    },
     doneProvider:
       'Khi xong, hãy cho tôi biết bạn đã thay đổi những tệp nào và quá trình triển khai phải đặt những biến môi trường nào.',
     twoFactor: {

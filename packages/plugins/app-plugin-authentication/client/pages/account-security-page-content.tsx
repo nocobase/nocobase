@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import {
   useId,
+  useRef,
   useState,
   type FormEvent,
   type ReactElement,
@@ -214,7 +215,11 @@ function ChangePasswordDialog({
   const [revokeOthers, setRevokeOthers] = useState(true);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  // Each submission's number; closing the dialog moves it on, so a late answer no longer touches the form.
+  const submission = useRef(0);
   const reset = (): void => {
+    submission.current += 1;
+    setPending(false);
     setCurrent('');
     setNext('');
     setConfirm('');
@@ -227,6 +232,8 @@ function ChangePasswordDialog({
       setError(t('account.password.mismatch'));
       return;
     }
+    const attempt = (submission.current += 1);
+    const stillOpen = (): boolean => submission.current === attempt;
     setPending(true);
     setError(undefined);
     try {
@@ -237,15 +244,19 @@ function ChangePasswordDialog({
           revokeOtherSessions: revokeOthers,
         }),
       );
+      // The password changed even if the dialog was closed meanwhile: say so and take the new session.
       toaster.show({ type: 'success', title: t('account.password.changed') });
-      reset();
-      onOpenChange(false);
+      if (stillOpen()) {
+        reset();
+        onOpenChange(false);
+      }
       // Signing out the other devices gives this one a new session.
       onChanged(result?.token ?? undefined);
     } catch (failure) {
-      setError(resolveError(failure)?.message);
-    } finally {
-      setPending(false);
+      if (stillOpen()) {
+        setError(resolveError(failure)?.message);
+        setPending(false);
+      }
     }
   };
   return (
@@ -348,6 +359,8 @@ export function DevicesPanel({
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
   const [confirming, setConfirming] = useState(false);
+  // While the list is read again, or after that read failed, it may be out of date: nothing acts on it.
+  const settled = !sessions.loading && !sessions.failed;
   const items = [...(sessions.items ?? [])].sort((a, b) =>
     a.token === currentToken
       ? -1
@@ -389,7 +402,7 @@ export function DevicesPanel({
             size='sm'
             variant='outline'
             className='text-destructive'
-            disabled={busy !== undefined}
+            disabled={busy !== undefined || !settled}
             onClick={() => setConfirming(true)}
           >
             {busy === 'others' ? <Spinner /> : null}
@@ -423,72 +436,84 @@ export function DevicesPanel({
           message={t('account.devices.loadFailed')}
         />
       ) : (
-        <ul>
-          {items.map((item) => {
-            const device = describeDevice(item.userAgent);
-            const current = item.token === currentToken;
-            const Icon =
-              device.kind === 'commandLine'
-                ? TerminalIcon
-                : device.mobile
-                  ? SmartphoneIcon
-                  : LaptopIcon;
-            const name =
-              device.kind === 'commandLine'
-                ? t('account.devices.commandLine', {
-                    client: device.client ?? 'CLI',
-                  })
-                : device.kind === 'browser'
-                  ? [device.client, device.os].filter(Boolean).join(' · ')
-                  : t('account.devices.unknown');
-            return (
-              <li
-                key={item.id}
-                data-testid='device-session'
-                className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-3 first:border-t-0'
-              >
-                <Icon
-                  className='size-5 shrink-0 text-muted-foreground'
-                  aria-hidden
-                />
-                <div className='min-w-48 flex-1'>
-                  <div className='text-sm font-semibold'>{name}</div>
-                  <div className='text-xs text-muted-foreground'>
-                    {item.ipAddress || t('account.devices.noAddress')}
+        <>
+          {sessions.failed ? (
+            <ListPending
+              failed
+              loading={sessions.loading}
+              onRetry={sessions.reload}
+              message={t('account.devices.loadFailed')}
+            />
+          ) : null}
+          <ul>
+            {items.map((item) => {
+              const device = describeDevice(item.userAgent);
+              const current = item.token === currentToken;
+              const Icon =
+                device.kind === 'commandLine'
+                  ? TerminalIcon
+                  : device.mobile
+                    ? SmartphoneIcon
+                    : LaptopIcon;
+              const name =
+                device.kind === 'commandLine'
+                  ? t('account.devices.commandLine', {
+                      client: device.client ?? 'CLI',
+                    })
+                  : device.kind === 'browser'
+                    ? [device.client, device.os].filter(Boolean).join(' · ')
+                    : t('account.devices.unknown');
+              return (
+                <li
+                  key={item.id}
+                  data-testid='device-session'
+                  className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-3 first:border-t-0'
+                >
+                  <Icon
+                    className='size-5 shrink-0 text-muted-foreground'
+                    aria-hidden
+                  />
+                  <div className='min-w-48 flex-1'>
+                    <div className='text-sm font-semibold'>{name}</div>
+                    <div className='text-xs text-muted-foreground'>
+                      {item.ipAddress || t('account.devices.noAddress')}
+                    </div>
                   </div>
-                </div>
-                {current ? (
-                  <span className='rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300'>
-                    {t('account.devices.current')}
-                  </span>
-                ) : (
-                  <>
-                    <span className='text-xs text-muted-foreground'>
-                      {t('account.devices.lastUsed', {
-                        date: format(item.updatedAt),
-                      })}
+                  {current ? (
+                    <span className='rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300'>
+                      {t('account.devices.current')}
                     </span>
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      disabled={busy !== undefined}
-                      onClick={() =>
-                        void run(
-                          item.id,
-                          () =>
-                            unwrap(client.revokeSession({ token: item.token })),
-                          t('account.devices.signedOut'),
-                        )
-                      }
-                    >
-                      {t('account.devices.signOut')}
-                    </Button>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  ) : (
+                    <>
+                      <span className='text-xs text-muted-foreground'>
+                        {t('account.devices.lastUsed', {
+                          date: format(item.updatedAt),
+                        })}
+                      </span>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        disabled={busy !== undefined || !settled}
+                        onClick={() =>
+                          void run(
+                            item.id,
+                            () =>
+                              unwrap(
+                                client.revokeSession({ token: item.token }),
+                              ),
+                            t('account.devices.signedOut'),
+                          )
+                        }
+                      >
+                        {t('account.devices.signOut')}
+                      </Button>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       <p className='border-t px-4 py-2 text-xs text-muted-foreground'>
         {t('account.devices.note')}
@@ -547,6 +572,8 @@ export function LinkedAccountsPanel({
     );
   }
   const linked = accounts.items;
+  // While the accounts are read again, or after that read failed, the list may be out of date: nothing acts on it.
+  const settled = !accounts.loading && !accounts.failed;
   const available = {
     password: passwordSignIn,
     providers: providers.data.map((provider) => provider.id),
@@ -593,6 +620,14 @@ export function LinkedAccountsPanel({
   };
   return panel(
     <>
+      {accounts.failed ? (
+        <ListPending
+          failed
+          loading={accounts.loading}
+          onRetry={accounts.reload}
+          message={t('account.linked.loadFailed')}
+        />
+      ) : null}
       <ul>
         {providers.data.map((provider) => {
           const account = linked.find(
@@ -621,7 +656,9 @@ export function LinkedAccountsPanel({
                   size='sm'
                   variant='outline'
                   disabled={
-                    busy !== undefined || !canUnlink(account, linked, available)
+                    busy !== undefined ||
+                    !settled ||
+                    !canUnlink(account, linked, available)
                   }
                   onClick={() => setUnlinking({ provider, account })}
                 >
@@ -632,7 +669,7 @@ export function LinkedAccountsPanel({
                 <Button
                   size='sm'
                   variant='outline'
-                  disabled={busy !== undefined}
+                  disabled={busy !== undefined || !settled}
                   onClick={() => void link(provider)}
                 >
                   {busy === provider.id ? <Spinner /> : null}

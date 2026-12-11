@@ -280,6 +280,11 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       providers: ['github'],
     });
     expect(methods.twoFactor?.status).toBe('notConfigured');
+    // Code stays code; the migration it also needs is a translatable note.
+    expect(methods.twoFactor).toMatchObject({
+      config: 'twoFactor()',
+      configNote: { key: 'settings.methods.migration' },
+    });
     // Only the API keys plugin adds its row; this application does not register it.
     expect(methods['api-key']).toBeUndefined();
     // Which providers get a button is the application's sign-in page's business, not the server's.

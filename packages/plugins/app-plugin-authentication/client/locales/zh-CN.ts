@@ -99,6 +99,7 @@ const zhCN: AuthenticationResource = {
       details: '详情',
       howToEnable: '如何开启',
       addProvider: '添加提供方',
+      migration: '数据库迁移',
       noteRedeploy:
         '开启新的登录方式要改代码或配置并重新部署；需要新数据表的（两步验证、通行密钥）还要加一个数据库迁移。本页不保存任何配置。',
       noteUsers:
@@ -309,6 +310,19 @@ const zhCN: AuthenticationResource = {
     testsProvider:
       '补上登录流程测试，跑通 lint、typecheck、test、build。不需要数据库迁移。',
     configIntro: '可以从这段配置开始：',
+    config: {
+      noImplicitLinking: '不要按邮箱把登录自动关联到已有用户',
+      chooseOne: '两种写法选其一。',
+      discovery:
+        'A. 提供方发布了 OIDC discovery：Better Auth 从 sub 声明读取账号 ID，不要设置 accountSubject。',
+      plainOauth:
+        'B. 普通 OAuth 2.0：Better Auth 从用户信息的 id 字段读取账号 ID。',
+      accountSubject:
+        '仅当提供方的稳定账号 ID 用了别的字段名（如 user_id）时：',
+      profileOnly: '只用于资料字段，账号 ID 不从这里来。',
+      noClientPlugin:
+        '浏览器端不需要客户端插件：登录和绑定走 signIn.social 和 linkSocial。',
+    },
     doneProvider: '完成后告诉我改了哪些文件，以及部署时要设置哪些环境变量。',
     twoFactor: {
       intro:

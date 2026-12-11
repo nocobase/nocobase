@@ -102,6 +102,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       details: '詳情',
       howToEnable: '如何開啟',
       addProvider: '新增提供者',
+      migration: '資料庫遷移',
       noteRedeploy:
         '開啟登入方式需要修改程式碼或設定並重新部署；需要新資料表的方式（兩步驟驗證、通行金鑰）還需要進行資料庫遷移。本頁不會儲存任何內容。',
       noteUsers:
@@ -314,6 +315,19 @@ const zhTW: LocaleResource<typeof enUS> = {
     testsProvider:
       '新增登入流程測試，並執行 lint, typecheck, test and build。不需要資料庫遷移。',
     configIntro: '可作為起點的設定：',
+    config: {
+      noImplicitLinking: '不要依電子郵件將登入自動關聯到既有使用者',
+      chooseOne: '兩種寫法擇一。',
+      discovery:
+        'A. 提供者發布了 OIDC discovery：Better Auth 從 sub 宣告讀取帳號 ID，不要設定 accountSubject。',
+      plainOauth:
+        'B. 一般 OAuth 2.0：Better Auth 從使用者資訊的 id 欄位讀取帳號 ID。',
+      accountSubject:
+        '僅當提供者的穩定帳號 ID 使用了其他欄位名稱（如 user_id）時：',
+      profileOnly: '僅用於個人資料欄位，帳號 ID 不從這裡取得。',
+      noClientPlugin:
+        '瀏覽器端不需要用戶端外掛：登入與綁定透過 signIn.social 和 linkSocial 進行。',
+    },
     doneProvider:
       '完成後，告訴我你修改了哪些檔案，以及部署時必須設定哪些環境變數。',
     twoFactor: {

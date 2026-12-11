@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../locales/en-US.js';
@@ -50,6 +56,30 @@ vi.mock('../../settings/data.js', () => ({
 
 const { PasswordPanel, DevicesPanel, LinkedAccountsPanel } =
   await import('../../pages/account-security-page-content.js');
+const { useList } = await import('../../pages/use-account-security.js');
+
+/** Answers each read with the next result: an array, or `fail` for a rejected read. */
+function reads<TItem>(
+  ...results: readonly (readonly TItem[] | 'fail')[]
+): () => Promise<readonly TItem[]> {
+  let index = 0;
+  return () => {
+    const result = results[Math.min(index++, results.length - 1)];
+    return result === 'fail'
+      ? Promise.reject(new Error('503'))
+      : Promise.resolve(result!);
+  };
+}
+
+/** Confirms the open alert dialog with its button named `name`. */
+function confirm(name: string): void {
+  const dialog = screen.getByRole('alertdialog');
+  fireEvent.click(
+    Array.from(dialog.querySelectorAll('button')).find(
+      (button) => button.textContent === name,
+    )!,
+  );
+}
 
 function list<TItem>(overrides: Partial<ListQuery<TItem>>): ListQuery<TItem> {
   return { failed: false, loading: false, reload: vi.fn(), ...overrides };
@@ -83,6 +113,42 @@ describe('the password section', () => {
       screen.queryByRole('button', { name: 'Change password' }),
     ).toBeNull();
     expect(screen.getByText(enUS.account.password.none)).toBeInTheDocument();
+  });
+
+  it('ignores an answer that arrives after the dialog was cancelled', async () => {
+    let fail: (error: unknown) => void = () => undefined;
+    const changePassword = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    render(
+      <PasswordPanel
+        client={{ changePassword } as unknown as AuthClient}
+        hasPassword
+        onChanged={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.change(screen.getByLabelText('Current password'), {
+      target: { value: 'old-secret' },
+    });
+    for (const label of ['New password', 'Confirm new password'])
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: 'new-secret-123' },
+      });
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => {
+      fail({ error: { code: 'INVALID_PASSWORD' }, status: 400 });
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('opens empty again after the dialog is cancelled', () => {
@@ -129,6 +195,41 @@ describe('the devices section', () => {
       'Could not load your devices.',
     );
     expect(screen.getByRole('button', { name: /Retry/u })).toBeDisabled();
+  });
+
+  it('stops acting on the old list when reading it again fails after signing out the others, until Retry reads it', async () => {
+    const revokeOtherSessions = vi.fn(() => ok({ status: true }));
+    const load = reads<DeviceSession>(sessions, 'fail', [sessions[0]!]);
+    function Devices() {
+      return (
+        <DevicesPanel
+          client={{ revokeOtherSessions } as unknown as AuthClient}
+          currentToken='current'
+          sessions={useList(load)}
+        />
+      );
+    }
+    render(<Devices />);
+    await screen.findByText('2 devices');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Sign out of all other devices' }),
+    );
+    await screen.findByRole('alertdialog');
+    confirm('Sign out of all other devices');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load your devices.',
+    );
+    // The other device is still listed from the old read, but cannot be acted on.
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Sign out of all other devices' }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/u }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull(),
+    );
+    expect(screen.getAllByTestId('device-session')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('asks before signing out of the other devices', async () => {
@@ -233,6 +334,36 @@ describe('the linked accounts section', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Link' }));
     await act(() => Promise.resolve());
     expect(linkSocial).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Link' })).toBeEnabled();
+  });
+
+  it('stops acting on the old list when reading it again fails after unlinking, until Retry reads it', async () => {
+    providers.current = loaded;
+    const unlinkAccount = vi.fn(() => ok({ status: true }));
+    const load = reads<LinkedAccount>([credential, linked], 'fail', [
+      credential,
+    ]);
+    function Linked() {
+      return (
+        <LinkedAccountsPanel
+          client={{ unlinkAccount } as unknown as AuthClient}
+          accounts={useList(load)}
+        />
+      );
+    }
+    render(<Linked />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
+    await screen.findByRole('alertdialog');
+    confirm('Unlink');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load your linked accounts.',
+    );
+    expect(unlinkAccount).toHaveBeenCalledTimes(1);
+    // The unlinked account still shows from the old read, but cannot be unlinked again.
+    expect(screen.getByRole('button', { name: 'Unlink' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/u }));
+    expect(await screen.findByText('Not linked')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Link' })).toBeEnabled();
   });
 
