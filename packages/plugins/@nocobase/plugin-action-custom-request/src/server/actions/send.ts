@@ -8,35 +8,13 @@
  */
 
 import { Context, Next } from '@nocobase/actions';
-import { parse, serverRequest } from '@nocobase/utils';
+import { serverRequest } from '@nocobase/utils';
 
-import { appendArrayColumn } from '@nocobase/evaluators';
 import Application from '@nocobase/server';
 import axios from 'axios';
-import set from 'lodash/set';
+import { renderRequestTemplate, resolveRequestTarget, templateResolver } from '../request-template';
 import { TLSSocket } from 'node:tls';
 import CustomRequestPlugin from '../plugin';
-
-const UnsafePathSegments = new Set(['__proto__', 'prototype', 'constructor']);
-
-const hasUnsafePathSegment = (path: string) => {
-  return path
-    .split(/[.[\]]+/)
-    .filter(Boolean)
-    .some((segment) => UnsafePathSegments.has(segment));
-};
-
-const applyVarsToVariables = (variables: Record<string, any>, vars: unknown) => {
-  if (!vars || typeof vars !== 'object' || Array.isArray(vars)) {
-    return;
-  }
-  for (const [key, value] of Object.entries(vars as Record<string, any>)) {
-    if (!key || typeof key !== 'string' || hasUnsafePathSegment(key)) {
-      continue;
-    }
-    set(variables, key, value);
-  }
-};
 
 function toJSON(value) {
   if (typeof value === 'string') {
@@ -48,15 +26,6 @@ function toJSON(value) {
   }
   return value;
 }
-
-const getHeaders = (headers: Record<string, any>) => {
-  return Object.keys(headers).reduce((hds, key) => {
-    if (key.toLocaleLowerCase().startsWith('x-')) {
-      hds[key] = headers[key];
-    }
-    return hds;
-  }, {});
-};
 
 function removeHeader(headers: Record<string, unknown>, lowerCaseName: string) {
   for (const name of Object.keys(headers)) {
@@ -80,24 +49,6 @@ const omitNullAndUndefined = (obj: any) => {
   }, {});
 };
 
-const RuntimeTargetOptionKeys = new Set([
-  'url',
-  'baseURL',
-  'proxy',
-  'socketPath',
-  'transport',
-  'httpAgent',
-  'httpsAgent',
-]);
-
-const getForbiddenRuntimeTargetOptionKeys = (runtimeOptions: unknown) => {
-  if (!runtimeOptions || typeof runtimeOptions !== 'object' || Array.isArray(runtimeOptions)) {
-    return [];
-  }
-
-  return Object.keys(runtimeOptions).filter((key) => RuntimeTargetOptionKeys.has(key));
-};
-
 const CurrentUserVariableRegExp = /{{\s*(?:ctx\.)?(currentUser[^}]+)\s*}}/g;
 
 const getCurrentUserAppends = (str: string, user) => {
@@ -113,13 +64,8 @@ const getCurrentUserAppends = (str: string, user) => {
     .filter(Boolean);
 };
 
-export const getParsedValue = (value, variables) => {
-  const template = parse(value);
-  template.parameters.forEach(({ key }) => {
-    appendArrayColumn(variables, key);
-  });
-  return template(variables);
-};
+export const getParsedValue = (value: unknown, variables: Record<string, unknown>) =>
+  renderRequestTemplate(value, templateResolver(variables));
 
 const getRequestBaseURL = (ctx: Context) => {
   if (process.env.APP_PUBLIC_ORIGIN) {
@@ -137,17 +83,16 @@ const getRequestBaseURL = (ctx: Context) => {
 export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) {
   const resourceName = ctx.action.resourceName;
   const { filterByTk, values = {} } = ctx.action.params;
-  const {
-    currentRecord = {
-      id: 0,
-      appends: [],
-      data: {},
-    },
-    $nForm,
-    $nSelectedRecord,
-    vars,
-    options: runtimeOptions,
-  } = values;
+  const { currentRecord = {}, $nForm, $nSelectedRecord, vars, options: runtimeOptions } = values;
+
+  if (
+    typeof filterByTk !== 'string' ||
+    !filterByTk ||
+    (runtimeOptions != null &&
+      (typeof runtimeOptions !== 'object' || Array.isArray(runtimeOptions) || Object.keys(runtimeOptions).length > 0))
+  ) {
+    return ctx.throw(400, ctx.t('Invalid custom request inputs', { ns: 'action-custom-request' }));
+  }
 
   // root role has all permissions
   if (ctx.state.currentRole !== 'root') {
@@ -187,35 +132,31 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     ctx.throw(404, 'request config not found');
   }
 
-  const forbiddenRuntimeOptionKeys = getForbiddenRuntimeTargetOptionKeys(runtimeOptions);
-  if (forbiddenRuntimeOptionKeys.length) {
-    return ctx.throw(
-      400,
-      ctx.t('Runtime request options cannot override the request target', { ns: 'action-custom-request' }),
-    );
-  }
-
   ctx.withoutDataWrapping = true;
-
-  const mergedOptions = {
-    ...(requestConfig.options || {}),
-    ...omitNullAndUndefined(runtimeOptions || {}),
-  };
-
-  const { dataSourceKey, collectionName, url, headers = [], params = [], data = {}, ...options } = mergedOptions;
+  const {
+    dataSourceKey,
+    collectionName,
+    url,
+    headers = [],
+    params = [],
+    data = {},
+    method,
+    timeout,
+    responseType,
+    auth,
+  } = requestConfig.options || {};
   if (!url) {
     return ctx.throw(400, ctx.t('Please configure the request settings first', { ns: 'action-custom-request' }));
   }
   let currentRecordValues = {};
   if (collectionName && typeof currentRecord.id !== 'undefined') {
     const app = ctx.app as Application;
-    const dataSource = app.dataSourceManager.get(dataSourceKey || currentRecord.dataSourceKey || 'main');
+    const dataSource = app.dataSourceManager.get(dataSourceKey || 'main');
     const recordRepo = dataSource.collectionManager.getRepository(collectionName);
     currentRecordValues =
       (
         await recordRepo.findOne({
           filterByTk: currentRecord.id,
-          appends: currentRecord.appends,
         })
       )?.toJSON() || {};
   }
@@ -236,49 +177,70 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
       )?.toJSON() || {};
   }
 
-  const variables = {
-    currentRecord: {
-      ...currentRecordValues,
-      ...currentRecord.data,
-    },
-    currentUser,
+  const serverVariables = {
+    currentUser: currentUser?.toJSON?.() ?? currentUser,
     currentTime: new Date().toISOString(),
+    $env: { ...ctx.app.environment.getVariables() },
+  };
+  const variables = {
+    ...serverVariables,
+    currentRecord: { ...currentRecordValues, ...currentRecord.data },
     $nForm,
-    $env: ctx.app.environment.getVariables(),
     $nSelectedRecord,
   };
-  applyVarsToVariables(variables, vars);
-
-  const urlVariables = {
-    ...variables,
-    $nToken: undefined,
-    $env: ctx.app.environment.getNonSecretVariables(),
-  };
-
   const origin = getRequestBaseURL(ctx);
+  let destination: ReturnType<typeof resolveRequestTarget>;
+  try {
+    destination = resolveRequestTarget(
+      url,
+      origin,
+      ctx.app.environment.getNonSecretVariables(),
+      templateResolver({ ...variables, $env: undefined }, vars),
+    );
+  } catch {
+    return ctx.throw(400, ctx.t('Invalid configured request target', { ns: 'action-custom-request' }));
+  }
   const apiPath = (ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api').replace(/\/+$/, '');
   const isAppApi = (target: URL) =>
     (target.protocol === 'http:' || target.protocol === 'https:') &&
     target.origin === origin &&
     (target.pathname === apiPath || target.pathname.startsWith(`${apiPath}/`));
 
-  const targetConfig = { baseURL: origin, ...options, url: getParsedValue(url, urlVariables) };
-  const target = new URL(axios.getUri(targetConfig), origin);
-  const token = isAppApi(target) ? ctx.getBearerToken() : undefined;
-  const requestVariables = { ...variables, $nToken: token };
-  const configuredHeaders = omitNullAndUndefined(getParsedValue(arrayToObject(headers), requestVariables));
+  const { target } = destination;
+  const localApi = isAppApi(target);
+  const token = localApi ? ctx.getBearerToken() : undefined;
+  const resolveBusiness = templateResolver({ ...variables, $nToken: token }, vars);
+  const resolveHeader = templateResolver({ ...serverVariables, $nToken: token });
+  const configuredHeaders = omitNullAndUndefined(
+    renderRequestTemplate(arrayToObject(headers), (key, fallback) => {
+      if (
+        !['$env', '$nToken', 'currentUser', 'currentTime'].includes(key.split('.')[0]) &&
+        !key.startsWith('ctx.currentUser.')
+      ) {
+        ctx.throw(400, ctx.t('Request headers must use server-side values', { ns: 'action-custom-request' }));
+      }
+      return resolveHeader(key, fallback);
+    }),
+  );
   // Let the HTTP client derive Host from the verified URL for requests carrying the user's credentials.
   if (token) removeHeader(configuredHeaders, 'host');
   const hasAuthorization = Object.keys(configuredHeaders).some((name) => name.toLowerCase() === 'authorization');
   const axiosRequestConfig = {
-    ...targetConfig,
+    url: destination.url,
+    baseURL: origin,
+    method,
+    timeout,
+    responseType,
+    auth,
     headers: {
       ...(token && !hasAuthorization && { Authorization: 'Bearer ' + token }),
-      ...getHeaders(ctx.headers),
+      ...(localApi && ctx.state.currentRole && { 'X-Role': ctx.state.currentRole }),
+      ...(localApi && ctx.auth.authenticator?.name && { 'X-Authenticator': ctx.auth.authenticator.name }),
+      ...(localApi && ctx.get('X-App') && { 'X-App': ctx.app.name }),
       ...configuredHeaders,
     },
-    params: getParsedValue(arrayToObject(params), requestVariables),
-    data: getParsedValue(toJSON(data), requestVariables),
+    params: renderRequestTemplate(arrayToObject(params), resolveBusiness),
+    data: renderRequestTemplate(toJSON(data), resolveBusiness),
   };
 
   // A redirect can replay the body as well as the headers. Keep requests with explicit token templates inside the API.
@@ -286,6 +248,11 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   this.logger.info(`custom-request:send:${filterByTk} request`);
   try {
     const res = await serverRequest(axiosRequestConfig, (nextUrl, nextHeaders) => {
+      if (nextUrl.origin !== target.origin) {
+        throw new Error(
+          ctx.t('Cannot redirect a custom request to a different origin', { ns: 'action-custom-request' }),
+        );
+      }
       if (!token || isAppApi(nextUrl)) return;
       if (usesTokenTemplate) {
         throw new Error(

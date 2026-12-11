@@ -1,4 +1,8 @@
 {
+  "Cannot redirect a custom request to a different origin": "自定义请求不能重定向到其他来源",
+  "Request headers must use server-side values": "请求头只能使用服务端变量",
+  "Invalid configured request target": "自定义请求目标无效",
+  "Invalid custom request inputs": "自定义请求参数无效",
   "Cannot redirect a request containing the user token outside the API": "包含用户令牌的请求不能重定向到当前应用的 API 以外。",
   "\"Content-Type\" only support \"application/json\", and no need to specify": "\"Content-Type\" 请求头仅支持 \"application/json\"，无需填写",
   "Access control": "权限控制",

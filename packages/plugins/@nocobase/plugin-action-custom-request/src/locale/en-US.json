@@ -1,4 +1,8 @@
 {
+  "Cannot redirect a custom request to a different origin": "Cannot redirect a custom request to a different origin",
+  "Request headers must use server-side values": "Request headers must use server-side values",
+  "Invalid configured request target": "Invalid configured request target",
+  "Invalid custom request inputs": "Invalid custom request inputs",
   "Cannot redirect a request containing the user token outside the API": "Cannot redirect a request containing the user token outside the API",
   "\"Content-Type\" only support \"application/json\", and no need to specify": "\"Content-Type\" only support \"application/json\", and no need to specify",
   "Access control": "Access control",

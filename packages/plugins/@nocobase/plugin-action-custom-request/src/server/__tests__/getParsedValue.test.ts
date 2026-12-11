@@ -34,6 +34,12 @@ describe('getParsedValue', () => {
     expect(getParsedValue(value, variables)).toBe('apple and banana');
   });
 
+  it('substitutes only placeholders in the saved template and keeps submitted text literal', () => {
+    expect(getParsedValue('order={{order}}, status={{status}}', { order: '{{status}}', status: 'open' })).toBe(
+      'order={{status}}, status=open',
+    );
+  });
+
   it('should handle undefined variables', () => {
     const value = '{{name}} and {{undefinedVar}}';
     const variables = { name: 'Wang Wu' };

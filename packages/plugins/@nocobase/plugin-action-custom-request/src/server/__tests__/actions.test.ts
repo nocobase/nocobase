@@ -260,6 +260,9 @@ describe('actions', () => {
             userAuth: auth?.startsWith('Bearer ') && auth !== 'Bearer service-token',
             serviceAuth: auth === 'Bearer service-token',
             serviceKey: req.headers['x-api-key'] === 'service-key',
+            forwardedCallerHeader: 'x-partner-credential' in req.headers,
+            path: req.url,
+            method: req.method,
             templateHasToken: Boolean(req.headers['x-token']),
           }),
         );
@@ -322,11 +325,100 @@ describe('actions', () => {
     });
 
     it('removes the automatic credential before following a redirect out of the API', async () => {
-      for (const url of ['/api/redirect', '/api/redirect-outside-path']) {
-        const res = await sendTo(url);
-        expect(res.status).toBe(200);
-        expect(res.body.userAuth).toBeFalsy();
+      const res = await sendTo('/api/redirect-outside-path');
+      expect(res.status).toBe(200);
+      expect(res.body.userAuth).toBeFalsy();
+    });
+
+    it('keeps the saved destination and credentials when different users run the same request', async () => {
+      const env = app.environment;
+      env.setVariable('TICKET_SERVICE', external);
+      env.setVariable('TICKET_KEY', 'service-key', { isSecret: true });
+      try {
+        const member = await db.getRepository('users').create({ values: { roles: ['member'] } });
+        const memberAgent = await app.agent().login(member);
+        const config = await repo.create({
+          values: {
+            options: {
+              method: 'POST',
+              url: '{{$env.TICKET_SERVICE}}/orders/{{ctx.order.id}}',
+              headers: [{ name: 'X-Api-Key', value: '{{$env.TICKET_KEY}}' }],
+            },
+          },
+        });
+        const filterByTk = config.get('key');
+        const first = await memberAgent
+          .post('/api/customRequests:send')
+          .query({ filterByTk })
+          .set('X-Partner-Credential', 'caller-value')
+          .send({
+            vars: {
+              'ctx.order.id': 'A/B',
+              '$env.TICKET_SERVICE': origin,
+              '$env.TICKET_KEY': 'caller-key',
+              'ctx.extra': 'unused',
+            },
+          });
+        expect(first.status).toBe(200);
+        expect(first.body).toMatchObject({
+          path: '/orders/A%2FB',
+          method: 'POST',
+          serviceKey: true,
+          forwardedCallerHeader: false,
+        });
+        expect(first.body.userAuth).toBeFalsy();
+        expect(env.getVariables()).toMatchObject({ TICKET_SERVICE: external, TICKET_KEY: 'service-key' });
+        const second = await resource.send({ filterByTk, values: { vars: { 'ctx.order.id': 'B' } } });
+        expect(second.status).toBe(200);
+        expect(second.body).toMatchObject({ path: '/orders/B', serviceKey: true });
+      } finally {
+        env.removeVariable('TICKET_SERVICE');
+        env.removeVariable('TICKET_KEY');
       }
+    });
+
+    it('rejects runtime HTTP configuration before contacting the saved service', async () => {
+      const config = await repo.create({ values: { options: { url: external + '/orders', method: 'GET' } } });
+      const before = externalCalls;
+      for (const options of [
+        { allowAbsoluteUrls: true },
+        { method: 'POST' },
+        { headers: [] },
+        { params: [] },
+        { data: 'replaced' },
+      ]) {
+        const res = await resource.send({ filterByTk: config.get('key'), values: { options } });
+        expect(res.status).toBe(400);
+      }
+      expect(externalCalls).toBe(before);
+    });
+
+    it('does not use caller data to choose the origin or authenticate a request', async () => {
+      const before = externalCalls;
+      for (const options of [
+        { url: 'http://{{ctx.service}}/orders' },
+        { url: external, headers: [{ name: 'Authorization', value: '{{ctx.credential}}' }] },
+      ]) {
+        const config = await repo.create({ values: { options } });
+        const res = await resource.send({
+          filterByTk: config.get('key'),
+          values: {
+            vars: {
+              'ctx.service': new URL(external).host,
+              'ctx.credential': 'caller-key',
+            },
+          },
+        });
+        expect(res.status).toBe(400);
+      }
+      expect(externalCalls).toBe(before);
+    });
+
+    it('stops before following a redirect to another origin', async () => {
+      const before = externalCalls;
+      const res = await sendTo('/api/redirect');
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(externalCalls).toBe(before);
     });
 
     it('does not replay an explicitly templated user credential across origins', async () => {
