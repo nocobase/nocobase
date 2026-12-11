@@ -21,6 +21,7 @@
       ],
       "registryDependencies": [
         "alert",
+        "badge",
         "button",
         "context-menu",
         "dropdown-menu",
@@ -29,6 +30,7 @@
         "select",
         "skeleton",
         "spinner",
+        "tabs",
         "textarea",
         "tooltip",
         "@nocobase/page-header"

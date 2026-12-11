@@ -53,7 +53,7 @@ export default function Inbox(): ReactElement {
 }
 ```
 
-Give the page the height of the layout's content area: the columns scroll on their own. They sit side by side while the page is at least 768px wide, measured with a container query on the page itself, so a side panel opened beside it switches the page to one column with a way back to the list. Register the route with `layout: 'fullWidth'` so a wide screen is not cut to the content width. Without a `source` or `registry` prop the page uses what is registered with the plugin's `inboxSourcesToken` and `inboxRenderersToken`, so renderers and sources other plugins register keep working in the copy.
+Give the page the height of the layout's content area: the columns scroll on their own. They sit side by side on a large screen (Tailwind's `lg` breakpoint, the viewport's width); a smaller screen shows the list, then the selected item with a way back to the list. Register the route with `layout: 'fullWidth'` so a wide screen is not cut to the content width. Without a `source` or `registry` prop the page uses what is registered with the plugin's `inboxSourcesToken` and `inboxRenderersToken`, so renderers and sources other plugins register keep working in the copy.
 
 ## An InboxSource
 

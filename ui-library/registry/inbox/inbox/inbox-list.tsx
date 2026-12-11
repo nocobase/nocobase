@@ -164,7 +164,24 @@ export function InboxList({
           value),
   }));
   // Pending lists only what waits, so the notification categories are offered in Unread and All.
-  const offeredCategories = view === 'todo' ? [] : notificationCategories;
+  const listedCategories = view === 'todo' ? [] : notificationCategories;
+  // A category the address still selects stays listed after it leaves the directory and has nothing unread, such as
+  // an old link opened after its last message was read: by its name when known, else by its key.
+  const offeredCategories =
+    filter.category &&
+    !listedCategories.some((category) => category.key === filter.category)
+      ? [
+          ...listedCategories,
+          {
+            key: filter.category,
+            label:
+              notificationCategories.find(
+                (category) => category.key === filter.category,
+              )?.label ?? filter.category,
+            unread: 0,
+          },
+        ]
+      : listedCategories;
   const typeOptions = [
     ...kinds,
     ...offeredCategories.map((category) => ({

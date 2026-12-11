@@ -335,6 +335,12 @@ describe('the inbox list', () => {
       kind: 'all',
       category: null,
     });
+    fireEvent.click(screen.getByRole('tab', { name: /Pending/u }));
+    expect(onFilter).toHaveBeenLastCalledWith({
+      view: 'todo',
+      kind: 'all',
+      category: null,
+    });
     // Only one dropdown: the types, then the notification categories.
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     const user = userEvent.setup();
@@ -344,12 +350,45 @@ describe('the inbox list', () => {
         (option) => option.textContent,
       ),
     ).toEqual(['All types', 'Decisions', 'Today', 'Earlier', 'Projects1']);
-    await user.click(screen.getByRole('option', { name: /Projects/u }));
+    await user.click(screen.getByRole('option', { name: 'Decisions' }));
+    expect(onFilter).toHaveBeenLastCalledWith({
+      view: 'all',
+      kind: 'decision',
+      category: null,
+    });
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    await user.click(await screen.findByRole('option', { name: /Projects/u }));
     expect(onFilter).toHaveBeenLastCalledWith({
       view: 'all',
       kind: 'all',
       category: 'projects',
     });
+  });
+
+  it('keeps a category the address selects listed after it leaves the directory', async () => {
+    // An old link to a category whose last unread message was read since: the directory no longer lists it.
+    renderList(entries, {
+      filter: { view: 'unread', kind: 'all', category: 'reports' },
+      notificationCategories: [
+        { key: 'projects', label: 'Projects', unread: 1 },
+      ],
+    });
+    const type = screen.getByRole('combobox', { name: 'Type' });
+    expect(type).toHaveTextContent('reports');
+    expect(type).not.toHaveTextContent('category:');
+    await userEvent.setup().click(type);
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      'All types',
+      'Decisions',
+      'Today',
+      'Earlier',
+      'Projects1',
+      'reports',
+    ]);
   });
 
   it('filters by view and by category from the rail, with the counts beside them', () => {
