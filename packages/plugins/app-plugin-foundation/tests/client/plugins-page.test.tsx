@@ -484,9 +484,9 @@ describe('plugins page', () => {
     );
 
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(
-      'No enabled plugin depends on it, so it can be disabled on its own.',
-    );
+    expect(
+      within(dialog).getByText('pnpm nocobase plugin unregister agents'),
+    ).toBeInTheDocument();
     expect(dialog).toHaveTextContent('Knowledge uses it optionally.');
   });
 
@@ -635,9 +635,11 @@ describe('plugins page', () => {
         'pnpm nocobase plugin register database-explorer',
       ),
     ).toBeInTheDocument();
-    expect(dialog).toHaveTextContent(
-      'No enabled plugin depends on it, so it can be disabled on its own.',
-    );
+    expect(
+      within(dialog).getByText(
+        'pnpm nocobase plugin unregister database-explorer',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('explains every situation that needs attention without naming sides', async () => {

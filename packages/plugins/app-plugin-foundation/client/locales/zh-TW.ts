@@ -96,7 +96,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     update: '更新到最新版本。',
     disableTitle: '停用',
     unregister: '停用它，並保留為開發相依套件；資料會保留。',
-    noDependents: '沒有已啟用的外掛相依於它，可以單獨停用。',
     blockedByDependents_one:
       '無法單獨停用：{{names}} 相依於它。請依下列順序停用：{{order}}。',
     blockedByDependents_other:

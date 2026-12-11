@@ -105,8 +105,6 @@ const deDE: LocaleResource<typeof enUS> = {
     disableTitle: 'Deaktivieren',
     unregister:
       'Deaktiviert es und behält es als Entwicklungsabhängigkeit; seine Daten bleiben erhalten.',
-    noDependents:
-      'Kein aktiviertes Plugin hängt davon ab, es kann also allein deaktiviert werden.',
     blockedByDependents_one:
       'Es kann nicht allein deaktiviert werden: {{names}} hängt davon ab. Deaktivieren Sie sie in dieser Reihenfolge: {{order}}.',
     blockedByDependents_other:

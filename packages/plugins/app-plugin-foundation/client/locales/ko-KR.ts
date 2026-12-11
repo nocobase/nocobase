@@ -101,8 +101,6 @@ const koKR: LocaleResource<typeof enUS> = {
     update: '최신 버전으로 업데이트합니다.',
     disableTitle: '비활성화',
     unregister: '비활성화하고 개발 의존성으로 유지합니다. 데이터는 보존됩니다.',
-    noDependents:
-      '이 플러그인에 의존하는 활성화된 플러그인이 없으므로 단독으로 비활성화할 수 있습니다.',
     blockedByDependents_one:
       '단독으로 비활성화할 수 없습니다. 다음 플러그인이 이 플러그인에 의존합니다: {{names}}. 이 순서대로 비활성화하세요: {{order}}.',
     blockedByDependents_other:

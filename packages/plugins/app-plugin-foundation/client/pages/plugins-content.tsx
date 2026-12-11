@@ -484,16 +484,13 @@ function EnabledCommands({
     );
   else
     disable = (
-      <>
-        <CommandBlock
-          line={pluginCommand('unregister', row, packageManager)}
-          note={t('commands.unregister')}
-          danger
-          copied={copied}
-          onCopy={onCopy}
-        />
-        <Hint>{t('commands.noDependents')}</Hint>
-      </>
+      <CommandBlock
+        line={pluginCommand('unregister', row, packageManager)}
+        note={t('commands.unregister')}
+        danger
+        copied={copied}
+        onCopy={onCopy}
+      />
     );
 
   return (

@@ -99,8 +99,6 @@ const viVN: LocaleResource<typeof enUS> = {
     disableTitle: 'Tắt',
     unregister:
       'Tắt plugin và giữ nó làm phụ thuộc phát triển; dữ liệu được giữ lại.',
-    noDependents:
-      'Không có plugin đã bật nào phụ thuộc vào nó, nên có thể tắt riêng.',
     blockedByDependents_one:
       'Không thể tắt riêng: {{names}} phụ thuộc vào nó. Hãy tắt theo thứ tự này: {{order}}.',
     blockedByDependents_other:

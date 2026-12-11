@@ -105,8 +105,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     disableTitle: '無効化',
     unregister:
       '無効にして、開発用の依存関係として残します。データは残ります。',
-    noDependents:
-      'これに依存する有効なプラグインはないため、単独で無効にできます。',
     blockedByDependents_one:
       '単独では無効にできません：{{names}} がこれに依存しています。次の順序で無効にしてください：{{order}}。',
     blockedByDependents_other:

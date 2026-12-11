@@ -111,8 +111,6 @@ const frFR: LocaleResource<typeof enUS> = {
     disableTitle: 'Désactiver',
     unregister:
       'Le désactive et le conserve comme dépendance de développement ; ses données sont conservées.',
-    noDependents:
-      'Aucun plugin activé n’en dépend : il peut être désactivé seul.',
     blockedByDependents_one:
       'Impossible de le désactiver seul : {{names}} en dépend. Désactivez-les dans cet ordre : {{order}}.',
     blockedByDependents_other:

@@ -98,8 +98,6 @@ const enUS = {
     disableTitle: 'Disable',
     unregister:
       'Disables it and keeps it as a development dependency; its data is kept.',
-    noDependents:
-      'No enabled plugin depends on it, so it can be disabled on its own.',
     blockedByDependents_one:
       'It can’t be disabled on its own: {{names}} depends on it. Disable them in this order: {{order}}.',
     blockedByDependents_other:

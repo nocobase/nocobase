@@ -116,8 +116,6 @@ const ruRU: LocaleResource<typeof enUS> = {
     disableTitle: 'Отключение',
     unregister:
       'Отключает его и оставляет как зависимость для разработки; его данные сохраняются.',
-    noDependents:
-      'Ни один включённый плагин от него не зависит, поэтому его можно отключить отдельно.',
     blockedByDependents_one:
       'Его нельзя отключить отдельно: от него зависит {{names}}. Отключайте их в таком порядке: {{order}}.',
     blockedByDependents_other:

@@ -110,8 +110,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     disableTitle: 'Desativar',
     unregister:
       'Desativa-o e o mantém como dependência de desenvolvimento; os dados dele são mantidos.',
-    noDependents:
-      'Nenhum plugin ativado depende dele, então ele pode ser desativado sozinho.',
     blockedByDependents_one:
       'Não pode ser desativado sozinho: {{names}} depende dele. Desative-os nesta ordem: {{order}}.',
     blockedByDependents_other:

@@ -104,8 +104,6 @@ const idID: LocaleResource<typeof enUS> = {
     disableTitle: 'Nonaktifkan',
     unregister:
       'Menonaktifkannya dan menyimpannya sebagai dependensi pengembangan; datanya tetap disimpan.',
-    noDependents:
-      'Tidak ada plugin aktif yang bergantung padanya, jadi bisa dinonaktifkan sendiri.',
     blockedByDependents_one:
       'Tidak dapat dinonaktifkan sendiri: {{names}} bergantung padanya. Nonaktifkan dengan urutan ini: {{order}}.',
     blockedByDependents_other:

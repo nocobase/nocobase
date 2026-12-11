@@ -96,7 +96,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     update: '更新到最新版本。',
     disableTitle: '停用',
     unregister: '停用它，并保留为开发依赖；数据会保留。',
-    noDependents: '没有已启用的插件依赖它，可以单独停用。',
     blockedByDependents_one:
       '无法单独停用：{{names}} 依赖它。请按以下顺序停用：{{order}}。',
     blockedByDependents_other:

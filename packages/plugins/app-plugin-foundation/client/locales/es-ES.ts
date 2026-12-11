@@ -108,8 +108,6 @@ const esES: LocaleResource<typeof enUS> = {
     disableTitle: 'Deshabilitar',
     unregister:
       'Lo deshabilita y lo conserva como dependencia de desarrollo; sus datos se conservan.',
-    noDependents:
-      'Ningún plugin habilitado depende de él, así que puede deshabilitarse por sí solo.',
     blockedByDependents_one:
       'No se puede deshabilitar por sí solo: {{names}} depende de él. Deshabilítalos en este orden: {{order}}.',
     blockedByDependents_other:
