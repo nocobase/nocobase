@@ -429,6 +429,39 @@ describe('Agent management › Usage', () => {
     );
   });
 
+  it('names and offers a Chat model first used since the page opened once the report is refreshed', async () => {
+    const appOwned = {
+      id: 'chat-x',
+      name: 'Team · gpt-5',
+      nameText: null,
+      type: 'chat',
+      deleted: false,
+      hasPage: false,
+    };
+    let used = false;
+    api.routes['agents/agentNames'] = () => (used ? [appOwned] : []);
+    api.routes['agents/usage'] = () => ({
+      ...report('agent'),
+      rows: used ? [row('chat-x', { name: 'Team · gpt-5' })] : [row('a1')],
+    });
+    renderRoute(<UsagePage />, '/usage', '/usage');
+    await screen.findByRole('cell', { name: /^A1/u });
+    used = true;
+    await userEvent.click(
+      screen.getByRole('button', { name: 'common.refresh' }),
+    );
+    const cell = await screen.findByRole('cell', { name: /Team · gpt-5/u });
+    await waitFor(() =>
+      expect(cell).toHaveTextContent('agents.kinds.badgeChat'),
+    );
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'usage.filters.agent' }),
+    );
+    expect(
+      await screen.findByRole('option', { name: /Team · gpt-5/u }),
+    ).toBeInTheDocument();
+  });
+
   it('exports only the report of the filters on screen, once it has loaded', async () => {
     let answer!: (report: UsageReport) => void;
     api.routes['agents/usage'] = (request) =>

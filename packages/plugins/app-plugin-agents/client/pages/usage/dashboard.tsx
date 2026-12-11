@@ -818,6 +818,11 @@ export function UsageDashboard({
         queryKey: agentsKeys.prices,
         type: 'active',
       }),
+      // The agent filter and badges name agents from usage too: one first used since the page opened appears.
+      queryClient.refetchQueries({
+        queryKey: agentsKeys.agentNames,
+        type: 'active',
+      }),
     ]);
   const showTab = (next: string) => {
     const search = new URLSearchParams(params);

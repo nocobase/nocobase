@@ -11,7 +11,7 @@
  * Who sees what: a caller who may see every run (`allRuns`, which the application decides) counts every run, anyone
  * else the runs they started or own; either way only runs on subjects they may see (`SubjectReports.describe`).
  */
-import { runVisibility } from '../runs/access.js';
+import { boundsOf, runVisibility, subjectPolicies } from '../runs/access.js';
 import type { DatabaseConnection, SelectQuery } from '@nocobase/db';
 
 import {
@@ -155,9 +155,13 @@ export interface ReportService {
   usage(caller: ReportCaller, query: UsageQuery): Promise<UsageReport>;
   /**
    * The Chat Agents runs name without an agent of their own (an application's assistant chatting with a model service's
-   * model directly), named by their model service and model, so reports can name and filter them.
+   * model directly), named by their model service and model, so reports can name and filter them: only those of the
+   * runs the usage report counts for `caller`.
    */
-  unrecordedChatAgents(known: ReadonlySet<string>): Promise<AgentName[]>;
+  unrecordedChatAgents(
+    caller: ReportCaller,
+    known: ReadonlySet<string>,
+  ): Promise<AgentName[]>;
   usageGroups(
     caller: ReportCaller,
     query: { readonly from?: string; readonly to?: string },
@@ -256,18 +260,30 @@ export function createReportService(deps: {
   /** The model services' titles by name, for the rows of usage by source; absent ones read by name. */
   readonly serviceTitles?: () => Promise<ReadonlyMap<string, string>>;
 }): ReportService {
+  /**
+   * The runs the caller counts. `counted`: as the usage report counts them, a reader of every run taking in other
+   * people's private subjects (conversations) too, which it never names.
+   */
   async function callersRuns<Q extends SelectQuery<Row, Row>>(
     query: Q,
     caller: ReportCaller,
     table = 'agRuns',
+    options: { readonly counted?: boolean } = {},
   ): Promise<Q> {
+    const conn = deps.tx.read();
     return query.where(
       await runVisibility(
-        deps.tx.read(),
+        conn,
         deps.subjects,
         caller.userId,
         caller.allRuns,
         table,
+        options.counted && caller.allRuns
+          ? boundsOf(
+              await subjectPolicies(conn, deps.subjects, caller.userId),
+              { countPrivate: true },
+            )
+          : undefined,
       ),
     ) as Q;
   }
@@ -363,22 +379,28 @@ export function createReportService(deps: {
 
   /**
    * The Chat Agents runs name that have no agent of their own: a model service's model an application's assistant
-   * chatted with directly (`chatAgentId`). Named as a Chat Agent of that model would be (`Service · model`).
+   * chatted with directly (`chatAgentId`). Named as a Chat Agent of that model would be (`Service · model`). With a
+   * caller, only those of the runs the usage report counts for them; without, every one (to name rows already counted).
    */
   async function unrecordedChatAgents(
     conn: DatabaseConnection,
     known: ReadonlySet<string>,
+    caller: ReportCaller | null,
   ): Promise<AgentName[]> {
-    const rows = await conn.query
+    const query = conn.query
       .selectFrom('agRuns')
       .select(['agentId', 'modelService', 'model'])
       .where('agentType', '=', ONLINE_TOOL)
-      .distinct()
-      .execute<{
-        agentId: string;
-        modelService: string | null;
-        model: string | null;
-      }>();
+      .distinct();
+    const rows = await (
+      caller
+        ? await callersRuns(query, caller, 'agRuns', { counted: true })
+        : query
+    ).execute<{
+      agentId: string;
+      modelService: string | null;
+      model: string | null;
+    }>();
     const titles = (await deps.serviceTitles?.()) ?? new Map<string, string>();
     const found = new Map<string, AgentName>();
     for (const row of rows) {
@@ -411,7 +433,11 @@ export function createReportService(deps: {
         })
       ).map((agent) => [agent.id, agent.name]),
     );
-    for (const agent of await unrecordedChatAgents(conn, new Set(names.keys())))
+    for (const agent of await unrecordedChatAgents(
+      conn,
+      new Set(names.keys()),
+      null,
+    ))
       names.set(agent.id, agent.name);
     return names;
   }
@@ -625,8 +651,8 @@ export function createReportService(deps: {
   return {
     range: (query) => reportRange(query, deps.clock.now()),
 
-    unrecordedChatAgents: (known) =>
-      unrecordedChatAgents(deps.tx.read(), known),
+    unrecordedChatAgents: (caller, known) =>
+      unrecordedChatAgents(deps.tx.read(), known, caller),
 
     async modelUsage(caller, query) {
       const range = reportRange(query, deps.clock.now());

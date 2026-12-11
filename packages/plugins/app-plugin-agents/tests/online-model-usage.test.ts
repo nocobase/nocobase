@@ -295,6 +295,20 @@ describe('Chat Agent turn usage', () => {
         runs: 1,
       }),
     ]);
+    // Named from usage, it is offered as each caller's usage report counts it: to a reader of every run and to the
+    // member whose conversation it is, never to another member, whose report has none of it.
+    const offered = async (who: { user: string; can?: string[] }) =>
+      (
+        (await h.request('GET', '/agents/agentNames', who)).body.data as {
+          id: string;
+        }[]
+      ).some((agent) => agent.id === agentId);
+    expect(await offered({ user: 'alice' })).toBe(true);
+    expect(await offered({ user: 'bob' })).toBe(false);
+    expect(
+      (await h.request('GET', '/agents/usage', { user: 'bob' })).body.data
+        .totals.runs,
+    ).toBe(0);
     const names = await h.request('GET', '/agents/agentNames', reader);
     expect(names.body.data).toContainEqual({
       id: agentId,
