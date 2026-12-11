@@ -23,6 +23,7 @@ import {
   type CreateManagedUserInput,
   type ListManagedUsersInput,
   type ManagedUser,
+  type UserAccountEvent,
   type UserAdministrationAction,
   type UserManagementOptions,
   type UserManagementService,
@@ -62,6 +63,8 @@ export interface CreateUserManagementServiceOptions {
    */
   readonly permissionSets?: PermissionSetsApi<DatabaseConnection>;
   readonly onRoleScopesChanged?: (userId: string) => void | Promise<void>;
+  /** @internal Application-local account event publisher. */
+  readonly publishUserAccountEvent?: (event: UserAccountEvent) => void;
   /** Sends invitation emails; without one, authorized inviters deliver links themselves. */
   readonly mailer?: InvitationMailer;
   /** Links use publicOrigin when configured, or the origin each caller passes. */
@@ -222,6 +225,23 @@ class DefaultUserManagementService implements UserManagementService {
     if (changed) connection.afterCommit(() => changed(userId));
   }
 
+  private afterAccountCommit(
+    connection: DatabaseConnection,
+    type: UserAccountEvent['type'],
+    userId: string,
+    actorId: string | undefined,
+  ): void {
+    const publish = this.services.publishUserAccountEvent;
+    if (!publish) return;
+    const event: UserAccountEvent = Object.freeze({
+      type,
+      userId,
+      actorId: actorId ?? null,
+      occurredAt: new Date().toISOString(),
+    });
+    connection.afterCommit(() => publish(event));
+  }
+
   async create(input: CreateManagedUserInput): Promise<ManagedUser> {
     const submitted = input.roleScopes ?? {};
     this.validateCreateRoleScopes(submitted);
@@ -307,7 +327,14 @@ class DefaultUserManagementService implements UserManagementService {
         ?.withTransaction(connection)
         .assertSubjectRemovable({ type: 'user', id: userId });
       await lockUserForAdministration(connection, userId);
-      return this.services.users.withConnection(connection).disable(userId);
+      const users = this.services.users.withConnection(connection);
+      const previous = this.services.publishUserAccountEvent
+        ? await users.get(userId)
+        : undefined;
+      const updated = await users.disable(userId);
+      if (previous?.disabledAt === null && updated.disabledAt !== null)
+        this.afterAccountCommit(connection, 'disabled', userId, actorId);
+      return updated;
     });
     return this.withRoleScopes(user, this.connection());
   }
@@ -343,6 +370,7 @@ class DefaultUserManagementService implements UserManagementService {
       await this.services.permissionSets
         ?.withTransaction(connection)
         .assertSubjectRemovable({ type: 'user', id: userId });
+      await lockUserForAdministration(connection, userId);
       const users = this.services.users.withConnection(connection);
       if (!(await users.get(userId)))
         throw new UserManagementError(
@@ -354,6 +382,7 @@ class DefaultUserManagementService implements UserManagementService {
         await scope.onDelete?.(userId, connection);
       await users.remove(userId, actorId);
       this.afterRoleScopesCommit(connection, userId);
+      this.afterAccountCommit(connection, 'deleted', userId, actorId);
     });
   }
 
@@ -361,7 +390,14 @@ class DefaultUserManagementService implements UserManagementService {
     const user = await this.transaction(async (connection) => {
       await lockUserForAdministration(connection, userId);
       await this.assertCanAdminister(userId, actorId, 'enable', connection);
-      return this.services.users.withConnection(connection).enable(userId);
+      const users = this.services.users.withConnection(connection);
+      const previous = this.services.publishUserAccountEvent
+        ? await users.get(userId)
+        : undefined;
+      const updated = await users.enable(userId);
+      if (previous?.disabledAt && updated.disabledAt === null)
+        this.afterAccountCommit(connection, 'enabled', userId, actorId);
+      return updated;
     });
     return this.withRoleScopes(user, this.connection());
   }

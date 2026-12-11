@@ -112,6 +112,23 @@ export interface UserRoleScopeRegistry {
   list(): readonly UserRoleScope[];
 }
 
+export interface UserAccountEvent {
+  readonly type: 'disabled' | 'enabled' | 'deleted';
+  readonly userId: string;
+  /** Null when the caller did not name an actor. */
+  readonly actorId: string | null;
+  /** ISO 8601 timestamp of the account change. */
+  readonly occurredAt: string;
+}
+
+export type UserAccountEventListener = (
+  event: UserAccountEvent,
+) => void | Promise<void>;
+
+export interface UserAccountEvents {
+  subscribe(listener: UserAccountEventListener): () => void;
+}
+
 export interface ManagedUser extends AdministratedUser {
   readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
 }
@@ -385,6 +402,11 @@ export class UserRoleScopeError extends Error {
 export const userRoleScopeRegistryToken: ServiceToken<UserRoleScopeRegistry> =
   createServiceToken<UserRoleScopeRegistry>(
     '@nocobase/app-plugin-users/role-scopes',
+  );
+
+export const userAccountEventsToken: ServiceToken<UserAccountEvents> =
+  createServiceToken<UserAccountEvents>(
+    '@nocobase/app-plugin-users/account-events',
   );
 
 export const userManagementServiceToken: ServiceToken<UserManagementService> =

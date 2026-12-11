@@ -151,6 +151,26 @@ Application role scopes can implement `assertCanAdminister(userId, actorId, acti
 
 Deletion removes the user from management lists, revokes sessions and removes sign-in accounts. Authentication retains a disabled identity with `deletedAt` and `deletedBy` for historical attribution; it cannot be re-enabled through user management. Email and username remain reserved. The authenticated deletion route emits a structured `user.delete` security event without credentials. Revoking an invitation is audited as `usersRevokeInvitation` and emits `user.invitation.revoke` with the invitation id.
 
+## Account events
+
+Resolve `userAccountEventsToken` from `@nocobase/app-plugin-users/server` to subscribe to account changes in your plugin provider's `boot()`. Each listener receives a `UserAccountEvent` with `type` (`disabled`, `enabled`, or `deleted`), `userId`, `actorId` (a string ID or `null` when the caller supplies no actor), and `occurredAt` (an ISO 8601 timestamp for the change).
+
+```ts
+import { userAccountEventsToken } from '@nocobase/app-plugin-users/server';
+
+// In your provider's boot()
+const unsubscribe = this.app.container
+  .resolve(userAccountEventsToken)
+  .subscribe((event) => {
+    this.accountStatusCache.delete(event.userId);
+  });
+// Keep unsubscribe and call it in your provider's shutdown().
+```
+
+Users broadcasts after the outermost transaction commits. Rollbacks and repeated operations that leave the account in the same state emit no event. Each listener runs independently of the account response, and Users logs listener failures. Keep handlers lightweight and use your own transactions or background jobs for longer work.
+
+Delivery is best effort within the application instance that performed the operation. Events have no persistent log or retries. A process exit between commit and handling, or an error in a listener, can lose an event for that listener. Direct database writes bypass the broadcast. Consumers that need reliable processing should reconcile with current account state at startup and make repeated processing safe.
+
 ## Invitation links
 
 Authorized inviters receive `inviteUrl` on creation, regardless of email delivery. An invitation closed or rotated before its queued send returns `emailSent=false` without a link; other recipients still complete. The original inviter can renew with `POST /api/users/invitations/{invitationId}/resend?sendEmail=false`; choosing roles still requires `assign-role`. Plugin invitations must use their domain-authorized endpoint. Other managers can resend email but do not receive links. Invitation lists never expose tokens. Renewal invalidates the previous invitation token; acceptance applies only the supplied invitation.

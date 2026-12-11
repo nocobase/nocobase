@@ -1,6 +1,10 @@
+import { setImmediate } from 'node:timers/promises';
+
 import {
   authenticationToken,
-  type Auth,
+  Auth,
+  createUserAdministrationService,
+  userAdministrationServiceToken,
   UserAdministrationError,
 } from '@nocobase/app-plugin-authentication';
 import {
@@ -21,20 +25,202 @@ import {
   generateApiDocument,
 } from '@nocobase/app-server/router';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { createDatabaseTest } from '@nocobase/app-testing/server';
 import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import { PermissionSetLastAssignmentError } from '@nocobase/authorization/permission-sets';
+import { databaseManagerToken } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
 import packageMetadata from '../package.json' with { type: 'json' };
 import { createUsersRouter } from './helpers/users-router.js';
+import { authenticationMigrations } from './fixtures/migrations.js';
 import usersPlugin from '../server/plugin.js';
+import { UsersProvider } from '../server/providers/users.js';
 import {
   UserManagementError,
   UserRoleScopeError,
+  userAccountEventsToken,
   userManagementServiceToken,
+  userRoleScopeRegistryToken,
+  type UserAccountEvent,
   type UserManagementService,
 } from '../server/tokens.js';
+
+const accountTest = createDatabaseTest({
+  migrations: [authenticationMigrations],
+});
+
+describe('user account state routes', () => {
+  const it = accountTest.extend({
+    accounts: async ({ database, connection }, runFixture) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      const app = { ...createApplication('allowed', undefined), config };
+      const logger = { info: vi.fn(), error: vi.fn() };
+      const { container } = app;
+      container.instance(loggingToken, { getLogger: () => logger } as never);
+      container.instance(databaseManagerToken, database);
+      container.instance(
+        userAdministrationServiceToken,
+        createUserAdministrationService({
+          connection,
+          auth: new Auth({
+            connection,
+            secret: 'account-routes-test-secret-at-least-32-characters',
+            baseURL: 'http://example.test',
+          }),
+        }),
+      );
+      const provider = new UsersProvider(app);
+      provider.register();
+      container.resolve(userRoleScopeRegistryToken).register({
+        key: 'test',
+        label: 'Test roles',
+        selection: 'multiple',
+        options: async () => [],
+        get: async () => [],
+        findUserIds: async () => [],
+        replace: async () => {},
+        assertCanDelete: async () => {},
+        onDelete: async () => {},
+      });
+      const service = container.resolve(userManagementServiceToken);
+      const events = container.resolve(userAccountEventsToken);
+      const { id } = await service.create({
+        name: 'Alice',
+        email: 'alice@example.test',
+        password: 'synthetic-password',
+      });
+      const router = await createUsersRouter(app);
+      try {
+        await runFixture({ id, service, events, router, logger });
+      } finally {
+        await provider.shutdown();
+      }
+    },
+  });
+
+  it('broadcasts each committed account transition and skips repeated actions', async ({
+    accounts: { id, events, router },
+  }) => {
+    const first = vi.fn<(event: UserAccountEvent) => void>();
+    const second = vi.fn<(event: UserAccountEvent) => void>();
+    const unsubscribe = events.subscribe(first);
+    events.subscribe(second);
+    const post = (action: string) =>
+      router.request(`/users/${id}/${action}`, { method: 'POST' });
+    for (const [action, type] of [
+      ['disable', 'disabled'],
+      ['enable', 'enabled'],
+    ]) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await post(action);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          data: {
+            id,
+            disabledAt: type === 'enabled' ? null : expect.any(String),
+          },
+        });
+      }
+    }
+    await setImmediate();
+    expect(first.mock.calls).toEqual(second.mock.calls);
+    expect(first.mock.calls.map(([event]) => event.type)).toEqual([
+      'disabled',
+      'enabled',
+    ]);
+    unsubscribe();
+    const remove = () =>
+      router.request(`/users/${id}?confirm=true`, { method: 'DELETE' });
+    expect((await remove()).status).toBe(204);
+    expect((await remove()).status).toBe(404);
+    await setImmediate();
+    expect(first).toHaveBeenCalledTimes(2);
+    expect(second).toHaveBeenCalledTimes(3);
+    expect(second.mock.calls[2][0].type).toBe('deleted');
+    for (const [event] of second.mock.calls) {
+      expect(event).toEqual({
+        type: event.type,
+        userId: id,
+        actorId: 'admin-1',
+        occurredAt: new Date(event.occurredAt).toISOString(),
+      });
+    }
+  });
+
+  it('waits for the outer commit and drops events on outer rollback', async ({
+    database,
+    accounts: { id, events, service },
+  }) => {
+    const listener = vi.fn<(event: UserAccountEvent) => void>();
+    events.subscribe(listener);
+    await expect(
+      database.transaction(async (connection) => {
+        await service.withConnection(connection).disable(id);
+        await setImmediate();
+        expect(listener).not.toHaveBeenCalled();
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+    await setImmediate();
+    expect(listener).not.toHaveBeenCalled();
+    await expect(service.get(id)).resolves.toMatchObject({
+      disabledAt: null,
+    });
+
+    await database.transaction(async (connection) => {
+      await service.withConnection(connection).disable(id);
+      await setImmediate();
+      expect(listener).not.toHaveBeenCalled();
+    });
+    await setImmediate();
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        type: 'disabled',
+        userId: id,
+        actorId: null,
+      }),
+    );
+  });
+
+  it('returns the account response despite throwing and pending listeners', async ({
+    accounts: { id, events, router, logger },
+  }) => {
+    const failure = new Error('synchronous listener failed');
+    const rejection = new Error('asynchronous listener failed');
+    const pending = Promise.withResolvers<void>();
+    const skippedWait = vi.fn(() => pending.promise);
+    const received = vi.fn<(event: UserAccountEvent) => void>();
+    events.subscribe(() => {
+      throw failure;
+    });
+    events.subscribe(() => Promise.reject(rejection));
+    events.subscribe(skippedWait);
+    events.subscribe(received);
+    try {
+      const response = await router.request(`/users/${id}/disable`, {
+        method: 'POST',
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        data: { id, disabledAt: expect.any(String) },
+      });
+      await setImmediate();
+      expect(skippedWait).toHaveBeenCalledTimes(1);
+      expect(received).toHaveBeenCalledTimes(1);
+      for (const err of [failure, rejection]) {
+        expect(logger.error).toHaveBeenCalledWith(
+          expect.objectContaining({ err, type: 'disabled', userId: id }),
+          'User account event listener failed.',
+        );
+      }
+    } finally {
+      pending.resolve();
+    }
+  });
+});
 
 describe('@nocobase/app-plugin-users API routes', () => {
   it('masks the full invitation link in audit events while returning it to the inviter', async () => {
@@ -1294,7 +1480,7 @@ const invalidRequests: Readonly<
 
 function createApplication(
   mode: 'anonymous' | 'forbidden' | 'allowed',
-  service: UserManagementService,
+  service: UserManagementService | undefined,
   options: {
     readonly requireAction?: (request: {
       readonly resource: { readonly type: string; readonly id: string };
@@ -1342,7 +1528,7 @@ function createApplication(
       await next();
     },
   } as unknown as Authorization);
-  container.instance(userManagementServiceToken, service);
+  if (service) container.instance(userManagementServiceToken, service);
   if (options.logger) {
     container.instance(loggingToken, {
       getLogger: () => options.logger,
