@@ -6,13 +6,14 @@ import type {
   SqlBool,
 } from '@nocobase/db';
 
-import { ONLINE_TOOL, type UsageGroupBy } from '../../../shared/reports.js';
+import type { UsageAgentType, UsageGroupBy } from '../../../shared/reports.js';
 import { runVisibility, subjectBounds } from '../runs/access.js';
 import type { SubjectRegistry } from '../runs/ports.js';
 import type { ReportCaller, ReportRange } from './report.service.js';
 
 export interface UsageFilter {
   readonly agentId?: string | null;
+  readonly agentType?: UsageAgentType | null;
   readonly userId?: string | null;
   readonly subject?: { readonly kind: string; readonly id: string } | null;
 }
@@ -22,8 +23,7 @@ type SourceFilter = (eb: ExpressionBuilder) => Expression<SqlBool>;
 interface UsageScope {
   readonly base: SelectQuery;
   readonly hasBounds: boolean;
-  online(included: boolean): SelectQuery;
-  runs(online: boolean): SelectQuery;
+  runs(): SelectQuery;
   namedSubjects(query: SelectQuery): SelectQuery;
   withInside(query: SelectQuery): SelectQuery;
 }
@@ -35,6 +35,8 @@ export async function usageScope(
   range: ReportRange,
   filter: UsageFilter,
 ): Promise<UsageScope> {
+  // Naming follows what the caller may see of each subject; counting, for a reader of every run, also takes in the
+  // private subjects (conversations) of other people, unnamed.
   const bounds = await subjectBounds(conn, subjects, caller.userId);
   const visibility = await runVisibility(
     conn,
@@ -42,11 +44,37 @@ export async function usageScope(
     caller.userId,
     caller.allRuns,
     'run',
-    bounds,
+    caller.allRuns
+      ? await subjectBounds(conn, subjects, caller.userId, {
+          countPrivate: true,
+        })
+      : null,
   );
+  const privateKinds = subjects
+    .list()
+    .filter((binding) => binding.private)
+    .map((binding) => binding.kind);
+  /** Inside the naming bound: a visible subject, or a private one the caller's own run is on. */
+  const inside = (eb: ExpressionBuilder): Expression<SqlBool> =>
+    eb.or([
+      bounds!(eb, 'run'),
+      ...(privateKinds.length
+        ? [
+            eb.and([
+              eb('run.subjectKind', 'in', privateKinds),
+              eb.or([
+                eb('run.actorUserId', '=', caller.userId),
+                eb('run.ownerUserId', '=', caller.userId),
+              ]),
+            ]),
+          ]
+        : []),
+    ]);
   function visible(query: SelectQuery) {
     query = query.where(visibility);
     if (filter.agentId) query = query.where('run.agentId', '=', filter.agentId);
+    if (filter.agentType)
+      query = query.where('run.agentType', '=', filter.agentType);
     if (filter.userId)
       query = query.where('run.actorUserId', '=', filter.userId);
     if (filter.subject)
@@ -64,41 +92,23 @@ export async function usageScope(
   );
   return {
     base,
-    online(included: boolean) {
-      return included
-        ? base
-        : base
-            .where('run.agentType', '!=', ONLINE_TOOL)
-            .where('usage.tool', '!=', ONLINE_TOOL);
-    },
     /** Semijoin keeps each run once and lets the optimizer start from the usage date index. */
-    runs(online: boolean) {
-      let query = visible(conn.query.selectFrom('agRuns as run'));
-      if (!online) query = query.where('run.agentType', '!=', ONLINE_TOOL);
-      return query.where((eb) => {
-        let usage = eb
-          .selectFrom('agRunUsage as usage')
-          .select('usage.runId')
-          .where('usage.createdAt', '>=', range.start)
-          .where('usage.createdAt', '<', range.end);
-        if (!online) usage = usage.where('usage.tool', '!=', ONLINE_TOOL);
-        return eb('run.id', 'in', usage);
-      });
+    runs() {
+      return visible(conn.query.selectFrom('agRuns as run')).where((eb) =>
+        eb(
+          'run.id',
+          'in',
+          eb
+            .selectFrom('agRunUsage as usage')
+            .select('usage.runId')
+            .where('usage.createdAt', '>=', range.start)
+            .where('usage.createdAt', '<', range.end),
+        ),
+      );
     },
     namedSubjects(query: SelectQuery) {
       if (!bounds) return query;
-      const privateKinds = subjects
-        .list()
-        .filter((binding) => binding.private)
-        .map((binding) => binding.kind);
-      return query.where((eb) =>
-        eb.or([
-          bounds(eb, 'run'),
-          ...(privateKinds.length
-            ? [eb('run.subjectKind', 'in', privateKinds)]
-            : []),
-        ]),
-      );
+      return query.where(inside);
     },
     withInside(query: SelectQuery) {
       if (!bounds) return query;
@@ -106,7 +116,7 @@ export async function usageScope(
         // Preserve the grouped predicate when QueryAdapter renders nested EXISTS in JOIN ON.
         join
           .onRef('scopeRun.id', '=', 'run.id')
-          .on((eb) => eb.not(eb.not(bounds(eb, 'run')))),
+          .on((eb) => eb.not(eb.not(inside(eb)))),
       );
     },
     hasBounds: bounds !== null,
@@ -122,6 +132,9 @@ export interface SubjectBucket {
 
 interface UsageBucket extends SubjectBucket {
   readonly dimension?: string | null;
+  /** By model or source: the usage's source (its coding tool, or `online` and the model service). */
+  readonly dimensionTool?: string | null;
+  readonly dimensionService?: string | null;
   readonly day?: string | null;
 }
 
@@ -177,6 +190,14 @@ const dimensionColumns = {
   tool: 'usage.tool',
   type: 'run.agentType',
 } as const;
+/** A model is priced at its source, so by model and by source the bucket also carries the source. */
+const sourceDimensions: Partial<Record<UsageGroupBy, readonly string[]>> = {
+  model: [
+    'usage.tool as dimensionTool',
+    'usage.modelService as dimensionService',
+  ],
+  tool: ['usage.modelService as dimensionService'],
+};
 type Dimension = UsageGroupBy | null;
 export type SubjectProjection = 'none' | 'legacy' | 'shown';
 
@@ -237,10 +258,9 @@ interface UsageQueries {
 
 export function createUsageQueries(
   scope: UsageScope,
-  online: boolean,
   legacyKinds: readonly string[],
 ): UsageQueries {
-  const scoped = scope.online(online);
+  const scoped = scope.base;
 
   function project(
     query: SelectQuery,
@@ -278,6 +298,10 @@ export function createUsageQueries(
     if (dimension) {
       query = query.select(`${dimension} as dimension`);
       columns.push(dimension);
+      for (const column of (groupBy && sourceDimensions[groupBy]) ?? []) {
+        query = query.select(column);
+        columns.push(column.split(' as ')[0]!);
+      }
     }
     if (byDay || groupBy === 'day') {
       query = query.select('usage.day');
@@ -341,7 +365,7 @@ export function createUsageQueries(
           })),
         ];
       }
-      return group(project(scope.runs(online), projection, groupBy, false))
+      return group(project(scope.runs(), projection, groupBy, false))
         .select(({ fn }) => [
           fn.countAll().as('runs'),
           fn.sum('run.durationMs').as('durationMs'),

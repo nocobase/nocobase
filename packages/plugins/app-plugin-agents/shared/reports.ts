@@ -6,7 +6,7 @@
  */
 
 /**
- * `GET`: `from`, `to`, `groupBy`, `groupId`, `agentId`, `userId`, `subjectKind` with `subjectId`, `series` →
+ * `GET`: `from`, `to`, `groupBy`, `groupId`, `agentId`, `agentType`, `userId`, `subjectKind` with `subjectId`, `series` →
  * `{ data: UsageReport }`. Needs the usage page's grant.
  */
 export const USAGE_ROUTE = 'agents/usage';
@@ -14,7 +14,8 @@ export const USAGE_ROUTE = 'agents/usage';
 /**
  * How the usage report groups runs; `person` is who woke the agent (the run's actor), `group` the group a run's subject
  * belongs to (`SubjectFacts.group`), `subject` the subject itself, `type` the agent's type (`online` or `runner`; an online
- * run's `tool` is `online`).
+ * run's `tool` is `online`). `model` groups by model at its source and `tool` by source: a Chat Agent's model service or a
+ * Coding Agent's coding tool (`usageSourceKey`).
  */
 export const USAGE_GROUP_BYS = [
   'agent',
@@ -28,6 +29,43 @@ export const USAGE_GROUP_BYS = [
 ] as const;
 
 export type UsageGroupBy = (typeof USAGE_GROUP_BYS)[number];
+
+/** The agent types a report can be narrowed to: `online` for Chat Agent turns, `runner` for Coding Agent runs. */
+export const USAGE_AGENT_TYPES = ['online', 'runner'] as const;
+export type UsageAgentType = (typeof USAGE_AGENT_TYPES)[number];
+
+/**
+ * The key of a usage row by source (`groupBy` `tool`): the coding tool, or `online|<model service>`; by model
+ * (`groupBy` `model`): `<tool>|<model service>|<model>`, the model service empty for a coding tool, or `''` when the
+ * model is unknown.
+ */
+export function usageSourceKey(
+  groupBy: 'model' | 'tool',
+  source: PricedSource,
+): string {
+  if (groupBy === 'tool')
+    return source.tool === ONLINE_TOOL
+      ? `${ONLINE_TOOL}|${source.modelService ?? ''}`
+      : source.tool;
+  if (!source.model) return '';
+  return [source.tool, source.modelService ?? '', source.model].join('|');
+}
+
+/** The source and model a `usageSourceKey` names; null for the unknown model. */
+export function parseUsageSourceKey(
+  groupBy: 'model' | 'tool',
+  key: string,
+): PricedSource | null {
+  if (!key) return null;
+  const [tool = '', modelService = '', ...model] = key.split('|');
+  if (groupBy === 'tool')
+    return { tool, modelService: modelService || null, model: null };
+  return {
+    tool,
+    modelService: modelService || null,
+    model: model.join('|') || null,
+  };
+}
 
 /** A report covers at most this many days; without a range, the last `DEFAULT_REPORT_DAYS`. */
 export const MAX_REPORT_DAYS = 366;
@@ -92,6 +130,26 @@ export interface SeenModel {
   readonly model: string;
 }
 
+/** What a model of a model service is used for. */
+export type PricedModelKind = 'chat' | 'embedding' | 'rerank';
+
+/** Whether a model service is enabled, turned off, or gone while its usage and prices remain. */
+export type PricedServiceStatus = 'enabled' | 'disabled' | 'deleted';
+
+/**
+ * A model service's model that can be priced (`tool` `online`): one the service offers (enabled or not), one used by
+ * Chat Agents or other model calls, or one already priced, each once.
+ */
+export interface OnlinePricedModel {
+  readonly modelService: string;
+  /** The service's title; null once the service is deleted. */
+  readonly serviceTitle: string | null;
+  readonly serviceStatus: PricedServiceStatus;
+  readonly model: string;
+  /** What the service offers it for; `chat` for a model the service no longer lists. */
+  readonly kind: PricedModelKind;
+}
+
 /** `GET /prices` and the answer of `PUT /prices`. */
 export interface PricesAnswer {
   readonly items: ModelPrice[];
@@ -99,12 +157,21 @@ export interface PricesAnswer {
   readonly subscriptions: string[];
   /** The models coding tools reported in runs, each once. */
   readonly seen: SeenModel[];
+  /** The model services' models that can be priced. */
+  readonly online: OnlinePricedModel[];
+  /**
+   * The table's version: pass it back in `PUT` (`PricesInput.revision`) to replace the table only while nobody else
+   * changed it.
+   */
+  readonly revision: string;
 }
 
 /** `PUT agents/prices`: the whole table and the coding tools paid by subscription. */
 export interface PricesInput {
   readonly prices: readonly ModelPriceInput[];
   readonly subscriptions: readonly string[];
+  /** The `revision` the table was read at; 409 when it changed since. Without it, the table is replaced as is. */
+  readonly revision?: string;
 }
 
 /** What a usage record is priced by. */
@@ -284,6 +351,8 @@ export interface UsageQuery {
   /** Only runs on subjects of this group. */
   readonly groupId?: string;
   readonly agentId?: string;
+  /** Only Chat Agent turns (`online`) or Coding Agent runs (`runner`). */
+  readonly agentType?: UsageAgentType;
   readonly userId?: string;
   /**
    * Only runs on this subject (`subjectId` of `subjectKind`); both or neither. Without `from`, every day of its runs up to
@@ -422,8 +491,30 @@ export interface ModelUsageRow {
   readonly cost: Costs | null;
 }
 
+/** One day of the model use outside runs. */
+export interface ModelUsageDay {
+  readonly day: string;
+  readonly calls: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cost: Costs | null;
+}
+
 export interface ModelUsageReport {
   readonly from: string;
   readonly to: string;
+  /** The application's own model calls (embedding, reranking, utility texts), by purpose, caller and model. */
   readonly rows: readonly ModelUsageRow[];
+  /** `rows` day by day, every day of the range. */
+  readonly daily: readonly ModelUsageDay[];
+  /**
+   * Chat Agent turns recorded before they became runs, by caller and model: they name no agent, person or
+   * conversation, so they stay out of the usage report and its filters.
+   */
+  readonly legacyChat: readonly ModelUsageRow[];
+}
+
+/** Whether a model-use `source` is a Chat Agent turn recorded before turns became runs (`agents.online…`). */
+export function isLegacyChatSource(source: string): boolean {
+  return /^agents\.online(?:$|[:@#])/u.test(source);
 }

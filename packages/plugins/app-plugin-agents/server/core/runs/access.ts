@@ -37,6 +37,7 @@ export async function subjectBounds(
   conn: DatabaseConnection,
   subjects: SubjectRegistry,
   userId: string,
+  options: { readonly countPrivate?: boolean } = {},
 ): Promise<SubjectBounds | null> {
   const policies = await Promise.all(
     subjects.list().map(async (binding) => ({
@@ -47,8 +48,9 @@ export async function subjectBounds(
         : await binding.visibleSubjects?.(conn, userId),
     })),
   );
+  // Counting a private kind's runs (usage totals) keeps them in; naming them never does.
   const bounded = policies.filter(
-    (policy) => policy.private || policy.predicate,
+    (policy) => (policy.private && !options.countPrivate) || policy.predicate,
   );
   if (bounded.length === 0) return null;
   return (eb, table) =>
@@ -56,9 +58,9 @@ export async function subjectBounds(
       bounded.map((policy) =>
         eb.or([
           eb(`${table}.subjectKind`, '!=', policy.kind),
-          ...(policy.private
-            ? []
-            : [policy.predicate!(eb, `${table}.subjectId`)]),
+          ...(policy.predicate
+            ? [policy.predicate(eb, `${table}.subjectId`)]
+            : []),
         ]),
       ),
     );

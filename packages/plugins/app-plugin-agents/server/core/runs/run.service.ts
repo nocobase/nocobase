@@ -40,6 +40,7 @@ import type {
   WorkloadQuery,
   SubjectAgentWork,
 } from '../../../shared/runs.js';
+import { ONLINE_TOOL as ONLINE_AGENT_TYPE } from '../../../shared/reports.js';
 import type { Clock } from '../../kernel/clock.js';
 import type { People } from '../../kernel/people.js';
 import {
@@ -2045,7 +2046,12 @@ export function createRunService(deps: RunServiceDeps): RunService {
       return result;
     },
     async list(filter) {
-      let query = tx.read().query.selectFrom('agRuns').selectAll();
+      // Chat Agent turns are recorded as runs for usage only: the run lists are Coding Agents' work.
+      let query = tx
+        .read()
+        .query.selectFrom('agRuns')
+        .selectAll()
+        .where('agentType', '!=', ONLINE_AGENT_TYPE);
       for (const key of ['subjectKind', 'subjectId', 'agentId'] as const)
         if (filter[key]) query = query.where(key, '=', filter[key]);
       if (filter.status)
@@ -2099,7 +2105,8 @@ export function createRunService(deps: RunServiceDeps): RunService {
         .select('agentId')
         .distinct()
         .where('subjectKind', '=', filter.subjectKind)
-        .where('subjectId', '=', filter.subjectId);
+        .where('subjectId', '=', filter.subjectId)
+        .where('agentType', '!=', ONLINE_AGENT_TYPE);
       if (filter.visibility) query = query.where(filter.visibility);
       const userId = filter.involvingUserId;
       if (userId !== undefined)
@@ -2124,6 +2131,7 @@ export function createRunService(deps: RunServiceDeps): RunService {
                 f.string('status').eq(status),
               ),
             ),
+            f.string('agentType').ne(ONLINE_AGENT_TYPE),
           ]),
         sort: (sort) => [
           sort.field('createdAt').desc(),

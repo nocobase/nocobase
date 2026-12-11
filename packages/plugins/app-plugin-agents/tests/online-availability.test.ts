@@ -199,7 +199,7 @@ it('creates and answers with a configured model, and keeps its conversation read
   ).toBe(true);
 });
 
-it('filters online history before all usage aggregates and restores it when models are enabled', async () => {
+it('reports online history and other model use whether or not a chat model is configured', async () => {
   h = await createHarness();
   const agent = await h.createAgent();
   const conn = h.database.connection();
@@ -224,39 +224,30 @@ it('filters online history before all usage aggregates and restores it when mode
   await conn.repository('agModelUsage').createOne({
     values: {
       id: 'other-use',
-      purpose: 'text',
-      source: 'test',
+      purpose: 'embedding',
+      source: 'knowledge',
       modelService: 'local',
-      model: 'chat',
+      model: 'embed',
       inputTokens: 50,
+      day: h.clock.now().toISOString().slice(0, 10),
       createdAt: h.clock.now().toISOString(),
     },
   });
   const caller = { userId: user, allRuns: true };
   const read = (groupBy: 'type' | 'model') =>
     h.services.reporting.usage(caller, { groupBy, series: true });
-  const hidden = await read('type');
-  expect(hidden.rows.map((row) => row.key)).toEqual(['runner']);
-  expect(hidden.totals.inputTokens).toBe(100);
-  expect(
-    hidden.daily.reduce((total, point) => total + point.inputTokens, 0),
-  ).toBe(100);
-  expect((await read('model')).rows.map((row) => row.key)).toHaveLength(1);
-  expect((await h.services.reporting.modelUsage(caller, {})).rows).toEqual([]);
-  await h.services.models.services.create({
-    title: 'Local',
-    provider: 'openai-compatible',
-    baseUrl: 'http://127.0.0.1:1/v1',
-    apiKey: 'test',
-    models: [{ value: 'chat' }],
-  });
-  expect((await read('type')).rows.map((row) => row.key).sort()).toEqual([
-    'online',
-    'runner',
-  ]);
-  expect((await read('model')).totals.inputTokens).toBe(300);
-  expect((await h.services.reporting.modelUsage(caller, {})).rows).toHaveLength(
-    1,
+  // No model service at all, so no chat model: the history stays in every aggregate.
+  const all = await read('type');
+  expect(all.rows.map((row) => row.key).sort()).toEqual(['online', 'runner']);
+  expect(all.totals.inputTokens).toBe(300);
+  expect(all.daily.reduce((total, point) => total + point.inputTokens, 0)).toBe(
+    300,
+  );
+  expect((await read('model')).rows).toHaveLength(2);
+  const other = await h.services.reporting.modelUsage(caller, {});
+  expect(other.rows).toHaveLength(1);
+  expect(other.daily.reduce((total, day) => total + day.inputTokens, 0)).toBe(
+    50,
   );
 
   const disabled = createAgents({

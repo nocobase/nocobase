@@ -238,6 +238,10 @@ export interface AgentName {
   readonly id: string;
   readonly name: string;
   readonly nameText: I18nText | null;
+  /** A Chat Agent (`chat`, answered through a model service) or a Coding Agent (`coding`, run by a runner). */
+  readonly type: 'chat' | 'coding';
+  /** Removed: its runs still name it, but it has no page any more. */
+  readonly deleted: boolean;
 }
 
 /** An agent the caller may give work to: what it is good at, and whether it can take work now. */

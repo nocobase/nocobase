@@ -17,7 +17,10 @@ import type { DatabaseConnection, SelectQuery } from '@nocobase/db';
 import {
   DEFAULT_REPORT_DAYS,
   MAX_REPORT_DAYS,
+  ONLINE_TOOL,
+  USAGE_AGENT_TYPES,
   USAGE_GROUP_BYS,
+  usageSourceKey,
   type Costs,
   type ReportRun,
   type ReportRunQuery,
@@ -36,7 +39,7 @@ import { agentsRepo } from '../agents/agent.store.js';
 import type { SubjectFacts, SubjectRegistry } from '../runs/index.js';
 import type { RunRecord } from '../runs/run.store.js';
 import { reliability } from './metrics.js';
-import { modelUsageRows } from './model-usage.js';
+import { modelUsageReport } from './model-usage.js';
 import { listPrices } from './prices.js';
 import { aggregateUsage, priceBuckets } from './usage.js';
 import {
@@ -244,7 +247,8 @@ export function createReportService(deps: {
   readonly clock: Clock;
   readonly people: People;
   readonly subjects: SubjectRegistry;
-  readonly includeOnlineUsage: () => Promise<boolean>;
+  /** The model services' titles by name, for the rows of usage by source; absent ones read by name. */
+  readonly serviceTitles?: () => Promise<ReadonlyMap<string, string>>;
 }): ReportService {
   async function callersRuns<Q extends SelectQuery<Row, Row>>(
     query: Q,
@@ -320,7 +324,11 @@ export function createReportService(deps: {
     caller: ReportCaller,
     range: { readonly start?: Date; readonly end?: Date },
   ): Promise<ReportRunRow[]> {
-    let query = conn.query.selectFrom('agRuns').select([...RUN_COLUMNS]);
+    // Chat Agent turns are recorded as finished runs: never queued or claimed, so they have no reliability to report.
+    let query = conn.query
+      .selectFrom('agRuns')
+      .select([...RUN_COLUMNS])
+      .where('agentType', '!=', ONLINE_TOOL);
     if (range.start) query = query.where('createdAt', '>=', range.start);
     if (range.end) query = query.where('createdAt', '<', range.end);
     return (await (await callersRuns(query, caller)).execute<Row>()).map(
@@ -333,13 +341,11 @@ export function createReportService(deps: {
       deps.subjects.get(run.subjectKind);
     const fact = (run: Pick<ReportRunRow, 'subjectKind' | 'subjectId'>) =>
       facts.get(`${run.subjectKind}:${run.subjectId}`);
-    // Participants keep their figures outside the naming bound. A private kind already restricts
-    // its runs to participants and can describe its subjects to them.
+    // Participants keep their figures outside the naming bound; a private subject is named to its own people only
+    // (`inside` takes them in), whoever else counts its runs.
     const shown = (
       run: Pick<UsageRun, 'subjectKind' | 'subjectId' | 'inside'>,
-    ) =>
-      fact(run)?.visible === true &&
-      (run.inside || binding(run)?.private === true);
+    ) => fact(run)?.visible === true && run.inside;
     return {
       shown,
       groupOf: (run: Pick<UsageRun, 'subjectKind' | 'subjectId' | 'inside'>) =>
@@ -359,6 +365,24 @@ export function createReportService(deps: {
         })
       ).map((agent) => [agent.id, agent.name]),
     );
+  }
+
+  async function serviceNames(
+    groupBy: 'model' | 'tool',
+    keys: readonly string[],
+  ): Promise<Map<string, string>> {
+    const titles = (await deps.serviceTitles?.()) ?? new Map<string, string>();
+    const names = new Map<string, string>();
+    for (const key of keys) {
+      const [tool, service = '', ...model] = key.split('|');
+      if (tool !== ONLINE_TOOL || !service) continue;
+      const title = titles.get(service) ?? service;
+      names.set(
+        key,
+        groupBy === 'tool' ? title : `${model.join('|')} · ${title}`,
+      );
+    }
+    return names;
   }
 
   async function groupNames(
@@ -387,6 +411,10 @@ export function createReportService(deps: {
       case 'type':
         // `online` and `runner` are words the application's pages translate; no name of the server's.
         return new Map();
+      case 'model':
+      case 'tool':
+        // A model service's title; a coding tool is a word the application's pages translate.
+        return serviceNames(groupBy, keys);
       default:
         return new Map(keys.filter(Boolean).map((key) => [key, key] as const));
     }
@@ -398,7 +426,6 @@ export function createReportService(deps: {
     range: ReportRange,
     query: UsageQuery,
     groupBy: UsageGroupBy,
-    online: boolean,
     prices: Awaited<ReturnType<typeof listPrices>>,
   ) {
     const subject =
@@ -413,7 +440,7 @@ export function createReportService(deps: {
       .list()
       .filter((kind) => kind.reports && !kind.visibleSubjects)
       .map((kind) => kind.kind);
-    const reads = createUsageQueries(scope, online, legacyKinds);
+    const reads = createUsageQueries(scope, legacyKinds);
     const filtered = Boolean(query.groupId || subject);
     const totalProjection: SubjectProjection = filtered
       ? 'shown'
@@ -459,9 +486,26 @@ export function createReportService(deps: {
       );
     };
     const keyOf = (
-      row: SubjectBucket & { dimension?: string | null; day?: string | null },
+      row: SubjectBucket & {
+        dimension?: string | null;
+        dimensionTool?: string | null;
+        dimensionService?: string | null;
+        day?: string | null;
+      },
     ) => {
       if (groupBy === 'day') return row.day ?? '';
+      if (groupBy === 'model')
+        return usageSourceKey('model', {
+          tool: row.dimensionTool ?? '',
+          modelService: row.dimensionService ?? null,
+          model: row.dimension ?? null,
+        });
+      if (groupBy === 'tool')
+        return usageSourceKey('tool', {
+          tool: row.dimension ?? '',
+          modelService: row.dimensionService ?? null,
+          model: null,
+        });
       if (groupBy !== 'subject' && groupBy !== 'group')
         return row.dimension ?? '';
       const run = bucketSubject(row);
@@ -472,10 +516,20 @@ export function createReportService(deps: {
     const tokens = tokenRows.filter(keep);
     const price = priceBuckets(tokens, prices);
     const needsPriceCount = !price.allUnpriced && price.unpriced.length > 0;
+    // Usage of an unknown model (null or empty) at several sources shares one row: count each run once there.
     const mergeBlankModels =
       groupBy === 'model' &&
-      tokens.some((row) => row.dimension === null) &&
-      tokens.some((row) => row.dimension === '');
+      new Set(
+        tokens
+          .filter((row) => !row.dimension)
+          .map((row) =>
+            JSON.stringify([
+              row.dimension,
+              row.dimensionTool,
+              row.dimensionService,
+            ]),
+          ),
+      ).size > 1;
     const [runRows, totalRows, unpricedRows, totalUnpricedRows] = tokens.length
       ? await Promise.all([
           bucketedRuns ??
@@ -524,13 +578,19 @@ export function createReportService(deps: {
 
     async modelUsage(caller, query) {
       const range = reportRange(query, deps.clock.now());
-      if (!caller.allRuns || !(await deps.includeOnlineUsage()))
-        return { from: range.from, to: range.to, rows: [] };
+      if (!caller.allRuns)
+        return {
+          from: range.from,
+          to: range.to,
+          rows: [],
+          daily: [],
+          legacyChat: [],
+        };
       const conn = deps.tx.read();
       return {
         from: range.from,
         to: range.to,
-        rows: await modelUsageRows(conn, range, await listPrices(conn)),
+        ...(await modelUsageReport(conn, range, await listPrices(conn))),
       };
     },
 
@@ -538,6 +598,10 @@ export function createReportService(deps: {
       const groupBy = query.groupBy ?? 'agent';
       if (!USAGE_GROUP_BYS.includes(groupBy))
         throw invalid(`groupBy must be one of ${USAGE_GROUP_BYS.join(', ')}.`);
+      if (query.agentType && !USAGE_AGENT_TYPES.includes(query.agentType))
+        throw invalid(
+          `agentType must be one of ${USAGE_AGENT_TYPES.join(', ')}.`,
+        );
       // A subject report covers its whole life unless a starting date was requested.
       const range = reportRange(query, deps.clock.now(), {
         unbounded: Boolean(query.subjectKind && query.subjectId),
@@ -549,7 +613,6 @@ export function createReportService(deps: {
         range,
         query,
         groupBy,
-        await deps.includeOnlineUsage(),
         await listPrices(conn),
       );
       const names = await groupNames(
@@ -580,10 +643,9 @@ export function createReportService(deps: {
         .map((kind) => kind.kind);
       if (kinds.length === 0) return [];
       const conn = deps.tx.read();
-      const online = await deps.includeOnlineUsage();
       const scope = await usageScope(conn, deps.subjects, caller, range, {});
       const subjects = await scope
-        .namedSubjects(scope.online(online))
+        .namedSubjects(scope.base)
         .where('run.subjectKind', 'in', kinds)
         .select([
           'run.subjectKind as subjectKind',
@@ -611,7 +673,8 @@ export function createReportService(deps: {
           .selectFrom('agRuns')
           .select([...RUN_COLUMNS])
           .where('subjectKind', '=', query.subjects.kind)
-          .where('subjectId', 'in', [...new Set(query.subjects.ids)]);
+          .where('subjectId', 'in', [...new Set(query.subjects.ids)])
+          .where('agentType', '!=', ONLINE_TOOL);
         if (query.start) select = select.where('createdAt', '>=', query.start);
         if (query.end) select = select.where('createdAt', '<', query.end);
         found = (await (await callersRuns(select, caller)).execute<Row>()).map(
@@ -654,7 +717,6 @@ export function createReportService(deps: {
           range,
           { groupId: range.groupId ?? undefined },
           'agent',
-          true,
           prices,
         ),
         aggregate(
@@ -663,7 +725,6 @@ export function createReportService(deps: {
           range,
           { groupId: range.groupId ?? undefined, series: true },
           'type',
-          true,
           prices,
         ),
       ]);

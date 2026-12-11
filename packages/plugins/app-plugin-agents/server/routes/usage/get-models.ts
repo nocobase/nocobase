@@ -34,7 +34,7 @@ const agentsGetModelUsage: AppApiRouteContribution<AppPluginApplication> =
         operationId: 'agentsGetModelUsage',
         ...cliRoute({ command: 'model usage' }),
         description:
-          "Model use outside runs, including Chat Agent turns, over `from` to `to`. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
+          "The application's own model calls outside runs (embedding, reranking, utility texts) over `from` to `to`, by purpose, caller and model and day by day, and apart the Chat Agent turns recorded before turns became runs. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
         responses: {
           200: dataResponse(ModelUsageReportSchema),
           400: apiErrorResponse(
