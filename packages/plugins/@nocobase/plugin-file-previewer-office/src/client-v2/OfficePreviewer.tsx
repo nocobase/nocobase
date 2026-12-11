@@ -8,8 +8,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import { ExportOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, Space } from 'antd';
 import type { FilePreviewerProps, wrapWithModalPreviewer } from '@nocobase/plugin-file-manager/client-v2';
 import { useT } from './locale';
 import type { OfficePreviewFile } from './utils';
@@ -28,17 +27,15 @@ export function createOfficePreviewer(wrapPreviewer: typeof wrapWithModalPreview
       <OfficeModalPreviewer
         {...props}
         onPreviewUrlChange={typeof props.open === 'boolean' ? onPreviewUrlChange : undefined}
-        footerExtra={
-          <Button
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            disabled={!url}
-            icon={<ExportOutlined aria-hidden />}
-          >
-            {t('Open in new window')}
-          </Button>
-        }
+        renderFooterActions={(close) => (
+          <Space>
+            <Button href={url} target="_blank" rel="noopener noreferrer" disabled={!url}>
+              {t('Open in new window')}
+            </Button>
+            <Button onClick={() => props.onDownload(file)}>{t('Download')}</Button>
+            <Button onClick={close}>{t('Close')}</Button>
+          </Space>
+        )}
       />
     );
   };
