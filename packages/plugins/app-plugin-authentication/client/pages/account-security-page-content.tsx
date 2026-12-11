@@ -6,9 +6,26 @@ import {
   SmartphoneIcon,
   TerminalIcon,
 } from 'lucide-react';
-import { useId, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useAuthenticationErrorResolver } from '../actions/errors.js';
 import type { AuthClient } from '../auth-client.js';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../components/ui/alert-dialog.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import {
@@ -27,13 +44,13 @@ import {
 } from '../settings/data.js';
 import { describeDevice } from './device.js';
 import { canUnlink, passwordSignInKnownOn } from './linked-accounts.js';
-import { Panel } from './shared.js';
+import { Panel, RetryButton } from './shared.js';
 import { useAuthenticationTranslation } from './i18n.js';
 import {
   unwrap,
   type DeviceSession,
   type LinkedAccount,
-  type useList,
+  type ListQuery,
 } from './use-account-security.js';
 function useDateTime(): (value: Date | string) => string {
   const { locale } = useLocale();
@@ -44,19 +61,92 @@ function useDateTime(): (value: Date | string) => string {
     });
 }
 
-/** Shows the password status and opens the password editor. */
+/** A list that has not been read: a spinner while it loads, or what failed and a retry. */
+function ListPending({
+  failed,
+  loading,
+  onRetry,
+  message,
+}: {
+  readonly failed: boolean;
+  readonly loading: boolean;
+  readonly onRetry: () => void;
+  readonly message: ReactNode;
+}): ReactElement {
+  return failed ? (
+    <div
+      role='alert'
+      className='flex flex-wrap items-center justify-center gap-3 px-4 py-6 text-sm text-muted-foreground'
+    >
+      {message}
+      <RetryButton onRetry={onRetry} retrying={loading} />
+    </div>
+  ) : (
+    <div className='flex justify-center py-6' aria-busy>
+      <Spinner />
+    </div>
+  );
+}
+
+/** Asks before an action the person cannot undo from this page. */
+function ConfirmDialog({
+  open,
+  title,
+  description,
+  action,
+  onCancel,
+  onConfirm,
+}: {
+  readonly open: boolean;
+  readonly title: ReactNode;
+  readonly description: ReactNode;
+  readonly action: ReactNode;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!value) onCancel();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('account.cancel')}</AlertDialogCancel>
+          <AlertDialogAction variant='destructive' onClick={onConfirm}>
+            {action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/**
+ * Shows the password status and opens the password editor. `hasPassword` is `undefined` until the person's accounts
+ * are read, and nothing about the password shows until then: a person without one must never be offered to change it.
+ */
 export function PasswordPanel({
   client,
   hasPassword,
   changedAt,
   otherDevices,
   onChanged,
+  accounts,
 }: {
   readonly client: AuthClient;
-  readonly hasPassword: boolean;
+  readonly hasPassword: boolean | undefined;
   readonly changedAt?: Date | string;
   readonly otherDevices?: number;
   readonly onChanged: (token?: string) => void;
+  /** The read `hasPassword` comes from, to show its loading and failure while `hasPassword` is `undefined`. */
+  readonly accounts?: ListQuery<LinkedAccount>;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   const format = useDateTime();
@@ -70,14 +160,21 @@ export function PasswordPanel({
           : undefined
       }
       actions={
-        hasPassword ? (
+        hasPassword === true ? (
           <Button size='sm' variant='outline' onClick={() => setOpen(true)}>
             {t('account.password.change')}
           </Button>
         ) : undefined
       }
     >
-      {hasPassword ? null : (
+      {hasPassword === undefined ? (
+        <ListPending
+          failed={accounts?.failed ?? false}
+          loading={accounts?.loading ?? true}
+          onRetry={() => accounts?.reload()}
+          message={t('account.loadFailed')}
+        />
+      ) : hasPassword ? null : (
         <p className='px-4 py-3 text-sm text-muted-foreground'>
           {t('account.password.none')}
         </p>
@@ -117,8 +214,14 @@ function ChangePasswordDialog({
   const [confirm, setConfirm] = useState('');
   const [revokeOthers, setRevokeOthers] = useState(true);
   const [error, setError] = useState<string>();
+  // Whether a password change is still being answered. It belongs to the request, not to the form: closing the
+  // dialog empties the form but leaves it set, so a reopened dialog cannot send a second change until the first ends.
   const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
+  // Each submission's number; closing the dialog moves it on, so a late answer no longer touches the form.
+  const submission = useRef(0);
   const reset = (): void => {
+    submission.current += 1;
     setCurrent('');
     setNext('');
     setConfirm('');
@@ -131,6 +234,10 @@ function ChangePasswordDialog({
       setError(t('account.password.mismatch'));
       return;
     }
+    if (inFlight.current) return;
+    const attempt = (submission.current += 1);
+    const stillOpen = (): boolean => submission.current === attempt;
+    inFlight.current = true;
     setPending(true);
     setError(undefined);
     try {
@@ -141,14 +248,18 @@ function ChangePasswordDialog({
           revokeOtherSessions: revokeOthers,
         }),
       );
+      // The password changed even if the dialog was closed meanwhile: say so and take the new session.
       toaster.show({ type: 'success', title: t('account.password.changed') });
-      onOpenChange(false);
-      reset();
+      if (stillOpen()) {
+        reset();
+        onOpenChange(false);
+      }
       // Signing out the other devices gives this one a new session.
       onChanged(result?.token ?? undefined);
     } catch (failure) {
-      setError(resolveError(failure)?.message);
+      if (stillOpen()) setError(resolveError(failure)?.message);
     } finally {
+      inFlight.current = false;
       setPending(false);
     }
   };
@@ -156,8 +267,8 @@ function ChangePasswordDialog({
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        onOpenChange(value);
         if (!value) reset();
+        onOpenChange(value);
       }}
     >
       <DialogContent className='sm:max-w-md'>
@@ -218,7 +329,10 @@ function ChangePasswordDialog({
             <Button
               type='button'
               variant='outline'
-              onClick={() => onOpenChange(false)}
+              onClick={() => {
+                reset();
+                onOpenChange(false);
+              }}
             >
               {t('account.cancel')}
             </Button>
@@ -241,13 +355,16 @@ export function DevicesPanel({
 }: {
   readonly client: AuthClient;
   readonly currentToken?: string;
-  readonly sessions: ReturnType<typeof useList<DeviceSession>>;
+  readonly sessions: ListQuery<DeviceSession>;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   const format = useDateTime();
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
+  const [confirming, setConfirming] = useState(false);
+  // While the list is read again, or after that read failed, it may be out of date: nothing acts on it.
+  const settled = !sessions.loading && !sessions.failed;
   const items = [...(sessions.items ?? [])].sort((a, b) =>
     a.token === currentToken
       ? -1
@@ -289,97 +406,118 @@ export function DevicesPanel({
             size='sm'
             variant='outline'
             className='text-destructive'
-            disabled={busy !== undefined}
-            onClick={() =>
-              void run(
-                'others',
-                () => unwrap(client.revokeOtherSessions()),
-                t('account.devices.signedOutOthers'),
-              )
-            }
+            disabled={busy !== undefined || !settled}
+            onClick={() => setConfirming(true)}
           >
+            {busy === 'others' ? <Spinner /> : null}
             {t('account.devices.signOutOthers')}
           </Button>
         ) : undefined
       }
     >
+      <ConfirmDialog
+        open={confirming}
+        title={t('account.devices.signOutOthersTitle')}
+        description={t('account.devices.signOutOthersDescription', {
+          count: others,
+        })}
+        action={t('account.devices.signOutOthers')}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          void run(
+            'others',
+            () => unwrap(client.revokeOtherSessions()),
+            t('account.devices.signedOutOthers'),
+          );
+        }}
+      />
       {sessions.items === undefined ? (
-        <div className='flex justify-center py-6'>
-          {sessions.failed ? (
-            <Button size='sm' variant='outline' onClick={sessions.reload}>
-              {t('settings.retry')}
-            </Button>
-          ) : (
-            <Spinner />
-          )}
-        </div>
+        <ListPending
+          failed={sessions.failed}
+          loading={sessions.loading}
+          onRetry={sessions.reload}
+          message={t('account.devices.loadFailed')}
+        />
       ) : (
-        <ul>
-          {items.map((item) => {
-            const device = describeDevice(item.userAgent);
-            const current = item.token === currentToken;
-            const Icon =
-              device.kind === 'commandLine'
-                ? TerminalIcon
-                : device.mobile
-                  ? SmartphoneIcon
-                  : LaptopIcon;
-            const name =
-              device.kind === 'commandLine'
-                ? t('account.devices.commandLine', {
-                    client: device.client ?? 'CLI',
-                  })
-                : device.kind === 'browser'
-                  ? [device.client, device.os].filter(Boolean).join(' · ')
-                  : t('account.devices.unknown');
-            return (
-              <li
-                key={item.id}
-                data-testid='device-session'
-                className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-3 first:border-t-0'
-              >
-                <Icon
-                  className='size-5 shrink-0 text-muted-foreground'
-                  aria-hidden
-                />
-                <div className='min-w-48 flex-1'>
-                  <div className='text-sm font-semibold'>{name}</div>
-                  <div className='text-xs text-muted-foreground'>
-                    {item.ipAddress || t('account.devices.noAddress')}
+        <>
+          {sessions.failed ? (
+            <ListPending
+              failed
+              loading={sessions.loading}
+              onRetry={sessions.reload}
+              message={t('account.devices.loadFailed')}
+            />
+          ) : null}
+          <ul>
+            {items.map((item) => {
+              const device = describeDevice(item.userAgent);
+              const current = item.token === currentToken;
+              const Icon =
+                device.kind === 'commandLine'
+                  ? TerminalIcon
+                  : device.mobile
+                    ? SmartphoneIcon
+                    : LaptopIcon;
+              const name =
+                device.kind === 'commandLine'
+                  ? t('account.devices.commandLine', {
+                      client: device.client ?? 'CLI',
+                    })
+                  : device.kind === 'browser'
+                    ? [device.client, device.os].filter(Boolean).join(' · ')
+                    : t('account.devices.unknown');
+              return (
+                <li
+                  key={item.id}
+                  data-testid='device-session'
+                  className='flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-3 first:border-t-0'
+                >
+                  <Icon
+                    className='size-5 shrink-0 text-muted-foreground'
+                    aria-hidden
+                  />
+                  <div className='min-w-48 flex-1'>
+                    <div className='text-sm font-semibold'>{name}</div>
+                    <div className='text-xs text-muted-foreground'>
+                      {item.ipAddress || t('account.devices.noAddress')}
+                    </div>
                   </div>
-                </div>
-                {current ? (
-                  <span className='rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300'>
-                    {t('account.devices.current')}
-                  </span>
-                ) : (
-                  <>
-                    <span className='text-xs text-muted-foreground'>
-                      {t('account.devices.lastUsed', {
-                        date: format(item.updatedAt),
-                      })}
+                  {current ? (
+                    <span className='rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300'>
+                      {t('account.devices.current')}
                     </span>
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      disabled={busy !== undefined}
-                      onClick={() =>
-                        void run(
-                          item.id,
-                          () =>
-                            unwrap(client.revokeSession({ token: item.token })),
-                          t('account.devices.signedOut'),
-                        )
-                      }
-                    >
-                      {t('account.devices.signOut')}
-                    </Button>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  ) : (
+                    <>
+                      <span className='text-xs text-muted-foreground'>
+                        {t('account.devices.lastUsed', {
+                          date: format(item.updatedAt),
+                        })}
+                      </span>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        disabled={busy !== undefined || !settled}
+                        onClick={() =>
+                          void run(
+                            item.id,
+                            () =>
+                              unwrap(
+                                client.revokeSession({ token: item.token }),
+                              ),
+                            t('account.devices.signedOut'),
+                          )
+                        }
+                      >
+                        {t('account.devices.signOut')}
+                      </Button>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       <p className='border-t px-4 py-2 text-xs text-muted-foreground'>
         {t('account.devices.note')}
@@ -388,24 +526,58 @@ export function DevicesPanel({
   );
 }
 
-/** Manages external accounts linked by the signed-in person. */
+/**
+ * Manages external accounts linked by the signed-in person. While the providers or the person's accounts are being
+ * read, or after either read failed, it says so instead of listing every provider as not linked.
+ */
 export function LinkedAccountsPanel({
   client,
   accounts,
 }: {
   readonly client: AuthClient;
-  readonly accounts: ReturnType<typeof useList<LinkedAccount>>;
+  readonly accounts: ListQuery<LinkedAccount>;
 }): ReactElement | null {
   const { t } = useAuthenticationTranslation();
   const providers = useAuthenticationProviders();
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
+  const [unlinking, setUnlinking] = useState<{
+    readonly provider: AuthenticationProviderSummary;
+    readonly account: LinkedAccount;
+  }>();
   const passwordSignIn = passwordSignInKnownOn(
     useClientApplication().config.public,
   );
-  if (!providers.data?.length) return null;
-  const linked = accounts.items ?? [];
+  // No provider to link: nothing to show once that is known.
+  if (providers.data?.length === 0) return null;
+  const panel = (children: ReactNode): ReactElement => (
+    <Panel
+      title={t('account.linked.title')}
+      meta={t('account.linked.description')}
+    >
+      {children}
+    </Panel>
+  );
+  if (!providers.data || !accounts.items) {
+    const failed =
+      (!providers.data && providers.error !== undefined) ||
+      (!accounts.items && accounts.failed);
+    return panel(
+      <ListPending
+        failed={failed && !providers.isPending}
+        loading={providers.isFetching || accounts.loading}
+        onRetry={() => {
+          if (!providers.data) providers.refetch();
+          if (!accounts.items) accounts.reload();
+        }}
+        message={t('account.linked.loadFailed')}
+      />,
+    );
+  }
+  const linked = accounts.items;
+  // While the accounts are read again, or after that read failed, the list may be out of date: nothing acts on it.
+  const settled = !accounts.loading && !accounts.failed;
   const available = {
     password: passwordSignIn,
     providers: providers.data.map((provider) => provider.id),
@@ -428,6 +600,7 @@ export function LinkedAccountsPanel({
         type: 'error',
         title: resolveError(failure)?.message ?? t('account.failed'),
       });
+    } finally {
       setBusy(undefined);
     }
   };
@@ -449,11 +622,16 @@ export function LinkedAccountsPanel({
       setBusy(undefined);
     }
   };
-  return (
-    <Panel
-      title={t('account.linked.title')}
-      meta={t('account.linked.description')}
-    >
+  return panel(
+    <>
+      {accounts.failed ? (
+        <ListPending
+          failed
+          loading={accounts.loading}
+          onRetry={accounts.reload}
+          message={t('account.linked.loadFailed')}
+        />
+      ) : null}
       <ul>
         {providers.data.map((provider) => {
           const account = linked.find(
@@ -482,19 +660,23 @@ export function LinkedAccountsPanel({
                   size='sm'
                   variant='outline'
                   disabled={
-                    busy !== undefined || !canUnlink(account, linked, available)
+                    busy !== undefined ||
+                    !settled ||
+                    !canUnlink(account, linked, available)
                   }
-                  onClick={() => void unlink(provider, account)}
+                  onClick={() => setUnlinking({ provider, account })}
                 >
+                  {busy === provider.id ? <Spinner /> : null}
                   {t('account.linked.unlink')}
                 </Button>
               ) : (
                 <Button
                   size='sm'
                   variant='outline'
-                  disabled={busy !== undefined}
+                  disabled={busy !== undefined || !settled}
                   onClick={() => void link(provider)}
                 >
+                  {busy === provider.id ? <Spinner /> : null}
                   {t('account.linked.link')}
                 </Button>
               )}
@@ -505,6 +687,22 @@ export function LinkedAccountsPanel({
       <p className='border-t px-4 py-2 text-xs text-muted-foreground'>
         {t('account.linked.lastMethod')}
       </p>
-    </Panel>
+      <ConfirmDialog
+        open={unlinking !== undefined}
+        title={t('account.linked.unlinkTitle', {
+          name: unlinking?.provider.name ?? '',
+        })}
+        description={t('account.linked.unlinkDescription', {
+          name: unlinking?.provider.name ?? '',
+        })}
+        action={t('account.linked.unlink')}
+        onCancel={() => setUnlinking(undefined)}
+        onConfirm={() => {
+          const target = unlinking;
+          setUnlinking(undefined);
+          if (target) void unlink(target.provider, target.account);
+        }}
+      />
+    </>,
   );
 }

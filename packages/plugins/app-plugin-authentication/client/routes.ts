@@ -5,7 +5,7 @@ import {
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
-import { ShieldCheckIcon, LockKeyholeIcon } from 'lucide-react';
+import { LockKeyholeIcon, LogInIcon } from 'lucide-react';
 
 const PACKAGE = '@nocobase/app-plugin-authentication';
 
@@ -28,8 +28,9 @@ const readSettings = {
 
 /**
  * The read-only Authentication page in the built-in Accounts category, for whoever may read the
- * `authentication.settings` settings item. An application replaces either page through `routeComponentOverrides`
- * with the route ids above.
+ * `authentication.settings` settings item, and its guides. The guides are pages of their own beside it rather than its
+ * children, so a page that replaces it through `routeComponentOverrides` with the route ids above keeps them; each
+ * guide declares its breadcrumb through Authentication.
  */
 export const systemSettingsRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
@@ -41,7 +42,7 @@ export const systemSettingsRoutes: AppClientRouteContribution =
       navigation: {
         title: 'settings.title',
         description: 'settings.navigationDescription',
-        icon: ShieldCheckIcon,
+        icon: LogInIcon,
         order: 150,
       },
       breadcrumb: { title: 'settings.title' },

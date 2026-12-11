@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useService } from '@nocobase/app-client';
 import { Button } from '../components/ui/button.js';
+import { usePermission } from '../permissions.js';
 import { authenticationClientSettingsToken } from '../tokens.js';
 import { providerEntries } from './sign-in-entries.js';
 import {
@@ -20,7 +21,10 @@ import {
 } from './shared.js';
 import { useAuthenticationTranslation, useDuration } from './i18n.js';
 import type { Tab } from './use-authentication-settings-page.js';
-/** The guide each built-in method links to while it is not configured, relative to this page. */
+/**
+ * The guide each built-in method links to, relative to this page: while it is not configured, and for single sign-on
+ * and social sign-in also once it is, since another provider can always be added.
+ */
 const GUIDE_PATHS: Record<
   NonNullable<AuthenticationSignInMethod['guide']>,
   string
@@ -30,6 +34,15 @@ const GUIDE_PATHS: Record<
   twoFactor: 'two-factor',
   passkey: 'passkey',
 };
+
+const ADDS_PROVIDERS: ReadonlySet<AuthenticationSignInMethod['guide']> =
+  new Set(['sso', 'social']);
+
+/** The users list's read permission, which User management (`/settings/users`) requires. */
+const READ_USERS = {
+  resource: { type: 'user', id: '*' },
+  action: 'read',
+} as const;
 
 const ISSUE_TABS: Record<
   AuthenticationSettings['issues'][number]['code'],
@@ -137,6 +150,11 @@ export function MethodsTab({
                   {method.config}
                 </code>
               ) : null}
+              {method.configNote ? (
+                <span className='ml-1.5 text-xs text-muted-foreground'>
+                  + {methodText(t, method.configNote)}
+                </span>
+              ) : null}
             </div>
             <div className='flex flex-wrap items-center gap-2 lg:contents'>
               <div>
@@ -162,14 +180,18 @@ export function MethodsTab({
                 >
                   {t('settings.methods.details')}
                 </Button>
-              ) : method.status === 'notConfigured' && method.guide ? (
+              ) : method.guide &&
+                (method.status === 'notConfigured' ||
+                  ADDS_PROVIDERS.has(method.guide)) ? (
                 <Button
                   size='sm'
                   variant='outline'
                   render={<Link to={GUIDE_PATHS[method.guide]} />}
                   nativeButton={false}
                 >
-                  {t('settings.methods.howToEnable')}
+                  {method.status === 'notConfigured'
+                    ? t('settings.methods.howToEnable')
+                    : t('settings.methods.addProvider')}
                 </Button>
               ) : null}
             </div>
@@ -242,14 +264,24 @@ function yesNo(
   return value ? t('settings.yes') : t('settings.no');
 }
 
-/** A YAML snippet, with a note for each value an environment variable sets, which `config.yml` cannot override. */
-function snippet(yaml: string, origins: readonly ConfigOrigin[]): string {
-  const variables = origins.filter((origin) => origin.env);
+/**
+ * A YAML snippet, with a note for each value an environment variable sets, which `config.yml` cannot override. Its
+ * comments are translated; its keys and values are configuration and stay as they are.
+ */
+function snippet(
+  t: ReturnType<typeof useAuthenticationTranslation>['t'],
+  yaml: string,
+  origins: readonly (ConfigOrigin | undefined)[],
+): string {
+  const variables = origins.filter(
+    (origin): origin is ConfigOrigin => origin?.env !== undefined,
+  );
   return [
     '# config.yml',
     yaml,
     ...variables.map(
-      (origin) => `# ${origin.path} is set by ${origin.env}; change it there.`,
+      (origin) =>
+        `# ${t('settings.snippet.setByEnv', { path: origin.path, env: origin.env })}`,
     ),
   ].join('\n');
 }
@@ -262,6 +294,7 @@ export function RegistrationTab({
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   const registration = settings.registration;
+  const usersVisible = usePermission(READ_USERS);
   return (
     <>
       <Panel>
@@ -295,27 +328,36 @@ export function RegistrationTab({
         />
         <HowToChange
           snippet={snippet(
+            t,
             [
               'auth:',
               '  emailAndPassword:',
-              '    disableSignUp: true # invitation only',
+              `    disableSignUp: true # ${t('settings.snippet.invitationOnly')}`,
               '    autoSignIn: true',
+              `    requireEmailVerification: false # ${t('settings.snippet.needsMailer')}`,
             ].join('\n'),
-            [registration.selfSignUp.origin, registration.autoSignIn.origin],
+            [
+              registration.selfSignUp.origin,
+              registration.autoSignIn.origin,
+              registration.requireEmailVerification.origin,
+            ],
           )}
         />
       </Panel>
       <Panel
         title={t('settings.registration.invite')}
         actions={
-          <Button
-            size='sm'
-            variant='outline'
-            render={<Link to='/settings/users' />}
-            nativeButton={false}
-          >
-            {t('settings.registration.inviteAction')}
-          </Button>
+          // Only for those who may open User management.
+          usersVisible ? (
+            <Button
+              size='sm'
+              variant='outline'
+              render={<Link to='/settings/users' />}
+              nativeButton={false}
+            >
+              {t('settings.registration.inviteAction')}
+            </Button>
+          ) : undefined
         }
       >
         <p className='px-4 py-3 text-sm text-muted-foreground'>
@@ -371,10 +413,18 @@ export function PasswordTab({
         ) : null}
         <HowToChange
           snippet={snippet(
-            ['auth:', '  emailAndPassword:', '    minPasswordLength: 10'].join(
-              '\n',
-            ),
-            [password.minLength.origin],
+            t,
+            [
+              'auth:',
+              '  emailAndPassword:',
+              '    minPasswordLength: 10',
+              '    maxPasswordLength: 128',
+            ].join('\n'),
+            [
+              password.minLength.origin,
+              password.maxLength.origin,
+              password.username?.origin,
+            ],
           )}
         />
       </Panel>
@@ -412,6 +462,7 @@ export function PasswordTab({
                 ok={sender.configured}
                 title={t('settings.reset.sender')}
                 detail={senderName}
+                origin={sender.origin}
               />
               <Check
                 ok={reset.publicOrigin}
@@ -443,6 +494,7 @@ export function PasswordTab({
         </div>
         <HowToChange
           snippet={snippet(
+            t,
             [
               'app:',
               '  publicOrigin: https://apps.example.com',
@@ -451,7 +503,7 @@ export function PasswordTab({
               '    enabled: true',
               `    mailer: ${mailer}`,
             ].join('\n'),
-            [reset.enabled.origin, app.publicOrigin.origin],
+            [reset.enabled.origin, app.publicOrigin.origin, sender.origin],
           )}
         />
       </Panel>
@@ -474,6 +526,7 @@ function Check({
   readonly detail: ReactNode;
   readonly origin?: ConfigOrigin;
 }): ReactElement {
+  const { t } = useAuthenticationTranslation();
   return (
     <li className='flex items-start gap-3'>
       <span
@@ -484,9 +537,15 @@ function Check({
         }
       >
         {ok ? (
-          <CheckIcon className='size-3.5' aria-label='OK' />
+          <CheckIcon
+            className='size-3.5'
+            aria-label={t('settings.check.met')}
+          />
         ) : (
-          <XIcon className='size-3.5' aria-label='Missing' />
+          <XIcon
+            className='size-3.5'
+            aria-label={t('settings.check.missing')}
+          />
         )}
       </span>
       <div className='min-w-0 flex-1'>
@@ -555,11 +614,12 @@ export function SessionTab({
         />
         <HowToChange
           snippet={snippet(
+            t,
             [
               'auth:',
               '  session:',
-              '    expiresIn: 604800 # seconds, 7 days',
-              '    updateAge: 86400 # seconds, 1 day',
+              `    expiresIn: 604800 # ${t('settings.snippet.seconds', { duration: duration(604_800) })}`,
+              `    updateAge: 86400 # ${t('settings.snippet.seconds', { duration: duration(86_400) })}`,
             ].join('\n'),
             [session.expiresIn.origin, session.updateAge.origin],
           )}
@@ -603,6 +663,7 @@ export function SessionTab({
         />
         <HowToChange
           snippet={snippet(
+            t,
             [
               'auth:',
               '  rateLimit:',

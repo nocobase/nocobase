@@ -40,6 +40,11 @@ const messages = {
       'You cannot unlink your only way to sign in.',
     INVALID_CSRF_ORIGIN:
       'This request came from another site and was refused. Reload the page and try again.',
+    SESSION_NOT_FRESH:
+      'For your security, sign out and sign in again, then try once more.',
+    ACCOUNT_NOT_FOUND:
+      'This account was not found. Reload the page and try again.',
+    APP_ACCESS_DENIED: 'Your account does not have access to this application.',
   },
   settings: {
     title: 'Authentication',
@@ -54,6 +59,13 @@ const messages = {
       'Redeploy or restart the application after the change. This page saves nothing.',
     yes: 'Yes',
     no: 'No',
+    snippet: {
+      setByEnv: '{{path}} is set by {{env}}; change it there.',
+      invitationOnly: 'invitation only',
+      needsMailer: 'true needs a mail sender',
+      seconds: 'seconds, {{duration}}',
+    },
+    check: { met: 'Met', missing: 'Missing' },
     source: {
       env: 'Environment variable',
       file: 'config.yml',
@@ -98,10 +110,12 @@ const messages = {
     methods: {
       details: 'Details',
       howToEnable: 'How to enable',
+      addProvider: 'Add a provider',
+      migration: 'Database migration',
       noteRedeploy:
         'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration. This page saves nothing.',
       noteUsers:
-        'Disable a user, reset their password or sign them out everywhere from their details in Users.',
+        'Disable a user, reset their password or revoke their sessions from the actions menu of their row in Users.',
       password: {
         title: 'Password',
         descriptionEmail: 'Email and a password',
@@ -190,7 +204,7 @@ const messages = {
       availableNote:
         'The sign-in page shows “Forgot password”, and people reset their password from the emailed link.',
       unavailableNote:
-        'Only when all three are met does the sign-in page show “Forgot password”. Until then, people who forget their password must ask an administrator to reset it from Users.',
+        'Only when all three are met does the sign-in page show “Forgot password”. Until then, people who forget their password must ask an administrator to reset it from the actions menu of their row in Users.',
       noteRateLimit:
         'Reset emails are rate-limited by email address and IP address; the page gives the same answer whether or not the email exists.',
       noteSessions:
@@ -204,7 +218,7 @@ const messages = {
       updateAgeValue: 'At most once every {{duration}}',
       storage: 'Stored in',
       storageHint:
-        'An administrator can sign a person out everywhere from their details in Users.',
+        'An administrator can revoke a person’s sessions from the actions menu of their row in Users.',
       storage_database: 'Database',
       storage_cache: 'Cache only',
       cookieCache: 'Cookie cache',
@@ -317,6 +331,19 @@ const messages = {
     testsProvider:
       'Add a sign-in flow test and run lint, typecheck, test and build. No database migration is needed.',
     configIntro: 'Configuration to start from:',
+    config: {
+      noImplicitLinking: 'never link a sign-in to an existing user by email',
+      chooseOne: 'Use one of the two.',
+      discovery:
+        'A. The provider publishes OIDC discovery: Better Auth takes the account id from the sub claim; set no accountSubject.',
+      plainOauth:
+        "B. Plain OAuth 2.0: Better Auth reads the account id from the user info's id field.",
+      accountSubject:
+        'Only when the provider names its stable account id differently, such as user_id:',
+      profileOnly: 'Profile data only: the account id never comes from here.',
+      noClientPlugin:
+        'The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+    },
     doneProvider:
       'When you are done, tell me which files you changed and which environment variables the deployment must set.',
     twoFactor: {
@@ -355,6 +382,7 @@ const messages = {
     description:
       'Create an application with the identity provider, then give the prompt below to your development agent (Claude Code, Codex and the like, in the application’s repository). The client secret stays in the deployment’s environment variables and is never entered here. This page saves nothing.',
     provider: 'Identity provider',
+    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
     other: 'Other',
     id: 'Identifier',
     idLocked:
@@ -392,6 +420,7 @@ const messages = {
     cancel: 'Cancel',
     save: 'Save',
     failed: 'Something went wrong. Please try again.',
+    loadFailed: 'Could not load your sign-in accounts.',
     signIn: {
       title: 'Sign-in details',
       username: 'Username',
@@ -418,6 +447,12 @@ const messages = {
       count_other: '{{count}} devices',
       signOutOthers: 'Sign out of all other devices',
       signedOutOthers: 'Signed out of all other devices',
+      signOutOthersTitle: 'Sign out of all other devices?',
+      signOutOthersDescription_one:
+        'The {{count}} other device will need to sign in again. This device stays signed in.',
+      signOutOthersDescription_other:
+        'The {{count}} other devices will need to sign in again. This device stays signed in.',
+      loadFailed: 'Could not load your devices.',
       commandLine: '{{client}} · command line',
       unknown: 'Unknown device',
       noAddress: 'Address unknown',
@@ -435,6 +470,10 @@ const messages = {
       link: 'Link',
       unlink: 'Unlink',
       unlinked: 'Account unlinked',
+      unlinkTitle: 'Unlink {{name}}?',
+      unlinkDescription:
+        'You can no longer sign in with {{name}} until you link it again.',
+      loadFailed: 'Could not load your linked accounts.',
       lastMethod: 'You cannot unlink your only way to sign in.',
     },
   },

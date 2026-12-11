@@ -33,25 +33,36 @@ export async function unwrap<TData>(
   return result.data as TData;
 }
 
-/** Loads a list from Better Auth and reloads it on demand. */
-export function useList<TItem>(load: () => Promise<readonly TItem[]>): {
+/** A list read from Better Auth, with what its last read did. */
+export interface ListQuery<TItem> {
+  /** The last list read; `undefined` until one succeeds. */
   readonly items?: readonly TItem[];
+  /** The last read failed. */
   readonly failed: boolean;
+  /** A read is running, the first one or a `reload()`. */
+  readonly loading: boolean;
   readonly reload: () => void;
-} {
+}
+
+/** Loads a list from Better Auth and reloads it on demand. */
+export function useList<TItem>(
+  load: () => Promise<readonly TItem[]>,
+): ListQuery<TItem> {
   const [state, setState] = useState<{
     items?: readonly TItem[];
     failed: boolean;
-  }>({ failed: false });
+    loading: boolean;
+  }>({ failed: false, loading: true });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     load().then(
       (items) => {
-        if (active) setState({ items, failed: false });
+        if (active) setState({ items, failed: false, loading: false });
       },
       () => {
-        if (active) setState((current) => ({ ...current, failed: true }));
+        if (active)
+          setState((current) => ({ ...current, failed: true, loading: false }));
       },
     );
     return () => {
@@ -60,13 +71,16 @@ export function useList<TItem>(load: () => Promise<readonly TItem[]>): {
     // `load` is stable for a client; `attempt` reloads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setState((current) => ({ ...current, loading: true }));
+    setAttempt((value) => value + 1);
+  }, []);
   return { ...state, reload };
 }
 interface AccountSecurityState {
   client: AuthClient;
-  sessions: ReturnType<typeof useList<DeviceSession>>;
-  accounts: ReturnType<typeof useList<LinkedAccount>>;
+  sessions: ListQuery<DeviceSession>;
+  accounts: ListQuery<LinkedAccount>;
   user:
     | {
         readonly email?: string;

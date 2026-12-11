@@ -13,6 +13,7 @@ import {
 } from '@nocobase/app-client';
 import { renderHook } from '@testing-library/react';
 import { createElement, type PropsWithChildren } from 'react';
+import { authenticationPermissionCheckToken } from '@nocobase/app-plugin-authentication/client';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -136,6 +137,22 @@ describe('@nocobase/app-plugin-authorization client', () => {
       ],
     ] as const)
       expect(await can(check)).toBe(expected);
+    // The authentication plugin's pages ask through the same snapshot.
+    const authenticationCheck = container.resolve(
+      authenticationPermissionCheckToken,
+    );
+    expect(
+      await authenticationCheck({
+        resource: { type: 'report', id: 'one' },
+        action: 'read',
+      }),
+    ).toBe(true);
+    expect(
+      await authenticationCheck({
+        resource: { type: 'user', id: '*' },
+        action: 'read',
+      }),
+    ).toBe(false);
     await provider.shutdown();
   });
 
