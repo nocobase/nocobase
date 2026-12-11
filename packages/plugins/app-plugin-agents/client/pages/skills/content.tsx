@@ -20,10 +20,8 @@ import {
   AgLoadError,
 } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
-import {
-  ListPagination,
-  useClientPage,
-} from '../../components/list-pagination.js';
+import { ListPagination } from '../../components/list-pagination.js';
+import { useClientPage } from '../../hooks/use-client-page.js';
 import { Button } from '../../components/ui/button.js';
 import {
   InputGroup,

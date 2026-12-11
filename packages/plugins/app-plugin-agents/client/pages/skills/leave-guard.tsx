@@ -4,22 +4,17 @@
  * the tab gets the browser's own warning. The application routes with a `BrowserRouter`, so React Router's
  * `useBlocker` is not available here.
  */
-import {
-  NavigationGuardContext,
-  useNavigationGuard,
-} from '@nocobase/app-client';
+import { NavigationGuardContext } from '@nocobase/app-client';
 import {
   useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   type ReactElement,
-  type RefObject,
 } from 'react';
 
-import { DiscardDialog } from './workbench/discard-dialog.js';
+import { NavigationQuestion } from './leave-question.js';
 
 export interface LeaveGuard {
   /** The question, rendered by the page. */
@@ -57,48 +52,4 @@ export function useLeaveGuard(dirty: boolean): LeaveGuard {
     dialog: guarded ? <NavigationQuestion unsaved={unsaved} /> : null,
     release,
   };
-}
-
-function NavigationQuestion({
-  unsaved,
-}: {
-  readonly unsaved: () => boolean;
-}): ReactElement {
-  // The pending question, so a second attempt to leave while it is open waits for the same answer.
-  const promptRef: RefObject<{
-    readonly promise: Promise<boolean>;
-    readonly resolve: (discard: boolean) => void;
-  } | null> = useRef(null);
-  const [asking, setAsking] = useState(false);
-  useNavigationGuard(() => {
-    if (!unsaved()) return true;
-    if (promptRef.current) return promptRef.current.promise;
-    let resolve!: (discard: boolean) => void;
-    const promise = new Promise<boolean>((done) => {
-      resolve = done;
-    });
-    promptRef.current = { promise, resolve };
-    setAsking(true);
-    return promise;
-  });
-  // Unmounted while asking: the navigation it held does not go ahead.
-  useEffect(
-    () => () => {
-      promptRef.current?.resolve(false);
-      promptRef.current = null;
-    },
-    [],
-  );
-  const answer = (discard: boolean): void => {
-    promptRef.current?.resolve(discard);
-    promptRef.current = null;
-    setAsking(false);
-  };
-  return (
-    <DiscardDialog
-      open={asking}
-      onKeep={() => answer(false)}
-      onDiscard={() => answer(true)}
-    />
-  );
 }

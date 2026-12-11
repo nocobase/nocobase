@@ -87,6 +87,8 @@ const runtimesZhCN: RuntimesLocale = {
       usedPercent: '已用 {{percent}}%',
       noUsage: '暂无额度数据',
       hint: '已知恢复时间到点或工具上报额度未用完时自动解除；手动清除前请确认额度已恢复。只有运行环境主人和管理员可以清除。',
+      ceilingSaved: '已保存：{{tool}} 用量达到 {{value}}% 时暂停接活',
+      ceilingRemoved: '已移除 {{tool}} 的暂停接活阈值',
     },
     workspaces: {
       paused: '空间恢复前暂停领取新任务，现有运行继续。',
@@ -263,6 +265,7 @@ const runtimesZhCN: RuntimesLocale = {
       offHint: '已关闭：这个工具的工作不会派到这个运行环境。',
       enableLabel: '在 {{name}} 上运行 {{tool}}',
       version: '版本 {{version}}',
+      redetectRequested: '已请求 {{name}} 重新检测编码工具',
     },
     trust: {
       isolationHint:
@@ -314,6 +317,17 @@ const runtimesZhCN: RuntimesLocale = {
       confirm: '删除',
       done: '已删除 {{name}}',
     },
+    filters: {
+      allSharing: '全部使用范围',
+      allStatuses: '全部状态',
+      allTools: '全部编码工具',
+      clear: '清除筛选',
+      sharing: '使用范围',
+      status: '状态',
+      tool: '编码工具',
+    },
+    noMatch: '没有符合搜索或筛选条件的运行环境。',
+    search: '搜索名称、机器或所有者',
   },
   connect: {
     title: '添加运行环境',

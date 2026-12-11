@@ -51,7 +51,8 @@ import {
 } from './agent-kind-utils.js';
 import { ordered, stateOf, type AgentState } from './agent-state.js';
 import { UnavailableTag } from './unavailable-tag.js';
-import { TeamDefaultBar, useTeamDefaultAgentId } from './team-default.js';
+import { TeamDefaultBar } from './team-default.js';
+import { useTeamDefaultAgentId } from './team-default-state.js';
 import type { PageLayoutComponent, PageLayoutProps } from '../page-layout.js';
 
 const NAMESPACE = '@nocobase/app-plugin-agents';

@@ -528,6 +528,8 @@ const viVN: LocaleResource<typeof enUS> = {
       doneEnable_one: 'Đã bật {{count}} agent.',
       doneEnable_other: 'Đã bật {{count}} agent.',
       doneMixed: 'Đã thêm {{create}} và bật {{enable}} agent.',
+      serviceManageRequired:
+        'Thêm mô hình mà dịch vụ chưa cung cấp cần quyền quản lý dịch vụ mô hình.',
     },
     menu: {
       label: 'Thao tác',
@@ -570,13 +572,21 @@ const viVN: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Không thể hoàn tác thao tác này. Bạn có thể thêm lại mô hình trong Thêm tác nhân. Nếu chỉ muốn tạm ngừng sử dụng, hãy tắt tác nhân.',
       deleted: 'Đã xóa {{name}}',
+      nameRequired: 'Hãy nhập tên.',
     },
     teamDefault: {
       label: 'Tác tử mặc định của nhóm',
-      none: 'Không có',
+      none: 'Không đặt (Chat Agent khả dụng đầu tiên)',
       hint: 'Cuộc trò chuyện mới sẽ dùng tác tử này trừ khi người dùng đã chọn tác tử mặc định riêng. Chỉ tác tử đang bật mà mọi thành viên đều có quyền trò chuyện mới có thể làm mặc định của nhóm.',
       saved: 'Đã lưu tác tử mặc định của nhóm',
+      badge: 'Mặc định của nhóm',
+      stale: 'Không còn đủ điều kiện',
     },
+    clearFilters: 'Xóa bộ lọc',
+    emptyDescription:
+      'Thêm Chat Agent từ dịch vụ mô hình, hoặc Coding Agent từ công cụ lập trình mà môi trường chạy báo cáo.',
+    emptyReadOnly: 'Chưa có Agent nào. Hãy nhờ quản trị viên thêm.',
+    noMatch: 'Không có Agent nào khớp với tìm kiếm hoặc bộ lọc.',
   },
   agentSkills: {
     title: 'Kỹ năng',
@@ -1048,6 +1058,9 @@ const viVN: LocaleResource<typeof enUS> = {
       usedPercent: '{{percent}}% đã sử dụng',
       noUsage: 'Chưa có dữ liệu hạn mức',
       hint: 'Dấu tự xóa vào thời điểm đặt lại đã biết, hoặc khi công cụ báo lại còn hạn ngạch. Chỉ xóa thủ công sau khi xác nhận hạn ngạch đã được khôi phục. Chỉ chủ sở hữu môi trường chạy và quản trị viên mới có thể xóa dấu.',
+      ceilingSaved: '{{tool}} sẽ tạm dừng lượt chạy mới khi dùng {{value}}%',
+      ceilingRemoved:
+        '{{tool}} không còn tạm dừng lượt chạy mới theo mức sử dụng',
     },
     workspaces: {
       paused:
@@ -1235,6 +1248,7 @@ const viVN: LocaleResource<typeof enUS> = {
         'Tắt: công việc cho công cụ này không được gửi tới môi trường chạy này.',
       enableLabel: 'Chạy {{tool}} trên {{name}}',
       version: 'Phiên bản {{version}}',
+      redetectRequested: 'Đã yêu cầu {{name}} phát hiện lại công cụ lập trình',
     },
     trust: {
       isolationHint:
@@ -1288,6 +1302,17 @@ const viVN: LocaleResource<typeof enUS> = {
       confirm: 'Xóa',
       done: 'Đã xóa {{name}}',
     },
+    filters: {
+      allSharing: 'Mọi phạm vi sử dụng',
+      allStatuses: 'Mọi trạng thái',
+      allTools: 'Mọi công cụ lập trình',
+      clear: 'Xóa bộ lọc',
+      sharing: 'Phạm vi sử dụng',
+      status: 'Trạng thái',
+      tool: 'Công cụ lập trình',
+    },
+    noMatch: 'Không có môi trường chạy nào khớp với tìm kiếm hoặc bộ lọc.',
+    search: 'Tìm theo tên, máy hoặc chủ sở hữu',
   },
   connect: {
     manual: 'Hoặc tự cài đặt',
@@ -1947,6 +1972,7 @@ const viVN: LocaleResource<typeof enUS> = {
       testNeedsModel: 'Kiểm tra mô hình để kiểm tra kết nối.',
       openCodeHint:
         'OpenCode gửi x-opencode-session với mọi yêu cầu (một id phiên cho mỗi cuộc trò chuyện). Nó phục vụ từng dòng mô hình thông qua DeepSeek, GLM, Kimi và MiMo thông qua DeepSeek hoặc OpenAI-compatible, Claude, MiniMax và Qwen thông qua Anthropic, GPT và Grok thông qua OpenAI. Thêm dịch vụ của từng loại bạn cần, tất cả đều có URL cơ sở này.',
+      baseUrlMissing: 'Hãy nhập địa chỉ API của nhà cung cấp.',
     },
     models: {
       title: 'Mô hình',
@@ -1989,7 +2015,17 @@ const viVN: LocaleResource<typeof enUS> = {
         embedding: 'Nhúng {{count}}',
         rerank: '{{count}} xếp hạng lại',
       },
+      dimensionsInvalid: 'Nhập số nguyên từ 1 đến 8192 hoặc để trống.',
     },
+    filters: {
+      allProviders: 'Mọi nhà cung cấp',
+      allStatuses: 'Mọi trạng thái',
+      clear: 'Xóa bộ lọc',
+      provider: 'Nhà cung cấp',
+      status: 'Trạng thái',
+    },
+    noMatch: 'Không có dịch vụ mô hình nào khớp với tìm kiếm hoặc bộ lọc.',
+    search: 'Tìm theo tên, máy chủ hoặc nhà cung cấp',
   },
   prices: {
     kinds: {
@@ -2220,6 +2256,7 @@ const viVN: LocaleResource<typeof enUS> = {
       version: 'Phiên bản',
       agents: 'Tác nhân',
       updated: 'Đã cập nhật',
+      global: 'Toàn cục',
     },
     versions: {
       title: 'Phiên bản',
@@ -2237,7 +2274,24 @@ const viVN: LocaleResource<typeof enUS> = {
         'Nó được lưu lại dưới dạng phiên bản mới nhất; các Agents có được nó trong lần chạy tiếp theo của họ. Không có gì bị mất: phiên bản hiện tại vẫn còn trong lịch sử.',
       restored:
         'Đã khôi phục phiên bản {{version}} thành phiên bản {{current}}.',
+      binaryFile: '[nhị phân · {{size}} · {{hash}}]',
+      executableFile: '[thực thi được]',
+      loadFailed: 'Không thể tải các phiên bản',
+      compareFailed: 'Không thể tải phiên bản này để so sánh',
     },
+    filters: {
+      all: 'Tất cả kỹ năng',
+      global: 'Đã đính kèm toàn cục',
+      notGlobal: 'Chưa đính kèm toàn cục',
+      label: 'Tệp đính kèm toàn cầu',
+      clear: 'Xóa bộ lọc',
+    },
+    globalMounted: 'Toàn cục',
+    newForbidden: 'Bạn không thể tạo kỹ năng',
+    newForbiddenHint:
+      'Tạo kỹ năng cần quyền quản lý kỹ năng. Hãy hỏi quản trị viên.',
+    noMatch: 'Không có kỹ năng nào khớp với tìm kiếm hoặc bộ lọc.',
+    search: 'Tìm theo tên hoặc mô tả',
   },
   runWait: {
     capacity:
@@ -2399,6 +2453,21 @@ const viVN: LocaleResource<typeof enUS> = {
       none: 'Bạn không có lượt chạy nào trong 30 ngày qua.',
       loadFailed: 'Không thể tải mức sử dụng của bạn',
     },
+  },
+  format: {
+    accountWindow: 'Tài khoản',
+    days: '{{count}} ngày',
+    hours: '{{count}} giờ',
+    minutes: '{{count}} phút',
+    seconds: '{{count}} giây',
+    hoursMinutes: '{{hours}} giờ {{minutes}} phút',
+    minutesSeconds: '{{minutes}} phút {{seconds}} giây',
+  },
+  pagination: {
+    previous: 'Trước',
+    next: 'Sau',
+    page: 'Trang {{page}}/{{pages}}',
+    total: 'Tổng {{count}}',
   },
 };
 

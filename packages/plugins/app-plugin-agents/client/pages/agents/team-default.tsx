@@ -6,12 +6,16 @@
  * deleted or limited to some roles, which the server refuses while it is the default.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 
 import type { AgentView } from '../../../shared/agents.js';
 import type { ChatSettings } from '../../../shared/conversations.js';
 import { chatKeys } from '../../chat/keys.js';
+import {
+  eligibleTeamDefault,
+  useTeamDefaultAgentId,
+} from './team-default-state.js';
 import { useChatApi } from '../../chat/use-chat.js';
 import { AgTag } from '../../components/ag-tag.js';
 import {
@@ -26,27 +30,6 @@ import { useSetting } from '../../hooks/use-access.js';
 import { useNotify } from '../../hooks/use-notify.js';
 
 const NONE = '__none';
-
-/** The team's chat settings; every signed-in person reads them. */
-export function useTeamDefaultAgentId(): string | null | undefined {
-  const api = useChatApi();
-  const settings = useQuery({
-    queryKey: chatKeys.settings,
-    queryFn: () => api.settings(),
-    retry: false,
-  });
-  // Unreadable settings read as none set, so the bar still shows what can be chosen.
-  return settings.data
-    ? settings.data.defaultAgentId
-    : settings.isError
-      ? null
-      : undefined;
-}
-
-/** Whether `agent` can be the team default: enabled and open to every member. */
-export function eligibleTeamDefault(agent: AgentView): boolean {
-  return agent.status === 'enabled' && !agent.chatRoles?.length;
-}
 
 export function TeamDefaultBar({
   agents,

@@ -559,6 +559,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       doneEnable_few: 'Включено {{count}} агента.',
       doneEnable_many: 'Включено {{count}} агентов.',
       doneMixed: 'Добавлено: {{create}}, включено агентов: {{enable}}.',
+      serviceManageRequired:
+        'Чтобы добавить модель, которую сервис ещё не предлагает, нужно право управлять сервисами моделей.',
     },
     menu: {
       label: 'Действия',
@@ -601,13 +603,22 @@ const ruRU: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Это действие нельзя отменить. Модель можно добавить заново через «Добавить агента». Если нужно лишь временно прекратить работу с агентом, отключите его.',
       deleted: '{{name}} удалён',
+      nameRequired: 'Введите имя.',
     },
     teamDefault: {
       label: 'Агент команды по умолчанию',
-      none: 'Нет',
+      none: 'Не задан (первый доступный Chat Agent)',
       hint: 'Новые беседы начинаются с этим агентом, если пользователь не выбрал своего агента по умолчанию. Агент команды должен быть включён и доступен для общения всем участникам.',
       saved: 'Агент команды по умолчанию сохранён',
+      badge: 'По умолчанию для команды',
+      stale: 'Больше не подходит',
     },
+    clearFilters: 'Сбросить фильтры',
+    emptyDescription:
+      'Добавьте Chat Agent из сервиса моделей или Coding Agent из инструмента разработки, о котором сообщила среда выполнения.',
+    emptyReadOnly:
+      'Агенты ещё не добавлены. Попросите администратора добавить агента.',
+    noMatch: 'Нет агентов, соответствующих поиску или фильтрам.',
   },
   agentSkills: {
     title: 'Навыки',
@@ -1098,6 +1109,10 @@ const ruRU: LocaleResource<typeof enUS> = {
       usedPercent: 'Использовано {{percent}}%',
       noUsage: 'Пока нет данных о квоте',
       hint: 'Отметка снимается сама в известное время сброса или когда инструмент снова сообщит об остатке квоты. Снимайте её вручную только после того, как убедитесь, что квота восстановлена. Снимать отметки могут только владелец среды выполнения и администраторы.',
+      ceilingSaved:
+        '{{tool}} теперь приостанавливает новые запуски при {{value}}% использования',
+      ceilingRemoved:
+        '{{tool}} больше не приостанавливает новые запуски по использованию',
     },
     workspaces: {
       paused:
@@ -1287,6 +1302,8 @@ const ruRU: LocaleResource<typeof enUS> = {
         'Выкл.: работа для этого инструмента не отправляется в эту среду.',
       enableLabel: 'Запускать {{tool}} в {{name}}',
       version: 'Версия {{version}}',
+      redetectRequested:
+        '{{name}} получил запрос заново определить инструменты разработки',
     },
     trust: {
       isolationHint:
@@ -1340,6 +1357,17 @@ const ruRU: LocaleResource<typeof enUS> = {
       confirm: 'Удалить',
       done: '{{name}} удалена',
     },
+    filters: {
+      allSharing: 'Любая область использования',
+      allStatuses: 'Любой статус',
+      allTools: 'Любой инструмент разработки',
+      clear: 'Сбросить фильтры',
+      sharing: 'Область использования',
+      status: 'Статус',
+      tool: 'Инструмент разработки',
+    },
+    noMatch: 'Нет сред выполнения, соответствующих поиску или фильтрам.',
+    search: 'Поиск по имени, машине или владельцу',
   },
   connect: {
     title: 'Добавить среду выполнения',
@@ -2013,6 +2041,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       testNeedsModel: 'Отметьте модель, чтобы проверить подключение.',
       openCodeHint:
         'OpenCode отправляет x-opencode-session с каждым запросом (один id сеанса на разговор). Каждое семейство моделей обслуживается через свой API: DeepSeek, GLM, Kimi и MiMo — через DeepSeek или OpenAI-совместимый, Claude, MiniMax и Qwen — через Anthropic, GPT и Grok — через OpenAI. Добавьте сервис каждого нужного типа, все с этим базовым URL.',
+      baseUrlMissing: 'Введите адрес API поставщика.',
     },
     models: {
       title: 'Модели',
@@ -2053,7 +2082,18 @@ const ruRU: LocaleResource<typeof enUS> = {
         embedding: 'Эмбеддинги: {{count}}',
         rerank: 'Переранжирование: {{count}}',
       },
+      dimensionsInvalid:
+        'Введите целое число от 1 до 8192 или оставьте поле пустым.',
     },
+    filters: {
+      allProviders: 'Любой поставщик',
+      allStatuses: 'Любой статус',
+      clear: 'Сбросить фильтры',
+      provider: 'Поставщик',
+      status: 'Статус',
+    },
+    noMatch: 'Нет сервисов моделей, соответствующих поиску или фильтрам.',
+    search: 'Поиск по имени, хосту или поставщику',
   },
   prices: {
     kinds: {
@@ -2287,6 +2327,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       version: 'Версия',
       agents: 'Agent',
       updated: 'Обновлено',
+      global: 'Глобально',
     },
     versions: {
       title: 'Версии',
@@ -2303,7 +2344,24 @@ const ruRU: LocaleResource<typeof enUS> = {
       restoreDescription:
         'Она будет сохранена снова как самая новая версия; Agent получат её при следующем запуске. Ничего не теряется: текущая версия остаётся в истории.',
       restored: 'Версия {{version}} восстановлена как версия {{current}}.',
+      binaryFile: '[двоичный · {{size}} · {{hash}}]',
+      executableFile: '[исполняемый]',
+      loadFailed: 'Не удалось загрузить версии',
+      compareFailed: 'Не удалось загрузить эту версию для сравнения',
     },
+    filters: {
+      all: 'Все навыки',
+      global: 'Подключены глобально',
+      notGlobal: 'Не подключены глобально',
+      label: 'Глобальное подключение',
+      clear: 'Сбросить фильтры',
+    },
+    globalMounted: 'Глобально',
+    newForbidden: 'Вы не можете создавать навыки',
+    newForbiddenHint:
+      'Для создания навыка нужно право управлять навыками. Обратитесь к администратору.',
+    noMatch: 'Нет навыков, соответствующих поиску или фильтрам.',
+    search: 'Поиск по имени или описанию',
   },
   runWait: {
     capacity:
@@ -2465,6 +2523,21 @@ const ruRU: LocaleResource<typeof enUS> = {
       none: 'За последние 30 дней у вас не было запусков.',
       loadFailed: 'Не удалось загрузить данные об использовании',
     },
+  },
+  format: {
+    accountWindow: 'Аккаунт',
+    days: '{{count}} д',
+    hours: '{{count}} ч',
+    minutes: '{{count}} мин',
+    seconds: '{{count}} с',
+    hoursMinutes: '{{hours}} ч {{minutes}} мин',
+    minutesSeconds: '{{minutes}} мин {{seconds}} с',
+  },
+  pagination: {
+    previous: 'Назад',
+    next: 'Далее',
+    page: 'Страница {{page}} из {{pages}}',
+    total: 'Всего: {{count}}',
   },
 };
 

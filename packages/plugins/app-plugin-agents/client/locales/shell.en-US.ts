@@ -324,6 +324,8 @@ const shellEnUS = {
       doneEnable_one: 'Enabled {{count}} agent.',
       doneEnable_other: 'Enabled {{count}} agents.',
       doneMixed: 'Added {{create}} and enabled {{enable}} agents.',
+      serviceManageRequired:
+        'Adding a model the service does not offer yet needs permission to manage model services.',
     },
     menu: {
       label: 'Actions',
@@ -367,12 +369,15 @@ const shellEnUS = {
       deleteDescription:
         'This cannot be undone. You can add the model again from Add agent. If you only want to stop using it temporarily, disable it instead.',
       deleted: '{{name}} deleted',
+      nameRequired: 'Enter a name.',
     },
     teamDefault: {
       label: 'Team default Agent',
-      none: 'None',
+      none: 'None (the first available Chat Agent)',
       hint: 'New conversations go to it unless a person chose a default of their own. Only an enabled agent all members may chat with can be the team default.',
       saved: 'Team default Agent saved',
+      badge: 'Team default',
+      stale: 'No longer eligible',
     },
   },
   usage: { tabs: { usage: 'Usage', prices: 'Prices' } },

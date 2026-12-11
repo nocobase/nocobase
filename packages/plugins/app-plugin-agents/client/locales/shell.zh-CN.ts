@@ -300,6 +300,8 @@ const shellZhCN: typeof shellEnUS = {
       doneEnable_one: '已启用 {{count}} 个 Agent。',
       doneEnable_other: '已启用 {{count}} 个 Agent。',
       doneMixed: '已添加 {{create}} 个，已启用 {{enable}} 个 Agent。',
+      serviceManageRequired:
+        '该模型服务还没有提供这个模型，添加它需要模型服务管理权限。',
     },
     menu: {
       label: '操作',
@@ -339,12 +341,15 @@ const shellZhCN: typeof shellEnUS = {
       deleteDescription:
         '删除后不能恢复。之后可以在「添加 Agent」里重新添加该模型。只是暂时不用的话，建议改为停用。',
       deleted: '已删除 {{name}}',
+      nameRequired: '请填写名称。',
     },
     teamDefault: {
       label: '团队默认 Agent',
-      none: '不设置',
+      none: '不设置（自动取首个可用 Chat Agent）',
       hint: '成员没有选择自己的默认 Agent 时，新会话交给它。只有已启用、所有成员都能对话的 Agent 可以作为团队默认。',
       saved: '已保存团队默认 Agent',
+      badge: '团队默认',
+      stale: '已不符合条件',
     },
   },
   usage: { tabs: { usage: '用量', prices: '价格' } },

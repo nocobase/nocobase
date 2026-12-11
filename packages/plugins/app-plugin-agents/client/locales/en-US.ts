@@ -204,6 +204,12 @@ const pages = {
       runners_one: '{{count}} runtime',
       runners_other: '{{count}} runtimes',
     },
+    clearFilters: 'Clear filters',
+    emptyDescription:
+      'Add a Chat Agent from a model service, or a Coding Agent from a coding tool a runtime reports.',
+    emptyReadOnly:
+      'No agent has been added yet. Ask an administrator to add one.',
+    noMatch: 'No agent matches the search or filters.',
   },
   agentSkills: {
     title: 'Skills',
@@ -579,6 +585,21 @@ const pages = {
     repoAccessDenied:
       'The application will not issue a credential for one of the run’s repositories.',
     unknown: 'The run failed.',
+  },
+  format: {
+    accountWindow: 'Account',
+    days: '{{count}}d',
+    hours: '{{count}}h',
+    minutes: '{{count}}m',
+    seconds: '{{count}}s',
+    hoursMinutes: '{{hours}}h {{minutes}}m',
+    minutesSeconds: '{{minutes}}m {{seconds}}s',
+  },
+  pagination: {
+    previous: 'Previous',
+    next: 'Next',
+    page: 'Page {{page}} of {{pages}}',
+    total: '{{count}} in total',
   },
 };
 

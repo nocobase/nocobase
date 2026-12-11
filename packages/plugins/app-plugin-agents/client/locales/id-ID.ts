@@ -525,6 +525,8 @@ const idID: LocaleResource<typeof enUS> = {
       doneEnable_one: '{{count}} agen diaktifkan.',
       doneEnable_other: '{{count}} agen diaktifkan.',
       doneMixed: '{{create}} ditambahkan dan {{enable}} agen diaktifkan.',
+      serviceManageRequired:
+        'Menambahkan model yang belum ditawarkan layanan memerlukan izin mengelola layanan model.',
     },
     menu: {
       label: 'Tindakan',
@@ -567,13 +569,22 @@ const idID: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Tindakan ini tidak dapat dibatalkan. Anda dapat menambahkan kembali model melalui Tambah agen. Jika hanya ingin berhenti menggunakannya sementara, nonaktifkan agen.',
       deleted: '{{name}} dihapus',
+      nameRequired: 'Masukkan nama.',
     },
     teamDefault: {
       label: 'Agen bawaan tim',
-      none: 'Tidak ada',
+      none: 'Tidak ada (Chat Agent pertama yang tersedia)',
       hint: 'Percakapan baru dimulai dengan agen ini kecuali pengguna memilih agen bawaannya sendiri. Hanya agen aktif yang dapat diajak mengobrol oleh semua anggota yang dapat menjadi agen bawaan tim.',
       saved: 'Agen bawaan tim disimpan',
+      badge: 'Default tim',
+      stale: 'Tidak lagi memenuhi syarat',
     },
+    clearFilters: 'Hapus filter',
+    emptyDescription:
+      'Tambahkan Chat Agent dari layanan model, atau Coding Agent dari alat koding yang dilaporkan lingkungan runtime.',
+    emptyReadOnly:
+      'Belum ada agen yang ditambahkan. Minta administrator untuk menambahkannya.',
+    noMatch: 'Tidak ada agen yang cocok dengan pencarian atau filter.',
   },
   agentSkills: {
     title: 'Keterampilan',
@@ -1047,6 +1058,10 @@ const idID: LocaleResource<typeof enUS> = {
       usedPercent: '{{percent}}% digunakan',
       noUsage: 'Belum ada data kuota',
       hint: 'Tanda hilang dengan sendirinya pada waktu reset yang diketahui, atau saat alat melaporkan kuota tersedia lagi. Hapus secara manual hanya setelah memastikan kuota sudah pulih. Hanya pemilik runtime dan administrator yang dapat menghapus tanda.',
+      ceilingSaved:
+        '{{tool}} kini menjeda eksekusi baru pada penggunaan {{value}}%',
+      ceilingRemoved:
+        '{{tool}} tidak lagi menjeda eksekusi baru berdasarkan penggunaan',
     },
     workspaces: {
       paused:
@@ -1233,6 +1248,7 @@ const idID: LocaleResource<typeof enUS> = {
       offHint: 'Mati: pekerjaan untuk alat ini tidak dikirim ke runtime ini.',
       enableLabel: 'Jalankan {{tool}} di {{name}}',
       version: 'Versi {{version}}',
+      redetectRequested: 'Meminta {{name}} mendeteksi ulang alat kodingnya',
     },
     trust: {
       isolationHint:
@@ -1287,6 +1303,18 @@ const idID: LocaleResource<typeof enUS> = {
       confirm: 'Hapus',
       done: '{{name}} dihapus',
     },
+    filters: {
+      allSharing: 'Semua cakupan penggunaan',
+      allStatuses: 'Semua status',
+      allTools: 'Semua alat koding',
+      clear: 'Hapus filter',
+      sharing: 'Cakupan penggunaan',
+      status: 'Status',
+      tool: 'Alat koding',
+    },
+    noMatch:
+      'Tidak ada lingkungan runtime yang cocok dengan pencarian atau filter.',
+    search: 'Cari nama, mesin, atau pemilik',
   },
   connect: {
     manual: 'Atau pasang sendiri',
@@ -1947,6 +1975,7 @@ const idID: LocaleResource<typeof enUS> = {
       testNeedsModel: 'Periksa model untuk menguji koneksi.',
       openCodeHint:
         'OpenCode mengirimkan x-opencode-session dengan setiap permintaan (satu id sesi per percakapan). Ini melayani setiap keluarga model melalui API-nya sendiri: DeepSeek, GLM, Kimi dan MiMo melalui DeepSeek atau OpenAI-compatible, Claude, MiniMax dan Qwen melalui Anthropic, GPT dan Grok melalui OpenAI. Tambahkan layanan dari setiap jenis yang Anda perlukan, semuanya dengan basis URL ini.',
+      baseUrlMissing: 'Masukkan alamat API penyedia.',
     },
     models: {
       title: 'Model',
@@ -1988,7 +2017,18 @@ const idID: LocaleResource<typeof enUS> = {
         embedding: 'penyematan {{count}}',
         rerank: 'peringkat ulang {{count}}',
       },
+      dimensionsInvalid:
+        'Masukkan bilangan bulat 1 hingga 8192, atau biarkan kosong.',
     },
+    filters: {
+      allProviders: 'Semua penyedia',
+      allStatuses: 'Semua status',
+      clear: 'Hapus filter',
+      provider: 'Penyedia',
+      status: 'Status',
+    },
+    noMatch: 'Tidak ada layanan model yang cocok dengan pencarian atau filter.',
+    search: 'Cari nama, host, atau penyedia',
   },
   prices: {
     kinds: {
@@ -2222,6 +2262,7 @@ const idID: LocaleResource<typeof enUS> = {
       version: 'Versi',
       agents: 'Agen',
       updated: 'Diperbarui',
+      global: 'Global',
     },
     versions: {
       title: 'Versi',
@@ -2238,7 +2279,24 @@ const idID: LocaleResource<typeof enUS> = {
       restoreDescription:
         'Disimpan lagi sebagai versi terbaru; Agent mendapatkannya pada putaran berikutnya. Tidak ada yang hilang: versi saat ini tetap ada dalam sejarah.',
       restored: 'Versi {{version}} yang dipulihkan sebagai versi {{current}}.',
+      binaryFile: '[biner · {{size}} · {{hash}}]',
+      executableFile: '[dapat dieksekusi]',
+      loadFailed: 'Tidak dapat memuat versi',
+      compareFailed: 'Tidak dapat memuat versi ini untuk dibandingkan',
     },
+    filters: {
+      all: 'Semua keterampilan',
+      global: 'Terikat global',
+      notGlobal: 'Tidak terikat global',
+      label: 'Keterikatan global',
+      clear: 'Hapus filter',
+    },
+    globalMounted: 'Global',
+    newForbidden: 'Anda tidak dapat membuat keterampilan',
+    newForbiddenHint:
+      'Membuat keterampilan memerlukan izin mengelola keterampilan. Minta administrator.',
+    noMatch: 'Tidak ada keterampilan yang cocok dengan pencarian atau filter.',
+    search: 'Cari nama atau deskripsi',
   },
   runWait: {
     capacity:
@@ -2398,6 +2456,21 @@ const idID: LocaleResource<typeof enUS> = {
       none: 'Anda tidak memiliki eksekusi dalam 30 hari terakhir.',
       loadFailed: 'Gagal memuat penggunaan Anda',
     },
+  },
+  format: {
+    accountWindow: 'Akun',
+    days: '{{count}} hr',
+    hours: '{{count}} jam',
+    minutes: '{{count}} mnt',
+    seconds: '{{count}} dtk',
+    hoursMinutes: '{{hours}} jam {{minutes}} mnt',
+    minutesSeconds: '{{minutes}} mnt {{seconds}} dtk',
+  },
+  pagination: {
+    previous: 'Sebelumnya',
+    next: 'Berikutnya',
+    page: 'Halaman {{page}} dari {{pages}}',
+    total: 'Total {{count}}',
   },
 };
 

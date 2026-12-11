@@ -72,9 +72,10 @@ export function SkillEditor({
   const queryClient = useQueryClient();
   const state = useWorkbench(draftOf(skill));
   // The version this draft started from; the page's `skill` may move on while editing.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the version this editor opened.
   const [openedVersion] = useState(skill.version);
   const [note, setNote] = useState('');
-  const [refusedConflict, setConflict] = useState(false);
+  const [refusedConflict, setRefusedConflict] = useState(false);
   const conflict = refusedConflict || skill.version !== openedVersion;
   const guard = useLeaveGuard(state.dirty || note.trim() !== '');
   const [leaving, setLeaving] = useState(false);
@@ -107,7 +108,7 @@ export function SkillEditor({
     },
     onError: (error) => {
       if (isRevisionConflict(error)) {
-        setConflict(true);
+        setRefusedConflict(true);
         return;
       }
       const problems = frontMatterProblemsOf(error);

@@ -542,6 +542,8 @@ const deDE: LocaleResource<typeof enUS> = {
       doneEnable_one: '{{count}} Agent aktiviert.',
       doneEnable_other: '{{count}} Agents aktiviert.',
       doneMixed: '{{create}} hinzugefügt und {{enable}} Agents aktiviert.',
+      serviceManageRequired:
+        'Für ein Modell, das der Dienst noch nicht anbietet, ist die Berechtigung zum Verwalten von Modelldiensten nötig.',
     },
     menu: {
       label: 'Aktionen',
@@ -585,13 +587,22 @@ const deDE: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Diese Aktion kann nicht rückgängig gemacht werden. Das Modell kann über „Agent hinzufügen“ erneut hinzugefügt werden. Wenn Sie den Agenten nur vorübergehend nicht nutzen möchten, deaktivieren Sie ihn.',
       deleted: '{{name}} gelöscht',
+      nameRequired: 'Geben Sie einen Namen ein.',
     },
     teamDefault: {
       label: 'Standardagent des Teams',
-      none: 'Keine',
+      none: 'Keiner (der erste verfügbare Chat Agent)',
       hint: 'Neue Gespräche beginnen mit diesem Agenten, sofern kein persönlicher Standard festgelegt wurde. Als Teamstandard sind nur aktive Agenten zulässig, mit denen alle Mitglieder chatten dürfen.',
       saved: 'Standardagent des Teams gespeichert',
+      badge: 'Team-Standard',
+      stale: 'Nicht mehr zulässig',
     },
+    clearFilters: 'Filter zurücksetzen',
+    emptyDescription:
+      'Fügen Sie einen Chat Agent aus einem Modelldienst oder einen Coding Agent aus einem von einer Laufzeitumgebung gemeldeten Coding-Werkzeug hinzu.',
+    emptyReadOnly:
+      'Es wurde noch kein Agent hinzugefügt. Bitten Sie einen Administrator darum.',
+    noMatch: 'Kein Agent entspricht der Suche oder den Filtern.',
   },
   agentSkills: {
     title: 'Skills',
@@ -1082,6 +1093,9 @@ const deDE: LocaleResource<typeof enUS> = {
       usedPercent: '{{percent}}% verwendet',
       noUsage: 'Noch keine Kontingentdaten',
       hint: 'Eine Markierung verschwindet zur bekannten Reset-Zeit oder sobald das Tool wieder verfügbares Kontingent meldet. Löschen Sie sie manuell erst, wenn das Kontingent wiederhergestellt ist. Nur der Laufzeitumgebungbesitzer und Administratoren können Markierungen löschen.',
+      ceilingSaved:
+        '{{tool}} pausiert neue Läufe jetzt bei {{value}} % Nutzung',
+      ceilingRemoved: '{{tool}} pausiert neue Läufe nicht mehr nach Nutzung',
     },
     workspaces: {
       paused:
@@ -1274,6 +1288,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'Aus: Arbeit für dieses Tool wird nicht an diese Laufzeitumgebung gesendet.',
       enableLabel: 'Führen Sie {{tool}} auf {{name}} aus',
       version: 'Version {{version}}',
+      redetectRequested:
+        '{{name}} wurde gebeten, seine Coding-Werkzeuge erneut zu erkennen',
     },
     trust: {
       isolationHint:
@@ -1328,6 +1344,17 @@ const deDE: LocaleResource<typeof enUS> = {
       confirm: 'Löschen',
       done: '{{name}} gelöscht',
     },
+    filters: {
+      allSharing: 'Jeder Nutzungsbereich',
+      allStatuses: 'Jeder Status',
+      allTools: 'Jedes Coding-Werkzeug',
+      clear: 'Filter zurücksetzen',
+      sharing: 'Nutzungsbereich',
+      status: 'Status',
+      tool: 'Coding-Werkzeug',
+    },
+    noMatch: 'Keine Laufzeitumgebung entspricht der Suche oder den Filtern.',
+    search: 'Nach Name, Rechner oder Eigentümer suchen',
   },
   connect: {
     manual: 'Oder selbst installieren',
@@ -2003,6 +2030,7 @@ const deDE: LocaleResource<typeof enUS> = {
       testNeedsModel: 'Überprüfen Sie ein Modell, um die Verbindung zu testen.',
       openCodeHint:
         'OpenCode sendet x-opencode-session bei jeder Anfrage (eine Sitzungs-ID pro Konversation). Es bedient jede Modellfamilie über einen eigenen API: DeepSeek, GLM, Kimi und MiMo bis DeepSeek oder OpenAI-compatible, Claude, MiniMax und Qwen bis Anthropic, GPT und Grok bis OpenAI. Fügen Sie mit diesem Basisgerät URL einen Service jeder Art hinzu, den Sie benötigen.',
+      baseUrlMissing: 'Geben Sie die Adresse der Anbieter-API ein.',
     },
     models: {
       title: 'Modelle',
@@ -2045,7 +2073,18 @@ const deDE: LocaleResource<typeof enUS> = {
         embedding: '{{count}}-Einbettung',
         rerank: '{{count}} neu eingestuft',
       },
+      dimensionsInvalid:
+        'Geben Sie eine ganze Zahl von 1 bis 8192 ein oder lassen Sie das Feld leer.',
     },
+    filters: {
+      allProviders: 'Jeder Anbieter',
+      allStatuses: 'Jeder Status',
+      clear: 'Filter zurücksetzen',
+      provider: 'Anbieter',
+      status: 'Status',
+    },
+    noMatch: 'Kein Modelldienst entspricht der Suche oder den Filtern.',
+    search: 'Nach Name, Host oder Anbieter suchen',
   },
   prices: {
     kinds: {
@@ -2287,6 +2326,7 @@ const deDE: LocaleResource<typeof enUS> = {
       version: 'Version',
       agents: 'Agenten',
       updated: 'Aktualisiert',
+      global: 'Global',
     },
     versions: {
       title: 'Versionen',
@@ -2304,7 +2344,24 @@ const deDE: LocaleResource<typeof enUS> = {
         'Es wird erneut als neueste Version gespeichert; Agents bekommen es bei ihrem nächsten Lauf. Es geht nichts verloren: Die aktuelle Version bleibt im Verlauf.',
       restored:
         'Version {{version}} als Version {{current}} wiederhergestellt.',
+      binaryFile: '[binär · {{size}} · {{hash}}]',
+      executableFile: '[ausführbar]',
+      loadFailed: 'Die Versionen konnten nicht geladen werden',
+      compareFailed: 'Diese Version konnte nicht zum Vergleich geladen werden',
     },
+    filters: {
+      all: 'Alle Skills',
+      global: 'Global gebunden',
+      notGlobal: 'Nicht global gebunden',
+      label: 'Globale Bindung',
+      clear: 'Filter zurücksetzen',
+    },
+    globalMounted: 'Global',
+    newForbidden: 'Sie können keine Skills erstellen',
+    newForbiddenHint:
+      'Zum Erstellen eines Skills ist die Berechtigung zum Verwalten von Skills nötig. Wenden Sie sich an einen Administrator.',
+    noMatch: 'Kein Skill entspricht der Suche oder den Filtern.',
+    search: 'Nach Name oder Beschreibung suchen',
   },
   runWait: {
     capacity:
@@ -2468,6 +2525,21 @@ const deDE: LocaleResource<typeof enUS> = {
       none: 'Sie hatten in den letzten 30 Tagen keine Läufe.',
       loadFailed: 'Ihr Verbrauch konnte nicht geladen werden',
     },
+  },
+  format: {
+    accountWindow: 'Konto',
+    days: '{{count}} T.',
+    hours: '{{count}} Std.',
+    minutes: '{{count}} Min.',
+    seconds: '{{count}} Sek.',
+    hoursMinutes: '{{hours}} Std. {{minutes}} Min.',
+    minutesSeconds: '{{minutes}} Min. {{seconds}} Sek.',
+  },
+  pagination: {
+    previous: 'Zurück',
+    next: 'Weiter',
+    page: 'Seite {{page}} von {{pages}}',
+    total: '{{count}} insgesamt',
   },
 };
 

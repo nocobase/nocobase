@@ -537,6 +537,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       doneEnable_other: '{{count}} 件の Agent を有効にしました。',
       doneMixed:
         '{{create}} 件を追加し、{{enable}} 件の Agent を有効にしました。',
+      serviceManageRequired:
+        'サービスがまだ提供していないモデルを追加するには、モデルサービスの管理権限が必要です。',
     },
     menu: {
       label: '操作',
@@ -579,13 +581,21 @@ const jaJP: LocaleResource<typeof enUS> = {
       deleteDescription:
         '削除すると元に戻せません。モデルは「Agent を追加」から再度追加できます。一時的に使わない場合は、無効にしてください。',
       deleted: '{{name}} を削除しました',
+      nameRequired: '名前を入力してください。',
     },
     teamDefault: {
       label: 'チームの既定のエージェント',
-      none: 'なし',
+      none: '設定しない（最初に利用できる Chat Agent）',
       hint: '個人の既定値を選択していない場合、新しい会話はこのエージェントで始まります。有効で、全メンバーが会話できるエージェントのみ設定できます。',
       saved: 'チームの既定のエージェントを保存しました',
+      badge: 'チームの既定',
+      stale: '条件を満たしていません',
     },
+    clearFilters: 'フィルターをクリア',
+    emptyDescription:
+      'モデルサービスから Chat Agent を、実行環境が報告したコーディングツールから Coding Agent を追加します。',
+    emptyReadOnly: 'まだ Agent がありません。管理者に追加を依頼してください。',
+    noMatch: '検索またはフィルターに一致する Agent はありません。',
   },
   agentSkills: {
     title: 'スキル',
@@ -1055,6 +1065,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       usedPercent: '{{percent}}% 使用',
       noUsage: '利用枠のデータはまだありません',
       hint: 'マークは既知のリセット時刻、またはツールがクォータの残りを再び報告したときに自動的に解除されます。手動でクリアするのはクォータの回復を確認してからにしてください。マークをクリアできるのは、実行環境の所有者と管理者だけです。',
+      ceilingSaved:
+        '{{tool}} は使用率 {{value}}% で新しい実行の受付を停止します',
+      ceilingRemoved: '{{tool}} の受付停止の使用率を削除しました',
     },
     workspaces: {
       paused:
@@ -1242,6 +1255,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       offHint: 'オフ: このツールの作業はこの実行環境に送信されません。',
       enableLabel: '{{name}}で{{tool}}を実行',
       version: 'バージョン {{version}}',
+      redetectRequested: '{{name}} にコーディングツールの再検出を依頼しました',
     },
     trust: {
       isolationHint:
@@ -1296,6 +1310,17 @@ const jaJP: LocaleResource<typeof enUS> = {
       confirm: '削除',
       done: '{{name}}を削除しました',
     },
+    filters: {
+      allSharing: 'すべての利用範囲',
+      allStatuses: 'すべての状態',
+      allTools: 'すべてのコーディングツール',
+      clear: 'フィルターをクリア',
+      sharing: '利用範囲',
+      status: '状態',
+      tool: 'コーディングツール',
+    },
+    noMatch: '検索またはフィルターに一致する実行環境はありません。',
+    search: '名前、マシン、所有者で検索',
   },
   connect: {
     manual: 'または自分でインストール',
@@ -1960,6 +1985,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       testNeedsModel: '接続をテストするにはモデルを確認してください。',
       openCodeHint:
         'OpenCode は、リクエストごとに x-opencode-session を送信します（会話ごとに 1 つのセッション ID）。モデルの種類に応じて API が異なります。DeepSeek、GLM、Kimi、MiMo は DeepSeek または OpenAI 互換 API、Claude、MiniMax、Qwen は Anthropic API、GPT、Grok は OpenAI API を使用します。必要な API の種類ごとにサービスを追加し、すべてにこのベース URL を設定してください。',
+      baseUrlMissing: 'プロバイダー API のアドレスを入力してください。',
     },
     models: {
       title: 'モデル',
@@ -2001,7 +2027,17 @@ const jaJP: LocaleResource<typeof enUS> = {
         embedding: '{{count}}埋め込み',
         rerank: '{{count}} リランク',
       },
+      dimensionsInvalid: '1〜8192 の整数を入力するか、空欄にしてください。',
     },
+    filters: {
+      allProviders: 'すべてのプロバイダー',
+      allStatuses: 'すべての状態',
+      clear: 'フィルターをクリア',
+      provider: 'プロバイダー',
+      status: '状態',
+    },
+    noMatch: '検索またはフィルターに一致するモデルサービスはありません。',
+    search: '名前、ホスト、プロバイダーで検索',
   },
   prices: {
     kinds: {
@@ -2238,6 +2274,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       version: 'バージョン',
       agents: 'エージェント',
       updated: '更新しました',
+      global: 'グローバル',
     },
     versions: {
       title: 'バージョン',
@@ -2254,7 +2291,24 @@ const jaJP: LocaleResource<typeof enUS> = {
         '最新バージョンとして再保存されます。Agentsは次回の実行時にそれを取得します。何も失われません。現在のバージョンが履歴に残ります。',
       restored:
         'バージョン{{version}}をバージョン{{current}}として復元しました。',
+      binaryFile: '[バイナリ · {{size}} · {{hash}}]',
+      executableFile: '[実行可能]',
+      loadFailed: 'バージョンを読み込めませんでした',
+      compareFailed: '比較するバージョンを読み込めませんでした',
     },
+    filters: {
+      all: 'すべてのスキル',
+      global: 'グローバルに追加済み',
+      notGlobal: 'グローバル未追加',
+      label: 'グローバルアタッチメント',
+      clear: 'フィルターをクリア',
+    },
+    globalMounted: 'グローバル',
+    newForbidden: 'スキルを作成できません',
+    newForbiddenHint:
+      'スキルの作成にはスキルの管理権限が必要です。管理者に依頼してください。',
+    noMatch: '検索またはフィルターに一致するスキルはありません。',
+    search: '名前または説明で検索',
   },
   runWait: {
     capacity:
@@ -2412,6 +2466,21 @@ const jaJP: LocaleResource<typeof enUS> = {
       none: '過去30日間の実行はありません。',
       loadFailed: '使用量を読み込めませんでした',
     },
+  },
+  format: {
+    accountWindow: 'アカウント',
+    days: '{{count}}日',
+    hours: '{{count}}時間',
+    minutes: '{{count}}分',
+    seconds: '{{count}}秒',
+    hoursMinutes: '{{hours}}時間{{minutes}}分',
+    minutesSeconds: '{{minutes}}分{{seconds}}秒',
+  },
+  pagination: {
+    previous: '前へ',
+    next: '次へ',
+    page: '{{page}} / {{pages}} ページ',
+    total: '全 {{count}} 件',
   },
 };
 
