@@ -286,30 +286,12 @@ export class OnlineAgentConfigurator {
     const enteringPrompt = result.systemPrompt;
     // A variable update revisits the selected providers, but global configuration is a conversation snapshot.
     let globalSkills = previous?.skillSources?.global ?? [];
-    if (
-      previous &&
-      !previous.skillSources &&
-      selectedScopes &&
-      (!previous.agentId || previous.agentId === 'online')
-    ) {
-      // Older snapshots only stored the effective list. Recover still-selected global skills from their providers.
-      for (const layer of this.globals) {
-        const scope =
-          typeof layer === 'function'
-            ? await layer({
-                ...context,
-                variable: result.variable,
-                systemPrompt: enteringPrompt,
-              })
-            : layer;
-        if (scope.skill)
-          globalSkills = scope.skill.filter((id) =>
-            previous.skill?.includes(id),
-          );
-      }
-    }
     let selectedSkills: string[] | undefined;
     let teamSkills: string[] = [];
+    const addedScopes = options.scope?.filter(
+      (name) => !previous?.scope.includes(name),
+    );
+    let switchSelectsSkills = false;
     for (const { value: layer, selected, revisited, name } of layers) {
       const current: OnlineAgentContext = {
         ...context,
@@ -342,6 +324,14 @@ export class OnlineAgentConfigurator {
         hasTools = true;
       }
       if (scope.skill !== undefined && layer !== options) {
+        // A shared scope may be revisited along with a newly added page. Only the new
+        // scopes replace an explicit selection; on removal or reordering, consider the remaining scopes.
+        if (
+          name !== undefined &&
+          changedScopes &&
+          (!addedScopes?.length || addedScopes.includes(name))
+        )
+          switchSelectsSkills = true;
         if (name === CHAT_AGENT_SCOPE) teamSkills = scope.skill;
         else if (selected) selectedSkills = scope.skill;
         else globalSkills = scope.skill;
@@ -450,10 +440,17 @@ export class OnlineAgentConfigurator {
           systemPrompt: result.systemPrompt,
         });
     }
-    const explicitSkills =
-      options.skill ??
-      (changedScopes ? undefined : previous?.skillSources?.explicit);
-    if (!previous || selectedScopes || options.skill !== undefined) {
+    const native = !result.agentId || result.agentId === 'online';
+    // A legacy native snapshot only has the effective list. Keep it, including an empty
+    // selection, until the caller explicitly sets skills; scope refreshes cannot recover its origin.
+    if (
+      !previous ||
+      options.skill !== undefined ||
+      (selectedScopes && (!native || previous.skillSources))
+    ) {
+      const explicitSkills =
+        options.skill ??
+        (switchSelectsSkills ? undefined : previous?.skillSources?.explicit);
       result.skill = [
         ...new Set(
           explicitSkills ?? [
@@ -462,15 +459,14 @@ export class OnlineAgentConfigurator {
           ],
         ),
       ];
-      if (!result.agentId || result.agentId === 'online')
+      if (native)
         result.skillSources = {
           global: [...globalSkills],
           ...(explicitSkills ? { explicit: [...explicitSkills] } : {}),
         };
     }
     if (options.scope !== undefined) result.scope = [...options.scope];
-    if (!hasTools && (!result.agentId || result.agentId === 'online'))
-      result.tool = ['bash', 'skill'];
+    if (!hasTools && native) result.tool = ['bash', 'skill'];
     if (
       result.skill.length &&
       (!result.tool.includes('bash') || !result.tool.includes('skill'))

@@ -104,10 +104,124 @@ describe('OnlineAgent default tools', () => {
     expect(
       (await c.resolve(context, { scope: [CHAT_AGENT_SCOPE] }, explicit)).skill,
     ).toEqual(refreshed.skill);
-    const { skillSources: _sources, ...legacy } = config;
-    expect((await c.resolve(context, update, legacy, true)).skill).toEqual(
-      refreshed.skill,
+  });
+
+  it.each([
+    { saved: ['draft'], scope: ['page'] },
+    { saved: [], scope: ['page', CHAT_AGENT_SCOPE] },
+  ])(
+    'keeps a legacy skill selection $saved through variable and scope changes until a caller replaces it',
+    async ({ saved, scope }) => {
+      const c = new OnlineAgentConfigurator();
+      c.registerOnlineAgentScope('page', {
+        systemPromptTemplate: {
+          variableSchema: z.object({ query: z.string() }),
+          template: () => '',
+        },
+      });
+      registerChatAgentScope(c, { attached: async () => ['team'] });
+      // This is the persisted shape before skill provenance was recorded.
+      const legacy = {
+        scope,
+        systemPrompt: '',
+        tool: ['bash', 'skill'],
+        toolVersions: { bash: '1', skill: '1' },
+        skill: saved,
+      };
+      const update = { context: { variable: { query: 'updated' } } };
+      const refreshed = await c.resolve(context, update, legacy, true);
+      expect(refreshed.variable).toEqual({ query: 'updated' });
+      expect(refreshed.skill).toEqual(saved);
+      const switched = await c.resolve(
+        context,
+        { scope: [CHAT_AGENT_SCOPE] },
+        refreshed,
+        true,
+      );
+      expect(switched.skill).toEqual(saved);
+      const replaced = await c.resolve(
+        context,
+        { skill: ['replacement'] },
+        switched,
+      );
+      expect((await c.resolve(context, {}, replaced)).skill).toEqual([
+        'replacement',
+      ]);
+    },
+  );
+
+  it('updates legacy page variables while the global provider is unavailable', async () => {
+    const c = new OnlineAgentConfigurator();
+    const unavailable = vi.fn(() => {
+      throw new Error('Global provider offline');
+    });
+    c.registerOnlineAgentGlobalScope(unavailable);
+    c.registerOnlineAgentScope('page', {
+      systemPromptTemplate: {
+        variableSchema: z.object({ query: z.string() }),
+        template: () => '',
+      },
+    });
+    const legacy = {
+      scope: ['page'],
+      systemPrompt: '',
+      tool: [],
+      toolVersions: {},
+      skill: [],
+    };
+    const result = await c.resolve(
+      context,
+      { context: { variable: { query: 'updated' } } },
+      legacy,
+      true,
     );
+    expect(unavailable).not.toHaveBeenCalled();
+    expect(result.variable).toEqual({ query: 'updated' });
+  });
+
+  it.each([{ selection: [] }, { selection: ['draft'] }])(
+    'preserves explicit skills $selection across prompt-only pages',
+    async ({ selection }) => {
+      const c = new OnlineAgentConfigurator();
+      c.registerOnlineAgentGlobalScope({ skill: ['global'] });
+      c.registerOnlineAgentScope('a', { systemPromptTemplate: 'A' });
+      c.registerOnlineAgentScope('b', { systemPromptTemplate: 'B' });
+      c.registerOnlineAgentScope('empty', { skill: [] });
+      const initial = await c.resolve(context, {
+        scope: ['a'],
+        skill: selection,
+      });
+      const switched = await c.resolve(context, { scope: ['b'] }, initial);
+      expect(switched.systemPrompt).toBe('B');
+      expect(switched.skill).toEqual(selection);
+      expect(
+        (await c.resolve(context, { scope: ['empty'] }, switched)).skill,
+      ).toEqual([]);
+    },
+  );
+
+  it('keeps an opt-out when a prompt-only page replaces another beside the same team scope', async () => {
+    const c = new OnlineAgentConfigurator();
+    registerChatAgentScope(c, { attached: async () => ['team'] });
+    c.registerOnlineAgentScope('a', { systemPromptTemplate: 'A' });
+    c.registerOnlineAgentScope('b', { systemPromptTemplate: 'B' });
+    c.registerOnlineAgentScope('design', { skill: ['design'] });
+    const initial = await c.resolve(context, {
+      scope: ['a', CHAT_AGENT_SCOPE],
+      skill: [],
+    });
+    const next = await c.resolve(
+      context,
+      { scope: ['b', CHAT_AGENT_SCOPE] },
+      initial,
+    );
+    expect(next.skill).toEqual([]);
+    const design = await c.resolve(
+      context,
+      { scope: ['design', CHAT_AGENT_SCOPE] },
+      next,
+    );
+    expect(design.skill).toEqual(['design', 'team']);
   });
 
   it('preserves global, named scope and explicit tool replacements, including opt-out', async () => {
