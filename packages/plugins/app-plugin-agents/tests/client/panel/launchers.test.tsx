@@ -20,6 +20,8 @@ import { ChatPanelPreloadContext } from '../../../client/shell/panel-preload.js'
 const panel = {
   available: true,
   open: false,
+  onChatPage: false,
+  chatPageReadOnly: false,
   toggleChat: vi.fn(),
   openChat: vi.fn(),
 };
@@ -39,6 +41,8 @@ function renderWith(node: ReactElement): ReturnType<typeof render> {
 beforeEach(() => {
   panel.available = true;
   panel.open = false;
+  panel.onChatPage = false;
+  panel.chatPageReadOnly = false;
   panel.toggleChat.mockClear();
   panel.openChat.mockClear();
 });
@@ -87,6 +91,30 @@ describe('AgentHeaderButton', () => {
       'aria-expanded',
       'true',
     );
+  });
+
+  it('shows itself pressed on a full-page conversation, where it goes to the message box', () => {
+    panel.onChatPage = true;
+    renderWith(<AgentHeaderButton />);
+    const button = screen.getByRole('button', {
+      name: 'Go to the message box',
+    });
+    expect(button).toHaveAttribute('data-active');
+    expect(button).not.toHaveAttribute('aria-expanded');
+    fireEvent.click(button);
+    expect(panel.toggleChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('is disabled on a page with no message box, such as a shared snapshot, and says why', () => {
+    panel.onChatPage = true;
+    panel.chatPageReadOnly = true;
+    renderWith(<AgentHeaderButton />);
+    const button = screen.getByRole('button', {
+      name: 'This shared conversation is read-only',
+    });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(panel.toggleChat).not.toHaveBeenCalled();
   });
 
   it('renders nothing where the viewer may not chat', () => {

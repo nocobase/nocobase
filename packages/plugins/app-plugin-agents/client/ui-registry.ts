@@ -324,7 +324,11 @@ export interface AgentPreferenceSectionRegistration {
   /** Unique; registering the same key again replaces it. */
   readonly key: string;
   readonly component: ComponentType;
-  /** Lower first; the plugin's own sections are at 0, 100, 200 and 300. Defaults to 1000. */
+  /**
+   * Lower first; defaults to 1000, after the plugin's own: the preferences card (default agent, reasoning effort and
+   * runner preference) at 0, the runtimes the person added at 200 and their usage at 300. At the same order the plugin's
+   * own come first, then registrations in the order they were made.
+   */
   readonly order?: number;
 }
 

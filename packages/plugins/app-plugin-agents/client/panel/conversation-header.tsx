@@ -2,7 +2,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { CONVERSATION_TITLE_MAX } from '../../shared/conversations.js';
 import {
   ArrowLeftIcon,
-  ExternalLinkIcon,
+  FullscreenIcon,
   HistoryIcon,
   SquarePenIcon,
   ListIcon,
@@ -12,9 +12,11 @@ import {
   PlusIcon,
   Maximize2Icon,
   Minimize2Icon,
+  PictureInPicture2Icon,
 } from 'lucide-react';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
+import { Skeleton } from '../components/ui/skeleton.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +39,12 @@ export interface ConversationHeaderProps {
   readonly expanded?: boolean;
   /** Opens the conversation on the application's full-page view. */
   readonly onOpenPage?: (() => void) | undefined;
+  /** Shows the full-page button disabled, with why: a message is being sent and cannot move yet. */
+  readonly openPageBlocked?: boolean;
+  /** From a full-page view: moves the conversation to the side panel. */
+  readonly onOpenInPanel?: (() => void) | undefined;
+  /** The conversation is loading: a placeholder stands in for its title. */
+  readonly loading?: boolean;
   /**
    * Receives the element the conversation's choices (agent, model, thinking level) render into: given, the controls
    * share the first row with them and the title moves to a row of its own, as in the panel.
@@ -64,6 +72,9 @@ export function ConversationHeader({
   onExpand,
   expanded = false,
   onOpenPage,
+  openPageBlocked = false,
+  onOpenInPanel,
+  loading = false,
   choiceSlot,
   metadata,
   summary,
@@ -101,7 +112,9 @@ export function ConversationHeader({
             {choiceSlot ? <ListIcon /> : <ArrowLeftIcon />}
           </Button>
         )}
-        {choiceSlot ? null : (
+        {choiceSlot ? null : loading ? (
+          <TitlePlaceholder />
+        ) : (
           <ConversationHeading title={title} onRename={onRename} />
         )}
         {onNew && (
@@ -134,10 +147,25 @@ export function ConversationHeader({
             size='icon-sm'
             data-testid='chat-open-page'
             aria-label={t('chat.openPage')}
-            title={t('chat.openPage')}
+            title={t(
+              openPageBlocked ? 'chat.openPageSending' : 'chat.openPage',
+            )}
+            disabled={openPageBlocked}
             onClick={onOpenPage}
           >
-            <ExternalLinkIcon />
+            <FullscreenIcon />
+          </Button>
+        )}
+        {onOpenInPanel && (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            data-testid='chat-page-dock'
+            aria-label={t('chat.openInPanel')}
+            title={t('chat.openInPanel')}
+            onClick={onOpenInPanel}
+          >
+            <PictureInPicture2Icon />
           </Button>
         )}
         {onToggleDetails && (
@@ -192,7 +220,11 @@ export function ConversationHeader({
       </div>
       {choiceSlot ? (
         <div className='flex min-w-0 items-center'>
-          <ConversationHeading title={title} onRename={onRename} />
+          {loading ? (
+            <TitlePlaceholder />
+          ) : (
+            <ConversationHeading title={title} onRename={onRename} />
+          )}
         </div>
       ) : null}
       {metadata && (
@@ -202,6 +234,20 @@ export function ConversationHeader({
       )}
       {summary}
     </header>
+  );
+}
+
+function TitlePlaceholder(): ReactElement {
+  const { t } = useChatTranslation();
+  return (
+    <div
+      role='status'
+      aria-label={t('chat.loading')}
+      className='min-w-0 flex-1 px-1'
+      data-testid='chat-title-loading'
+    >
+      <Skeleton className='h-5 w-40 max-w-full' />
+    </div>
   );
 }
 

@@ -1705,6 +1705,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     restoreSize: 'Voltar ao painel lateral',
     openPage: 'Abrir em tela cheia',
     openInPanel: 'Abrir no painel lateral',
+    openPageSending: 'Abre em tela cheia quando a mensagem for enviada',
+    focusPageComposer: 'Ir para a caixa de mensagem',
+    pageReadOnly: 'Esta conversa compartilhada é somente leitura',
+    resizePanel: 'Redimensionar o painel',
+    emptyDescriptionPage:
+      'Pergunte qualquer coisa ou descreva o trabalho a organizar.',
     more: 'Mais',
     newConversation: 'Nova conversa',
     rename: 'Renomear',
@@ -2400,7 +2406,14 @@ const ptBR: LocaleResource<typeof enUS> = {
     title: 'Agente',
     description:
       'Suas configurações de agente: o destino das novas conversas, os ambientes adicionados e o consumo das suas execuções.',
-    defaultAgent: { title: 'Meu agente padrão' },
+    refreshFailed:
+      'Não foi possível atualizar. Exibindo o que foi carregado antes.',
+    preferences: { title: 'Preferências' },
+    defaultAgent: {
+      title: 'Meu agente padrão',
+      description: 'As novas conversas que você iniciar vão para este agente.',
+      none: 'Ainda não há nenhum agente disponível para você. Peça a um administrador para adicionar um ou permitir que você converse com algum.',
+    },
     effort: {
       title: 'Esforço de raciocínio',
       description:
@@ -2409,13 +2422,35 @@ const ptBR: LocaleResource<typeof enUS> = {
       default: 'Padrão de cada agente',
       saved: 'Esforço de raciocínio salvo',
     },
+    runner: {
+      label: 'Preferência de ambiente de execução',
+      description:
+        'Para quais ambientes de execução as execuções dos seus agentes de programação vão primeiro. Se estiverem ocupados, offline ou não puderem executá-la, o outro tipo assume. Vale para as execuções enfileiradas a partir de agora.',
+      auto: 'Automático',
+      personal: 'Primeiro meus ambientes',
+      team: 'Primeiro os ambientes da equipe',
+      saved: 'Preferência de ambiente de execução salva',
+    },
     runtimes: {
       title: 'Ambientes de execução que adicionei',
       description:
-        'Ambientes pessoais executam apenas os seus trabalhos. Adicione um na página de ambientes de execução nas configurações do sistema ou fale com um administrador.',
+        'Um ambiente pessoal executa apenas os seus trabalhos; um compartilhado com a equipe também executa os da equipe.',
+      askAdmin:
+        'Para adicionar um ambiente de execução, fale com um administrador.',
+      add: 'Adicionar um ambiente de execução',
+      shared: 'Compartilhado com a equipe',
       none: 'Você ainda não adicionou um ambiente de execução.',
       loadFailed: 'Não foi possível carregar seus ambientes de execução',
-      status: { online: 'Online', offline: 'Offline', revoked: 'Revogado' },
+      status: {
+        online: 'Online',
+        busy: 'Ocupado',
+        low_disk: 'Pouco espaço em disco',
+        offline: 'Offline',
+        revoked: 'Revogado',
+        upgrade_required: 'Atualização necessária',
+        updatePending: 'Aguardando atualização',
+        pruning: 'Limpando',
+      },
     },
     usage: {
       title: 'Meu consumo',
@@ -2423,6 +2458,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       runs: 'Execuções',
       tokens: 'Fichas',
       cost: 'Custo estimado',
+      agent: 'Agente',
+      unknownAgent: 'Agente excluído',
+      unpriced:
+        'O custo estimado cobre {{priced}} de {{total}} execuções; as demais usaram modelos sem preço.',
+      none: 'Você não tem execuções nos últimos 30 dias.',
       loadFailed: 'Não foi possível carregar seu consumo',
     },
   },

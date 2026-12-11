@@ -1,85 +1,108 @@
 /**
  * "My default chat agent", for the person's preferences: which agent their new conversations go to (any Chat Agent or
- * Coding Agent they may chat with, or the system default), chosen with the agent picker as a form field. The application places the field
- * (for example, its Preferences page).
+ * Coding Agent they may chat with, or the system default), chosen with the agent picker. It renders as one preference
+ * row — label and description, then the control — which sits beside the label in a wide `FieldGroup` and below it in a
+ * narrow one. The application places the field (for example, its Preferences page).
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ReactElement } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import type { ReactElement, ReactNode } from 'react';
 
-import type {
-  ChatAgent,
-  ChatPreferences,
-  ChatPreferencesPatch,
-} from '../../shared/conversations.js';
+import { ACCESS_NAMESPACE } from '../../shared/access.js';
+import type { ChatAgent, ChatPreferences } from '../../shared/conversations.js';
 import { AvailabilityDot } from '../components/availability-dot.js';
 import { chatKeys } from '../chat/keys.js';
-import { useChatAgents, useChatApi } from '../chat/use-chat.js';
+import { useChatAgents } from '../chat/use-chat.js';
 import { AgLoadError } from '../components/ag-states.js';
 import { AgTag } from '../components/ag-tag.js';
 import { AgentPicker } from '../components/agent-picker.js';
-import { Field, FieldDescription, FieldLabel } from '../components/ui/field.js';
-import { Skeleton } from '../components/ui/skeleton.js';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '../components/ui/field.js';
 import { useAgentPickerLabels } from '../hooks/use-agent-picker-labels.js';
-import { useNotify } from '../hooks/use-notify.js';
 import { useAgentText } from '../hooks/use-vocabulary.js';
+import {
+  LoadingSkeleton,
+  PreferenceControl,
+  RefreshFailed,
+} from './preferences.js';
+import {
+  useChatPreferences,
+  useSaveChatPreferences,
+} from './use-chat-preferences.js';
+
+const ID = 'ag-profile-default-agent';
 
 export function DefaultAgentPreference(): ReactElement {
-  const { t } = useTranslation();
-  const api = useChatApi();
-  const preferences = useQuery({
-    queryKey: chatKeys.preferences,
-    queryFn: () => api.preferences(),
-    retry: false,
-  });
+  const { t } = useTranslation(ACCESS_NAMESPACE);
+  const preferences = useChatPreferences();
   const agents = useChatAgents();
-  if (preferences.isError || agents.isError)
-    return (
-      <AgLoadError
-        title={t('chatProfile.loadFailed')}
-        error={preferences.error ?? agents.error}
-        onRetry={() => {
-          void preferences.refetch();
-          void agents.refetch();
-        }}
-      />
-    );
+  const retry = (): void => {
+    void preferences.refetch();
+    void agents.refetch();
+  };
+  let control: ReactNode;
   if (!preferences.data || !agents.data)
-    return (
-      <Skeleton
-        className='h-16'
-        role='status'
-        aria-label={t('common.loading')}
+    control =
+      preferences.isError || agents.isError ? (
+        <AgLoadError
+          title={t('chatProfile.loadFailed')}
+          error={preferences.error ?? agents.error}
+          onRetry={retry}
+        />
+      ) : (
+        <LoadingSkeleton className='h-9 w-full' />
+      );
+  else if (agents.data.length === 0) control = null;
+  else
+    control = (
+      <DefaultAgentControl
+        preferences={preferences.data}
+        agents={agents.data}
+        refreshFailed={
+          preferences.isError || agents.isError ? (
+            <RefreshFailed onRetry={retry} />
+          ) : null
+        }
       />
     );
+  const empty = agents.data?.length === 0;
   return (
-    <DefaultAgentField preferences={preferences.data} agents={agents.data} />
+    <Field orientation='responsive' data-testid='profile-agent'>
+      <FieldContent>
+        <FieldLabel htmlFor={empty ? undefined : ID}>
+          {t('chatProfile.defaultAgent')}
+        </FieldLabel>
+        <FieldDescription
+          data-testid={empty ? 'profile-agent-empty' : undefined}
+        >
+          {empty ? t('me.defaultAgent.none') : t('me.defaultAgent.description')}
+        </FieldDescription>
+      </FieldContent>
+      {control === null ? null : (
+        <PreferenceControl>{control}</PreferenceControl>
+      )}
+    </Field>
   );
 }
 
-function DefaultAgentField({
+function DefaultAgentControl({
   preferences,
   agents,
+  refreshFailed,
 }: {
   readonly preferences: ChatPreferences;
   readonly agents: readonly ChatAgent[];
+  readonly refreshFailed: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(ACCESS_NAMESPACE);
   const text = useAgentText();
-  const api = useChatApi();
-  const notify = useNotify();
   const queryClient = useQueryClient();
-  const save = useMutation({
-    mutationFn: (patch: ChatPreferencesPatch) => api.updatePreferences(patch),
-    onSuccess: (next) => {
-      queryClient.setQueryData(chatKeys.preferences, next);
-      void queryClient.invalidateQueries({ queryKey: chatKeys.agents });
-      notify.success(t('chatProfile.saved'));
-    },
-    onError: (error) => {
-      void queryClient.invalidateQueries({ queryKey: chatKeys.preferences });
-      notify.error(error);
-    },
+  const save = useSaveChatPreferences(t('chatProfile.saved'), () => {
+    void queryClient.invalidateQueries({ queryKey: chatKeys.agents });
   });
   const labels = useAgentPickerLabels(t('chatProfile.defaultAgent'));
   const system = agents.find((agent) => agent.isSystemDefault) ?? null;
@@ -94,12 +117,9 @@ function DefaultAgentField({
   const chosen = agents.find((agent) => agent.id === current) ?? system;
 
   return (
-    <Field data-testid='profile-agent'>
-      <FieldLabel htmlFor='ag-profile-default-agent'>
-        {t('chatProfile.defaultAgent')}
-      </FieldLabel>
+    <>
       <AgentPicker
-        id='ag-profile-default-agent'
+        id={ID}
         agents={agents}
         value={current}
         // The system default: no agent of the person's own.
@@ -125,10 +145,10 @@ function DefaultAgentField({
             save.mutate({ defaultAgentId: agentId });
         }}
         disabled={save.isPending}
-        className='sm:w-64'
+        className='w-full'
         data-testid='profile-default-agent'
       />
-      <FieldDescription className='flex flex-wrap items-center gap-1.5'>
+      <p className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
         {chosen ? (
           <>
             <AvailabilityDot availability={chosen.availability} />
@@ -144,7 +164,8 @@ function DefaultAgentField({
         ) : (
           t('chatProfile.noDefault')
         )}
-      </FieldDescription>
-    </Field>
+      </p>
+      {refreshFailed}
+    </>
   );
 }

@@ -166,9 +166,11 @@ describe('replaceable components', () => {
     renderPanel('release-plan');
     const panel = await screen.findByTestId('chat-panel');
     const customHeader = await within(panel).findByTestId('custom-header');
-    // Replacements can opt into a header slot; the default keeps choices in the composer.
-    expect(within(customHeader).queryByTestId('chat-header-choice')).toBeNull();
+    // The panel passes the header its choice slot; the default renders it, so the choices show once, in the header.
     expect(typeof header.at(-1)?.choiceSlot).toBe('function');
+    const slot = within(customHeader).getByTestId('chat-header-choice');
+    expect(await within(slot).findByTestId('chat-model-picker')).toBeVisible();
+    expect(within(panel).getAllByTestId('chat-model-picker')).toHaveLength(1);
     const customComposer = within(panel).getByTestId('custom-composer');
     expect(
       within(customComposer).getByTestId('chat-composer'),

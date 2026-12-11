@@ -381,7 +381,13 @@ const shellEnUS = {
     title: 'Agent',
     description:
       'Your own Agent settings: where your new conversations go, the runtimes you added and what your runs used.',
-    defaultAgent: { title: 'My default Agent' },
+    refreshFailed: 'Could not refresh. Showing what loaded earlier.',
+    preferences: { title: 'Preferences' },
+    defaultAgent: {
+      title: 'My default Agent',
+      description: 'New conversations you start go to this agent.',
+      none: 'No agent is available to you yet. Ask an administrator to add an agent or let you chat with one.',
+    },
     effort: {
       title: 'Reasoning effort',
       description:
@@ -390,13 +396,34 @@ const shellEnUS = {
       default: "Each agent's default",
       saved: 'Reasoning effort saved',
     },
+    runner: {
+      label: 'Runtime preference',
+      description:
+        'Which runtimes your Coding Agent runs go to first. When those are busy, offline or cannot run it, the other kind takes the run. Applies to runs queued from now on.',
+      auto: 'Automatic',
+      personal: 'My runtimes first',
+      team: 'Team runtimes first',
+      saved: 'Runtime preference saved',
+    },
     runtimes: {
       title: 'Runtimes I added',
       description:
-        'Personal runtimes run only your own work. Add one from the Runtimes page in System settings, or ask an administrator.',
+        'A personal runtime runs only your own work; one you shared with the team runs its work too.',
+      askAdmin: 'To add a runtime, ask an administrator.',
+      add: 'Add a runtime',
       none: 'You have not added a runtime.',
+      shared: 'Shared with team',
       loadFailed: 'Could not load your runtimes',
-      status: { online: 'Online', offline: 'Offline', revoked: 'Revoked' },
+      status: {
+        online: 'Online',
+        busy: 'Busy',
+        low_disk: 'Low disk space',
+        offline: 'Offline',
+        revoked: 'Revoked',
+        upgrade_required: 'Upgrade required',
+        updatePending: 'Waiting for update',
+        pruning: 'Cleaning up',
+      },
     },
     usage: {
       title: 'My usage',
@@ -404,6 +431,11 @@ const shellEnUS = {
       runs: 'Runs',
       tokens: 'Tokens',
       cost: 'Estimated cost',
+      agent: 'Agent',
+      unknownAgent: 'Deleted agent',
+      unpriced:
+        'The estimated cost covers {{priced}} of {{total}} runs; the others used models without a price.',
+      none: 'You have no runs in the last 30 days.',
       loadFailed: 'Could not load your usage',
     },
   },

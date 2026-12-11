@@ -1651,6 +1651,11 @@ const zhTW: LocaleResource<typeof enUS> = {
     restoreSize: '恢復為側欄',
     openPage: '全螢幕開啟',
     openInPanel: '在側欄中開啟',
+    openPageSending: '訊息送出後才能全螢幕開啟',
+    focusPageComposer: '前往輸入框',
+    pageReadOnly: '共享的對話為唯讀',
+    resizePanel: '調整面板寬度',
+    emptyDescriptionPage: '問任何問題，或描述要整理的工作。',
     more: '更多',
     newConversation: '新對話',
     rename: '修改標題',
@@ -2299,7 +2304,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     title: '代理',
     description:
       '你自己的 Agent 設定：新會話交給誰、你新增的執行環境，以及你的執行用量。',
-    defaultAgent: { title: '我的預設 Agent' },
+    refreshFailed: '重新整理失敗，顯示的是先前載入的內容。',
+    preferences: { title: '偏好' },
+    defaultAgent: {
+      title: '我的預設 Agent',
+      description: '你發起的新對話交給這個 Agent。',
+      none: '你還沒有可用的 Agent。請管理員新增 Agent，或允許你與某個 Agent 對話。',
+    },
     effort: {
       title: '推理強度',
       description:
@@ -2308,13 +2319,34 @@ const zhTW: LocaleResource<typeof enUS> = {
       default: '各 Agent 的預設',
       saved: '已儲存思考程度',
     },
+    runner: {
+      label: '執行環境偏好',
+      description:
+        '你的編碼 Agent 執行優先交給哪類執行環境。這類執行環境忙碌、離線或無法執行時，由另一類接手。對之後排隊的執行生效。',
+      auto: '自動',
+      personal: '優先我的執行環境',
+      team: '優先團隊執行環境',
+      saved: '已儲存執行環境偏好',
+    },
     runtimes: {
       title: '我新增的執行環境',
       description:
-        '個人執行環境只執行你自己的工作。可在系統設定的「執行環境」頁新增，或請管理員新增。',
+        '個人執行環境只執行你自己的工作；你共享給團隊的執行環境也執行團隊的工作。',
+      askAdmin: '如需新增執行環境，請聯絡管理員。',
+      add: '新增執行環境',
+      shared: '已共享給團隊',
       none: '你還沒有新增執行環境。',
       loadFailed: '無法載入你的執行環境',
-      status: { online: '線上', offline: '離線', revoked: '已撤銷' },
+      status: {
+        online: '線上',
+        busy: '忙碌',
+        low_disk: '磁碟空間不足',
+        offline: '離線',
+        revoked: '已撤銷',
+        upgrade_required: '需要升級',
+        updatePending: '等待更新',
+        pruning: '正在清理',
+      },
     },
     usage: {
       title: '我的用量',
@@ -2322,6 +2354,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       runs: '執行記錄',
       tokens: '代幣',
       cost: '預計費用',
+      agent: 'Agent',
+      unknownAgent: '已刪除的 Agent',
+      unpriced:
+        '預計費用涵蓋 {{total}} 次執行中的 {{priced}} 次；其餘執行使用的模型沒有價格。',
+      none: '你最近 30 天沒有執行。',
       loadFailed: '無法載入你的用量',
     },
   },

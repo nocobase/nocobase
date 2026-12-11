@@ -1662,6 +1662,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     restoreSize: 'サイドパネルに戻す',
     openPage: '全画面で開く',
     openInPanel: 'サイドパネルで開く',
+    openPageSending: 'メッセージの送信後に全画面で開けます',
+    focusPageComposer: '入力欄へ移動',
+    pageReadOnly: 'この共有された会話は読み取り専用です',
+    resizePanel: 'パネルの幅を変更',
+    emptyDescriptionPage:
+      '何でも質問するか、整理したい作業を説明してください。',
     more: 'その他',
     newConversation: '新しい会話',
     rename: '名前を変更',
@@ -2346,7 +2352,14 @@ const jaJP: LocaleResource<typeof enUS> = {
     title: 'エージェント',
     description:
       '新しい会話の相手、追加した実行環境、実行の使用量を確認・設定します。',
-    defaultAgent: { title: '個人の既定のエージェント' },
+    refreshFailed:
+      '更新できませんでした。以前に読み込んだ内容を表示しています。',
+    preferences: { title: '設定' },
+    defaultAgent: {
+      title: '個人の既定のエージェント',
+      description: '開始する新しい会話はこのエージェントに送られます。',
+      none: '利用できるエージェントがまだありません。管理者にエージェントの追加、またはエージェントとの会話の許可を依頼してください。',
+    },
     effort: {
       title: '推論の強さ',
       description:
@@ -2355,16 +2368,33 @@ const jaJP: LocaleResource<typeof enUS> = {
       default: '各エージェントの既定値',
       saved: '推論の強度を保存しました',
     },
+    runner: {
+      label: '実行環境の優先',
+      description:
+        'コーディングエージェントの実行を最初に割り当てる実行環境です。その実行環境が混雑中・オフライン・実行不可の場合は、もう一方が引き継ぎます。今後キューに入る実行に適用されます。',
+      auto: '自動',
+      personal: '自分の実行環境を優先',
+      team: 'チームの実行環境を優先',
+      saved: '実行環境の優先を保存しました',
+    },
     runtimes: {
       title: '自分が追加した実行環境',
       description:
-        '個人用実行環境は自分の作業だけを実行します。システム設定の実行環境ページで追加するか、管理者にご相談ください。',
+        '個人用実行環境は自分の作業だけを実行します。チームと共有した実行環境はチームの作業も実行します。',
+      askAdmin: '実行環境を追加するには、管理者にご相談ください。',
+      add: '実行環境を追加',
+      shared: 'チームと共有',
       none: '実行環境をまだ追加していません。',
       loadFailed: '実行環境を読み込めませんでした',
       status: {
         online: 'オンライン',
+        busy: '混雑中',
+        low_disk: 'ディスク容量不足',
         offline: 'オフライン',
         revoked: '取り消し済み',
+        upgrade_required: 'アップグレードが必要',
+        updatePending: '更新待ち',
+        pruning: 'クリーンアップ中',
       },
     },
     usage: {
@@ -2373,6 +2403,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       runs: '実行',
       tokens: 'トークン',
       cost: '推定コスト',
+      agent: 'エージェント',
+      unknownAgent: '削除されたエージェント',
+      unpriced:
+        '推定コストは {{total}} 件中 {{priced}} 件の実行を対象としています。残りは価格のないモデルを使用しました。',
+      none: '過去30日間の実行はありません。',
       loadFailed: '使用量を読み込めませんでした',
     },
   },

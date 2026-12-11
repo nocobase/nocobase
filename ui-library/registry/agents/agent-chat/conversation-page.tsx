@@ -1,3 +1,4 @@
+import { usePageBreadcrumb } from '@nocobase/app-client';
 import { ShareConversation } from './share-conversation.js';
 import { ConversationHeader } from './conversation-header.js';
 /**
@@ -10,15 +11,19 @@ import { ConversationHeader } from './conversation-header.js';
  * The page puts its own value over the panel's (`ChatPanelScope`), so the view, the composer and the application's
  * extensions work here unchanged: selecting another conversation moves to its page, a new
  * conversation goes to `newConversationPath` (the application's place to start one), and nothing pinned to the panel
- * or drafted for it lands here. Arriving closes the panel, so the same conversation is never shown twice with two
- * composers; "Open in side panel" opens it there and goes back to where the person was before the page.
+ * or drafted for it lands here. While the page shows, the panel stays closed (`ChatPageTracking.enter`), so the same
+ * conversation is never shown twice with two composers; "Open in side panel" opens it there and goes back to where the
+ * person was before the chat pages, or to the home page.
  *
  * It needs `ChatProvider` with `conversationPath` above it.
  */
 import {
+  AgentsOptionsContext,
   CHAT_MOBILE_QUERY,
   CHAT_PANEL_ATTRIBUTE,
   ChatPanelScope,
+  sidePanelTarget,
+  useChatPages,
   useChatPageTracking,
   useChatPanel,
   useConversation,
@@ -27,6 +32,7 @@ import {
 } from '@nocobase/app-plugin-agents/client/chat';
 import {
   ArchiveIcon,
+  ArchiveRestoreIcon,
   HistoryIcon,
   MoreHorizontalIcon,
   Share2Icon,
@@ -35,6 +41,7 @@ import {
 } from 'lucide-react';
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -85,17 +92,9 @@ export function ChatConversationPage({
   const tracking = useChatPageTracking();
   const navigate = useNavigate();
   const pathOf = outer.conversationPath;
-
-  useEffect(() => tracking?.enter(), [tracking]);
-
-  // Arriving closes the panel: one conversation, one composer.
-  const { open, closeChat } = outer;
-  const arrivedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (arrivedRef.current === conversationId) return;
-    arrivedRef.current = conversationId;
-    if (open) closeChat();
-  }, [conversationId, open, closeChat]);
+  const { chatPath } = useContext(AgentsOptionsContext);
+  // Back from a shared snapshot: the conversation list, or the home page where the application has none.
+  const { list: hasList } = useChatPages(chatPath);
 
   const focusRef = useRef<(() => void) | null>(null);
   const registerComposer = useCallback((focus: () => void) => {
@@ -106,6 +105,16 @@ export function ChatConversationPage({
     };
   }, []);
   const focusComposer = useCallback(() => focusRef.current?.(), []);
+  // The panel stays closed while the page shows; the Agent button and ⌘J / Ctrl+J come to this composer, and are
+  // disabled on a shared conversation's snapshot, which has none.
+  const readOnly = Boolean(
+    useConversation(conversationId, { passive: true }).data?.snapshot,
+  );
+  useEffect(() => tracking?.enter(), [tracking]);
+  useEffect(() => {
+    tracking?.composer({ focus: focusComposer, readOnly });
+  }, [tracking, focusComposer, readOnly]);
+  useEffect(() => () => tracking?.composer(null), [tracking]);
 
   const select = useCallback(
     (id: string | null) => {
@@ -140,9 +149,10 @@ export function ChatConversationPage({
   );
 
   function dock(): void {
+    // The panel shows once this page has left, at a location outside the chat pages.
     outer.openChat({ conversationId, view: 'chat' });
     outer.setMode('docked');
-    void navigate(tracking?.returnTo() ?? newConversationPath);
+    void navigate(sidePanelTarget(tracking?.returnTo(), chatPath));
   }
 
   return (
@@ -156,6 +166,7 @@ export function ChatConversationPage({
         <PageBar
           conversationId={conversationId}
           onNew={() => select(null)}
+          onList={() => void navigate(hasList ? chatPath : '/')}
           onOpen={select}
           onDock={dock}
         />
@@ -172,11 +183,14 @@ export function ChatConversationPage({
 function PageBar({
   conversationId,
   onNew,
+  onList,
   onOpen,
   onDock,
 }: {
   readonly conversationId: string;
   readonly onNew: () => void;
+  /** Back from a shared conversation's snapshot: the person's conversation list. */
+  readonly onList: () => void;
   readonly onOpen: (conversationId: string) => void;
   readonly onDock: () => void;
 }): ReactElement {
@@ -190,10 +204,12 @@ function PageBar({
   const shown = conversation
     ? conversation.title?.trim() || t('chat.untitled')
     : '';
+  // The page's own trail: the conversation's title, once it has loaded.
+  usePageBreadcrumb(conversation ? [{ label: shown }] : null);
 
   if (conversation?.snapshot)
     return (
-      <ConversationHeader title={shown} onBack={onNew} onClose={undefined} />
+      <ConversationHeader title={shown} onBack={onList} onClose={undefined} />
     );
   return (
     // The header lines up with the messages' column, as the title of what is under it.
@@ -263,15 +279,21 @@ function PageBar({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => {
+                  const archiving = !conversation.archivedAt;
                   actions.archive.mutate({
                     id: conversation.id,
-                    archived: true,
+                    archived: archiving,
                   });
-                  onNew();
+                  // An archived conversation leaves for a new one; a restored one stays open.
+                  if (archiving) onNew();
                 }}
               >
-                <ArchiveIcon />
-                {t('chat.archive')}
+                {conversation.archivedAt ? (
+                  <ArchiveRestoreIcon />
+                ) : (
+                  <ArchiveIcon />
+                )}
+                {t(conversation.archivedAt ? 'chat.unarchive' : 'chat.archive')}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

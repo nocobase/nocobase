@@ -1650,6 +1650,12 @@ const idID: LocaleResource<typeof enUS> = {
     restoreSize: 'Kembali ke panel samping',
     openPage: 'Buka layar penuh',
     openInPanel: 'Buka di panel samping',
+    openPageSending: 'Terbuka layar penuh setelah pesan terkirim',
+    focusPageComposer: 'Ke kotak pesan',
+    pageReadOnly: 'Percakapan bersama ini hanya dapat dibaca',
+    resizePanel: 'Ubah lebar panel',
+    emptyDescriptionPage:
+      'Tanyakan apa saja, atau jelaskan pekerjaan yang ingin diatur.',
     more: 'Lainnya',
     newConversation: 'Percakapan baru',
     rename: 'Ganti nama',
@@ -2332,7 +2338,14 @@ const idID: LocaleResource<typeof enUS> = {
     title: 'Agen',
     description:
       'Pengaturan agen pribadi Anda: tujuan percakapan baru, lingkungan yang Anda tambahkan, dan penggunaan oleh eksekusi Anda.',
-    defaultAgent: { title: 'Agen bawaan saya' },
+    refreshFailed:
+      'Gagal memperbarui. Menampilkan data yang dimuat sebelumnya.',
+    preferences: { title: 'Preferensi' },
+    defaultAgent: {
+      title: 'Agen bawaan saya',
+      description: 'Percakapan baru yang Anda mulai diarahkan ke agen ini.',
+      none: 'Belum ada agen yang tersedia untuk Anda. Minta administrator menambahkan agen atau mengizinkan Anda mengobrol dengan salah satunya.',
+    },
     effort: {
       title: 'Upaya penalaran',
       description:
@@ -2341,13 +2354,34 @@ const idID: LocaleResource<typeof enUS> = {
       default: 'Bawaan setiap agen',
       saved: 'Tingkat penalaran disimpan',
     },
+    runner: {
+      label: 'Preferensi lingkungan eksekusi',
+      description:
+        'Lingkungan eksekusi mana yang lebih dulu menerima eksekusi Agen Koding Anda. Jika sedang sibuk, luring, atau tidak dapat menjalankannya, jenis lainnya yang mengambil alih. Berlaku untuk eksekusi yang diantrekan mulai sekarang.',
+      auto: 'Otomatis',
+      personal: 'Utamakan lingkungan saya',
+      team: 'Utamakan lingkungan tim',
+      saved: 'Preferensi lingkungan eksekusi disimpan',
+    },
     runtimes: {
       title: 'Lingkungan eksekusi yang saya tambahkan',
       description:
-        'Lingkungan pribadi hanya menjalankan pekerjaan Anda. Tambahkan lingkungan melalui halaman Lingkungan eksekusi di Pengaturan sistem atau hubungi administrator.',
+        'Lingkungan pribadi hanya menjalankan pekerjaan Anda sendiri; lingkungan yang Anda bagikan ke tim juga menjalankan pekerjaan tim.',
+      askAdmin: 'Untuk menambahkan lingkungan eksekusi, hubungi administrator.',
+      add: 'Tambahkan lingkungan eksekusi',
+      shared: 'Dibagikan ke tim',
       none: 'Anda belum menambahkan lingkungan eksekusi.',
       loadFailed: 'Gagal memuat lingkungan eksekusi Anda',
-      status: { online: 'Daring', offline: 'Luring', revoked: 'Dicabut' },
+      status: {
+        online: 'Daring',
+        busy: 'Sibuk',
+        low_disk: 'Ruang disk menipis',
+        offline: 'Luring',
+        revoked: 'Dicabut',
+        upgrade_required: 'Perlu peningkatan',
+        updatePending: 'Menunggu pembaruan',
+        pruning: 'Sedang dibersihkan',
+      },
     },
     usage: {
       title: 'Penggunaan saya',
@@ -2355,6 +2389,11 @@ const idID: LocaleResource<typeof enUS> = {
       runs: 'Proses',
       tokens: 'Token',
       cost: 'Perkiraan biaya',
+      agent: 'Agen',
+      unknownAgent: 'Agen yang dihapus',
+      unpriced:
+        'Perkiraan biaya mencakup {{priced}} dari {{total}} eksekusi; sisanya memakai model tanpa harga.',
+      none: 'Anda tidak memiliki eksekusi dalam 30 hari terakhir.',
       loadFailed: 'Gagal memuat penggunaan Anda',
     },
   },

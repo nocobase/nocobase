@@ -919,7 +919,13 @@ function useStore(): Store {
 const replyTimers = new Set<ReturnType<typeof setTimeout>>();
 
 /** Puts the sample conversations back; the tests call it between cases. */
+/** What the full-page view last reported to the panel's tracking: how the Agent button reaches its composer. */
+export const pageComposer: { current: Chat.ChatPageComposer | null } = {
+  current: null,
+};
+
 export function resetChatDemo(): void {
+  pageComposer.current = null;
   generation++;
   for (const stop of stopReplies.values()) stop();
   stopReplies.clear();
@@ -1692,7 +1698,13 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
   );
 
   const tracking = useMemo<Chat.ChatPageTracking>(
-    () => ({ enter: () => noop, returnTo: () => null }),
+    () => ({
+      enter: () => noop,
+      composer: (composer) => {
+        pageComposer.current = composer;
+      },
+      returnTo: () => null,
+    }),
     [],
   );
 
@@ -2051,7 +2063,11 @@ export const useChatAttachments: typeof Chat.useChatAttachments = () =>
 function mutation<V>(
   run: (variables: V, options?: { onSuccess?: () => void }) => void,
 ): never {
-  return { mutate: run, isPending: false } as never;
+  return {
+    mutate: run,
+    mutateAsync: (variables: V) => Promise.resolve(run(variables)),
+    isPending: false,
+  } as never;
 }
 
 export const useConversationActions: typeof Chat.useConversationActions =
@@ -2196,7 +2212,15 @@ export const useChatApi: typeof Chat.useChatApi = () =>
       costUsd: null,
     }),
   }) as unknown as ReturnType<typeof Chat.useChatApi>;
-export { isChatShortcut } from '../../../../client/chat/panel-state.js';
+export {
+  CHAT_PANEL_MAX_WIDTH,
+  CHAT_PANEL_MIN_WIDTH,
+  CHAT_PANEL_WIDTH_STORAGE_KEY,
+  clampPanelWidth,
+  isChatShortcut,
+  readPanelWidth,
+  writePanelWidth,
+} from '../../../../client/chat/panel-state.js';
 
 export { AgentsOptionsContext } from '../../../../client/shell/options.js';
 export const CapturingPageDraftContext: typeof Chat.CapturingPageDraftContext =

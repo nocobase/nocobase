@@ -1711,6 +1711,12 @@ const esES: LocaleResource<typeof enUS> = {
     restoreSize: 'Volver al panel lateral',
     openPage: 'Abrir en pantalla completa',
     openInPanel: 'Abrir en el panel lateral',
+    openPageSending: 'Se abre a pantalla completa cuando se envíe el mensaje',
+    focusPageComposer: 'Ir al cuadro de mensaje',
+    pageReadOnly: 'Esta conversación compartida es de solo lectura',
+    resizePanel: 'Cambiar el ancho del panel',
+    emptyDescriptionPage:
+      'Pregunte lo que quiera o describa el trabajo que desea organizar.',
     more: 'Más',
     newConversation: 'Nueva conversación',
     rename: 'Cambiar nombre',
@@ -2413,7 +2419,13 @@ const esES: LocaleResource<typeof enUS> = {
     title: 'Agente',
     description:
       'Tus ajustes de agentes: el destino de las conversaciones nuevas, los entornos que has añadido y el consumo de tus ejecuciones.',
-    defaultAgent: { title: 'Mi agente predeterminado' },
+    refreshFailed: 'No se pudo actualizar. Se muestra lo que se cargó antes.',
+    preferences: { title: 'Preferencias' },
+    defaultAgent: {
+      title: 'Mi agente predeterminado',
+      description: 'Las conversaciones nuevas que inicies van a este agente.',
+      none: 'Aún no tienes ningún agente disponible. Pide a un administrador que añada uno o que te permita chatear con alguno.',
+    },
     effort: {
       title: 'Esfuerzo de razonamiento',
       description:
@@ -2422,16 +2434,34 @@ const esES: LocaleResource<typeof enUS> = {
       default: 'El valor predeterminado de cada agente',
       saved: 'Se ha guardado el esfuerzo de razonamiento',
     },
+    runner: {
+      label: 'Preferencia de entorno de ejecución',
+      description:
+        'A qué entornos de ejecución van primero las ejecuciones de tus agentes de programación. Si están ocupados, sin conexión o no pueden ejecutarla, la toma el otro tipo. Se aplica a las ejecuciones que se pongan en cola a partir de ahora.',
+      auto: 'Automático',
+      personal: 'Primero mis entornos',
+      team: 'Primero los entornos del equipo',
+      saved: 'Se ha guardado la preferencia de entorno de ejecución',
+    },
     runtimes: {
       title: 'Entornos de ejecución que he añadido',
       description:
-        'Los entornos personales solo ejecutan tus trabajos. Añade uno en la página de entornos de ejecución de los ajustes del sistema o consulta con un administrador.',
+        'Un entorno personal solo ejecuta tus propios trabajos; uno que compartiste con el equipo también ejecuta los del equipo.',
+      askAdmin:
+        'Para añadir un entorno de ejecución, consulta con un administrador.',
+      add: 'Añadir un entorno de ejecución',
+      shared: 'Compartido con el equipo',
       none: 'No has añadido ningún entorno de ejecución.',
       loadFailed: 'No se pudieron cargar tus entornos de ejecución',
       status: {
         online: 'En línea',
+        busy: 'Ocupado',
+        low_disk: 'Poco espacio en disco',
         offline: 'Sin conexión',
         revoked: 'Revocado',
+        upgrade_required: 'Requiere actualización',
+        updatePending: 'Esperando actualización',
+        pruning: 'Limpiando',
       },
     },
     usage: {
@@ -2440,6 +2470,11 @@ const esES: LocaleResource<typeof enUS> = {
       runs: 'Ejecuciones',
       tokens: 'Fichas',
       cost: 'Costo estimado',
+      agent: 'Agente',
+      unknownAgent: 'Agente eliminado',
+      unpriced:
+        'El costo estimado cubre {{priced}} de {{total}} ejecuciones; las demás usaron modelos sin precio.',
+      none: 'No tienes ejecuciones en los últimos 30 días.',
       loadFailed: 'No se pudo cargar tu consumo',
     },
   },

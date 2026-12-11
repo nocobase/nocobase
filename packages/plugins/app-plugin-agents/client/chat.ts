@@ -92,6 +92,7 @@ export {
   useChatPanel,
   useChatSources,
   type ChatDraft,
+  type ChatPageComposer,
   type ChatPageTracking,
   type ChatPanelValue,
   type ChatSourcesValue,
@@ -208,17 +209,27 @@ export {
 export {
   CHAT_DOCK_QUERY,
   CHAT_MOBILE_QUERY,
+  CHAT_PANEL_MAX_WIDTH,
+  CHAT_PANEL_MIN_WIDTH,
   CHAT_PANEL_STORAGE_KEY,
+  CHAT_PANEL_WIDTH_STORAGE_KEY,
   CHAT_PARAM,
   chatLinkSearch,
+  clampPanelWidth,
   isChatShortcut,
   modifierKeyLabel,
   readPanelState,
+  readPanelWidth,
+  writePanelWidth,
   type ChatPanelMode,
   type ChatPanelState,
   type ChatPanelView,
 } from './chat/panel-state.js';
-export { useChatPages, type ChatPages } from './chat/chat-pages.js';
+export {
+  sidePanelTarget,
+  useChatPages,
+  type ChatPages,
+} from './chat/chat-pages.js';
 
 const redirect: AppClientRouteComponentLoader = async () => {
   const [{ default: Redirect }, { withAgents: bind }] = await Promise.all([

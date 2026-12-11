@@ -18,9 +18,10 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,6 +30,8 @@ import {
   type ChatAgent,
   type ConversationDetail,
 } from '../../shared/conversations.js';
+import type { UsageReport, UsageRow } from '../../shared/reports.js';
+import { runner } from './fixtures.js';
 import {
   callsTo,
   clientMocks,
@@ -42,11 +45,23 @@ vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
 vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
+// Personal settings › Agent reads who is signed in; `pending` while the session loads.
+const auth = vi.hoisted(() => ({
+  userId: 'u1' as string | null,
+  isPending: false,
+}));
+vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthentication: () => ({
+    isPending: auth.isPending,
+    session: auth.userId ? { user: { id: auth.userId } } : null,
+  }),
+}));
 
 const {
   CHAT_PANEL_ATTRIBUTE,
   ChatProvider,
   useChatContextSource,
+  useChatPageTracking,
   useChatPanel,
   useChatSources,
 } = await import('../../client/chat/provider.js');
@@ -747,6 +762,64 @@ describe('ChatProvider', () => {
     );
   });
 
+  it('keeps the panel closed while a full-page conversation shows, where ⌘J goes to its message box', async () => {
+    const focus = vi.fn();
+    function ChatPage({ readOnly }: { readonly readOnly: boolean }): null {
+      const tracking = useChatPageTracking();
+      useEffect(() => tracking?.enter(), [tracking]);
+      useEffect(() => {
+        tracking?.composer({ focus, readOnly });
+      }, [tracking, readOnly]);
+      return null;
+    }
+    function Toggle(): ReactElement {
+      const [page, setPage] = useState(false);
+      const [readOnly, setReadOnly] = useState(false);
+      return (
+        <>
+          {page ? <ChatPage readOnly={readOnly} /> : null}
+          <button type='button' onClick={() => setPage(!page)}>
+            toggle page
+          </button>
+          <button type='button' onClick={() => setReadOnly(!readOnly)}>
+            toggle read-only
+          </button>
+        </>
+      );
+    }
+    renderChat(
+      '/issues',
+      <>
+        <Toggle />
+        <Probe />
+      </>,
+    );
+    fireEvent.click(screen.getByText('ask'));
+    await waitFor(() =>
+      expect(screen.getByTestId('panel')).toHaveTextContent('open chat'),
+    );
+    // Arriving on the page closes the panel: one conversation, one composer.
+    fireEvent.click(screen.getByText('toggle page'));
+    await waitFor(() =>
+      expect(screen.getByTestId('panel')).toHaveTextContent('closed'),
+    );
+    fireEvent.keyDown(window, { key: 'j', metaKey: true });
+    expect(focus).toHaveBeenCalledTimes(1);
+    // A page without a message box, such as a shared snapshot: the shortcut does nothing, as the button is disabled.
+    fireEvent.click(screen.getByText('toggle read-only'));
+    fireEvent.keyDown(window, { key: 'j', metaKey: true });
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('panel')).toHaveTextContent('closed');
+    fireEvent.click(screen.getByText('toggle read-only'));
+    // Opening it meanwhile, as "Open in side panel" does, shows it once the page has left.
+    fireEvent.click(screen.getByText('ask'));
+    expect(screen.getByTestId('panel')).toHaveTextContent('closed');
+    fireEvent.click(screen.getByText('toggle page'));
+    await waitFor(() =>
+      expect(screen.getByTestId('panel')).toHaveTextContent('open chat'),
+    );
+  });
+
   it('keeps a draft for the composer and what the page shows', async () => {
     function Page(): null {
       useChatContextSource({ kind: 'issue', id: 'i1', label: 'PM-1 Fix' });
@@ -894,5 +967,223 @@ describe('profile and presets', () => {
     expect(
       await screen.findByTestId('profile-effort-select'),
     ).toHaveTextContent('agents.effort.high');
+  });
+
+  it('saves which runtimes the person’s runs go to first', async () => {
+    let preferences = {
+      defaultAgentId: null as string | null,
+      runnerPreference: 'auto',
+      effort: null as string | null,
+    };
+    resetApi(
+      routes({
+        'agents/chatPreferences': () => preferences,
+        'PATCH agents/chatPreferences': (request) => {
+          preferences = { ...preferences, ...(request.json as object) };
+          return preferences;
+        },
+      }),
+    );
+    const { RunnerPreference } =
+      await import('../../client/profile/runner-preference.js');
+    renderChat('/profile', <RunnerPreference />);
+    const select = await screen.findByTestId('profile-runner-select');
+    expect(select).toHaveTextContent('me.runner.auto');
+    await userEvent.click(select);
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'me.runner.personal' }),
+    );
+    await waitFor(() => expect(preferences.runnerPreference).toBe('personal'));
+    expect(callsTo('PATCH', 'agents/chatPreferences').at(-1)?.json).toEqual({
+      runnerPreference: 'personal',
+    });
+  });
+
+  it('explains that no agent is available instead of offering the system default', async () => {
+    resetApi(
+      routes({
+        'agents/chatAgents': () => [],
+        'agents/chatPreferences': () => ({
+          defaultAgentId: null,
+          runnerPreference: 'auto',
+          effort: null,
+        }),
+      }),
+    );
+    const { DefaultAgentPreference } =
+      await import('../../client/profile/default-agent.js');
+    renderChat('/profile', <DefaultAgentPreference />);
+    expect(await screen.findByTestId('profile-agent-empty')).toHaveTextContent(
+      'me.defaultAgent.none',
+    );
+    expect(
+      screen.queryByTestId('profile-default-agent'),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('Personal settings › Agent', () => {
+  function usageRow(key: string, extra: Partial<UsageRow> = {}): UsageRow {
+    return {
+      key,
+      name: key,
+      runs: 2,
+      durationMs: 1000,
+      inputTokens: 500,
+      outputTokens: 100,
+      cacheReadTokens: 300,
+      cacheWriteTokens: 50,
+      reasoningTokens: 0,
+      cost: { USD: 1 },
+      pricedRuns: 2,
+      ...extra,
+    };
+  }
+
+  function usage(totals: UsageRow, rows: UsageRow[]): UsageReport {
+    return {
+      from: '2026-09-02',
+      to: '2026-10-01',
+      groupBy: 'agent',
+      rows,
+      totals,
+      daily: [],
+      unpricedModels: [],
+    };
+  }
+
+  const preferences = () => ({
+    defaultAgentId: null,
+    runnerPreference: 'auto',
+    effort: null,
+  });
+
+  beforeEach(() => {
+    auth.userId = 'u1';
+    auth.isPending = false;
+  });
+
+  it('places the registered sections by order among its own, and lists the person’s runtimes and usage', async () => {
+    resetApi(
+      routes({
+        'agents/chatPreferences': preferences,
+        'agents/runners': () => [
+          runner('mine', { name: 'Laptop', activeRuns: 1, slots: 1 }),
+          runner('shared', { name: 'Build box', trust: 'team' }),
+          runner('theirs', { name: 'Not mine', ownerUserId: 'u2' }),
+        ],
+        // The totals count cache reads and writes too: 500 + 100 + 300 + 50.
+        'agents/usage': () =>
+          usage(usageRow('total', { runs: 3, pricedRuns: 2 }), [
+            usageRow('Coder', { runs: 3, pricedRuns: 2 }),
+          ]),
+      }),
+      ['agents.runners/read'],
+    );
+    const { agentsUi } = await import('../../client/ui-registry.js');
+    const { AgentPreferenceSections } =
+      await import('../../client/pages/me/sections.js');
+    const removals = [
+      agentsUi.preferenceSections.add({
+        key: 'last',
+        component: () => <p data-testid='last' />,
+      }),
+      agentsUi.preferenceSections.add({
+        key: 'between',
+        order: 100,
+        component: () => <p data-testid='between' />,
+      }),
+      agentsUi.preferenceSections.add({
+        key: 'after-runtimes',
+        order: 200,
+        component: () => <p data-testid='after-runtimes' />,
+      }),
+    ];
+    try {
+      const { container } = render(
+        <QueryClientProvider client={chatClient()}>
+          <MemoryRouter>
+            <AgentPreferenceSections />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      await screen.findAllByTestId('me-runtime');
+      expect(
+        [...container.firstElementChild!.children].map((section) =>
+          section.getAttribute('data-testid'),
+        ),
+      ).toEqual([
+        'me-preferences',
+        'between',
+        'me-runtimes',
+        'after-runtimes',
+        'me-usage-section',
+        'last',
+      ]);
+      // The ones the person added, shared with the team or not, by what each is doing.
+      const runtimes = screen.getAllByTestId('me-runtime');
+      expect(runtimes.map((row) => row.textContent)).toEqual([
+        expect.stringContaining('Laptop'),
+        expect.stringContaining('Build box'),
+      ]);
+      expect(runtimes[0]).toHaveTextContent('me.runtimes.status.busy');
+      expect(runtimes[1]).toHaveTextContent('me.runtimes.shared');
+      expect(screen.getByTestId('me-runtimes-add')).toHaveAttribute(
+        'href',
+        '/settings/runtimes/connect',
+      );
+      expect(screen.getByTestId('me-runtimes')).not.toHaveTextContent(
+        'me.runtimes.askAdmin',
+      );
+      expect(await screen.findByTestId('me-usage')).toHaveTextContent('950');
+      expect(screen.getByTestId('me-usage-agent')).toHaveTextContent('Coder');
+      expect(screen.getByTestId('me-usage-unpriced')).toBeInTheDocument();
+    } finally {
+      for (const remove of removals) remove();
+    }
+  });
+
+  it('keeps its place while the session loads, keeps what loaded when a refresh fails, and sends others to an administrator', async () => {
+    let runnersFail = false;
+    resetApi(
+      routes({
+        'agents/chatPreferences': preferences,
+        'agents/runners': () => {
+          if (runnersFail) throw new Error('offline');
+          return [runner('mine', { name: 'Laptop' })];
+        },
+        'agents/usage': () => usage(usageRow('total', { runs: 0 }), []),
+      }),
+    );
+    auth.userId = null;
+    auth.isPending = true;
+    const client = chatClient();
+    const { AgentPreferenceSections } =
+      await import('../../client/pages/me/sections.js');
+    // A new element each time, as a page re-renders when the session arrives.
+    const page = (): ReactElement => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <AgentPreferenceSections />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page());
+    expect(
+      within(screen.getByTestId('me-runtimes')).getByRole('status'),
+    ).toHaveAttribute('aria-busy', 'true');
+    auth.userId = 'u1';
+    auth.isPending = false;
+    rerender(page());
+    expect(await screen.findByTestId('me-runtime')).toHaveTextContent('Laptop');
+    expect(screen.queryByTestId('me-runtimes-add')).not.toBeInTheDocument();
+    expect(screen.getByTestId('me-runtimes')).toHaveTextContent(
+      'me.runtimes.askAdmin',
+    );
+    expect(await screen.findByTestId('me-usage-empty')).toBeInTheDocument();
+    runnersFail = true;
+    await act(() => client.refetchQueries({ queryKey: ['agents', 'runners'] }));
+    expect(await screen.findByTestId('refresh-failed')).toBeInTheDocument();
+    expect(screen.getByTestId('me-runtime')).toHaveTextContent('Laptop');
   });
 });

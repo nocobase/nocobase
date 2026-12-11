@@ -44,6 +44,62 @@ export const CHAT_DOCK_QUERY = '(min-width: 1280px)';
 /** Below this width the panel is a full-screen dialog opened from a floating button. */
 export const CHAT_MOBILE_QUERY = '(max-width: 767px)';
 
+/** The narrowest and widest the person may drag the docked panel to; it never takes more than half the window. */
+export const CHAT_PANEL_MIN_WIDTH = 360;
+export const CHAT_PANEL_MAX_WIDTH = 960;
+/** The width the person dragged the panel to, kept across visits in `localStorage`. */
+export const CHAT_PANEL_WIDTH_STORAGE_KEY = 'nocobase:agents-chat-panel-width';
+
+export function clampPanelWidth(width: number): number {
+  return Math.round(
+    Math.min(CHAT_PANEL_MAX_WIDTH, Math.max(CHAT_PANEL_MIN_WIDTH, width)),
+  );
+}
+
+function localStorageOf(storage?: Storage | null): Storage | null {
+  if (storage) return storage;
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The width the person chose, or `fallback` (the application's `panel.width`) when they never dragged it. */
+export function readPanelWidth(
+  fallback: number,
+  storage?: Storage | null,
+): number {
+  try {
+    const value = Number(
+      localStorageOf(storage)?.getItem(CHAT_PANEL_WIDTH_STORAGE_KEY),
+    );
+    return Number.isFinite(value) && value > 0
+      ? clampPanelWidth(value)
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Remembers the dragged width; null forgets it, back to the application's width. */
+export function writePanelWidth(
+  width: number | null,
+  storage?: Storage | null,
+): void {
+  try {
+    const target = localStorageOf(storage);
+    if (width === null) target?.removeItem(CHAT_PANEL_WIDTH_STORAGE_KEY);
+    else
+      target?.setItem(
+        CHAT_PANEL_WIDTH_STORAGE_KEY,
+        String(clampPanelWidth(width)),
+      );
+  } catch {
+    // Not remembered; the width still holds for this visit.
+  }
+}
+
 function storageOf(storage?: Storage | null): Storage | null {
   if (storage) return storage;
   try {

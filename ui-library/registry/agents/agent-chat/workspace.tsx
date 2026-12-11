@@ -24,7 +24,7 @@ import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   Share2Icon,
-  PanelLeftOpenIcon,
+  ChevronsRightIcon,
   PlusIcon,
   Trash2Icon,
   XIcon,
@@ -74,6 +74,8 @@ export interface ChatWorkspaceProps {
   readonly onClose?: (() => void) | undefined;
   /** A panel's expand/restore; a page has none. */
   readonly onExpand?: (() => void) | undefined;
+  /** A page's "Open in side panel" for the open conversation; a panel has none. */
+  readonly onOpenInPanel?: ((conversationId: string) => void) | undefined;
   readonly expanded?: boolean;
   /** Keeps the folded list and the details choice per layout across visits. */
   readonly storageKey?: string;
@@ -102,6 +104,8 @@ export interface ChatWorkspaceProps {
       }) => ReactNode)
     | undefined;
   readonly onDeleted?: (() => void) | undefined;
+  /** The layout the workspace chose for its width, once measured and whenever it changes. */
+  readonly onLayoutChange?: ((layout: WorkspaceLayout) => void) | undefined;
   readonly className?: string;
 }
 
@@ -130,6 +134,7 @@ export function ChatWorkspace({
   onBack,
   onClose,
   onExpand,
+  onOpenInPanel,
   expanded = false,
   storageKey,
   listFolded,
@@ -141,6 +146,7 @@ export function ChatWorkspace({
   detailsTestId,
   scope,
   onDeleted,
+  onLayoutChange,
   className,
 }: ChatWorkspaceProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -157,6 +163,9 @@ export function ChatWorkspace({
   }, []);
   const layout = workspaceLayout(width ?? WIDE_FROM);
   const narrow = layout === 'narrow';
+  useLayoutEffect(() => {
+    if (width !== null) onLayoutChange?.(layout);
+  }, [width, layout, onLayoutChange]);
   const [choices, setChoices] = useState(() => readChoices(storageKey));
   const choice = choices[layout] ?? {};
   const choose = useCallback(
@@ -176,9 +185,10 @@ export function ChatWorkspace({
   const folded = !narrow && (listFolded ?? Boolean(choice.folded));
   const setFolded = (next: boolean): void =>
     onListFoldedChange ? onListFoldedChange(next) : choose({ folded: next });
-  // Beside the conversation the details follow the remembered choice, open by default; as a sheet they open on demand.
+  // Beside the conversation the details follow the remembered choice, closed until the person opens them, so the
+  // conversation keeps the width; as a sheet they open on demand.
   const [sheetOpen, setSheetOpen] = useState(false);
-  const detailsOpen = layout === 'wide' ? choice.details !== false : sheetOpen;
+  const detailsOpen = layout === 'wide' ? choice.details === true : sheetOpen;
   const setDetailsOpen = useCallback(
     (open: boolean) =>
       layout === 'wide' ? choose({ details: open }) : setSheetOpen(open),
@@ -241,6 +251,7 @@ export function ChatWorkspace({
       onNew={onNew}
       onClose={onClose}
       onExpand={onExpand}
+      onOpenInPanel={onOpenInPanel}
       expanded={expanded}
       details={detailsOpen && !asideOpen}
       beside={layout === 'wide'}
@@ -292,6 +303,10 @@ export function ChatWorkspace({
               filters={list?.filters}
               filter={list?.filter}
               mode={list?.mode}
+              onDeleted={(deleted) => {
+                // The open conversation went from its row: leave it, as its own Delete does.
+                if (deleted === conversationId) (onDeleted ?? onNew)();
+              }}
               className={narrow ? undefined : 'border-r'}
             />
           </div>
@@ -330,7 +345,7 @@ function ListRailButtons({
         onClick={onUnfold}
         data-testid='session-list-unfold'
       >
-        <PanelLeftOpenIcon />
+        <ChevronsRightIcon />
       </Button>
       <Button
         variant='ghost'
@@ -371,6 +386,7 @@ function WorkspaceConversation({
   onNew,
   onClose,
   onExpand,
+  onOpenInPanel,
   expanded,
   details,
   beside,
@@ -388,6 +404,7 @@ function WorkspaceConversation({
   readonly onNew: () => void;
   readonly onClose?: (() => void) | undefined;
   readonly onExpand?: (() => void) | undefined;
+  readonly onOpenInPanel?: ((conversationId: string) => void) | undefined;
   readonly expanded: boolean;
   readonly details: boolean;
   readonly beside: boolean;
@@ -403,7 +420,8 @@ function WorkspaceConversation({
   readonly onDeleted?: (() => void) | undefined;
 }): ReactElement {
   const { t } = useChatTranslation();
-  const detail = useConversation(conversationId).data ?? null;
+  const query = useConversation(conversationId);
+  const detail = query.data ?? null;
   const actions = useConversationActions();
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -418,6 +436,7 @@ function WorkspaceConversation({
         <ConversationHeader
           title={detail.title || t('chat.untitled')}
           onBack={narrow ? onBack : undefined}
+          onNew={onNew}
           onClose={onClose}
           onExpand={onExpand}
           expanded={expanded}
@@ -442,8 +461,12 @@ function WorkspaceConversation({
               ? (title) => actions.rename.mutate({ id: detail.id, title })
               : undefined
           }
+          loading={conversationId !== null && !detail && !query.isError}
           onBack={narrow ? onBack : undefined}
           onNew={detail ? onNew : undefined}
+          onOpenInPanel={
+            detail && onOpenInPanel ? () => onOpenInPanel(detail.id) : undefined
+          }
           onToggleDetails={detail ? onToggleDetails : undefined}
           details={details}
           onExpand={onExpand}

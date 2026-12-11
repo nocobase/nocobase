@@ -40,13 +40,18 @@ import { agentsUi, type AgentsUi } from './ui-registry.js';
 
 export type { AgentsClientOptions } from './shell/options.js';
 
-/** `/chat/:conversationId`: one conversation as a page; the API checks the owner (or a share) on every read. */
+/**
+ * `/chat/:conversationId`: a conversation's own address, opened in the conversations workspace at `/chat`
+ * (`?conversation=<id>`), so a link, a share and "Open full screen" all land on the same page with the list, the
+ * conversation and its details. The API checks the owner (or a share) on every read.
+ */
 function chatRoute(chatPath: string): AppClientRoutePageDefinition {
   return {
     name: 'agentChat',
     path: `${chatPath}/:conversationId`,
     auth: 'required',
     authz: 'skip',
+    layout: 'fullWidth',
     componentLoader: () => import('./pages/chat/index.js'),
   };
 }
@@ -78,6 +83,8 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             path: chatPath,
             auth: 'required',
             authz: 'skip',
+            // The list, the conversation and its details use the whole content column.
+            layout: 'fullWidth',
             breadcrumb: { title: 'myConversations' },
             componentLoader: () => import('./pages/chat/sessions.js'),
           },

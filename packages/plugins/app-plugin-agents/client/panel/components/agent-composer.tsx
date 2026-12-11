@@ -664,7 +664,10 @@ export function AgentComposer({
   );
 
   const addFiles = useCallback(
-    (added: readonly File[]): void => {
+    (
+      added: readonly File[],
+      uploaded?: ReadonlyMap<File, MessageAttachment>,
+    ): void => {
       const source = attachmentsRef.current;
       if (!mountedRef.current || !source || added.length === 0) return;
       const room = Math.max(0, maxCount - filesRef.current.length);
@@ -672,6 +675,21 @@ export function AgentComposer({
       const taken = added.slice(0, room).map((file): ComposerFile => {
         fileKeys += 1;
         const tooLarge = file.size > maxSize;
+        // Handed over with a draft, already uploaded: kept as it is.
+        const attachment = uploaded?.get(file);
+        if (attachment)
+          return {
+            key: `file-${fileKeys}`,
+            file,
+            preview:
+              IMAGE_TYPES.test(file.type) &&
+              typeof URL.createObjectURL === 'function'
+                ? URL.createObjectURL(file)
+                : null,
+            status: 'done',
+            attachment,
+            controller: null,
+          };
         return {
           key: `file-${fileKeys}`,
           file,
@@ -717,21 +735,34 @@ export function AgentComposer({
   );
 
   const initialFilesRef = useRef(restored?.files);
+  const initialUploadsRef = useRef(restored?.uploaded);
   useEffect(() => {
     queueMicrotask(() => {
       if (mountedRef.current && initialFilesRef.current) {
-        addFiles(initialFilesRef.current);
+        addFiles(initialFilesRef.current, initialUploadsRef.current);
         initialFilesRef.current = undefined;
+        initialUploadsRef.current = undefined;
       }
     });
   }, [addFiles]);
+  // Uploads handed over with a draft belong to the composer that received them: leaving does not discard them.
+  const handedOverRef = useRef(new Set<MessageAttachment>());
   useLayoutEffect(() => {
     if (!store) return;
-    return store.register('editor', () =>
-      submissionRef.current || sending
-        ? null
-        : { text: content, files: filesRef.current.map((item) => item.file) },
-    );
+    return store.register('editor', () => {
+      if (submissionRef.current || sending) return null;
+      const uploaded = new Map<File, MessageAttachment>();
+      for (const item of filesRef.current)
+        if (item.attachment) {
+          uploaded.set(item.file, item.attachment);
+          handedOverRef.current.add(item.attachment);
+        }
+      return {
+        text: content,
+        files: filesRef.current.map((item) => item.file),
+        uploaded,
+      };
+    });
   }, [store, content, sending]);
 
   const removeFile = useCallback((key: string): void => {
@@ -754,12 +785,21 @@ export function AgentComposer({
     () => () => {
       for (const file of filesRef.current) {
         file.controller?.abort();
-        if (file.attachment) attachmentsRef.current?.discard?.(file.attachment);
+        if (file.attachment && !handedOverRef.current.has(file.attachment))
+          attachmentsRef.current?.discard?.(file.attachment);
         if (file.preview) URL.revokeObjectURL(file.preview);
       }
     },
     [],
   );
+
+  // The panel's header keeps its full-page button disabled while a message is on its way.
+  const busy = sending || preparing || waiting;
+  useLayoutEffect(() => {
+    if (!store) return undefined;
+    store.setSending(busy);
+    return () => store.setSending(false);
+  }, [store, busy]);
 
   const length = [...content].length;
   const tooLong = length > maxLength;
