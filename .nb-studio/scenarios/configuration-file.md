@@ -7,7 +7,7 @@ function: Application configuration file
   {
     "key": "configuration-file.read-effective",
     "title": "An operator identifies where an effective configuration value comes from",
-    "expected": "The CLI lists the requested leaf values with their sources, including saved overrides and named deployment sources. It masks declared secrets, credentials in connection strings, and exact copies of secret values."
+    "expected": "The CLI lists the requested leaf values with their sources, including saved overrides and named deployment sources. When APP_LOG_LEVEL overrides logging.level, the probe identifies the environment as the target and agrees with the list and API that the effective value is read-only. It masks declared secrets, credentials in connection strings, and exact copies of secret values."
   },
   {
     "key": "configuration-file.set-yaml",

@@ -93,20 +93,33 @@ export function configApiError(
       message,
       ...(metadata ? { metadata } : {}),
     });
+  const publicPaths = <T extends { path: string }>(
+    paths: readonly T[],
+  ): T[] => {
+    const shown = paths.map((entry) => ({
+      ...entry,
+      path: showPath(entry.path),
+    }));
+    return [
+      ...new Map(shown.map((entry) => [JSON.stringify(entry), entry])).values(),
+    ];
+  };
   if (error instanceof AppConfigInvalidError)
     return fail(
       'INVALID_ARGUMENT',
       'CONFIG_INVALID',
       'The changed configuration does not pass its validation.',
       {
-        paths: error.issues
-          .filter((issue) => issue.level === 'error')
-          .map(({ path, message, fix }) => ({
-            path,
-            reason: 'invalid',
-            message,
-            ...(fix === undefined ? {} : { fix }),
-          })),
+        paths: publicPaths(
+          error.issues
+            .filter((issue) => issue.level === 'error')
+            .map(({ path, message, fix }) => ({
+              path,
+              reason: 'invalid',
+              message,
+              ...(fix === undefined ? {} : { fix }),
+            })),
+        ),
         hint: 'Correct the listed paths and submit the changes again with dryRun first.',
       },
     );
@@ -142,13 +155,15 @@ export function configApiError(
       : error.details
         ? [error.details]
         : [];
-    const paths = details.map((detail: { path: string; reason?: string }) => ({
-      path: detail.path,
-      reason: detail.reason ?? error.code,
-      ...(detail.reason && detail.reason !== error.code
-        ? { readonlyReason: detail.reason }
-        : {}),
-    }));
+    const paths = publicPaths(
+      details.map((detail: { path: string; reason?: string }) => ({
+        path: detail.path,
+        reason: detail.reason ?? error.code,
+        ...(detail.reason && detail.reason !== error.code
+          ? { readonlyReason: detail.reason }
+          : {}),
+      })),
+    );
     return fail(
       error.code === 'CONFIG_STORE_DISABLED'
         ? 'FAILED_PRECONDITION'
@@ -166,7 +181,7 @@ export function configApiError(
                 ? paths
                     .map(
                       ({ path, reason }) =>
-                        `Path ${showPath(path)} is not writable in the runtime store (${reason}).`,
+                        `Path ${path} is not writable in the runtime store (${reason}).`,
                     )
                     .join(' ') +
                   ' To edit config.yml, use nocobase config set --target file.'

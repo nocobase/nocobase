@@ -28,7 +28,7 @@ export default class RuntimeHelp extends Help {
     if (topic.name !== 'config') return super.showTopicHelp(topic);
 
     this.log(this.formatTopic(topic));
-    const groups = [
+    const groups: readonly (readonly [string, readonly string[]])[] = [
       ['Everyday commands', ['get', 'set', 'unset', 'check']],
       [
         'Initialization and discovery',
@@ -38,14 +38,23 @@ export default class RuntimeHelp extends Help {
         'Store operations',
         ['status', 'store:export', 'store:import', 'store:clear'],
       ],
-    ] as const;
-    for (const [heading, ids] of groups) {
-      const commands = ids.flatMap((id) => {
-        const command = this.sortedCommands.find(
-          ({ id: name }) => name === `config:${id}`,
-        );
-        return command ? [command] : [];
-      });
+    ];
+    const remaining = new Map(
+      this.sortedCommands
+        .filter(({ id }) => id.startsWith('config:'))
+        .map((command) => [command.id.slice('config:'.length), command]),
+    );
+    for (const [heading, ids] of [
+      ...groups,
+      ['Other commands', null] as const,
+    ]) {
+      const commands = ids
+        ? ids.flatMap((id) => {
+            const command = remaining.get(id);
+            remaining.delete(id);
+            return command ? [command] : [];
+          })
+        : [...remaining.values()];
       if (commands.length) {
         this.log(
           this.formatCommands(commands).replace(

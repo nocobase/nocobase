@@ -98,11 +98,34 @@ export function configStoreCommandError(
       : error instanceof ConfigStoreError
         ? error.code
         : undefined;
-  if (!code || code === 'CONFIG_STORE_UNAVAILABLE')
+  if (code === 'CONFIG_STORE_UNAVAILABLE')
     return new CommandError('Could not access the configuration store.', {
       code: 'CONFIG_STORE_UNAVAILABLE',
       suggestions: [hints.unavailable, FILE_HINT],
     });
+  if (!code) {
+    // Unexpected exceptions may quote arbitrary config values. Keep their
+    // call sites for debug output without copying the exception text.
+    const cause = new Error('Unexpected configuration store exception.');
+    if (error instanceof Error && error.stack) {
+      const heading = Error.prototype.toString.call(error) + '\n';
+      if (error.stack.startsWith(heading)) {
+        const frames = error.stack
+          .slice(heading.length)
+          .split('\n')
+          .filter((line) => /^\s+at /u.test(line));
+        cause.stack = [cause.message, ...frames].join('\n');
+      }
+    }
+    return new CommandError(
+      'The configuration store operation failed unexpectedly.',
+      {
+        code: 'CONFIG_STORE_FAILED',
+        suggestions: [GENERIC_HINT],
+        cause,
+      },
+    );
+  }
   const details =
     error instanceof AppConfigInvalidError
       ? {
@@ -137,17 +160,18 @@ export function configStoreCommandError(
       return [shown];
     });
   }
+  const refusals = details?.paths as
+    { path: string; reason?: string }[] | undefined;
   const suggestions =
     code === 'CONFIG_STORE_DISABLED'
       ? [FILE_HINT, hints.disabled]
       : code === 'CONFIG_PATH_NOT_WRITABLE'
-        ? (
-            (details?.paths as
-              { path: string; reason?: string }[] | undefined) ?? []
-          ).map(
-            ({ path, reason }) =>
-              `Path ${path} is not writable in the runtime store${reason ? ` (${reason})` : ''}. ${FILE_HINT}`,
-          )
+        ? refusals?.length
+          ? refusals.map(
+              ({ path, reason }) =>
+                `Path ${path} is not writable in the runtime store${reason ? ` (${reason})` : ''}. ${FILE_HINT}`,
+            )
+          : [GENERIC_HINT, FILE_HINT]
         : [HINTS[code] ?? GENERIC_HINT];
   return new CommandError(
     error instanceof AppConfigInvalidError

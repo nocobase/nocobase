@@ -9,7 +9,7 @@ import type { AppLoggingConfig } from '@nocobase/app-server/logging';
 const logging: AppConfigFactory<AppLoggingConfig> = defineAppConfig({
   writable: ['level'],
   env: {
-    LOG_LEVEL: envString('level', {
+    APP_LOG_LEVEL: envString('level', {
       description: 'Overrides the application log level.',
     }),
   },

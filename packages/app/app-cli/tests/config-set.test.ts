@@ -28,6 +28,7 @@ import {
   applyConfigStoreChanges,
   ConfigRevisionConflictError,
   ConfigStoreUnavailableError,
+  ConfigStoreError,
   type ConfigStore,
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
@@ -36,6 +37,8 @@ import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import { defineServerPlugins } from '@nocobase/app-server/plugins';
 import { configTextRevision } from '@nocobase/config/yaml-editor';
 
+import { configStoreCommandError } from '../src/lib/config-runtime.ts';
+import { describeForDebugging } from '../src/command/diagnostics.ts';
 import AppConfigGet from '../src/commands/config/get.ts';
 import AppConfigList from '../src/commands/config/list.ts';
 import AppConfigStatus from '../src/commands/config/status.ts';
@@ -1740,7 +1743,9 @@ describe('configuration store commands', () => {
           items: [
             {
               source: 'env',
-              editable: true,
+              editable: false,
+              readonlyReason: 'shadowedByEnv',
+              storeWritable: true,
               apply: 'live',
               recommendedTarget: 'env',
             },
@@ -1764,6 +1769,32 @@ describe('configuration store commands', () => {
       ok: true,
       result: { data: { revision: '1' } },
     });
+  });
+
+  it('gives a recovery suggestion for a write refusal without paths', () => {
+    const error = configStoreCommandError(
+      new ConfigStoreError('CONFIG_PATH_NOT_WRITABLE', 'Write refused.', []),
+    );
+    expect(error.commandSuggestions).toEqual(
+      expect.arrayContaining([
+        { message: expect.stringContaining('--target file') },
+      ]),
+    );
+  });
+
+  it('keeps a safe call site for unexpected failures without treating them as backend outages', async () => {
+    const unexpected = () =>
+      new Error('Fixture configuration payload\n    at private-fixture-value');
+    const error = configStoreCommandError(unexpected());
+    expect(error.errorCode).toBe('CONFIG_STORE_FAILED');
+    const diagnostic = await describeForDebugging(error);
+    expect(diagnostic).toContain(
+      'Caused by: Unexpected configuration store exception.',
+    );
+    expect(diagnostic).toContain('at unexpected');
+    expect(diagnostic).not.toMatch(
+      /Fixture configuration payload|private-fixture-value/u,
+    );
   });
 
   it('filters list items by repeatable sections and path prefixes as well as write policy', async () => {

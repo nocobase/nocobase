@@ -68,25 +68,18 @@ export default class AppConfigList extends AppCommand {
         loadRuntime: () =>
           appContextOf(this).loadRuntime({ prepareDatabaseDrivers: false }),
       });
-      const items = result.items
-        .map((item) =>
-          item.readonlyReason === 'shadowedByEnv'
-            ? { ...item, editable: false }
-            : item,
-        )
-        .filter(
-          (item) =>
-            (!flags.section?.length ||
-              flags.section.includes(item.path.split('.')[0])) &&
-            (!flags.path?.length ||
-              flags.path.some(
-                (path) =>
-                  item.path === path || item.path.startsWith(`${path}.`),
-              )) &&
-            (flags.editable === undefined ||
-              item.editable === (flags.editable === 'true')) &&
-            (flags.status === undefined || item.status === flags.status),
-        );
+      const items = result.items.filter(
+        (item) =>
+          (!flags.section?.length ||
+            flags.section.includes(item.path.split('.')[0])) &&
+          (!flags.path?.length ||
+            flags.path.some(
+              (path) => item.path === path || item.path.startsWith(`${path}.`),
+            )) &&
+          (flags.editable === undefined ||
+            item.editable === (flags.editable === 'true')) &&
+          (flags.status === undefined || item.status === flags.status),
+      );
       for (const item of items)
         this.log(
           `${item.path} = ${JSON.stringify(item.value)} [${item.status ?? 'unknown'}]${item.baseValue !== undefined && item.status === 'customized' ? ` (default ${JSON.stringify(item.baseValue)})` : ''}`,
