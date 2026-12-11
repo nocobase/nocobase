@@ -32,13 +32,13 @@ import { cn } from 'cn';
 
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
 import {
+  COLOR_MODE_ICONS,
   COLOR_MODES,
   isColorMode,
   useAppTheme,
   type ColorMode,
 } from '../../theme/theme-context.js';
 import { themePresets, type ThemePresetId } from '../../theme/theme-presets.js';
-import { COLOR_MODE_ICONS } from '../../theme/theme-settings.js';
 
 /**
  * Language and appearance: the same preferences as the account menu's Language and Theme shortcuts, so a change in one

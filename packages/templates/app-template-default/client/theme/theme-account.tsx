@@ -2,7 +2,13 @@ import { useToaster } from '@nocobase/app-client';
 import { useUserPreferenceStore } from '@nocobase/app-plugin-users/client/preferences';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useTheme } from 'next-themes';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import {
   isColorMode,
@@ -44,7 +50,9 @@ export function ThemeAccountSync(): null {
   // Compared without being a dependency: the account's value is applied when it changes, not whenever this browser's
   // choice moves, which another tab may change a moment before its saved value arrives.
   const current = useRef({ theme, preset: context.preset, context, setTheme });
-  current.current = { theme, preset: context.preset, context, setTheme };
+  useLayoutEffect(() => {
+    current.current = { theme, preset: context.preset, context, setTheme };
+  });
 
   useEffect(() => {
     if (!loaded) return;

@@ -1,4 +1,4 @@
-import { Monitor, Moon, Palette, Sun } from 'lucide-react';
+import { Palette } from 'lucide-react';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import {
@@ -10,14 +10,13 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '#components/ui/dropdown-menu';
-import { COLOR_MODES, isColorMode, useAppTheme } from './theme-context';
+import {
+  COLOR_MODE_ICONS,
+  COLOR_MODES,
+  isColorMode,
+  useAppTheme,
+} from './theme-context';
 import { themePresets } from './theme-presets';
-
-export const COLOR_MODE_ICONS = {
-  light: Sun,
-  dark: Moon,
-  system: Monitor,
-} as const;
 
 /** Account-menu appearance choices; the existing providers own persistence. */
 export function ThemeSettings(): ReactElement {

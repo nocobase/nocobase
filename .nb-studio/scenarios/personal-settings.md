@@ -19,12 +19,32 @@ function: Personal settings
   {
     "key": "personal-settings.language",
     "title": "A user changes their display language",
-    "expected": "The selected language persists when the user reloads and signs in again."
+    "expected": "The interface switches to the selected language, another open tab follows it, and it persists when the user reloads and signs in again."
+  },
+  {
+    "key": "personal-settings.language-search",
+    "title": "A user finds their language by searching the language list",
+    "expected": "Typing part of a language's own name, its name in the current language or its code narrows the list to the matching languages, each shown by its own name and its name in the current language."
+  },
+  {
+    "key": "personal-settings.language-failure",
+    "title": "A user's language change cannot be saved",
+    "expected": "The interface and the language picker stay in the previous language, and an error message in that language says the change was not completed."
   },
   {
     "key": "personal-settings.appearance",
     "title": "A user changes the appearance setting",
-    "expected": "The chosen theme is applied and remains selected after reload."
+    "expected": "The chosen color mode and theme preset apply at once, another open tab follows them, and they are still selected when the user signs in on another browser."
+  },
+  {
+    "key": "personal-settings.dialog",
+    "title": "A user changes preferences in the personal settings dialog while the sidebar is collapsed",
+    "expected": "The dialog's menu shows its full labels without tooltips, the change applies at once, and on a phone the dialog scrolls as one column with the close button in view."
+  },
+  {
+    "key": "personal-settings.phone-back",
+    "title": "A user goes back from a personal settings page on a phone",
+    "expected": "The list of personal settings pages appears instead of another settings page."
   }
 ]
 ```

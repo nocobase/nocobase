@@ -267,7 +267,7 @@ it.each([
           screen.getByRole('heading', { name: 'Personal settings' }),
         ).toBeVisible(),
       );
-    expect(screen.getByRole('link', { name: 'Preferences' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Preferences' })).toHaveAttribute(
         'href',
         '/me/profile',
       );

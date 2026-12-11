@@ -9,9 +9,8 @@ import { Route, Routes, useLocation } from 'react-router';
 
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
 import { SidebarExpandedScope } from '#components/ui/sidebar';
-import PersonalSettingsHomePage, {
-  PersonalSettingsDialogScope,
-} from '../pages/me/personal-settings-home.js';
+import PersonalSettingsHomePage from '../pages/me/personal-settings-home.js';
+import { PersonalSettingsDialogScope } from './personal-settings-dialog-scope.js';
 import { NavigationMenu } from '../layouts/components/navigation-menu.js';
 import {
   useRouteAccess,

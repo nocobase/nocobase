@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { createContext, useContext, useMemo, type ReactElement } from 'react';
+import { useContext, useMemo, type ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router';
 
 import { Loading } from '#components/loading';
@@ -9,15 +9,13 @@ import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { useSidebar } from '#components/ui/sidebar';
 
 import { NavigationMenu } from '../../layouts/components/navigation-menu.js';
+import { PersonalSettingsDialogScope } from '../../routing/personal-settings-dialog-scope.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {
   buildPersonalSettingsNavigation,
   firstNavigationPage,
   selectedNavigationId,
 } from '../../routing/route-navigation.js';
-
-/** Whether the home renders inside the personal settings dialog, whose own menu is always in view. */
-export const PersonalSettingsDialogScope = createContext(false);
 
 /**
  * `/me` itself: opens the first personal settings page the viewer may open. On a phone, where the menu is not in view

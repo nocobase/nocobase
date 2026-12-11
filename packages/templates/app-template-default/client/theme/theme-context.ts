@@ -1,3 +1,4 @@
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { createContext, useContext } from 'react';
 
@@ -5,6 +6,13 @@ import type { ThemePresetId } from './theme-presets';
 
 export const COLOR_MODES = ['light', 'dark', 'system'] as const;
 export type ColorMode = (typeof COLOR_MODES)[number];
+
+/** The icon of each color mode, shared by the account menu and Preferences. */
+export const COLOR_MODE_ICONS = {
+  light: Sun,
+  dark: Moon,
+  system: Monitor,
+} as const;
 
 export function isColorMode(value: unknown): value is ColorMode {
   return (COLOR_MODES as readonly unknown[]).includes(value);
