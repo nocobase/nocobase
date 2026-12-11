@@ -67,6 +67,7 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         title: TextSchema,
         description: TextSchema.optional(),
         config: z.string().optional(),
+        configNote: TextSchema.optional(),
         status: z.enum(['enabled', 'notConfigured']),
         origin: ConfigOriginSchema.optional(),
         signInEntry: z.boolean(),

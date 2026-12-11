@@ -5,6 +5,7 @@ import {
   watchReadiness,
 } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
+import { authenticationPermissionCheckToken } from '@nocobase/app-plugin-authentication/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { AuthorizationClient } from './authorization-client.js';
@@ -36,6 +37,12 @@ export class AuthorizationServiceProvider extends ServiceProvider<ClientApplicat
     this.app.container.singleton(
       authorizationClientToken,
       (resolver) => new AuthorizationClient(resolver.resolve(apiClientToken)),
+    );
+    // The authentication plugin's pages check permissions through it, since that plugin cannot depend on this one.
+    this.app.container.singleton(
+      authenticationPermissionCheckToken,
+      (resolver) => (requirement) =>
+        resolver.resolve(authorizationClientToken).can(requirement),
     );
   }
 

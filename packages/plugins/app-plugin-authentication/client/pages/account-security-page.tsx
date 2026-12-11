@@ -1,8 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement } from 'react';
 import {
+  PageContainer,
+  PageHeader,
   Panel,
-  SettingsPage,
 } from '@nocobase/app-plugin-authentication/client/settings-components';
 
 import {
@@ -24,10 +25,11 @@ export default function AccountSecurityPage(): ReactElement {
     passwordChanged,
   } = useAccountSecurity();
   return (
-    <SettingsPage
-      title={t('account.title')}
-      description={t('account.description')}
-    >
+    <PageContainer>
+      <PageHeader
+        title={t('account.title')}
+        description={t('account.description')}
+      />
       <Panel title={t('account.signIn.title')}>
         <dl className='grid gap-x-4 gap-y-2 px-4 py-3 text-sm grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[8rem_1fr]'>
           {user?.username ? (
@@ -47,7 +49,8 @@ export default function AccountSecurityPage(): ReactElement {
       </Panel>
       <PasswordPanel
         client={client}
-        hasPassword={accounts.items ? Boolean(credential) : true}
+        hasPassword={accounts.items ? Boolean(credential) : undefined}
+        accounts={accounts}
         changedAt={credential?.updatedAt}
         otherDevices={
           sessions.items
@@ -63,6 +66,6 @@ export default function AccountSecurityPage(): ReactElement {
         sessions={sessions}
       />
       <LinkedAccountsPanel client={client} accounts={accounts} />
-    </SettingsPage>
+    </PageContainer>
   );
 }

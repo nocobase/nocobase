@@ -3,8 +3,9 @@ import type { ReactElement } from 'react';
 import { Spinner } from '#components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import {
+  PageContainer,
+  PageHeader,
   SettingsLoadError,
-  SettingsPage,
 } from '@nocobase/app-plugin-authentication/client/settings-components';
 
 import {
@@ -20,10 +21,11 @@ export default function AuthenticationSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authentication');
   const { settings, tab, select, tabs } = useAuthenticationSettingsPage();
   return (
-    <SettingsPage
-      title={t('settings.title')}
-      description={t('settings.description')}
-    >
+    <PageContainer>
+      <PageHeader
+        title={t('settings.title')}
+        description={t('settings.description')}
+      />
       {settings.isPending ? (
         <div className='flex justify-center py-12'>
           <Spinner />
@@ -61,8 +63,11 @@ export default function AuthenticationSettingsPage(): ReactElement {
           </Tabs>
         </>
       ) : (
-        <SettingsLoadError onRetry={settings.refetch} />
+        <SettingsLoadError
+          onRetry={settings.refetch}
+          retrying={settings.isFetching}
+        />
       )}
-    </SettingsPage>
+    </PageContainer>
   );
 }

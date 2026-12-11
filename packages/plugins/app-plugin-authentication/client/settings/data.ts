@@ -17,7 +17,10 @@ export type {
 export interface Query<TData> {
   readonly data?: TData;
   readonly error?: unknown;
+  /** Nothing has been read yet. */
   readonly isPending: boolean;
+  /** A read is running, the first one or a `refetch()`; what the last read gave stays meanwhile. */
+  readonly isFetching: boolean;
   readonly refetch: () => void;
 }
 
@@ -28,22 +31,31 @@ function useRead<TData>(path: string): Query<TData> {
     readonly data?: TData;
     readonly error?: unknown;
     readonly isPending: boolean;
-  }>({ isPending: true });
+    readonly isFetching: boolean;
+  }>({ isPending: true, isFetching: true });
   useEffect(() => {
     let active = true;
     api.request<{ readonly data: TData }>({ path }).then(
       (response) => {
-        if (active) setState({ data: response.data, isPending: false });
+        if (active)
+          setState({
+            data: response.data,
+            isPending: false,
+            isFetching: false,
+          });
       },
       (error: unknown) => {
-        if (active) setState({ error, isPending: false });
+        if (active) setState({ error, isPending: false, isFetching: false });
       },
     );
     return () => {
       active = false;
     };
   }, [api, path, attempt]);
-  const refetch = useCallback(() => setAttempt((value) => value + 1), []);
+  const refetch = useCallback(() => {
+    setState((current) => ({ ...current, isFetching: true }));
+    setAttempt((value) => value + 1);
+  }, []);
   return { ...state, refetch };
 }
 

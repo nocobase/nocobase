@@ -30,11 +30,30 @@ export interface SignInMethodRegistry {
   /** Adds a method and returns a function that removes it. A second method with the same id is refused. */
   add(method: SignInMethodDefinition): () => void;
   list(): readonly SignInMethodDefinition[];
+  /**
+   * Marks a single sign-on or social provider as internal to the plugin that configures it, such as a platform's own
+   * `genericOAuth()` provider: the settings page and `GET /api/authentication/providers` leave it out, so it is neither
+   * counted as a provider the application configures nor offered for linking. The plugin describes it with its own
+   * row through `add()` instead. Returns a function that shows it again.
+   */
+  hideProvider(providerId: string): () => void;
+  /** The provider ids `hideProvider()` marked. */
+  hiddenProviders(): ReadonlySet<string>;
 }
 
 export function createSignInMethodRegistry(): SignInMethodRegistry {
   const methods = new Map<string, SignInMethodDefinition>();
+  const hidden = new Set<string>();
   return {
+    hideProvider(providerId) {
+      hidden.add(providerId);
+      return () => {
+        hidden.delete(providerId);
+      };
+    },
+    hiddenProviders() {
+      return new Set(hidden);
+    },
     add(method) {
       if (methods.has(method.id))
         throw new Error(`Sign-in method "${method.id}" is already registered.`);

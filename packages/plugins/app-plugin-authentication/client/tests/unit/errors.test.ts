@@ -33,6 +33,9 @@ describe('resolveAuthenticationActionError', () => {
       '当前访问地址未受信任。请检查 config.yml 中的 app.publicOrigin，重启应用后重试。',
     ],
     ['USERNAME_IS_ALREADY_TAKEN', 422, '这个用户名已被占用。'],
+    ['SESSION_NOT_FRESH', 403, '为了账号安全，请退出后重新登录，再试一次。'],
+    ['ACCOUNT_NOT_FOUND', 400, '找不到这个账号，请刷新页面后重试。'],
+    ['APP_ACCESS_DENIED', 403, '你的账号没有访问这个应用的权限。'],
   ])('localizes the server code %s', (code, status, message) => {
     const error = fetchError(status, 'Unauthorized', {
       code,

@@ -280,6 +280,11 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       providers: ['github'],
     });
     expect(methods.twoFactor?.status).toBe('notConfigured');
+    // Code stays code; the migration it also needs is a translatable note.
+    expect(methods.twoFactor).toMatchObject({
+      config: 'twoFactor()',
+      configNote: { key: 'settings.methods.migration' },
+    });
     // Only the API keys plugin adds its row; this application does not register it.
     expect(methods['api-key']).toBeUndefined();
     // Which providers get a button is the application's sign-in page's business, not the server's.
@@ -310,6 +315,36 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     });
     remove();
     expect(await read()).toBeUndefined();
+  });
+
+  it('leaves out a provider a plugin marks internal, from the settings and the providers', async () => {
+    const show = app.container
+      .resolve(signInMethodsToken)
+      .hideProvider('acme-sso');
+    const read = async <TData>(pathname: string): Promise<TData> =>
+      (
+        (await (
+          await request(pathname, { headers: { cookie: ada.cookie } })
+        ).json()) as { data: TData }
+      ).data;
+    try {
+      const settings = await read<AuthenticationSettings>(
+        '/api/authentication/settings',
+      );
+      // The only single sign-on provider is internal, so the row stays unconfigured and keeps its guide.
+      expect(
+        settings.methods.find((method) => method.id === 'sso'),
+      ).toMatchObject({ status: 'notConfigured', providers: [], guide: 'sso' });
+      expect(JSON.stringify(settings)).not.toContain('acme-sso');
+      expect(await read<unknown[]>('/api/authentication/providers')).toEqual([
+        { id: 'github', name: 'GitHub' },
+      ]);
+    } finally {
+      show();
+    }
+    expect(await read<unknown[]>('/api/authentication/providers')).toHaveLength(
+      2,
+    );
   });
 
   it('lists the providers a signed-in person can link, by id and name only', async () => {

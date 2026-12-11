@@ -32,6 +32,9 @@ const zhCN: AuthenticationResource = {
       '当前访问地址未受信任。请检查 config.yml 中的 app.publicOrigin，重启应用后重试。',
     FAILED_TO_UNLINK_LAST_ACCOUNT: '只剩一种登录方式时不能解绑。',
     INVALID_CSRF_ORIGIN: '请求来自其他站点，已被拒绝。请刷新页面后重试。',
+    SESSION_NOT_FRESH: '为了账号安全，请退出后重新登录，再试一次。',
+    ACCOUNT_NOT_FOUND: '找不到这个账号，请刷新页面后重试。',
+    APP_ACCESS_DENIED: '你的账号没有访问这个应用的权限。',
   },
   settings: {
     title: '身份认证',
@@ -44,6 +47,13 @@ const zhCN: AuthenticationResource = {
     howToChangeNote: '改完后重新部署或重启应用生效。本页不保存任何配置。',
     yes: '是',
     no: '否',
+    snippet: {
+      setByEnv: '{{path}} 由环境变量 {{env}} 设置，请在那里修改。',
+      invitationOnly: '仅邀请',
+      needsMailer: '设为 true 需要配置发信',
+      seconds: '单位秒，{{duration}}',
+    },
+    check: { met: '已满足', missing: '未满足' },
     source: {
       env: '环境变量',
       file: 'config.yml',
@@ -88,10 +98,12 @@ const zhCN: AuthenticationResource = {
     methods: {
       details: '详情',
       howToEnable: '如何开启',
+      addProvider: '添加提供方',
+      migration: '数据库迁移',
       noteRedeploy:
         '开启新的登录方式要改代码或配置并重新部署；需要新数据表的（两步验证、通行密钥）还要加一个数据库迁移。本页不保存任何配置。',
       noteUsers:
-        '停用某个用户、重置密码、让他退出全部登录，在「用户」详情里操作。',
+        '停用用户、重置密码、撤销登录会话，在「用户」列表中该用户所在行的操作菜单里进行。',
       password: {
         title: '账号密码',
         descriptionEmail: '邮箱 + 密码',
@@ -176,7 +188,7 @@ const zhCN: AuthenticationResource = {
       publicOriginMissing: '未设置，重置链接无法生成',
       availableNote: '登录页显示「忘记密码」，用户通过邮件里的链接重置密码。',
       unavailableNote:
-        '三项都满足后，登录页才显示「忘记密码」。现在用户忘记密码只能请管理员在「用户」详情里重置。',
+        '三项都满足后，登录页才显示「忘记密码」。现在用户忘记密码只能请管理员在「用户」列表该行的操作菜单里重置。',
       noteRateLimit:
         '找回邮件按邮箱和 IP 限制频率；无论邮箱是否存在，页面都给出同样的提示。',
       noteSessions:
@@ -189,7 +201,7 @@ const zhCN: AuthenticationResource = {
       updateAge: '延长频率',
       updateAgeValue: '每 {{duration}}最多一次',
       storage: '保存位置',
-      storageHint: '管理员可在用户详情里让某人退出全部登录。',
+      storageHint: '管理员可在「用户」列表该行的操作菜单里撤销某人的登录会话。',
       storage_database: '数据库',
       storage_cache: '仅缓存',
       cookieCache: 'Cookie 缓存',
@@ -298,6 +310,19 @@ const zhCN: AuthenticationResource = {
     testsProvider:
       '补上登录流程测试，跑通 lint、typecheck、test、build。不需要数据库迁移。',
     configIntro: '可以从这段配置开始：',
+    config: {
+      noImplicitLinking: '不要按邮箱把登录自动关联到已有用户',
+      chooseOne: '两种写法选其一。',
+      discovery:
+        'A. 提供方发布了 OIDC discovery：Better Auth 从 sub 声明读取账号 ID，不要设置 accountSubject。',
+      plainOauth:
+        'B. 普通 OAuth 2.0：Better Auth 从用户信息的 id 字段读取账号 ID。',
+      accountSubject:
+        '仅当提供方的稳定账号 ID 用了别的字段名（如 user_id）时：',
+      profileOnly: '只用于资料字段，账号 ID 不从这里来。',
+      noClientPlugin:
+        '浏览器端不需要客户端插件：登录和绑定走 signIn.social 和 linkSocial。',
+    },
     doneProvider: '完成后告诉我改了哪些文件，以及部署时要设置哪些环境变量。',
     twoFactor: {
       intro:
@@ -333,6 +358,7 @@ const zhCN: AuthenticationResource = {
     description:
       '先在身份提供方创建应用，再把下面的提示词交给你的开发 Agent（Claude Code、Codex 等，在应用代码仓库里运行）。Client Secret 只放在部署环境变量里，不在本页输入。本页不保存任何内容。',
     provider: '身份提供方',
+    presets: { feishu: '飞书', dingtalk: '钉钉', wecom: '企业微信' },
     other: '其他',
     id: '标识',
     idLocked:
@@ -366,6 +392,7 @@ const zhCN: AuthenticationResource = {
     cancel: '取消',
     save: '保存',
     failed: '出了点问题，请重试。',
+    loadFailed: '无法加载你的登录账号。',
     signIn: {
       title: '登录信息',
       username: '用户名',
@@ -392,6 +419,12 @@ const zhCN: AuthenticationResource = {
       count_other: '{{count}} 个',
       signOutOthers: '退出其他所有设备',
       signedOutOthers: '已退出其他所有设备',
+      signOutOthersTitle: '退出其他所有设备？',
+      signOutOthersDescription_one:
+        '其他 {{count}} 台设备需要重新登录，当前设备保持登录。',
+      signOutOthersDescription_other:
+        '其他 {{count}} 台设备需要重新登录，当前设备保持登录。',
+      loadFailed: '无法加载登录过的设备。',
       commandLine: '{{client}} · 命令行',
       unknown: '未知设备',
       noAddress: '地址未知',
@@ -409,6 +442,9 @@ const zhCN: AuthenticationResource = {
       link: '绑定',
       unlink: '解绑',
       unlinked: '已解绑',
+      unlinkTitle: '解绑 {{name}}？',
+      unlinkDescription: '解绑后不能再用 {{name}} 登录，除非重新绑定。',
+      loadFailed: '无法加载绑定的账号。',
       lastMethod: '只剩一种登录方式时不能解绑。',
     },
   },
