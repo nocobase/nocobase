@@ -80,6 +80,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '某些值無效。',
     SECRETS_KEY_MISSING:
       '無法儲存或顯示變數：伺服器沒有金鑰。要求管理員在應用程式設定中設定secrets.keys。',
+    AGENT_TEAM_DEFAULT:
+      '這個 Agent 是團隊預設 Agent，請先在上方選擇其他團隊預設 Agent。',
   },
   command: {
     copy: '複製指令',

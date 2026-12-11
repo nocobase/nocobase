@@ -90,6 +90,8 @@ const pages = {
     INVALID_INPUT: 'Some values are not valid.',
     SECRETS_KEY_MISSING:
       'Variables cannot be saved or shown: the server has no secrets key. Ask an administrator to set secrets.keys in the application configuration.',
+    AGENT_TEAM_DEFAULT:
+      'This agent is the team default Agent. Choose another team default above first.',
   },
   command: {
     copy: 'Copy',

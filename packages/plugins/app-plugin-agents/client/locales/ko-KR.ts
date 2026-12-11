@@ -82,6 +82,8 @@ const koKR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '일부 값이 올바르지 않습니다.',
     SECRETS_KEY_MISSING:
       '서버에 비밀 키가 없어 변수를 저장하거나 표시할 수 없습니다. 관리자에게 애플리케이션 설정의 secrets.keys 설정을 요청하세요.',
+    AGENT_TEAM_DEFAULT:
+      '이 Agent는 팀 기본 Agent입니다. 먼저 위에서 다른 팀 기본값을 선택하세요.',
   },
   command: {
     copy: '복사',

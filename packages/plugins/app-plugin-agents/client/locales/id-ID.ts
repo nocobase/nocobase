@@ -85,6 +85,8 @@ const idID: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Beberapa nilai tidak valid.',
     SECRETS_KEY_MISSING:
       'Variabel tidak dapat disimpan atau ditampilkan: server tidak memiliki kunci rahasia. Minta administrator untuk mengatur rahasia.kunci dalam konfigurasi aplikasi.',
+    AGENT_TEAM_DEFAULT:
+      'Agen ini adalah Agent default tim. Pilih default tim lain di atas terlebih dahulu.',
   },
   command: {
     copy: 'Salin perintah',

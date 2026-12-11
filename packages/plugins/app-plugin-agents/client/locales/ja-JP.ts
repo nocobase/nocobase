@@ -84,6 +84,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '一部の値が無効です。',
     SECRETS_KEY_MISSING:
       '変数を保存または表示できません。サーバーには秘密キーがありません。管理者にアプリケーション構成で Secrets.keys を設定するように依頼してください。',
+    AGENT_TEAM_DEFAULT:
+      'この Agent はチームの既定 Agent です。先に上で別のチームの既定を選んでください。',
   },
   command: {
     copy: 'コピーコマンド',

@@ -85,6 +85,8 @@ const esES: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Algunos valores no son válidos.',
     SECRETS_KEY_MISSING:
       'Las variables no se pueden guardar ni mostrar: el servidor no tiene clave secreta. Pídale a un administrador que configure secrets.keys en la configuración de la aplicación.',
+    AGENT_TEAM_DEFAULT:
+      'Este agente es el Agent predeterminado del equipo. Elige primero otro predeterminado arriba.',
   },
   command: {
     copy: 'Comando de copia',

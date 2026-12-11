@@ -2355,4 +2355,28 @@ describe('the Agent page', () => {
       await screen.findByTestId('agents-team-default-select'),
     ).toHaveTextContent('Claude · Sonnet 5');
   });
+
+  it('says in words that the team default must be changed before it is deleted', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/chatSettings'] = () => ({ defaultAgentId: 'flash' });
+    api.routes['DELETE agents/flash'] = () => {
+      throw new FakeApiError(400, 'INVALID_REQUEST', {
+        error: { metadata: { reason: 'AGENT_TEAM_DEFAULT' } },
+      });
+    };
+    renderPage(<AgentsPage />);
+    const menu = await openMenu('flash');
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: 'agents.settings.delete' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'agents.settings.delete',
+      }),
+    );
+    await waitFor(() =>
+      expect(toasts.at(-1)?.title).toBe('errors.AGENT_TEAM_DEFAULT'),
+    );
+    expect(screen.getByTestId('agent-flash')).toBeInTheDocument();
+  });
 });

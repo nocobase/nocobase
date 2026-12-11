@@ -88,6 +88,8 @@ const deDE: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Einige Werte sind ungültig.',
     SECRETS_KEY_MISSING:
       'Variablen können nicht gespeichert oder angezeigt werden: Der Server verfügt über keinen geheimen Schlüssel. Bitten Sie einen Administrator, „secrets.keys“ in der Anwendungskonfiguration festzulegen.',
+    AGENT_TEAM_DEFAULT:
+      'Dieser Agent ist der Team-Standard-Agent. Wählen Sie zuerst oben einen anderen Team-Standard.',
   },
   command: {
     copy: 'Kopierbefehl',

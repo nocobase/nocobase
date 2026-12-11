@@ -84,6 +84,8 @@ const viVN: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Một số giá trị không hợp lệ.',
     SECRETS_KEY_MISSING:
       'Các biến không thể được lưu hoặc hiển thị: máy chủ không có khóa bí mật. Yêu cầu quản trị viên đặt các khóa bí mật trong cấu hình ứng dụng.',
+    AGENT_TEAM_DEFAULT:
+      'Agent này là Agent mặc định của nhóm. Hãy chọn Agent mặc định khác ở trên trước.',
   },
   command: {
     copy: 'Lệnh sao chép',

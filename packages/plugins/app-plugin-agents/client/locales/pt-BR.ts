@@ -85,6 +85,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Alguns valores não são válidos.',
     SECRETS_KEY_MISSING:
       'Variáveis ​​não podem ser salvas ou mostradas: o servidor não possui chave secreta. Peça a um administrador para definir secrets.keys na configuração do aplicativo.',
+    AGENT_TEAM_DEFAULT:
+      'Este agente é o Agent padrão da equipe. Escolha outro padrão acima primeiro.',
   },
   command: {
     copy: 'Copiar comando',

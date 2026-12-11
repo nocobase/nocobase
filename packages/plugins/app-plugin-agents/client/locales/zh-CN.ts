@@ -86,6 +86,8 @@ const zhCN: AgentsResource = {
     INVALID_INPUT: '部分内容无效。',
     SECRETS_KEY_MISSING:
       '无法保存或查看变量：服务器未配置密钥。请联系管理员在应用配置中设置 secrets.keys。',
+    AGENT_TEAM_DEFAULT:
+      '这个 Agent 是团队默认 Agent，请先在上方选择其他团队默认 Agent。',
   },
   command: {
     copy: '复制',

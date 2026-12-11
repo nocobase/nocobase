@@ -85,6 +85,8 @@ const frFR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Certaines valeurs ne sont pas valides.',
     SECRETS_KEY_MISSING:
       "Les variables ne peuvent pas être enregistrées ou affichées : le serveur n'a pas de clé secrète. Demandez à un administrateur de définir secrets.keys dans la configuration de l'application.",
+    AGENT_TEAM_DEFAULT:
+      'Cet agent est l’Agent par défaut de l’équipe. Choisissez d’abord un autre agent par défaut ci-dessus.',
   },
   command: {
     copy: 'Commande de copie',
