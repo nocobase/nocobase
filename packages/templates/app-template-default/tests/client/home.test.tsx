@@ -1,19 +1,74 @@
+import {
+  resolveAppClientContributions,
+  type AppClientRegisteredRoute,
+} from '@nocobase/app-client/plugins';
 import { renderWithApp } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Bell } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import HomePage from '../../client/pages/home/index.js';
-import { CAPABILITIES } from '../../client/pages/home/capabilities.js';
+import {
+  CAPABILITIES,
+  type Capability,
+} from '../../client/pages/home/capabilities.js';
+import { capabilityTargets } from '../../client/pages/home/capability-targets.js';
+import clientPlugins from '../../client/plugins.js';
+import applicationRoutes from '../../client/routes.js';
+import { RouteTreeProvider } from '../../client/routing/route-context.js';
+import {
+  routeKey,
+  useRouteNavigation,
+} from '../../client/routing/route-navigation.js';
+import { withSettingsShell } from '../../client/routing/settings-shell.js';
+import { createAuthenticatedClientRenderer } from '../helpers/authenticated-client.js';
 
-function renderHome() {
-  return renderWithApp(<HomePage />, {
-    namespace: packageMetadata.name,
-    namespaces: { [packageMetadata.name]: enUS },
-  });
+// A commercial template lists its plugins' cards here; one pointing at an open-source page shows the badge.
+vi.mock('../../client/pages/home/edition-capabilities.js', () => ({
+  EDITION_CAPABILITIES: [
+    {
+      id: 'commercialNotifications',
+      icon: Bell,
+      routes: ['@nocobase/app-plugin-notification:notificationSettings'],
+      edition: 'enterprise',
+      copy: {
+        'en-US': {
+          title: 'Escalations',
+          description: 'Escalate overdue work.',
+        },
+      },
+    },
+  ],
+}));
+
+const renderAuthenticatedClient = createAuthenticatedClientRenderer();
+
+const { routes: registered } = resolveAppClientContributions([
+  {
+    packageName: packageMetadata.name,
+    source: 'application',
+    routes: applicationRoutes,
+  },
+  ...clientPlugins.plugins.map((plugin) => ({
+    packageName: plugin.packageName,
+    source: 'plugin' as const,
+    routes: plugin.routes,
+  })),
+]);
+const routes = withSettingsShell(registered);
+
+function Shell({ children }: { children: ReactNode }) {
+  const { denied, loading } = useRouteNavigation(routes);
+  return (
+    <RouteTreeProvider routes={routes} access={{ denied, loading }}>
+      {children}
+    </RouteTreeProvider>
+  );
 }
 
 const writeText = vi.fn<(text: string) => Promise<void>>();
@@ -34,102 +89,52 @@ function setup(): ReturnType<typeof userEvent.setup> {
   return user;
 }
 
-describe('home page', () => {
+function renderIntro() {
+  return renderWithApp(<HomePage />, {
+    namespace: packageMetadata.name,
+    namespaces: { [packageMetadata.name]: enUS },
+  });
+}
+
+describe('home page introduction', () => {
   beforeEach(() => {
     clipboard.fail = false;
   });
 
   it('tells people to build by asking their coding agent', async () => {
-    await renderHome();
+    await renderIntro();
 
     expect(
       screen.getByRole('heading', { level: 1, name: enUS.home.title }),
     ).toBeInTheDocument();
+    expect(screen.getByText(enUS.home.platform)).toBeVisible();
     expect(screen.getByText(enUS.home.steps.describe.title)).toBeVisible();
   });
 
-  it('shows one card per built-in capability', async () => {
-    await renderHome();
-
-    for (const { id } of CAPABILITIES) {
-      const title =
-        enUS.home.capabilities[id as keyof typeof enUS.home.capabilities].title;
-      expect(
-        screen.getByRole('button', { name: new RegExp(title) }),
-      ).toBeInTheDocument();
-    }
-  });
-
-  it('opens a capability, switches prompts, and copies the edited text', async () => {
+  it('copies the example request', async () => {
     const user = setup();
-    const view = await renderHome();
-    const scheduler = enUS.home.capabilities.scheduler;
+    const view = await renderIntro();
 
     await user.click(
-      screen.getByRole('button', { name: new RegExp(scheduler.title) }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    const prompt = within(dialog).getByRole('textbox', {
-      name: enUS.home.prompt.label,
-    });
-    expect(prompt).toHaveValue(scheduler.prompts.reminder.text);
-
-    await user.click(
-      within(dialog).getByRole('tab', {
-        name: scheduler.prompts.weeklyReport.label,
-      }),
-    );
-    expect(prompt).toHaveValue(scheduler.prompts.weeklyReport.text);
-
-    await user.clear(prompt);
-    await user.type(prompt, 'Every Friday');
-    await user.click(
-      within(dialog).getByRole('button', { name: enUS.home.prompt.copy }),
+      screen.getByRole('button', { name: enUS.home.prompt.copy }),
     );
 
-    expect(writeText).toHaveBeenCalledWith('Every Friday');
+    expect(writeText).toHaveBeenCalledWith(enUS.home.example.text);
     expect(view.toasts()).toEqual([
       expect.objectContaining({
         type: 'success',
         title: enUS.home.prompt.copied,
       }),
     ]);
-
-    await user.click(
-      within(dialog).getByRole('button', { name: enUS.home.prompt.reset }),
-    );
-    expect(prompt).toHaveValue(scheduler.prompts.weeklyReport.text);
-  });
-
-  it('starts from the default prompt each time the dialog opens', async () => {
-    const user = setup();
-    await renderHome();
-    const theme = enUS.home.capabilities.theme;
-    const card = screen.getByRole('button', { name: new RegExp(theme.title) });
-
-    await user.click(card);
-    const prompt = within(await screen.findByRole('dialog')).getByRole(
-      'textbox',
-    );
-    await user.type(prompt, ' Edited.');
-    await user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-
-    await user.click(card);
-    expect(
-      within(await screen.findByRole('dialog')).getByRole('textbox'),
-    ).toHaveValue(theme.prompts.changeTheme.text);
   });
 
   it('reports a copy the browser refuses', async () => {
     clipboard.fail = true;
     const user = setup();
-    const view = await renderHome();
+    const view = await renderIntro();
 
     await user.click(
-      screen.getAllByRole('button', { name: enUS.home.prompt.copy })[0],
+      screen.getByRole('button', { name: enUS.home.prompt.copy }),
     );
 
     expect(view.toasts()).toEqual([
@@ -141,19 +146,154 @@ describe('home page', () => {
   });
 });
 
+describe('home page capabilities', () => {
+  it('leads an administrator to the system settings', async () => {
+    await renderAuthenticatedClient(
+      <Shell>
+        <HomePage />
+      </Shell>,
+    );
+
+    const list = await screen.findByRole('region', {
+      name: enUS.home.capabilitiesTitle,
+    });
+    const users = within(list).getByRole('link', {
+      name: new RegExp(enUS.home.capabilities.users.title),
+    });
+    expect(users).toHaveAttribute('href', '/main/settings/users');
+    expect(
+      within(list).getByRole('link', {
+        name: new RegExp(enUS.home.capabilities.authorization.title),
+      }),
+    ).toHaveAttribute('href', '/main/settings/roles');
+    expect(
+      within(list).getByRole('link', {
+        name: new RegExp(enUS.home.capabilities.agents.title),
+      }),
+    ).toHaveAttribute('href', '/main/chat');
+  });
+
+  it('leads a member to their own pages and leaves out the rest', async () => {
+    await renderAuthenticatedClient(
+      <Shell>
+        <HomePage />
+      </Shell>,
+      { member: true },
+    );
+
+    const list = await screen.findByRole('region', {
+      name: enUS.home.capabilitiesTitle,
+    });
+    expect(
+      within(list).getByRole('link', {
+        name: new RegExp(enUS.home.capabilities.apiKeys.title),
+      }),
+    ).toHaveAttribute('href', '/main/me/api-keys');
+    expect(
+      within(list).getByRole('link', {
+        name: new RegExp(enUS.home.capabilities.appearance.title),
+      }),
+    ).toHaveAttribute('href', '/main/me/preferences');
+    expect(
+      within(list).queryByRole('link', {
+        name: new RegExp(enUS.home.capabilities.users.title),
+      }),
+    ).toBeNull();
+  });
+
+  it('shows a commercial capability with its edition and its own copy', async () => {
+    await renderAuthenticatedClient(
+      <Shell>
+        <HomePage />
+      </Shell>,
+    );
+
+    const list = await screen.findByRole('region', {
+      name: enUS.home.capabilitiesTitle,
+    });
+    const card = within(list).getByRole('link', { name: /Escalations/ });
+    expect(card).toHaveAttribute('href', '/main/settings/notifications');
+    expect(card).toHaveTextContent('Escalate overdue work.');
+    expect(card).toHaveTextContent('Enterprise');
+  });
+});
+
+describe('capability targets', () => {
+  const capability = (ids: readonly string[]): Capability => ({
+    id: 'test',
+    icon: Bell,
+    routes: ids,
+  });
+  const find = (id: string): AppClientRegisteredRoute => {
+    const search = (
+      nodes: readonly AppClientRegisteredRoute[],
+    ): AppClientRegisteredRoute | undefined => {
+      for (const node of nodes) {
+        if (node.id === id) return node;
+        const child = search(node.children ?? []);
+        if (child) return child;
+      }
+      return undefined;
+    };
+    const route = search(routes);
+    if (!route) throw new Error(`${id} is not registered.`);
+    return route;
+  };
+
+  it('falls back to the personal page when the settings page is denied', () => {
+    const notifications = capability([
+      '@nocobase/app-plugin-notification:notificationSettings',
+      '@nocobase/app-plugin-notification:notificationPreferences',
+    ]);
+    const denied = new Set([
+      routeKey(find('@nocobase/app-plugin-notification:notificationSettings')),
+    ]);
+
+    expect(capabilityTargets([notifications], routes, new Set())).toEqual([
+      { capability: notifications, path: '/settings/notifications' },
+    ]);
+    expect(capabilityTargets([notifications], routes, denied)).toEqual([
+      { capability: notifications, path: '/me/notifications' },
+    ]);
+  });
+
+  it('leaves out a capability whose plugin is not registered', () => {
+    expect(
+      capabilityTargets(
+        [capability(['@nocobase/app-plugin-knowledge:knowledge'])],
+        routes,
+        new Set(),
+      ),
+    ).toEqual([]);
+  });
+
+  it('opens the first page of a settings module the viewer may open', () => {
+    const workflow = capability(['workflowManagement']);
+    const denied = new Set([
+      routeKey(find(`${packageMetadata.name}:workflowDefinitions`)),
+    ]);
+
+    expect(capabilityTargets([workflow], routes, denied)).toEqual([
+      { capability: workflow, path: '/settings/workflows/executions' },
+    ]);
+  });
+});
+
 describe('home page copy', () => {
-  it('translates every capability prompt into Chinese', () => {
-    for (const { id, prompts } of CAPABILITIES) {
-      const key = id as keyof typeof zhCN.home.capabilities;
-      for (const prompt of prompts) {
-        const zh = (
-          zhCN.home.capabilities[key].prompts as Record<
+  it('names and describes every capability in English and Chinese', () => {
+    for (const { id } of CAPABILITIES.filter(({ copy }) => !copy)) {
+      for (const locale of [enUS, zhCN]) {
+        const copy = (
+          locale.home.capabilities as Record<
             string,
-            { label: string; text: string }
+            { title: string; description: string }
           >
-        )[prompt];
-        expect(zh?.text, `${id}.${prompt}`).toBeTruthy();
-        expect(zh?.label, `${id}.${prompt}`).toBeTruthy();
+        )[id];
+        expect({ id, ...copy }).toEqual({
+          id,
+          title: expect.any(String),
+          description: expect.any(String),
+        });
       }
     }
   });
