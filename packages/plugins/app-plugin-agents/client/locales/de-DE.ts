@@ -718,10 +718,49 @@ const deDE: LocaleResource<typeof enUS> = {
     consultation: 'Konsultation',
   },
   usage: {
+    legacyChat: {
+      title: 'Chat-Unterhaltungen vor dem Upgrade',
+      description:
+        'Erfasst, bevor Unterhaltungen von Chat Agents mit den Läufen oben gezählt wurden; sie lassen sich daher nur nach Datum und Modell lesen, ohne Agent, Person oder Unterhaltung.',
+      turns: 'Runden',
+      origins: {
+        panel: 'Chat-Bereich',
+        scope: 'Assistent der Anwendung',
+        entry: 'Anderer Einstieg',
+      },
+    },
+    export: {
+      label: 'Exportieren',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Dauer (ms)',
+      reasoning: 'Reasoning',
+    },
+    kpi: {
+      label: 'Kennzahlen',
+      cost: 'Geschätzte Kosten',
+      coverage: '{{priced}} von {{total}} Läufen mit Preis',
+      runs: 'Läufe und Runden',
+      duration: 'Arbeitszeit {{duration}}',
+      tokens: 'Tokens',
+      cacheHit: 'Cache-Trefferquote {{rate}}',
+      other: 'Sonstige Modellnutzung',
+      calls: 'Aufrufe: {{count}}',
+    },
+    agentDeleted: 'Gelöscht',
+    builtinChat: 'Chat ohne Agent',
     otherUse: {
+      sources: {
+        knowledgeIndexing: 'Indexierung der Wissensdatenbank',
+        knowledgeSearch: 'Suche in der Wissensdatenbank',
+        webSearch: 'Websuche',
+      },
+      unpricedNote:
+        'Einige dieser Modelle haben noch keinen Preis, daher stehen ihre Kosten auf „—“.',
+      loadFailed: 'Die sonstige Modellnutzung konnte nicht geladen werden',
       title: 'Andere Modellverwendung',
       description:
-        'Modellaufrufe außerhalb von Agentenläufen, z. B. Indizierung und Durchsuchen der Wissensdatenbank.',
+        'Modellaufrufe der Anwendung selbst außerhalb der Agenten, etwa zum Indexieren und Durchsuchen der Wissensdatenbank.',
       purpose: 'Verwendung',
       source: 'Gefragt von',
       model: 'Modell',
@@ -735,15 +774,15 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     title: 'Verwendung',
     description:
-      'Welche Agent laufen gebraucht und was kosten sie bei den aktuellen Modellpreisen?',
+      'Was Unterhaltungen von Chat Agents und Läufe von Coding Agents verbraucht haben und was sie zu den aktuellen Modellpreisen kosten.',
     loadFailed: 'Die Nutzung konnte nicht geladen werden',
     groupBy: 'Gruppieren nach',
     groupByValue: 'Gruppierung nach {{group}}',
-    empty: 'Keine Läufe in diesem Zeitraum.',
+    empty: 'Keine Nutzung in diesem Zeitraum.',
     total: 'Insgesamt',
     noGroup: 'Keine',
     unknown: 'Unbekannt',
-    onlineTool: 'Online (Modelldienste)',
+    onlineTool: 'Chat Agent (Modelldienst)',
     setPrices: 'Preise festlegen',
     chart: {
       title: 'Tagestrend',
@@ -756,6 +795,9 @@ const deDE: LocaleResource<typeof enUS> = {
     pricedNote:
       'Die Kosten decken {{priced}} der {{total}}-Läufe; Für diese Modelle gibt es noch keinen Preis: {{models}}.',
     filters: {
+      reset: 'Filter zurücksetzen',
+      allTypes: 'Alle Agententypen',
+      agentType: 'Agententyp',
       allGroups: 'Alle: {{group}}',
       agent: 'Agent',
       allAgents: 'Alle Agents',
@@ -778,7 +820,7 @@ const deDE: LocaleResource<typeof enUS> = {
       subject: 'Betreff',
       day: 'Tag',
       model: 'Modell',
-      tool: 'Codierungstool',
+      tool: 'Quelle',
       type: 'Agententyp',
     },
     columns: {
@@ -1994,24 +2036,51 @@ const deDE: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: 'Chat',
+      embedding: 'Embedding',
+      rerank: 'Rerank',
+    },
+    service: {
+      disabled: 'Ausgeschaltet',
+      deleted: 'Gelöscht',
+      priced: '{{priced}} von {{total}} mit Preis',
+    },
     loadFailed: 'Die Modellpreise konnten nicht geladen werden',
     section: {
+      noModels: 'Dieser Dienst hat kein Modell zum Bepreisen.',
+      inactive: 'Ausgeschaltete oder gelöschte Dienste',
+      onlineHint:
+        'Preise je Modelldienst: Chat-Modelle für Chat Agents, Embedding- und Rerank-Modelle für die Wissensdatenbank.',
       title: 'Modellpreise',
       description:
-        'Pro Million Token, Input/Output. Daraus ermitteln die Berichte die Kosten.',
-      online: 'Online (Modelldienste)',
+        'Pro Million Tokens. Die Berichte berechnen die Kosten daraus.',
+      online: 'Modelldienste',
       noOnline:
-        'Noch kein Modell mit Preisangabe. Schalten Sie zuerst einen Modelldienst und seine Modelle ein.',
-      runner: 'Runner (Codierungstools)',
+        'Noch kein Modell zum Bepreisen. Fügen Sie zuerst einen Modelldienst und seine Modelle hinzu.',
+      runner: 'Coding Agents (Codierungstools)',
     },
     price: {
+      conflict:
+        'Jemand anderes hat die Preise inzwischen geändert. Die aktuellen Preise werden angezeigt; nehmen Sie Ihre Änderung erneut vor.',
+      unpriceDescription:
+        'Seine Nutzung kostet in den Berichten dann „—“, bis es wieder einen Preis hat.',
+      unpriceTitle: 'Preis für {{model}} entfernen?',
+      unprice: 'Preis entfernen',
+      dialogDescription: 'Bei {{source}}, pro Million Tokens.',
+      dialogTitle: 'Preis für {{model}}',
+      modelRequired: 'Geben Sie ein Modell oder Muster ein.',
+      required: 'Geben Sie einen Preis ein.',
+      notePlaceholder: 'Woher der Preis stammt oder warum er sich geändert hat',
+      note: 'Notiz',
+      currency: 'Währung',
+      edit: 'Preis für {{model}} bearbeiten',
+      cacheWrite: 'Cache-Schreiben / 1M',
+      cacheRead: 'Cache-Lesen / 1M',
       model: 'Modell',
       state: 'Preisquelle und Aktionen',
       input: 'Eingabe / 1M',
       output: 'Ausgabe / 1M',
-      inputOf: 'Eingabepreis von {{model}}, pro Million Token',
-      outputOf: 'Ausgabepreis von {{model}}, pro Million Token',
-      save: 'Preis für {{model}} speichern',
       saved: 'Preis von {{model}} gespeichert.',
       remove: 'Den Preis von {{model}} entfernen',
       removed: 'Preis von {{model}} entfernt.',

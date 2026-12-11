@@ -12,12 +12,11 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { agentsKeys } from '../../client/api/keys.js';
 import agents from '../../client/plugin.js';
-import { PricesSheet } from '../../client/pages/usage/prices/index.js';
-import type { ModelCatalog } from '../../shared/models.js';
+import { PricesPanel } from '../../client/pages/usage/prices/index.js';
 import type {
   ModelPrice,
   PricesAnswer,
@@ -25,9 +24,9 @@ import type {
 } from '../../shared/reports.js';
 
 const label = 'Team · tiny-chat';
-const inputName = `Input price of ${label}, per million tokens`;
-const outputName = `Output price of ${label}, per million tokens`;
-const saveName = `Save the price of ${label}`;
+const editName = `Edit the price of ${label}`;
+const inputName = 'Input / 1M';
+const outputName = 'Output / 1M';
 
 function price(extra: Partial<ModelPrice> = {}): ModelPrice {
   return {
@@ -46,28 +45,24 @@ function price(extra: Partial<ModelPrice> = {}): ModelPrice {
   };
 }
 
-function Harness() {
-  const [open, setOpen] = useState(true);
-  return (
-    <>
-      <button onClick={() => setOpen(true)}>Open prices</button>
-      <PricesSheet open={open} onOpenChange={setOpen} />
-    </>
-  );
-}
-
 async function setup(items: ModelPrice[] = [], canManage = true) {
-  let stored: PricesAnswer = { items, subscriptions: ['claude'], seen: [] };
+  let stored: PricesAnswer = {
+    items,
+    subscriptions: ['claude'],
+    seen: [],
+    online: [
+      {
+        modelService: 'team',
+        serviceTitle: 'Team',
+        serviceStatus: 'enabled',
+        model: 'tiny-chat',
+        kind: 'chat',
+      },
+    ],
+    revision: 'r0',
+  };
   const requests: ApiCall[] = [];
   const writes: PricesInput[] = [];
-  const service: ModelCatalog['services'][number] = {
-    name: 'team',
-    title: 'Team',
-    provider: 'openai-compatible',
-    models: [
-      { value: 'tiny-chat', label: 'Tiny', kind: 'chat', dimensions: null },
-    ],
-  };
   const fetch = answerApi((call) => {
     requests.push(call);
     if (call.path === 'authorization/permissions')
@@ -82,7 +77,6 @@ async function setup(items: ModelPrice[] = [], canManage = true) {
           ],
         },
       };
-    if (call.path === 'agents/models') return { data: [service] };
     if (call.path === 'agents/prices') {
       if (call.method === 'PUT') {
         const body = call.json as PricesInput;
@@ -99,20 +93,21 @@ async function setup(items: ModelPrice[] = [], canManage = true) {
             ).toISOString(),
           })),
           subscriptions: [...body.subscriptions],
+          revision: `r${writes.length}`,
         };
       }
       return { data: stored };
     }
     return new Response(null, { status: 404 });
   });
-  const mount = () =>
-    renderWithApp(
-      <QueryClientProvider
-        client={
-          new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        }
-      >
-        <Harness />
+  let queryClient!: QueryClient;
+  const mount = () => {
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    return renderWithApp(
+      <QueryClientProvider client={queryClient}>
+        <PricesPanel />
       </QueryClientProvider>,
       {
         namespace: '@nocobase/app-plugin-agents',
@@ -127,10 +122,12 @@ async function setup(items: ModelPrice[] = [], canManage = true) {
         },
       },
     );
+  };
   let view = await mount();
   return {
     writes,
     requests,
+    queryClient: () => queryClient,
     stored: () => stored,
     async reload() {
       view.unmount();
@@ -140,6 +137,15 @@ async function setup(items: ModelPrice[] = [], canManage = true) {
 }
 
 beforeEach(() => window.localStorage.clear());
+
+/** Opens the price dialog of the tiny-chat model. */
+async function openDialog() {
+  await userEvent.click(await screen.findByRole('button', { name: editName }));
+  return screen.findByRole('dialog');
+}
+
+const field = (dialog: HTMLElement, name: string) =>
+  within(dialog).getByRole('textbox', { name });
 
 describe('price precision', () => {
   it.each(
@@ -161,35 +167,27 @@ describe('price precision', () => {
           : { inputPerM: 0.25, outputPerM: value };
       const text = (amount: number) =>
         amount === 1e-7 ? '0.0000001' : String(amount);
-      await userEvent.type(
-        await screen.findByRole('textbox', { name: inputName }),
-        text(first.inputPerM),
+      let dialog = await openDialog();
+      await userEvent.type(field(dialog, inputName), text(first.inputPerM));
+      await userEvent.type(field(dialog, outputName), text(first.outputPerM));
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Save' }),
       );
-      await userEvent.type(
-        screen.getByRole('textbox', { name: outputName }),
-        text(first.outputPerM),
-      );
-      await userEvent.click(screen.getByRole('button', { name: saveName }));
       await waitFor(() => expect(env.writes).toHaveLength(1));
       expect(env.writes[0]?.prices).toContainEqual(
         expect.objectContaining(first),
       );
-      await waitFor(() =>
-        expect(screen.queryByRole('button', { name: saveName })).toBeNull(),
-      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
       // A fresh client and query cache model a reload from the saved API answer.
       await env.reload();
-      const input = await screen.findByRole('textbox', { name: inputName });
-      const output = screen.getByRole('textbox', { name: outputName });
-      expect(input).toHaveValue(String(first.inputPerM));
-      expect(output).toHaveValue(String(first.outputPerM));
-      expect(
-        env.requests.filter(
-          (call) => call.path === 'agents/prices' && call.method === 'GET',
-        ),
-      ).toHaveLength(2);
-      const edited = untouched === 'input' ? output : input;
+      dialog = await openDialog();
+      expect(field(dialog, inputName)).toHaveValue(String(first.inputPerM));
+      expect(field(dialog, outputName)).toHaveValue(String(first.outputPerM));
+      const edited = field(
+        dialog,
+        untouched === 'input' ? outputName : inputName,
+      );
       await userEvent.clear(edited);
       await userEvent.type(edited, '0.5{Enter}');
       await waitFor(() => expect(env.writes).toHaveLength(2));
@@ -200,9 +198,7 @@ describe('price precision', () => {
       expect(env.writes[1]?.prices).toContainEqual(
         expect.objectContaining(expected),
       );
-      expect(
-        env.stored().items.find((item) => item.modelService === 'team'),
-      ).toMatchObject(expected);
+      expect(env.writes[1]?.revision).toBe('r1');
       expect(
         env.writes[1]?.prices.find((item) => item.modelService === 'other'),
       ).toMatchObject({
@@ -216,28 +212,22 @@ describe('price precision', () => {
     },
   );
 
-  it('discards an unsaved edit on close and restores both precise saved amounts on reopen', async () => {
+  it('discards an unsaved edit on cancel and shows the precise saved amounts again', async () => {
     const saved = price();
     const env = await setup([saved]);
-    const input = await screen.findByRole('textbox', { name: inputName });
-    await userEvent.clear(input);
-    await userEvent.type(input, '9');
-    const output = screen.getByRole('textbox', { name: outputName });
-    await userEvent.clear(output);
-    await userEvent.type(output, '8');
+    let dialog = await openDialog();
+    expect(field(dialog, inputName)).toHaveValue('1e-7');
+    await userEvent.clear(field(dialog, inputName));
+    await userEvent.type(field(dialog, inputName), '9');
     await userEvent.click(
-      screen.getByRole('button', { name: 'Close', exact: true }),
+      within(dialog).getByRole('button', { name: 'Cancel' }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(env.writes).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Open prices' }));
-    expect(await screen.findByRole('textbox', { name: inputName })).toHaveValue(
-      '1e-7',
-    );
-    expect(screen.getByRole('textbox', { name: outputName })).toHaveValue(
-      '0.123456789',
-    );
-    expect(screen.queryByRole('button', { name: saveName })).toBeNull();
+    dialog = await openDialog();
+    expect(field(dialog, inputName)).toHaveValue('1e-7');
+    expect(field(dialog, outputName)).toHaveValue('0.123456789');
+    expect(field(dialog, 'Note')).toHaveValue('Keep this note');
     expect(env.stored().items).toEqual([saved]);
   });
 
@@ -245,14 +235,16 @@ describe('price precision', () => {
     'refuses %s on either side, including Enter',
     async (invalid) => {
       const env = await setup([price()]);
+      const dialog = await openDialog();
       for (const name of [inputName, outputName]) {
-        const box = await screen.findByRole('textbox', { name });
+        const box = field(dialog, name);
         const previous = (box as HTMLInputElement).value;
         await userEvent.clear(box);
-        await userEvent.type(box, invalid);
+        await userEvent.type(box, `${invalid}{Enter}`);
         expect(box).toHaveAttribute('aria-invalid', 'true');
-        expect(screen.getByRole('button', { name: saveName })).toBeDisabled();
-        await userEvent.keyboard('{Enter}');
+        expect(
+          within(dialog).getByText('Prices are numbers of 0 or more.'),
+        ).toBeVisible();
         expect(env.writes).toEqual([]);
         await userEvent.clear(box);
         await userEvent.type(box, previous);
@@ -260,25 +252,35 @@ describe('price precision', () => {
     },
   );
 
-  it('keeps zero valid and an empty counterpart as zero', async () => {
+  it('keeps zero valid and refreshes the usage the prices cost', async () => {
     const env = await setup();
-    await userEvent.type(
-      await screen.findByRole('textbox', { name: inputName }),
-      '0{Enter}',
-    );
+    const usage = agentsKeys.usage({ from: '2026-10-01', to: '2026-10-01' });
+    env.queryClient().setQueryData(usage, { rows: [] });
+    const dialog = await openDialog();
+    await userEvent.type(field(dialog, inputName), '0');
+    await userEvent.type(field(dialog, outputName), '0{Enter}');
     await waitFor(() => expect(env.writes).toHaveLength(1));
     expect(env.writes[0]?.prices).toEqual([
-      expect.objectContaining({ inputPerM: 0, outputPerM: 0 }),
+      expect.objectContaining({
+        inputPerM: 0,
+        outputPerM: 0,
+        cacheReadPerM: 0,
+        cacheWritePerM: 0,
+      }),
     ]);
+    // The reports' costs come from the prices, so the cached report is read again.
+    await waitFor(() =>
+      expect(env.queryClient().getQueryState(usage)?.isInvalidated).toBe(true),
+    );
   });
 
-  it('keeps existing read-only formatting and offers no editing without manage permission', async () => {
+  it('shows the saved amounts in their currency and offers no editing without manage permission', async () => {
     const env = await setup([price()], false);
     const row = await screen.findByRole('row', { name: label });
     expect(within(row).queryAllByRole('textbox')).toEqual([]);
     expect(within(row).queryAllByRole('button')).toEqual([]);
-    expect(within(row).getByText('0', { exact: true })).toBeVisible();
-    expect(within(row).getByText('0.123457', { exact: true })).toBeVisible();
+    expect(within(row).getByText('$0', { exact: true })).toBeVisible();
+    expect(within(row).getByText('$0.123457', { exact: true })).toBeVisible();
     expect(env.writes).toEqual([]);
   });
 });

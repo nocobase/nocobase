@@ -730,10 +730,49 @@ const esES: LocaleResource<typeof enUS> = {
     consultation: 'Consulta',
   },
   usage: {
+    legacyChat: {
+      title: 'Conversaciones de Chat anteriores a la actualización',
+      description:
+        'Registradas antes de que las conversaciones de Chat Agent se contaran con las ejecuciones de arriba, por lo que solo se leen por fecha y modelo, sin agente, persona ni conversación.',
+      turns: 'Turnos',
+      origins: {
+        panel: 'Panel de chat',
+        scope: 'Asistente de la aplicación',
+        entry: 'Otra entrada',
+      },
+    },
+    export: {
+      label: 'Exportar',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Duración (ms)',
+      reasoning: 'Razonamiento',
+    },
+    kpi: {
+      label: 'Cifras clave',
+      cost: 'Coste estimado',
+      coverage: '{{priced}} de {{total}} ejecuciones con precio',
+      runs: 'Ejecuciones y turnos',
+      duration: 'Tiempo de trabajo {{duration}}',
+      tokens: 'Tokens',
+      cacheHit: 'Aciertos de caché {{rate}}',
+      other: 'Otro uso de modelos',
+      calls: 'Llamadas: {{count}}',
+    },
+    agentDeleted: 'Eliminado',
+    builtinChat: 'Chat sin agente',
     otherUse: {
+      sources: {
+        knowledgeIndexing: 'Indexación de la base de conocimiento',
+        knowledgeSearch: 'Búsqueda en la base de conocimiento',
+        webSearch: 'Búsqueda web',
+      },
+      unpricedNote:
+        'Algunos de estos modelos aún no tienen precio, por lo que su coste aparece como «—».',
+      loadFailed: 'No se pudo cargar el otro uso de modelos',
       title: 'Otro uso del modelo',
       description:
-        'Llamadas a modelos fuera de las ejecuciones del Agent, como indexación y búsqueda en la base de conocimientos.',
+        'Las llamadas a modelos que hace la propia aplicación fuera de los agentes, como indexar y buscar en la base de conocimiento.',
       purpose: 'Uso',
       source: 'Preguntado por',
       model: 'Modelo',
@@ -747,15 +786,15 @@ const esES: LocaleResource<typeof enUS> = {
     },
     title: 'Uso',
     description:
-      'Qué Agents se utilizan y cuánto cuestan a los precios del modelo actual.',
+      'Lo que usaron las conversaciones de Chat Agent y las ejecuciones de Coding Agent, y su coste con los precios actuales de los modelos.',
     loadFailed: 'No se pudo cargar el uso',
     groupBy: 'Agrupar por',
     groupByValue: 'Grupo por {{group}}',
-    empty: 'No se han realizado ejecuciones en este período.',
+    empty: 'No hay uso en este periodo.',
     total: 'Total',
     noGroup: 'Ninguno',
     unknown: 'Desconocido',
-    onlineTool: 'En línea (servicios de modelo)',
+    onlineTool: 'Chat Agent (servicio de modelos)',
     setPrices: 'Configurar precios',
     chart: {
       title: 'Tendencia diaria',
@@ -768,6 +807,9 @@ const esES: LocaleResource<typeof enUS> = {
     pricedNote:
       'El costo cubre {{priced}} de las ejecuciones {{total}}; Estos modelos aún no tienen precio: {{models}}.',
     filters: {
+      reset: 'Restablecer filtros',
+      allTypes: 'Todos los tipos de agente',
+      agentType: 'Tipo de agente',
       allGroups: 'Todos: {{group}}',
       agent: 'Agente',
       allAgents: 'Todos los Agents',
@@ -790,7 +832,7 @@ const esES: LocaleResource<typeof enUS> = {
       subject: 'Asunto',
       day: 'Día',
       model: 'Modelo',
-      tool: 'Herramienta de codificación',
+      tool: 'Origen',
       type: 'Tipo de agente',
     },
     columns: {
@@ -2010,24 +2052,51 @@ const esES: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: 'Chat',
+      embedding: 'Embedding',
+      rerank: 'Reordenación',
+    },
+    service: {
+      disabled: 'Desactivado',
+      deleted: 'Eliminado',
+      priced: '{{priced}} de {{total}} con precio',
+    },
     loadFailed: 'No se pudieron cargar los precios de los modelos.',
     section: {
+      noModels: 'Este servicio no tiene ningún modelo al que poner precio.',
+      inactive: 'Servicios desactivados o eliminados',
+      onlineHint:
+        'Se ponen precios en cada servicio de modelos: modelos de chat para Chat Agents, modelos de embedding y reordenación para la base de conocimiento.',
       title: 'Precios de los modelos',
       description:
-        'Por millón de tokens, entrada/salida. Los informes calculan los costes a partir de ellos.',
-      online: 'En línea (servicios de modelo)',
+        'Por millón de tokens. Los informes calculan los costes a partir de ellos.',
+      online: 'Servicios de modelos',
       noOnline:
-        'Aún no hay ningún modelo al que fijar el precio. Primero active un servicio modelo y sus modelos.',
-      runner: 'Runner (herramientas de codificación)',
+        'Aún no hay ningún modelo al que poner precio. Añade primero un servicio de modelos y sus modelos.',
+      runner: 'Coding Agents (herramientas de programación)',
     },
     price: {
+      conflict:
+        'Otra persona ha cambiado los precios mientras tanto. Se muestran los precios actuales; vuelve a hacer el cambio.',
+      unpriceDescription:
+        'Su uso aparecerá con coste «—» en los informes hasta que vuelva a tener precio.',
+      unpriceTitle: '¿Quitar el precio de {{model}}?',
+      unprice: 'Quitar el precio',
+      dialogDescription: 'En {{source}}, por millón de tokens.',
+      dialogTitle: 'Precio de {{model}}',
+      modelRequired: 'Introduce un modelo o un patrón.',
+      required: 'Introduce un precio.',
+      notePlaceholder: 'De dónde sale el precio o por qué cambió',
+      note: 'Nota',
+      currency: 'Moneda',
+      edit: 'Editar el precio de {{model}}',
+      cacheWrite: 'Escritura de caché / 1M',
+      cacheRead: 'Lectura de caché / 1M',
       model: 'Modelo',
       state: 'Fuente de precios y acciones',
       input: 'Entrada / 1M',
       output: 'Salida / 1M',
-      inputOf: 'Precio de entrada de {{model}}, por millón de tokens',
-      outputOf: 'Precio de salida de {{model}}, por millón de tokens',
-      save: 'Guardar el precio de {{model}}',
       saved: 'Precio de {{model}} guardado.',
       remove: 'Eliminar el precio de {{model}}',
       removed: 'Precio de {{model}} eliminado.',

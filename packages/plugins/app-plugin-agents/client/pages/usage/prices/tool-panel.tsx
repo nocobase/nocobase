@@ -1,13 +1,28 @@
 /**
- * A coding tool's prices (Runner): whether it is paid by subscription, so its runs cost nothing; the models its runs
- * reported, each with the price that applies to it (its own, or a rule's) edited in place; and the tool's price rules,
- * folded away, where a model or a pattern is priced, changed or removed.
+ * A coding tool's prices (Coding Agents): whether it is paid by subscription, so its runs cost nothing; the models its
+ * runs reported, each with the price that applies to it (its own, or a rule's); and the tool's price rules, folded
+ * away, where a model or a pattern is priced, changed or removed after a confirmation. Prices are set in the price
+ * dialog; who only reads prices sees them without any control.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRightIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
-import { priceFor, type PricesAnswer } from '../../../../shared/reports.js';
+import {
+  priceFor,
+  type ModelPrice,
+  type PricesAnswer,
+} from '../../../../shared/reports.js';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../../../components/ui/alert-dialog.js';
 import { Button } from '../../../components/ui/button.js';
 import {
   Collapsible,
@@ -20,90 +35,107 @@ import {
   FieldDescription,
   FieldLabel,
 } from '../../../components/ui/field.js';
-import { Input } from '../../../components/ui/input.js';
 import { Switch } from '../../../components/ui/switch.js';
-import { TableCell, TableRow } from '../../../components/ui/table.js';
 import { useNotify } from '../../../hooks/use-notify.js';
 import { cn } from 'cn';
 import {
   exactPrice,
-  parseAmount,
   toolKey,
   toolPrices,
   withoutPrice,
   withPrice,
   withSubscription,
   type AgentTool,
+  type PriceValues,
 } from './model.js';
-import { PriceCells, PriceTable } from './price-cells.js';
-import { useSavePrices } from './use-save-prices.js';
+import { PriceRow, PriceTable } from './price-cells.js';
+import { PriceDialog } from './price-dialog.js';
+import { usePriceFailure, type PriceSaver } from './use-save-prices.js';
+
+/** What the dialog is open for: a model's or rule's price, or a new rule. */
+type Editing =
+  | { readonly kind: 'model'; readonly model: string }
+  | { readonly kind: 'rule' };
 
 export function ToolPanel({
   tool,
   prices,
   canEdit,
+  saver,
 }: {
   readonly tool: AgentTool;
   readonly prices: PricesAnswer;
   readonly canEdit: boolean;
+  readonly saver: PriceSaver;
 }): ReactElement {
   const { t } = useTranslation();
   const notify = useNotify();
-  const save = useSavePrices();
+  const failed = usePriceFailure();
   const title = t(`tools.${tool}`);
   const subscribed = prices.subscriptions.includes(tool);
   const seen = prices.seen.filter((item) => item.tool === tool);
   const rules = toolPrices(prices.items, tool);
-  const [model, setModel] = useState('');
-  const [input, setInput] = useState('');
-  const [output, setOutput] = useState('');
-  const inputAmount = parseAmount(input);
-  const outputAmount = parseAmount(output);
-  const canAdd =
-    Boolean(model.trim()) &&
-    Boolean(input.trim() || output.trim()) &&
-    inputAmount !== null &&
-    outputAmount !== null;
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [removing, setRemoving] = useState<ModelPrice | null>(null);
   const switchId = `ag-tool-subscription-${tool}`;
 
-  const saveRow =
-    (id: string) =>
-    (amounts: { readonly inputPerM: number; readonly outputPerM: number }) =>
-      save.mutateAsync(withPrice(prices, toolKey(tool, id), amounts), {
-        onSuccess: () => notify.success(t('prices.price.saved', { model: id })),
-        onError: (error) => notify.error(error),
-      });
+  const reported = (promise: Promise<unknown>, success: string) =>
+    promise.then(
+      () => notify.success(success),
+      (error: unknown) => {
+        failed(error);
+        throw error;
+      },
+    );
+  const savePrice = (model: string, values: PriceValues) =>
+    reported(
+      saver.save((latest) => withPrice(latest, toolKey(tool, model), values)),
+      editing?.kind === 'rule'
+        ? t('prices.tool.ruleAdded', { model })
+        : t('prices.price.saved', { model }),
+    );
+  const removePrice = (model: string) =>
+    reported(
+      saver.save((latest) => withoutPrice(latest, toolKey(tool, model))),
+      t('prices.price.removed', { model }),
+    );
+  const editingModel = editing?.kind === 'model' ? editing.model : null;
+  const editingPrice = editingModel
+    ? exactPrice(prices.items, toolKey(tool, editingModel))
+    : null;
 
   return (
     <div className='flex flex-col gap-6'>
-      <Field orientation='horizontal'>
-        <FieldContent>
-          <FieldLabel htmlFor={switchId}>
-            {t('prices.tool.subscription')}
-          </FieldLabel>
-          <FieldDescription>
-            {t('prices.tool.subscriptionHint')}
-          </FieldDescription>
-        </FieldContent>
-        <Switch
-          id={switchId}
-          aria-label={t('prices.tool.subscription')}
-          checked={subscribed}
-          disabled={!canEdit || save.isPending}
-          onCheckedChange={(on) =>
-            save.mutate(withSubscription(prices, tool, on), {
-              onSuccess: () =>
-                notify.success(
-                  t(
-                    on ? 'prices.tool.subscribed' : 'prices.tool.unsubscribed',
-                    { tool: title },
-                  ),
-                ),
-              onError: (error) => notify.error(error),
-            })
-          }
-        />
-      </Field>
+      {canEdit ? (
+        <Field orientation='horizontal'>
+          <FieldContent>
+            <FieldLabel htmlFor={switchId}>
+              {t('prices.tool.subscription')}
+            </FieldLabel>
+            <FieldDescription>
+              {t('prices.tool.subscriptionHint')}
+            </FieldDescription>
+          </FieldContent>
+          <Switch
+            id={switchId}
+            aria-label={t('prices.tool.subscription')}
+            checked={subscribed}
+            disabled={saver.pending}
+            onCheckedChange={(on) =>
+              void reported(
+                saver.save((latest) => withSubscription(latest, tool, on)),
+                t(on ? 'prices.tool.subscribed' : 'prices.tool.unsubscribed', {
+                  tool: title,
+                }),
+              ).catch(() => undefined)
+            }
+          />
+        </Field>
+      ) : subscribed ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('prices.tool.subscriptionHint')}
+        </p>
+      ) : null}
 
       <section
         className='flex flex-col gap-3'
@@ -136,19 +168,19 @@ export function ToolPanel({
                     { tool, modelService: null, model: item.model },
                   );
                 return (
-                  <TableRow key={item.model} aria-label={item.model}>
-                    <TableCell className='max-w-0 truncate px-3 font-mono'>
-                      {item.model}
-                    </TableCell>
-                    <PriceCells
-                      key={`${price?.id ?? 'none'}:${price?.updatedAt ?? ''}`}
-                      model={item.model}
-                      price={price}
-                      exact={own !== null}
-                      canEdit={canEdit}
-                      onSave={saveRow(item.model)}
-                    />
-                  </TableRow>
+                  <PriceRow
+                    key={item.model}
+                    label={item.model}
+                    model={
+                      <span className='font-mono break-all'>{item.model}</span>
+                    }
+                    price={price}
+                    exact={own !== null}
+                    canEdit={canEdit}
+                    onEdit={() =>
+                      setEditing({ kind: 'model', model: item.model })
+                    }
+                  />
                 );
               })}
             </PriceTable>
@@ -171,112 +203,55 @@ export function ToolPanel({
               model={t('prices.tool.ruleModel')}
             >
               {rules.map((rule) => (
-                <TableRow key={rule.id} aria-label={rule.model}>
-                  <TableCell
-                    className='max-w-0 truncate px-3 font-mono'
-                    title={rule.note ?? undefined}
-                  >
-                    {rule.model}
-                  </TableCell>
-                  <PriceCells
-                    key={`${rule.id}:${rule.updatedAt}`}
-                    model={rule.model}
-                    price={rule}
-                    exact
-                    canEdit={canEdit}
-                    onSave={saveRow(rule.model)}
-                    actions={
-                      canEdit ? (
-                        <Button
-                          variant='ghost'
-                          size='icon-sm'
-                          aria-label={t('prices.price.remove', {
-                            model: rule.model,
-                          })}
-                          disabled={save.isPending}
-                          onClick={() =>
-                            save.mutate(
-                              withoutPrice(prices, toolKey(tool, rule.model)),
-                              {
-                                onSuccess: () =>
-                                  notify.success(
-                                    t('prices.price.removed', {
-                                      model: rule.model,
-                                    }),
-                                  ),
-                                onError: (error) => notify.error(error),
-                              },
-                            )
-                          }
-                        >
-                          <Trash2Icon />
-                        </Button>
-                      ) : null
-                    }
-                  />
-                </TableRow>
+                <PriceRow
+                  key={rule.id}
+                  label={rule.model}
+                  model={
+                    <div className='flex min-w-0 flex-col gap-1'>
+                      <span className='font-mono break-all'>{rule.model}</span>
+                      {rule.note ? (
+                        <span className='text-xs text-muted-foreground'>
+                          {rule.note}
+                        </span>
+                      ) : null}
+                    </div>
+                  }
+                  price={rule}
+                  exact
+                  canEdit={canEdit}
+                  onEdit={() =>
+                    setEditing({ kind: 'model', model: rule.model })
+                  }
+                  actions={
+                    canEdit ? (
+                      <Button
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('prices.price.remove', {
+                          model: rule.model,
+                        })}
+                        title={t('prices.price.remove', { model: rule.model })}
+                        disabled={saver.pending}
+                        onClick={() => setRemoving(rule)}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    ) : null
+                  }
+                />
               ))}
             </PriceTable>
           ) : null}
           {canEdit ? (
-            <form
-              className='flex flex-wrap items-center gap-2'
-              onSubmit={(event) => {
-                event.preventDefault();
-                const id = model.trim();
-                if (!canAdd || inputAmount === null || outputAmount === null)
-                  return;
-                save.mutate(
-                  withPrice(prices, toolKey(tool, id), {
-                    inputPerM: inputAmount,
-                    outputPerM: outputAmount,
-                  }),
-                  {
-                    onSuccess: () => {
-                      setModel('');
-                      setInput('');
-                      setOutput('');
-                      notify.success(t('prices.tool.ruleAdded', { model: id }));
-                    },
-                    onError: (error) => notify.error(error),
-                  },
-                );
-              }}
+            <Button
+              type='button'
+              variant='outline'
+              className='w-fit'
+              onClick={() => setEditing({ kind: 'rule' })}
             >
-              <Input
-                className='min-w-40 flex-1 font-mono'
-                aria-label={t('prices.tool.ruleModel')}
-                placeholder={t('prices.tool.ruleModel')}
-                value={model}
-                onChange={(event) => setModel(event.target.value)}
-              />
-              <Input
-                className='w-28 text-right tabular-nums'
-                inputMode='decimal'
-                aria-label={t('prices.price.input')}
-                aria-invalid={inputAmount === null || undefined}
-                placeholder={t('prices.price.input')}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-              />
-              <Input
-                className='w-28 text-right tabular-nums'
-                inputMode='decimal'
-                aria-label={t('prices.price.output')}
-                aria-invalid={outputAmount === null || undefined}
-                placeholder={t('prices.price.output')}
-                value={output}
-                onChange={(event) => setOutput(event.target.value)}
-              />
-              <Button
-                type='submit'
-                variant='outline'
-                disabled={!canAdd || save.isPending}
-              >
-                <PlusIcon data-icon='inline-start' />
-                {t('prices.tool.addRule')}
-              </Button>
-            </form>
+              <PlusIcon data-icon='inline-start' />
+              {t('prices.tool.addRule')}
+            </Button>
           ) : (
             <p className='text-sm text-muted-foreground'>
               {t('prices.price.readOnly')}
@@ -284,6 +259,63 @@ export function ToolPanel({
           )}
         </CollapsibleContent>
       </Collapsible>
+
+      {canEdit ? (
+        <>
+          <PriceDialog
+            open={editing !== null}
+            onOpenChange={(next) => {
+              if (!next) setEditing(null);
+            }}
+            model={editingModel}
+            source={title}
+            kind='chat'
+            price={editingPrice}
+            onSave={(values, model) => savePrice(model, values)}
+            onRemove={
+              editingPrice && editingModel
+                ? () => removePrice(editingModel)
+                : undefined
+            }
+          />
+          <AlertDialog
+            open={removing !== null}
+            onOpenChange={(next) => {
+              if (!next && !saver.pending) setRemoving(null);
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {t('prices.price.unpriceTitle', {
+                    model: removing?.model ?? '',
+                  })}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t('prices.price.unpriceDescription')}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={saver.pending}>
+                  {t('actions.cancel')}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  variant='destructive'
+                  disabled={saver.pending}
+                  onClick={() => {
+                    const model = removing!.model;
+                    void removePrice(model)
+                      .catch(() => undefined)
+                      .finally(() => setRemoving(null));
+                  }}
+                >
+                  {t('prices.price.unprice')}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      ) : null}
     </div>
   );
 }

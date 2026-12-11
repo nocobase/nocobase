@@ -4,7 +4,7 @@ import type {
   ExpressionBuilder,
   SqlBool,
 } from '@nocobase/db';
-import type { SubjectRegistry } from './ports.js';
+import type { SubjectRegistry, SubjectVisibility } from './ports.js';
 import type { Run } from '../../../shared/runs.js';
 
 export function involvesRun(run: Run, userId: string): boolean {
@@ -37,9 +37,23 @@ export async function subjectBounds(
   conn: DatabaseConnection,
   subjects: SubjectRegistry,
   userId: string,
-  options: { readonly countPrivate?: boolean } = {},
 ): Promise<SubjectBounds | null> {
-  const policies = await Promise.all(
+  return boundsOf(await subjectPolicies(conn, subjects, userId));
+}
+
+/** What bounds each subject kind for a reader, read once: `boundsOf` makes the bounds of it. */
+export interface SubjectPolicy {
+  readonly kind: string;
+  readonly private: boolean;
+  readonly predicate: SubjectVisibility | null | undefined;
+}
+
+export function subjectPolicies(
+  conn: DatabaseConnection,
+  subjects: SubjectRegistry,
+  userId: string,
+): Promise<SubjectPolicy[]> {
+  return Promise.all(
     subjects.list().map(async (binding) => ({
       kind: binding.kind,
       private: binding.private === true,
@@ -48,7 +62,16 @@ export async function subjectBounds(
         : await binding.visibleSubjects?.(conn, userId),
     })),
   );
-  // Counting a private kind's runs (usage totals) keeps them in; naming them never does.
+}
+
+/**
+ * The bounds of `policies`. Counting a private kind's runs (usage totals) keeps them in (`countPrivate`); naming them
+ * never does.
+ */
+export function boundsOf(
+  policies: readonly SubjectPolicy[],
+  options: { readonly countPrivate?: boolean } = {},
+): SubjectBounds | null {
   const bounded = policies.filter(
     (policy) => (policy.private && !options.countPrivate) || policy.predicate,
   );

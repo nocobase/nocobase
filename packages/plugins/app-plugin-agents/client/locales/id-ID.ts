@@ -694,10 +694,49 @@ const idID: LocaleResource<typeof enUS> = {
     consultation: 'Konsultasi',
   },
   usage: {
+    legacyChat: {
+      title: 'Percakapan Chat sebelum peningkatan',
+      description:
+        'Dicatat sebelum percakapan Chat Agent dihitung bersama proses di atas, sehingga hanya dapat dibaca menurut tanggal dan model, tanpa agen, orang, atau percakapan.',
+      turns: 'Giliran',
+      origins: {
+        panel: 'Panel chat',
+        scope: 'Asisten aplikasi',
+        entry: 'Pintu masuk lain',
+      },
+    },
+    export: {
+      label: 'Ekspor',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Durasi (md)',
+      reasoning: 'Penalaran',
+    },
+    kpi: {
+      label: 'Angka utama',
+      cost: 'Perkiraan biaya',
+      coverage: '{{priced}} dari {{total}} proses berharga',
+      runs: 'Proses dan giliran',
+      duration: 'Waktu kerja {{duration}}',
+      tokens: 'Token',
+      cacheHit: 'Tingkat cache hit {{rate}}',
+      other: 'Penggunaan model lain',
+      calls: 'Panggilan: {{count}}',
+    },
+    agentDeleted: 'Dihapus',
+    builtinChat: 'Chat tanpa agen',
     otherUse: {
+      sources: {
+        knowledgeIndexing: 'Pengindeksan basis pengetahuan',
+        knowledgeSearch: 'Pencarian basis pengetahuan',
+        webSearch: 'Pencarian web',
+      },
+      unpricedNote:
+        'Beberapa model belum memiliki harga, sehingga biayanya tertulis “—”.',
+      loadFailed: 'Tidak dapat memuat penggunaan model lain',
       title: 'Penggunaan model lainnya',
       description:
-        'Panggilan model di luar menjalankan Agent, seperti pengindeksan dan pencarian basis pengetahuan.',
+        'Panggilan model oleh aplikasi sendiri di luar agen, seperti mengindeks dan mencari basis pengetahuan.',
       purpose: 'Gunakan',
       source: 'Ditanyakan oleh',
       model: 'Model',
@@ -711,15 +750,15 @@ const idID: LocaleResource<typeof enUS> = {
     },
     title: 'Penggunaan',
     description:
-      'Agent apa yang digunakan dan berapa biayanya dengan harga model saat ini.',
+      'Penggunaan percakapan Chat Agent dan proses Coding Agent, serta biayanya menurut harga model saat ini.',
     loadFailed: 'Tidak dapat memuat penggunaan',
     groupBy: 'Kelompokkan menurut',
     groupByValue: 'Kelompokkan berdasarkan {{group}}',
-    empty: 'Tidak ada proses berjalan pada periode ini.',
+    empty: 'Tidak ada penggunaan pada periode ini.',
     total: 'Jumlah',
     noGroup: 'Tidak ada',
     unknown: 'Tidak diketahui',
-    onlineTool: 'Online (layanan model)',
+    onlineTool: 'Chat Agent (layanan model)',
     setPrices: 'Atur harga',
     chart: {
       title: 'Tren harian',
@@ -732,6 +771,9 @@ const idID: LocaleResource<typeof enUS> = {
     pricedNote:
       'Biaya mencakup {{priced}} dari proses {{total}}; model ini belum memiliki harga: {{models}}.',
     filters: {
+      reset: 'Atur ulang filter',
+      allTypes: 'Semua jenis agen',
+      agentType: 'Jenis agen',
       allGroups: 'Semua: {{group}}',
       agent: 'Agen',
       allAgents: 'Semua Agent',
@@ -754,7 +796,7 @@ const idID: LocaleResource<typeof enUS> = {
       subject: 'Subjek',
       day: 'Hari',
       model: 'Model',
-      tool: 'Alat pengkodean',
+      tool: 'Sumber',
       type: 'Tipe agen',
     },
     columns: {
@@ -1937,24 +1979,50 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: 'Chat',
+      embedding: 'Embedding',
+      rerank: 'Pemeringkatan ulang',
+    },
+    service: {
+      disabled: 'Dimatikan',
+      deleted: 'Dihapus',
+      priced: '{{priced}} dari {{total}} berharga',
+    },
     loadFailed: 'Tidak dapat memuat harga model',
     section: {
+      noModels: 'Layanan ini tidak memiliki model untuk diberi harga.',
+      inactive: 'Layanan yang dimatikan atau dihapus',
+      onlineHint:
+        'Harga per layanan model: model chat untuk Chat Agent, model embedding dan pemeringkatan ulang untuk basis pengetahuan.',
       title: 'Harga model',
-      description:
-        'Per juta token, input / output. Laporan tersebut menghitung biaya dari mereka.',
-      online: 'Online (layanan model)',
+      description: 'Per sejuta token. Laporan menghitung biaya darinya.',
+      online: 'Layanan model',
       noOnline:
-        'Belum ada model yang diberi harga. Aktifkan layanan model dan modelnya terlebih dahulu.',
-      runner: 'Runner (alat pengkodean)',
+        'Belum ada model untuk diberi harga. Tambahkan layanan model dan modelnya terlebih dahulu.',
+      runner: 'Coding Agent (alat pemrograman)',
     },
     price: {
+      conflict:
+        'Orang lain telah mengubah harga sementara itu. Harga terbaru ditampilkan; lakukan perubahan Anda lagi.',
+      unpriceDescription:
+        'Penggunaannya akan berbiaya “—” di laporan sampai diberi harga lagi.',
+      unpriceTitle: 'Hapus harga {{model}}?',
+      unprice: 'Hapus harga',
+      dialogDescription: 'Di {{source}}, per sejuta token.',
+      dialogTitle: 'Harga {{model}}',
+      modelRequired: 'Masukkan model atau pola.',
+      required: 'Masukkan harga.',
+      notePlaceholder: 'Asal harga atau alasan perubahannya',
+      note: 'Catatan',
+      currency: 'Mata uang',
+      edit: 'Edit harga {{model}}',
+      cacheWrite: 'Tulis cache / 1M',
+      cacheRead: 'Baca cache / 1M',
       model: 'Model',
       state: 'Sumber harga dan tindakan',
       input: 'Masukan / 1M',
       output: 'Keluaran / 1 juta',
-      inputOf: 'Harga masukan {{model}}, per juta token',
-      outputOf: 'Harga keluaran {{model}}, per juta token',
-      save: 'Simpan harga {{model}}',
       saved: 'Harga {{model}} dihemat.',
       remove: 'Hapus harga {{model}}',
       removed: 'Harga {{model}} dihapus.',

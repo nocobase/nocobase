@@ -3,10 +3,14 @@
  * how amounts, tokens, durations and ranges read, the range presets, where a row links to, and the daily trend chart's series.
  */
 import {
+  USAGE_AGENT_TYPES,
   USAGE_GROUP_BYS,
   type Costs,
+  type ModelUsageRow,
+  type UsageAgentType,
   type UsageGroupBy,
   type UsageReport,
+  type UsageRow,
   type UsageSeriesPoint,
 } from '../../../shared/reports.js';
 import type { SubjectVocabulary } from '../../../shared/vocabulary.js';
@@ -35,6 +39,167 @@ export function readGroup(value: string | null): UsageGroupBy {
   return (USAGE_GROUP_BYS as readonly string[]).includes(value ?? '')
     ? (value as UsageGroupBy)
     : 'agent';
+}
+
+export function readAgentType(value: string | null): UsageAgentType | null {
+  return (USAGE_AGENT_TYPES as readonly string[]).includes(value ?? '')
+    ? (value as UsageAgentType)
+    : null;
+}
+
+/** Costs added up per currency; null when none of them was priced. */
+export function sumCosts(
+  costs: readonly (Costs | null | undefined)[],
+): Costs | null {
+  const sum = new Map<string, number>();
+  for (const cost of costs)
+    for (const [currency, amount] of Object.entries(cost ?? {}))
+      sum.set(currency, (sum.get(currency) ?? 0) + amount);
+  return sum.size
+    ? Object.fromEntries(
+        [...sum].map(([currency, amount]) => [
+          currency,
+          Math.round(amount * 1e6) / 1e6,
+        ]),
+      )
+    : null;
+}
+
+/** All the tokens of a row, of every kind. */
+export function tokenCount(
+  row: Pick<
+    UsageRow,
+    'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'
+  >,
+): number {
+  return (
+    row.inputTokens +
+    row.outputTokens +
+    row.cacheReadTokens +
+    row.cacheWriteTokens
+  );
+}
+
+/** Of all the input, the share read from the cache (0 to 1); null when there was no input. */
+export function cacheHitRate(
+  row: Pick<UsageRow, 'inputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'>,
+): number | null {
+  const input = row.inputTokens + row.cacheReadTokens + row.cacheWriteTokens;
+  return input > 0 ? row.cacheReadTokens / input : null;
+}
+
+/** The model calls of the application's own the page names in words, by the caller's `source`. */
+const KNOWN_SOURCES: Readonly<Record<string, string>> = {
+  'knowledge.indexing': 'knowledgeIndexing',
+  'knowledge.search': 'knowledgeSearch',
+  'agents.webSearch': 'webSearch',
+};
+
+/** The word of a model-use caller (`usage.otherUse.sources.<key>`), or null when the page has none for it. */
+export function otherSourceKey(source: string): string | null {
+  return KNOWN_SOURCES[source] ?? null;
+}
+
+/**
+ * What a Chat Agent turn recorded before turns became runs says of where it came from: the chat panel, the
+ * application's assistants (`agents.online:<scope>+<scope>`) or another entry (`agents.online@<source>`).
+ */
+export function legacyChatOrigin(source: string): {
+  readonly kind: 'panel' | 'scope' | 'entry';
+  readonly detail: string | null;
+} {
+  const decode = (value: string) => {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  };
+  if (source.startsWith('agents.online:'))
+    return {
+      kind: 'scope',
+      detail: source
+        .slice('agents.online:'.length)
+        .split('+')
+        .map(decode)
+        .join(', '),
+    };
+  if (source.startsWith('agents.online@'))
+    return { kind: 'entry', detail: source.slice('agents.online@'.length) };
+  return { kind: 'panel', detail: null };
+}
+
+/** The rows of the other model use added up. */
+export function modelUseTotals(rows: readonly ModelUsageRow[]): {
+  readonly calls: number;
+  readonly units: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cost: Costs | null;
+  readonly unpriced: boolean;
+} {
+  return {
+    calls: rows.reduce((sum, row) => sum + row.calls, 0),
+    units: rows.reduce((sum, row) => sum + row.units, 0),
+    inputTokens: rows.reduce((sum, row) => sum + row.inputTokens, 0),
+    outputTokens: rows.reduce((sum, row) => sum + row.outputTokens, 0),
+    cost: sumCosts(rows.map((row) => row.cost)),
+    unpriced: rows.some((row) => row.cost === null),
+  };
+}
+
+const csvCell = (value: string | number): string => {
+  const text = String(value);
+  // A leading formula character would run as a formula in a spreadsheet.
+  const safe =
+    typeof value === 'string' && /^[=+\-@\t\r]/u.test(text) ? `'${text}` : text;
+  return /[",\n\r]/u.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+};
+
+/** The report as CSV: one line per row and a totals line, each cost in a column of its currency. */
+export function usageCsv(
+  report: UsageReport,
+  headings: {
+    readonly group: string;
+    readonly total: string;
+    readonly columns: Readonly<Record<string, string>>;
+  },
+  rowText: (row: UsageRow) => string,
+): string {
+  const currencies = [
+    ...new Set(
+      [...report.rows, report.totals].flatMap((row) =>
+        Object.keys(row.cost ?? {}),
+      ),
+    ),
+  ].sort();
+  const lines = [
+    [
+      headings.group,
+      headings.columns.runs ?? 'runs',
+      headings.columns.duration ?? 'durationMs',
+      headings.columns.input ?? 'inputTokens',
+      headings.columns.output ?? 'outputTokens',
+      headings.columns.cacheRead ?? 'cacheReadTokens',
+      headings.columns.cacheWrite ?? 'cacheWriteTokens',
+      headings.columns.reasoning ?? 'reasoningTokens',
+      ...currencies.map(
+        (currency) => `${headings.columns.cost ?? 'cost'} (${currency})`,
+      ),
+    ],
+    ...[...report.rows, report.totals].map((row, index) => [
+      index === report.rows.length ? headings.total : rowText(row),
+      row.runs,
+      row.durationMs,
+      row.inputTokens,
+      row.outputTokens,
+      row.cacheReadTokens,
+      row.cacheWriteTokens,
+      row.reasoningTokens,
+      ...currencies.map((currency) => row.cost?.[currency] ?? ''),
+    ]),
+  ];
+  return `${lines.map((line) => line.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 
 /** An amount in its currency; sub-cent amounts keep four decimals. */

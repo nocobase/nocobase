@@ -7,7 +7,7 @@ import type {
 } from '@nocobase/db';
 
 import type { UsageAgentType, UsageGroupBy } from '../../../shared/reports.js';
-import { runVisibility, subjectBounds } from '../runs/access.js';
+import { boundsOf, runVisibility, subjectPolicies } from '../runs/access.js';
 import type { SubjectRegistry } from '../runs/ports.js';
 import type { ReportCaller, ReportRange } from './report.service.js';
 
@@ -37,18 +37,15 @@ export async function usageScope(
 ): Promise<UsageScope> {
   // Naming follows what the caller may see of each subject; counting, for a reader of every run, also takes in the
   // private subjects (conversations) of other people, unnamed.
-  const bounds = await subjectBounds(conn, subjects, caller.userId);
+  const policies = await subjectPolicies(conn, subjects, caller.userId);
+  const bounds = boundsOf(policies);
   const visibility = await runVisibility(
     conn,
     subjects,
     caller.userId,
     caller.allRuns,
     'run',
-    caller.allRuns
-      ? await subjectBounds(conn, subjects, caller.userId, {
-          countPrivate: true,
-        })
-      : null,
+    boundsOf(policies, { countPrivate: true }),
   );
   const privateKinds = subjects
     .list()
@@ -300,7 +297,7 @@ export function createUsageQueries(
       columns.push(dimension);
       for (const column of (groupBy && sourceDimensions[groupBy]) ?? []) {
         query = query.select(column);
-        columns.push(column.split(' as ')[0]!);
+        columns.push(column.split(' as ')[0]);
       }
     }
     if (byDay || groupBy === 'day') {

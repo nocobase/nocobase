@@ -112,13 +112,37 @@ function: Agent configuration and runs
   {
     "key": "agents.usage",
     "title": "An administrator checks agent usage",
-    "expected": "The usage page shows the available per-agent totals for the selected period.",
+    "expected": "The usage page shows the key figures, the daily trend and the per-agent totals of Chat and Coding Agents for the selected period, each agent marked Chat or Coding, and the Agent type filter and Reset filters narrow and restore the report.",
+    "permission": true
+  },
+  {
+    "key": "agents.usage-chat-turns",
+    "title": "A member's Chat Agent conversation shows up in the usage report",
+    "expected": "After a member chats with a Chat Agent, the usage page counts the turn under that agent, the member and the model at its model service, and the conversation's own usage shows the same tokens and cost; it is not listed under Other model use.",
+    "permission": false
+  },
+  {
+    "key": "agents.usage-history-kept",
+    "title": "An administrator deletes a model service and its usage keeps its cost",
+    "expected": "After the model service or a conversation is deleted, the usage page still shows the earlier turns with their cost, and the Prices tab lists the service as Deleted with its prices kept.",
+    "permission": true
+  },
+  {
+    "key": "agents.usage-export",
+    "title": "An administrator exports the usage report",
+    "expected": "Export downloads the report as it is grouped and filtered, as a CSV file with a cost column per currency and the totals last, or as JSON.",
     "permission": true
   },
   {
     "key": "agents.prices",
     "title": "An administrator updates model usage prices",
-    "expected": "The pricing view shows the saved rate for the model.",
+    "expected": "In the price dialog, the administrator sets the input, output and cache prices, the currency and a note of a chat, embedding or rerank model; the Prices tab then shows the saved rates in that currency and the usage page's costs follow them.",
+    "permission": true
+  },
+  {
+    "key": "agents.prices-conflict",
+    "title": "Two administrators change prices at the same time",
+    "expected": "The second save made from the older table is refused with a message that someone else changed the prices, the latest prices are shown, and neither administrator's saved price is lost.",
     "permission": true
   },
   {
@@ -166,7 +190,7 @@ function: Agent configuration and runs
   {
     "key": "agents.usage-scope",
     "title": "A member sees the usage of their own runs and only Usage viewers see everyone's",
-    "expected": "Without Usage · View, a member sees usage only for runs they started or own and no Prices tab. An identity holding Usage · View sees every run's usage and the prices, but cannot change prices without Usage · Manage.",
+    "expected": "Without Usage · View, a member sees usage only for runs and conversations they started or own and no Prices tab. An identity holding Usage · View sees everyone's runs and Chat conversations counted, other people's conversations without their titles, and the prices without any edit, remove or subscription control unless they also hold Usage · Manage.",
     "permission": true
   },
   {

@@ -1,17 +1,20 @@
 /**
  * Agent management › Usage › Prices without React: what is priced, and the price table as it is edited one row at a time. A
- * price belongs to a source and a model (`@nocobase/app-plugin-agents/shared/reports`): an online model's to its model
- * service, so (service, model); a coding tool's to the tool, so (tool, model).
+ * price belongs to a source and a model (`@nocobase/app-plugin-agents/shared/reports`): a model service's model to that
+ * service, so (service, model); a coding tool's to the tool, so (tool, model). Every change is made against the
+ * table's `revision`, so a change made from an older table is refused rather than dropping someone else's price.
  */
 import { AGENT_TOOLS, type AgentTool } from '@nocobase/agent-protocol';
 import {
+  DEFAULT_CURRENCY,
   ONLINE_TOOL,
   type ModelPrice,
   type ModelPriceInput,
+  type OnlinePricedModel,
+  type PricedModelKind,
   type PricesAnswer,
   type PricesInput,
 } from '../../../../shared/reports.js';
-import type { ModelCatalog } from '../../../../shared/models.js';
 
 export { AGENT_TOOLS, type AgentTool };
 
@@ -20,6 +23,16 @@ export interface PriceKey {
   readonly tool: string;
   readonly modelService: string | null;
   readonly model: string;
+}
+
+/** What a price says: an amount per million tokens of each kind, its currency and a note. */
+export interface PriceValues {
+  readonly inputPerM: number;
+  readonly outputPerM: number;
+  readonly cacheReadPerM: number;
+  readonly cacheWritePerM: number;
+  readonly currency: string;
+  readonly note: string | null;
 }
 
 export const onlineKey = (modelService: string, model: string): PriceKey => ({
@@ -64,29 +77,30 @@ function inputOf(price: ModelPrice): ModelPriceInput {
   };
 }
 
-/**
- * The table with one row set: its input and output prices replaced (what else the row had is kept), or the row added.
- * The other rows and the subscriptions stay as they are.
- */
+/** The table with one row set to `values`, or the row added; the other rows and the subscriptions stay as they are. */
 export function withPrice(
   answer: PricesAnswer,
   key: PriceKey,
-  amounts: { readonly inputPerM: number; readonly outputPerM: number },
+  values: PriceValues,
 ): PricesInput {
   let found = false;
   const prices = answer.items.map((price) => {
     if (!sameKey(price, key)) return inputOf(price);
     found = true;
-    return { ...inputOf(price), ...amounts };
+    return { ...inputOf(price), ...values };
   });
   if (!found)
     prices.push({
       tool: key.tool,
       modelService: key.modelService,
       model: key.model.trim(),
-      ...amounts,
+      ...values,
     });
-  return { prices, subscriptions: answer.subscriptions };
+  return {
+    prices,
+    subscriptions: answer.subscriptions,
+    revision: answer.revision,
+  };
 }
 
 /** The table without one row. */
@@ -94,6 +108,7 @@ export function withoutPrice(answer: PricesAnswer, key: PriceKey): PricesInput {
   return {
     prices: answer.items.filter((price) => !sameKey(price, key)).map(inputOf),
     subscriptions: answer.subscriptions,
+    revision: answer.revision,
   };
 }
 
@@ -107,6 +122,7 @@ export function withSubscription(
   return {
     prices: answer.items.map(inputOf),
     subscriptions: on ? [...rest, tool] : rest,
+    revision: answer.revision,
   };
 }
 
@@ -120,12 +136,23 @@ export function toolPrices(
   );
 }
 
-/** A typed amount: empty counts as 0; null when it is not a number of 0 or more. */
+/** The largest amount a price may have, as the server accepts it. */
+export const MAX_AMOUNT = 1_000_000;
+
+/** A typed amount: null when it is empty, not a number, below 0 or above `MAX_AMOUNT`. */
 export function parseAmount(value: string): number | null {
   const trimmed = value.trim();
-  if (!trimmed) return 0;
+  if (!trimmed) return null;
   const number = Number(trimmed);
-  return Number.isFinite(number) && number >= 0 ? number : null;
+  return Number.isFinite(number) && number >= 0 && number <= MAX_AMOUNT
+    ? number
+    : null;
+}
+
+/** Why a typed amount cannot be saved: `required` when empty, `invalid` when it is no amount; null when it can. */
+export function amountProblem(value: string): 'required' | 'invalid' | null {
+  if (!value.trim()) return 'required';
+  return parseAmount(value) === null ? 'invalid' : null;
 }
 
 /** A read-only amount, rounded for display; never use it to initialize editable values. */
@@ -135,15 +162,84 @@ export function amountText(value: number): string {
     : String(Number(value.toFixed(6)));
 }
 
-/** The (service, model) pairs online agents may use, so the ones priced: each enabled service's models, in order. */
-export function onlinePairs(services: ModelCatalog['services']): {
-  readonly service: ModelCatalog['services'][number];
-  readonly models: string[];
-}[] {
-  return services
-    .filter((service) => service.models.length > 0)
-    .map((service) => ({
-      service,
-      models: service.models.map((model) => model.value),
-    }));
+/** An amount per million tokens with its currency (`$3`, `¥0.5`); the code when the locale has no symbol for it. */
+export function priceText(
+  value: number,
+  currency: string,
+  locale: string,
+): string {
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 6,
+    }).format(value);
+  } catch {
+    return `${amountText(value)} ${currency}`;
+  }
+}
+
+/** The currencies offered for a price, the one it has first when it is another. */
+export const CURRENCIES: readonly string[] = [
+  DEFAULT_CURRENCY,
+  'CNY',
+  'EUR',
+  'GBP',
+  'JPY',
+  'KRW',
+  'HKD',
+  'SGD',
+];
+
+export function currencyOptions(current: string): string[] {
+  const code = current.toUpperCase();
+  return CURRENCIES.includes(code) ? [...CURRENCIES] : [code, ...CURRENCIES];
+}
+
+/** Whether a model of `kind` is priced by its output and cache too, or only by its input (embedding, reranking). */
+export const pricedByOutput = (kind: PricedModelKind): boolean =>
+  kind === 'chat';
+
+/** The values the price dialog starts from: the saved ones, or empty for a first price (whose cache the dialog prices as its input until changed). */
+export function draftOf(price: ModelPrice | null): {
+  readonly inputPerM: string;
+  readonly outputPerM: string;
+  readonly cacheReadPerM: string;
+  readonly cacheWritePerM: string;
+  readonly currency: string;
+  readonly note: string;
+} {
+  return {
+    inputPerM: price ? String(price.inputPerM) : '',
+    outputPerM: price ? String(price.outputPerM) : '',
+    cacheReadPerM: price ? String(price.cacheReadPerM) : '',
+    cacheWritePerM: price ? String(price.cacheWritePerM) : '',
+    currency: price?.currency ?? DEFAULT_CURRENCY,
+    note: price?.note ?? '',
+  };
+}
+
+/** One model service and its models to price, the services' enabled ones first, as the server lists them. */
+export interface PricedService {
+  readonly name: string;
+  readonly title: string | null;
+  readonly status: OnlinePricedModel['serviceStatus'];
+  readonly models: readonly OnlinePricedModel[];
+}
+
+export function pricedServices(
+  online: readonly OnlinePricedModel[],
+): PricedService[] {
+  const services = new Map<string, PricedService>();
+  for (const item of online) {
+    const service = services.get(item.modelService);
+    services.set(item.modelService, {
+      name: item.modelService,
+      title: item.serviceTitle,
+      status: item.serviceStatus,
+      models: [...(service?.models ?? []), item],
+    });
+  }
+  return [...services.values()];
 }

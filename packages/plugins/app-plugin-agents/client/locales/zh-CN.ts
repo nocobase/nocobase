@@ -309,9 +309,48 @@ const zhCN: AgentsResource = {
   scopes: { workdir: '工作目录' },
   subjects: { conversation: '对话', consultation: '咨询' },
   usage: {
+    legacyChat: {
+      title: '升级前的 Chat 对话',
+      description:
+        '这些记录产生于 Chat Agent 对话计入上方运行之前，只能按日期和模型查看，无法区分 Agent、使用人或会话。',
+      turns: '轮次',
+      origins: {
+        panel: '对话面板',
+        scope: '应用助手',
+        entry: '其他入口',
+      },
+    },
+    export: {
+      label: '导出',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: '时长（毫秒）',
+      reasoning: '推理',
+    },
+    kpi: {
+      label: '关键指标',
+      cost: '估算费用',
+      coverage: '{{total}} 次中 {{priced}} 次已定价',
+      runs: '运行与对话轮次',
+      duration: '工作时长 {{duration}}',
+      tokens: 'Token',
+      cacheHit: '缓存命中率 {{rate}}',
+      other: '其他模型用量',
+      calls: '调用 {{count}} 次',
+    },
+    agentDeleted: '已删除',
+    builtinChat: '未选择 Agent 的对话',
     otherUse: {
+      sources: {
+        knowledgeIndexing: '知识库索引',
+        knowledgeSearch: '知识库搜索',
+        webSearch: '联网搜索',
+      },
+      unpricedNote: '部分模型还没有价格，费用显示为“—”。',
+      loadFailed: '无法加载其他模型用量',
       title: '其他模型用量',
-      description: 'Agent 运行之外的模型调用，例如为知识库建立索引和搜索。',
+      description:
+        '应用自身在 Agent 之外的模型调用，例如为知识库建立索引和搜索。',
       purpose: '用途',
       source: '调用方',
       model: '模型',
@@ -324,15 +363,16 @@ const zhCN: AgentsResource = {
       },
     },
     title: '用量',
-    description: 'Agent 运行消耗的 token，以及按当前模型价格估算的费用。',
+    description:
+      'Chat Agent 对话与 Coding Agent 运行的用量，以及按当前模型价格估算的费用。',
     loadFailed: '无法加载用量',
     groupBy: '汇总方式',
     groupByValue: '按 {{group}} 汇总',
-    empty: '这段时间没有运行。',
+    empty: '这段时间没有用量。',
     total: '合计',
     noGroup: '无',
     unknown: '未知',
-    onlineTool: '在线（模型服务）',
+    onlineTool: 'Chat Agent（模型服务）',
     setPrices: '设置价格',
     chart: {
       title: '每日趋势',
@@ -345,6 +385,9 @@ const zhCN: AgentsResource = {
     pricedNote:
       '费用覆盖 {{total}} 次运行中的 {{priced}} 次；这些模型还没有价格：{{models}}。',
     filters: {
+      reset: '重置筛选',
+      allTypes: '全部 Agent 类型',
+      agentType: 'Agent 类型',
       allGroups: '全部{{group}}',
       agent: 'Agent',
       allAgents: '全部 Agent',
@@ -367,7 +410,7 @@ const zhCN: AgentsResource = {
       subject: '对象',
       day: '日期',
       model: '模型',
-      tool: '编码工具',
+      tool: '来源',
       type: 'Agent 类型',
     },
     columns: {

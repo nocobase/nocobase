@@ -734,10 +734,49 @@ const frFR: LocaleResource<typeof enUS> = {
     consultation: 'Consultations',
   },
   usage: {
+    legacyChat: {
+      title: 'Conversations Chat antérieures à la mise à jour',
+      description:
+        'Enregistrées avant que les conversations des Chat Agents soient comptées avec les exécutions ci-dessus : elles se lisent par date et par modèle seulement, sans agent, personne ni conversation.',
+      turns: 'Tours',
+      origins: {
+        panel: 'Panneau de chat',
+        scope: 'Assistant de l’application',
+        entry: 'Autre point d’entrée',
+      },
+    },
+    export: {
+      label: 'Exporter',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Durée (ms)',
+      reasoning: 'Raisonnement',
+    },
+    kpi: {
+      label: 'Chiffres clés',
+      cost: 'Coût estimé',
+      coverage: '{{priced}} exécutions sur {{total}} avec un prix',
+      runs: 'Exécutions et tours',
+      duration: 'Temps de travail {{duration}}',
+      tokens: 'Jetons',
+      cacheHit: 'Taux de succès du cache {{rate}}',
+      other: 'Autre utilisation de modèles',
+      calls: 'Appels : {{count}}',
+    },
+    agentDeleted: 'Supprimé',
+    builtinChat: 'Chat sans agent',
     otherUse: {
+      sources: {
+        knowledgeIndexing: 'Indexation de la base de connaissances',
+        knowledgeSearch: 'Recherche dans la base de connaissances',
+        webSearch: 'Recherche web',
+      },
+      unpricedNote:
+        'Certains de ces modèles n’ont pas encore de prix : leur coût s’affiche « — ».',
+      loadFailed: 'Impossible de charger l’autre utilisation de modèles',
       title: 'Autre utilisation du modèle',
       description:
-        "Appels de modèles en dehors des exécutions d'Agents, comme l'indexation et la recherche dans la base de connaissances.",
+        'Les appels de modèles que l’application fait elle-même hors des agents, comme l’indexation et la recherche dans la base de connaissances.',
       purpose: 'Utiliser',
       source: 'Interrogé par',
       model: 'Modèle',
@@ -751,15 +790,15 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     title: 'Utilisation',
     description:
-      "Quelles sont les exécutions d'Agent utilisées et leur coût aux prix actuels des modèles.",
+      'Ce qu’ont utilisé les conversations des Chat Agents et les exécutions des Coding Agents, et leur coût aux prix actuels des modèles.',
     loadFailed: "Impossible de charger l'utilisation",
     groupBy: 'Regrouper par',
     groupByValue: 'Groupe par {{group}}',
-    empty: 'Aucune course sur cette période.',
+    empty: 'Aucune utilisation sur cette période.',
     total: 'Total',
     noGroup: 'Aucun',
     unknown: 'Inconnu',
-    onlineTool: 'En ligne (services modèles)',
+    onlineTool: 'Chat Agent (service de modèles)',
     setPrices: 'Définir les prix',
     chart: {
       title: 'Tendance quotidienne',
@@ -772,6 +811,9 @@ const frFR: LocaleResource<typeof enUS> = {
     pricedNote:
       "Le coût couvre les exécutions {{priced}} des {{total}} ; ces modèles n'ont pas encore de prix : {{models}}.",
     filters: {
+      reset: 'Réinitialiser les filtres',
+      allTypes: 'Tous les types d’agents',
+      agentType: 'Type d’agent',
       allGroups: 'Tous : {{group}}',
       agent: 'Agent',
       allAgents: 'Tous les Agents',
@@ -794,7 +836,7 @@ const frFR: LocaleResource<typeof enUS> = {
       subject: 'Objet',
       day: 'Jour',
       model: 'Modèle',
-      tool: 'Outil de codage',
+      tool: 'Source',
       type: "Type d'agent",
     },
     columns: {
@@ -2016,24 +2058,51 @@ const frFR: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: 'Chat',
+      embedding: 'Embedding',
+      rerank: 'Reclassement',
+    },
+    service: {
+      disabled: 'Désactivé',
+      deleted: 'Supprimé',
+      priced: '{{priced}} sur {{total}} avec un prix',
+    },
     loadFailed: 'Impossible de charger les prix des modèles',
     section: {
+      noModels: 'Ce service n’a aucun modèle à tarifer.',
+      inactive: 'Services désactivés ou supprimés',
+      onlineHint:
+        'Prix par service de modèles : modèles de chat pour les Chat Agents, modèles d’embedding et de reclassement pour la base de connaissances.',
       title: 'Tarifs des modèles',
       description:
-        'Par million de jetons, entrée/sortie. Les rapports en calculent les coûts.',
-      online: 'En ligne (services modèles)',
+        'Par million de jetons. Les rapports en déduisent les coûts.',
+      online: 'Services de modèles',
       noOnline:
-        "Aucun modèle à tarifer pour l'instant. Activez d'abord un service de modèles et ses modèles.",
-      runner: 'Runner (outils de codage)',
+        'Aucun modèle à tarifer pour l’instant. Ajoutez d’abord un service de modèles et ses modèles.',
+      runner: 'Coding Agents (outils de programmation)',
     },
     price: {
+      conflict:
+        'Quelqu’un d’autre a modifié les prix entre-temps. Les derniers prix sont affichés ; refaites votre modification.',
+      unpriceDescription:
+        'Son utilisation coûtera « — » dans les rapports jusqu’à ce qu’il ait de nouveau un prix.',
+      unpriceTitle: 'Retirer le prix de {{model}} ?',
+      unprice: 'Retirer le prix',
+      dialogDescription: 'Chez {{source}}, par million de jetons.',
+      dialogTitle: 'Prix de {{model}}',
+      modelRequired: 'Saisissez un modèle ou un motif.',
+      required: 'Saisissez un prix.',
+      notePlaceholder: 'D’où vient le prix, ou pourquoi il a changé',
+      note: 'Note',
+      currency: 'Devise',
+      edit: 'Modifier le prix de {{model}}',
+      cacheWrite: 'Écriture du cache / 1M',
+      cacheRead: 'Lecture du cache / 1M',
       model: 'Modèle',
       state: 'Source de prix et actions',
       input: 'Entrée / 1M',
       output: 'Sortie / 1M',
-      inputOf: "Prix d'entrée de {{model}}, par million de jetons",
-      outputOf: 'Prix de sortie de {{model}}, par million de jetons',
-      save: 'Enregistrer le prix de {{model}}',
       saved: 'Prix du {{model}} économisé.',
       remove: 'Supprimer le prix du {{model}}',
       removed: 'Prix du {{model}} supprimé.',

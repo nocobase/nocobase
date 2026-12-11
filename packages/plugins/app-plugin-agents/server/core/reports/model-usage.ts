@@ -185,7 +185,7 @@ export async function modelUsageReport(
       outputTokens: (row?.outputTokens ?? 0) + outputTokens,
       cost: row ? add(row.cost, cost) : cost,
     });
-    const day = group.day ? days.get(String(group.day)) : undefined;
+    const day = typeof group.day === 'string' ? days.get(group.day) : undefined;
     if (chat || !day) continue;
     days.set(day.day, {
       day: day.day,

@@ -1,10 +1,16 @@
 /** The Usage page: one toolbar with the grouping as a select, and the daily chart above the table. */
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UsageReport, UsageRow } from '../../shared/reports.js';
-import { api, callsTo, clientMocks, resetApi } from './fake-client.js';
+import {
+  FakeApiError,
+  api,
+  callsTo,
+  clientMocks,
+  resetApi,
+} from './fake-client.js';
 import { renderRoute } from './render.js';
 import { AgentsMountContext, settingsMount } from '../../client/mount.js';
 
@@ -79,7 +85,13 @@ describe('Agent management › Usage', () => {
         report(request.query.groupBy as UsageReport['groupBy']),
       'agents/models': () => [],
       'agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
-      'agents/usage/models': () => ({ from: DAY, to: DAY, rows: [] }),
+      'agents/usage/models': () => ({
+        from: DAY,
+        to: DAY,
+        rows: [],
+        daily: [],
+        legacyChat: [],
+      }),
       'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
       agents: () => [],
       'agents/users': () => [],
@@ -198,7 +210,13 @@ describe('Agent management › Usage', () => {
       }),
       'agents/models': () => [],
       'agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
-      'agents/usage/models': () => ({ from: DAY, to: DAY, rows: [] }),
+      'agents/usage/models': () => ({
+        from: DAY,
+        to: DAY,
+        rows: [],
+        daily: [],
+        legacyChat: [],
+      }),
       'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
       agents: () => [],
       'agents/users': () => [],
@@ -209,54 +227,222 @@ describe('Agent management › Usage', () => {
     expect(cells[2]).toHaveTextContent('—');
   });
 
-  it('shows online agent sources and their costs even without runs', async () => {
-    resetApi({
-      'agents/usage': () => ({
-        ...report('agent'),
-        rows: [],
-        daily: [],
-      }),
-      'agents/models': () => [{ name: 'local' }],
-      'agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
-      'agents/usage/models': () => ({
-        from: DAY,
-        to: DAY,
-        rows: [
-          {
-            purpose: 'text',
-            source: 'agents.online:ticket-helper',
-            modelService: 'local',
-            model: 'chat',
-            calls: 1,
-            units: 1,
-            inputTokens: 120,
-            outputTokens: 48,
-            cost: { USD: 180 },
-          },
-          {
-            purpose: 'text',
-            source: 'agents.online:docs-helper',
-            modelService: 'local',
-            model: 'chat',
-            calls: 1,
-            units: 1,
-            inputTokens: 20,
-            outputTokens: 8,
-            cost: { USD: 30 },
-          },
-        ],
-      }),
-      'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
-      agents: () => [],
-      'agents/users': () => [],
+  it('shows the Chat conversations recorded before the upgrade apart from the application’s other model use', async () => {
+    const modelUse = (source: string, cost: number | null) => ({
+      purpose: source.startsWith('agents.online')
+        ? ('text' as const)
+        : ('embedding' as const),
+      source,
+      modelService: 'local',
+      model: 'chat',
+      calls: 1,
+      units: 1,
+      inputTokens: 120,
+      outputTokens: 48,
+      cost: cost === null ? null : { USD: cost },
+    });
+    api.routes['agents/usage'] = () => ({
+      ...report('agent'),
+      rows: [],
+      daily: [],
+      totals: row('total', { runs: 0, cost: null, pricedRuns: 0 }),
+    });
+    api.routes['agents/usage/models'] = () => ({
+      from: DAY,
+      to: DAY,
+      rows: [
+        modelUse('knowledge.indexing', 2),
+        modelUse('custom.caller', null),
+      ],
+      daily: [
+        {
+          day: DAY,
+          calls: 2,
+          inputTokens: 240,
+          outputTokens: 96,
+          cost: { USD: 2 },
+        },
+      ],
+      legacyChat: [
+        modelUse('agents.online:ticket-helper', 180),
+        modelUse('agents.online', 30),
+      ],
     });
     renderRoute(<UsagePage />, '/usage', '/usage');
+    const legacy = await screen.findByRole('region', {
+      name: 'usage.legacyChat.title',
+    });
     expect(
-      await screen.findByRole('row', { name: /agents\.online:ticket-helper/u }),
-    ).toHaveTextContent('$180');
+      within(legacy).getByRole('row', { name: /ticket-helper/u }),
+    ).toHaveTextContent('usage.legacyChat.origins.scope');
     expect(
-      screen.getByRole('row', { name: /agents\.online:docs-helper/u }),
-    ).toHaveTextContent('$30');
+      within(legacy).getByRole('row', { name: /usage\.total/u }),
+    ).toHaveTextContent('$210');
+    const other = screen.getByRole('region', { name: 'usage.otherUse.title' });
+    expect(
+      within(other).getByRole('row', { name: /knowledge\.indexing/u }),
+    ).toHaveTextContent('usage.otherUse.sources.knowledgeIndexing');
+    expect(
+      within(other).getByRole('row', { name: /usage\.total/u }),
+    ).toHaveTextContent('$2');
+    // An unpriced model is said; only who may set prices is offered the way to them.
+    expect(
+      within(other).getByText('usage.otherUse.unpricedNote'),
+    ).toBeVisible();
+    expect(
+      within(other).queryByRole('button', { name: 'usage.setPrices' }),
+    ).toBeNull();
+    // No usage: no totals row of zeros, and the other model use in the key figures.
+    const table = screen.getAllByRole('table')[0]!;
+    expect(within(table).queryByText('usage.total')).toBeNull();
+    expect(screen.getByTestId('usage-kpi-other')).toHaveTextContent('$2');
+  });
+
+  it('says when the other model use failed to load and reads it again on retry', async () => {
+    let fail = true;
+    api.routes['agents/usage/models'] = () => {
+      if (fail) throw new FakeApiError(500);
+      return { from: DAY, to: DAY, rows: [], daily: [], legacyChat: [] };
+    };
+    renderRoute(<UsagePage />, '/usage', '/usage');
+    expect(await screen.findByText('usage.otherUse.loadFailed')).toBeVisible();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    await waitFor(() =>
+      expect(screen.queryByText('usage.otherUse.loadFailed')).toBeNull(),
+    );
+  });
+
+  it('filters by agent type, marks agents Chat, Coding or deleted, and resets the filters', async () => {
+    api.routes['agents/agentNames'] = () => [
+      {
+        id: 'a1',
+        name: 'Helper',
+        nameText: null,
+        type: 'chat',
+        deleted: false,
+      },
+      {
+        id: 'a2',
+        name: 'Coder',
+        nameText: null,
+        type: 'coding',
+        deleted: true,
+      },
+    ];
+    api.routes['agents/usage'] = () => ({
+      ...report('agent'),
+      rows: [row('a2', { name: 'Coder' })],
+    });
+    routeExists.mockReturnValue(true);
+    renderRoute(
+      <AgentsMountContext.Provider value={settingsMount('/settings/agents')}>
+        <UsagePage />
+      </AgentsMountContext.Provider>,
+      '/settings/usage',
+      '/settings/usage',
+    );
+    const cell = await screen.findByRole('cell', { name: /Coder/u });
+    // A removed agent has no page to go to.
+    expect(within(cell).queryByRole('link')).toBeNull();
+    expect(cell).toHaveTextContent('agents.kinds.badgeCoding');
+    expect(cell).toHaveTextContent('usage.agentDeleted');
+    // Applications without groups get no group filter.
+    expect(
+      screen.queryByRole('combobox', { name: 'usage.groups.group' }),
+    ).not.toBeNull();
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'usage.filters.agentType' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'agents.kinds.chat' }),
+    );
+    await waitFor(() =>
+      expect(usageCalls().at(-1)?.query).toMatchObject({ agentType: 'online' }),
+    );
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'usage.filters.agent' }),
+    );
+    // Only the Chat Agents are offered once Chat is chosen.
+    expect(
+      await screen.findByRole('option', { name: /Helper/u }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Coder/u })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'usage.filters.reset' }),
+    );
+    await waitFor(() =>
+      expect(usageCalls().at(-1)?.query).not.toHaveProperty('agentType'),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'usage.filters.reset' }),
+    ).toBeNull();
+  });
+
+  it('offers no group filter where the application has no groups', async () => {
+    api.routes['agents/usage/groups'] = () => [];
+    renderRoute(<UsagePage />, '/usage', '/usage');
+    await screen.findByRole('link', { name: 'A1' });
+    expect(
+      screen.queryByRole('combobox', { name: 'usage.groups.group' }),
+    ).toBeNull();
+  });
+
+  it('shows the key figures of the range and names a model with its source', async () => {
+    api.routes['agents/usage'] = () => ({
+      ...report('model'),
+      rows: [
+        row('online|team|gpt-5', { name: 'gpt-5 · Team' }),
+        row('claude||claude-opus-5', { name: null }),
+      ],
+      totals: row('total', {
+        runs: 4,
+        pricedRuns: 3,
+        inputTokens: 60,
+        cacheReadTokens: 40,
+        cacheWriteTokens: 0,
+        outputTokens: 0,
+      }),
+    });
+    renderRoute(<UsagePage />, '/usage', '/usage?groupBy=model');
+    expect(
+      await screen.findByRole('cell', { name: 'gpt-5 · Team' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('cell', { name: 'claude-opus-5 · tools.claude' }),
+    ).toBeInTheDocument();
+    const figures = screen.getByRole('group', { name: 'usage.kpi.label' });
+    expect(within(figures).getByTestId('usage-kpi-cost')).toHaveTextContent(
+      '$1.00',
+    );
+    expect(figures).toHaveTextContent('usage.kpi.coverage(priced=3,total=4)');
+    expect(figures).toHaveTextContent('usage.kpi.cacheHit(rate=40%)');
+  });
+
+  it('exports the report as CSV', async () => {
+    const files: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => {
+      files.push(blob);
+      return 'blob:usage';
+    });
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    renderRoute(<UsagePage />, '/usage', '/usage');
+    await screen.findByRole('link', { name: 'A1' });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'usage.export.label' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'usage.export.csv' }),
+    );
+    expect(click).toHaveBeenCalledOnce();
+    expect((await files[0]!.text()).split('\r\n')[1]).toBe(
+      'A1,1,1000,100,10,0,0,0,1',
+    );
+    click.mockRestore();
   });
 
   it('names the agent types Chat and Coding, as the Agent list does', async () => {

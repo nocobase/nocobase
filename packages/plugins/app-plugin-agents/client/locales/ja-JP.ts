@@ -704,10 +704,49 @@ const jaJP: LocaleResource<typeof enUS> = {
     consultation: '相談',
   },
   usage: {
+    legacyChat: {
+      title: 'アップグレード前の Chat の会話',
+      description:
+        'Chat Agent の会話が上の実行に含まれる前の記録のため、日付とモデルでのみ確認でき、Agent、利用者、会話は区別できません。',
+      turns: 'ターン',
+      origins: {
+        panel: 'チャットパネル',
+        scope: 'アプリケーションのアシスタント',
+        entry: 'その他の入口',
+      },
+    },
+    export: {
+      label: 'エクスポート',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: '時間（ミリ秒）',
+      reasoning: '推論',
+    },
+    kpi: {
+      label: '主な指標',
+      cost: '推定費用',
+      coverage: '{{total}} 回中 {{priced}} 回に価格あり',
+      runs: '実行と会話ターン',
+      duration: '作業時間 {{duration}}',
+      tokens: 'トークン',
+      cacheHit: 'キャッシュヒット率 {{rate}}',
+      other: 'その他のモデル使用',
+      calls: '呼び出し {{count}} 回',
+    },
+    agentDeleted: '削除済み',
+    builtinChat: 'Agent なしのチャット',
     otherUse: {
+      sources: {
+        knowledgeIndexing: 'ナレッジベースのインデックス作成',
+        knowledgeSearch: 'ナレッジベース検索',
+        webSearch: 'Web 検索',
+      },
+      unpricedNote:
+        '一部のモデルはまだ価格がないため、費用は「—」と表示されます。',
+      loadFailed: 'その他のモデル使用を読み込めませんでした',
       title: '他機種用',
       description:
-        'モデルは、知識ベースのインデックス作成や検索など、Agent実行の外部で呼び出します。',
+        'Agent 以外でアプリケーション自身が行うモデル呼び出し（ナレッジベースのインデックス作成や検索など）。',
       purpose: '使用',
       source: '質問者',
       model: 'モデル',
@@ -721,15 +760,15 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     title: '利用状況',
     description:
-      'どのAgentが中古で動作するか、および現在のモデルの価格でいくらかかるか。',
+      'Chat Agent の会話と Coding Agent の実行の使用量と、現在のモデル価格での推定費用。',
     loadFailed: '使用状況を読み込めませんでした',
     groupBy: 'グループ化',
     groupByValue: '{{group}} ごとにグループ化',
-    empty: 'この期間は走行なし。',
+    empty: 'この期間の使用量はありません。',
     total: '合計',
     noGroup: 'なし',
     unknown: '不明',
-    onlineTool: 'オンライン（モデルサービス）',
+    onlineTool: 'Chat Agent（モデルサービス）',
     setPrices: '価格を設定',
     chart: {
       title: '日々のトレンド',
@@ -742,6 +781,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     pricedNote:
       'コストは、{{total}} 回の {{priced}} 回の実行をカバーします。これらのモデルにはまだ価格がありません: {{models}}。',
     filters: {
+      reset: 'フィルターをリセット',
+      allTypes: 'すべての Agent の種類',
+      agentType: 'Agent の種類',
       allGroups: '全員：{{group}}',
       agent: 'エージェント',
       allAgents: 'すべてのAgents',
@@ -764,7 +806,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       subject: '件名',
       day: '日',
       model: 'モデル',
-      tool: 'コーディングツール',
+      tool: 'ソース',
       type: 'エージェントの種類',
     },
     columns: {
@@ -1950,24 +1992,51 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   prices: {
+    kinds: {
+      chat: 'チャット',
+      embedding: '埋め込み',
+      rerank: '再ランキング',
+    },
+    service: {
+      disabled: 'オフ',
+      deleted: '削除済み',
+      priced: '{{total}} 件中 {{priced}} 件に価格あり',
+    },
     loadFailed: 'モデル価格をロードできませんでした',
     section: {
+      noModels: 'このサービスには価格を設定できるモデルがありません。',
+      inactive: 'オフまたは削除されたサービス',
+      onlineHint:
+        'モデルサービスごとに価格を設定します。チャットモデルは Chat Agent 用、埋め込みと再ランキングのモデルはナレッジベース用です。',
       title: 'モデルの価格',
       description:
-        '100 万トークンあたり、入力/出力。レポートではそれらからコストが計算されます。',
-      online: 'オンライン（モデルサービス）',
+        '100 万トークンあたり。レポートはこれをもとに費用を計算します。',
+      online: 'モデルサービス',
       noOnline:
-        'まだ価格が設定されていないモデル。まず、モデル サービスとそのモデルをオンにします。',
-      runner: '実行環境 (コーディングツール)',
+        '価格を設定できるモデルがまだありません。先にモデルサービスとそのモデルを追加してください。',
+      runner: 'Coding Agent（コーディングツール）',
     },
     price: {
+      conflict:
+        '他の人が価格を変更しました。最新の価格を表示したので、もう一度変更してください。',
+      unpriceDescription:
+        '再び価格を設定するまで、その使用量の費用はレポートで「—」と表示されます。',
+      unpriceTitle: '{{model}} の価格を削除しますか？',
+      unprice: '価格を削除',
+      dialogDescription: '{{source}}、100 万トークンあたり。',
+      dialogTitle: '{{model}} の価格',
+      modelRequired: 'モデルまたはパターンを入力してください。',
+      required: '価格を入力してください。',
+      notePlaceholder: '価格の出典や変更の理由',
+      note: 'メモ',
+      currency: '通貨',
+      edit: '{{model}} の価格を編集',
+      cacheWrite: 'キャッシュ書き込み / 100万',
+      cacheRead: 'キャッシュ読み取り / 100万',
       model: 'モデル',
       state: '価格ソースとアクション',
       input: '入力 / 1M',
       output: '出力 / 1M',
-      inputOf: '{{model}}の入力価格、100万トークンあたり',
-      outputOf: '{{model}} の出力価格、100 万トークンあたり',
-      save: '{{model}} の価格を保存',
       saved: '{{model}}の価格が保存されました。',
       remove: '{{model}}の価格を削除',
       removed: '{{model}}の価格が削除されました。',

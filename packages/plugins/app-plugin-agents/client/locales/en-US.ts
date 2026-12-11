@@ -318,10 +318,49 @@ const pages = {
   scopes: { workdir: 'Working directory' },
   subjects: { conversation: 'Conversation', consultation: 'Consultation' },
   usage: {
+    legacyChat: {
+      title: 'Chat conversations before the upgrade',
+      description:
+        'Recorded before Chat Agent conversations were counted with the runs above, so they are read by date and model only, without agent, person or conversation.',
+      turns: 'Turns',
+      origins: {
+        panel: 'Chat panel',
+        scope: 'Application assistant',
+        entry: 'Other entry',
+      },
+    },
+    export: {
+      label: 'Export',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: 'Duration (ms)',
+      reasoning: 'Reasoning',
+    },
+    kpi: {
+      label: 'Key figures',
+      cost: 'Estimated cost',
+      coverage: '{{priced}} of {{total}} runs priced',
+      runs: 'Runs and turns',
+      duration: 'Working time {{duration}}',
+      tokens: 'Tokens',
+      cacheHit: 'Cache hit rate {{rate}}',
+      other: 'Other model use',
+      calls: 'Calls: {{count}}',
+    },
+    agentDeleted: 'Deleted',
+    builtinChat: 'Chat without an agent',
     otherUse: {
+      sources: {
+        knowledgeIndexing: 'Knowledge base indexing',
+        knowledgeSearch: 'Knowledge base search',
+        webSearch: 'Web search',
+      },
+      unpricedNote:
+        'Some of these models have no price yet, so their cost reads “—”.',
+      loadFailed: 'Could not load the other model use',
       title: 'Other model use',
       description:
-        'Model calls outside agent runs, such as indexing and searching the knowledge base.',
+        "The application's own model calls outside agents, such as indexing and searching the knowledge base.",
       purpose: 'Use',
       source: 'Asked by',
       model: 'Model',
@@ -335,15 +374,15 @@ const pages = {
     },
     title: 'Usage',
     description:
-      'What agent runs used and what they cost at the current model prices.',
+      'What Chat Agent conversations and Coding Agent runs used, and what they cost at the current model prices.',
     loadFailed: 'Could not load the usage',
     groupBy: 'Group by',
     groupByValue: 'Group by {{group}}',
-    empty: 'No runs in this period.',
+    empty: 'No usage in this period.',
     total: 'Total',
     noGroup: 'None',
     unknown: 'Unknown',
-    onlineTool: 'Online (model services)',
+    onlineTool: 'Chat Agent (model service)',
     setPrices: 'Set prices',
     chart: {
       title: 'Daily trend',
@@ -356,6 +395,9 @@ const pages = {
     pricedNote:
       'Cost covers {{priced}} of {{total}} runs; these models have no price yet: {{models}}.',
     filters: {
+      reset: 'Reset filters',
+      allTypes: 'All agent types',
+      agentType: 'Agent type',
       allGroups: 'All: {{group}}',
       agent: 'Agent',
       allAgents: 'All agents',
@@ -378,7 +420,7 @@ const pages = {
       subject: 'Subject',
       day: 'Day',
       model: 'Model',
-      tool: 'Coding tool',
+      tool: 'Source',
       type: 'Agent type',
     },
     columns: {
