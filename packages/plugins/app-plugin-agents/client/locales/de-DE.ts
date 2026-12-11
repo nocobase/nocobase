@@ -1656,6 +1656,7 @@ const deDE: LocaleResource<typeof enUS> = {
     openInPanel: 'Im Seitenpanel öffnen',
     openPageSending: 'Öffnet im Vollbild, sobald die Nachricht gesendet ist',
     focusPageComposer: 'Zum Eingabefeld',
+    pageReadOnly: 'Diese geteilte Unterhaltung ist schreibgeschützt',
     resizePanel: 'Breite des Bereichs ändern',
     emptyDescriptionPage:
       'Fragen Sie etwas oder beschreiben Sie die Arbeit, die organisiert werden soll.',

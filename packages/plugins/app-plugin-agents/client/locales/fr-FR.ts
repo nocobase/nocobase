@@ -1671,6 +1671,7 @@ const frFR: LocaleResource<typeof enUS> = {
     openInPanel: 'Ouvrir dans le panneau latéral',
     openPageSending: 'S’ouvre en plein écran une fois le message envoyé',
     focusPageComposer: 'Aller à la zone de message',
+    pageReadOnly: 'Cette conversation partagée est en lecture seule',
     resizePanel: 'Redimensionner le panneau',
     emptyDescriptionPage:
       'Posez une question ou décrivez le travail à organiser.',

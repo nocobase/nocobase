@@ -1,3 +1,4 @@
+import { usePageBreadcrumb } from '@nocobase/app-client';
 import { ShareConversation } from './share-conversation.js';
 import { ConversationHeader } from './conversation-header.js';
 /**
@@ -22,6 +23,7 @@ import {
   CHAT_PANEL_ATTRIBUTE,
   ChatPanelScope,
   sidePanelTarget,
+  useChatPages,
   useChatPageTracking,
   useChatPanel,
   useConversation,
@@ -91,6 +93,8 @@ export function ChatConversationPage({
   const navigate = useNavigate();
   const pathOf = outer.conversationPath;
   const { chatPath } = useContext(AgentsOptionsContext);
+  // Back from a shared snapshot: the conversation list, or the home page where the application has none.
+  const { list: hasList } = useChatPages(chatPath);
 
   const focusRef = useRef<(() => void) | null>(null);
   const registerComposer = useCallback((focus: () => void) => {
@@ -101,11 +105,16 @@ export function ChatConversationPage({
     };
   }, []);
   const focusComposer = useCallback(() => focusRef.current?.(), []);
-  // The panel stays closed while the page shows; the Agent button and ⌘J / Ctrl+J come to this composer.
-  useEffect(
-    () => tracking?.enter({ focus: focusComposer }),
-    [tracking, focusComposer],
+  // The panel stays closed while the page shows; the Agent button and ⌘J / Ctrl+J come to this composer, and are
+  // disabled on a shared conversation's snapshot, which has none.
+  const readOnly = Boolean(
+    useConversation(conversationId, { passive: true }).data?.snapshot,
   );
+  useEffect(() => tracking?.enter(), [tracking]);
+  useEffect(() => {
+    tracking?.composer({ focus: focusComposer, readOnly });
+  }, [tracking, focusComposer, readOnly]);
+  useEffect(() => () => tracking?.composer(null), [tracking]);
 
   const select = useCallback(
     (id: string | null) => {
@@ -157,7 +166,7 @@ export function ChatConversationPage({
         <PageBar
           conversationId={conversationId}
           onNew={() => select(null)}
-          onList={() => void navigate(chatPath)}
+          onList={() => void navigate(hasList ? chatPath : '/')}
           onOpen={select}
           onDock={dock}
         />
@@ -195,6 +204,8 @@ function PageBar({
   const shown = conversation
     ? conversation.title?.trim() || t('chat.untitled')
     : '';
+  // The page's own trail: the conversation's title, once it has loaded.
+  usePageBreadcrumb(conversation ? [{ label: shown }] : null);
 
   if (conversation?.snapshot)
     return (

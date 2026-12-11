@@ -1660,6 +1660,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     openInPanel: 'Открыть на боковой панели',
     openPageSending: 'Откроется на весь экран после отправки сообщения',
     focusPageComposer: 'Перейти к полю сообщения',
+    pageReadOnly: 'Этот общий разговор доступен только для чтения',
     resizePanel: 'Изменить ширину панели',
     emptyDescriptionPage:
       'Задайте вопрос или опишите работу, которую нужно организовать.',

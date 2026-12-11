@@ -1,7 +1,8 @@
 /**
  * The header's Agent button: opens and closes the panel (⌘J / Ctrl+J does the same, its tooltip says so). It has the
  * shape of the header's other buttons and shows itself pressed while the panel is open, or while a full-page
- * conversation is showing, where it goes to that page's message box instead of opening a second chat. Eager and small
+ * conversation is showing, where it goes to that page's message box instead of opening a second chat; on a shared
+ * conversation's read-only snapshot, which has no message box, it is disabled and says why. Eager and small
  * on purpose — it never imports the panel; hovering or focusing it starts loading the panel's code and data.
  */
 import { useTranslation } from '@nocobase/i18n/client';
@@ -36,12 +37,17 @@ export function AgentHeaderButton({
   const { t } = useTranslation(ACCESS_NAMESPACE);
   if (!panel.available) return null;
   const onPage = panel.onChatPage === true;
+  const readOnly = onPage && panel.chatPageReadOnly === true;
   const active = panel.open || onPage;
-  const label = onPage
-    ? t('chat.focusPageComposer', { defaultValue: 'Go to the message box' })
-    : panel.open
-      ? t('chat.closeLauncher', { defaultValue: 'Close Agent' })
-      : t('chat.launcher', { defaultValue: 'Open Agent' });
+  const label = readOnly
+    ? t('chat.pageReadOnly', {
+        defaultValue: 'This shared conversation is read-only',
+      })
+    : onPage
+      ? t('chat.focusPageComposer', { defaultValue: 'Go to the message box' })
+      : panel.open
+        ? t('chat.closeLauncher', { defaultValue: 'Close Agent' })
+        : t('chat.launcher', { defaultValue: 'Open Agent' });
   return (
     <Tooltip>
       <TooltipTrigger
@@ -55,10 +61,13 @@ export function AgentHeaderButton({
             aria-keyshortcuts='Meta+J Control+J'
             data-testid='agent-header-button'
             data-active={active ? '' : undefined}
+            // Disabled but focusable, so its tooltip still says why.
+            aria-disabled={readOnly || undefined}
             className={cn(
               'size-10 rounded-xl border-border bg-background/60 text-foreground',
               active &&
                 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary dark:bg-primary/20',
+              readOnly && 'cursor-not-allowed opacity-50',
               className,
             )}
             {...props}
@@ -70,7 +79,9 @@ export function AgentHeaderButton({
               if (!onPage) preload();
               props.onFocus?.(event);
             }}
-            onClick={() => panel.toggleChat()}
+            onClick={() => {
+              if (!readOnly) panel.toggleChat();
+            }}
           />
         }
       >
@@ -78,7 +89,9 @@ export function AgentHeaderButton({
       </TooltipTrigger>
       <TooltipContent side='bottom'>
         {label}
-        <Kbd className='ml-1.5'>{`${modifierKeyLabel()} J`}</Kbd>
+        {readOnly ? null : (
+          <Kbd className='ml-1.5'>{`${modifierKeyLabel()} J`}</Kbd>
+        )}
       </TooltipContent>
     </Tooltip>
   );

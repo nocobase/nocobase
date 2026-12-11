@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useContext,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
@@ -97,18 +98,49 @@ export function ConversationWorkspace({
   );
   const [revision, setRevision] = useState(0);
   const focusRef = useRef<(() => void) | null>(null);
+  // The Agent button asked for the composer before it was shown: it takes the focus once it is.
+  const focusWantedRef = useRef(false);
   const registerComposer = useCallback((callback: () => void) => {
     focusRef.current = callback;
+    if (focusWantedRef.current) {
+      focusWantedRef.current = false;
+      callback();
+    }
     return () => {
       if (focusRef.current === callback) focusRef.current = null;
     };
   }, []);
   const focusComposer = useCallback(() => focusRef.current?.(), []);
-  // The panel stays closed while the page shows; the Agent button and ⌘J / Ctrl+J come to this composer.
-  useEffect(
-    () => tracking?.enter({ focus: focusComposer }),
-    [tracking, focusComposer],
-  );
+  // The list alone (a narrow page at the chat path): the composer is a new conversation's, not shown yet.
+  const listOnly = !id && !query.has('draft');
+  const listOnlyRef = useRef(listOnly);
+  const setQueryRef = useRef(setQuery);
+  useLayoutEffect(() => {
+    listOnlyRef.current = listOnly;
+    setQueryRef.current = setQuery;
+  });
+  useEffect(() => {
+    if (listOnly || !focusWantedRef.current || !focusRef.current) return;
+    focusWantedRef.current = false;
+    focusRef.current();
+  }, [listOnly]);
+  // The Agent button and ⌘J / Ctrl+J: the composer, opening a new conversation first when only the list shows.
+  const bringComposer = useCallback(() => {
+    if (!listOnlyRef.current) {
+      focusRef.current?.();
+      return;
+    }
+    focusWantedRef.current = true;
+    setQueryRef.current({ draft: '1' });
+  }, []);
+  // A shared conversation's snapshot has no composer: the Agent button is disabled meanwhile.
+  const readOnly = Boolean(detail?.snapshot);
+  // The panel stays closed while the page shows.
+  useEffect(() => tracking?.enter(), [tracking]);
+  useEffect(() => {
+    tracking?.composer({ focus: bringComposer, readOnly });
+  }, [tracking, bringComposer, readOnly]);
+  useEffect(() => () => tracking?.composer(null), [tracking]);
   const dock = (conversationId: string): void => {
     // The panel shows once this page has left, at a location outside the chat pages.
     panel.openChat({ conversationId, view: 'chat' });

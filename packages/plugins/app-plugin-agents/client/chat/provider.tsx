@@ -129,6 +129,11 @@ export interface ChatPanelValue extends ChatPanelState {
    * conversation is never shown twice with two composers; the Agent button and ⌘J / Ctrl+J focus the page's composer.
    */
   readonly onChatPage?: boolean;
+  /**
+   * The full-page conversation shows no composer of its own, such as a shared conversation's read-only snapshot: the
+   * Agent button is shown disabled there and ⌘J / Ctrl+J does nothing.
+   */
+  readonly chatPageReadOnly?: boolean;
   /** The full-page view's path of a conversation; null without one. */
   readonly conversationPath: ((conversationId: string) => string) | null;
   /** Switches the panel to one kind of agent (`online` or `runner`); null goes back to choosing it from the agents. */
@@ -172,11 +177,19 @@ export const ChatPanelScope: Provider<ChatPanelValue | null> =
  * Where the person was before they opened the full-page view, so that moving the conversation to the panel ("Open in
  * side panel") takes them back there. The page tells the provider while it is mounted (`enter`), which closes the panel
  * and keeps it closed until the last page leaves; the provider remembers every other location (`returnTo`: path,
- * search and hash; null when the application opened on the page). `focus` is how the Agent button and ⌘J / Ctrl+J
- * reach the page's composer meanwhile.
+ * search and hash; null when the application opened on the page). The page's composer (`composer`) is how the Agent
+ * button and ⌘J / Ctrl+J reach it meanwhile: `focus` brings it up and focuses it, and `readOnly` says the page shows
+ * none, as a shared conversation's snapshot does.
  */
+export interface ChatPageComposer {
+  readonly focus: () => void;
+  readonly readOnly?: boolean;
+}
+
 export interface ChatPageTracking {
   readonly enter: (page?: { readonly focus?: () => void }) => () => void;
+  /** The page's composer while it shows; null when it leaves. */
+  readonly composer: (composer: ChatPageComposer | null) => void;
   readonly returnTo: () => string | null;
 }
 
@@ -406,6 +419,7 @@ export function ChatProvider({
   const pagesRef = useRef(0);
   const [onChatPage, setOnChatPage] = useState(false);
   const pageFocusRef = useRef<(() => void) | null>(null);
+  const [pageReadOnly, setPageReadOnly] = useState(false);
   const lastRef = useRef<string | null>(null);
   const beforeRef = useRef<string | null>(null);
   const outsideRef = useRef<string | null>(null);
@@ -442,8 +456,15 @@ export function ChatProvider({
         return () => {
           pagesRef.current -= 1;
           if (pageFocusRef.current === focus) pageFocusRef.current = null;
-          if (pagesRef.current === 0) setOnChatPage(false);
+          if (pagesRef.current === 0) {
+            setOnChatPage(false);
+            setPageReadOnly(false);
+          }
         };
+      },
+      composer: (composer) => {
+        pageFocusRef.current = composer?.focus ?? null;
+        setPageReadOnly(composer?.readOnly === true);
       },
       returnTo: () => outsideRef.current,
     }),
@@ -469,18 +490,20 @@ export function ChatProvider({
 
   const toggleChat = useCallback(() => {
     // On a full-page conversation the page is the chat: go to its composer rather than opening a second one.
-    if (onChatPage) pageFocusRef.current?.();
-    else if (state.open) closeChat();
+    if (onChatPage) {
+      if (!pageReadOnly) pageFocusRef.current?.();
+    } else if (state.open) closeChat();
     else openChat();
-  }, [onChatPage, state.open, closeChat, openChat]);
+  }, [onChatPage, pageReadOnly, state.open, closeChat, openChat]);
 
   // ⌘J / Ctrl+J: closed, open and focus the composer; open with focus elsewhere, bring the focus in; inside, close.
   // On a full-page conversation, focus its composer.
   const shortcutRef = useRef<() => void>(noop);
   useEffect(() => {
     shortcutRef.current = () => {
-      if (onChatPage) pageFocusRef.current?.();
-      else if (!state.open) openChat();
+      if (onChatPage) {
+        if (!pageReadOnly) pageFocusRef.current?.();
+      } else if (!state.open) openChat();
       else if (!focusIsInPanel()) {
         if (state.view !== 'chat')
           setState((current) => ({ ...current, view: 'chat' }));
@@ -533,6 +556,7 @@ export function ChatProvider({
       ...state,
       open: available && state.open && !onChatPage,
       onChatPage,
+      chatPageReadOnly: onChatPage && pageReadOnly,
       available,
       openChat,
       closeChat,
@@ -584,6 +608,7 @@ export function ChatProvider({
       pathOf,
       state,
       onChatPage,
+      pageReadOnly,
       available,
       openChat,
       closeChat,

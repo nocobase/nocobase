@@ -764,18 +764,25 @@ describe('ChatProvider', () => {
 
   it('keeps the panel closed while a full-page conversation shows, where ⌘J goes to its message box', async () => {
     const focus = vi.fn();
-    function ChatPage(): null {
+    function ChatPage({ readOnly }: { readonly readOnly: boolean }): null {
       const tracking = useChatPageTracking();
-      useEffect(() => tracking?.enter({ focus }), [tracking]);
+      useEffect(() => tracking?.enter(), [tracking]);
+      useEffect(() => {
+        tracking?.composer({ focus, readOnly });
+      }, [tracking, readOnly]);
       return null;
     }
     function Toggle(): ReactElement {
       const [page, setPage] = useState(false);
+      const [readOnly, setReadOnly] = useState(false);
       return (
         <>
-          {page ? <ChatPage /> : null}
+          {page ? <ChatPage readOnly={readOnly} /> : null}
           <button type='button' onClick={() => setPage(!page)}>
             toggle page
+          </button>
+          <button type='button' onClick={() => setReadOnly(!readOnly)}>
+            toggle read-only
           </button>
         </>
       );
@@ -798,6 +805,12 @@ describe('ChatProvider', () => {
     );
     fireEvent.keyDown(window, { key: 'j', metaKey: true });
     expect(focus).toHaveBeenCalledTimes(1);
+    // A page without a message box, such as a shared snapshot: the shortcut does nothing, as the button is disabled.
+    fireEvent.click(screen.getByText('toggle read-only'));
+    fireEvent.keyDown(window, { key: 'j', metaKey: true });
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('panel')).toHaveTextContent('closed');
+    fireEvent.click(screen.getByText('toggle read-only'));
     // Opening it meanwhile, as "Open in side panel" does, shows it once the page has left.
     fireEvent.click(screen.getByText('ask'));
     expect(screen.getByTestId('panel')).toHaveTextContent('closed');

@@ -92,6 +92,7 @@ export {
   useChatPanel,
   useChatSources,
   type ChatDraft,
+  type ChatPageComposer,
   type ChatPageTracking,
   type ChatPanelValue,
   type ChatSourcesValue,

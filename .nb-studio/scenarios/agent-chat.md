@@ -244,7 +244,7 @@ function: Agent conversations
   {
     "key": "agent-chat.page-link",
     "title": "A user opens a conversation from its link",
-    "expected": "The conversation's /chat/<id> link opens My conversations across the full content width with that conversation selected, the breadcrumb reads My conversations › its title, and the details column stays hidden until the user shows it; that choice is kept on the next visit."
+    "expected": "The conversation's /chat/<id> link opens My conversations across the full content width with that conversation selected, the breadcrumb reads My conversations › its title, and the details column stays hidden until the user shows it; that choice is kept on the next visit. In an application without the My conversations list, the link opens the conversation as a page of its own."
   },
   {
     "key": "agent-chat.find",
@@ -259,7 +259,7 @@ function: Agent conversations
   {
     "key": "agent-chat.page-one-composer",
     "title": "A user presses the Agent button or ⌘J / Ctrl+J on My conversations",
-    "expected": "The side panel stays closed, the Agent button shows as active, and the focus moves to the page's message box; no second chat window or message box appears."
+    "expected": "The side panel stays closed and the Agent button shows as active; the button and the shortcut move the focus to the page's message box, opening a new conversation first when only the list shows on a phone. On a shared conversation's read-only snapshot the button is disabled and says why, and the shortcut does nothing; no second chat window or message box appears."
   },
   {
     "key": "agent-chat.open-full-page",
@@ -281,6 +281,11 @@ function: Agent conversations
     "title": "A user reviews the runtimes they added",
     "expected": "Personal settings › Agent lists each runtime the user added with its status (such as Busy, Low disk, Waiting for update or Upgrade required) and version, marks the ones shared with the team, and shows Add a runtime only to users who may open Runtimes settings; others are told to ask an administrator.",
     "permission": true
+  },
+  {
+    "key": "agent-chat.panel-choices",
+    "title": "A user picks the agent or model for a conversation in the side panel",
+    "expected": "The side panel shows the agent and model picker once, in its header above the conversation title, and the chosen agent or model answers the next message."
   }
 ]
 ```

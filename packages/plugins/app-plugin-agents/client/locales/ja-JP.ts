@@ -1618,6 +1618,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     openInPanel: 'サイドパネルで開く',
     openPageSending: 'メッセージの送信後に全画面で開けます',
     focusPageComposer: '入力欄へ移動',
+    pageReadOnly: 'この共有された会話は読み取り専用です',
     resizePanel: 'パネルの幅を変更',
     emptyDescriptionPage:
       '何でも質問するか、整理したい作業を説明してください。',

@@ -108,6 +108,7 @@ const agentChatZhCN: AgentChatLocale = {
     openInPanel: '在侧栏中打开',
     openPageSending: '消息发送完成后才能全屏打开',
     focusPageComposer: '转到输入框',
+    pageReadOnly: '共享的对话为只读',
     resizePanel: '调整面板宽度',
     emptyDescriptionPage: '问任何问题，或描述要整理的工作。',
     more: '更多',

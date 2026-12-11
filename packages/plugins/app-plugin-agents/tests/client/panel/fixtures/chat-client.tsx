@@ -919,7 +919,13 @@ function useStore(): Store {
 const replyTimers = new Set<ReturnType<typeof setTimeout>>();
 
 /** Puts the sample conversations back; the tests call it between cases. */
+/** What the full-page view last reported to the panel's tracking: how the Agent button reaches its composer. */
+export const pageComposer: { current: Chat.ChatPageComposer | null } = {
+  current: null,
+};
+
 export function resetChatDemo(): void {
+  pageComposer.current = null;
   generation++;
   for (const stop of stopReplies.values()) stop();
   stopReplies.clear();
@@ -1692,7 +1698,13 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
   );
 
   const tracking = useMemo<Chat.ChatPageTracking>(
-    () => ({ enter: () => noop, returnTo: () => null }),
+    () => ({
+      enter: () => noop,
+      composer: (composer) => {
+        pageComposer.current = composer;
+      },
+      returnTo: () => null,
+    }),
     [],
   );
 

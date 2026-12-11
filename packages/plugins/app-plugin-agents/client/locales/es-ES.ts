@@ -1667,6 +1667,7 @@ const esES: LocaleResource<typeof enUS> = {
     openInPanel: 'Abrir en el panel lateral',
     openPageSending: 'Se abre a pantalla completa cuando se envíe el mensaje',
     focusPageComposer: 'Ir al cuadro de mensaje',
+    pageReadOnly: 'Esta conversación compartida es de solo lectura',
     resizePanel: 'Cambiar el ancho del panel',
     emptyDescriptionPage:
       'Pregunte lo que quiera o describa el trabajo que desea organizar.',

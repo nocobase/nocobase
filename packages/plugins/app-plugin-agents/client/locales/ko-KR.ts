@@ -1583,6 +1583,7 @@ const koKR: LocaleResource<typeof enUS> = {
     openInPanel: '사이드 패널에서 열기',
     openPageSending: '메시지가 전송된 후 전체 화면으로 열 수 있습니다',
     focusPageComposer: '메시지 입력란으로 이동',
+    pageReadOnly: '이 공유된 대화는 읽기 전용입니다',
     resizePanel: '패널 너비 조정',
     emptyDescriptionPage: '무엇이든 물어보거나 정리할 작업을 설명하세요.',
     more: '더 보기',

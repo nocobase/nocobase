@@ -1606,6 +1606,7 @@ const idID: LocaleResource<typeof enUS> = {
     openInPanel: 'Buka di panel samping',
     openPageSending: 'Terbuka layar penuh setelah pesan terkirim',
     focusPageComposer: 'Ke kotak pesan',
+    pageReadOnly: 'Percakapan bersama ini hanya dapat dibaca',
     resizePanel: 'Ubah lebar panel',
     emptyDescriptionPage:
       'Tanyakan apa saja, atau jelaskan pekerjaan yang ingin diatur.',

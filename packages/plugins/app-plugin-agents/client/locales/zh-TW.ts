@@ -1608,6 +1608,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     openInPanel: '在側欄中開啟',
     openPageSending: '訊息送出後才能全螢幕開啟',
     focusPageComposer: '前往輸入框',
+    pageReadOnly: '共享的對話為唯讀',
     resizePanel: '調整面板寬度',
     emptyDescriptionPage: '問任何問題，或描述要整理的工作。',
     more: '更多',

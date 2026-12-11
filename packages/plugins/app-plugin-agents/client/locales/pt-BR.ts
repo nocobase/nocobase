@@ -1661,6 +1661,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     openInPanel: 'Abrir no painel lateral',
     openPageSending: 'Abre em tela cheia quando a mensagem for enviada',
     focusPageComposer: 'Ir para a caixa de mensagem',
+    pageReadOnly: 'Esta conversa compartilhada é somente leitura',
     resizePanel: 'Redimensionar o painel',
     emptyDescriptionPage:
       'Pergunte qualquer coisa ou descreva o trabalho a organizar.',
