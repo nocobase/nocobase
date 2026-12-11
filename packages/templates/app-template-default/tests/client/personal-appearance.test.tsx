@@ -106,11 +106,12 @@ it('applies the account’s saved choices over this browser’s', async () => {
       }
     },
   });
-  await waitFor(() =>
-    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked(),
-  );
-  expect(screen.getByRole('radio', { name: 'Spacious' })).toBeChecked();
-  expect(document.documentElement).toHaveClass('dark');
+  // next-themes sets the class in an effect that runs after the checked radio renders, so wait for the class as well.
+  await waitFor(() => {
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Spacious' })).toBeChecked();
+    expect(document.documentElement).toHaveClass('dark');
+  });
 });
 
 it('gives an account without saved choices the defaults, not the previous account’s, even when its preferences cannot be read', async () => {
@@ -123,11 +124,11 @@ it('gives an account without saved choices the defaults, not the previous accoun
         throw new TypeError('Failed to fetch');
     },
   });
-  await waitFor(() =>
-    expect(screen.getByRole('radio', { name: /System/ })).toBeChecked(),
-  );
-  expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked();
-  expect(document.documentElement).not.toHaveClass('dark');
+  await waitFor(() => {
+    expect(screen.getByRole('radio', { name: /System/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Compact' })).toBeChecked();
+    expect(document.documentElement).not.toHaveClass('dark');
+  });
   // Another tab signed in as someone else writes the shared cache; this tab keeps its account's appearance.
   act(() => {
     window.dispatchEvent(
