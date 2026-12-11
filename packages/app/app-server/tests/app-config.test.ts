@@ -1574,6 +1574,70 @@ describe('runtime configuration', () => {
     expect(shutdown).toHaveBeenCalledTimes(1);
   });
 
+  it('recovers cleanly when createNodeStatusReader fails on the first attachConfigStore() attempt', async () => {
+    const root = directory();
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { name: 'retry-reader' },
+      config: { store: { type: 'flaky-reader' } },
+      feature: { count: 1 },
+    });
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    const shutdown = vi.fn(async () => undefined);
+    const createStore = vi.fn(() =>
+      memoryStore({ name: 'flaky-reader', shared: true, shutdown }),
+    );
+    const reader = {
+      storeRevision: async () => '0',
+      nodes: async () => [],
+    };
+    let attempts = 0;
+    const createReader = vi.fn(() => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('reader temporarily unavailable');
+      return reader;
+    });
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    app.addServiceProvider(
+      storeRegistrar('flaky-reader', createStore, {
+        createNodeStatusReader: createReader,
+      }),
+    );
+    app.registerProviders();
+    try {
+      await expect(app.attachConfigStore()).rejects.toThrow(
+        'reader temporarily unavailable',
+      );
+      expect(app.container.has(configNodeStatusReaderToken)).toBe(false);
+      await app.attachConfigStore();
+      expect(createStore).toHaveBeenCalledTimes(1);
+      expect(createReader).toHaveBeenCalledTimes(2);
+      expect(app.container.resolve(configNodeStatusReaderToken)).toBe(reader);
+      expect(config.status().store).toEqual({
+        name: 'flaky-reader',
+        shared: true,
+      });
+    } finally {
+      await app.shutdown();
+    }
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+
   it('degrades to none with CONFIG_STORE_DISABLED warning when config.store.type is unregistered', async () => {
     const root = directory();
     const config = new AppConfig().loadDeployment(

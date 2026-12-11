@@ -7,6 +7,7 @@ import {
   AppConfigInvalidError,
   AppConfigRevisionConflictError,
   configItemActions,
+  configNodeOfflineAfterMs,
   configNodeStatusReaderToken,
   configNotifierToken,
   restartOrchestratorToken,
@@ -218,19 +219,16 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       container.has(configSyncToken)
         ? container.resolve(configSyncToken)
         : undefined;
-    const readClusterStatus = async () => {
-      const reader = container.resolve(configNodeStatusReaderToken);
-      const notifier = container.has(configNotifierToken)
-        ? container.resolve(configNotifierToken)
-        : { adapter: 'inProcess', sharing: 'local' as const };
-      return summarizeConfigNodes({
-        storeRevision: await reader.storeRevision(),
-        nodes: await reader.nodes(),
-        notifier: {
-          adapter: notifier.adapter,
-          sharing: notifier.sharing,
-        },
-      });
+    const readOnlineNodes = async () => {
+      if (!container.has(configNodeStatusReaderToken)) return [];
+      const now = Date.now();
+      return (
+        await container.resolve(configNodeStatusReaderToken).nodes()
+      ).filter(
+        (node) =>
+          now - new Date(node.heartbeatAt).getTime() <=
+          configNodeOfflineAfterMs,
+      );
     };
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
@@ -431,7 +429,20 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             !container.has(configNodeStatusReaderToken)
           )
             throw nodeStatusUnavailable(storeName);
-          return context.json({ data: await readClusterStatus() });
+          const reader = container.resolve(configNodeStatusReaderToken);
+          const notifier = container.has(configNotifierToken)
+            ? container.resolve(configNotifierToken)
+            : { adapter: 'inProcess', sharing: 'local' as const };
+          return context.json({
+            data: summarizeConfigNodes({
+              storeRevision: await reader.storeRevision(),
+              nodes: await reader.nodes(),
+              notifier: {
+                adapter: notifier.adapter,
+                sharing: notifier.sharing,
+              },
+            }),
+          });
         },
       )
       .post(
@@ -477,11 +488,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
                   orchestrator: container.has(restartOrchestratorToken)
                     ? container.resolve(restartOrchestratorToken)
                     : undefined,
-                  nodes: container.has(configNodeStatusReaderToken)
-                    ? (await readClusterStatus()).items.filter(
-                        (node) => node.online,
-                      )
-                    : [],
+                  nodes: await readOnlineNodes(),
                 },
                 request,
               );

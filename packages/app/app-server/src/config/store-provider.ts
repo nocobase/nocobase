@@ -77,10 +77,12 @@ export class ConfigStoreProvider extends ServiceProvider<StoreApplication> {
         managedConfig: options?.managedConfig ?? false,
         settings: config.get<AppConfigStoreSettings>('config') ?? {},
       };
-      store = registry.create(type, context);
+      // Reuse a store already created before a transient reader failure so retries neither leak a second store nor
+      // re-register configStoreToken; bind both tokens only once initialization succeeds.
+      store = this.createdStore ?? registry.create(type, context);
       this.createdStore = store;
-      container.instance(configStoreToken, store);
       reader = registry.createNodeStatusReader(type, context);
+      container.instance(configStoreToken, store);
       if (reader) {
         container.instance(configNodeStatusReaderToken, reader);
       }

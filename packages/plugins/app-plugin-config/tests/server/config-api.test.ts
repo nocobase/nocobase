@@ -674,6 +674,7 @@ describe('configuration API', () => {
         errors: [],
       },
     ];
+    let failStoreRevision = false;
     class SpoofedNameStoreProvider extends ServiceProvider<AppPluginApplication> {
       public readonly name: string = 'test/spoofed-name-store';
       public override register(): void {
@@ -697,7 +698,10 @@ describe('configuration API', () => {
           }),
           {
             createNodeStatusReader: () => ({
-              storeRevision: () => Promise.resolve(snapshot.revision),
+              storeRevision: () =>
+                failStoreRevision
+                  ? Promise.reject(new Error('revision lookup unavailable'))
+                  : Promise.resolve(snapshot.revision),
               nodes: () => Promise.resolve(nodes),
             }),
           },
@@ -726,6 +730,8 @@ describe('configuration API', () => {
     });
     const orchestrator: RestartOrchestrator = { restart: vi.fn() };
     container.instance(restartOrchestratorToken, orchestrator);
+    // POST /config/restart only needs online nodes' pending restart sets, not storeRevision().
+    failStoreRevision = true;
     // An offline node's pendingRestartAll must not escalate auto restart to scope: 'all'.
     const restart = await call('POST', '/config/restart', {
       scope: 'auto',
