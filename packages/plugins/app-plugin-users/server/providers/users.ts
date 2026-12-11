@@ -11,6 +11,7 @@ import { userAdministrationServiceToken } from '@nocobase/app-plugin-authenticat
 import type { DatabaseConnection } from '@nocobase/db';
 import type { AppIdentityConfig } from '@nocobase/app-server/config';
 import { i18nToken } from '@nocobase/app-server/i18n';
+import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 import { createNotificationMailer } from '../invitations/notification-mailer.js';
@@ -18,11 +19,13 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
   type UsersConfig,
+  userAccountEventsToken,
   userManagementServiceToken,
   userPreferencesServiceToken,
   userRoleScopeRegistryToken,
   userScopeServiceToken,
 } from '../tokens.js';
+import { createUserAccountEvents } from '../services/account-events.js';
 import { createUserScopeService } from '../user-scopes/service.js';
 import { createUserPreferencesService } from '../preferences/service.js';
 import {
@@ -72,6 +75,22 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
 
   public override register(): void {
     this.invitationMailer = createNotificationMailer(this.app);
+    const accountEvents = createUserAccountEvents((error, event) => {
+      const container = this.app.container;
+      const message = 'User account event listener failed.';
+      const details = { err: error, ...event };
+      if (container.has(loggingToken)) {
+        container
+          .resolve(loggingToken)
+          .getLogger('users')
+          .error(details, message);
+      } else {
+        console.error(message, details);
+      }
+    });
+    this.app.container.singleton(userAccountEventsToken, () => ({
+      subscribe: (listener) => accountEvents.subscribe(listener),
+    }));
     this.app.container.singleton(userRoleScopeRegistryToken, () =>
       createUserRoleScopeRegistry(),
     );
@@ -109,6 +128,7 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         users: resolver.resolve(userAdministrationServiceToken),
         roleScopes: resolver.resolve(userRoleScopeRegistryToken),
         preferences: resolver.resolve(userPreferencesServiceToken),
+        publishUserAccountEvent: (event) => accountEvents.publish(event),
         ...(resolver.has(i18nToken)
           ? { i18n: resolver.resolve(i18nToken) }
           : {}),

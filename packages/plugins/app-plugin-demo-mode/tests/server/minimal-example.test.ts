@@ -1,16 +1,73 @@
+import { setImmediate } from 'node:timers/promises';
+
 import { createTestApp } from '@nocobase/app-testing/server';
 import {
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
 } from '@nocobase/app-server/router';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
-import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
+import {
+  userAccountEventsToken,
+  userManagementServiceToken,
+  type UserAccountEvent,
+} from '@nocobase/app-plugin-users/server/tokens';
 import { databaseManagerToken } from '@nocobase/db';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { demoDataToken } from '../../server/tokens.js';
 import { createStandaloneServer } from '../helpers/minimal-app.js';
 import { createDemoDataset } from '../../skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/server/demo/dataset.js';
 import { createDemoBusiness } from '../../skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/server/demo/business.js';
+
+it('broadcasts a disabled account when reset retires a demo identity', async () => {
+  const app = await createTestApp({
+    createServer: createStandaloneServer,
+    config: { demoMode: { enabled: true } },
+  });
+  try {
+    const container = app.application.container;
+    const demo = container.resolve(demoDataToken);
+    const users = container.resolve(userManagementServiceToken);
+    const listener = vi.fn<(event: UserAccountEvent) => void>();
+    container.resolve(userAccountEventsToken).subscribe(listener);
+    let userId: string | undefined;
+    demo.register({
+      id: 'project-demo',
+      languages: ['en-US', 'zh-CN'],
+      accounts: () => [],
+      async clear() {},
+      async generate(context) {
+        if (context.language === 'en-US') {
+          userId = await context.createAccount({
+            username: 'demo_visitor',
+            name: 'Demo Visitor',
+            email: 'visitor@example.test',
+            password: 'Visitor123!',
+          });
+        }
+      },
+    });
+    await demo.importNow('admin', 'en-US');
+    const accountId = userId!;
+    expect(accountId).toBeTruthy();
+    await expect(users.get(accountId)).resolves.toMatchObject({
+      disabledAt: null,
+    });
+
+    await demo.reset(undefined, 'zh-CN', { wait: true });
+    await setImmediate();
+    await expect(users.get(accountId)).resolves.toMatchObject({
+      disabledAt: expect.any(Date),
+    });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({
+      type: 'disabled',
+      userId: accountId,
+      actorId: null,
+      occurredAt: expect.any(String),
+    });
+  } finally {
+    await app.close();
+  }
+});
 
 it('runs the published non-AI example through authorized HTTP, visitor entry and repeatable cleanup', async () => {
   const app = await createTestApp({
