@@ -573,6 +573,18 @@ function twoCategorySettingsFixture(): AppClientRegisteredRoute[] {
           navigation: { title: 'License' },
           componentLoader: page,
         },
+        {
+          id: 'test:settingsPlugins',
+          name: 'settingsPlugins',
+          packageName: 'test',
+          source: 'application',
+          surface: 'systemSettings',
+          auth: 'required',
+          authz: 'skip',
+          path: '/settings/plugins',
+          navigation: { title: 'Plugins' },
+          componentLoader: page,
+        },
       ],
     },
   ];
@@ -646,40 +658,56 @@ describe('configured shell', () => {
     const menu = await screen.findByRole('navigation', {
       name: 'Settings navigation',
     });
-    const account = within(menu).getByRole('button', {
-      name: /Accounts & permissions/,
-    });
-    const system = within(menu).getByRole('button', { name: /System/ });
-    // The category of the current page is open; the others start folded.
-    expect(account).toHaveAttribute('aria-expanded', 'true');
-    expect(system).toHaveAttribute('aria-expanded', 'false');
-    expect(within(menu).queryByRole('link', { name: 'License' })).toBeNull();
-    fireEvent.click(system);
-    expect(system).toHaveAttribute('aria-expanded', 'true');
-    expect(within(menu).getByRole('link', { name: 'License' })).toBeVisible();
-    fireEvent.click(account);
-    expect(within(menu).queryByRole('link', { name: 'Users' })).toBeNull();
+    // Looked up each time: a search that matches nothing replaces the categories.
+    const account = () =>
+      within(menu).getByRole('button', { name: /Accounts & permissions/ });
+    const system = () => within(menu).getByRole('button', { name: /System/ });
+    const link = (name: string) => within(menu).queryByRole('link', { name });
+    // Every category starts open.
+    expect(account()).toHaveAttribute('aria-expanded', 'true');
+    expect(system()).toHaveAttribute('aria-expanded', 'true');
+    // A folded category stays folded while the viewer moves between pages of another.
+    fireEvent.click(account());
+    expect(account()).toHaveAttribute('aria-expanded', 'false');
+    expect(link('Users')).toBeNull();
+    fireEvent.click(link('License')!);
+    await waitFor(() =>
+      expect(link('License')).toHaveAttribute('aria-current', 'page'),
+    );
+    fireEvent.click(link('Plugins')!);
+    await waitFor(() =>
+      expect(link('Plugins')).toHaveAttribute('aria-current', 'page'),
+    );
+    expect(account()).toHaveAttribute('aria-expanded', 'false');
+    expect(system()).toHaveAttribute('aria-expanded', 'true');
+    // Folding the current page's category hides it too.
+    fireEvent.click(system());
+    expect(link('Plugins')).toBeNull();
 
     // A search opens every matching category, by an entry's name or its category's.
     const search = within(menu).getByRole('searchbox', {
       name: 'Find a setting',
     });
-    fireEvent.change(search, { target: { value: 'use' } });
-    expect(within(menu).getByRole('link', { name: 'Users' })).toBeVisible();
-    expect(within(menu).queryByRole('link', { name: 'License' })).toBeNull();
     fireEvent.change(search, { target: { value: 'system' } });
-    expect(within(menu).getByRole('link', { name: 'License' })).toBeVisible();
-    expect(within(menu).queryByRole('link', { name: 'Users' })).toBeNull();
+    expect(link('License')).toBeVisible();
+    expect(link('Users')).toBeNull();
     fireEvent.change(search, { target: { value: 'nothing like it' } });
     expect(within(menu).getByRole('status')).toHaveTextContent(
       'No matching settings',
     );
+    fireEvent.change(search, { target: { value: 'use' } });
+    expect(link('License')).toBeNull();
+    // Opening a page from a folded category opens it; clearing the search brings back what the viewer folded.
+    fireEvent.click(link('Users')!);
+    await waitFor(() =>
+      expect(link('Users')).toHaveAttribute('aria-current', 'page'),
+    );
     fireEvent.click(within(menu).getByRole('button', { name: 'Clear search' }));
     expect(search).toHaveValue('');
     expect(search).toHaveFocus();
-    // Clearing restores what the viewer folded.
-    expect(within(menu).queryByRole('link', { name: 'Users' })).toBeNull();
-    expect(within(menu).getByRole('link', { name: 'License' })).toBeVisible();
+    expect(account()).toHaveAttribute('aria-expanded', 'true');
+    expect(system()).toHaveAttribute('aria-expanded', 'false');
+    expect(link('License')).toBeNull();
   });
 
   it('shows the footer as configured, and the full footer as one line on settings pages', async () => {

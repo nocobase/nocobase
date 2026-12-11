@@ -42,12 +42,12 @@ function: Application shell and plugin inventory
   {
     "key": "application.settings-search",
     "title": "An administrator finds a setting by name in the settings menu",
-    "expected": "Typing part of a setting's or a category's name leaves only the matching entries, with their categories open; a search with no match says no settings match, and clearing it restores the menu."
+    "expected": "Typing part of a setting's or a category's name leaves only the matching entries, with their categories open; a search with no match says no settings match, and clearing it restores the categories the user had folded."
   },
   {
     "key": "application.settings-groups",
     "title": "An administrator folds the settings menu's categories to see them all",
-    "expected": "On a 1280×800 screen the settings menu shows every category with its entry count on one screen; the category of the open page is expanded, and clicking a category's heading folds or unfolds it."
+    "expected": "Every category starts expanded with its entry count, and clicking a category's heading folds or unfolds it; folded categories stay folded while the user opens other settings pages, and opening a page from a folded category expands it."
   },
   {
     "key": "application.white-label",
