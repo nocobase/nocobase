@@ -17,6 +17,7 @@ import {
   tags,
   databaseUnavailable,
   requireExplorerAccess,
+  noStore,
   requireDatabase,
   explorerErrorHandler,
 } from '@nocobase/app-plugin-database-explorer/server/route-kit';
@@ -40,6 +41,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       app.config.get<ExplorerDatabaseConfig>('database');
     router.onError(explorerErrorHandler(logger)).get(
       '/databaseExplorer/connections',
+      noStore,
       authentication.required(),
       authorization.middleware(),
       requireExplorerAccess,

@@ -19,7 +19,10 @@ import {
   PhysicalCollectionDetailSchema,
   tags,
   connectionErrors,
+  collectionErrors,
+  RefreshQuery,
   requireExplorerAccess,
+  noStore,
   requireDatabase,
   explorerErrorHandler,
 } from '@nocobase/app-plugin-database-explorer/server/route-kit';
@@ -44,6 +47,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     const manager = () => container.resolve(databaseManagerToken);
     router.onError(explorerErrorHandler(logger)).get(
       '/databaseExplorer/connections/:connection/collections/:collection/physicalSchema',
+      noStore,
       authentication.required(),
       authorization.middleware(),
       requireExplorerAccess,
@@ -58,16 +62,20 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           200: dataResponse(PhysicalCollectionDetailSchema),
           ...apiErrorResponses,
           ...connectionErrors,
+          ...collectionErrors,
         },
       }),
       apiValidator('param', CollectionParams),
+      apiValidator('query', RefreshQuery),
       async (context) => {
         const { connection, collection } = context.req.valid('param');
+        const { refresh } = context.req.valid('query');
         const data = await readPhysicalCollection(
           manager(),
           config(),
           connection,
           collection,
+          { refresh: refresh === 'true' },
         );
         return context.json({ data });
       },

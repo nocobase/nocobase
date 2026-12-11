@@ -12,7 +12,10 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DATABASE_EXPLORER_PAGE } from '../server/index.js';
+import {
+  DATABASE_EXPLORER_PAGE,
+  INSPECTION_TIMEOUT_MS,
+} from '../server/index.js';
 import routes from '../server/routes/index.js';
 
 const apiRoutes = {
@@ -277,7 +280,7 @@ describe('@nocobase/app-plugin-database-explorer API routes', () => {
     'pageSize=0',
     'pageSize=-1',
     'pageSize=abc',
-    'pageSize=101',
+    'pageSize=501',
     'pageToken=',
   ])('refuses %s without touching the database', async (query) => {
     const database = fakeDatabase();
@@ -362,6 +365,149 @@ describe('@nocobase/app-plugin-database-explorer API routes', () => {
     expect(database.collections.getPhysical).not.toHaveBeenCalled();
   });
 
+  it('keeps every answer, success or failure, out of shared caches', async () => {
+    const database = fakeDatabase();
+    const router = await apiRoutes.createRouter(
+      application({ identity: 'authenticated', database }),
+    );
+
+    for (const path of [...EVERY_PATH, `${CONNECTIONS_PATH}/nope/collections`])
+      expect((await router.request(path)).headers.get('Cache-Control')).toBe(
+        'private, no-store',
+      );
+    // Rejections before the page grant is checked are covered too.
+    const anonymous = await apiRoutes.createRouter(
+      application({ identity: 'anonymous', database }),
+    );
+    const denied = await apiRoutes.createRouter(
+      application({
+        identity: 'authenticated',
+        database,
+        can: vi.fn().mockResolvedValue(false),
+      }),
+    );
+    for (const [rejecting, status] of [
+      [anonymous, 401],
+      [denied, 403],
+    ] as const)
+      for (const path of EVERY_PATH) {
+        const response = await rejecting.request(path);
+        expect(response.status).toBe(status);
+        expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+      }
+  });
+
+  it('accepts the largest page a listing may ask for', async () => {
+    const database = fakeDatabase();
+    const router = await apiRoutes.createRouter(
+      application({ identity: 'authenticated', database }),
+    );
+
+    const response = await router.request(`${COLLECTIONS_PATH}?pageSize=500`);
+
+    expect(response.status).toBe(200);
+    expect(database.collections.list).toHaveBeenCalledWith({ limit: 500 });
+  });
+
+  it.each([
+    [`${COLLECTIONS_PATH}?refresh=true`, []],
+    [`${DETAIL_PATH}?refresh=true`, ['orders']],
+    [`${PHYSICAL_PATH}?refresh=true`, ['orders']],
+  ])(
+    'drops cached definitions before reading %s',
+    async (path, invalidated) => {
+      const database = fakeDatabase();
+      const router = await apiRoutes.createRouter(
+        application({ identity: 'authenticated', database }),
+      );
+
+      expect((await router.request(path)).status).toBe(200);
+      expect(database.collections.invalidate).toHaveBeenCalledExactlyOnceWith(
+        ...invalidated,
+      );
+      // Without the flag the cache is left alone.
+      await router.request(path.replace('?refresh=true', ''));
+      expect(database.collections.invalidate).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(['%20', '%20orders', 'orders%20'])(
+    'refuses the Collection name "%s" without touching the database',
+    async (name) => {
+      const database = fakeDatabase();
+      const router = await apiRoutes.createRouter(
+        application({ identity: 'authenticated', database }),
+      );
+
+      const response = await router.request(`${COLLECTIONS_PATH}/${name}`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: {
+          reason: 'INVALID_INPUT',
+          fieldViolations: [{ field: 'collection' }],
+        },
+      });
+      expect(database.connection).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reports a Collection that does not resolve as its own problem, not an unreachable database', async () => {
+    const database = fakeDatabase();
+    database.collections.getResolution.mockRejectedValue(
+      resolutionError('COLLECTION_NAME_CONFLICT'),
+    );
+    const logger = { warn: vi.fn(), info: vi.fn() };
+    const router = await apiRoutes.createRouter(
+      application({ identity: 'authenticated', database, logger }),
+    );
+
+    const response = await router.request(DETAIL_PATH, {
+      headers: { 'x-request-id': 'req-123' },
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: {
+        status: 'FAILED_PRECONDITION',
+        reason: 'COLLECTION_UNRESOLVABLE',
+        domain: 'databaseExplorer',
+        metadata: { issues: ['COLLECTION_NAME_CONFLICT'] },
+      },
+    });
+    // The log line names which connection and which request, so one of
+    // several databases can be told apart from the report a person sends.
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: 'COLLECTION_UNRESOLVABLE',
+        connection: 'main',
+      }),
+      expect.any(String),
+    );
+  });
+
+  it('gives up on a connection that does not answer', async () => {
+    vi.useFakeTimers();
+    try {
+      const database = fakeDatabase();
+      database.collections.getPhysical.mockReturnValue(new Promise(() => {}));
+      const router = await apiRoutes.createRouter(
+        application({ identity: 'authenticated', database }),
+      );
+
+      const pending = router.request(PHYSICAL_PATH);
+      await vi.advanceTimersByTimeAsync(INSPECTION_TIMEOUT_MS);
+      const response = await pending;
+
+      expect(response.status).toBe(504);
+      expect(await response.json()).toMatchObject({
+        error: { status: 'DEADLINE_EXCEEDED', reason: 'INSPECTION_TIMEOUT' },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reads the physical schema only when it is asked for', async () => {
     const database = fakeDatabase();
     const router = await apiRoutes.createRouter(
@@ -424,6 +570,12 @@ describe('API document', () => {
   });
 });
 
+function resolutionError(code: string): Error {
+  const error = new Error('Collection resolution failed.');
+  error.name = 'CollectionResolutionError';
+  return Object.assign(error, { issues: [{ code, path: [], message: code }] });
+}
+
 function inspectorError(code: string, cause?: unknown): Error {
   const error = new Error('Database schema inspection failed.', { cause });
   error.name = 'SchemaInspectorError';
@@ -433,6 +585,7 @@ function inspectorError(code: string, cause?: unknown): Error {
 function fakeDatabase() {
   const collections = {
     list: vi.fn().mockResolvedValue({ items: [], nextCursor: undefined }),
+    invalidate: vi.fn(),
     getResolution: vi.fn().mockResolvedValue({
       collection: {
         name: 'orders',

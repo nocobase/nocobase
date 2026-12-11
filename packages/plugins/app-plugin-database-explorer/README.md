@@ -29,14 +29,16 @@ The seeded System Administrator permission set grants `page:*/access`, so an adm
 
 ## Endpoints
 
-| Method and path                                                                            | Returns                                                                                                                      |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/databaseExplorer/connections`                                                    | `{ data: [...], meta: { total } }`: every configured connection; the default one has `isDefault: true`                       |
-| `GET /api/databaseExplorer/connections/:connection/collections`                            | One page of collections, `{ data: [...], meta: { nextPageToken? } }`; accepts `pageSize` (1–100, default 20) and `pageToken` |
-| `GET /api/databaseExplorer/connections/:connection/collections/:collection`                | The resolved definition, its fields, and any resolution warnings                                                             |
-| `GET /api/databaseExplorer/connections/:connection/collections/:collection/physicalSchema` | The physical columns, indexes, keys, and constraints behind it                                                               |
+| Method and path                                                                            | Returns                                                                                                                                 |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/databaseExplorer/connections`                                                    | `{ data: [...], meta: { total } }`: every configured connection; the default one has `isDefault: true`                                  |
+| `GET /api/databaseExplorer/connections/:connection/collections`                            | One page of collections, `{ data: [...], meta: { nextPageToken? } }`; accepts `pageSize` (1–500, default 20), `pageToken` and `refresh` |
+| `GET /api/databaseExplorer/connections/:connection/collections/:collection`                | The resolved definition, its fields, and any resolution warnings                                                                        |
+| `GET /api/databaseExplorer/connections/:connection/collections/:collection/physicalSchema` | The physical columns, indexes, keys, and constraints behind it                                                                          |
 
-Successful responses are `{ data }`, and lists `{ data, meta }`. Failures use the standard `/api` error body with `domain` `databaseExplorer` and a stable `reason`: `DATABASE_EXPLORER_FORBIDDEN` (403), `CONNECTION_NOT_FOUND` and `COLLECTION_NOT_FOUND` (404), `INVALID_CURSOR` and `INVALID_LIST_OPTIONS` (400, when the database refuses a page token or page size), and `DATABASE_UNAVAILABLE`, `CONNECTION_UNAVAILABLE`, `CONNECTION_UNREACHABLE` and `SCHEMA_READ_DENIED` (503 `UNAVAILABLE`). A malformed `pageSize` or `pageToken` is refused before any database is read with `400 INVALID_ARGUMENT`, reason `INVALID_INPUT`, domain `app`.
+Successful responses are `{ data }`, and lists `{ data, meta }`. Failures use the standard `/api` error body with `domain` `databaseExplorer` and a stable `reason`: `DATABASE_EXPLORER_FORBIDDEN` (403), `CONNECTION_NOT_FOUND` and `COLLECTION_NOT_FOUND` (404), `INVALID_CURSOR` and `INVALID_LIST_OPTIONS` (400, when the database refuses a page token or page size), `COLLECTION_UNRESOLVABLE` (400 `FAILED_PRECONDITION`, when a Collection's stored metadata and its table disagree or its name collides with another table; `error.metadata.issues` lists the resolution issue codes), `DATABASE_UNAVAILABLE`, `CONNECTION_UNAVAILABLE`, `CONNECTION_UNREACHABLE` and `SCHEMA_READ_DENIED` (503 `UNAVAILABLE`), and `INSPECTION_TIMEOUT` (504, when the connection does not answer within 30 seconds). A malformed `pageSize`, `pageToken` or `refresh`, or a blank or padded Collection name, is refused before any database is read with `400 INVALID_ARGUMENT`, reason `INVALID_INPUT`, domain `app`.
+
+Every response carries `Cache-Control: private, no-store`. The collection list (on its first page), a definition and a physical schema accept `refresh=true`, which drops what the connection has cached about its Collections before reading, so a change made outside the application shows without a restart.
 
 The running application's API document lists these endpoints under the `DatabaseExplorer` tag with their parameters, response schemas and errors: open `/api/swagger/docs` while signed in, or read the JSON at `/api/swagger`.
 
@@ -48,7 +50,7 @@ The definition and physical responses use the same document shapes as the collec
 
 Listing connections reads configuration and opens no database. That is what keeps one unreachable external database from failing the whole listing, and it is a property of not making the call rather than of catching an error.
 
-Each connection reports its `name`, whether it is the default, its `dialect` and `driver`, whether its schema is `managed` or `external`, the logical `databaseName` and `schemas` it targets, its `naming` options, and its declared `internalTables`.
+Each connection reports its `name`, whether it is the default, its `dialect` and `driver`, whether its schema is `managed` or `external`, the logical `databaseName` and `schemas` it targets, its `naming` options, and its declared `internalTables`. SQLite reports no database name, Oracle reports its `serviceName`, and every other dialect — including commercial ones this plugin does not name, such as KingbaseES, Dameng and OceanBase — reports its `database` and `schema` settings when they are plain strings.
 
 It never reports `password`, `username`, `host`, `port`, `socketPath`, a SQLite `filename`, `ssl` material, `driverOptions`, or `pool`. The password is obvious. The rest are excluded because these endpoints are for reading schemas: the account name is half a credential, and the host and file path locate the database for anyone who reaches them, while neither helps a viewer understand a table.
 

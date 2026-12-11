@@ -247,7 +247,7 @@ const systemZhCN: SystemResource = {
       },
       databaseExplorer: {
         title: '数据库浏览器',
-        description: '只读查看应用数据库里的数据表和字段。',
+        description: '只读查看应用数据库里的数据表、字段、索引与约束。',
       },
       appearance: {
         title: '外观与语言',

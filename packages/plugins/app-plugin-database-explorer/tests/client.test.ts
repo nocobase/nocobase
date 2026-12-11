@@ -80,6 +80,21 @@ describe('DatabaseExplorerClient', () => {
     ]);
   });
 
+  it('asks for a refresh and passes a cancel signal only when given', async () => {
+    const { client, request } = fakeApi();
+    const { signal } = new AbortController();
+
+    await client.collections('main', { refresh: true }, { signal });
+    await client.collection('main', 'orders', { refresh: true, signal });
+    await client.physicalCollection('main', 'orders', { signal });
+
+    expect(request.mock.calls.map(([options]) => options)).toEqual([
+      expect.objectContaining({ query: { refresh: 'true' }, signal }),
+      expect.objectContaining({ query: { refresh: 'true' }, signal }),
+      expect.objectContaining({ query: {}, signal }),
+    ]);
+  });
+
   it('follows the page token so a search sees every collection', async () => {
     const { client, request } = fakeApi();
     request
@@ -98,9 +113,9 @@ describe('DatabaseExplorerClient', () => {
       truncated: false,
     });
     expect(request.mock.calls.map(([options]) => options.query)).toEqual([
-      { pageSize: 100 },
-      { pageSize: 100, pageToken: 'c1' },
-      { pageSize: 100, pageToken: 'c2' },
+      { pageSize: 500 },
+      { pageSize: 500, pageToken: 'c1' },
+      { pageSize: 500, pageToken: 'c2' },
     ]);
   });
 
