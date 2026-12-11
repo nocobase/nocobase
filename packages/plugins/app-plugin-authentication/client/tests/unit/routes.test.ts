@@ -55,7 +55,20 @@ describe('the settings pages the authentication plugin registers', () => {
     });
   });
 
-  it('puts the two-factor and passkey guides beside it, behind the same settings item and out of the menu', async () => {
+  it('nests the three guides under it as child pages, so their breadcrumb leads through Authentication', () => {
+    const settings = routes.find(
+      (route) => route.id === AUTHENTICATION_SETTINGS_ROUTE_ID,
+    );
+    expect(settings?.children?.map((route) => route.id)).toEqual([
+      AUTHENTICATION_SSO_GUIDE_ROUTE_ID,
+      AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
+      AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID,
+    ]);
+    for (const route of settings?.children ?? [])
+      expect(route.presentation).toEqual({ kind: 'child-page' });
+  });
+
+  it('puts the two-factor and passkey guides under it, behind the same settings item and out of the menu', async () => {
     for (const [id, path, title] of [
       [
         AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID,
