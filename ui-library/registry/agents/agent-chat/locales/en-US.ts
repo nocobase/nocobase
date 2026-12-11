@@ -265,6 +265,7 @@ export interface AgentChatLocale {
     readonly failure: {
       /** A reply's card titles: it failed, its result is not confirmed, or it was cancelled. */
       readonly failed: string;
+      readonly stepLimit: string;
       readonly unknown: string;
       readonly cancelled: string;
       /** What a reply that did not finish means when there is no reason to give. */
@@ -835,6 +836,8 @@ const agentChatEnUS: AgentChatLocale = {
       taken: 'The agent already has it',
     },
     failure: {
+      stepLimit:
+        'This turn reached its limit of {{limit}} steps. Send a new message to continue using the existing tool results.',
       failed: 'Reply failed',
       unknown: 'Result not confirmed',
       cancelled: 'Cancelled',

@@ -1409,6 +1409,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     queue: withPluralForms(panelEnUS.chat.queue, 'ru-RU'),
     code: withPluralForms(panelEnUS.chat.code, 'ru-RU'),
     failure: {
+      stepLimit:
+        'Достигнут предел в {{limit}} шагов за один ответ. Отправьте новое сообщение, чтобы продолжить с уже полученными результатами инструментов.',
       detailsUnavailable: 'Не удалось прочитать подробности сбоя модели.',
       detailsLoading: 'Загрузка подробностей…',
       providerCode: 'Код ошибки поставщика: {{code}}',

@@ -1397,6 +1397,8 @@ const deDE: LocaleResource<typeof enUS> = {
     queue: withPluralForms(panelEnUS.chat.queue, 'de-DE'),
     code: withPluralForms(panelEnUS.chat.code, 'de-DE'),
     failure: {
+      stepLimit:
+        'Dieser Durchlauf hat das Limit von {{limit}} Schritten erreicht. Sende eine neue Nachricht, um mit den vorhandenen Werkzeugergebnissen fortzufahren.',
       detailsUnavailable:
         'Die Details des Modellfehlers konnten nicht gelesen werden.',
       detailsLoading: 'Details werden geladen…',

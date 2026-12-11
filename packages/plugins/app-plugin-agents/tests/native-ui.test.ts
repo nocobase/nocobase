@@ -288,6 +288,41 @@ describe('native SDK transport, persistence and approval', () => {
     },
   );
 
+  it('persists the reached step limit and allows a follow-up to finish', async () => {
+    const f = await fixture(true);
+    vi.spyOn(f.model, 'doStream').mockResolvedValueOnce({
+      stream: chunks([
+        {
+          type: 'tool-call',
+          toolCallId: 'limit-call',
+          toolName: 'business',
+          input: '{"value":"effect"}',
+        },
+        finish('stop'),
+      ]),
+    });
+    await f.service.configure(actor(), f.agent.sessionId, { maxSteps: 1 });
+    const chat = f.chatFor();
+    await chat.sendMessage({ text: 'Run the registered tool.' });
+    expect((await f.agent.history()).at(-1)?.parts).toContainEqual({
+      type: 'data-notice',
+      id: 'execution-status',
+      data: {
+        type: 'failed',
+        title: 'Interrupted',
+        params: { stepLimit: '1' },
+      },
+    });
+    expect(f.execute).toHaveBeenCalledTimes(1);
+    vi.spyOn(f.model, 'doStream').mockResolvedValueOnce({
+      stream: chunks(text()),
+    });
+    await chat.sendMessage({ text: 'Summarize the result.' });
+    expect(chat.messages.at(-1)?.parts).toContainEqual(
+      expect.objectContaining({ type: 'text', text: 'Done' }),
+    );
+  });
+
   it('persists model failure advice and restricts safe provider details to authorized owners', async () => {
     const f = await fixture();
     const failure = providerError(429, 'insufficient_quota');
@@ -1177,8 +1212,63 @@ describe('native SDK transport, persistence and approval', () => {
     expect(f.execute).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])(
+    'settles a restored approval without another model call after the last step (approved=%s)',
+    async (approved) => {
+      const f = await fixture(true, true);
+      await f.service.configure(actor(), f.agent.sessionId, { maxSteps: 1 });
+      const chat = f.chatFor();
+      await chat.sendMessage({ text: 'Request an effect' });
+      const waiting = chat.messages.at(-1)!;
+      const part = waiting.parts.find(isToolUIPart)!;
+      expect(part.state).toBe('approval-requested');
+      await f.service.shutdown();
+      const service = f.reopen();
+      const response = {
+        messageId: waiting.id,
+        executionId: waiting.metadata!.executionId!,
+        approval: { id: part.approval!.id, approved },
+      };
+      await chat.addToolApprovalResponse(response.approval);
+      const restored = f.chatFor(chat.messages, response);
+      await restored.sendMessage();
+      expect(restored.error).toBeUndefined();
+      expect(f.prompts).toHaveLength(1);
+      expect(f.execute).toHaveBeenCalledTimes(approved ? 1 : 0);
+      const agent = await service.realtime(actor(), {
+        sessionId: f.agent.sessionId,
+      });
+      const saved = (await agent.history()).at(-1)!;
+      expect(saved.id).toBe(waiting.id);
+      expect(saved.parts.find(isToolUIPart)?.state).toBe(
+        approved ? 'output-available' : 'output-denied',
+      );
+      expect(saved.parts).toContainEqual(
+        expect.objectContaining({
+          type: 'data-notice',
+          data: expect.objectContaining({
+            type: 'failed',
+            params: { stepLimit: '1' },
+          }),
+        }),
+      );
+      expect(
+        (await f.request(`${f.base}/approval`, 'POST', response)).status,
+      ).toBe(409);
+      const next = f.chatFor(await agent.history());
+      await next.sendMessage({ text: 'Summarize the previous result.' });
+      expect(next.messages.at(-1)?.parts).toContainEqual(
+        expect.objectContaining({ type: 'text', text: 'Done' }),
+      );
+      expect(f.prompts).toHaveLength(2);
+      expect(f.execute).toHaveBeenCalledTimes(approved ? 1 : 0);
+      expect(f.onError).not.toHaveBeenCalled();
+    },
+  );
+
   it('restores a persisted approval, continues the same ID, and never repeats an approved effect', async () => {
     const f = await fixture(true, true);
+    await f.service.configure(actor(), f.agent.sessionId, { maxSteps: 2 });
     for (const [id, tail] of [
       [
         'before',

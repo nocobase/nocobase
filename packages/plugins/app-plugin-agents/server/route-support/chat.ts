@@ -115,6 +115,8 @@ export const ConfigOutput: z.ZodType<OnlineChatConfigSnapshot> = z.object({
   thinking: z.string().optional(),
   webSearch: z.boolean().optional(),
   tool: z.array(z.string()),
+  skill: z.array(z.string()).optional(),
+  maxSteps: z.number().int().positive().optional(),
   toolVersions: z.record(z.string(), z.string()),
   systemPrompt: z.string(),
   variable: z.json().optional(),
