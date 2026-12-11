@@ -112,6 +112,14 @@ export class NotOfferedNow extends Error {
   }
 }
 
+/** A chat model its service does not offer yet, checked by someone who may not change the service to offer it. */
+export class ServiceManageRequired extends Error {
+  public constructor(model: string) {
+    super(model);
+    this.name = 'ServiceManageRequired';
+  }
+}
+
 /** The section that adds a source. */
 export const ADD_SOURCE_ID = '__add';
 

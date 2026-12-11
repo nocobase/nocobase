@@ -242,7 +242,8 @@ export function RedetectTool({
         : runner.tools.some((info) => info.kind === tool) ||
           !!runner.enabledTools?.includes(tool)) &&
       runner.status === 'online' &&
-      (runner.canManageTools || runner.canManage),
+      // Redetecting is a tool change, which the server allows only to who manages the runtime's tools.
+      runner.canManageTools === true,
   );
   const [waiting, setWaiting] = useState<{
     readonly since: number;

@@ -22,12 +22,13 @@ import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { hostOf, serviceStatus } from '../../online/model.js';
 import { EnableService, SaveKey, TestConnection } from './add-agent-chat.js';
-import type {
-  AddOutcome,
-  KindSources,
-  Source,
-  SourceEvents,
-  SourceModel,
+import {
+  ServiceManageRequired,
+  type AddOutcome,
+  type KindSources,
+  type Source,
+  type SourceEvents,
+  type SourceModel,
 } from './add-agent-sources.js';
 
 const keyOf = (service: string, model: string) => `${service}\u0000${model}`;
@@ -256,15 +257,29 @@ export function useChatSources({
           )
           .map((agent) => [agent.chat!.model, agent] as const),
       );
-      const fresh = models.filter((model) => !disabled.has(model));
+      if (!service) {
+        for (const model of models)
+          failed.set(keyOf(name, model), new Error(name));
+        continue;
+      }
+      // The models become chat models the service offers, as the Model services page then shows.
+      const offered = new Set(service.models.map((model) => model.value));
+      const missing = models.filter((model) => !offered.has(model));
+      // Offering another model changes the service, which needs managing model services: without it, only the
+      // models the service already offers go ahead, and the others fail on their own with that reason.
+      if (!canManage) {
+        for (const model of missing) {
+          failed.set(keyOf(name, model), new ServiceManageRequired(model));
+          disabled.delete(model);
+        }
+      }
+      const fresh = models.filter(
+        (model) => !disabled.has(model) && !failed.has(keyOf(name, model)),
+      );
       try {
-        if (!service) throw new Error(name);
-        // The models become chat models the service offers, as the Model services page then shows.
-        const offered = new Set(service.models.map((model) => model.value));
-        const missing = models.filter((model) => !offered.has(model));
         // Only the missing ones are sent, merged by the server into what the service offers then: another drawer
         // may have added a model since this one opened, and sending the whole list would drop it.
-        if (missing.length > 0)
+        if (canManage && missing.length > 0)
           await api.updateService(name, {
             addModels: missing.map((value) => ({
               value,

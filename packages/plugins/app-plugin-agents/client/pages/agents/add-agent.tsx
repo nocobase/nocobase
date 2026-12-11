@@ -51,12 +51,14 @@ import { ServiceForm } from './add-agent-chat.js';
 import { RuntimeForm } from './add-agent-coding.js';
 import { useChatSources } from './use-chat-sources.js';
 import { useCodingSources } from './use-coding-sources.js';
+import { useWordSpace } from '../../hooks/use-word-space.js';
 import {
   ADD_SOURCE_ID,
   addableModels,
   defaultOpen,
   enablesAgent,
   NotOfferedNow,
+  ServiceManageRequired,
   matchById,
   matchesModel,
   matchingSources,
@@ -335,7 +337,9 @@ function AddFlow({
         })} ${
           reason instanceof NotOfferedNow
             ? t('agents.add.notOfferedNow')
-            : errorText(t, reason, '')
+            : reason instanceof ServiceManageRequired
+              ? t('agents.add.serviceManageRequired')
+              : errorText(t, reason, '')
         }`.trim(),
       );
     } finally {
@@ -657,6 +661,7 @@ function SourceSection({
   readonly onRemoveById: (key: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const gap = useWordSpace();
   const searching = query.trim() !== '';
   const models = source.models.filter((model) => matchesModel(model, query));
   const shown = showAll ? models : models.slice(0, MODELS_SHOWN);
@@ -825,7 +830,8 @@ function SourceSection({
               <span className='min-w-0 flex-1'>
                 {name}
                 <span className='mt-0.5 block text-xs text-muted-foreground'>
-                  {t('agents.add.addedAs')}{' '}
+                  {t('agents.add.addedAs')}
+                  {gap}
                   <button
                     type='button'
                     className='text-primary hover:underline'
@@ -865,7 +871,8 @@ function SourceSection({
                 {name}
                 {model.agent ? (
                   <span className='mt-0.5 block text-xs'>
-                    {t('agents.add.existingAgent')}{' '}
+                    {t('agents.add.existingAgent')}
+                    {gap}
                     <button
                       type='button'
                       className='text-primary hover:underline'
@@ -954,7 +961,8 @@ function SourceSection({
                       : 'text-muted-foreground',
                   )}
                 >
-                  {t(on ? 'agents.add.willEnable' : 'agents.add.existingAgent')}{' '}
+                  {t(on ? 'agents.add.willEnable' : 'agents.add.existingAgent')}
+                  {gap}
                   <button
                     type='button'
                     className='text-primary hover:underline'
