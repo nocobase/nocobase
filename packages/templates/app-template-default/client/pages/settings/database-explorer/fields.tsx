@@ -39,6 +39,7 @@ import {
   isRelationType,
   viewSql,
   warningNotes,
+  withKeys,
   type FieldAttribute,
   type FieldRow,
   type WarningNote,
@@ -368,9 +369,12 @@ function LogicalView({
         {indexes.length ? (
           <Section title={t('databaseExplorer.indexes')} count={indexes.length}>
             <ItemList label={t('databaseExplorer.indexes')}>
-              {indexes.map((index, position) => (
+              {withKeys(
+                indexes,
+                (index) => `${index.name ?? ''}:${index.keys.join(',')}`,
+              ).map(({ key, item: index }) => (
                 <Item
-                  key={`${position}:${index.name ?? ''}`}
+                  key={key}
                   name={index.name ?? `(${index.keys.join(', ')})`}
                   tags={
                     <>
@@ -404,9 +408,13 @@ function LogicalView({
             count={constraints.length}
           >
             <ItemList label={t('databaseExplorer.constraints')}>
-              {constraints.map((constraint, position) => (
+              {withKeys(
+                constraints,
+                (constraint) =>
+                  `${constraint.kind}:${constraint.name ?? ''}:${constraint.detail}`,
+              ).map(({ key, item: constraint }) => (
                 <Item
-                  key={`${position}:${constraint.kind}`}
+                  key={key}
                   name={
                     <span className='inline-flex flex-wrap items-center gap-2'>
                       <Tag
@@ -598,9 +606,13 @@ function FieldReferences({
     );
   return (
     <ul className='flex flex-col gap-1'>
-      {row.references.map((reference, position) => (
-        // Two foreign keys may name the same table and fields, so the position keeps each key unique.
-        <li key={position} className='wrap-anywhere'>
+      {withKeys(
+        row.references,
+        // Two foreign keys may name the same table and fields; repeats are numbered.
+        (reference) =>
+          `${reference.relation ?? ''}:${reference.collection}:${reference.fields?.join(',') ?? ''}`,
+      ).map(({ key, item: reference }) => (
+        <li key={key} className='wrap-anywhere'>
           {knownTables?.has(reference.collection) ? (
             <Link
               to={tableLink(reference.collection)}
@@ -672,8 +684,8 @@ function FieldTable({
       aria-label={t('databaseExplorer.fieldsOf', { table })}
       className='w-full table-fixed text-sm'
     >
-      {/* On a narrow page the headings stick below the back bar (h-11); in the panel, to its top. The bottom
-          rule is an inset shadow because a sticky row loses its border. */}
+      {/* On a narrow page the headings stick below the back bar (h-11); in the panel, to its top. */}
+      {/* ui-component-exception: the sticky header draws its bottom border as an inset shadow in the border token, since a sticky row loses its border */}
       <thead className='sticky top-11 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)] lg:top-0'>
         <tr>
           <th scope='col' className={cn(HEAD, 'w-[34%] pl-4')}>

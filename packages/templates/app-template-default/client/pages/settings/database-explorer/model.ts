@@ -43,6 +43,8 @@ export async function readTables(
   const items: CollectionEntry[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_PAGES; page += 1) {
+    // Someone moved on to another connection: stop walking this one's pages.
+    signal.throwIfAborted();
     let result;
     try {
       result = await client.collections(
@@ -66,6 +68,24 @@ export async function readTables(
     onProgress(items.length);
   }
   return { items, truncated: true };
+}
+
+/**
+ * Pairs each item with a key built from what it says, numbering repeats. Names
+ * of indexes, constraints and foreign keys are optional and need not be
+ * unique, so a list of them cannot key on the name alone.
+ */
+export function withKeys<T>(
+  items: readonly T[],
+  keyOf: (item: T) => string,
+): { readonly key: string; readonly item: T }[] {
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const base = keyOf(item);
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return { key: count === 1 ? base : `${base}#${count}`, item };
+  });
 }
 
 /** Case-insensitive match of every whitespace-separated term against any of the values. */

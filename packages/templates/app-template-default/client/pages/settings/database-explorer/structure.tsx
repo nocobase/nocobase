@@ -36,13 +36,14 @@ export function Tag({
     <span
       title={title}
       className={cn(
-        'inline-flex max-w-full items-center rounded-sm border px-1.5 text-[0.6875rem] leading-5 wrap-anywhere',
+        'inline-flex max-w-full items-center rounded-sm border px-1.5 text-xs leading-5 wrap-anywhere',
         mono && 'font-mono',
         tone === 'plain' && 'bg-muted/50 text-muted-foreground',
+        // The tones of the shared status labels, so a key or a caveat reads the same as elsewhere.
         tone === 'key' &&
-          'border-primary/30 bg-primary/10 text-foreground dark:border-primary/50 dark:bg-primary/20',
+          'border-transparent bg-primary/8 text-primary dark:bg-primary/15',
         tone === 'caution' &&
-          'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300',
+          'border-transparent bg-(--status-warning-background) text-(--status-warning)',
       )}
     >
       {children}

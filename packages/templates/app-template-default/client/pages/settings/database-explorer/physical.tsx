@@ -5,7 +5,7 @@ import type {
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useRef, type ReactElement } from 'react';
 import { LoadingLine, Recovery, StatusLine } from './feedback.js';
-import type { PhysicalSchema } from './model.js';
+import { withKeys, type PhysicalSchema } from './model.js';
 import { describeFailure, useRead } from './read.js';
 import {
   Item,
@@ -110,12 +110,11 @@ function PhysicalSections({
           count={schema.foreignKeys.length}
         >
           <ItemList label={t('databaseExplorer.physical.foreignKeys')}>
-            {schema.foreignKeys.map((key, index) => (
-              <ForeignKeyItem
-                // A foreign key's name is optional and need not be unique across dialects.
-                key={`${index}:${key.name ?? ''}`}
-                foreignKey={key}
-              />
+            {withKeys(
+              schema.foreignKeys,
+              (key) => `${key.name ?? ''}:${key.columns.join(',')}`,
+            ).map(({ key, item }) => (
+              <ForeignKeyItem key={key} foreignKey={item} />
             ))}
           </ItemList>
         </Section>
@@ -138,9 +137,13 @@ function PhysicalSections({
           count={uniqueConstraints.length + schema.checkConstraints.length}
         >
           <ItemList label={t('databaseExplorer.physical.constraints')}>
-            {uniqueConstraints.map((constraint, index) => (
+            {withKeys(
+              uniqueConstraints,
+              (constraint) =>
+                `unique:${constraint.name ?? ''}:${constraint.columns.join(',')}`,
+            ).map(({ key, item: constraint }) => (
               <Item
-                key={`unique:${index}`}
+                key={key}
                 name={constraint.name ?? `(${constraint.columns.join(', ')})`}
                 tags={<Tag tone='key'>UNIQUE</Tag>}
                 detail={
@@ -148,9 +151,13 @@ function PhysicalSections({
                 }
               />
             ))}
-            {schema.checkConstraints.map((constraint, index) => (
+            {withKeys(
+              schema.checkConstraints,
+              (constraint) =>
+                `check:${constraint.name ?? ''}:${constraint.expression}`,
+            ).map(({ key, item: constraint }) => (
               <Item
-                key={`check:${index}`}
+                key={key}
                 name={constraint.name ?? constraint.expression}
                 tags={<Tag tone='caution'>CHECK</Tag>}
                 detail={constraint.name ? constraint.expression : null}

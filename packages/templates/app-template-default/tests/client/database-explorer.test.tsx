@@ -122,6 +122,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Reports every observed element as this wide, as a browser would for the fields panel. */
+function stubPanelWidth(width: number) {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        this.callback(
+          [
+            {
+              target,
+              contentRect: { width },
+            } as unknown as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
+
 it('reads every page of tables, searches the whole list and shows key and reference information', async () => {
   const user = userEvent.setup();
   const tokens: (string | undefined)[] = [];
@@ -163,7 +186,7 @@ it('reads every page of tables, searches the whole list and shows key and refere
     screen.getByRole('searchbox', { name: 'Search by table name or title' }),
     'cust',
   );
-  expect(screen.getByText('1 of 2 tables matches')).toBeInTheDocument();
+  expect(screen.getByText('1 matching table of 2')).toBeInTheDocument();
   expect(
     within(tableList()).queryByRole('link', { name: /orders/ }),
   ).not.toBeInTheDocument();
@@ -279,10 +302,13 @@ it('clears the table selection when switching connections and ignores the old co
   const user = userEvent.setup();
   const slowMain = Promise.withResolvers<unknown>();
   let mainReads = 0;
-  await mount(({ path }) => {
+  const mainPages: unknown[] = [];
+  await mount(({ path, query }) => {
     if (path.endsWith('/connections')) return { data: [main, external] };
-    if (path.endsWith('main/collections'))
+    if (path.endsWith('main/collections')) {
+      mainPages.push(query?.pageToken);
       return ++mainReads === 1 ? { data: [table('orders')] } : slowMain.promise;
+    }
     if (path.endsWith('external/collections'))
       return { data: [table('contacts')] };
     if (path.endsWith('/orders')) return detail('orders');
@@ -313,17 +339,26 @@ it('clears the table selection when switching connections and ignores the old co
   await user.click(screen.getByRole('combobox', { name: 'Connection' }));
   await user.click(await screen.findByRole('option', { name: /external/ }));
   await screen.findByRole('list', { name: 'Tables in external' });
-  await act(async () => slowMain.resolve({ data: [table('late_table')] }));
+  await act(async () =>
+    slowMain.resolve({
+      data: [table('late_table')],
+      meta: { nextPageToken: 'more' },
+    }),
+  );
   expect(screen.queryByText('late_table')).not.toBeInTheDocument();
+  // The abandoned walk stops instead of reading the rest of the old connection's tables.
+  expect(mainPages).toEqual([undefined, undefined]);
 });
 
 it('keeps the tables read before a failed page and offers to load them again', async () => {
   const user = userEvent.setup();
   let failing = true;
+  const firstPages: unknown[] = [];
   await mount(({ path, query }) => {
     if (path.endsWith('/connections')) return { data: [main] };
     if (path.endsWith('/collections')) {
-      if (query.pageToken === undefined)
+      if (query?.pageToken === undefined) firstPages.push(query?.refresh);
+      if (query?.pageToken === undefined)
         return { data: [table('orders')], meta: { nextPageToken: 'next' } };
       return failing
         ? new Response(null, { status: 500 })
@@ -331,8 +366,9 @@ it('keeps the tables read before a failed page and offers to load them again', a
     }
     throw new Error(`Unexpected request: ${path}`);
   });
+  // The note says why loading stopped, not only that it did.
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Loading stopped after 1 table; search covers these tables only.',
+    'Loading stopped after 1 table; search covers only that table. Unable to load database information',
   );
   expect(
     within(tableList()).getByRole('link', { name: 'orders' }),
@@ -341,6 +377,8 @@ it('keeps the tables read before a failed page and offers to load them again', a
   await user.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('2 tables')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  // Loading again asks the server for current tables rather than what it cached.
+  expect(firstPages).toEqual([undefined, 'true']);
 });
 
 it('explains connections, tables and searches that have nothing to show', async () => {
@@ -467,7 +505,7 @@ it('moves through the table list with the keyboard', async () => {
   );
 });
 
-it('marks relations, keeps only notes about what is shown and names the open table in the trail', async () => {
+it('names relation types in words, words inspection notes itself and names the open table in the trail', async () => {
   const user = userEvent.setup();
   await mount(({ path }) => {
     if (path.endsWith('/connections')) return { data: [main] };
@@ -480,17 +518,24 @@ it('marks relations, keeps only notes about what is shown and names the open tab
       ]);
       response.data.collection.warnings = [
         {
-          code: 'PARTIAL',
+          code: 'COLLECTION_INSPECTION_PARTIAL',
           aspect: 'checkConstraints',
           message: 'Checks are partial.',
         },
         {
-          code: 'UNSUPPORTED',
+          // A dialect's own explanation of the same aspect is said once, not twice.
+          code: 'COLLECTION_INSPECTION_WARNING',
+          aspect: 'checkConstraints',
+          sourceCode: 'SQLITE_CHECK_CONSTRAINT_PARTIAL',
+          message: 'Checks are parsed from SQL.',
+        },
+        {
+          code: 'COLLECTION_INSPECTION_UNSUPPORTED',
           aspect: 'comments',
           message: 'Comments are unsupported.',
         },
         {
-          code: 'PARTIAL',
+          code: 'COLLECTION_INSPECTION_PARTIAL',
           aspect: 'foreignKeys',
           message: 'Foreign keys are partial.',
         },
@@ -511,13 +556,16 @@ it('marks relations, keeps only notes about what is shown and names the open tab
       'Not applicable',
     ),
   ).toBeInTheDocument();
-  expect(screen.getByText(/^1 inspection note/)).toBeInTheDocument();
-  await user.click(screen.getByText(/^1 inspection note/));
-  expect(screen.getByText('Foreign keys are partial.')).toBeInTheDocument();
+  expect(within(fields).getByText('Many to one')).toBeInTheDocument();
+  // Indexes, constraints and comments are on the page now, so notes about them are kept, in the viewer's language.
+  await user.click(screen.getByText(/^3 inspection notes/));
+  for (const note of [
+    'Only part of the check constraints could be read.',
+    'This database does not report comments.',
+    'Only part of the foreign keys could be read.',
+  ])
+    expect(screen.getByText(note)).toBeInTheDocument();
   expect(screen.queryByText('Checks are partial.')).not.toBeInTheDocument();
-  expect(
-    screen.queryByText('Comments are unsupported.'),
-  ).not.toBeInTheDocument();
 
   // The header's way back leads to this connection's tables, not out of the page.
   expect(trail()).toEqual([
@@ -534,6 +582,7 @@ it('marks relations, keeps only notes about what is shown and names the open tab
 });
 
 it('shows one level at a time on a narrow screen and returns to the table it came from', async () => {
+  stubPanelWidth(360);
   vi.stubGlobal(
     'matchMedia',
     (query: string) =>
@@ -653,4 +702,302 @@ it('keeps inspection notes collapsed until requested without hiding the fields',
     screen.getByText('Native defaults could not be inspected.'),
   ).toBeVisible();
   expect(screen.getByRole('table', { name: 'Fields of orders' })).toBeVisible();
+});
+
+const ordersDetail = () =>
+  detail(
+    'orders',
+    [
+      {
+        name: 'id',
+        type: 'integer',
+        nullable: false,
+        autoIncrement: true,
+        description: 'Primary key',
+      },
+      {
+        name: 'orderNo',
+        type: 'string',
+        nullable: false,
+        length: 32,
+        title: 'Order number',
+        description: 'Public business number',
+        db: { nativeType: 'VARCHAR(32)' },
+      },
+      {
+        name: 'status',
+        type: 'enum',
+        nullable: false,
+        values: ['pending', 'paid', 'closed'],
+        defaultValue: 'pending',
+        db: { nativeType: 'VARCHAR(24)', defaultExpression: "'pending'" },
+      },
+      {
+        name: 'total',
+        type: 'decimal',
+        precision: 12,
+        scale: 2,
+        defaultValue: 0,
+      },
+    ],
+    {
+      title: 'Orders',
+      description: 'Core order table',
+      db: { comment: 'Maintained by the billing team' },
+      constraints: [
+        { type: 'primary', fields: ['id'] },
+        { type: 'unique', fields: ['orderNo'], name: 'uq_orders_order_no' },
+        { type: 'check', name: 'chk_total', expression: 'total >= 0' },
+      ],
+      indexes: [
+        {
+          name: 'idx_orders_status',
+          type: 'btree',
+          fields: ['status'],
+          db: { predicate: 'deleted_at IS NULL', partial: true },
+        },
+      ],
+    },
+  );
+
+it('shows comments, field descriptions, attributes, indexes and constraints, and reads the physical structure only when asked', async () => {
+  const user = userEvent.setup();
+  const paths: string[] = [];
+  await mount(({ path }) => {
+    paths.push(path);
+    if (path.endsWith('/connections')) return { data: [main] };
+    if (path.endsWith('/collections'))
+      return { data: [table('orders', { title: 'Orders' })] };
+    if (path.endsWith('/orders')) return ordersDetail();
+    if (path.endsWith('/orders/physicalSchema'))
+      return {
+        data: {
+          schema: {
+            formatVersion: 1,
+            name: 'orders',
+            physical: {
+              tableName: 'orders',
+              schema: 'main',
+              kind: 'table',
+              columns: [
+                {
+                  columnName: 'order_no',
+                  ordinalPosition: 1,
+                  dataType: 'string',
+                  nativeType: 'VARCHAR(32)',
+                  nullable: false,
+                  autoIncrement: false,
+                  comment: 'Business number',
+                },
+                {
+                  columnName: 'customer_id',
+                  ordinalPosition: 2,
+                  dataType: 'integer',
+                  nativeType: 'INTEGER',
+                  nullable: true,
+                  autoIncrement: false,
+                  default: { expression: '0' },
+                },
+              ],
+              uniqueConstraints: [],
+              indexes: [
+                {
+                  name: 'idx_orders_customer',
+                  keys: [{ columnName: 'customer_id' }],
+                  unique: false,
+                  valid: true,
+                  method: 'btree',
+                },
+              ],
+              foreignKeys: [
+                {
+                  name: 'fk_orders_customer',
+                  columns: ['customer_id'],
+                  referencedCollection: {
+                    tableName: 'customers',
+                    schema: 'main',
+                  },
+                  referencedColumns: ['id'],
+                  onDelete: 'setNull',
+                  onUpdate: 'noAction',
+                },
+              ],
+              checkConstraints: [],
+              inspection: { aspects: {}, warnings: [] },
+            },
+          },
+        },
+      };
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?table=orders');
+
+  const fields = await screen.findByRole('table', { name: 'Fields of orders' });
+  expect(screen.getByText('Core order table')).toBeInTheDocument();
+  expect(
+    screen.getByText('Maintained by the billing team'),
+  ).toBeInTheDocument();
+  const orderNo = within(fields).getByRole('row', { name: /^orderNo/ });
+  expect(
+    within(orderNo).getByText('Order number · Public business number'),
+  ).toBeInTheDocument();
+  expect(within(orderNo).getByText('Unique')).toBeInTheDocument();
+  expect(within(orderNo).getByText('Length 32')).toBeInTheDocument();
+  const status = within(fields).getByRole('row', { name: /^status/ });
+  expect(within(status).getByText("Default 'pending'")).toBeInTheDocument();
+  expect(within(status).getByText('3 options')).toHaveAttribute(
+    'title',
+    'pending, paid, closed',
+  );
+  const total = within(fields).getByRole('row', { name: /^total/ });
+  expect(within(total).getByText('Default 0')).toBeInTheDocument();
+  expect(within(total).getByText('Precision 12,2')).toBeInTheDocument();
+  expect(
+    within(within(fields).getByRole('row', { name: /^id/ })).getByText(
+      'Auto-increment',
+    ),
+  ).toBeInTheDocument();
+
+  // Search covers descriptions too.
+  await user.type(
+    screen.getByRole('searchbox', { name: /Search by field/ }),
+    'business',
+  );
+  expect(screen.getByText('1 matching field of 4')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(
+    screen.getByRole('searchbox', { name: /Search by field/ }),
+  ).toHaveFocus();
+
+  const indexes = screen.getByRole('list', { name: 'Indexes' });
+  expect(within(indexes).getByText('idx_orders_status')).toBeInTheDocument();
+  expect(within(indexes).getByText('btree')).toBeInTheDocument();
+  expect(within(indexes).getByText('Partial')).toBeInTheDocument();
+  expect(
+    within(indexes).getByText('(status) WHERE deleted_at IS NULL'),
+  ).toBeInTheDocument();
+  const constraints = screen.getByRole('list', { name: 'Constraints' });
+  expect(
+    within(constraints).getByText('uq_orders_order_no'),
+  ).toBeInTheDocument();
+  expect(within(constraints).getByText('(orderNo)')).toBeInTheDocument();
+  expect(within(constraints).getByText('total >= 0')).toBeInTheDocument();
+  // Primary keys show on their field instead.
+  expect(within(constraints).getAllByRole('listitem')).toHaveLength(2);
+
+  expect(paths.some((path) => path.endsWith('/physicalSchema'))).toBe(false);
+  await user.click(screen.getByRole('tab', { name: 'Physical structure' }));
+  const columns = await screen.findByRole('list', { name: 'Columns' });
+  expect(search().get('view')).toBe('physical');
+  expect(
+    within(columns).getByText('No default · Business number'),
+  ).toBeInTheDocument();
+  expect(within(columns).getByText('DEFAULT 0')).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('list', { name: 'Foreign keys' })).getByText(
+      'ON DELETE SET NULL · ON UPDATE NO ACTION',
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('list', { name: 'Indexes' })).getByText('Valid'),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+it('shows a view’s SQL read-only with a way to copy it', async () => {
+  const sql = Array.from({ length: 14 }, (_, line) => `  SELECT ${line}`).join(
+    '\n',
+  );
+  const user = userEvent.setup();
+  await mount(({ path }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    if (path.endsWith('/collections'))
+      return { data: [table('summary', { kind: 'view' })] };
+    if (path.endsWith('/summary'))
+      return detail('summary', undefined, {
+        kind: 'view',
+        view: { asRaw: { sql } },
+      });
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?table=summary');
+
+  const block = await screen.findByLabelText(
+    'View definition (read-only SQL)',
+    { selector: 'pre' },
+  );
+  // Indentation stays as the database returned it.
+  expect(block.textContent).toBe(sql);
+  expect(screen.getByRole('button', { name: 'Copy SQL' })).toBeInTheDocument();
+  const toggle = screen.getByRole('button', { name: 'Show all' });
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(toggle).toHaveTextContent('Show less');
+});
+
+it('lists the fields compactly when the panel itself is narrow, whatever the screen width', async () => {
+  stubPanelWidth(480);
+  await mount(({ path }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    if (path.endsWith('/collections')) return { data: [table('orders')] };
+    if (path.endsWith('/orders')) return detail('orders');
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?table=orders');
+
+  expect(
+    await screen.findByRole('list', { name: 'Fields of orders' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+it.each([
+  [
+    503,
+    'SCHEMA_READ_DENIED',
+    'The database account is not allowed to read this schema',
+    false,
+  ],
+  [400, 'INVALID_LIST_OPTIONS', 'The database refused this request', false],
+  [
+    400,
+    'COLLECTION_UNRESOLVABLE',
+    'This table’s stored definition does not match the database',
+    false,
+  ],
+  [504, 'INSPECTION_TIMEOUT', 'The database did not answer in time', true],
+] as const)(
+  'explains %i %s and offers a retry only when it can help',
+  async (status, reason, message, retry) => {
+    await mount(({ path }) => {
+      if (path.endsWith('/connections')) return { data: [main] };
+      return apiError(status, reason);
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(Boolean(screen.queryByRole('button', { name: 'Retry' }))).toBe(
+      retry,
+    );
+  },
+);
+
+it('rereads the list and the open table, bypassing the server’s cache, when Refresh is pressed', async () => {
+  const user = userEvent.setup();
+  const reads: string[] = [];
+  await mount(({ path, query }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    reads.push(
+      `${path.replace(/^.*\/collections/u, '')}:${query?.refresh ?? ''}`,
+    );
+    if (path.endsWith('/collections')) return { data: [table('orders')] };
+    if (path.endsWith('/orders')) return detail('orders');
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?table=orders');
+  await screen.findByRole('table', { name: 'Fields of orders' });
+  expect(reads.toSorted()).toEqual(['/orders:', ':']);
+
+  reads.length = 0;
+  await user.click(screen.getByRole('button', { name: 'Refresh' }));
+  await vi.waitFor(() =>
+    expect(reads.toSorted()).toEqual(['/orders:true', ':true']),
+  );
+  expect(
+    await screen.findByRole('table', { name: 'Fields of orders' }),
+  ).toBeInTheDocument();
 });
