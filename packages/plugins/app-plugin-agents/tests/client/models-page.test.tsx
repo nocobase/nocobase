@@ -589,6 +589,68 @@ describe('Agent management › Models', () => {
     ).toBeInTheDocument();
   });
 
+  it('drops a connection test that was still running when the connection changed', async () => {
+    state.services = [service()];
+    let answer!: (value: unknown) => void;
+    api.routes['POST agents/checkConnection'] = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    const testButton = within(dialog).getByRole('button', {
+      name: /services\.connection\.test/u,
+    });
+    await userEvent.click(testButton);
+    await userEvent.type(
+      within(dialog).getByLabelText('services.connection.baseUrl'),
+      '2',
+    );
+    answer({ ok: true, message: null });
+    // The new connection can be tested again at once, and the old answer never shows as its result.
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', {
+          name: 'services.connection.test',
+        }),
+      ).toBeEnabled(),
+    );
+    expect(
+      within(dialog).queryByText(/services\.connection\.testOk/u),
+    ).toBeNull();
+  });
+
+  it('holds back a model’s own test while its vector size is out of range', async () => {
+    state.services = [
+      service({
+        provider: 'openai',
+        models: [
+          {
+            value: 'embed',
+            label: 'embed',
+            kind: 'embedding',
+            dimensions: 256,
+          },
+        ],
+      }),
+    ];
+    renderPage(<ModelsPage />);
+    const dialog = await editTeam();
+    const size = within(dialog).getByLabelText(
+      'services.models.dimensions(model=embed)',
+    );
+    const modelTest = within(dialog).getByRole('button', {
+      name: 'services.models.test(model=embed)',
+    });
+    expect(modelTest).toBeEnabled();
+    await userEvent.clear(size);
+    await userEvent.type(size, '99999');
+    expect(modelTest).toBeDisabled();
+    await userEvent.clear(size);
+    await userEvent.type(size, '512');
+    expect(modelTest).toBeEnabled();
+  });
+
   it('drops a model test that was still running when the connection changed', async () => {
     state.services = [service()];
     let answer!: (value: unknown) => void;

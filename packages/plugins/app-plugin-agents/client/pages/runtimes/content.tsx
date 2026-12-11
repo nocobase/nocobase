@@ -327,7 +327,8 @@ export function RuntimesContent({
             {table(page.rows)}
             <ListPagination page={page} label={t('runtimes.title')} />
           </>
-        ) : filtered ? (
+        ) : filtered && revoked.length > 0 ? null : filtered ? (
+          // Matches only among the revoked runtimes below: those are the result, not "nothing matches".
           <div
             className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
             data-testid='runtimes-no-match'

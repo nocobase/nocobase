@@ -2085,4 +2085,80 @@ describe('runtimes page', () => {
     expect(await screen.findByText('elsewhere')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/samples/1');
   });
+
+  it('does not ask about input that saves as what the runtime already has, nor right after a save', async () => {
+    renderPage(<RuntimesPage />);
+    let sheet = await openSheet();
+    fireEvent.change(within(sheet).getByLabelText('runtimes.edit.name'), {
+      target: { value: ' Mac Studio ' },
+    });
+    fireEvent.change(within(sheet).getByLabelText('connect.slots'), {
+      target: { value: '02' },
+    });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('runner-sheet')).toBeNull(),
+    );
+    expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull();
+    // A real change saved, then closed at once, before the runtime is read again.
+    api.routes['PATCH agents/runners/r1'] = (request) => ({
+      ...runners[0],
+      ...(request.json as object),
+    });
+    api.routes['agents/runners/r1'] = () =>
+      new Promise(() => {
+        // Never answers again: the sheet relies on what the save returned.
+      });
+    sheet = await openSheet();
+    fireEvent.change(within(sheet).getByLabelText('runtimes.edit.name'), {
+      target: { value: 'Studio' },
+    });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.save' }),
+    );
+    await waitFor(() =>
+      expect(toasts.at(-1)?.title).toBe('runtimes.edit.saved(name=Studio)'),
+    );
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('runner-sheet')).toBeNull(),
+    );
+    expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull();
+  });
+
+  it('asks before closing a runtime with a pause threshold typed but not applied', async () => {
+    runners[0] = { ...runners[0]!, canManage: true };
+    renderPage(<RuntimesPage />);
+    const sheet = await openSheet();
+    fireEvent.change(
+      within(sheet).getByRole('spinbutton', {
+        name: 'runtimes.quota.ceilingInput(tool=tools.claude)',
+      }),
+      { target: { value: '80' } },
+    );
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    expect(
+      await screen.findByRole('alertdialog', { hidden: true }),
+    ).toHaveTextContent('unsavedChanges.title');
+  });
+
+  it('shows the revoked runtimes a search matches without saying nothing matches', async () => {
+    renderPage(<RuntimesPage />);
+    await screen.findByTestId('runner-r1');
+    await userEvent.type(screen.getByTestId('runtimes-search'), 'old-box');
+    await waitFor(() => expect(screen.queryByTestId('runner-r1')).toBeNull());
+    expect(screen.queryByTestId('runtimes-no-match')).toBeNull();
+    expect(
+      screen.getByText('runtimes.revokedList(count=1)'),
+    ).toBeInTheDocument();
+    await userEvent.clear(screen.getByTestId('runtimes-search'));
+    await userEvent.type(screen.getByTestId('runtimes-search'), 'nothing-here');
+    expect(await screen.findByTestId('runtimes-no-match')).toBeInTheDocument();
+  });
 });

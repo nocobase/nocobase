@@ -1,6 +1,7 @@
 import { AgTag } from '../../components/ag-tag.js';
 import { useId, useState, type ReactElement } from 'react';
 import type { AgentTool } from '@nocobase/agent-protocol';
+import { useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RunnerSummary } from '../../../shared/runners.js';
@@ -41,6 +42,8 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
     empty || (Number.isInteger(value) && value >= 1 && value <= 100);
   const changed = empty ? current !== undefined : value !== current;
   const editable = runner.canManage && runner.status !== 'revoked';
+  // A threshold typed but not applied is lost when the sheet closes, so closing asks first.
+  const markApplied = useUnsavedChanges(editable && changed);
   const save = useMutation({
     // Only this tool: the server merges it into the ceilings saved then, so another tool's form or another person
     // saving at the same time is not overwritten with what this page read earlier.
@@ -49,6 +52,7 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
         quotaLimitsPatch: { [tool]: empty ? null : value },
       }),
     onSuccess: () => {
+      markApplied();
       notify.success(
         empty
           ? t('runtimes.quota.ceilingRemoved', { tool: t(`tools.${tool}`) })

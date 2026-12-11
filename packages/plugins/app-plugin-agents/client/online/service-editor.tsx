@@ -273,8 +273,14 @@ function ServiceForm({
       [id]: { state: 'done', kind, check },
     }));
   };
+  // Asked with the connection's revision: an answer about a connection since changed is not shown.
   const test = useMutation({
-    mutationFn: (model: ModelOption) =>
+    mutationFn: ({
+      model,
+    }: {
+      readonly model: ModelOption;
+      readonly revision: number;
+    }) =>
       api.checkConnection({
         ...connection(),
         model: model.value,
@@ -282,6 +288,8 @@ function ServiceForm({
         dimensions: model.dimensions,
       }),
   });
+  const testCurrent = test.variables?.revision === connectionRevision;
+  const testing = test.isPending && testCurrent;
   const save = useMutation({
     mutationKey: SAVE_KEY,
     // `addChatAgents`: the server adds a Chat Agent for each chat model the save makes the service offer.
@@ -541,15 +549,17 @@ function ServiceForm({
               type='button'
               variant='outline'
               size='sm'
-              disabled={
-                !connectionModel || !provider || urlInvalid || test.isPending
-              }
+              disabled={!connectionModel || !provider || urlInvalid || testing}
               onClick={() => {
-                if (connectionModel) test.mutate(connectionModel);
+                if (connectionModel)
+                  test.mutate({
+                    model: connectionModel,
+                    revision: revisionRef.current,
+                  });
               }}
             >
-              {test.isPending ? <Spinner data-icon='inline-start' /> : null}
-              {test.isPending
+              {testing ? <Spinner data-icon='inline-start' /> : null}
+              {testing
                 ? t('services.connection.testing')
                 : t('services.connection.test')}
             </Button>
@@ -558,10 +568,11 @@ function ServiceForm({
                 <span className='text-muted-foreground'>
                   {t('services.connection.testNeedsModel')}
                 </span>
-              ) : test.isError || (test.data && !test.data.ok) ? (
+              ) : !testCurrent ? null : test.isError ||
+                (test.data && !test.data.ok) ? (
                 <span className='text-destructive'>
                   {t('services.connection.testFailed', {
-                    model: test.variables?.value,
+                    model: test.variables?.model.value,
                     message: test.isError
                       ? messageOf(test.error)
                       : (test.data?.message ?? ''),
@@ -570,7 +581,7 @@ function ServiceForm({
               ) : test.data ? (
                 <span className='text-foreground'>
                   {t('services.connection.testOk', {
-                    model: test.variables?.value,
+                    model: test.variables?.model.value,
                   })}
                 </span>
               ) : null}
@@ -762,7 +773,10 @@ function ServiceForm({
                           disabled={
                             !provider ||
                             urlInvalid ||
-                            tested?.state === 'running'
+                            tested?.state === 'running' ||
+                            // A vector size being corrected would be tested as the one saved before.
+                            (model?.kind === 'embedding' &&
+                              dimensionsInvalid(row.id))
                           }
                           onClick={() => void testModel(row.id, row.kind)}
                         >

@@ -125,14 +125,20 @@ function SettingsForm({
   // Tool switches count for who manages the runtime's tools even without editing its other settings.
   const canSwitchTools =
     runner.status !== 'revoked' && (runner.canManageTools ?? editable);
+  // Read the way a save sends them (a trimmed name, numbers for the limits), so input that saves as what is already
+  // there (" Studio ", "04") is not unsaved.
+  const draftLimits = readToolSlots(toolSlots, limitTools);
   const dirty =
     (editable &&
-      (name !== runner.name ||
-        slots !== String(runner.slots) ||
+      (name.trim() !== runner.name ||
+        !(slots.trim() !== '' && Number(slots.trim()) === runner.slots) ||
         trust !== runner.trust ||
         acceptJobs !== runner.acceptJobs ||
-        JSON.stringify(toolSlots) !==
-          JSON.stringify(toolSlotsDraft(runner.toolSlots ?? null)))) ||
+        (draftLimits === undefined
+          ? JSON.stringify(toolSlots) !==
+            JSON.stringify(toolSlotsDraft(runner.toolSlots ?? null))
+          : JSON.stringify(draftLimits) !==
+            JSON.stringify(runner.toolSlots ?? null)))) ||
     (canSwitchTools &&
       AGENT_TOOLS.some(
         (tool) => switched.has(tool) !== toolEnabled(runner, tool),

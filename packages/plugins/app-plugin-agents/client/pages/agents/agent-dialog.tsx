@@ -179,7 +179,8 @@ function AgentForm({
         enabled,
         chatRoles: roles.audience === 'roles' ? [...roles.roles] : null,
         ...(kind === 'chat'
-          ? { webSearch }
+          ? // A model that cannot search the web saves it off, as the switch shows it.
+            { webSearch: webSearchSupported && webSearch }
           : permission !== permissionOf(target)
             ? { permissionMode: permission }
             : {}),

@@ -169,8 +169,15 @@ function RunnerDetail({
   const editable = runner.canManage && runner.status !== 'revoked';
   const update = useMutation({
     mutationFn: (patch: RunnerPatch) => api.updateRunner(runner.id, patch),
-    onSuccess: (saved) =>
-      notify.success(t('runtimes.edit.saved', { name: saved.name })),
+    onSuccess: (saved) => {
+      // The settings form compares its input with this runtime: show what was saved at once, so closing right after
+      // "Saved" does not ask about changes that are no longer unsaved.
+      query.setQueryData<RunnerSummary>(
+        agentsKeys.runner(runner.id),
+        (current) => (current ? { ...current, ...saved } : current),
+      );
+      notify.success(t('runtimes.edit.saved', { name: saved.name }));
+    },
     onError: (error) => notify.error(error),
     onSettled: () => {
       void query.invalidateQueries({ queryKey: agentsKeys.runners });

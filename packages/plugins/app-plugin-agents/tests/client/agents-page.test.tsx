@@ -2201,6 +2201,20 @@ describe('the Agent page', () => {
     expect(
       within(sheet).getByTestId('agent-web-search-hint'),
     ).toHaveTextContent('agents.settings.webSearchUnsupported');
+    // Saving another change saves web search off, as the switch shows it, not the stored "on".
+    api.routes['PATCH agents/flash'] = () => chatAgent('flash');
+    fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
+      target: { value: 'Quick answers' },
+    });
+    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/flash')[0]?.json).toEqual(
+        expect.objectContaining({
+          description: 'Quick answers',
+          webSearch: false,
+        }),
+      ),
+    );
   });
 
   it('enables a disabled Chat Agent without changing its service for who cannot manage model services', async () => {
