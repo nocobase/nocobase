@@ -1,4 +1,5 @@
 import { resolveAppClientContributions } from '@nocobase/app-client/plugins';
+import { LogInIcon, ShieldCheck } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
 import authentication from '../../plugin.js';
@@ -41,6 +42,13 @@ describe('the settings pages the authentication plugin registers', () => {
       },
       navigation: { title: 'settings.title' },
     });
+    // Roles & permissions in the same category uses the shield; Authentication has a sign-in icon of its own.
+    expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.navigation?.icon).toBe(
+      LogInIcon,
+    );
+    expect(byId(AUTHENTICATION_SETTINGS_ROUTE_ID)?.navigation?.icon).not.toBe(
+      ShieldCheck,
+    );
     expect(byId(AUTHENTICATION_SSO_GUIDE_ROUTE_ID)).toMatchObject({
       path: '/settings/authentication/sso',
       authz: {
