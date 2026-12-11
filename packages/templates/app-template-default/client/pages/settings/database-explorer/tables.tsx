@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { Search, Table2, X } from 'lucide-react';
 import {
   useEffect,
+  useMemo,
   useRef,
   type KeyboardEvent,
   type ReactElement,
@@ -78,10 +79,20 @@ export function TablesPanel({
 }: TablesPanelProps): ReactElement {
   const { t } = useTranslation();
   const listRef = useRef<HTMLUListElement>(null);
-  const items = tables.status === 'ready' ? tables.data.items : [];
-  const matched = items.filter((item) => tableMatches(query, item));
-  const searching = Boolean(query.trim());
   const ready = tables.status === 'ready';
+  const items = useMemo(
+    () => (tables.status === 'ready' ? tables.data.items : []),
+    [tables],
+  );
+  const matched = useMemo(
+    () => items.filter((item) => tableMatches(query, item)),
+    [items, query],
+  );
+  const searching = Boolean(query.trim());
+  // Worked out once rather than per row: a long list would otherwise scan itself for every row it draws.
+  const selectedListed = Boolean(
+    selected && matched.some((item) => item.name === selected),
+  );
 
   // Bring the open table into view when the list first shows it, such as after a refresh or a shared link.
   // Only the list scrolls, so the page keeps its own position.
@@ -200,15 +211,18 @@ export function TablesPanel({
                   const current = listRef.current?.querySelector<HTMLElement>(
                     '[aria-current="true"]',
                   );
+                  // With nothing listed the key keeps its default, rather than being swallowed.
                   if (current) current.focus();
-                  else moveFocus(listRef.current, 'Home');
+                  else if (!moveFocus(listRef.current, 'Home')) return;
                   event.preventDefault();
                 }}
               />
               {query ? (
                 <InputGroupAddon align='inline-end'>
                   <InputGroupButton
+                    // A larger target on touch screens, where the small one is hard to hit.
                     size='icon-xs'
+                    className='max-sm:size-8'
                     aria-label={t('databaseExplorer.clearSearch')}
                     title={t('databaseExplorer.clearSearch')}
                     onClick={() => {
@@ -247,15 +261,18 @@ export function TablesPanel({
                 role='alert'
                 className='flex flex-col items-start gap-2 rounded-md border border-dashed p-3 text-xs'
               >
-                <p>{t('databaseExplorer.partial', { count: items.length })}</p>
+                <p>
+                  {t('databaseExplorer.partial', { count: items.length })}{' '}
+                  {t(`databaseExplorer.notice.${partialFailure}`)}
+                </p>
                 <Recovery failure={partialFailure} onRetry={tables.reload} />
               </div>
             ) : null}
             {ready &&
             searching &&
             selected &&
-            items.some((item) => item.name === selected) &&
-            !matched.some((item) => item.name === selected) ? (
+            !selectedListed &&
+            items.some((item) => item.name === selected) ? (
               <p className='text-xs text-muted-foreground wrap-anywhere'>
                 {t('databaseExplorer.selectedHidden', { table: selected })}
               </p>
@@ -295,10 +312,7 @@ export function TablesPanel({
               {matched.map((item, index) => {
                 const current = item.name === selected;
                 // The list is one Tab stop: the open table, or the first when it is not listed; arrows move within.
-                const tabStop =
-                  selected && matched.some((entry) => entry.name === selected)
-                    ? current
-                    : index === 0;
+                const tabStop = selectedListed ? current : index === 0;
                 const primary = item.title ?? item.name;
                 const secondary = [
                   item.title ? item.name : undefined,
@@ -335,7 +349,14 @@ export function TablesPanel({
                         </span>
                         {item.kind !== 'table' ? (
                           // ui-component-exception: labels a view or other object kind beside its name, not a status
-                          <Badge variant='outline' className='shrink-0'>
+                          <Badge
+                            variant='outline'
+                            // On the selected row's tint an outline badge would fade into it, in dark mode most.
+                            className={cn(
+                              'shrink-0',
+                              current && 'bg-background',
+                            )}
+                          >
                             {t(`databaseExplorer.kind.${item.kind}`, {
                               defaultValue: item.kind,
                             })}

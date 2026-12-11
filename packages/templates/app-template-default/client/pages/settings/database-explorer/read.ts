@@ -13,23 +13,37 @@ export type ReadState<T> =
   | { readonly status: 'error'; readonly error: unknown }
   | { readonly status: 'ready'; readonly data: T };
 
+/** What a read is given: a signal that fires when its result is no longer wanted, and whether to bypass caches. */
+export interface ReadContext {
+  readonly signal: AbortSignal;
+  /** True for a read started by `reload()`: the person asked for current data, not what the server cached. */
+  readonly refresh: boolean;
+}
+
 /**
  * Reads what `key` names and returns only a result that belongs to it.
  *
  * Each result is stored with the key it was read for, so after a switch the
  * previous selection's data, error or late response is never shown under the
- * new one: until the new read settles the state is `loading`.
+ * new one: until the new read settles the state is `loading`. A read that is
+ * no longer wanted is also cancelled, so a long listing of the previous
+ * connection stops requesting pages instead of running on in the background.
  */
 export function useRead<T>(
   key: string | null,
-  load: () => Promise<T>,
+  load: (context: ReadContext) => Promise<T>,
 ): ReadState<T> & { readonly reload: () => void } {
   const [attempt, setAttempt] = useState(0);
   // The read restarts only when `key` or the attempt changes; the latest loader is read when it does.
   const loadRef = useRef(load);
+  const keyRef = useRef(key);
   useLayoutEffect(() => {
     loadRef.current = load;
+    keyRef.current = key;
   });
+  // Which attempt of which key `reload()` asked for. Compared rather than consumed, so running the effect twice
+  // for the same attempt (as React's development mode does) still asks for fresh data both times.
+  const refreshRef = useRef<{ key: string | null; attempt: number }>(undefined);
   const [result, setResult] = useState<{
     readonly key: string;
     readonly attempt: number;
@@ -37,22 +51,29 @@ export function useRead<T>(
   }>();
   useEffect(() => {
     if (key === null) return;
-    let active = true;
-    loadRef.current().then(
+    const controller = new AbortController();
+    const requested = refreshRef.current;
+    const refresh = requested?.key === key && requested.attempt === attempt;
+    loadRef.current({ signal: controller.signal, refresh }).then(
       (data) => {
-        if (active)
+        if (!controller.signal.aborted)
           setResult({ key, attempt, state: { status: 'ready', data } });
       },
       (error: unknown) => {
-        if (active)
+        if (!controller.signal.aborted)
           setResult({ key, attempt, state: { status: 'error', error } });
       },
     );
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [key, attempt]);
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
+  const reload = useCallback(
+    () =>
+      setAttempt((value) => {
+        refreshRef.current = { key: keyRef.current, attempt: value + 1 };
+        return value + 1;
+      }),
+    [],
+  );
   const state: ReadState<T> =
     result && result.key === key && result.attempt === attempt
       ? result.state
@@ -65,6 +86,10 @@ export type Failure =
   | 'forbidden'
   | 'connectionNotFound'
   | 'tableNotFound'
+  | 'unresolvable'
+  | 'readDenied'
+  | 'invalidRequest'
+  | 'timeout'
   | 'unavailable'
   | 'failed';
 
@@ -73,20 +98,39 @@ export function describeFailure(error: unknown): Failure {
   if (!(error instanceof ApiClientError)) return 'failed';
   if (error.status === 401) return 'unauthenticated';
   if (error.status === 403) return 'forbidden';
-  if (error.reason === 'CONNECTION_NOT_FOUND') return 'connectionNotFound';
-  if (error.reason === 'COLLECTION_NOT_FOUND') return 'tableNotFound';
-  if (
-    error.reason === 'CONNECTION_UNAVAILABLE' ||
-    error.reason === 'CONNECTION_UNREACHABLE' ||
-    error.reason === 'DATABASE_UNAVAILABLE'
-  )
-    return 'unavailable';
-  return 'failed';
+  switch (error.reason) {
+    case 'CONNECTION_NOT_FOUND':
+      return 'connectionNotFound';
+    case 'COLLECTION_NOT_FOUND':
+      return 'tableNotFound';
+    case 'COLLECTION_UNRESOLVABLE':
+      return 'unresolvable';
+    case 'SCHEMA_READ_DENIED':
+      return 'readDenied';
+    case 'INVALID_LIST_OPTIONS':
+    case 'INVALID_INPUT':
+      return 'invalidRequest';
+    case 'INSPECTION_TIMEOUT':
+      return 'timeout';
+    case 'CONNECTION_UNAVAILABLE':
+    case 'CONNECTION_UNREACHABLE':
+    case 'DATABASE_UNAVAILABLE':
+      return 'unavailable';
+    default:
+      // A stale page token among them: reading again starts the listing over, which is what retrying does.
+      return 'failed';
+  }
 }
 
-/** Whether trying the same read again can help. */
+/**
+ * Whether trying the same read again can help. A denied schema read, a table
+ * whose definition does not resolve and a request the server refused stay the
+ * same until someone changes the database or its configuration.
+ */
 export function canRetry(failure: Failure): boolean {
-  return failure === 'unavailable' || failure === 'failed';
+  return (
+    failure === 'unavailable' || failure === 'timeout' || failure === 'failed'
+  );
 }
 
 /** Whether a media query matches, following changes; true where the environment cannot evaluate one. */
@@ -103,4 +147,28 @@ export function useMediaQuery(query: string): boolean {
         ? window.matchMedia(query).matches
         : true,
   );
+}
+
+/**
+ * The width an element is actually given, following resizes; undefined until
+ * measured or where it cannot be. The viewport says nothing about a panel
+ * beside a navigation sidebar or an assistant, so layouts that depend on room
+ * ask the element itself.
+ */
+export function useElementWidth(): [
+  (element: HTMLElement | null) => void,
+  number | undefined,
+] {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState<number>();
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    // The observer reports once when it starts, then on every resize.
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return [setElement, width];
 }

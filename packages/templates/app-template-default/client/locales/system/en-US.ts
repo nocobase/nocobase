@@ -269,7 +269,7 @@ const systemEnUS = {
       databaseExplorer: {
         title: 'Database Explorer',
         description:
-          "Browse the tables and fields of the application's database, read-only.",
+          "Browse the tables, fields, indexes and constraints of the application's databases, read-only.",
       },
       appearance: {
         title: 'Appearance and language',
