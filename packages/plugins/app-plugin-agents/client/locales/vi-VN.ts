@@ -1311,6 +1311,8 @@ const viVN: LocaleResource<typeof enUS> = {
     queue: withPluralForms(panelEnUS.chat.queue, 'vi-VN'),
     code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
     failure: {
+      stepLimit:
+        'Lượt này đã đạt giới hạn {{limit}} bước. Hãy tiếp tục từ thay đổi đã lưu gần nhất.',
       detailsUnavailable: 'Không thể đọc chi tiết lỗi mô hình.',
       detailsLoading: 'Đang tải chi tiết…',
       providerCode: 'Mã lỗi của nhà cung cấp: {{code}}',

@@ -443,7 +443,9 @@ export function DefaultMessageItem({
       const status: ReplyStatus =
         unconfirmed === undefined ? part.data.type : 'unknown';
       const reason =
-        status === 'failed' && part.data.params?.fileInputReason !== undefined
+        status === 'failed' &&
+        (part.data.params?.fileInputReason !== undefined ||
+          part.data.params?.stepLimit !== undefined)
           ? noticeText(
               t,
               { ...part.data, code: 'news' },

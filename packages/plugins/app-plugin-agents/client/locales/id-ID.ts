@@ -1309,6 +1309,8 @@ const idID: LocaleResource<typeof enUS> = {
     queue: withPluralForms(panelEnUS.chat.queue, 'id-ID'),
     code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
     failure: {
+      stepLimit:
+        'Giliran ini mencapai batas {{limit}} langkah. Lanjutkan dari perubahan terakhir yang tersimpan.',
       detailsUnavailable: 'Rincian kegagalan model tidak dapat dibaca.',
       detailsLoading: 'Memuat rincian…',
       providerCode: 'Kode kesalahan penyedia: {{code}}',

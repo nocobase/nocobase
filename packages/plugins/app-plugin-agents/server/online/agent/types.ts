@@ -49,6 +49,8 @@ export type OnlineAgentScope = {
   context?: { variable?: OnlineAgentJson; systemPrompt?: string };
   tool?: string[];
   skill?: string[];
+  /** Maximum model steps per native turn, set by trusted application code. Defaults to 20. */
+  maxSteps?: number;
   model?: string[];
   /** The thinking level: a code scope's is the Agent's default, and what the conversation chooses comes after it. */
   thinking?: ReasoningLevel;
@@ -68,6 +70,8 @@ export type OnlineAgentConfig = {
   variable?: OnlineAgentJson;
   tool: string[];
   skill?: string[];
+  /** Maximum model steps per native turn, set by trusted application code. Defaults to 20. */
+  maxSteps?: number;
   toolVersions: Record<string, string>;
   /** Missing and empty lists are unrestricted; preserve their distinct shapes. */
   model?: string[];

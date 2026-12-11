@@ -1,3 +1,4 @@
+import { CHAT_AGENT_SCOPE } from './chat-agent-scope.js';
 import { isDeepStrictEqual } from 'node:util';
 import { WEB_SEARCH_TOOL } from '../../../shared/web-search.js';
 import { registerSandboxTools } from '../sandbox/tools.js';
@@ -223,12 +224,13 @@ export class OnlineAgentConfigurator {
       http &&
       (options.tool !== undefined ||
         options.skill !== undefined ||
+        options.maxSteps !== undefined ||
         options.model !== undefined ||
         options.systemPromptTemplate !== undefined ||
         options.context?.systemPrompt !== undefined)
     )
       throw invalid(
-        'HTTP configuration cannot override tools, models or system prompts.',
+        'HTTP configuration cannot override tools, models, step limits or system prompts.',
       );
     const supplied = http ? options.context?.variable : undefined;
     if (
@@ -261,6 +263,7 @@ export class OnlineAgentConfigurator {
     const layers: {
       value: OnlineAgentScope | OnlineAgentScopeProvider;
       selected: boolean;
+      name?: string;
       /** A scope the configuration already had, visited again: its level does not replace the saved one. */
       revisited?: boolean;
     }[] = previous
@@ -276,13 +279,16 @@ export class OnlineAgentConfigurator {
         ...this.scopeLayers(name).map((value) => ({
           value,
           selected: true,
+          name,
           revisited,
         })),
       );
     }
     layers.push({ value: options, selected: false });
     const enteringPrompt = result.systemPrompt;
-    for (const { value: layer, selected, revisited } of layers) {
+    let selectedSkills: string[] = [];
+    let teamSkills: string[] = [];
+    for (const { value: layer, selected, revisited, name } of layers) {
       const current: OnlineAgentContext = {
         ...context,
         variable: result.variable,
@@ -313,7 +319,23 @@ export class OnlineAgentConfigurator {
         result.tool = [...scope.tool];
         hasTools = true;
       }
-      if (scope.skill !== undefined) result.skill = [...new Set(scope.skill)];
+      if (scope.skill !== undefined) {
+        // Panel defaults supplement an application's selection. Explicit options still replace both.
+        if (name === CHAT_AGENT_SCOPE) teamSkills = scope.skill;
+        else selectedSkills = scope.skill;
+        result.skill = [
+          ...new Set(
+            layer === options
+              ? scope.skill
+              : [...selectedSkills, ...teamSkills],
+          ),
+        ];
+      }
+      if (scope.maxSteps !== undefined) {
+        if (!Number.isSafeInteger(scope.maxSteps) || scope.maxSteps < 1)
+          throw invalid('maxSteps must be a positive safe integer.');
+        result.maxSteps = scope.maxSteps;
+      }
       if (scope.model !== undefined) {
         result.model = [...scope.model];
         if (result.model.length) result.modelFromScope = layer !== options;

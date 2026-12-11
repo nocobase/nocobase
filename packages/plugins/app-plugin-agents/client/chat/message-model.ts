@@ -492,6 +492,8 @@ export function noticeText(
     case 'news': {
       const custom = newsText?.(notice, t);
       if (custom !== undefined && custom !== null) return custom;
+      if (notice.type === 'failed' && notice.params?.stepLimit)
+        return t('chat.failure.stepLimit', { limit: notice.params.stepLimit });
       const reason = notice.params?.fileInputReason;
       if (notice.type === 'failed' && reason !== undefined)
         return t(

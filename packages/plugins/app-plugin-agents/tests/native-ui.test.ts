@@ -288,6 +288,26 @@ describe('native SDK transport, persistence and approval', () => {
     },
   );
 
+  it('persists the reached step limit and allows a follow-up to finish', async () => {
+    const f = await fixture(true);
+    await f.service.configure(actor(), f.agent.sessionId, { maxSteps: 1 });
+    const chat = f.chatFor();
+    await chat.sendMessage({ text: 'Run the registered tool.' });
+    expect((await f.agent.history()).at(-1)?.parts).toContainEqual({
+      type: 'data-notice',
+      id: 'execution-status',
+      data: {
+        type: 'failed',
+        title: 'Interrupted',
+        params: { stepLimit: '1' },
+      },
+    });
+    await chat.sendMessage({ text: 'Summarize the result.' });
+    expect(chat.messages.at(-1)?.parts).toContainEqual(
+      expect.objectContaining({ type: 'text', text: 'Done' }),
+    );
+  });
+
   it('persists model failure advice and restricts safe provider details to authorized owners', async () => {
     const f = await fixture();
     const failure = providerError(429, 'insufficient_quota');

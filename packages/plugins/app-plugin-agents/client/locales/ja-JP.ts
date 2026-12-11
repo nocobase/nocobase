@@ -1319,6 +1319,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     queue: withPluralForms(panelEnUS.chat.queue, 'ja-JP'),
     code: withPluralForms(panelEnUS.chat.code, 'ja-JP'),
     failure: {
+      stepLimit:
+        'このターンは {{limit}} ステップの上限に達しました。最後に保存した変更から続けられます。',
       detailsUnavailable: 'モデルエラーの詳細を読み込めませんでした。',
       detailsLoading: '詳細を読み込み中…',
       providerCode: 'プロバイダーのエラーコード：{{code}}',

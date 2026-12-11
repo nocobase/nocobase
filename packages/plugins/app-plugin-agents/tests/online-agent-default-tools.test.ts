@@ -1,3 +1,7 @@
+import {
+  CHAT_AGENT_SCOPE,
+  registerChatAgentScope,
+} from '../server/online/agent/chat-agent-scope.js';
 import { describe, expect, it } from 'vitest';
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { OnlineAgentConfigurator } from '../server/online/agent/configuration.js';
@@ -36,6 +40,31 @@ describe('OnlineAgent default tools', () => {
     expect(config.tool).toEqual(['bash', 'skill']);
     expect(config.skill).toEqual(['report-skill']);
   });
+
+  it.each([{ attached: [] }, { attached: ['shared', 'team'] }])(
+    'keeps business skills with team defaults $attached',
+    async ({ attached }) => {
+      const configurator = new OnlineAgentConfigurator();
+      registerChatAgentScope(configurator, { attached: async () => attached });
+      configurator.registerOnlineAgentScope('design', {
+        skill: ['design', 'shared'],
+        maxSteps: 48,
+      });
+      const config = await configurator.resolve(
+        context,
+        { scope: ['design', CHAT_AGENT_SCOPE] },
+        undefined,
+        true,
+      );
+      expect(config.skill).toEqual([
+        ...new Set(['design', 'shared', ...attached]),
+      ]);
+      expect(config.maxSteps).toBe(48);
+      expect(
+        (await configurator.resolve(context, { skill: [] }, config)).skill,
+      ).toEqual([]);
+    },
+  );
 
   it('preserves global, named scope and explicit tool replacements, including opt-out', async () => {
     const configurator = new OnlineAgentConfigurator();

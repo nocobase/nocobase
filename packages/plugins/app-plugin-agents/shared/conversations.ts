@@ -697,6 +697,8 @@ export interface OnlineChatConfigSnapshot {
   readonly thinking?: string;
   readonly webSearch?: boolean;
   readonly tool: string[];
+  readonly skill?: string[];
+  readonly maxSteps?: number;
   readonly toolVersions: Record<string, string>;
   readonly systemPrompt: string;
   readonly variable?: OnlineChatJson;
