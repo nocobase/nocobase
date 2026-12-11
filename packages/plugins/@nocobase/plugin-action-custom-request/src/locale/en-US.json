@@ -1,4 +1,5 @@
 {
+  "Cannot redirect a request containing the user token outside the API": "Cannot redirect a request containing the user token outside the API",
   "\"Content-Type\" only support \"application/json\", and no need to specify": "\"Content-Type\" only support \"application/json\", and no need to specify",
   "Access control": "Access control",
   "Add parameter": "Add parameter",
