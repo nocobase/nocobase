@@ -1,5 +1,6 @@
+import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Inbox } from 'lucide-react';
+import { AlertCircleIcon, Inbox } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -104,6 +105,7 @@ function InboxPopoverBody({
   readonly onLeave: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const toaster = useToaster();
   const items = useInboxItems(RECENT_COUNT);
   const actions = useInboxActions();
   const recent = items.data?.pages[0]?.data ?? [];
@@ -115,7 +117,18 @@ function InboxPopoverBody({
           variant='ghost'
           size='sm'
           disabled={unread === 0 || actions.pending}
-          onClick={() => void actions.readAll().catch(() => undefined)}
+          onClick={() =>
+            // The hook restores the read state when the request fails; the viewer is told here.
+            void actions.readAll().catch(() =>
+              toaster.show({
+                type: 'error',
+                title: t('inbox.readAllFailed', {
+                  defaultValue:
+                    "Couldn't mark everything as read. Try again later.",
+                }),
+              }),
+            )
+          }
         >
           {t('inbox.readAll')}
         </Button>
@@ -140,6 +153,34 @@ function InboxPopoverBody({
           <p className='px-3 py-6 text-center text-muted-foreground'>
             {t('common.loading')}
           </p>
+        ) : items.isError ? (
+          <div
+            role='alert'
+            className='flex flex-col items-center gap-2 px-3 py-6 text-center'
+          >
+            <AlertCircleIcon
+              aria-hidden='true'
+              className='size-5 text-destructive'
+            />
+            <p className='font-medium'>
+              {t('inbox.loadFailed', {
+                defaultValue: 'Unable to load the inbox',
+              })}
+            </p>
+            <p className='text-xs text-muted-foreground'>
+              {t('inbox.loadFailedDescription', {
+                defaultValue: 'Check your connection and try again.',
+              })}
+            </p>
+            <Button
+              variant='outline'
+              size='sm'
+              disabled={items.isFetching}
+              onClick={() => void items.refetch()}
+            >
+              {t('inbox.retry', { defaultValue: 'Retry' })}
+            </Button>
+          </div>
         ) : recent.length === 0 ? (
           <p className='px-3 py-6 text-center text-muted-foreground'>
             {t('inboxButton.empty')}

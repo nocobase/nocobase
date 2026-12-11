@@ -46,6 +46,9 @@ const notificationInApp: AppClientPluginFactory<InAppNotificationClientOptions> 
             // Each person's own messages only: the API answers nobody else's, so the page needs no grant of its own.
             auth: 'required',
             authz: 'skip',
+            breadcrumb: { title: 'inbox.title' },
+            // A workspace: the list and the detail take the whole content area, however wide.
+            layout: 'fullWidth',
             name: INBOX_ROUTE_NAME,
             path: inboxPath(options),
             componentLoader: () => import('./pages/inbox.js'),

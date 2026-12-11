@@ -11,7 +11,9 @@ const viVN: LocaleResource<typeof enUS> = {
       todo: 'Đang chờ',
     },
     categories: 'Danh mục',
+    notificationCategories: 'Danh mục thông báo',
     readAll: 'Đánh dấu tất cả đã đọc',
+    readAllFailed: 'Không thể đánh dấu tất cả đã đọc. Hãy thử lại sau.',
     open: 'Mở',
     actions: {
       read: 'Đánh dấu đã đọc',

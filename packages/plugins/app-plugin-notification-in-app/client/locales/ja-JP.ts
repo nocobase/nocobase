@@ -12,6 +12,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     categories: 'カテゴリ',
     readAll: 'すべて既読にする',
+    readAllFailed:
+      'すべて既読にできませんでした。しばらくしてからもう一度お試しください。',
     open: '開く',
     actions: {
       read: '既読にする',
@@ -58,6 +60,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     noMatchDescription: 'フィルターをクリアするとすべての種類が表示されます。',
     nothingSelected: '表示する項目を選んでください',
     notification: '通知',
+    notificationCategories: '通知カテゴリ',
     outcomes: {
       approved: '承認済み',
       rejected: '却下',
