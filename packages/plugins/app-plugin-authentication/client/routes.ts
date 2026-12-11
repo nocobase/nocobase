@@ -5,7 +5,7 @@ import {
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
-import { ShieldCheckIcon, LockKeyholeIcon } from 'lucide-react';
+import { LockKeyholeIcon, LogInIcon } from 'lucide-react';
 
 const PACKAGE = '@nocobase/app-plugin-authentication';
 
@@ -28,8 +28,9 @@ const readSettings = {
 
 /**
  * The read-only Authentication page in the built-in Accounts category, for whoever may read the
- * `authentication.settings` settings item. An application replaces either page through `routeComponentOverrides`
- * with the route ids above.
+ * `authentication.settings` settings item, with its guides as child pages that cover it and keep it in their
+ * breadcrumb. An application replaces either page through `routeComponentOverrides` with the route ids above; a
+ * replacement of the Authentication page renders an `<Outlet />` for the guides.
  */
 export const systemSettingsRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
@@ -41,35 +42,34 @@ export const systemSettingsRoutes: AppClientRouteContribution =
       navigation: {
         title: 'settings.title',
         description: 'settings.navigationDescription',
-        icon: ShieldCheckIcon,
+        icon: LogInIcon,
         order: 150,
       },
       breadcrumb: { title: 'settings.title' },
       componentLoader: () => import('./pages/authentication-settings-page.js'),
-    },
-    {
-      parent: SYSTEM_SETTINGS_CATEGORIES.account,
-      name: 'authenticationSsoGuide',
-      path: '/authentication/sso',
-      authz: readSettings,
-      breadcrumb: { title: 'sso.breadcrumb' },
-      componentLoader: () => import('./pages/sso-guide-page.js'),
-    },
-    {
-      parent: SYSTEM_SETTINGS_CATEGORIES.account,
-      name: 'authenticationTwoFactorGuide',
-      path: '/authentication/two-factor',
-      authz: readSettings,
-      breadcrumb: { title: 'guide.twoFactor.title' },
-      componentLoader: () => import('./pages/two-factor-guide-page.js'),
-    },
-    {
-      parent: SYSTEM_SETTINGS_CATEGORIES.account,
-      name: 'authenticationPasskeyGuide',
-      path: '/authentication/passkey',
-      authz: readSettings,
-      breadcrumb: { title: 'guide.passkey.title' },
-      componentLoader: () => import('./pages/passkey-guide-page.js'),
+      children: [
+        {
+          name: 'authenticationSsoGuide',
+          path: 'sso',
+          breadcrumb: { title: 'sso.breadcrumb' },
+          presentation: { kind: 'child-page' },
+          componentLoader: () => import('./pages/sso-guide-page.js'),
+        },
+        {
+          name: 'authenticationTwoFactorGuide',
+          path: 'two-factor',
+          breadcrumb: { title: 'guide.twoFactor.title' },
+          presentation: { kind: 'child-page' },
+          componentLoader: () => import('./pages/two-factor-guide-page.js'),
+        },
+        {
+          name: 'authenticationPasskeyGuide',
+          path: 'passkey',
+          breadcrumb: { title: 'guide.passkey.title' },
+          presentation: { kind: 'child-page' },
+          componentLoader: () => import('./pages/passkey-guide-page.js'),
+        },
+      ],
     },
   ]);
 

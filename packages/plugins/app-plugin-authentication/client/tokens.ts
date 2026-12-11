@@ -15,3 +15,24 @@ export const authenticationClientSettingsToken: ServiceToken<AuthenticationClien
   createServiceToken<AuthenticationClientSettings>(
     '@nocobase/authentication/client-settings',
   );
+
+/** A permission the signed-in person may hold, in the shape client routes declare in `authz`. */
+export interface AuthenticationPermissionRequirement {
+  readonly resource: { readonly type: string; readonly id: string };
+  readonly action: string;
+}
+
+/** Whether the signed-in person holds a permission. */
+export type AuthenticationPermissionCheck = (
+  requirement: AuthenticationPermissionRequirement,
+) => Promise<boolean>;
+
+/**
+ * How this plugin's pages ask whether the signed-in person holds a permission, such as reading users before linking to
+ * User management. The authorization plugin binds it, since this plugin cannot depend on that one; without a binding
+ * the pages treat every permission as missing and leave out what depends on one.
+ */
+export const authenticationPermissionCheckToken: ServiceToken<AuthenticationPermissionCheck> =
+  createServiceToken<AuthenticationPermissionCheck>(
+    '@nocobase/authentication/client-permission-check',
+  );
