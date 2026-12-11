@@ -10,12 +10,8 @@ const esES: LocaleResource<typeof enUS> = {
   },
   access: {
     section: 'Sistema',
-    settings: {
-      plugins: 'Plugins',
-    },
-    actions: {
-      read: 'Ver',
-    },
+    settings: { plugins: 'Plugins' },
+    actions: { read: 'Ver' },
   },
   page: {
     title: 'Plugins',
@@ -27,9 +23,8 @@ const esES: LocaleResource<typeof enUS> = {
     attention_other: '{{count}} plugins requieren atención y aparecen primero.',
     attention_many: '{{count}} plugins requieren atención y aparecen primero.',
     search: 'Buscar por nombre o paquete',
-    loading: 'Cargando plugins…',
-    loadFailed: 'No se pudieron cargar los plugins.',
-    retry: 'Reintentar',
+    refresh: 'Actualizar',
+    refreshing: 'Actualizando…',
     empty: 'Ningún plugin coincide.',
   },
   filters: {
@@ -54,57 +49,131 @@ const esES: LocaleResource<typeof enUS> = {
     skillsOnly: 'Habilitado · Solo Skills',
     enabledAttention: 'Habilitado · Requiere atención',
     disabled: 'No habilitado',
+    preinstalled: 'No habilitado · Preinstalado',
     disabledAttention: 'No habilitado · Requiere atención',
     unknown: 'No se puede saber · Recompilar',
+    loading: 'Cargando',
+    refreshing: 'Actualizando',
+  },
+  edition: {
+    pro: 'Profesional',
+    enterprise: 'Empresarial',
+  },
+  policy: {
+    deprecated: 'Obsoleto',
   },
   reasons: {
-    partial:
-      'Solo está habilitado en parte: sus páginas se abren, pero sus datos no se cargan. Ejecute de nuevo el comando de habilitación para corregirlo.',
+    partialData:
+      'Solo está habilitado en parte: sus datos y su API no están registrados, así que no se carga nada de lo que ofrece. Ejecuta el comando de reparación para corregirlo.',
+    partialPages:
+      'Solo está habilitado en parte: sus páginas no están registradas, así que no aparecen. Ejecuta el comando de reparación para corregirlo.',
+    partialCli:
+      'Solo está habilitado en parte: faltan sus comandos de pnpm nocobase. Ejecuta el comando de reparación para corregirlo.',
     devDependency:
-      'Está habilitado, pero no se incluye al desplegar la aplicación, así que faltará en la aplicación en producción. Ejecute de nuevo el comando de habilitación para corregirlo.',
-    missingRequires: '«{{title}}» necesita {{names}}, que no está habilitado.',
+      'Está habilitado, pero no se incluye al desplegar la aplicación, así que faltará en la aplicación en producción. Ejecuta el comando de reparación para corregirlo.',
+    notDeclared:
+      'Está habilitado, pero el package.json de la aplicación no lo declara. Ejecuta el comando de reparación para volver a declararlo.',
+    missingRequires_one:
+      '«{{title}}» necesita {{names}}, que no está habilitado.',
+    missingRequires_other:
+      '«{{title}}» necesita {{names}}, que no están habilitados.',
+    missingRequires_many:
+      '«{{title}}» necesita {{names}}, que no están habilitados.',
     other:
-      'No está configurado por completo en esta aplicación. Ejecute de nuevo el comando de habilitación para corregirlo.',
-    requiresFirst:
-      'Habilite antes: {{names}} (el comando de habilitación lo incluye)',
+      'No está configurado por completo en esta aplicación. Ejecuta de nuevo el comando de habilitación para corregirlo.',
+    requiresFirst_one:
+      'Habilita antes: {{names}} (el comando de habilitación lo incluye)',
+    requiresFirst_other:
+      'Habilita antes: {{names}} (el comando de habilitación los incluye)',
+    requiresFirst_many:
+      'Habilita antes: {{names}} (el comando de habilitación los incluye)',
     unknown:
-      'Esta aplicación se compiló antes de que la compilación registrara qué plugins de línea de comandos usa, así que aquí no se puede saber si este está habilitado. Ejecuta pnpm build de nuevo y vuelve a desplegar.',
+      'Esta aplicación se compiló antes de que la compilación registrara qué plugins de línea de comandos registra, así que aquí no se puede saber si este está habilitado. Ejecuta pnpm build de nuevo y vuelve a desplegar para verlo.',
   },
   actions: {
     commands: 'Comandos',
     commandsFor: 'Comandos de {{title}}',
     enable: 'Cómo habilitar',
     enableFor: 'Cómo habilitar {{title}}',
+    close: 'Cerrar',
   },
   commands: {
     title: 'Comandos de {{title}}',
     description:
-      'Ejecútelos en el directorio del código de la aplicación y reiníciela; en producción, vuelva a compilar y desplegar.',
-    fix: 'Corrige lo que requiere atención',
-    update: 'Actualiza a la versión más reciente',
-    unregister: 'Lo deshabilita; sus datos se conservan',
-    dependents:
-      'Plugins habilitados que dependen de él: {{names}}. Deshabilítelos junto con él.',
-    noDependents:
-      'Ningún plugin habilitado depende de él, así que puede deshabilitarse por sí solo.',
-    optionalDependents:
-      'Plugins habilitados que lo usan de forma opcional: {{names}}. Siguen funcionando sin él, pero pierden las funciones que lo necesitan.',
+      'Ejecuta cada comando por separado en el directorio del código de la aplicación y luego reiníciala; para la aplicación en producción, vuelve a compilar y desplegar.',
+    fixTitle: 'Reparar',
+    fix: 'Lo vuelve a registrar en todos los lugares donde corresponde y corrige lo que requiere atención.',
+    updateTitle: 'Actualizar',
+    update: 'Lo actualiza a la versión más reciente.',
+    disableTitle: 'Deshabilitar',
+    unregister:
+      'Lo deshabilita y lo conserva como dependencia de desarrollo; sus datos se conservan.',
+    blockedByDependents_one:
+      'No se puede deshabilitar por sí solo: {{names}} depende de él. Deshabilítalos en este orden: {{order}}.',
+    blockedByDependents_other:
+      'No se puede deshabilitar por sí solo: {{names}} dependen de él. Deshabilítalos en este orden: {{order}}.',
+    blockedByDependents_many:
+      'No se puede deshabilitar por sí solo: {{names}} dependen de él. Deshabilítalos en este orden: {{order}}.',
+    blockedByCode_one:
+      'Todavía no se puede deshabilitar: el propio código de la aplicación lo importa en {{files}}. Elimina primero esa importación.',
+    blockedByCode_other:
+      'Todavía no se puede deshabilitar: el propio código de la aplicación lo importa en {{files}}. Elimina primero esas importaciones.',
+    blockedByCode_many:
+      'Todavía no se puede deshabilitar: el propio código de la aplicación lo importa en {{files}}. Elimina primero esas importaciones.',
+    restoreDependency:
+      'Falta su declaración en el package.json de la aplicación. Ejecuta el comando de reparación o vuelve a añadir {{packageName}} a dependencies antes de deshabilitarlo.',
+    optionalDependents_one:
+      '{{names}} lo usa de forma opcional. Sigue funcionando sin él, pero pierde las funciones que lo necesitan.',
+    optionalDependents_other:
+      '{{names}} lo usan de forma opcional. Siguen funcionando sin él, pero pierden las funciones que lo necesitan.',
+    optionalDependents_many:
+      '{{names}} lo usan de forma opcional. Siguen funcionando sin él, pero pierden las funciones que lo necesitan.',
   },
   enable: {
     title: 'Habilitar {{title}}',
-    description: 'Ejecútelo en el directorio del código de la aplicación:',
-    requires:
-      '{{title}} depende de {{names}}, que tampoco está habilitado todavía; el comando lo incluye.',
+    description: 'Ejecútalo en el directorio del código de la aplicación:',
+    requires_one:
+      '{{title}} necesita {{names}}, que tampoco está habilitado todavía; el comando lo habilita primero.',
+    requires_other:
+      '{{title}} necesita {{names}}, que tampoco están habilitados todavía; el comando los habilita primero.',
+    requires_many:
+      '{{title}} necesita {{names}}, que tampoco están habilitados todavía; el comando los habilita primero.',
+    optional_one:
+      '{{names}} es opcional: {{title}} funciona sin él y lo usa para más funciones una vez habilitado. El comando no lo incluye.',
+    optional_other:
+      '{{names}} son opcionales: {{title}} funciona sin ellos y los usa para más funciones una vez habilitados. El comando no los incluye.',
+    optional_many:
+      '{{names}} son opcionales: {{title}} funciona sin ellos y los usa para más funciones una vez habilitados. El comando no los incluye.',
     development:
-      'Desarrollo local: reinicie pnpm dev después de ejecutarlo y recargue esta página para verlo habilitado.',
-    live: 'Aplicación en producción: confirme el cambio, ejecute pnpm build --tar y actualice con el instalador.',
-    data: 'Su primer arranque crea sus tablas. Si después lo deshabilita con plugin unregister, sus datos se conservan.',
+      'Desarrollo local: reinicia pnpm dev después de ejecutarlo y recarga esta página para verlo habilitado.',
+    live: 'Aplicación en producción: confirma el cambio, ejecuta pnpm build --tar y actualiza con el instalador.',
+    data: 'Su primer arranque crea sus tablas. Si después lo deshabilitas con plugin unregister, sus datos se conservan.',
   },
   dialog: {
-    copy: 'Copiar comando',
+    copy: 'Copiar',
     copied: 'Copiado',
-    copyFailed: 'No se pudo copiar; seleccione el comando y cópielo.',
+    copyLine: 'Copiar {{line}}',
+    copiedLine: 'Se copió {{line}}',
+    copyFailed: 'No se pudo copiar; selecciona el comando y cópialo.',
     close: 'Entendido',
+  },
+  listFeedback: {
+    clear: 'Borrar filtros',
+    loading: 'Cargando plugins',
+    refreshFailed:
+      'No se pudo actualizar; se muestran los plugins cargados antes',
+    retry: 'Reintentar',
+    retrying: 'Reintentando…',
+    signIn: 'Iniciar sesión',
+    empty: 'No hay plugins',
+    noResults: 'Ningún plugin coincide',
+    forbidden: 'No tienes permiso para ver los plugins',
+    unauthenticated: 'Tu sesión ha caducado; vuelve a iniciar sesión',
+    failed: 'No se pudieron cargar los plugins',
+  },
+  pendingFeedback: {
+    longWait: 'Esto está tardando más de lo habitual. Puedes seguir esperando.',
+    working: 'Procesando…',
   },
 };
 

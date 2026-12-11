@@ -13,7 +13,8 @@ export const PLUGINS_PATH = '/plugins';
 
 /**
  * System settings › System › Plugins. Its route id is `@nocobase/app-plugin-foundation:plugins`, so an application
- * replaces the whole page with `routeComponentOverrides: { plugins: MyPlugins }`.
+ * replaces the whole page with an entry in its `routeComponentOverrides` list,
+ * `{ routeId: '@nocobase/app-plugin-foundation:plugins', componentLoader: () => import('./pages/plugins.js') }`.
  */
 export const pluginsRoute: AppClientRoutePageDefinition = {
   name: 'plugins',

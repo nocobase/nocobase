@@ -61,6 +61,8 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         apiValidator('query', PluginsQuery),
         async (context) => {
           const { client } = context.req.valid('query');
+          // The list describes this application's code to an administrator: no shared cache may keep it.
+          context.header('Cache-Control', 'private, no-store');
           return context.json(
             await catalog.list(
               client === undefined

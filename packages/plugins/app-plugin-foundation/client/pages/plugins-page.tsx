@@ -1,4 +1,8 @@
-import { Button } from '#components/ui/button';
+import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { PendingButton } from '#components/pending-button';
+import { resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   usePluginCatalog,
@@ -7,6 +11,7 @@ import {
   Notice,
   CommandDialog,
 } from '@nocobase/app-plugin-foundation/client/page-kit';
+import { RefreshCw } from 'lucide-react';
 
 import type { ReactElement } from 'react';
 
@@ -20,21 +25,34 @@ export default function PluginsPage(): ReactElement {
     search,
     setSearch,
     setFilter,
+    filtered,
+    clearFilters,
     groups,
     rows,
     setOpen,
     open,
   } = usePluginCatalog(i18n.language);
+  // A failed refresh keeps the list it had; 401 and 403 get their own message instead of a generic failure.
+  const state = resolveListState(query, rows.length);
+  const refreshing = query.isFetching && !query.isPending;
   return (
-    <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
-      <header>
-        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
-          {t('page.title')}
-        </h1>
-        <p className='mt-1 max-w-3xl text-sm leading-6 text-muted-foreground sm:mt-2'>
-          {t('page.description')}
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader
+        title={t('page.title')}
+        description={t('page.description')}
+        actions={
+          <PendingButton
+            variant='outline'
+            busy={refreshing}
+            pendingLabel={t('page.refreshing')}
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <RefreshCw aria-hidden='true' data-icon='inline-start' />
+            {t('page.refresh')}
+          </PendingButton>
+        }
+      />
 
       {query.data?.meta.deployed ? (
         <Notice tone='info'>{t('page.deployed')}</Notice>
@@ -45,36 +63,50 @@ export default function PluginsPage(): ReactElement {
         </Notice>
       ) : null}
 
-      {query.isError ? (
-        <div role='alert' className='flex items-center gap-3 text-sm'>
-          <span className='text-destructive'>{t('page.loadFailed')}</span>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => void query.refetch()}
-          >
-            {t('page.retry')}
-          </Button>
-        </div>
-      ) : query.isPending ? (
-        <p role='status' className='text-sm text-muted-foreground'>
-          {t('page.loading')}
-        </p>
-      ) : (
-        <>
+      {state === 'ready' || state === 'refresh-failed' || state === 'empty' ? (
+        <ListFeedback state={state === 'empty' ? 'ready' : state}>
           <PluginFilters
             t={t}
             {...{ filter, filters, counts, search, setFilter, setSearch }}
           />
-          <PluginList t={t} {...{ groups, rows, setOpen }} />
-        </>
+          <PluginList
+            t={t}
+            {...{ groups, rows, setOpen }}
+            empty={
+              filtered ? (
+                <div className='flex flex-wrap items-center gap-3 px-4 py-6'>
+                  <span className='text-muted-foreground'>
+                    {t('page.empty')}
+                  </span>
+                  <ListFeedbackActions
+                    state='no-results'
+                    filtered
+                    onClear={clearFilters}
+                  />
+                </div>
+              ) : undefined
+            }
+          />
+        </ListFeedback>
+      ) : (
+        <div className='overflow-hidden rounded-xl border bg-card'>
+          <ListFeedback state={state} identity='foundation/plugins' />
+          <div className='flex justify-center px-4 pb-4 empty:hidden'>
+            <ListFeedbackActions
+              state={state}
+              onRetry={() => void query.refetch()}
+              busy={query.isFetching}
+            />
+          </div>
+        </div>
       )}
 
       <CommandDialog
         open={open}
         rows={rows}
+        packageManager={query.data?.meta.packageManager}
         onClose={() => setOpen(undefined)}
       />
-    </section>
+    </PageContainer>
   );
 }

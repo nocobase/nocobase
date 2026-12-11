@@ -23,25 +23,26 @@ The settings item «Plugins · View» (`foundation.plugins`, action `read`, expo
 
 ## What it lists
 
-`GET /api/foundation/plugins?client=<package>…` lists every `app-plugin-*` and `app-portal-*` package the application declares in `package.json` or registers, with its installed version, the `title`, `description` and `docs` its `package.json` declares under `nocobase`, and its registration state. The browser passes the packages its application registers in `client`, since only it knows them. Manifests are read once per process; a request runs one authorization check and no database query.
+`GET /api/foundation/plugins?client=<package>…` lists every `app-plugin-*` and `app-portal-*` package the application declares in `package.json` or registers, with its installed version, the `title`, `description`, `docs` (web addresses only), `edition` and `pluginPolicy` its `package.json` declares under `nocobase`, its registration state, the plugins it requires and the application files that would still import it once `plugin unregister` removed its registrations. That check simulates the same edit of `client/plugins.ts`, `server/plugins.ts` and `cli/plugins.ts` the command makes and reads what remains, so the page withholds the disable command exactly when the command would refuse; parse results are cached per file while its text is unchanged. A deployment has no source and leaves the list empty: its disable command is copied into the source project, where the command line checks it. The browser passes the packages its application registers in `client`, since only it knows them. The response carries `Cache-Control: private, no-store`. A deployment's manifests are read once per process; a source checkout is read again on every request, so a plugin registered under `pnpm dev` shows after a refresh. A failed read is reported to that request and never cached. Installed packages are looked up from the application to its workspace root and no further. A request runs one authorization check and no database query.
 
 The state is the one `pnpm nocobase plugin inspect <name>` reports, computed by the same `classifyPluginRegistration` from `@nocobase/app-server/plugins`:
 
-| Page                                 | `plugin inspect`           | Meaning                                                                    |
-| ------------------------------------ | -------------------------- | -------------------------------------------------------------------------- |
-| Enabled                              | `registered`               | Registered by the application.                                             |
-| Enabled · Skills only                | `registered`, `skillsOnly` | Ships only Agent Skills; declaring it in `dependencies` enables it.        |
-| Not enabled                          | `unregistered`             | Declared in `dependencies`, not registered.                                |
-| Not enabled · Development dependency | `preinstalled`             | Declared in `devDependencies`, so a deployed application does not have it. |
-| Enabled · Needs attention            | `inconsistent`             | See below.                                                                 |
+| Page                       | `plugin inspect`           | Meaning                                                                    |
+| -------------------------- | -------------------------- | -------------------------------------------------------------------------- |
+| Enabled                    | `registered`               | Registered by the application.                                             |
+| Enabled · Skills only      | `registered`, `skillsOnly` | Ships only Agent Skills; declaring it in `dependencies` enables it.        |
+| Not enabled                | `unregistered`             | Declared in `dependencies`, not registered.                                |
+| Not enabled · Preinstalled | `preinstalled`             | Declared in `devDependencies`, so a deployed application does not have it. |
+| Enabled · Needs attention  | `inconsistent`             | See below.                                                                 |
 
 Plugins needing attention are listed first, each with the reason in plain words:
 
-- **Only partly enabled** (`PARTIALLY_REGISTERED`): the package has both a page and an API but only one is registered.
+- **Only partly enabled** (`PARTIALLY_REGISTERED`): the package exports entries for several of the client, server and CLI composition roots but only some register it; the page says whether its pages, its data or its commands are missing.
 - **Not included when deploying** (`REGISTERED_DEV_DEPENDENCY`): registered but declared in `devDependencies`.
-- **A plugin it requires is not enabled**: a non-optional `@nocobase/app-plugin-*` peer dependency is not registered.
+- **Not declared** (`DEPENDENCY_MISSING`): registered but missing from `package.json`.
+- **A plugin it requires is not enabled**: an `@nocobase/app-plugin-*` dependency or non-optional peer dependency is not registered.
 
-Running `pnpm nocobase plugin register` again fixes each of them. "How to enable" gives that command for a plugin that is not enabled, with the plugins it requires first, such as `pnpm nocobase plugin register agents knowledge`; "Commands" gives `plugin update` and `plugin unregister` for an enabled one and lists the enabled plugins that depend on it.
+Running `pnpm nocobase plugin register` again fixes each of them. "How to enable" gives that command for a plugin that is not enabled, with the plugins it requires first, such as `pnpm nocobase plugin register agents knowledge`, and lists its optional plugins apart. "Commands" shows repairing, updating and, set apart, disabling an enabled plugin, each command in its own block with its own copy button. The disable command is withheld, with the reason, while enabled plugins require it (all of them, through others too, in the order to disable them), while the application's own code imports it, or while its declaration is missing. Commands start with the application's package manager.
 
 A deployed application, whose `package.json` records `nocobase.builtAt`, installs only `dependencies`. New builds also record display metadata for development plugins in `nocobase.developmentPlugins`, so the page can list them under Not enabled. Rebuild older deployments to include those plugins. It reads what the CLI registers from the `cli/plugins.json` `pnpm build` writes; a deployment built before that file existed shows a plugin only the CLI could register as "Can't tell · Rebuild", with no command, until it is rebuilt.
 
