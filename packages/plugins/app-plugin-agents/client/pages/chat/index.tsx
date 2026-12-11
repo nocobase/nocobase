@@ -10,8 +10,9 @@ import { Navigate, useLocation } from 'react-router';
  */
 export function AgentChatPage(): ReactElement {
   const { workspacePath } = useConversationRoute();
-  const { state, hash } = useLocation();
-  return <Navigate replace to={workspacePath + hash} state={state} />;
+  const location = useLocation();
+  const state: unknown = location.state;
+  return <Navigate replace to={workspacePath + location.hash} state={state} />;
 }
 
 const Page: ComponentType = withAgents(AgentChatPage);

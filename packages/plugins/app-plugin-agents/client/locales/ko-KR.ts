@@ -1581,6 +1581,10 @@ const koKR: LocaleResource<typeof enUS> = {
     restoreSize: '사이드 패널로 돌아가기',
     openPage: '전체 화면으로 열기',
     openInPanel: '사이드 패널에서 열기',
+    openPageSending: '메시지가 전송된 후 전체 화면으로 열 수 있습니다',
+    focusPageComposer: '메시지 입력란으로 이동',
+    resizePanel: '패널 너비 조정',
+    emptyDescriptionPage: '무엇이든 물어보거나 정리할 작업을 설명하세요.',
     more: '더 보기',
     newConversation: '새 대화',
     rename: '이름 바꾸기',
@@ -2226,7 +2230,13 @@ const koKR: LocaleResource<typeof enUS> = {
     title: '에이전트',
     description:
       '새 대화의 상대, 내가 추가한 실행 환경 및 실행 사용량을 확인하고 설정하세요.',
-    defaultAgent: { title: '내 기본 에이전트' },
+    refreshFailed: '새로 고치지 못했습니다. 이전에 불러온 내용을 표시합니다.',
+    preferences: { title: '환경설정' },
+    defaultAgent: {
+      title: '내 기본 에이전트',
+      description: '내가 시작하는 새 대화는 이 에이전트에게 전달됩니다.',
+      none: '아직 사용할 수 있는 에이전트가 없습니다. 관리자에게 에이전트를 추가하거나 대화를 허용해 달라고 요청하세요.',
+    },
     effort: {
       title: '추론 강도',
       description:
@@ -2235,13 +2245,34 @@ const koKR: LocaleResource<typeof enUS> = {
       default: '각 에이전트의 기본값',
       saved: '추론 강도를 저장했습니다',
     },
+    runner: {
+      label: '실행 환경 우선순위',
+      description:
+        '코딩 에이전트 실행을 먼저 맡길 실행 환경입니다. 해당 실행 환경이 바쁘거나 오프라인이거나 실행할 수 없으면 다른 쪽이 넘겨받습니다. 지금부터 대기열에 들어가는 실행에 적용됩니다.',
+      auto: '자동',
+      personal: '내 실행 환경 우선',
+      team: '팀 실행 환경 우선',
+      saved: '실행 환경 우선순위를 저장했습니다',
+    },
     runtimes: {
       title: '내가 추가한 실행 환경',
       description:
-        '개인 실행 환경은 내 작업만 실행합니다. 시스템 설정의 실행 환경 페이지에서 추가하거나 관리자에게 문의하세요.',
+        '개인 실행 환경은 내 작업만 실행하고, 팀과 공유한 실행 환경은 팀의 작업도 실행합니다.',
+      askAdmin: '실행 환경을 추가하려면 관리자에게 문의하세요.',
+      add: '실행 환경 추가',
+      shared: '팀과 공유됨',
       none: '추가한 실행 환경이 없습니다.',
       loadFailed: '내 실행 환경을 불러올 수 없습니다',
-      status: { online: '온라인', offline: '오프라인', revoked: '취소됨' },
+      status: {
+        online: '온라인',
+        busy: '사용 중',
+        low_disk: '디스크 공간 부족',
+        offline: '오프라인',
+        revoked: '취소됨',
+        upgrade_required: '업그레이드 필요',
+        updatePending: '업데이트 대기 중',
+        pruning: '정리 중',
+      },
     },
     usage: {
       title: '내 사용량',
@@ -2249,6 +2280,11 @@ const koKR: LocaleResource<typeof enUS> = {
       runs: '실행',
       tokens: '토큰',
       cost: '예상 비용',
+      agent: '에이전트',
+      unknownAgent: '삭제된 에이전트',
+      unpriced:
+        '예상 비용은 실행 {{total}}건 중 {{priced}}건을 포함합니다. 나머지는 가격이 없는 모델을 사용했습니다.',
+      none: '지난 30일 동안 실행이 없습니다.',
       loadFailed: '내 사용량을 불러올 수 없습니다',
     },
   },

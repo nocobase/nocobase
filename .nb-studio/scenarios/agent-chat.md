@@ -73,7 +73,7 @@ function: Agent conversations
   {
     "key": "agent-chat.remove",
     "title": "A user deletes a disposable conversation",
-    "expected": "The deleted conversation no longer appears in the user's list.",
+    "expected": "The deleted conversation no longer appears in the user's list; deleting the open conversation, archived or not, from its row in My conversations returns to the list instead of a missing page.",
     "permission": true
   },
   {
@@ -215,7 +215,7 @@ function: Agent conversations
   {
     "key": "agent-chat.preferences",
     "title": "A user changes their chat preferences",
-    "expected": "The user's chat settings show the chosen preferences on the next visit.",
+    "expected": "Personal settings › Agent shows the default agent, reasoning effort and runtime preference as rows of one Preferences card, and shows the chosen values on the next visit.",
     "permission": true
   },
   {
@@ -240,6 +240,47 @@ function: Agent conversations
     "key": "agent-chat.context-only",
     "title": "A user asks the agent from a page that hands over only its context",
     "expected": "The chat panel opens on a new conversation showing only the page's context chip and an empty message box, without the \"What can … do for you?\" introduction; starting another new conversation, in the panel or on My conversations, shows the introduction again."
+  },
+  {
+    "key": "agent-chat.page-link",
+    "title": "A user opens a conversation from its link",
+    "expected": "The conversation's /chat/<id> link opens My conversations across the full content width with that conversation selected, the breadcrumb reads My conversations › its title, and the details column stays hidden until the user shows it; that choice is kept on the next visit."
+  },
+  {
+    "key": "agent-chat.find",
+    "title": "A user finds a conversation in My conversations",
+    "expected": "Search matches titles and message text, the agent and source filters narrow the list, each row names its agent, and Archived at the foot of the list switches to archived conversations and back."
+  },
+  {
+    "key": "agent-chat.dock-from-page",
+    "title": "A user moves a full-page conversation to the side panel",
+    "expected": "Whether My conversations was opened from another page, from a link or after a refresh, Open in side panel returns to the page the user came from (or Home) with the side panel open and showing the same conversation."
+  },
+  {
+    "key": "agent-chat.page-one-composer",
+    "title": "A user presses the Agent button or ⌘J / Ctrl+J on My conversations",
+    "expected": "The side panel stays closed, the Agent button shows as active, and the focus moves to the page's message box; no second chat window or message box appears."
+  },
+  {
+    "key": "agent-chat.open-full-page",
+    "title": "A user continues a panel draft on the full page",
+    "expected": "Open full screen shows My conversations with the draft's text and attached files in the message box, each file uploaded only once, and the side panel closed; while a message is still being sent the button is disabled and says why."
+  },
+  {
+    "key": "agent-chat.panel-width",
+    "title": "A user resizes the side panel",
+    "expected": "Dragging the panel's left edge changes its width, which is kept after a reload; between 768px and 1279px wide the open panel covers the right side of the page instead of narrowing it, and a panel opened expanded by a link offers Restore panel."
+  },
+  {
+    "key": "agent-chat.my-usage",
+    "title": "A user checks the usage of their own runs",
+    "expected": "Personal settings › Agent shows the runs, tokens (cache reads and writes included) and estimated cost of the last 30 days, a row per agent, and a note when some runs had no price; with no runs it says so, and the figures stack on a phone."
+  },
+  {
+    "key": "agent-chat.my-runtimes",
+    "title": "A user reviews the runtimes they added",
+    "expected": "Personal settings › Agent lists each runtime the user added with its status (such as Busy, Low disk, Waiting for update or Upgrade required) and version, marks the ones shared with the team, and shows Add a runtime only to users who may open Runtimes settings; others are told to ask an administrator.",
+    "permission": true
   }
 ]
 ```

@@ -2051,7 +2051,11 @@ export const useChatAttachments: typeof Chat.useChatAttachments = () =>
 function mutation<V>(
   run: (variables: V, options?: { onSuccess?: () => void }) => void,
 ): never {
-  return { mutate: run, isPending: false } as never;
+  return {
+    mutate: run,
+    mutateAsync: (variables: V) => Promise.resolve(run(variables)),
+    isPending: false,
+  } as never;
 }
 
 export const useConversationActions: typeof Chat.useConversationActions =

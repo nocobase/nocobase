@@ -353,7 +353,13 @@ const shellZhCN: typeof shellEnUS = {
     title: 'Agent',
     description:
       '你自己的 Agent 设置：新会话交给谁、你添加的运行环境，以及你的运行用量。',
-    defaultAgent: { title: '我的默认 Agent' },
+    refreshFailed: '刷新失败，显示的是之前加载的内容。',
+    preferences: { title: '偏好' },
+    defaultAgent: {
+      title: '我的默认 Agent',
+      description: '你发起的新会话交给这个 Agent。',
+      none: '你还没有可用的 Agent。请管理员添加 Agent，或允许你与某个 Agent 对话。',
+    },
     effort: {
       title: '思考程度',
       description:
@@ -362,13 +368,34 @@ const shellZhCN: typeof shellEnUS = {
       default: '各 Agent 的默认',
       saved: '已保存思考程度',
     },
+    runner: {
+      label: '运行环境偏好',
+      description:
+        '你的编码 Agent 运行优先交给哪类运行环境。这类运行环境忙碌、离线或无法运行时，由另一类接手。对之后排队的运行生效。',
+      auto: '自动',
+      personal: '优先我的运行环境',
+      team: '优先团队运行环境',
+      saved: '已保存运行环境偏好',
+    },
     runtimes: {
       title: '我添加的运行环境',
       description:
-        '个人运行环境只运行你自己的工作。可在系统设置的「运行环境」页添加，或请管理员添加。',
+        '个人运行环境只运行你自己的工作；你共享给团队的运行环境也运行团队的工作。',
+      askAdmin: '如需添加运行环境，请联系管理员。',
+      add: '添加运行环境',
       none: '你还没有添加运行环境。',
+      shared: '已共享给团队',
       loadFailed: '无法加载你的运行环境',
-      status: { online: '在线', offline: '离线', revoked: '已撤销' },
+      status: {
+        online: '在线',
+        busy: '忙碌',
+        low_disk: '磁盘空间不足',
+        offline: '离线',
+        revoked: '已撤销',
+        upgrade_required: '需要升级',
+        updatePending: '等待更新',
+        pruning: '正在清理',
+      },
     },
     usage: {
       title: '我的用量',
@@ -376,6 +403,11 @@ const shellZhCN: typeof shellEnUS = {
       runs: '运行次数',
       tokens: 'Token',
       cost: '估算费用',
+      agent: 'Agent',
+      unknownAgent: '已删除的 Agent',
+      unpriced:
+        '估算费用涵盖 {{total}} 次运行中的 {{priced}} 次；其余运行使用的模型没有价格。',
+      none: '你最近 30 天没有运行。',
       loadFailed: '无法加载你的用量',
     },
   },

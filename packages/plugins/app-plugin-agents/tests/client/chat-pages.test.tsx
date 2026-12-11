@@ -6,7 +6,7 @@ import { renderHook } from '@testing-library/react';
 import type { PropsWithChildren, ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { useChatPages } from '../../client/chat/chat-pages.js';
+import { sidePanelTarget, useChatPages } from '../../client/chat/chat-pages.js';
 
 const loader = async () => ({ default: () => null });
 
@@ -49,5 +49,18 @@ describe('useChatPages', () => {
   it('assumes both pages outside an application', () => {
     const { result } = renderHook(() => useChatPages('/chat'));
     expect(result.current).toEqual({ list: true, detail: true });
+  });
+});
+
+describe('sidePanelTarget', () => {
+  it('goes back to where the person was, or home from a chat page or nowhere', () => {
+    expect(sidePanelTarget('/orders?page=2#row-5', '/chat')).toBe(
+      '/orders?page=2#row-5',
+    );
+    expect(sidePanelTarget('/chatroom', '/chat')).toBe('/chatroom');
+    expect(sidePanelTarget('/chat?draft=1', '/chat')).toBe('/');
+    expect(sidePanelTarget('/chat/', '/chat')).toBe('/');
+    expect(sidePanelTarget('/chat/abc', '/chat')).toBe('/');
+    expect(sidePanelTarget(null, '/chat')).toBe('/');
   });
 });

@@ -21,7 +21,7 @@ import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   Share2Icon,
-  PanelLeftOpenIcon,
+  ChevronsRightIcon,
   PlusIcon,
   Trash2Icon,
   XIcon,
@@ -336,7 +336,7 @@ function ListRailButtons({
         onClick={onUnfold}
         data-testid='session-list-unfold'
       >
-        <PanelLeftOpenIcon />
+        <ChevronsRightIcon />
       </Button>
       <Button
         variant='ghost'
@@ -456,9 +456,7 @@ function WorkspaceConversation({
           onBack={narrow ? onBack : undefined}
           onNew={detail ? onNew : undefined}
           onOpenInPanel={
-            detail && onOpenInPanel
-              ? () => onOpenInPanel(detail.id)
-              : undefined
+            detail && onOpenInPanel ? () => onOpenInPanel(detail.id) : undefined
           }
           onToggleDetails={detail ? onToggleDetails : undefined}
           details={details}

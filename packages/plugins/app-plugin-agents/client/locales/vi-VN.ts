@@ -1605,6 +1605,11 @@ const viVN: LocaleResource<typeof enUS> = {
     restoreSize: 'Quay lại bảng bên',
     openPage: 'Mở toàn màn hình',
     openInPanel: 'Mở trong bảng bên',
+    openPageSending: 'Mở toàn màn hình sau khi tin nhắn được gửi',
+    focusPageComposer: 'Đến ô nhập tin nhắn',
+    resizePanel: 'Đổi độ rộng bảng',
+    emptyDescriptionPage:
+      'Hỏi bất cứ điều gì hoặc mô tả công việc cần sắp xếp.',
     more: 'Thêm',
     newConversation: 'Cuộc trò chuyện mới',
     rename: 'Đổi tên',
@@ -2257,7 +2262,14 @@ const viVN: LocaleResource<typeof enUS> = {
     title: 'Tác tử',
     description:
       'Thiết lập tác tử cá nhân: nơi bắt đầu cuộc trò chuyện mới, môi trường bạn đã thêm và mức sử dụng trong các lần chạy.',
-    defaultAgent: { title: 'Tác tử mặc định của tôi' },
+    refreshFailed: 'Không thể làm mới. Đang hiển thị dữ liệu đã tải trước đó.',
+    preferences: { title: 'Tùy chọn' },
+    defaultAgent: {
+      title: 'Tác tử mặc định của tôi',
+      description:
+        'Các cuộc trò chuyện mới bạn bắt đầu sẽ được giao cho tác tử này.',
+      none: 'Bạn chưa có tác tử nào để sử dụng. Hãy nhờ quản trị viên thêm tác tử hoặc cho phép bạn trò chuyện với một tác tử.',
+    },
     effort: {
       title: 'Mức độ suy luận',
       description:
@@ -2266,16 +2278,33 @@ const viVN: LocaleResource<typeof enUS> = {
       default: 'Mặc định của từng tác tử',
       saved: 'Đã lưu mức suy luận',
     },
+    runner: {
+      label: 'Ưu tiên môi trường thực thi',
+      description:
+        'Các lượt chạy của tác tử lập trình của bạn được giao trước cho môi trường thực thi nào. Khi chúng bận, ngoại tuyến hoặc không thể chạy, loại còn lại sẽ tiếp nhận. Áp dụng cho các lượt chạy được xếp hàng từ bây giờ.',
+      auto: 'Tự động',
+      personal: 'Ưu tiên môi trường của tôi',
+      team: 'Ưu tiên môi trường của nhóm',
+      saved: 'Đã lưu ưu tiên môi trường thực thi',
+    },
     runtimes: {
       title: 'Môi trường thực thi tôi đã thêm',
       description:
-        'Môi trường cá nhân chỉ chạy công việc của bạn. Thêm môi trường trong trang Môi trường thực thi ở phần Cài đặt hệ thống hoặc liên hệ quản trị viên.',
+        'Môi trường cá nhân chỉ chạy công việc của riêng bạn; môi trường bạn đã chia sẻ với nhóm cũng chạy công việc của nhóm.',
+      askAdmin: 'Để thêm môi trường thực thi, hãy liên hệ quản trị viên.',
+      add: 'Thêm môi trường thực thi',
+      shared: 'Đã chia sẻ với nhóm',
       none: 'Bạn chưa thêm môi trường thực thi nào.',
       loadFailed: 'Không thể tải môi trường thực thi của bạn',
       status: {
         online: 'Trực tuyến',
+        busy: 'Đang bận',
+        low_disk: 'Sắp hết dung lượng đĩa',
         offline: 'Ngoại tuyến',
         revoked: 'Đã thu hồi',
+        upgrade_required: 'Cần nâng cấp',
+        updatePending: 'Đang chờ cập nhật',
+        pruning: 'Đang dọn dẹp',
       },
     },
     usage: {
@@ -2285,6 +2314,11 @@ const viVN: LocaleResource<typeof enUS> = {
       runs: 'Lượt chạy',
       tokens: 'Mã thông báo',
       cost: 'Chi phí dự kiến',
+      agent: 'Tác tử',
+      unknownAgent: 'Tác tử đã xóa',
+      unpriced:
+        'Chi phí dự kiến tính cho {{priced}} trên {{total}} lượt chạy; các lượt còn lại dùng mô hình chưa có giá.',
+      none: 'Bạn không có lượt chạy nào trong 30 ngày qua.',
       loadFailed: 'Không thể tải mức sử dụng của bạn',
     },
   },

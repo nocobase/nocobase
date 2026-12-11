@@ -1654,6 +1654,11 @@ const deDE: LocaleResource<typeof enUS> = {
     restoreSize: 'Zurück zum Seitenpanel',
     openPage: 'Im Vollbild öffnen',
     openInPanel: 'Im Seitenpanel öffnen',
+    openPageSending: 'Öffnet im Vollbild, sobald die Nachricht gesendet ist',
+    focusPageComposer: 'Zum Eingabefeld',
+    resizePanel: 'Breite des Bereichs ändern',
+    emptyDescriptionPage:
+      'Fragen Sie etwas oder beschreiben Sie die Arbeit, die organisiert werden soll.',
     more: 'Mehr',
     newConversation: 'Neue Unterhaltung',
     rename: 'Umbenennen',
@@ -2324,7 +2329,14 @@ const deDE: LocaleResource<typeof enUS> = {
     title: 'Agent',
     description:
       'Ihre Agenteneinstellungen für neue Gespräche, hinzugefügte Laufzeitumgebungen und den Verbrauch Ihrer Läufe.',
-    defaultAgent: { title: 'Mein Standardagent' },
+    refreshFailed:
+      'Aktualisierung fehlgeschlagen. Angezeigt wird der zuvor geladene Stand.',
+    preferences: { title: 'Einstellungen' },
+    defaultAgent: {
+      title: 'Mein Standardagent',
+      description: 'Neue Gespräche, die Sie beginnen, gehen an diesen Agenten.',
+      none: 'Ihnen steht noch kein Agent zur Verfügung. Bitten Sie die Administration, einen Agenten hinzuzufügen oder Ihnen das Chatten mit einem zu erlauben.',
+    },
     effort: {
       title: 'Denkaufwand',
       description:
@@ -2333,13 +2345,35 @@ const deDE: LocaleResource<typeof enUS> = {
       default: 'Standard des jeweiligen Agenten',
       saved: 'Denkaufwand gespeichert',
     },
+    runner: {
+      label: 'Bevorzugte Laufzeitumgebung',
+      description:
+        'An welche Laufzeitumgebungen Ihre Läufe von Coding-Agenten zuerst gehen. Sind diese ausgelastet, offline oder können den Lauf nicht ausführen, übernimmt die andere Art. Gilt für ab jetzt eingereihte Läufe.',
+      auto: 'Automatisch',
+      personal: 'Zuerst meine Laufzeitumgebungen',
+      team: 'Zuerst Team-Laufzeitumgebungen',
+      saved: 'Bevorzugte Laufzeitumgebung gespeichert',
+    },
     runtimes: {
       title: 'Meine hinzugefügten Laufzeitumgebungen',
       description:
-        'Persönliche Laufzeitumgebungen führen nur Ihre Aufträge aus. Fügen Sie unter Systemeinstellungen eine Laufzeitumgebung hinzu oder wenden Sie sich an die Administration.',
+        'Eine persönliche Laufzeitumgebung führt nur Ihre eigenen Aufträge aus; eine mit dem Team geteilte führt auch dessen Aufträge aus.',
+      askAdmin:
+        'Wenden Sie sich an die Administration, um eine Laufzeitumgebung hinzuzufügen.',
+      add: 'Laufzeitumgebung hinzufügen',
+      shared: 'Mit dem Team geteilt',
       none: 'Sie haben noch keine Laufzeitumgebung hinzugefügt.',
       loadFailed: 'Ihre Laufzeitumgebungen konnten nicht geladen werden',
-      status: { online: 'Online', offline: 'Offline', revoked: 'Widerrufen' },
+      status: {
+        online: 'Online',
+        busy: 'Ausgelastet',
+        low_disk: 'Wenig Speicherplatz',
+        offline: 'Offline',
+        revoked: 'Widerrufen',
+        upgrade_required: 'Aktualisierung erforderlich',
+        updatePending: 'Wartet auf Aktualisierung',
+        pruning: 'Wird bereinigt',
+      },
     },
     usage: {
       title: 'Mein Verbrauch',
@@ -2347,6 +2381,11 @@ const deDE: LocaleResource<typeof enUS> = {
       runs: 'Ausführungen',
       tokens: 'Token',
       cost: 'Geschätzte Kosten',
+      agent: 'Agent',
+      unknownAgent: 'Gelöschter Agent',
+      unpriced:
+        'Die geschätzten Kosten umfassen {{priced}} von {{total}} Läufen; die übrigen nutzten Modelle ohne Preis.',
+      none: 'Sie hatten in den letzten 30 Tagen keine Läufe.',
       loadFailed: 'Ihr Verbrauch konnte nicht geladen werden',
     },
   },

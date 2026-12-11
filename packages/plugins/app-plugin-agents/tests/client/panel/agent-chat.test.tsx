@@ -954,7 +954,8 @@ it('creates an empty conversation in an independent linked panel and deletes an 
     '[data-conversation="welcome-tour"]',
   );
   expect(existingConversation).not.toBeNull();
-  fireEvent.click(existingConversation!);
+  // The row's open button covers it; its actions sit beside the button.
+  fireEvent.click(within(existingConversation!).getByTestId('session-row'));
   fireEvent.click(within(panel).getByRole('button', { name: 'More' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
 

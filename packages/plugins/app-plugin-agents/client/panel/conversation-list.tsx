@@ -31,7 +31,7 @@ import {
   ArchiveRestoreIcon,
   ArrowLeftIcon,
   MoreHorizontalIcon,
-  PanelLeftCloseIcon,
+  ChevronsLeftIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -242,9 +242,7 @@ export function ConversationList({
     return !(!archived && extraFilter && !extraFilter(conversation));
   });
   const searched =
-    Boolean(q) ||
-    (byAgent && agentId !== ALL) ||
-    (bySource && source !== ALL);
+    Boolean(q) || (byAgent && agentId !== ALL) || (bySource && source !== ALL);
   const listed = mode
     ? agentsOfMode(agents.data ?? [], mode)
     : (agents.data ?? []);
@@ -320,7 +318,7 @@ export function ConversationList({
               onClick={onFold}
               data-testid='session-list-fold'
             >
-              <PanelLeftCloseIcon />
+              <ChevronsLeftIcon />
             </Button>
           )}
         </div>
@@ -482,7 +480,10 @@ export function ConversationList({
                       })
                     }
                     onRename={(next) =>
-                      actions.rename.mutate({ id: conversation.id, title: next })
+                      actions.rename.mutate({
+                        id: conversation.id,
+                        title: next,
+                      })
                     }
                     onDeleted={() => onDeleted?.(conversation.id)}
                   />
@@ -519,9 +520,7 @@ export function ConversationList({
       <div className='flex items-center gap-1 border-t px-2 py-2'>
         <button
           type='button'
-          title={
-            archived ? t('chat.list.back') : t('chat.list.archivedTitle')
-          }
+          title={archived ? t('chat.list.back') : t('chat.list.archivedTitle')}
           aria-pressed={archived}
           onClick={() => setArchived(!archived)}
           data-testid='session-list-archived'

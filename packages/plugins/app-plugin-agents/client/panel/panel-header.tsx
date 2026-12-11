@@ -49,9 +49,14 @@ function subscribeNothing(): () => void {
   return () => {};
 }
 
-export function DefaultPanelHeader({
-  choiceSlot,
-}: PanelHeaderProps = {}): ReactElement {
+/**
+ * The default header leaves `choiceSlot` unused on purpose: its agent, model and thinking choices stay in the
+ * composer's toolbar, next to what they apply to. A replacement opts into the slot by rendering `ConversationHeader`
+ * (or an element of its own) with it.
+ */
+export function DefaultPanelHeader(
+  _props: PanelHeaderProps = {},
+): ReactElement {
   const panel = useChatPanel();
   const conversation = useConversation(panel.conversationId, {
     passive: true,
@@ -119,7 +124,6 @@ export function DefaultPanelHeader({
   return (
     <>
       <ConversationHeader
-        choiceSlot={choiceSlot}
         title={conversation?.title?.trim() || t('chat.newConversation')}
         onRename={
           conversation && !conversation.snapshot

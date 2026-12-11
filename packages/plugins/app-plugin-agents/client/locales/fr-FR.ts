@@ -1669,6 +1669,11 @@ const frFR: LocaleResource<typeof enUS> = {
     restoreSize: 'Revenir au panneau latéral',
     openPage: 'Ouvrir en plein écran',
     openInPanel: 'Ouvrir dans le panneau latéral',
+    openPageSending: 'S’ouvre en plein écran une fois le message envoyé',
+    focusPageComposer: 'Aller à la zone de message',
+    resizePanel: 'Redimensionner le panneau',
+    emptyDescriptionPage:
+      'Posez une question ou décrivez le travail à organiser.',
     more: 'Plus',
     newConversation: 'Nouvelle conversation',
     rename: 'Renommer',
@@ -2349,7 +2354,15 @@ const frFR: LocaleResource<typeof enUS> = {
     title: 'Agent',
     description:
       'Vos paramètres d’agent : la destination des nouvelles conversations, les environnements ajoutés et la consommation de vos exécutions.',
-    defaultAgent: { title: 'Mon agent par défaut' },
+    refreshFailed:
+      'Échec de l’actualisation. Les données chargées précédemment restent affichées.',
+    preferences: { title: 'Préférences' },
+    defaultAgent: {
+      title: 'Mon agent par défaut',
+      description:
+        'Les nouvelles conversations que vous démarrez sont confiées à cet agent.',
+      none: 'Aucun agent ne vous est encore accessible. Demandez à un administrateur d’en ajouter un ou de vous autoriser à discuter avec l’un d’eux.',
+    },
     effort: {
       title: 'Effort de raisonnement',
       description:
@@ -2358,13 +2371,35 @@ const frFR: LocaleResource<typeof enUS> = {
       default: 'Valeur par défaut de chaque agent',
       saved: 'Effort de raisonnement enregistré',
     },
+    runner: {
+      label: 'Préférence d’environnement d’exécution',
+      description:
+        'Les environnements d’exécution auxquels vos exécutions d’agents de code sont confiées en priorité. S’ils sont occupés, hors ligne ou ne peuvent pas l’exécuter, l’autre type prend le relais. S’applique aux exécutions mises en file à partir de maintenant.',
+      auto: 'Automatique',
+      personal: 'Mes environnements d’abord',
+      team: 'Environnements de l’équipe d’abord',
+      saved: 'Préférence d’environnement d’exécution enregistrée',
+    },
     runtimes: {
       title: 'Environnements d’exécution que j’ai ajoutés',
       description:
-        'Les environnements personnels exécutent uniquement vos travaux. Ajoutez-en un depuis la page des environnements d’exécution dans les paramètres système ou contactez un administrateur.',
+        'Un environnement personnel n’exécute que vos propres travaux ; un environnement partagé avec l’équipe exécute aussi les siens.',
+      askAdmin:
+        'Pour ajouter un environnement d’exécution, contactez un administrateur.',
+      add: 'Ajouter un environnement d’exécution',
+      shared: 'Partagé avec l’équipe',
       none: 'Vous n’avez ajouté aucun environnement d’exécution.',
       loadFailed: 'Impossible de charger vos environnements d’exécution',
-      status: { online: 'En ligne', offline: 'Hors ligne', revoked: 'Révoqué' },
+      status: {
+        online: 'En ligne',
+        busy: 'Occupé',
+        low_disk: 'Espace disque faible',
+        offline: 'Hors ligne',
+        revoked: 'Révoqué',
+        upgrade_required: 'Mise à niveau requise',
+        updatePending: 'En attente de mise à jour',
+        pruning: 'Nettoyage en cours',
+      },
     },
     usage: {
       title: 'Ma consommation',
@@ -2373,6 +2408,11 @@ const frFR: LocaleResource<typeof enUS> = {
       runs: 'Exécutions',
       tokens: 'Jetons',
       cost: 'Coût estimé',
+      agent: 'Agent',
+      unknownAgent: 'Agent supprimé',
+      unpriced:
+        'Le coût estimé couvre {{priced}} exécutions sur {{total}} ; les autres ont utilisé des modèles sans prix.',
+      none: 'Vous n’avez aucune exécution au cours des 30 derniers jours.',
       loadFailed: 'Impossible de charger votre consommation',
     },
   },

@@ -8,11 +8,11 @@ import {
   ListIcon,
   MoreHorizontalIcon,
   PanelRightIcon,
-  PanelRightOpenIcon,
   XIcon,
   PlusIcon,
   Maximize2Icon,
   Minimize2Icon,
+  PictureInPicture2Icon,
 } from 'lucide-react';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
@@ -147,7 +147,9 @@ export function ConversationHeader({
             size='icon-sm'
             data-testid='chat-open-page'
             aria-label={t('chat.openPage')}
-            title={t(openPageBlocked ? 'chat.openPageSending' : 'chat.openPage')}
+            title={t(
+              openPageBlocked ? 'chat.openPageSending' : 'chat.openPage',
+            )}
             disabled={openPageBlocked}
             onClick={onOpenPage}
           >
@@ -163,7 +165,7 @@ export function ConversationHeader({
             title={t('chat.openInPanel')}
             onClick={onOpenInPanel}
           >
-            <PanelRightOpenIcon />
+            <PictureInPicture2Icon />
           </Button>
         )}
         {onToggleDetails && (
