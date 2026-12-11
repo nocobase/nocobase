@@ -148,7 +148,53 @@ describe('the password section', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
     expect(screen.getByLabelText('Current password')).toHaveValue('');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Save/u })).toBeEnabled();
+  });
+
+  it('sends no second change while the first is still answered, even after the dialog is reopened', async () => {
+    const answers: ((value: unknown) => void)[] = [];
+    const changePassword = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    const onChanged = vi.fn();
+    render(
+      <PasswordPanel
+        client={{ changePassword } as unknown as AuthClient}
+        hasPassword
+        onChanged={onChanged}
+      />,
+    );
+    const fillAndSave = (): void => {
+      fireEvent.change(screen.getByLabelText('Current password'), {
+        target: { value: 'old-secret' },
+      });
+      for (const label of ['New password', 'Confirm new password'])
+        fireEvent.change(screen.getByLabelText(label), {
+          target: { value: 'new-secret-123' },
+        });
+      fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fillAndSave();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    // The form starts empty, but Save waits for the first change.
+    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Save/u })).toBeDisabled();
+    fillAndSave();
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      answers[0]!({ data: { token: 'renewed' }, error: null });
+      await Promise.resolve();
+    });
+    // The first change still reports its new session, and Save works again.
+    expect(onChanged).toHaveBeenCalledWith('renewed');
+    expect(screen.getByRole('button', { name: /Save/u })).toBeEnabled();
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    expect(changePassword).toHaveBeenCalledTimes(2);
   });
 
   it('opens empty again after the dialog is cancelled', () => {

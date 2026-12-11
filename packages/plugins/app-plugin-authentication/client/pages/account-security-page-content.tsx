@@ -214,12 +214,14 @@ function ChangePasswordDialog({
   const [confirm, setConfirm] = useState('');
   const [revokeOthers, setRevokeOthers] = useState(true);
   const [error, setError] = useState<string>();
+  // Whether a password change is still being answered. It belongs to the request, not to the form: closing the
+  // dialog empties the form but leaves it set, so a reopened dialog cannot send a second change until the first ends.
   const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
   // Each submission's number; closing the dialog moves it on, so a late answer no longer touches the form.
   const submission = useRef(0);
   const reset = (): void => {
     submission.current += 1;
-    setPending(false);
     setCurrent('');
     setNext('');
     setConfirm('');
@@ -232,8 +234,10 @@ function ChangePasswordDialog({
       setError(t('account.password.mismatch'));
       return;
     }
+    if (inFlight.current) return;
     const attempt = (submission.current += 1);
     const stillOpen = (): boolean => submission.current === attempt;
+    inFlight.current = true;
     setPending(true);
     setError(undefined);
     try {
@@ -253,10 +257,10 @@ function ChangePasswordDialog({
       // Signing out the other devices gives this one a new session.
       onChanged(result?.token ?? undefined);
     } catch (failure) {
-      if (stillOpen()) {
-        setError(resolveError(failure)?.message);
-        setPending(false);
-      }
+      if (stillOpen()) setError(resolveError(failure)?.message);
+    } finally {
+      inFlight.current = false;
+      setPending(false);
     }
   };
   return (
