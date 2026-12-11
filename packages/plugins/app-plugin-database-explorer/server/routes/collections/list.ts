@@ -22,6 +22,7 @@ import {
   tags,
   connectionErrors,
   requireExplorerAccess,
+  noStore,
   requireDatabase,
   explorerErrorHandler,
 } from '@nocobase/app-plugin-database-explorer/server/route-kit';
@@ -46,22 +47,24 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     const manager = () => container.resolve(databaseManagerToken);
     router.onError(explorerErrorHandler(logger)).get(
       '/databaseExplorer/connections/:connection/collections',
+      noStore,
       authentication.required(),
       authorization.middleware(),
       requireExplorerAccess,
+      noStore,
       requireDatabase(container),
       describeRoute({
         tags,
         summary: 'List the Collections of a connection',
         operationId: 'databaseExplorerListCollections',
         description:
-          'Pages by `pageToken`: pass `meta.nextPageToken` back unchanged; it is absent on the last page. A token that is not one this list issued answers 400 `INVALID_CURSOR`.',
+          "Pages by `pageToken`: pass `meta.nextPageToken` back unchanged; it is absent on the last page. A token that is not one this list issued answers 400 `INVALID_CURSOR`. `refresh=true` on the first page drops the connection's cached definitions first.",
         responses: {
           200: listResponse(CollectionEntrySchema),
           ...apiErrorResponses,
           400: apiErrorResponse(
             400,
-            'The `pageToken` was not issued by this list (`INVALID_CURSOR`), or the listing options do not suit the connection (`INVALID_LIST_OPTIONS`).',
+            "A malformed `pageSize`, `pageToken` or `refresh` (`INVALID_INPUT`, domain `app`), a `pageToken` this list did not issue (`INVALID_CURSOR`), listing options that do not suit the connection (`INVALID_LIST_OPTIONS`), or a table whose name collides with another under the connection's naming rules (`COLLECTION_UNRESOLVABLE`).",
           ),
           ...connectionErrors,
         },
@@ -76,6 +79,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           ...(query.pageToken === undefined
             ? {}
             : { pageToken: query.pageToken }),
+          ...(query.refresh === 'true' ? { refresh: true } : {}),
         });
         return context.json({
           data: page.items,

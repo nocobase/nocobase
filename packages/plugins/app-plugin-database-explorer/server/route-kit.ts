@@ -53,12 +53,40 @@ export const connectionErrors: Record<
     503,
     'The application is configured without a database (`DATABASE_UNAVAILABLE`), or the connection cannot be opened (`CONNECTION_UNAVAILABLE`), reached (`CONNECTION_UNREACHABLE`) or inspected with its account (`SCHEMA_READ_DENIED`). The body never quotes the driver error.',
   ),
+  504: apiErrorResponse(
+    504,
+    'The connection did not answer in time (`INSPECTION_TIMEOUT`).',
+  ),
 };
 
-const UNREADABLE_CONNECTION: ReadonlySet<DatabaseExplorerErrorCode> = new Set([
+/** What a route reading one Collection answers when the Collection exists but cannot be resolved. */
+export const collectionErrors: Record<
+  number,
+  ReturnType<typeof apiErrorResponse>
+> = {
+  400: apiErrorResponse(
+    400,
+    "The Collection's stored metadata and its table disagree, or its name collides with another table (`COLLECTION_UNRESOLVABLE`; `error.metadata.issues` lists the resolution issue codes such as `COLLECTION_NAME_CONFLICT` or `COLLECTION_SCHEMA_DRIFT`). Retrying does not help.",
+  ),
+};
+
+/**
+ * Keeps every answer out of shared and browser caches. A schema is not a
+ * secret, but it is only for those holding the page grant, and a cached copy
+ * would outlive both that grant and the schema it describes.
+ */
+export const noStore: MiddlewareHandler = async (context, next) => {
+  context.header('Cache-Control', 'private, no-store');
+  await next();
+};
+
+/** Failures an operator needs to hear about: the database, not the caller, is at fault. */
+const LOGGED_FAILURES: ReadonlySet<DatabaseExplorerErrorCode> = new Set([
   'CONNECTION_UNAVAILABLE',
   'CONNECTION_UNREACHABLE',
   'SCHEMA_READ_DENIED',
+  'COLLECTION_UNRESOLVABLE',
+  'INSPECTION_TIMEOUT',
 ]);
 
 function toApiError(error: DatabaseExplorerError): ApiError {
@@ -67,6 +95,7 @@ function toApiError(error: DatabaseExplorerError): ApiError {
     reason: error.code,
     domain: DATABASE_EXPLORER_NAMESPACE,
     message: error.message,
+    ...(error.metadata === undefined ? {} : { metadata: error.metadata }),
     cause: error,
   });
 }
@@ -120,35 +149,47 @@ export const requireDatabase =
 type ExplorerLogging =
   typeof loggingToken extends ServiceToken<infer T> ? T : never;
 
-/** Render explorer errors and log unreadable connections without exposing connection details. */
+/** Render explorer errors and log failed reads without exposing connection details. */
 export const explorerErrorHandler =
   (
     logger: Pick<ReturnType<ExplorerLogging['getLogger']>, 'warn'> | undefined,
   ): ErrorHandler =>
   (error, context) => {
+    const response = apiErrorHandler(
+      error instanceof DatabaseExplorerError ? toApiError(error) : error,
+      context,
+    );
     if (
       error instanceof DatabaseExplorerError &&
-      UNREADABLE_CONNECTION.has(error.code)
+      LOGGED_FAILURES.has(error.code)
     ) {
       // Only the classification is recorded. A driver's connection error
       // quotes the host, database, and account it failed to reach, so
       // writing the cause here would put into the log file exactly what
       // the response body goes to such lengths to withhold -- and a log is
-      // the easier of the two to copy into an issue.
+      // the easier of the two to copy into an issue. The connection name
+      // and request id are the application's own, and are what tie this
+      // line to the response a person reports.
+      const requestId: unknown = context.get('requestId' as never);
       logger?.warn(
         {
           event: 'connection.unreadable',
           code: error.code,
           cause: classifyCause(error.cause),
+          connection: context.req.param('connection'),
+          ...(typeof requestId === 'string' ? { requestId } : {}),
         },
         'A connection could not be read.',
       );
     }
-    return apiErrorHandler(
-      error instanceof DatabaseExplorerError ? toApiError(error) : error,
-      context,
-    );
+    return response;
   };
+
+/** The error the read helpers throw, for a route that adds a check of its own. */
+export { DatabaseExplorerError } from './types.js';
+
+/** Reusable RefreshQuery for this plugin's API routes. */
+export { RefreshQuery } from './routes/schemas.js';
 
 /** Reusable listConnections for this plugin's API routes. */
 export { listConnections } from './explorer.js';

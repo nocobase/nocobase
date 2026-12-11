@@ -6,13 +6,19 @@ export {
   readCollection,
   readPhysicalCollection,
   MAX_COLLECTION_PAGE_SIZE,
+  INSPECTION_TIMEOUT_MS,
   type ExplorerDatabaseConfig,
+  type ReadCollectionOptions,
 } from './explorer.js';
 export {
   describeConnection,
   describeConnections,
 } from './connection-summary.js';
-export { isSchemaInspectorError, toExplorerError } from './errors.js';
+export {
+  isCollectionResolutionError,
+  isSchemaInspectorError,
+  toExplorerError,
+} from './errors.js';
 export {
   DatabaseExplorerError,
   type CollectionDetail,

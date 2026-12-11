@@ -14,16 +14,35 @@ export const CollectionParams: z.ZodObject<
   z.core.$strip
 > = z.object({
   connection: z.string().min(1),
-  collection: z.string().min(1),
+  // A Collection name never starts or ends with whitespace, so a blank or
+  // padded one is the caller's mistake, refused before any database is read.
+  collection: z
+    .string()
+    .min(1)
+    .refine((value) => value.trim() === value, {
+      message: 'A Collection name has no surrounding whitespace.',
+    }),
+});
+
+/** `?refresh=true` drops the connection's cached definitions before reading. */
+export const RefreshQuery: z.ZodObject<
+  { refresh: z.ZodOptional<z.ZodEnum<{ true: 'true'; false: 'false' }>> },
+  z.core.$strip
+> = z.object({
+  refresh: z.enum(['true', 'false']).optional().meta({
+    description:
+      'Pass `true` to drop what the connection has cached about its Collections before reading, so a change made outside the application shows at once.',
+  }),
 });
 
 export const ListCollectionsQuery: z.ZodObject<
   {
     pageSize: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
     pageToken: z.ZodOptional<z.ZodString>;
+    refresh: z.ZodOptional<z.ZodEnum<{ true: 'true'; false: 'false' }>>;
   },
   z.core.$strip
-> = z.object({
+> = RefreshQuery.extend({
   pageSize: z.coerce
     .number()
     .int()
@@ -38,9 +57,11 @@ export const ListCollectionsQuery: z.ZodObject<
 export type ListCollectionsQueryInput = z.infer<typeof ListCollectionsQuery>;
 
 // Response schemas. They describe what the routes send in the API document at `/api/swagger/docs`; nothing validates a
-// response against them.
+// response against them. Each is typed as an object schema so an ejected route can `.extend()` it.
 
-export const ConnectionSummarySchema: z.ZodType = z
+type ObjectSchema = z.ZodObject<z.ZodRawShape, z.core.$strip>;
+
+export const ConnectionSummarySchema: ObjectSchema = z
   .object({
     name: z
       .string()
@@ -78,7 +99,7 @@ export const ConnectionSummarySchema: z.ZodType = z
       'What a configured connection says about itself. Credentials and host locators are never included.',
   });
 
-export const CollectionEntrySchema: z.ZodType = z
+export const CollectionEntrySchema: ObjectSchema = z
   .object({
     name: z.string(),
     tableName: z.string(),
@@ -89,7 +110,7 @@ export const CollectionEntrySchema: z.ZodType = z
   })
   .meta({ ref: 'DatabaseExplorerCollectionEntry' });
 
-export const CollectionDetailSchema: z.ZodType = z
+export const CollectionDetailSchema: ObjectSchema = z
   .object({
     collection: z
       .object({
@@ -115,7 +136,7 @@ export const CollectionDetailSchema: z.ZodType = z
   })
   .meta({ ref: 'DatabaseExplorerCollectionDetail' });
 
-export const PhysicalCollectionDetailSchema: z.ZodType = z
+export const PhysicalCollectionDetailSchema: ObjectSchema = z
   .object({
     schema: z
       .object({

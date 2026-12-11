@@ -15,8 +15,8 @@
       "zh-CN": "数据库"
     },
     "description": {
-      "en-US": "Browse data tables and their records",
-      "zh-CN": "查看数据表和数据"
+      "en-US": "Browse database connections, table structures, indexes and constraints read-only",
+      "zh-CN": "只读浏览数据库连接、表结构、索引与约束"
     },
     "ejectable": {
       "server": {
