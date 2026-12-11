@@ -6,7 +6,10 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { injectSpaRuntimeHtml, registerSpaRoutes } from '../src/spa/index.js';
-import type { SpaClientConfigMap } from '../src/spa/types.js';
+import type {
+  SpaClientConfigMap,
+  SpaClientConfigValue,
+} from '../src/spa/types.js';
 
 const tempDirs: string[] = [];
 
@@ -126,6 +129,98 @@ describe('SPA runtime HTML', () => {
       ),
     ).toBe(head(injectSpaRuntimeHtml(html)));
     expect(head(brand({}))).toBe(head(injectSpaRuntimeHtml(html)));
+  });
+
+  it('makes the shared-link image a full URL on the configured public origin', () => {
+    const html =
+      '<head><meta property="og:image" content="./assets/logo-mark.png" /><meta name="twitter:image" content="./assets/logo-mark.png" /></head>';
+    const images = (
+      logo: SpaClientConfigValue,
+      location: { publicBasePath?: string; publicOrigin?: string },
+    ) =>
+      [
+        ...injectSpaRuntimeHtml(html, {
+          clientConfig: { app: { logo } },
+          ...location,
+        }).matchAll(/content="([^"]*)"/gu),
+      ].map((match) => match[1]);
+
+    // The mark, under the mount path on the public origin.
+    expect(
+      images(
+        { light: '/assets/acme.svg', mark: '/assets/acme-mark.png' },
+        { publicBasePath: '/crm', publicOrigin: 'https://apps.example.com/' },
+      ),
+    ).toEqual([
+      'https://apps.example.com/crm/assets/acme-mark.png',
+      'https://apps.example.com/crm/assets/acme-mark.png',
+    ]);
+    // Without a mark, the full logo; at the origin root.
+    expect(
+      images(
+        { light: '/assets/acme.svg' },
+        { publicBasePath: '', publicOrigin: 'https://apps.example.com' },
+      ),
+    ).toEqual([
+      'https://apps.example.com/assets/acme.svg',
+      'https://apps.example.com/assets/acme.svg',
+    ]);
+    // Without a public origin the path stays relative to the mount path, as before.
+    expect(
+      images({ mark: '/assets/acme-mark.png' }, { publicBasePath: '/crm' }),
+    ).toEqual(['/crm/assets/acme-mark.png', '/crm/assets/acme-mark.png']);
+    // An http(s) image is kept as configured.
+    expect(
+      images(
+        { mark: 'https://cdn.example/m.png' },
+        { publicBasePath: '/crm', publicOrigin: 'https://apps.example.com' },
+      ),
+    ).toEqual(['https://cdn.example/m.png', 'https://cdn.example/m.png']);
+  });
+
+  it('writes configured values containing replacement patterns literally', () => {
+    const html =
+      '<head><title>NocoBase</title><meta property="og:image" content="./assets/logo-mark.png" /></head>';
+    const result = injectSpaRuntimeHtml(html, {
+      clientConfig: {
+        app: {
+          title: "Acme $& $' $1",
+          logo: "https://cdn.example/a$&b$'.png",
+        },
+      },
+    });
+    expect(result).toContain("<title>Acme $&amp; $' $1</title>");
+    expect(result).toContain(
+      '<meta property="og:image" content="https://cdn.example/a$&amp;b$\'.png" />',
+    );
+  });
+
+  it('replaces only the icon links with the configured icon, and adds one to a page without', () => {
+    const html = [
+      '<head>',
+      '<link rel="apple-touch-icon" href="./assets/touch.png" />',
+      '<link rel="mask-icon" href="./assets/mask.svg" color="#000" />',
+      '<link rel="shortcut icon" href="./assets/favicon.ico" />',
+      '<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />',
+      '</head>',
+    ].join('\n');
+    const result = injectSpaRuntimeHtml(html, {
+      clientConfig: { app: { favicon: '/assets/acme.ico' } },
+      publicBasePath: '/crm',
+    });
+    expect(result.match(/<link[^>]*>/gu)).toEqual([
+      '<link rel="apple-touch-icon" href="/crm/assets/touch.png" />',
+      '<link rel="mask-icon" href="/crm/assets/mask.svg" color="#000" />',
+      '<link rel="icon" href="/crm/assets/acme.ico" />',
+    ]);
+
+    const bare = injectSpaRuntimeHtml(
+      '<html><head><title>App</title></head><body></body></html>',
+      { clientConfig: { app: { favicon: 'https://cdn.example/a.ico' } } },
+    );
+    expect(bare).toContain(
+      '<title>App</title><link rel="icon" href="https://cdn.example/a.ico" />\n</head>',
+    );
   });
 
   it('uses en-US when the configured HTML language is invalid', () => {

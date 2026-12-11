@@ -16,13 +16,15 @@ export function injectSpaRuntimeHtml(
     readonly publicConfig?: SpaClientConfigMap;
     /** The path the application is mounted at, such as `/crm`, or `''` at the origin root. */
     readonly publicBasePath?: string;
+    /** `app.publicOrigin`, such as `https://apps.example.com`, which makes the shared-link image a full URL. */
+    readonly publicOrigin?: string;
   } = {},
 ): string {
-  const branded = applyAppBranding(
-    html,
-    options.clientConfig,
-    options.publicBasePath !== undefined,
-  );
+  const branded = applyAppBranding(html, options.clientConfig, {
+    mounted: options.publicBasePath !== undefined,
+    publicBasePath: options.publicBasePath,
+    publicOrigin: options.publicOrigin,
+  });
   const withUrls =
     options.publicBasePath === undefined
       ? branded
@@ -64,16 +66,17 @@ function resolveRelativeUrls(html: string, publicBasePath: string): string {
 
 /**
  * The application's own brand from the `client.app` section, written into the page so the first response already
- * carries it: `title` as the document title, `favicon` in place of the page's icons, and the square mark of `logo`
- * (its `mark`, else `light`, `dark` or `markDark`; a string is every variant) as the image links shared to other sites
- * show. An address the browser could be tricked by is ignored: only a path served by the application, an `http(s)` URL
- * and, for the icon, an inline image are taken. A path becomes relative (`./…`) when the page's relative URLs are
- * pointed at the mount path, so it lands under that path like the page's own files.
+ * carries it: `title` as the document title, `favicon` in place of the page's `icon` links (added to `head` when it has
+ * none; `apple-touch-icon` and `mask-icon` stay), and the square mark of `logo` (its `mark`, else `light`, `dark` or
+ * `markDark`; a string is every variant) as the image links shared to other sites show. An address the browser could
+ * be tricked by is ignored: only a path served by the application, an `http(s)` URL and, for the icon, an inline image
+ * are taken. A path is placed under the mount path like the page's own files; for the shared image, which other sites
+ * fetch, it becomes a full URL on `app.publicOrigin` when that is configured.
  */
 function applyAppBranding(
   html: string,
   clientConfig: SpaClientConfigMap | undefined,
-  mounted: boolean,
+  location: BrandLocation,
 ): string {
   const app = clientConfig?.app;
   if (!isClientConfigMap(app)) return html;
@@ -82,29 +85,20 @@ function applyAppBranding(
   if (title)
     result = result.replace(
       /<title>[^<]*<\/title>/iu,
-      `<title>${escapeHtmlText(title)}</title>`,
+      () => `<title>${escapeHtmlText(title)}</title>`,
     );
-  const favicon = brandUrl(app.favicon, true, mounted);
-  if (favicon) {
-    let replaced = false;
-    result = result.replace(
-      /[ \t]*<link\b[^>]*\brel=["'][^"']*\bicon\b[^"']*["'][^>]*>\s*/giu,
-      () => {
-        if (replaced) return '';
-        replaced = true;
-        return `<link rel="icon" href="${escapeHtmlAttribute(favicon)}" />\n`;
-      },
-    );
-  }
+  const favicon = brandUrl(app.favicon, true, location, false);
+  if (favicon) result = replaceIcons(result, favicon);
   const logo = app.logo;
   const share = brandUrl(
     isClientConfigMap(logo)
       ? [logo.mark, logo.light, logo.dark, logo.markDark].find(
-          (value) => brandUrl(value, false, mounted) !== undefined,
+          (value) => brandUrl(value, false, location, true) !== undefined,
         )
       : logo,
     false,
-    mounted,
+    location,
+    true,
   );
   if (share)
     result = result.replace(
@@ -112,20 +106,57 @@ function applyAppBranding(
       (tag) =>
         tag.replace(
           /\bcontent=(["'])[^"']*\1/iu,
-          `content="${escapeHtmlAttribute(share)}"`,
+          () => `content="${escapeHtmlAttribute(share)}"`,
         ),
     );
   return result;
 }
 
+interface BrandLocation {
+  /** The page's relative URLs are pointed at the mount path. */
+  readonly mounted: boolean;
+  readonly publicBasePath?: string;
+  readonly publicOrigin?: string;
+}
+
+/**
+ * The first link whose `rel` holds the `icon` token becomes the configured icon and the others of its kind go; links
+ * such as `apple-touch-icon` or `mask-icon` are a different token and stay. A page without one gets it before `</head>`.
+ */
+function replaceIcons(html: string, href: string): string {
+  const icon = `<link rel="icon" href="${escapeHtmlAttribute(href)}" />`;
+  let replaced = false;
+  const result = html.replace(/[ \t]*<link\b[^>]*>\s*/giu, (tag) => {
+    const rel = /\brel\s*=\s*(["'])([^"']*)\1/iu.exec(tag)?.[2] ?? '';
+    if (!rel.toLowerCase().split(/\s+/u).includes('icon')) return tag;
+    if (replaced) return '';
+    replaced = true;
+    return `${icon}\n`;
+  });
+  if (replaced) return result;
+  return /<\/head>/iu.test(result)
+    ? result.replace(/<\/head>/iu, (close) => `${icon}\n${close}`)
+    : result;
+}
+
 function brandUrl(
   value: SpaClientConfigValue | undefined,
   allowInlineImage: boolean,
-  mounted: boolean,
+  location: BrandLocation,
+  absolute: boolean,
 ): string | undefined {
   if (typeof value !== 'string') return undefined;
   const url = value.trim();
-  if (/^\/(?![/\\])/u.test(url)) return mounted ? `.${url}` : url;
+  if (/^\/(?![/\\])/u.test(url)) {
+    if (absolute && location.publicOrigin) {
+      const origin = location.publicOrigin.replace(/\/+$/u, '');
+      const base = (location.publicBasePath ?? '')
+        .trim()
+        .replace(/^\/+|\/+$/gu, '');
+      return `${origin}${base ? `/${base}` : ''}${url}`;
+    }
+    return location.mounted ? `.${url}` : url;
+  }
   if (/^https?:\/\//iu.test(url)) return url;
   if (allowInlineImage && /^data:image\//iu.test(url)) return url;
   return undefined;

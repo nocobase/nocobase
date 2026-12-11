@@ -78,6 +78,8 @@ client:
     # The logo: one image for every place, or its variants. light and dark are the full logo of the expanded
     # sidebar; mark and markDark the square mark of the collapsed sidebar and the sign-in pages. dark and mark fall
     # back to light, markDark to mark, dark, then light. A path under public/ (/assets/...) or an https:// URL.
+    # The mark (else light) is also the image of links shared elsewhere; a path becomes a full URL there once the
+    # top-level app.publicOrigin is set.
     # logo: /assets/custom-logo.svg
     # logo:
     #   light: /assets/logo.png
