@@ -14,6 +14,7 @@ import {
   builtinLLMProviderOptions,
   deepseekProviderOptions,
   getBuiltinLLMProviderModelOptionFields,
+  morseProviderOptions,
   ollamaProviderOptions,
   orcarouterProviderOptions,
   openaiResponsesProviderOptions,
@@ -40,6 +41,7 @@ const V1_REGISTERED_PROVIDERS = [
   'mistral',
   'orcarouter',
   'shengsuanyun',
+  'morse',
 ];
 
 describe('plugin-ai client-v2 LLM providers', () => {
@@ -59,6 +61,7 @@ describe('plugin-ai client-v2 LLM providers', () => {
     expect(plugin.aiManager.llmProviders.get('ollama')).toBe(ollamaProviderOptions);
     expect(plugin.aiManager.llmProviders.get('orcarouter')).toBe(orcarouterProviderOptions);
     expect(plugin.aiManager.llmProviders.get('shengsuanyun')).toBe(shengsuanyunProviderOptions);
+    expect(plugin.aiManager.llmProviders.get('morse')).toBe(morseProviderOptions);
   });
 
   it('uses v2 provider settings components without v1 schema forms', () => {
@@ -70,6 +73,7 @@ describe('plugin-ai client-v2 LLM providers', () => {
     expect(orcarouterProviderOptions.components.ProviderSettingsForm).toBe(OrcaRouterProviderSettingsForm);
     expect(shengsuanyunProviderOptions.components.ProviderSettingsForm).toBe(ShengSuanYunProviderSettingsForm);
     expect(shengsuanyunProviderOptions.components.ModelSettingsForm).toBeDefined();
+    expect(morseProviderOptions.components.ProviderSettingsForm).toBe(ProviderSettingsForm);
     expect(openaiResponsesProviderOptions.components.ModelSettingsForm).toBeDefined();
   });
 
@@ -123,6 +127,9 @@ describe('plugin-ai client-v2 LLM providers', () => {
       'timeout',
       'maxRetries',
     ]);
+    expect(getBuiltinLLMProviderModelOptionFields('morse').map((field) => field.name)).toEqual(
+      getBuiltinLLMProviderModelOptionFields('openai-completions').map((field) => field.name),
+    );
     expect(getBuiltinLLMProviderModelOptionFields('unknown')).toEqual([]);
   });
 });
