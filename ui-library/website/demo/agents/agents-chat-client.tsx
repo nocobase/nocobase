@@ -81,7 +81,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { cn } from 'cn';
 import {
@@ -1486,8 +1486,16 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     };
   }, []);
 
+  // Set while a full-page conversation shows (below): the block's header button opens the panel with no options,
+  // which on that page means its message box, as the plugin's Agent button does.
+  const pageFocusRef = useRef<(() => void) | null>(null);
+  const chatPageRef = useRef({ on: false, readOnly: false });
   const openChat = useCallback(
     (options: Chat.OpenChatOptions = {}) => {
+      if (chatPageRef.current.on && Object.keys(options).length === 0) {
+        if (!chatPageRef.current.readOnly) pageFocusRef.current?.();
+        return;
+      }
       const fresh =
         options.conversationId !== undefined &&
         (options.conversationId === null ||
@@ -1529,13 +1537,73 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     [resetComposer],
   );
   const closeChat = useCallback(
-    () => setState((current) => ({ ...current, open: false })),
+    () => setState((current) => ({ ...current, open: false, mode: 'docked' })),
     [],
   );
-  const toggleChat = useCallback(
-    () => setState((current) => ({ ...current, open: !current.open })),
+
+  // A full-page conversation (`ChatPageTracking`), as the plugin's provider keeps it: arriving closes the panel, which
+  // stays closed until the last page leaves; meanwhile the Agent button and ⌘J / Ctrl+J go to the page's composer,
+  // and do nothing on a read-only snapshot. "Open in side panel" returns to the location before the page.
+  const location = useLocation();
+  const pagesRef = useRef(0);
+  const [onChatPage, setOnChatPage] = useState(false);
+  const [pageReadOnly, setPageReadOnly] = useState(false);
+  useLayoutEffect(() => {
+    chatPageRef.current = { on: onChatPage, readOnly: pageReadOnly };
+  }, [onChatPage, pageReadOnly]);
+  const lastRef = useRef<string | null>(null);
+  const beforeRef = useRef<string | null>(null);
+  const outsideRef = useRef<string | null>(null);
+  const here = `${location.pathname}${location.search}${location.hash}`;
+  const hereRef = useRef(here);
+  useLayoutEffect(() => {
+    hereRef.current = here;
+  });
+  useEffect(() => {
+    if (pagesRef.current > 0) return;
+    beforeRef.current = lastRef.current;
+    lastRef.current = here;
+  }, [here]);
+  const tracking = useMemo<Chat.ChatPageTracking>(
+    () => ({
+      enter: (page) => {
+        if (pagesRef.current === 0) {
+          outsideRef.current =
+            lastRef.current === hereRef.current
+              ? beforeRef.current
+              : lastRef.current;
+          setState((current) =>
+            current.open
+              ? { ...current, open: false, mode: 'docked' }
+              : current,
+          );
+          setOnChatPage(true);
+        }
+        pagesRef.current += 1;
+        const focus = page?.focus ?? null;
+        if (focus) pageFocusRef.current = focus;
+        return () => {
+          pagesRef.current -= 1;
+          if (pageFocusRef.current === focus) pageFocusRef.current = null;
+          if (pagesRef.current === 0) {
+            setOnChatPage(false);
+            setPageReadOnly(false);
+          }
+        };
+      },
+      composer: (composer) => {
+        pageFocusRef.current = composer?.focus ?? null;
+        setPageReadOnly(composer?.readOnly === true);
+      },
+      returnTo: () => outsideRef.current,
+    }),
     [],
   );
+  const toggleChat = useCallback(() => {
+    if (onChatPage) {
+      if (!pageReadOnly) pageFocusRef.current?.();
+    } else setState((current) => ({ ...current, open: !current.open }));
+  }, [onChatPage, pageReadOnly]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -1551,6 +1619,9 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
   const panel = useMemo<Chat.ChatPanelValue>(
     () => ({
       ...state,
+      open: available && state.open && !onChatPage,
+      onChatPage,
+      chatPageReadOnly: onChatPage && pageReadOnly,
       available,
       openChat,
       closeChat,
@@ -1597,6 +1668,8 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       lastAgentId,
       rememberAgent,
       state,
+      onChatPage,
+      pageReadOnly,
       available,
       openChat,
       closeChat,
@@ -1737,11 +1810,6 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       removed,
       registerItem,
     ],
-  );
-
-  const tracking = useMemo<Chat.ChatPageTracking>(
-    () => ({ enter: () => noop, composer: noop, returnTo: () => null }),
-    [],
   );
 
   return (
