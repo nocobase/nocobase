@@ -42,7 +42,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.settings-search",
     "title": "An administrator finds a setting by name in the settings menu",
-    "expected": "Typing part of a setting's or a category's name leaves only the matching entries, with their categories open; a search with no match says no settings match, and clearing it restores the categories the user had folded."
+    "expected": "Typing part of a setting's or a category's name leaves only the matching entries, with their categories held open even when a heading is clicked; a search with no match says no settings match, and clearing it restores the categories the user had folded."
   },
   {
     "key": "application.settings-groups",

@@ -31,8 +31,9 @@ import { NavigationItem } from './navigation-menu.js';
  * The System settings menu: a search box that filters the entries by their own or their category's name, then each
  * category as a group that folds under its heading, with its entry count. Every category starts open and keeps what
  * the viewer chose while they move between settings pages; a page opened from a folded category opens it again. While
- * a search is typed every matching category is open, and clearing it brings back what the viewer folded. In the
- * desktop icon mode the search box and headings hide and every entry keeps its icon.
+ * a search is typed every matching category is open and its heading cannot fold it, so clearing the search brings back
+ * exactly what the viewer folded before. In the desktop icon mode the search box and headings hide and every entry
+ * keeps its icon.
  */
 export function SettingsNavigation({
   items,
@@ -124,6 +125,7 @@ export function SettingsNavigation({
             label={title(group)}
             entries={children}
             expanded={iconOnly || Boolean(needle) || !folded.isFolded(group)}
+            searching={Boolean(needle)}
             onExpandedChange={(expanded) => folded.set(group, !expanded)}
             selectedKey={selectedKey}
             iconOnly={iconOnly}
@@ -138,6 +140,7 @@ function SettingsGroup({
   label,
   entries,
   expanded,
+  searching,
   onExpandedChange,
   selectedKey,
   iconOnly,
@@ -147,18 +150,23 @@ function SettingsGroup({
   readonly iconOnly: boolean;
   readonly entries: readonly RouteNavigationItem[];
   readonly expanded: boolean;
+  /** A search holds every matching category open, so its heading is disabled until the search is cleared. */
+  readonly searching: boolean;
   readonly onExpandedChange: (expanded: boolean) => void;
   readonly selectedKey: string | undefined;
 }): ReactElement {
   return (
     <Collapsible
       open={expanded}
-      onOpenChange={onExpandedChange}
+      disabled={searching}
+      onOpenChange={(open) => {
+        if (!searching) onExpandedChange(open);
+      }}
       render={<SidebarGroup aria-label={label} className='py-1' />}
     >
       <SidebarGroupLabel
         render={<CollapsibleTrigger tabIndex={iconOnly ? -1 : undefined} />}
-        className='w-full group-data-[collapsible=icon]:pointer-events-none cursor-pointer gap-1 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+        className='w-full group-data-[collapsible=icon]:pointer-events-none cursor-pointer gap-1 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-disabled:cursor-default data-disabled:hover:bg-transparent data-disabled:hover:text-sidebar-foreground/70'
       >
         <ChevronRight
           aria-hidden

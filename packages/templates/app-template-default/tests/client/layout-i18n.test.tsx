@@ -702,6 +702,13 @@ describe('configured shell', () => {
     await waitFor(() =>
       expect(link('Users')).toHaveAttribute('aria-current', 'page'),
     );
+    // While searching, a heading cannot fold its category, so clearing still brings back what the viewer folded.
+    fireEvent.change(search, { target: { value: 's' } });
+    fireEvent.click(account());
+    fireEvent.keyDown(system(), { key: ' ' });
+    fireEvent.click(system());
+    expect(account()).toHaveAttribute('aria-expanded', 'true');
+    expect(system()).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(within(menu).getByRole('button', { name: 'Clear search' }));
     expect(search).toHaveValue('');
     expect(search).toHaveFocus();
