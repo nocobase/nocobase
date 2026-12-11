@@ -24,7 +24,7 @@ import { Input } from './ui/input.js';
 import { MailRichTextEditor } from './mail-rich-text-editor.js';
 import { MailManagementFormActions } from './mail-management-form-actions.js';
 import { MailManagementListItem } from './mail-management-list-item.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailSelect } from './mail-select.js';
 
 export interface MailSignatureManagerProps {
   readonly accounts: readonly MailAccountView[];
@@ -476,33 +476,26 @@ export function MailSignatureManager({
         </div>
 
         <div className='grid gap-2'>
-          <label
-            className='text-sm font-medium'
-            htmlFor='mail-signature-account'
-          >
+          <span className='text-sm font-medium' id='mail-signature-account'>
             {t('settings.identities.account', {
               defaultValue: 'Mail account',
             })}
-          </label>
-          <NativeSelect
+          </span>
+          <MailSelect
+            aria-labelledby='mail-signature-account'
             disabled={busy || accounts.length === 0}
-            id='mail-signature-account'
-            onChange={(event) => selectAccount(event.target.value)}
+            onValueChange={selectAccount}
+            options={accounts.map((account) => ({
+              value: account.id,
+              label: account.displayName
+                ? `${account.displayName} · ${account.address}`
+                : account.address,
+            }))}
+            placeholder={t('settings.identities.chooseAccount', {
+              defaultValue: 'Select a mail account',
+            })}
             value={activeAccountId ?? ''}
-          >
-            <option disabled value=''>
-              {t('settings.identities.chooseAccount', {
-                defaultValue: 'Select a mail account',
-              })}
-            </option>
-            {accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.displayName
-                  ? `${account.displayName} · ${account.address}`
-                  : account.address}
-              </option>
-            ))}
-          </NativeSelect>
+          />
         </div>
 
         <div className='grid gap-2'>

@@ -83,12 +83,26 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   let user: ReturnType<typeof userEvent.setup>;
 
   const setFormValue = async (element: HTMLElement, value: string) => {
-    if (element instanceof HTMLSelectElement) {
-      await user.selectOptions(element, value);
+    // A Select is chosen in as a person does: open it and pick the option shown as `value`.
+    if (element.getAttribute('aria-haspopup') === 'listbox') {
+      await waitFor(() => expect(element).toBeEnabled());
+      await user.click(element);
+      await user.click(await screen.findByRole('option', { name: value }));
       return;
     }
     // Seed form state in one change so a timeout cannot leave pending keystrokes for the next test.
     fireEvent.change(element, { target: { value } });
+  };
+
+  /** What a Select offers: opens it, reads its options and closes it again. */
+  const optionsOf = async (trigger: HTMLElement) => {
+    await user.click(trigger);
+    const names = within(await screen.findByRole('listbox'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    return names;
   };
 
   const seedRichTextHtml = (editor: HTMLElement, html: string) => {
@@ -691,7 +705,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     });
     await setFormValue(
       within(drawer).getByRole('combobox', { name: 'Account' }),
-      'account-1',
+      'user@example.com',
     );
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -1509,9 +1523,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       await waitFor(() => expect(compose).toBeEnabled());
       await user.click(compose);
       await waitFor(() =>
-        expect(screen.getByLabelText('From address')).toHaveValue(
-          JSON.stringify(['account-1', 'identity-1']),
-        ),
+        expect(
+          screen.getByRole('combobox', { name: 'From address' }),
+        ).toHaveTextContent('user@example.com'),
       );
       await setFormValue(screen.getByLabelText('To'), 'recipient@example.com');
       await setFormValue(screen.getByLabelText('Subject'), 'Delivery status');
@@ -1623,7 +1637,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
     await renderPage(<MailWorkspacePage />);
 
-    expect(await screen.findByLabelText('Account')).toHaveValue('');
+    expect(
+      await screen.findByRole('combobox', { name: 'Account' }),
+    ).toHaveTextContent('All accounts');
     await waitFor(() =>
       expect(mail.listMessages).toHaveBeenCalledWith(
         expect.objectContaining({ accountId: undefined }),
@@ -1687,7 +1703,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(projects);
 
     await waitFor(() =>
-      expect(screen.getByLabelText('Account')).toHaveValue(''),
+      expect(
+        screen.getByRole('combobox', { name: 'Account' }),
+      ).toHaveTextContent('All accounts'),
     );
     expect(projects).toHaveAttribute('aria-current', 'page');
     await waitFor(() =>
@@ -1723,17 +1741,12 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
     await renderPage(<MailWorkspacePage />);
 
-    const accountSelect = await screen.findByLabelText('Account');
-    expect(
-      within(accountSelect).getByRole('option', {
-        name: 'first@example.com',
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(accountSelect).getByRole('option', {
-        name: 'second@example.com',
-      }),
-    ).toBeInTheDocument();
+    const accountSelect = await screen.findByRole('combobox', {
+      name: 'Account',
+    });
+    expect(await optionsOf(accountSelect)).toEqual(
+      expect.arrayContaining(['first@example.com', 'second@example.com']),
+    );
   });
 
   it('shows the standard folders and custom folders for a selected account', async () => {
@@ -1749,7 +1762,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ]);
 
     await renderPage(<MailWorkspacePage />);
-    await setFormValue(await screen.findByLabelText('Account'), 'account-1');
+    await setFormValue(
+      await screen.findByRole('combobox', { name: 'Account' }),
+      'user@example.com',
+    );
 
     await waitFor(() => {
       const folders = screen.getAllByRole('navigation', { name: 'Folders' })[1];
@@ -1963,7 +1979,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
     try {
       await renderPage(<MailWorkspacePage />);
-      await setFormValue(await screen.findByLabelText('Account'), 'account-1');
+      await setFormValue(
+        await screen.findByRole('combobox', { name: 'Account' }),
+        'user@example.com',
+      );
       await waitFor(() => {
         expect(mail.listMessages).toHaveBeenLastCalledWith(
           expect.objectContaining({ accountId: 'account-1' }),
@@ -2086,16 +2105,13 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       },
     ]);
     await renderPage(<MailWorkspacePage />);
-    const selector = await screen.findByLabelText('Account');
+    const selector = await screen.findByRole('combobox', { name: 'Account' });
     await waitFor(() =>
       expect(mail.listFolders).toHaveBeenCalledWith('account-1'),
     );
-    expect(
-      within(selector).getByRole('option', { name: 'user@example.com' }),
-    ).toBeVisible();
-    expect(
-      within(selector).queryByRole('option', { name: 'paused@example.com' }),
-    ).toBeNull();
+    const offered = await optionsOf(selector);
+    expect(offered).toContain('user@example.com');
+    expect(offered).not.toContain('paused@example.com');
     expect(mail.listFolders).not.toHaveBeenCalledWith('suspended');
   });
 
@@ -2786,9 +2802,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await renderPage(<MailWorkspacePage />);
     await user.click(await screen.findByRole('button', { name: 'Compose' }));
     const first = await screen.findByRole('dialog', { name: 'New message' });
-    await waitFor(() =>
+    await waitFor(async () =>
       expect(
-        within(first).getByLabelText('From address').querySelectorAll('option'),
+        await optionsOf(
+          within(first).getByRole('combobox', { name: 'From address' }),
+        ),
       ).toHaveLength(3),
     );
     await setFormValue(
@@ -2810,7 +2828,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await within(first).findByText('report.txt');
     await setFormValue(
       within(first).getByLabelText('From address'),
-      JSON.stringify(['account-2', 'identity-account-2']),
+      'account-2@example.com',
     );
     await waitFor(() =>
       expect(screen.getByRole('dialog', { name: 'New message' })).not.toBe(
@@ -2826,7 +2844,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
     await setFormValue(
       within(second).getByLabelText('From address'),
-      JSON.stringify(['account-1', 'identity-account-1']),
+      'account-1@example.com',
     );
     await waitFor(() =>
       expect(
@@ -2845,7 +2863,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(within(restored).getByText('report.txt')).toBeVisible();
     await setFormValue(
       within(restored).getByLabelText('From address'),
-      JSON.stringify(['account-3', 'identity-account-3']),
+      'account-3@example.com',
     );
     await waitFor(() =>
       expect(screen.getByRole('dialog', { name: 'New message' })).not.toBe(
@@ -2944,15 +2962,15 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(await screen.findByRole('button', { name: 'Compose' }));
     await screen.findByText('Account identities unavailable');
     const from = screen.getByRole('combobox', { name: 'From address' });
-    expect(within(from).getAllByRole('option')).toHaveLength(2);
+    expect(await optionsOf(from)).toHaveLength(2);
     expect(mail.listIdentities).not.toHaveBeenCalledWith('suspended');
     expect(mail.listIdentities).not.toHaveBeenCalledWith('receive-only');
     await setFormValue(
       screen.getByLabelText('Subject'),
       'Keep same-account content',
     );
-    await setFormValue(from, JSON.stringify(['account-1', 'alias']));
-    expect(from).toHaveValue(JSON.stringify(['account-1', 'alias']));
+    await setFormValue(from, 'alias@example.com');
+    expect(from).toHaveTextContent('alias@example.com');
     expect(screen.getByLabelText('Subject')).toHaveValue(
       'Keep same-account content',
     );

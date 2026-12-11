@@ -12,7 +12,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 
 import type {
   KnownMailFolderType,
@@ -29,7 +29,7 @@ import {
 } from '../lib/mail-folders.js';
 import { Button } from './ui/button.js';
 import { MailLabelColorDot } from './mail-label-tag.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailSelect } from './mail-select.js';
 
 export type MailboxSmartView = 'all' | 'unread' | 'starred';
 
@@ -99,6 +99,7 @@ export function MailboxSidebar({
   onSmartViewChange,
   smartView,
 }: MailboxSidebarProps): ReactElement {
+  const accountLabelId = useId();
   const [collapsedAccountIds, setCollapsedAccountIds] = useState<
     ReadonlySet<string>
   >(() => new Set());
@@ -149,26 +150,28 @@ export function MailboxSidebar({
 
   return (
     <aside className='flex h-full min-h-0 flex-col overflow-y-auto border-r bg-muted/20 p-3'>
-      <label className='grid gap-2 text-xs font-medium text-muted-foreground'>
-        {labels.account}
-        <NativeSelect
-          className='bg-background'
-          onChange={(event) => onAccountChange(event.target.value)}
+      <div className='grid gap-2 text-xs font-medium text-muted-foreground'>
+        <span id={accountLabelId}>{labels.account}</span>
+        <MailSelect
+          aria-labelledby={accountLabelId}
+          className='bg-background text-foreground'
+          onValueChange={onAccountChange}
+          options={[
+            { value: '', label: labels.allAccounts },
+            ...accounts.map((account) => ({
+              value: account.id,
+              label: `${account.address}${
+                labels.needsReauthorization &&
+                (account.status === 'reauthorizationRequired' ||
+                  account.status === 'revoked')
+                  ? ` — ${labels.needsReauthorization}`
+                  : ''
+              }`,
+            })),
+          ]}
           value={accountId}
-        >
-          <option value=''>{labels.allAccounts}</option>
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.address}
-              {labels.needsReauthorization &&
-              (account.status === 'reauthorizationRequired' ||
-                account.status === 'revoked')
-                ? ` — ${labels.needsReauthorization}`
-                : ''}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
+        />
+      </div>
 
       <nav aria-label={labels.folders} className='mt-4 space-y-1'>
         {inboxFolderItem
