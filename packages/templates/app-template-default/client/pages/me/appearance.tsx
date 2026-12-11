@@ -468,7 +468,7 @@ function PresetPreview({
           {PREVIEW_ROWS.map((row) => (
             <span
               key={row}
-              className='flex h-(--preview-row) shrink-0 items-center justify-between gap-2 border-b px-[0.375rem] last:border-b-0'
+              className='flex h-(--preview-row) shrink-0 items-center justify-between gap-2 border-b px-1.5 last:border-b-0'
             >
               <span className='h-[0.3125rem] w-2/5 rounded-xs bg-muted-foreground/45' />
               <span className='h-[0.3125rem] w-1/4 rounded-xs bg-muted' />

@@ -48,11 +48,11 @@ const { locale, locales, setLocale, switching } = useAppLocale();
 
 Both `useAppLocale()` and `useSyncServerLocale()` must run inside `AppClientRoot`. They use `useApiClient()` to send requests through the current application's shared API client, including its configured `api.baseURL` and request hooks. Tests rendering these hooks must provide application context too.
 
-| Field       | Meaning                                                                                |
-| ----------- | -------------------------------------------------------------------------------------- |
-| `locale`    | The language currently in use                                                          |
-| `locales`   | Every available language, each with a `label` in its own language and a `direction`    |
-| `setLocale` | Switches language and returns `{ locale, requestedLocale, fallback }` from the server  |
+| Field       | Meaning                                                                               |
+| ----------- | ------------------------------------------------------------------------------------- |
+| `locale`    | The language currently in use                                                         |
+| `locales`   | Every available language, each with a `label` in its own language and a `direction`   |
+| `setLocale` | Switches language and returns `{ locale, requestedLocale, fallback }` from the server |
 | `switching` | True while any control of the application is switching, for disabling every control   |
 
 A label reads as short as stays unambiguous — "中文" rather than "中文（中国）" — and keeps the region only when two enabled languages share a language and the region is what tells them apart.
