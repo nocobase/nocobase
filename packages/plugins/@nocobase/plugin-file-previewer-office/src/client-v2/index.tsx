@@ -8,15 +8,15 @@
  */
 
 import { Plugin } from '@nocobase/client-v2';
-import { filePreviewTypes } from '@nocobase/plugin-file-manager/client-v2';
+import { filePreviewTypes, wrapWithModalPreviewer } from '@nocobase/plugin-file-manager/client-v2';
 import { isOfficeFile } from './utils';
-import { OfficePreviewer } from './OfficePreviewer';
+import { createOfficePreviewer } from './OfficePreviewer';
 
 export class PluginFilePreviewerOfficeClientV2 extends Plugin {
   async load() {
     filePreviewTypes.add({
       match: isOfficeFile,
-      Previewer: OfficePreviewer,
+      Previewer: createOfficePreviewer(wrapWithModalPreviewer),
     });
   }
 }

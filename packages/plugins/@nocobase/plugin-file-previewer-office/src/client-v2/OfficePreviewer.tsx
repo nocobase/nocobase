@@ -10,35 +10,36 @@
 import React, { useCallback, useState } from 'react';
 import { ExportOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
-import { wrapWithModalPreviewer } from '@nocobase/plugin-file-manager/client-v2';
-import type { FilePreviewerProps } from '@nocobase/plugin-file-manager/client-v2';
+import type { FilePreviewerProps, wrapWithModalPreviewer } from '@nocobase/plugin-file-manager/client-v2';
 import { useT } from './locale';
 import type { OfficePreviewFile } from './utils';
 import { OfficeInlinePreviewer } from './OfficeInlinePreviewer';
 
-const OfficeModalPreviewer = wrapWithModalPreviewer(OfficeInlinePreviewer);
+export function createOfficePreviewer(wrapPreviewer: typeof wrapWithModalPreviewer) {
+  const OfficeModalPreviewer = wrapPreviewer(OfficeInlinePreviewer);
 
-export function OfficePreviewer(props: FilePreviewerProps) {
-  const t = useT();
-  const { file } = props;
-  const [preview, setPreview] = useState<{ file: OfficePreviewFile; url: string }>();
-  const onPreviewUrlChange = useCallback((url: string) => setPreview(url ? { file, url } : undefined), [file]);
-  const url = preview && preview.file === file ? preview.url : undefined;
-  return (
-    <OfficeModalPreviewer
-      {...props}
-      onPreviewUrlChange={typeof props.open === 'boolean' ? onPreviewUrlChange : undefined}
-      footerExtra={
-        <Button
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          disabled={!url}
-          icon={<ExportOutlined aria-hidden />}
-        >
-          {t('Open in new window')}
-        </Button>
-      }
-    />
-  );
+  return function OfficePreviewer(props: FilePreviewerProps) {
+    const t = useT();
+    const { file } = props;
+    const [preview, setPreview] = useState<{ file: OfficePreviewFile; url: string }>();
+    const onPreviewUrlChange = useCallback((url: string) => setPreview(url ? { file, url } : undefined), [file]);
+    const url = preview && preview.file === file ? preview.url : undefined;
+    return (
+      <OfficeModalPreviewer
+        {...props}
+        onPreviewUrlChange={typeof props.open === 'boolean' ? onPreviewUrlChange : undefined}
+        footerExtra={
+          <Button
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            disabled={!url}
+            icon={<ExportOutlined aria-hidden />}
+          >
+            {t('Open in new window')}
+          </Button>
+        }
+      />
+    );
+  };
 }
