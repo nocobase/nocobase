@@ -55,9 +55,14 @@ afterEach(async () => {
 });
 
 describe('standalone proxy', () => {
-  it.each(['https', 'wss'] as const)(
-    'forwards %s directly with a trusted certificate and closes its TLS connection on shutdown',
-    async (transport) => {
+  it.each([
+    ['https', false],
+    ['wss', false],
+    ['https', true],
+    ['wss', true],
+  ] as const)(
+    'forwards %s with a trusted certificate (pinned: %s) and closes TLS on shutdown',
+    async (transport, pinned) => {
       let intercepted = 0;
       const environmentProxy = createServer();
       environmentProxy.on('connect', (_request, socket) => {
@@ -67,7 +72,10 @@ describe('standalone proxy', () => {
       const environmentProxyUrl = await listen(environmentProxy);
       let received: IncomingMessage | undefined;
       const upstream = https.createServer(
-        { key: tlsFixture('server-key'), cert: tlsFixture('server-cert') },
+        {
+          key: tlsFixture('server-key'),
+          cert: tlsFixture(pinned ? 'wrong-host-cert' : 'server-cert'),
+        },
         (req, res) => {
           received = req;
           res.setHeader('set-cookie', 'session=child; Path=/crm/');
@@ -91,7 +99,11 @@ describe('standalone proxy', () => {
       setDefaultCACertificates([...previousCertificates, tlsFixture('ca')]);
       https.globalAgent = environmentAgent;
       try {
-        const { app, server, url } = await startProxy(() => target);
+        const origin = new URL(target);
+        if (pinned) origin.hostname = 'wrong.example.invalid';
+        const { app, server, url } = await startProxy(() =>
+          pinned ? { origin, address: target.hostname } : target,
+        );
         const connected = once(upstream, 'secureConnection');
         if (transport === 'https') {
           const response = await app.fetch(
@@ -113,7 +125,7 @@ describe('standalone proxy', () => {
         }
         expect(received?.url).toBe('/crm/?q=1');
         expect(received?.headers).toMatchObject({
-          host: new URL(url).host,
+          host: pinned ? origin.host : new URL(url).host,
           'x-forwarded-host': new URL(url).host,
           cookie: 'session=demo',
           origin: url,
@@ -128,8 +140,13 @@ describe('standalone proxy', () => {
         expect(intercepted).toBe(1);
 
         const [socket] = await connected;
-        expect(socket.destroyed).toBe(false);
-        const closed = once(socket, 'close');
+        if (pinned) expect(socket.servername).toBe(origin.hostname);
+        // Pinned HTTP does not keep a socket around after the response.
+        if (!pinned || transport === 'wss')
+          expect(socket.destroyed).toBe(false);
+        const closed = socket.destroyed
+          ? Promise.resolve()
+          : once(socket, 'close');
         await shutdownNodeAppServer(app, server, 'SIGTERM', {
           httpDrainTimeoutMs: 100,
           forceExitTimeoutMs: 1000,
@@ -187,7 +204,10 @@ describe('standalone proxy', () => {
               ? 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
               : 'ERR_TLS_CERT_ALTNAME_INVALID',
         });
-        const { app, url } = await startProxy(() => target);
+        const { app, url } = await startProxy(() => ({
+          origin: target,
+          address: target.hostname,
+        }));
         const response =
           transport === 'https'
             ? await app.fetch(new Request(`${url}/crm/`))
@@ -200,6 +220,100 @@ describe('standalone proxy', () => {
       }
     },
   );
+
+  it('does not turn child errors into failover or resend a write after a transport failure', async () => {
+    const submissions: string[] = [];
+    let fallbackRequests = 0;
+    const secondary = await listen(
+      createServer((_req, res) => {
+        fallbackRequests++;
+        res.end('secondary');
+      }),
+    );
+    const primary = await listen(
+      createServer((req, res) => {
+        if (req.method !== 'POST') {
+          res.writeHead(503).end('child error');
+          return;
+        }
+        req.setEncoding('utf8');
+        let data = '';
+        req.on('data', (chunk: string) => {
+          data += chunk;
+        });
+        req.on('end', () => {
+          submissions.push(data);
+          res.socket?.destroy();
+        });
+      }),
+    );
+    const failed = vi.fn();
+    const { app, url } = await startProxy(() => ({
+      origin: failed.mock.calls.length ? secondary : primary,
+      address: '127.0.0.1',
+      onConnectionFailure: failed,
+    }));
+    const browserUrl = `${url}/crm/api/records`;
+    const childError = await app.fetch(new Request(browserUrl));
+    expect(childError.status).toBe(503);
+    expect(await childError.text()).toBe('child error');
+    expect(failed).not.toHaveBeenCalled();
+
+    const interrupted = await app.fetch(
+      new Request(browserUrl, { method: 'POST', body: 'write once' }),
+    );
+    expect(interrupted.status).toBe(503);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(submissions).toEqual(['write once']);
+    expect(fallbackRequests).toBe(0);
+    expect(await (await app.fetch(new Request(browserUrl))).text()).toBe(
+      'secondary',
+    );
+    expect(fallbackRequests).toBe(1);
+  });
+
+  it('never retries an already submitted write after the caller times out', async () => {
+    const written = Promise.withResolvers<string>();
+    let fallbackRequests = 0;
+    const secondary = await listen(
+      createServer((_req, res) => {
+        fallbackRequests++;
+        res.end('secondary');
+      }),
+    );
+    const primary = await listen(
+      createServer((req) => {
+        req.setEncoding('utf8');
+        let body = '';
+        req.on('data', (chunk: string) => {
+          body += chunk;
+        });
+        req.on('end', () => written.resolve(body));
+      }),
+    );
+    let origin = primary;
+    const { app, url } = await startProxy(() => ({
+      origin,
+      address: '127.0.0.1',
+    }));
+    const controller = new AbortController();
+    const browserUrl = `${url}/crm/api/records`;
+    const submitted = app.fetch(
+      new Request(browserUrl, {
+        method: 'POST',
+        body: 'write once',
+        signal: controller.signal,
+      }),
+    );
+    expect(await written.promise).toBe('write once');
+    origin = secondary;
+    controller.abort(new DOMException('Timed out', 'TimeoutError'));
+    expect((await submitted).status).toBe(502);
+    expect(fallbackRequests).toBe(0);
+    expect(await (await app.fetch(new Request(browserUrl))).text()).toBe(
+      'secondary',
+    );
+  });
 
   it.each(['http', 'websocket'] as const)(
     'forwards %s directly when the global agent uses an environment proxy',
@@ -606,7 +720,7 @@ describe('standalone proxy', () => {
 });
 
 async function startProxy(
-  target: (request: Request) => URL | null,
+  target: NodeServerProxyOptions['target'],
   prepareHeaders?: NodeServerProxyOptions['prepareHeaders'],
 ) {
   const directory = mkdtempSync(path.join(tmpdir(), 'nocobase-proxy-'));
