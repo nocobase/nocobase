@@ -311,9 +311,7 @@ logging:
 # Configure this section only as a deployment operator.
 # config:
 #   store:
-#     type: database # none (default), database, or file. Hosted configuration requires database or none.
-#     path: storage/config-store.yml
-#     shared: false
+#     type: database # none (default) or a registered store such as database.
 #   locked: [logging.level]
 #   notifier:
 #     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides

@@ -1,8 +1,11 @@
 import {
-  appFileConfigStore,
+  configStoreRegistryToken,
   configStoreToken,
   resolveConfigStoreType,
+  type AppConfigStoreSettings,
 } from '../config/store-config.js';
+import { ConfigStoreProvider } from '../config/store-provider.js';
+import { configNodeStatusReaderToken } from '../config/sync.js';
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
 import { MailSenderFactoryProvider } from '../mailers/index.js';
@@ -236,6 +239,7 @@ export class Application<
       return dispatch(request, env);
     };
     this.addServiceProvider(MailSenderFactoryProvider);
+    this.addServiceProvider(ConfigStoreProvider);
     this.addServiceProvider(ConfigNotifierProvider);
     this.addServiceProvider(RouterProvider);
     if (this.usesDefaultWebSocket) {
@@ -465,8 +469,6 @@ export class Application<
   }
 
   private async startServiceProviders(): Promise<void> {
-    if (this.config.attachStore)
-      resolveConfigStoreType(this.config, this.managedConfig);
     const configIssues = await this.validateConfig();
     if (this.config.get('drive') || this.config.get('database')) {
       this.releaseStorage = await enterRunningApplication(this.paths);
@@ -497,14 +499,35 @@ export class Application<
     readonly allowInvalid?: boolean;
   }): Promise<void> {
     if (!this.config.attachStore) return;
-    const type = resolveConfigStoreType(this.config, this.managedConfig);
-    const store =
-      type === 'file'
-        ? appFileConfigStore(this.config, this.paths)
-        : type === 'database' && this.container.has(configStoreToken)
-          ? this.container.resolve(configStoreToken)
-          : undefined;
-    await this.config.attachStore(store, options);
+    const type = resolveConfigStoreType(this.config);
+    const registry = this.container.has(configStoreRegistryToken)
+      ? this.container.resolve(configStoreRegistryToken)
+      : undefined;
+    let store = undefined;
+    if (type !== 'none') {
+      if (this.container.has(configStoreToken)) {
+        store = this.container.resolve(configStoreToken);
+      } else if (registry?.has(type)) {
+        const context = {
+          config: this.config,
+          paths: this.paths,
+          managedConfig: this.managedConfig,
+          settings: this.config.get<AppConfigStoreSettings>('config') ?? {},
+        };
+        store = registry.create(type, context);
+        this.container.instance(configStoreToken, store);
+        if (!this.container.has(configNodeStatusReaderToken)) {
+          const reader = registry.createNodeStatusReader(type, context);
+          if (reader) {
+            this.container.instance(configNodeStatusReaderToken, reader);
+          }
+        }
+      }
+    }
+    await this.config.attachStore(store, {
+      ...options,
+      availableStores: registry?.list(),
+    });
   }
 
   /**

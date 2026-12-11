@@ -1,9 +1,8 @@
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 import {
-  configNodeStatusReaderToken,
   configNotifierToken,
-  configStoreToken,
+  configStoreRegistryToken,
   restartOrchestratorToken,
   type AppConfigStoreSettings,
 } from '@nocobase/app-server/config';
@@ -36,9 +35,6 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
     // Register a lazy store before the database provider migrates its default connection.
     if (config.get('database.default') === 'none' || !config.get('database'))
       return;
-    container.singleton(configNodeStatusReaderToken, () =>
-      createNodeStatusReader(connection),
-    );
     container.singleton(configSyncToken, () => {
       const settings = config.get<AppConfigStoreSettings>('config') ?? {};
       const logger = container.has(loggingToken)
@@ -59,15 +55,21 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
         logger,
       });
     });
-    container.singleton(configStoreToken, () =>
-      createDatabaseConfigStore({
-        connection,
-        secrets,
-        isSensitive: (path, value) =>
-          config.requiresSealing
-            ? config.requiresSealing(path, value)
-            : (config.isSensitive?.(path, value) ?? true),
-      }),
+    container.resolve(configStoreRegistryToken).register(
+      'database',
+      () =>
+        createDatabaseConfigStore({
+          connection,
+          secrets,
+          isSensitive: (path, value) =>
+            config.requiresSealing
+              ? config.requiresSealing(path, value)
+              : (config.isSensitive?.(path, value) ?? true),
+        }),
+      {
+        requiresDatabase: true,
+        createNodeStatusReader: () => createNodeStatusReader(connection),
+      },
     );
     // The secrets commands only register providers. Keep rotation registration independent of boot.
     secrets()?.registerStore(

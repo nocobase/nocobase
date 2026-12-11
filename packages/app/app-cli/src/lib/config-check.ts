@@ -48,7 +48,6 @@ export type ConfigCheckCode =
   | 'CONFIG_STORE_UNSEALABLE'
   | 'CONFIG_STORE_DISABLED'
   | 'CONFIG_STORE_UNAVAILABLE'
-  | 'CONFIG_STORE_FILE_UNDER_HOST'
   | 'CONFIG_READ_BEFORE_STORE';
 
 export type ConfigCheckFinding =
@@ -220,17 +219,6 @@ export async function runConfigCheck(
           if (issue.level === 'error') continue;
           findings.push(validationFinding(issue));
         }
-      } else if (
-        error instanceof Error &&
-        'code' in error &&
-        error.code === 'CONFIG_STORE_FILE_UNDER_HOST'
-      ) {
-        findings.push({
-          level: 'error',
-          code: error.code,
-          key: 'config.store.type',
-          message: error.message,
-        });
       } else throw error;
     }
     // The rules each section declares with defineAppConfig, the same ones a start enforces.

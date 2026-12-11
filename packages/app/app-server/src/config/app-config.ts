@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -671,20 +671,6 @@ export class AppConfig {
     return copies;
   }
 
-  public assertSeparateStoreFile(filePath: string): void {
-    if (
-      this.sources.some(
-        (source) =>
-          source.filePath &&
-          canonicalFile(source.filePath) === canonicalFile(filePath),
-      )
-    ) {
-      throw new ConfigStoreUnavailableError(
-        'Use a dedicated configuration store file separate from the deployment configuration.',
-      );
-    }
-  }
-
   public setRuntimeHooks(hooks: AppConfigRuntimeHooks): void {
     this.hooks = { ...this.hooks, ...hooks };
   }
@@ -699,9 +685,11 @@ export class AppConfig {
     {
       previewRestart = false,
       allowInvalid = false,
+      availableStores,
     }: {
       readonly previewRestart?: boolean;
       readonly allowInvalid?: boolean;
+      readonly availableStores?: readonly string[];
     } = {},
   ): Promise<void> {
     return this.enqueue(async () => {
@@ -713,18 +701,22 @@ export class AppConfig {
       if (this.issues.length && !allowInvalid)
         throw new AppConfigInvalidError(issues);
       const startupWarnings: AppConfigWarning[] = [];
-      // Only an explicit database selection without the plugin is worth a warning.
+      // Warn when deployment or environment explicitly requests a non-`none` store without a registered backend.
       const selected = mergedConfig(
         new Config(),
         candidate.sources.deployed,
         candidate.sources.env,
       ).get('config.store.type');
-      if (!store && selected === 'database') {
+      if (!store && typeof selected === 'string' && selected !== 'none') {
+        const available =
+          availableStores && availableStores.length > 0
+            ? ` (registered: ${availableStores.join(', ')})`
+            : '';
         startupWarnings.push(
           warning(
             'CONFIG_STORE_DISABLED',
             'config.store.type',
-            'The database configuration store is not registered. Runtime writes are disabled.',
+            `Configuration store "${selected}" is not registered${available}. Runtime writes are disabled.`,
           ),
         );
       }
@@ -1205,7 +1197,10 @@ export class AppConfig {
           { path: change.path },
         );
       }
-      if (store.name === 'file' && this.requiresSealing(change.path, value)) {
+      if (
+        store.supportsSecrets === false &&
+        this.requiresSealing(change.path, value)
+      ) {
         throw new ConfigStoreError(
           'CONFIG_SECRET_REQUIRES_SEALED_STORE',
           'Use a sealed configuration store for sensitive values.',
@@ -1691,14 +1686,6 @@ function warningsOf(issues: readonly ConfigIssue[]): AppConfigWarning[] {
   return issues.filter(
     (issue): issue is AppConfigWarning => issue.level === 'warning',
   );
-}
-
-function canonicalFile(filePath: string): string {
-  try {
-    return realpathSync(filePath);
-  } catch {
-    return path.resolve(filePath);
-  }
 }
 
 function configFileSource(

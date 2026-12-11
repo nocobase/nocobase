@@ -87,13 +87,6 @@ export function configFileCommandError(
       details: error.details,
     });
   }
-  if (
-    error instanceof Error &&
-    'code' in error &&
-    error.code === 'CONFIG_STORE_FILE_UNDER_HOST'
-  ) {
-    return new CommandError(error.message, { code: error.code });
-  }
   if (error instanceof ConfigInitError) {
     return new CommandError(error.message, {
       code: configErrorCode(error.reason),

@@ -295,7 +295,7 @@ export async function readConfigStatus(
       const errors = issues.map(({ path, message }) => ({ path, message }));
       const reported = errors.length ? { errors } : {};
       if (
-        store.name !== 'database' ||
+        store.name === 'none' ||
         !app.container.has(configNodeStatusReaderToken)
       )
         return {
@@ -303,8 +303,8 @@ export async function readConfigStatus(
           ...reported,
           hint:
             store.name === 'none'
-              ? 'The configuration store is off or its plugin is not registered, so there is no shared node status. Register @nocobase/app-plugin-config and set config.store.type to database.'
-              : 'Node status is kept only by the database store.',
+              ? 'The configuration store is off or its backend plugin is not registered, so there is no shared node status. Set config.store.type to a registered store such as database.'
+              : `The "${store.name}" configuration store does not provide shared node status.`,
         };
       const reader = app.container.resolve(configNodeStatusReaderToken);
       const notifier = app.container.resolve(configNotifierToken);

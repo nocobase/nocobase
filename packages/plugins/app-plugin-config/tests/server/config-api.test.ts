@@ -7,12 +7,21 @@ import path from 'node:path';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
+  configNodeStatusReaderToken,
   configNotifierRegistryToken,
+  configNotifierToken,
+  configStoreRegistryToken,
   restartOrchestratorToken,
   summarizeConfigNodes,
   type ConfigChangeListener,
+  type ConfigNodeStatus,
   type RestartOrchestrator,
 } from '@nocobase/app-server/config';
+import {
+  applyConfigStoreChanges,
+  ConfigRevisionConflictError,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import type { AppRestartOrchestrator } from '@nocobase/app-server/runtime';
@@ -68,6 +77,78 @@ class SharedBusProvider extends ServiceProvider<AppPluginApplication> {
         };
       },
       { sharing: 'shared' },
+    );
+  }
+}
+
+/** A custom store registered through `configStoreRegistryToken` without a node-status reader. */
+class CustomStoreProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name: string = 'test/custom-store';
+  public override register(): void {
+    let version = 0;
+    let snapshot: ConfigStoreSnapshot = { revision: 'c-0', entries: {} };
+    this.app.container
+      .resolve(configStoreRegistryToken)
+      .register('custom', () => ({
+        name: 'custom',
+        shared: false,
+        read: () => Promise.resolve(snapshot),
+        write(changes, options) {
+          if (options.expectedRevision !== snapshot.revision)
+            return Promise.reject(new ConfigRevisionConflictError());
+          version += 1;
+          snapshot = {
+            revision: `c-${version}`,
+            entries: applyConfigStoreChanges(snapshot.entries, changes),
+          };
+          return Promise.resolve(snapshot);
+        },
+      }));
+  }
+}
+
+/** A custom store that pairs its own `createNodeStatusReader`, bound when active without colliding with database. */
+class CustomStoreWithNodesProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name: string = 'test/custom-store-with-nodes';
+  public override register(): void {
+    let version = 0;
+    let snapshot: ConfigStoreSnapshot = { revision: 'r-0', entries: {} };
+    const nodes = (): readonly ConfigNodeStatus[] => [
+      {
+        nodeId: 'remote-node-1',
+        startedAt: new Date().toISOString(),
+        heartbeatAt: new Date().toISOString(),
+        storeRevision: snapshot.revision,
+        deploymentRevision: 'dep-1',
+        envRevision: 'env-1',
+        pendingRestart: [],
+        pendingRestartAll: [],
+        errors: [],
+      },
+    ];
+    this.app.container.resolve(configStoreRegistryToken).register(
+      'customWithNodes',
+      () => ({
+        name: 'customWithNodes',
+        shared: true,
+        read: () => Promise.resolve(snapshot),
+        write(changes, options) {
+          if (options.expectedRevision !== snapshot.revision)
+            return Promise.reject(new ConfigRevisionConflictError());
+          version += 1;
+          snapshot = {
+            revision: `r-${version}`,
+            entries: applyConfigStoreChanges(snapshot.entries, changes),
+          };
+          return Promise.resolve(snapshot);
+        },
+      }),
+      {
+        createNodeStatusReader: () => ({
+          storeRevision: () => Promise.resolve(snapshot.revision),
+          nodes: () => Promise.resolve(nodes()),
+        }),
+      },
     );
   }
 }
@@ -178,6 +259,16 @@ async function routerFor(
     container.instance(
       configSyncToken,
       fixture.application.container.resolve(configSyncToken),
+    );
+  if (sync && fixture.application.container.has(configNodeStatusReaderToken))
+    container.instance(
+      configNodeStatusReaderToken,
+      fixture.application.container.resolve(configNodeStatusReaderToken),
+    );
+  if (fixture.application.container.has(configNotifierToken))
+    container.instance(
+      configNotifierToken,
+      fixture.application.container.resolve(configNotifierToken),
     );
   const router = await configRoutes.createRouter({
     container,
@@ -469,7 +560,7 @@ describe('configuration API', () => {
   });
 
   it.each([
-    { store: 'file', sync: true, database: undefined },
+    { store: 'custom', sync: true, database: undefined },
     { store: 'none', sync: true, database: undefined },
     { store: 'database', sync: false, database: undefined },
     { store: 'database', sync: true, database: 'none' as const },
@@ -479,7 +570,10 @@ describe('configuration API', () => {
       const env = { APP_CONFIG_STORE: store };
       const fixture = database
         ? await withoutDatabase(env)
-        : await application({ env });
+        : await application({
+            env,
+            providers: store === 'custom' ? [CustomStoreProvider] : [],
+          });
       if (database)
         expect(fixture.application.container.has(configSyncToken)).toBe(false);
       const { call, container } = await routerFor(fixture, () => 'update', {
@@ -496,8 +590,8 @@ describe('configuration API', () => {
       expect(
         await call('POST', '/config/restart', { scope: 'auto', force: true }),
       ).toMatchObject({ status: 202, body: { data: { scope: 'rolling' } } });
-      if (store !== 'file') return;
-      // A conflict reports the YAML store's own revision, not the database's.
+      if (store !== 'custom') return;
+      // A conflict reports the custom store's own revision, not the database's.
       const revision = list.body.meta.revision.store as string;
       const write = await call('PATCH', '/config', {
         expectedRevision: revision,
@@ -516,6 +610,42 @@ describe('configuration API', () => {
       expect(write.body.data.revision).not.toBe('1');
     },
   );
+
+  it('serves GET /config/status from a custom store that pairs its own node-status reader', async () => {
+    const fixture = await application({
+      env: { APP_CONFIG_STORE: 'customWithNodes' },
+      providers: [CustomStoreWithNodesProvider],
+    });
+    const { call } = await routerFor(fixture, () => 'update');
+    const list = await call('GET', '/config');
+    expect(list.status).toBe(200);
+    expect(list.body.meta.status.store).toEqual({
+      name: 'customWithNodes',
+      shared: true,
+    });
+    const write = await call('PATCH', '/config', {
+      expectedRevision: 'r-0',
+      changes: [{ op: 'set', path: 'feature.label', value: 'remote-next' }],
+    });
+    expect(write.status).toBe(200);
+    expect(write.body.data.revision).toBe('r-1');
+    const status = await call('GET', '/config/status');
+    expect(status).toMatchObject({
+      status: 200,
+      body: {
+        data: {
+          storeRevision: 'r-1',
+          nodes: { total: 1, online: 1, applied: 1 },
+          items: [
+            expect.objectContaining({
+              nodeId: 'remote-node-1',
+              storeRevision: 'r-1',
+            }),
+          ],
+        },
+      },
+    });
+  });
 
   it('declares every route in the API document', async () => {
     const fixture = await application();

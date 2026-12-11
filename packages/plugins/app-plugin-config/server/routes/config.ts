@@ -8,7 +8,9 @@ import {
   AppConfigRevisionConflictError,
   configItemActions,
   configNodeStatusReaderToken,
+  configNotifierToken,
   restartOrchestratorToken,
+  summarizeConfigNodes,
   type AppConfigAccessor,
 } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -156,16 +158,19 @@ type Config = AppConfigAccessor &
     >
   >;
 
-/** Node status lives in the database store's tables; a YAML store, no store or no database keeps none. */
+/** Node status requires an active store that provides a node status reader. */
 function nodeStatusUnavailable(store: string): ApiError {
   return new ApiError({
     status: 'FAILED_PRECONDITION',
     reason: 'CONFIG_NODE_STATUS_UNAVAILABLE',
     domain: CONFIG_NAMESPACE,
-    message: `Node status is kept only by the database configuration store; this application uses ${store === 'none' ? 'no store' : `the ${store} store`}.`,
+    message:
+      store === 'none'
+        ? 'Node status requires an enabled configuration store; this application uses no store.'
+        : `The "${store}" configuration store does not provide shared node status.`,
     metadata: {
       store,
-      hint: 'Read GET /api/config for this instance. Set config.store.type to database to track every instance.',
+      hint: 'Read GET /api/config for this instance. Set config.store.type to a store that tracks node status, such as database.',
     },
   });
 }
@@ -219,13 +224,11 @@ const route: AppApiRouteContribution<AppPluginApplication> =
 
     router
       .onError(async (error, context) => {
-        // A conflict the store itself detected during the write carries no revision; read the authoritative one.
-        // Only the database store has a revision to read apart from the store itself.
+        // A conflict the store itself detected during the write carries no revision; read the authoritative one when available.
         const current =
           error instanceof ConfigStoreError &&
           error.code === 'CONFIG_REVISION_CONFLICT' &&
           !(error instanceof AppConfigRevisionConflictError) &&
-          config.status().store.name === 'database' &&
           container.has(configNodeStatusReaderToken)
             ? await container
                 .resolve(configNodeStatusReaderToken)
@@ -396,20 +399,39 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             action: 'config.application/read',
           }),
           description:
-            'Summarizes the node status table: how many instances are online, run the latest store revision, wait for a restart or report errors, whether their deployment or environment layers differ, and a warning when several instances run with a notifier that reaches only its own process. Only the database store keeps node status. Requires `settings:config.application` `read`.',
+            'Summarizes the node status of every instance: how many instances are online, run the latest store revision, wait for a restart or report errors, whether their deployment or environment layers differ, and a warning when several instances run with a notifier that reaches only its own process. Requires an active store that provides node status (such as `database`) and `settings:config.application` `read`.',
           responses: {
             200: dataResponse(ConfigStatusSchema),
             ...apiErrorResponses,
             400: apiErrorResponse(
               400,
-              'The application uses the YAML store or no store, which keep no node status (`CONFIG_NODE_STATUS_UNAVAILABLE`).',
+              'The application uses no store or a store that keeps no node status (`CONFIG_NODE_STATUS_UNAVAILABLE`).',
             ),
           },
         }),
         async (context) => {
           const service = sync();
-          if (!service) throw nodeStatusUnavailable(config.status().store.name);
-          return context.json({ data: await service.status() });
+          if (service) return context.json({ data: await service.status() });
+          const storeName = config.status().store.name;
+          if (
+            storeName === 'none' ||
+            !container.has(configNodeStatusReaderToken)
+          )
+            throw nodeStatusUnavailable(storeName);
+          const reader = container.resolve(configNodeStatusReaderToken);
+          const notifier = container.has(configNotifierToken)
+            ? container.resolve(configNotifierToken)
+            : { adapter: 'inProcess', sharing: 'local' as const };
+          return context.json({
+            data: summarizeConfigNodes({
+              storeRevision: await reader.storeRevision(),
+              nodes: await reader.nodes(),
+              notifier: {
+                adapter: notifier.adapter,
+                sharing: notifier.sharing,
+              },
+            }),
+          });
         },
       )
       .post(
@@ -428,7 +450,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             action: 'config.application/update',
           }),
           description:
-            "Asks the registered restart orchestrator, such as the Host, to restart instances and answers `202` once it accepted. `auto` restarts all instances when a waiting setting needs it and one at a time otherwise. Without the database store, only this instance's waiting settings count. Without an orchestrator, restart the instances by hand. Requires `settings:config.application` `update`.",
+            "Asks the registered restart orchestrator, such as the Host, to restart instances and answers `202` once it accepted. `auto` restarts all instances when a waiting setting needs it and one at a time otherwise. Without a store that tracks node status, only this instance's waiting settings count. Without an orchestrator, restart the instances by hand. Requires `settings:config.application` `update`.",
           responses: {
             202: dataResponse(ConfigRestartSchema, 'Restart requested.'),
             ...apiErrorResponses,
@@ -455,7 +477,11 @@ const route: AppApiRouteContribution<AppPluginApplication> =
                   orchestrator: container.has(restartOrchestratorToken)
                     ? container.resolve(restartOrchestratorToken)
                     : undefined,
-                  nodes: [],
+                  nodes: container.has(configNodeStatusReaderToken)
+                    ? await container
+                        .resolve(configNodeStatusReaderToken)
+                        .nodes()
+                    : [],
                 },
                 request,
               );

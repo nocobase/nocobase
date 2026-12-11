@@ -79,8 +79,16 @@ export {
 export * from './sync.js';
 export { isCredentialProperty, redactConnection } from './credentials.js';
 export { ConfigNotifierProvider } from './notifier-provider.js';
+export { ConfigStoreProvider } from './store-provider.js';
 export {
+  configStoreRegistryToken,
   configStoreToken,
+  createConfigStoreRegistry,
   defineConfigStoreSettings,
+  resolveConfigStoreType,
   type AppConfigStoreSettings,
+  type ConfigStoreFactory,
+  type ConfigStoreFactoryContext,
+  type ConfigStoreRegistrationOptions,
+  type ConfigStoreRegistry,
 } from './store-config.js';
