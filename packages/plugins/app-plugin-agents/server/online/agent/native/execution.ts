@@ -1,6 +1,12 @@
-import { createHash } from 'node:crypto';
-import type { ModelUsageRecorder } from '../../../core/reports/model-usage.js';
-import { modelFailureDiagnostic, textTokensOf } from '../../gateway.js';
+import { ApiError } from '@nocobase/app-server/router';
+import { AGENTS_ERROR_DOMAIN } from '@nocobase/agent-protocol';
+import { chatAgentId } from '../../../core/agents/agent.service.js';
+import type { OnlineTurnRecorder } from '../../../core/runs/online-turns.js';
+import {
+  ModelError,
+  modelFailureDiagnostic,
+  textTokensOf,
+} from '../../gateway.js';
 import type { NativeExecutionRequest } from './types.js';
 import { WebSearchBudget } from '../../search/budget.js';
 import { validateWebSearch, type OnlineAgentWebSearch } from '../web-search.js';
@@ -54,30 +60,12 @@ import type { ModelRef, ReasoningLevel } from '../../../../shared/models.js';
 import { conflict, invalid } from '../../../kernel/errors.js';
 import type { IdSource } from '../../../kernel/ids.js';
 import type { OnlineAgentConfigurator } from '../configuration.js';
-import { CHAT_AGENT_SCOPE } from '../chat-agent-scope.js';
 import type { OnlineAgentSessionManager } from '../contracts.js';
 import type { OnlineAgentCall } from '../persistence/types.js';
 import type {
   NativeExecution,
   NativeAcceptance as Acceptance,
 } from './types.js';
-
-function usageSource(
-  selected: readonly string[],
-  conversationSource: string,
-): string {
-  // A Chat Agent's default skills are not a behavior of their own: its usage stays the panel's.
-  const scopes = selected.filter((scope) => scope !== CHAT_AGENT_SCOPE);
-  // Application-defined native assistants share the built-in agent ID and select their behavior by scope.
-  const source = scopes.length
-    ? `agents.online:${scopes.map((scope) => scope.replaceAll('%', '%25').replaceAll('+', '%2B')).join('+')}`
-    : conversationSource === 'panel' || conversationSource === 'chat'
-      ? 'agents.online'
-      : `agents.online@${conversationSource}`;
-  if (source.length <= 64) return source;
-  const suffix = createHash('sha256').update(source).digest('hex').slice(0, 32);
-  return `agents.online#${suffix}`;
-}
 
 export class NativeOnlineAgent {
   private responses = new Map<string, UIStreamChannel>();
@@ -92,7 +80,7 @@ export class NativeOnlineAgent {
       resolver?: ServiceResolver;
       webSearch?: OnlineAgentWebSearch;
       fileInputs?: NativeFileInputs;
-      modelUsage?: ModelUsageRecorder;
+      onlineTurns?: OnlineTurnRecorder;
       model(ref: ModelRef, sessionId: string): Promise<LanguageModel>;
       onError(error: unknown): void;
       complete(
@@ -118,6 +106,41 @@ export class NativeOnlineAgent {
     if (execution && !response) return null;
     return this.deps.uiStreams.receive(userId, id, response);
   }
+
+  private async resolveSendModel(
+    id: string,
+    selected: ModelRef,
+    allowed: readonly string[],
+    signal: AbortSignal,
+  ): Promise<{ selected: ModelRef; model: LanguageModel }> {
+    const selectedKey = `${selected.modelService}/${selected.model}`;
+    for (const key of new Set([selectedKey, ...allowed])) {
+      signal.throwIfAborted();
+      const separator = key.indexOf('/');
+      if (separator < 1 || separator === key.length - 1) continue;
+      const ref =
+        key === selectedKey
+          ? selected
+          : {
+              modelService: key.slice(0, separator),
+              model: key.slice(separator + 1),
+            };
+      try {
+        return { selected: ref, model: await this.deps.model(ref, id) };
+      } catch (error) {
+        // An absent, disabled, or unlisted model can be skipped before the provider is called.
+        if (!(error instanceof ModelError) || error.code !== 'config')
+          throw error;
+      }
+    }
+    throw new ApiError({
+      domain: AGENTS_ERROR_DOMAIN,
+      status: 'FAILED_PRECONDITION',
+      reason: 'MODEL_UNAVAILABLE',
+      message: 'No allowed model is available for this conversation.',
+    });
+  }
+
   async run(
     context: OnlineAgentContext,
     id: string,
@@ -142,11 +165,11 @@ export class NativeOnlineAgent {
     let model: LanguageModel;
     let afterSeq: number;
     const executionId = approval?.executionId ?? this.deps.ids.next();
+    const startedAt = new Date();
     let messageId: string;
     let toolContext!: OnlineAgentToolContext;
     let instructions = '';
     let selected: ModelRef;
-    let conversationSource: string;
     const pending: Promise<unknown>[] = [];
     const begun = new Set<string>();
     const ended = new Set<string>();
@@ -175,7 +198,6 @@ export class NativeOnlineAgent {
     try {
       const session = await this.deps.sessions.load(context.user.id, id);
       background = session.kind === 'background';
-      conversationSource = session.source;
       config = input?.overrides
         ? await this.deps.configurator.resolve(
             context,
@@ -206,6 +228,16 @@ export class NativeOnlineAgent {
       assertRunnableThinking(config);
       // The level goes to the SDK as it is; the provider's default when neither a scope nor the conversation names one.
       thinking = config.thinking ?? 'provider-default';
+      const sendModel =
+        request.kind === 'append' && !background
+          ? await this.resolveSendModel(
+              id,
+              selected,
+              config.model ?? [],
+              execution.abort.signal,
+            )
+          : undefined;
+      if (sendModel) selected = sendModel.selected;
       const changedModel =
         selected.modelService !== session.model.modelService ||
         selected.model !== session.model.model;
@@ -216,7 +248,7 @@ export class NativeOnlineAgent {
         this.deps.webSearch,
         changedModel && input?.overrides?.webSearch === undefined,
       );
-      model = await this.deps.model(selected, id);
+      model = sendModel?.model ?? (await this.deps.model(selected, id));
       const searchBudget = new WebSearchBudget();
       const entryContext: Omit<OnlineAgentToolContext, 'execution'> =
         Object.freeze({
@@ -445,7 +477,7 @@ export class NativeOnlineAgent {
     let fileInputFailure: FileInputFailureReason | undefined;
     let modelFailure: ReturnType<typeof modelFailureDiagnostic>;
     let finishChunk: NativeUIChunk = { type: 'finish' };
-    const modelUsage = this.deps.modelUsage;
+    const onlineTurns = this.deps.onlineTurns;
     let usage: ReturnType<typeof textTokensOf> | undefined;
     output?.write({ type: 'start', messageId, messageMetadata: metadata });
     try {
@@ -502,7 +534,7 @@ export class NativeOnlineAgent {
         stopWhen: stepCountIs(20),
         // A call can report usage before its tools settle, even if the SDK never finishes that step.
         onLanguageModelCallEnd: ({ usage: reported }) => {
-          if (!modelUsage) return;
+          if (!onlineTurns) return;
           const tokens = textTokensOf(reported);
           usage = usage
             ? {
@@ -619,16 +651,25 @@ export class NativeOnlineAgent {
       execution.abort.abort();
       accepted.resolve(afterSeq);
     }
-    if (modelUsage && usage)
-      await modelUsage
+    // Recorded once the turn ended, outside its stream: a failure to record is logged and never fails the answer.
+    if (onlineTurns && usage)
+      await onlineTurns
         .record({
-          purpose: 'text',
-          source: usageSource(config.scope, conversationSource),
-          modelService: selected.modelService,
+          executionId,
+          // A conversation's Chat Agent is the one of the model service and model that answered, as its list says.
+          agentId:
+            config.agentId && config.agentId !== 'online'
+              ? config.agentId
+              : chatAgentId(selected.modelService, selected.model),
+          conversationId: id,
+          userId: context.user.id,
           // Prices are configured for the selected catalog ID.
+          modelService: selected.modelService,
           model: selected.model,
+          effort: thinking ?? null,
+          status: outcome,
+          startedAt,
           ...usage,
-          units: 1,
         })
         .catch((error: unknown) => this.deps.onError(error));
     await Promise.allSettled(pending);

@@ -117,7 +117,10 @@ export interface AppHostOptions {
   trustedApps?: boolean;
   /** Where a managed Host records deployment outcomes (`getOperation`); in memory when omitted. */
   operations?: OperationLog;
+  /** Where a managed Host persists its capacity policy. */
+  controlDir?: string;
   maxActiveApps?: number;
+  evictIdleOnCapacity?: boolean;
   memoryBudget?: import('./app-registry.ts').AppMemoryBudget;
   artifactRead?: import('./artifact-read.ts').ArtifactReadOptions;
   artifactWorker?: import('./artifact-worker-options.js').ArtifactWorkerConfig;
@@ -189,6 +192,7 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
     resolveFactory: (definition) => moduleLoader.resolveFactory(definition),
     backends,
     maxActiveApps: options.maxActiveApps,
+    evictIdleOnCapacity: options.evictIdleOnCapacity,
     memoryBudget: options.memoryBudget,
     idleTtlMs: options.idleTtlMs,
     evictionIntervalMs: options.evictionIntervalMs,
@@ -208,6 +212,7 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
     deploymentCatalog,
     artifactResolver,
     operations: options.operations,
+    controlDir: options.controlDir,
   });
 
   const handleRequest = async (
@@ -548,6 +553,7 @@ export async function startAppHostFromEnv(
     appVolumesDir: config.appVolumesDir,
     artifact: config.artifact,
     maxActiveApps: config.maxActiveApps,
+    evictIdleOnCapacity: config.evictIdleOnCapacity,
     memoryBudget: config.memoryBudget,
     artifactRead: config.artifactRead,
     artifactWorker: config.artifactWorker,
@@ -558,6 +564,7 @@ export async function startAppHostFromEnv(
     logging: config.logging,
     trustedApps: config.trustedApps,
     operations,
+    controlDir: config.controlDir,
     ...(options.backends
       ? {
           backends: (services: AppHostBackendServices) =>

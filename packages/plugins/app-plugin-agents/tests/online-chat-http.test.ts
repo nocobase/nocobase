@@ -18,9 +18,17 @@ import {
 import { OnlineAgentService } from '../server/online/agent/service.js';
 import { createSessionManager } from '../server/online/agent/persistence/manager.js';
 import { createChatAttachments } from '../server/core/conversations/attachments.js';
+import { startMockOpenAI } from './mock-openai.js';
 
 let h: Harness;
 let service: OnlineAgentService;
+const onlineContext = (id: string) => ({
+  user: { id },
+  authorization: {
+    identity: { principal: { type: 'user', id } },
+  } as AuthorizationContext,
+  credentials: { fixture: id },
+});
 afterEach(async () => {
   await service?.shutdown();
   await h?.close();
@@ -443,6 +451,299 @@ it.each(['static', 'provider'])(
           measurements: f.measurements,
         }) + '\n',
       );
+  },
+);
+
+it.each(['deleted', 'disabled', 'exhausted', 'available'] as const)(
+  'selects a model when sending to an existing scoped conversation (%s)',
+  async (state) => {
+    h = await createHarness({ chatAgents: false });
+    const upstream = await startMockOpenAI();
+    try {
+      const services = h.services.models.services;
+      for (const [title, value] of [
+        ['current', 'chat'],
+        ['skipped', 'chat'],
+        ['backup', 'org/first'],
+        ['another', 'second'],
+        ['outside', 'unlisted'],
+      ]) {
+        await services.create({
+          title,
+          provider: 'openai-compatible',
+          baseUrl: upstream.url,
+          models: [{ value }],
+        });
+      }
+      const selectedModel = { modelService: 'current', model: 'chat' };
+      const allowed = [
+        'skipped/chat',
+        'backup/org/first',
+        'another/second',
+        'current/chat',
+      ];
+      h.services.onlineAgent.configurator.registerOnlineAgentScope('scoped', {
+        model: allowed,
+      });
+      const created = await h.request('POST', '/agents/conversations', {
+        user: 'alice',
+        body: { config: { scope: ['scoped'] }, selectedModel },
+      });
+      expect(created.status).toBe(201);
+      const path = `/agents/conversations/${created.body.data.id}`;
+      const send = (id: string, text: string, model?: typeof selectedModel) =>
+        h.request('POST', `${path}/messages`, {
+          user: 'alice',
+          body: {
+            message: { id, role: 'user', parts: [{ type: 'text', text }] },
+            ...(model ? { selectedModel: model } : {}),
+          },
+        });
+      const initial = await send('initial', 'Start the conversation.');
+      expect(initial.status).toBe(200);
+      expect(initial.body).toContain('Hello.');
+
+      await services.update('skipped', { enabled: false });
+      if (state === 'deleted') await services.remove('current');
+      if (state === 'disabled' || state === 'exhausted')
+        await services.update('current', { enabled: false });
+      if (state === 'exhausted') {
+        await services.remove('backup');
+        await services.update('another', { enabled: false });
+      }
+
+      const reply = await send(
+        'continue',
+        'Continue the conversation.',
+        state === 'disabled' ? selectedModel : undefined,
+      );
+      const config = await h.request('GET', `${path}/config`, {
+        user: 'alice',
+      });
+      expect(config.body.data.model).toEqual(allowed);
+      if (state === 'exhausted') {
+        expect(reply.status).toBe(400);
+        expect(reply.body).toMatchObject({
+          error: {
+            status: 'FAILED_PRECONDITION',
+            reason: 'MODEL_UNAVAILABLE',
+            domain: 'agents',
+          },
+        });
+        expect(config.body.data.selectedModel).toEqual(selectedModel);
+        expect(upstream.requests.map((request) => request.model)).toEqual([
+          'chat',
+        ]);
+        const history = await h.request('GET', `${path}/messages`, {
+          user: 'alice',
+        });
+        expect(JSON.stringify(history.body)).not.toContain(
+          'Continue the conversation.',
+        );
+      } else {
+        expect(reply.status).toBe(200);
+        expect(reply.body).toContain('Hello.');
+        const expected =
+          state === 'available'
+            ? selectedModel
+            : { modelService: 'backup', model: 'org/first' };
+        expect(config.body.data.selectedModel).toEqual(expected);
+        expect(upstream.requests.map((request) => request.model)).toEqual([
+          'chat',
+          expected.model,
+        ]);
+        expect(upstream.requests[1].messages).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              role: 'user',
+              content: 'Start the conversation.',
+            }),
+          ]),
+        );
+      }
+    } finally {
+      await upstream.close();
+    }
+  },
+);
+
+it.each(['recorded', 'historical'])(
+  'refreshes scoped models and selects a newly enabled model for a %s conversation',
+  async (provenance) => {
+    const f = await fixture();
+    const models = h.services.models.services;
+    const template = vi.fn(() => 'Original instructions');
+    let tools = ['business'];
+    let allowedServices = ['fixture', 'ollama-cloud'];
+    const provider = vi.fn(async () => ({
+      model: (await models.catalog()).services
+        .filter(({ name }) => allowedServices.includes(name))
+        .flatMap(({ name, models }) =>
+          models.map(({ value }) => `${name}/${value}`),
+        ),
+      tool: tools,
+      systemPromptTemplate: { template },
+      context: { variable: { tools: tools.length } },
+    }));
+    service.configurator.registerOnlineAgentScope('catalog', provider);
+    const created = await f.request('/conversations', 'POST', {
+      config: { scope: ['catalog'], thinking: 'high' },
+    });
+    expect(created.status).toBe(201);
+    const id = (await created.json()).data.id as string;
+    const path = `/conversations/${id}/config`;
+    const repo = h.database.connection().repository('agConversations');
+    const readMetadata = async () =>
+      (await repo.findOne({ filter: { id } }))!.metadata;
+    if (provenance === 'historical') {
+      provider.mockClear();
+      const metadata = await readMetadata();
+      delete metadata.onlineAgent.config.modelFromScope;
+      await repo.updateMany({ filter: { id }, values: { metadata } });
+    }
+    const read = async () => (await (await f.request(path)).json()).data;
+    const before = await read();
+    expect(before).not.toHaveProperty('modelFromScope');
+    expect(before).toMatchObject({
+      model: ['fixture/chat'],
+      selectedModel: { modelService: 'fixture', model: 'chat' },
+      systemPrompt: 'Original instructions',
+      tool: ['business'],
+      toolVersions: { business: '1' },
+      variable: { tools: 1 },
+      thinking: 'high',
+    });
+
+    await models.create({
+      title: 'ollama-cloud',
+      provider: 'openai-compatible',
+      baseUrl: 'http://ollama-cloud.invalid/v1',
+      apiKey: 'fixture-key',
+      models: [{ value: 'new-chat' }],
+    });
+    tools = [];
+    template.mockReturnValue('Updated instructions');
+    template.mockClear();
+    const selectedModel = { modelService: 'ollama-cloud', model: 'new-chat' };
+    const refresh = { config: { refreshModels: true }, selectedModel };
+
+    expect(
+      (await f.request(path, 'PATCH', { config: {}, selectedModel })).status,
+    ).toBe(400);
+    expect((await f.request(path, 'PATCH', refresh, 'bob')).status).toBe(404);
+    for (const config of [
+      { refreshModels: true, model: ['ollama-cloud/new-chat'] },
+      { refreshModels: true, scope: ['different-scope'] },
+      { modelFromScope: true },
+    ]) {
+      expect(
+        (await f.request(path, 'PATCH', { config, selectedModel })).status,
+      ).toBe(400);
+    }
+    expect(
+      (
+        await f.request(path, 'PATCH', {
+          ...refresh,
+          selectedModel: { ...selectedModel, model: 'outside-scope' },
+        })
+      ).status,
+    ).toBe(400);
+    expect(await read()).toEqual(before);
+
+    if (provenance === 'historical') {
+      expect((await f.request(path, 'PATCH', refresh)).status).toBe(400);
+      const metadata = await readMetadata();
+      expect(metadata.onlineAgent.config).not.toHaveProperty('modelFromScope');
+      const expected = { scope: ['catalog'], model: ['fixture/chat'] };
+      await expect(
+        service.confirmScopeModelSource(onlineContext('bob'), id, expected),
+      ).rejects.toThrow('Conversation');
+      await expect(
+        service.confirmScopeModelSource(onlineContext('alice'), id, {
+          ...expected,
+          model: ['fixture/other'],
+        }),
+      ).rejects.toThrow('changed');
+      await service.confirmScopeModelSource(
+        onlineContext('alice'),
+        id,
+        expected,
+      );
+      expect((await readMetadata()).onlineAgent.config).toEqual({
+        ...metadata.onlineAgent.config,
+        modelFromScope: true,
+      });
+      expect(await read()).toEqual(before);
+      expect(provider).not.toHaveBeenCalled();
+    }
+
+    const refreshed = await f.request(path, 'PATCH', refresh);
+    expect(refreshed.status).toBe(200);
+    const { data: after } = await refreshed.json();
+    expect([...after.model].sort()).toEqual([
+      'fixture/chat',
+      'ollama-cloud/new-chat',
+    ]);
+    expect(after).toEqual({ ...before, model: after.model, selectedModel });
+    expect(await read()).toEqual(after);
+    const refreshOnly = await f.request(path, 'PATCH', {
+      config: refresh.config,
+    });
+    expect(refreshOnly.status).toBe(200);
+    expect((await refreshOnly.json()).data).toEqual(after);
+
+    allowedServices = [];
+    expect(
+      (await f.request(path, 'PATCH', { config: refresh.config })).status,
+    ).toBe(400);
+    expect(await read()).toEqual(after);
+    expect(template).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['explicit at creation', 'explicit after creation', 'legacy'])(
+  'rejects an HTTP refresh for a model restriction with %s provenance',
+  async (provenance) => {
+    const f = await fixture();
+    const scoped = vi.fn(() => ({ model: ['fixture/chat', 'fixture/second'] }));
+    service.configurator.registerOnlineAgentScope('catalog', scoped);
+    const actor = onlineContext('alice');
+    const restriction = { model: ['fixture/chat'] };
+    const conversation = await service.realtime(actor, {
+      scope: ['catalog'],
+      ...(provenance === 'explicit at creation' ? restriction : {}),
+    });
+    const id = conversation.sessionId;
+    if (provenance === 'explicit after creation')
+      await service.configure(actor, id, restriction);
+    if (provenance === 'legacy') {
+      const repo = h.database.connection().repository('agConversations');
+      const row = await repo.findOne({ filter: { id } });
+      const metadata = structuredClone(row!.metadata);
+      delete metadata.onlineAgent.config.modelFromScope;
+      metadata.onlineAgent.config.model = restriction.model;
+      await repo.updateMany({ filter: { id }, values: { metadata } });
+    }
+    const path = `/conversations/${id}/config`;
+    const read = async () => (await (await f.request(path)).json()).data;
+    const before = await read();
+    expect(before.model).toEqual(restriction.model);
+    scoped.mockClear();
+    if (provenance !== 'legacy')
+      await expect(
+        service.confirmScopeModelSource(actor, id, {
+          scope: ['catalog'],
+          ...restriction,
+        }),
+      ).rejects.toThrow('no eligible model list');
+    const refresh = await f.request(path, 'PATCH', {
+      config: { refreshModels: true },
+      selectedModel: { modelService: 'fixture', model: 'second' },
+    });
+    expect(refresh.status).toBe(400);
+    expect((await refresh.json()).error.message).toContain('scope-derived');
+    expect(await read()).toEqual(before);
+    expect(scoped).not.toHaveBeenCalled();
   },
 );
 

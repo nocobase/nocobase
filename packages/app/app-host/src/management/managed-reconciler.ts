@@ -1547,6 +1547,7 @@ export class ManagedReconciler {
       deployments,
       counters: (() => {
         const metrics = this.registry.getMetrics();
+        const memory = this.registry.memoryUsage();
         return {
           activations: metrics.activations,
           idleStops: metrics.idleEvictions,
@@ -1554,7 +1555,8 @@ export class ManagedReconciler {
           materializations: metrics.materializations,
           capacityStops: metrics.capacityEvictions,
           startupTimeouts: metrics.startupTimeouts,
-          memory: this.registry.memoryUsage(),
+          memory,
+          startCapacity: this.registry.startCapacity(memory),
           rotationPending: this.registry.isRotationPending(),
           maxActiveApps: this.registry.activeAppLimit(),
           operationsInFlight: this.registry.pendingOperationCount(),

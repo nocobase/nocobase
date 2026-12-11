@@ -11,7 +11,10 @@ const ruRU: LocaleResource<typeof enUS> = {
       todo: 'Ожидают',
     },
     categories: 'Категории',
+    notificationCategories: 'Категории уведомлений',
     readAll: 'Отметить все как прочитанные',
+    readAllFailed:
+      'Не удалось отметить все как прочитанные. Повторите попытку позже.',
     open: 'Открыть',
     actions: {
       read: 'Отметить как прочитанное',

@@ -110,8 +110,13 @@ const settings = {
     empty: '暂时没有个人设置。',
     appearance: {
       title: '偏好设置',
-      description:
-        '与账号菜单中的“语言”和“主题”是同一设置，只对你在这个浏览器中生效。',
+      description: '选择界面语言、颜色模式和主题。',
+      languageSection: '语言与地区',
+      language: '界面语言',
+      searchLanguages: '搜索语言',
+      noLanguages: '未找到匹配语言',
+      appearanceSection: '外观与密度',
+      preset: '主题预设',
     },
   },
   home: {

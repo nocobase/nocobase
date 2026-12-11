@@ -1,16 +1,19 @@
 /**
- * Route `/usage`: what agent runs used and what they cost at the current model prices, over a date range (the last 30
- * days by default), summed by agent, the person who woke it, the group of its subject (a project, as the application
- * names it), its subject, day, model, coding tool or agent type, with a totals row. A cost reads "—" where no price
- * matches. One toolbar holds the range, the group, agent and person filters and the grouping; all live in the URL
- * (`groupBy`, agent by default). A daily chart of tokens or cost sits above the table, stacked by the top agents or
- * models when grouped by them (`series`). Who reads `agents.prices` (Usage · view) also has the Prices tab
- * (`?tab=prices`, `prices/`), where the prices costs are worked out from are read and, with manage, set.
+ * Route `/usage`: what Chat Agent turns and Coding Agent runs used and what they cost at the current model prices, over
+ * a date range (the last 30 days by default). Key figures sit on top (estimated cost with how much of it is priced,
+ * runs and turns, tokens with the cache hit rate, and the other model use); below them a daily chart of tokens or
+ * cost, stacked by the top agents or models when grouped by them (`series`), and the table summed by agent, the
+ * person who woke it, the group of its subject (a project, as the application names it), its subject, day, model,
+ * source (model service or coding tool) or agent type, with a totals row and CSV or JSON export. One toolbar holds the
+ * range, the agent type, agent, person and group filters (the group only when the application has groups), a reset,
+ * and the grouping; all live in the URL (`groupBy`, agent by default). Who reads `agents.prices` (Usage · view) also
+ * has the Prices tab (`?tab=prices`, `prices/`), where the prices costs are worked out from are read and, with
+ * manage, set.
  *
- * The page stands behind `agents.prices` read, and its API counts every run only for that reader (`GET
- * agents/usage`); anyone else, a reader of agents included, sees the runs they started or own, on subjects they may
- * see. Below the runs, the same reader also sees the other model use of the range (`GET agents/usage/models`):
- * embeddings, reranking and utility texts the application asked for outside runs, by use, caller and model.
+ * The page stands behind `agents.prices` read, and its API counts every run and turn only for that reader (`GET
+ * agents/usage`), other people's conversations unnamed; anyone else sees the runs they started or own, on subjects
+ * they may see. Below the runs, the same reader also sees the application's other model use of the range and the Chat
+ * conversations recorded before turns counted as runs (`GET agents/usage/models`, `other-use.tsx`).
  */
 import { useHasRoute } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -20,13 +23,22 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { CircleDollarSignIcon } from 'lucide-react';
+import {
+  ChartColumnIcon,
+  CircleDollarSignIcon,
+  DownloadIcon,
+  RotateCcwIcon,
+} from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
+import type { AgentName } from '../../../shared/agents.js';
 import {
+  ONLINE_TOOL,
+  USAGE_AGENT_TYPES,
   USAGE_GROUP_BYS,
+  parseUsageSourceKey,
   type ModelUsageReport,
   type UsageGroupBy,
   type UsageQuery,
@@ -36,6 +48,7 @@ import {
 import { agentsKeys } from '../../api/keys.js';
 import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
 import { RefreshButton } from '../../components/refresh-button.js';
+import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Card,
@@ -44,6 +57,12 @@ import {
   CardHeader,
   CardTitle,
 } from '../../components/ui/card.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu.js';
 import {
   ChartContainer,
   ChartLegend,
@@ -80,17 +99,23 @@ import { useAgentsMount } from '../../mount.js';
 import { useText, useVocabulary } from '../../hooks/use-vocabulary.js';
 import {
   STACKED_GROUP_BYS,
+  cacheHitRate,
   defaultRange,
   formatAmount,
   formatCost,
   formatDuration,
   formatTokens,
+  modelUseTotals,
+  readAgentType,
   readGroup,
   rowLink,
+  tokenCount,
   usageChart,
+  usageCsv,
   type ChartMetric,
 } from './model.js';
 import { DateRangePicker } from './date-range-picker.js';
+import { LegacyChatUse, OtherModelUse } from './other-use.js';
 import { PricesPanel } from './prices/index.js';
 
 const ALL = '__all__';
@@ -108,7 +133,12 @@ const COLUMNS = [
 interface Option {
   readonly id: string;
   readonly name: string;
+  /** Read beside the name: the agent's type, and whether it was removed. */
+  readonly badges?: readonly string[];
 }
+
+/** The URL parameters of the filters `Reset filters` clears. */
+const FILTERS = ['type', 'agent', 'person', 'group'] as const;
 
 function useParams(): [
   UsageQuery & { readonly from: string; readonly to: string },
@@ -126,6 +156,9 @@ function useParams(): [
       ? { series: true }
       : {}),
     ...(text('group') ? { groupId: text('group') } : {}),
+    ...(readAgentType(params.get('type'))
+      ? { agentType: readAgentType(params.get('type'))! }
+      : {}),
     ...(text('agent') ? { agentId: text('agent') } : {}),
     ...(text('person') ? { userId: text('person') } : {}),
   };
@@ -152,10 +185,15 @@ function OptionSelect({
   readonly value: string | undefined;
   readonly onChange: (value: string | null) => void;
 }): ReactElement {
-  const items = [
-    { value: ALL, label: allLabel },
-    ...options.map((option) => ({ value: option.id, label: option.name })),
-  ];
+  const items: { value: string; label: string; badges?: readonly string[] }[] =
+    [
+      { value: ALL, label: allLabel },
+      ...options.map((option) => ({
+        value: option.id,
+        label: option.name,
+        badges: option.badges,
+      })),
+    ];
   if (value && !items.some((item) => item.value === value))
     items.push({ value, label: value });
   return (
@@ -172,7 +210,14 @@ function OptionSelect({
       <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
         {items.map((item) => (
           <SelectItem key={item.value} value={item.value}>
-            {item.label}
+            <span className='flex min-w-0 items-center gap-1.5'>
+              <span className='truncate'>{item.label}</span>
+              {item.badges?.map((badge) => (
+                <Badge key={badge} variant='outline' className='shrink-0'>
+                  {badge}
+                </Badge>
+              ))}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>
@@ -180,9 +225,26 @@ function OptionSelect({
   );
 }
 
+/** The badges an agent reads with: Chat or Coding, and Deleted once removed. */
+function useAgentBadges(): (agent: AgentName | undefined) => string[] {
+  const { t } = useTranslation();
+  return (agent) =>
+    agent
+      ? [
+          t(
+            agent.type === 'chat'
+              ? 'agents.kinds.badgeChat'
+              : 'agents.kinds.badgeCoding',
+          ),
+          ...(agent.deleted ? [t('usage.agentDeleted')] : []),
+        ]
+      : [];
+}
+
 /**
- * The toolbar: the range, the group, agent and person filters, and the grouping; the groups offered are those with
- * usage in the range.
+ * The toolbar: the range, the agent type, agent, person and group filters (the group only when the application's
+ * subjects have groups in the range), Reset filters once any is set, and on the right the grouping and the export.
+ * On a phone the controls fall into two columns.
  */
 function Toolbar({
   params,
@@ -190,15 +252,18 @@ function Toolbar({
   groupTitle,
   groupLabel,
   fetching,
+  exportReport,
 }: {
   readonly params: ReturnType<typeof useParams>[0];
   readonly update: ReturnType<typeof useParams>[1];
   readonly groupTitle: string;
   readonly groupLabel: (group: UsageGroupBy) => string;
   readonly fetching: boolean;
+  readonly exportReport: ((format: 'csv' | 'json') => void) | null;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
+  const badges = useAgentBadges();
   const groups = useQuery({
     queryKey: agentsKeys.usageGroups(params.from, params.to),
     queryFn: () => api.usageGroups({ from: params.from, to: params.to }),
@@ -216,6 +281,25 @@ function Toolbar({
     value: group,
     label: t('usage.groupByValue', { group: groupLabel(group) }),
   }));
+  const types = USAGE_AGENT_TYPES.map((type) => ({
+    id: type,
+    name: t(type === ONLINE_TOOL ? 'agents.kinds.chat' : 'agents.kinds.coding'),
+  }));
+  const agentOptions = (agents.data ?? [])
+    .filter(
+      (agent) =>
+        !params.agentType ||
+        agent.type === (params.agentType === ONLINE_TOOL ? 'chat' : 'coding'),
+    )
+    .map((agent) => ({
+      id: agent.id,
+      name: agent.name,
+      badges: badges(agent),
+    }));
+  const filtered = Boolean(
+    params.agentType || params.agentId || params.userId || params.groupId,
+  );
+  const hasGroups = (groups.data?.length ?? 0) > 0 || Boolean(params.groupId);
   return (
     <div className='grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center'>
       <div className='col-span-2 sm:col-auto'>
@@ -226,16 +310,16 @@ function Toolbar({
         />
       </div>
       <OptionSelect
-        label={groupTitle}
-        allLabel={t('usage.filters.allGroups', { group: groupTitle })}
-        options={groups.data ?? []}
-        value={params.groupId}
-        onChange={(value) => update({ group: value })}
+        label={t('usage.filters.agentType')}
+        allLabel={t('usage.filters.allTypes')}
+        options={types}
+        value={params.agentType}
+        onChange={(value) => update({ type: value, agent: null })}
       />
       <OptionSelect
         label={t('usage.filters.agent')}
         allLabel={t('usage.filters.allAgents')}
-        options={agents.data ?? []}
+        options={agentOptions}
         value={params.agentId}
         onChange={(value) => update({ agent: value })}
       />
@@ -246,6 +330,27 @@ function Toolbar({
         value={params.userId}
         onChange={(value) => update({ person: value })}
       />
+      {hasGroups ? (
+        <OptionSelect
+          label={groupTitle}
+          allLabel={t('usage.filters.allGroups', { group: groupTitle })}
+          options={groups.data ?? []}
+          value={params.groupId}
+          onChange={(value) => update({ group: value })}
+        />
+      ) : null}
+      {filtered ? (
+        <Button
+          variant='ghost'
+          className='justify-start sm:justify-center'
+          onClick={() =>
+            update(Object.fromEntries(FILTERS.map((name) => [name, null])))
+          }
+        >
+          <RotateCcwIcon data-icon='inline-start' />
+          {t('usage.filters.reset')}
+        </Button>
+      ) : null}
       <div className='col-span-2 flex items-center gap-2 sm:ml-auto'>
         {fetching ? (
           <Spinner
@@ -261,7 +366,7 @@ function Toolbar({
           }}
         >
           <SelectTrigger
-            className='w-full sm:w-44'
+            className='min-w-0 flex-1 sm:w-44 sm:flex-none'
             aria-label={t('usage.groupBy')}
           >
             <SelectValue />
@@ -274,6 +379,23 @@ function Toolbar({
             ))}
           </SelectContent>
         </Select>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={!exportReport}
+            render={<Button variant='outline' />}
+          >
+            <DownloadIcon data-icon='inline-start' />
+            {t('usage.export.label')}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end'>
+            <DropdownMenuItem onClick={() => exportReport?.('csv')}>
+              {t('usage.export.csv')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => exportReport?.('json')}>
+              {t('usage.export.json')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
@@ -282,22 +404,30 @@ function Toolbar({
 /** What a row of `groupBy` reads as: its name, else its key as the page words it. */
 function useRowText(groupBy: UsageGroupBy): (row: UsageRow) => string {
   const { t } = useTranslation();
-  return (row) =>
-    row.name ??
-    (!row.key
-      ? t(groupBy === 'group' ? 'usage.noGroup' : 'usage.unknown')
-      : groupBy === 'tool'
-        ? row.key === 'online'
-          ? t('usage.onlineTool')
-          : t(`tools.${row.key}`, { defaultValue: row.key })
-        : groupBy === 'type'
-          ? // The Chat and Coding labels the Agent list shows: an online run is a Chat Agent's, a runner's a Coding Agent's.
-            row.key === 'online'
-            ? t('agents.kinds.badgeChat')
-            : row.key === 'runner'
-              ? t('agents.kinds.badgeCoding')
-              : row.key
-          : row.key);
+  return (row) => {
+    if (row.name) return row.name;
+    if (!row.key)
+      return t(groupBy === 'group' ? 'usage.noGroup' : 'usage.unknown');
+    if (groupBy === 'agent' && row.key === ONLINE_TOOL)
+      return t('usage.builtinChat');
+    if (groupBy === 'model' || groupBy === 'tool') {
+      const source = parseUsageSourceKey(groupBy, row.key);
+      if (!source) return t('usage.unknown');
+      const where =
+        source.tool === ONLINE_TOOL
+          ? (source.modelService ?? t('usage.onlineTool'))
+          : t(`tools.${source.tool}`, { defaultValue: source.tool });
+      return groupBy === 'tool' ? where : `${source.model ?? ''} · ${where}`;
+    }
+    // The Chat and Coding labels the Agent list shows: an online run is a Chat Agent's, a runner's a Coding Agent's.
+    if (groupBy === 'type')
+      return row.key === ONLINE_TOOL
+        ? t('agents.kinds.badgeChat')
+        : row.key === 'runner'
+          ? t('agents.kinds.badgeCoding')
+          : row.key;
+    return row.key;
+  };
 }
 
 const SERIES_COLORS = [
@@ -431,29 +561,51 @@ function UsageTable({
   report,
   groupBy,
   groupLabel,
+  agents,
 }: {
   readonly report: UsageReport;
   readonly groupBy: UsageGroupBy;
   readonly groupLabel: string;
+  readonly agents: ReadonlyMap<string, AgentName>;
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { subjects } = useVocabulary();
   const { agentLink, agentRouteId } = useAgentsMount();
   const hasAgentPage = useHasRoute(agentRouteId);
+  const badges = useAgentBadges();
   const linkToAgent =
-    agentRouteId === undefined || hasAgentPage ? agentLink : () => null;
+    agentRouteId === undefined || hasAgentPage
+      ? (key: string) => {
+          // Only an agent of its own, still there, has a page to go to.
+          const agent = agents.get(key);
+          return agent && agent.hasPage && !agent.deleted
+            ? agentLink(key)
+            : null;
+        }
+      : () => null;
   const rowText = useRowText(groupBy);
   const tokens = (value: number) => formatTokens(value, locale);
-  const label = (row: UsageRow): ReactElement | string => {
+  const label = (row: UsageRow): ReactElement => {
     const text = rowText(row);
     const link = rowLink(groupBy, row.key, subjects, linkToAgent);
-    return link ? (
-      <Link to={link} className='hover:underline'>
-        {text}
-      </Link>
-    ) : (
-      text
+    return (
+      <span className='flex min-w-0 items-center gap-1.5'>
+        {link ? (
+          <Link to={link} className='truncate hover:underline'>
+            {text}
+          </Link>
+        ) : (
+          <span className='truncate'>{text}</span>
+        )}
+        {groupBy === 'agent'
+          ? badges(agents.get(row.key)).map((badge) => (
+              <Badge key={badge} variant='outline' className='shrink-0'>
+                {badge}
+              </Badge>
+            ))
+          : null}
+      </span>
     );
   };
   const cells = (row: UsageRow) => (
@@ -480,7 +632,7 @@ function UsageTable({
     </>
   );
   return (
-    <div className='overflow-x-auto rounded-lg border'>
+    <div className='overflow-x-auto rounded-lg border bg-card'>
       <Table>
         <TableHeader>
           <TableRow>
@@ -505,7 +657,7 @@ function UsageTable({
           ) : (
             report.rows.map((row) => (
               <TableRow key={row.key || 'none'}>
-                <TableCell className='max-w-72 truncate font-medium'>
+                <TableCell className='max-w-72 font-medium'>
                   {label(row)}
                 </TableCell>
                 {cells(row)}
@@ -513,100 +665,121 @@ function UsageTable({
             ))
           )}
         </TableBody>
-        <TableFooter>
-          <TableRow>
-            <TableCell className='font-semibold'>{t('usage.total')}</TableCell>
-            {cells(report.totals)}
-          </TableRow>
-        </TableFooter>
+        {report.rows.length > 0 ? (
+          <TableFooter>
+            <TableRow>
+              <TableCell className='font-semibold'>
+                {t('usage.total')}
+              </TableCell>
+              {cells(report.totals)}
+            </TableRow>
+          </TableFooter>
+        ) : null}
       </Table>
     </div>
   );
 }
 
-/** Model use outside runs, one row per purpose, caller and model. */
-function OtherModelUse({
+/** The key figures of the range, from the report's totals and the other model use. */
+function KeyFigures({
   report,
+  otherUse,
 }: {
-  readonly report: ModelUsageReport;
-}): ReactElement | null {
+  readonly report: UsageReport;
+  readonly otherUse: ModelUsageReport | undefined;
+}): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  if (report.rows.length === 0) return null;
-  const tokens = (value: number) => formatTokens(value, locale);
+  const { totals } = report;
+  const rate = cacheHitRate(totals);
+  const percent = (value: number) =>
+    new Intl.NumberFormat(locale, {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    }).format(value);
+  const other = otherUse?.rows.length ? modelUseTotals(otherUse.rows) : null;
+  const figures = [
+    {
+      key: 'cost',
+      title: t('usage.kpi.cost'),
+      value: formatCost(totals.cost, locale),
+      note:
+        totals.runs > 0
+          ? t('usage.kpi.coverage', {
+              priced: totals.pricedRuns,
+              total: totals.runs,
+            })
+          : null,
+    },
+    {
+      key: 'runs',
+      title: t('usage.kpi.runs'),
+      value: new Intl.NumberFormat(locale).format(totals.runs),
+      note:
+        totals.durationMs > 0
+          ? t('usage.kpi.duration', {
+              duration: formatDuration(totals.durationMs, locale),
+            })
+          : null,
+    },
+    {
+      key: 'tokens',
+      title: t('usage.kpi.tokens'),
+      value: formatTokens(tokenCount(totals), locale),
+      note:
+        rate === null ? null : t('usage.kpi.cacheHit', { rate: percent(rate) }),
+    },
+    ...(other
+      ? [
+          {
+            key: 'other',
+            title: t('usage.kpi.other'),
+            value: formatCost(other.cost, locale),
+            note: t('usage.kpi.calls', { count: other.calls }),
+          },
+        ]
+      : []),
+  ];
   return (
-    <section className='space-y-2' aria-labelledby='ag-usage-other'>
-      <div>
-        <h2 id='ag-usage-other' className='text-sm font-medium'>
-          {t('usage.otherUse.title')}
-        </h2>
-        <p className='text-xs text-muted-foreground'>
-          {t('usage.otherUse.description')}
-        </p>
-      </div>
-      <div className='overflow-x-auto rounded-lg border'>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('usage.otherUse.purpose')}</TableHead>
-              <TableHead>{t('usage.otherUse.source')}</TableHead>
-              <TableHead>{t('usage.otherUse.model')}</TableHead>
-              <TableHead className='text-right'>
-                {t('usage.otherUse.calls')}
-              </TableHead>
-              <TableHead className='text-right'>
-                {t('usage.otherUse.units')}
-              </TableHead>
-              <TableHead className='text-right'>
-                {t('usage.columns.input')}
-              </TableHead>
-              <TableHead className='text-right'>
-                {t('usage.columns.output')}
-              </TableHead>
-              <TableHead className='text-right'>
-                {t('usage.columns.cost')}
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {report.rows.map((row) => (
-              <TableRow
-                key={`${row.purpose}:${row.source}:${row.modelService}:${row.model}`}
-              >
-                <TableCell>
-                  {t(`usage.otherUse.purposes.${row.purpose}`)}
-                </TableCell>
-                <TableCell className='font-mono text-xs'>
-                  {row.source}
-                </TableCell>
-                <TableCell className='max-w-64 truncate'>
-                  {row.model}{' '}
-                  <span className='text-muted-foreground'>
-                    ({row.modelService})
-                  </span>
-                </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {row.calls}
-                </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {row.units}
-                </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {tokens(row.inputTokens)}
-                </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {tokens(row.outputTokens)}
-                </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {formatCost(row.cost, locale)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </section>
+    <div
+      className='grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4'
+      role='group'
+      aria-label={t('usage.kpi.label')}
+    >
+      {figures.map((figure) => (
+        <Card key={figure.key} size='sm' className='min-w-0 gap-1'>
+          <CardHeader>
+            <CardTitle className='text-xs font-medium text-muted-foreground'>
+              {figure.title}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className='flex flex-col gap-0.5'>
+            <span
+              className='truncate text-xl font-semibold tabular-nums'
+              data-testid={`usage-kpi-${figure.key}`}
+            >
+              {figure.value}
+            </span>
+            {figure.note ? (
+              <span className='truncate text-xs text-muted-foreground'>
+                {figure.note}
+              </span>
+            ) : null}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
   );
+}
+
+/** Saves `text` as a file the browser downloads. */
+function download(text: string, name: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 import type { PageLayoutComponent } from '../page-layout.js';
@@ -623,6 +796,10 @@ export function UsageDashboard({
     resource: { type: 'settings', id: 'agents.prices' },
     action: 'read',
   }).can;
+  const managePrices = useCan({
+    resource: { type: 'settings', id: 'agents.prices' },
+    action: 'manage',
+  }).can;
   // `?tab=prices` (and the older `?prices=1`) opens the prices tab.
   const tab =
     readPrices &&
@@ -634,15 +811,16 @@ export function UsageDashboard({
   const refresh = () =>
     Promise.all([
       queryClient.refetchQueries({
-        queryKey: agentsKeys.models,
-        type: 'active',
-      }),
-      queryClient.refetchQueries({
         queryKey: ['agents', 'usage'],
         type: 'active',
       }),
       queryClient.refetchQueries({
         queryKey: agentsKeys.prices,
+        type: 'active',
+      }),
+      // The agent filter and badges name agents from usage too: one first used since the page opened appears.
+      queryClient.refetchQueries({
+        queryKey: agentsKeys.agentNames,
         type: 'active',
       }),
     ]);
@@ -653,6 +831,8 @@ export function UsageDashboard({
     else search.delete('tab');
     setParams(search, { replace: true });
   };
+  // Only who may set prices is sent to them from an unpriced model.
+  const setPrices = managePrices ? () => showTab('prices') : undefined;
   return (
     <Layout actions={<RefreshButton onRefresh={refresh} />}>
       {readPrices ? (
@@ -661,36 +841,44 @@ export function UsageDashboard({
           onValueChange={(next: string) => showTab(next)}
           className='gap-4'
         >
-          <TabsList variant='line' className='w-max'>
-            <TabsTrigger value='usage' data-testid='usage-tab-usage'>
+          <TabsList variant='line' className='w-full justify-start border-b'>
+            <TabsTrigger
+              value='usage'
+              className='flex-none'
+              data-testid='usage-tab-usage'
+            >
+              <ChartColumnIcon />
               {t('usage.tabs.usage')}
             </TabsTrigger>
-            <TabsTrigger value='prices' data-testid='usage-tab-prices'>
+            <TabsTrigger
+              value='prices'
+              className='flex-none'
+              data-testid='usage-tab-prices'
+            >
               <CircleDollarSignIcon />
               {t('usage.tabs.prices')}
             </TabsTrigger>
           </TabsList>
           <TabsContent value='usage'>
-            <UsageView canSetPrices onSetPrices={() => showTab('prices')} />
+            <UsageView onSetPrices={setPrices} />
           </TabsContent>
           <TabsContent value='prices' data-testid='usage-prices'>
             {tab === 'prices' ? <PricesPanel /> : null}
           </TabsContent>
         </Tabs>
       ) : (
-        <UsageView canSetPrices={false} onSetPrices={() => undefined} />
+        <UsageView />
       )}
     </Layout>
   );
 }
 
-/** The toolbar, the chart, the table and the other model use. */
+/** The toolbar, the key figures, the chart, the table, and the model use outside agents. */
 function UsageView({
-  canSetPrices,
   onSetPrices,
 }: {
-  readonly canSetPrices: boolean;
-  readonly onSetPrices: () => void;
+  /** Opens the prices; absent for who may not set them. */
+  readonly onSetPrices?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
@@ -702,14 +890,13 @@ function UsageView({
     queryFn: () => api.usage(params),
     placeholderData: keepPreviousData,
   });
-  const models = useQuery({
-    queryKey: agentsKeys.models,
-    queryFn: () => api.models(),
+  const agents = useQuery({
+    queryKey: agentsKeys.agentNames,
+    queryFn: () => api.agentNames(),
   });
-  const hasModels = (models.data?.services.length ?? 0) > 0;
+  // Readers of every run see rows here; anyone else gets none.
   const otherUse = useQuery({
     queryKey: agentsKeys.modelUsage(params.from, params.to),
-    enabled: hasModels,
     queryFn: () => api.modelUsage({ from: params.from, to: params.to }),
     placeholderData: keepPreviousData,
   });
@@ -729,9 +916,53 @@ function UsageView({
       : group === 'subject'
         ? subjectTitle
         : t(`usage.groups.${group}`);
+  const agentsById = new Map(
+    (agents.data ?? []).map((agent) => [agent.id, agent] as const),
+  );
+  const rowText = useRowText(usage.data?.groupBy ?? params.groupBy ?? 'agent');
+
+  // Only the report of the filters on screen, read successfully: never one kept while another loads or after a failure.
+  const current = usage.isPlaceholderData ? undefined : usage.data;
+  const otherCurrent = otherUse.isPlaceholderData ? undefined : otherUse.data;
+  const exportReport =
+    current && usage.isSuccess
+      ? (format: 'csv' | 'json') => {
+          const report = current;
+          const name = `usage-${report.groupBy}-${report.from}-${report.to}`;
+          if (format === 'json')
+            download(
+              `${JSON.stringify(report, null, 2)}\n`,
+              `${name}.json`,
+              'application/json',
+            );
+          else
+            download(
+              usageCsv(
+                report,
+                {
+                  group: groupLabel(report.groupBy),
+                  total: t('usage.total'),
+                  columns: {
+                    ...Object.fromEntries(
+                      COLUMNS.map((column) => [
+                        column,
+                        t(`usage.columns.${column}`),
+                      ]),
+                    ),
+                    duration: t('usage.export.durationMs'),
+                    reasoning: t('usage.export.reasoning'),
+                  },
+                },
+                rowText,
+              ),
+              `${name}.csv`,
+              'text/csv;charset=utf-8',
+            );
+        }
+      : null;
 
   let content: ReactElement;
-  if (usage.isError && !usage.data)
+  if (usage.isError && !current)
     content = (
       <AgLoadError
         title={t('usage.loadFailed')}
@@ -743,55 +974,85 @@ function UsageView({
   else {
     const report = usage.data;
     content = (
-      <div className='space-y-3'>
+      <>
+        <KeyFigures report={report} otherUse={otherCurrent} />
         {report.rows.length > 0 ? (
           <TrendChart report={report} groupBy={report.groupBy} />
         ) : null}
-        <UsageTable
-          report={report}
-          groupBy={report.groupBy}
-          groupLabel={groupLabel(report.groupBy)}
-        />
-        {report.totals.pricedRuns < report.totals.runs ? (
-          <p className='text-xs text-muted-foreground'>
-            {t('usage.pricedNote', {
-              priced: report.totals.pricedRuns,
-              total: report.totals.runs,
-              models: report.unpricedModels
-                .map((model) => model || t('usage.unknown'))
-                .join(', '),
-            })}
-            {canSetPrices ? (
-              <>
-                {' '}
-                <Button
-                  variant='link'
-                  className='h-auto p-0 text-xs'
-                  onClick={onSetPrices}
-                >
-                  {t('usage.setPrices')}
-                </Button>
-              </>
-            ) : null}
-          </p>
-        ) : null}
-        {hasModels && otherUse.data ? (
-          <OtherModelUse report={otherUse.data} />
-        ) : null}
-      </div>
+        <div className='flex flex-col gap-2'>
+          <UsageTable
+            report={report}
+            groupBy={report.groupBy}
+            groupLabel={groupLabel(report.groupBy)}
+            agents={agentsById}
+          />
+          {report.totals.pricedRuns < report.totals.runs ? (
+            <p className='text-xs text-muted-foreground'>
+              {t('usage.pricedNote', {
+                priced: report.totals.pricedRuns,
+                total: report.totals.runs,
+                models: report.unpricedModels
+                  .map((model) => model || t('usage.unknown'))
+                  .join(', '),
+              })}
+              {onSetPrices ? (
+                <>
+                  {' '}
+                  <Button
+                    variant='link'
+                    className='h-auto p-0 text-xs'
+                    onClick={onSetPrices}
+                  >
+                    {t('usage.setPrices')}
+                  </Button>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+      </>
     );
   }
 
   return (
-    <>
+    <div className='flex flex-col gap-4'>
       <Toolbar
         params={params}
         update={update}
         groupTitle={groupTitle}
         groupLabel={groupLabel}
         fetching={usage.isFetching && Boolean(usage.data)}
+        exportReport={exportReport}
       />
+      {usage.isError && current ? (
+        // Kept from the last read, and said so: a refresh that failed never passes for the latest figures.
+        <AgLoadError
+          title={t('usage.refreshFailed')}
+          error={usage.error}
+          onRetry={() => void usage.refetch()}
+        />
+      ) : null}
       {content}
-    </>
+      {otherUse.isError ? (
+        <AgLoadError
+          title={t(
+            otherCurrent
+              ? 'usage.otherUse.refreshFailed'
+              : 'usage.otherUse.loadFailed',
+          )}
+          error={otherUse.error}
+          onRetry={() => void otherUse.refetch()}
+        />
+      ) : null}
+      {otherCurrent ? (
+        <>
+          <LegacyChatUse
+            rows={otherCurrent.legacyChat}
+            onSetPrices={onSetPrices}
+          />
+          <OtherModelUse report={otherCurrent} onSetPrices={onSetPrices} />
+        </>
+      ) : null}
+    </div>
   );
 }

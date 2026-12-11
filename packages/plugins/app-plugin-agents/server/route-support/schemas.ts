@@ -117,9 +117,11 @@ import {
   type ProviderModels,
 } from '../../shared/models.js';
 import {
+  USAGE_AGENT_TYPES,
   USAGE_GROUP_BYS,
   type ModelUsageReport,
   type PricesAnswer,
+  type UsageAgentType,
   type UsageGroupBy,
   type UsageReport,
 } from '../../shared/reports.js';
@@ -524,6 +526,12 @@ export const UsageQuerySchema: z.ZodObject<
     >;
     groupId: z.ZodOptional<z.ZodString>;
     agentId: z.ZodOptional<z.ZodString>;
+    agentType: z.ZodOptional<
+      z.ZodEnum<{
+        online: 'online';
+        runner: 'runner';
+      }>
+    >;
     userId: z.ZodOptional<z.ZodString>;
     subjectKind: z.ZodOptional<z.ZodString>;
     subjectId: z.ZodOptional<z.ZodString>;
@@ -558,6 +566,12 @@ export const UsageQuerySchema: z.ZodObject<
       .describe('The dimension to group usage by.'),
     groupId: id.optional().describe('The group identifier.'),
     agentId: id.optional().describe('The agent identifier.'),
+    agentType: z
+      .enum(USAGE_AGENT_TYPES)
+      .optional()
+      .describe(
+        'Only Chat Agent turns (`online`) or Coding Agent runs (`runner`).',
+      ),
     userId: id.optional().describe('The user identifier.'),
     subjectKind: z
       .string()
@@ -582,6 +596,7 @@ export const UsageQuerySchema: z.ZodObject<
   groupBy: UsageGroupBy;
   groupId?: string | undefined;
   agentId?: string | undefined;
+  agentType?: UsageAgentType | undefined;
   userId?: string | undefined;
   subjectKind?: string | undefined;
   subjectId?: string | undefined;
@@ -1118,6 +1133,17 @@ export const AgentNameSchema: z.ZodType<AgentName> = z
     id: z.string(),
     name: z.string(),
     nameText: I18nTextSchema.nullable(),
+    type: z
+      .enum(['chat', 'coding'])
+      .describe('A Chat Agent (`chat`) or a Coding Agent (`coding`).'),
+    deleted: z
+      .boolean()
+      .describe('Whether the agent was removed; its runs still name it.'),
+    hasPage: z
+      .boolean()
+      .describe(
+        "Whether it is an agent of its own; false for a model service's model an application's assistant chatted with directly, named by its usage.",
+      ),
   })
   .meta({ ref: 'AgentsAgentName' });
 
@@ -1912,42 +1938,78 @@ export const UsageReportSchema: z.ZodType<UsageReport> = z.object({
   unpricedModels: z.array(z.string()),
 });
 
+const modelUsageRow = z.object({
+  purpose: z.enum(['embedding', 'rerank', 'text']),
+  source: z.string(),
+  modelService: z.string(),
+  model: z.string(),
+  calls: z.number().int(),
+  units: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  cost: costs,
+});
+
 export const ModelUsageReportSchema: z.ZodType<ModelUsageReport> = z.object({
   from: z.string().meta({ format: 'date' }),
   to: z.string().meta({ format: 'date' }),
-  rows: z.array(
-    z.object({
-      purpose: z.enum(['embedding', 'rerank', 'text']),
-      source: z.string(),
-      modelService: z.string(),
-      model: z.string(),
-      calls: z.number().int(),
-      units: z.number(),
-      inputTokens: z.number(),
-      outputTokens: z.number(),
-      cost: costs,
-    }),
-  ),
+  rows: z.array(modelUsageRow).meta({
+    description:
+      "The application's own model calls (embedding, reranking, utility texts) by purpose, caller and model.",
+  }),
+  daily: z
+    .array(
+      z.object({
+        day: z.string().meta({ format: 'date' }),
+        calls: z.number().int(),
+        inputTokens: z.number(),
+        outputTokens: z.number(),
+        cost: costs,
+      }),
+    )
+    .meta({ description: '`rows` day by day, every day of the range.' }),
+  legacyChat: z.array(modelUsageRow).meta({
+    description:
+      'Chat Agent turns recorded before turns became runs, by caller and model; they name no agent, person or conversation.',
+  }),
+});
+
+const price = z.object({
+  id: z.string(),
+  tool: z.string(),
+  modelService: z.string().nullable(),
+  model: z.string(),
+  inputPerM: z.number(),
+  outputPerM: z.number(),
+  cacheReadPerM: z.number(),
+  cacheWritePerM: z.number(),
+  currency: z.string(),
+  note: z.string().nullable(),
+  updatedAt: z.string(),
 });
 
 export const PricesSchema: z.ZodType<PricesAnswer> = z.object({
-  items: z.array(
-    z.object({
-      id: z.string(),
-      tool: z.string(),
-      modelService: z.string().nullable(),
-      model: z.string(),
-      inputPerM: z.number(),
-      outputPerM: z.number(),
-      cacheReadPerM: z.number(),
-      cacheWritePerM: z.number(),
-      currency: z.string(),
-      note: z.string().nullable(),
-      updatedAt: z.string(),
-    }),
-  ),
+  items: z.array(price),
   subscriptions: z.array(z.string()),
   seen: z.array(z.object({ tool: z.string(), model: z.string() })),
+  online: z
+    .array(
+      z.object({
+        modelService: z.string(),
+        serviceTitle: z.string().nullable(),
+        serviceStatus: z.enum(['enabled', 'disabled', 'deleted']),
+        model: z.string(),
+        kind: z.enum(['chat', 'embedding', 'rerank']),
+      }),
+    )
+    .meta({
+      description:
+        "The model services' models that can be priced: each one a service offers (enabled or not), and each one used or priced at a service that no longer offers it or is gone.",
+    }),
+  revision: z.string().meta({
+    description:
+      "The table's version: pass it back in `PUT` to replace the table only while nobody else changed it.",
+  }),
 });
 
 // Model services.

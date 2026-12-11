@@ -134,17 +134,17 @@ export function MailAccountConnector({
                   const provider = providers.find(
                     (candidate) => providerKey(candidate) === key,
                   );
-                  return provider
-                    ? optionLabel(provider)
-                    : labels.chooseAccountType;
+                  if (!provider) return labels.chooseAccountType;
+                  return provider.configured === false
+                    ? `${optionLabel(provider)} · ${labels.configurationRequired}`
+                    : optionLabel(provider);
                 }}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {providers.map((provider) => (
-                // A type no administrator has configured is listed, saying so, and cannot be chosen.
+                // A type no administrator has configured is listed, saying so.
                 <SelectItem
-                  disabled={provider.configured === false}
                   key={providerKey(provider)}
                   value={providerKey(provider)}
                 >

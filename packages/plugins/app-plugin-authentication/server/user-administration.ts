@@ -33,7 +33,8 @@ export interface ListAdministratedUsersInput {
   readonly userIds?: readonly string[];
   /** Which accounts to list: people (the default), service accounts, or both. */
   readonly kind?: UserKind | 'all';
-  readonly sort?: 'name';
+  /** `createdAt` newest first by default. */
+  readonly sort?: 'name' | 'email' | 'createdAt';
   readonly order?: 'asc' | 'desc';
 }
 
@@ -95,6 +96,8 @@ export interface UserAdministrationService {
   disable(userId: string): Promise<AdministratedUser>;
   enable(userId: string): Promise<AdministratedUser>;
   resetPassword(userId: string, password: string): Promise<void>;
+  /** The password lengths `create` and `resetPassword` accept, for a form to state them before submitting. */
+  passwordPolicy?(): Promise<{ minLength: number; maxLength: number }>;
   revokeSessions(userId: string): Promise<void>;
   remove(userId: string, actorId: string): Promise<void>;
 }
@@ -194,10 +197,11 @@ class DefaultUserAdministrationService implements UserAdministrationService {
       // `createdAt` alone is not a total order, so a shared timestamp could
       // drop or repeat a row across pages; `id` breaks the tie.
       sort: (sort) => [
-        input.sort === 'name'
-          ? input.order === 'desc'
-            ? sort.field('name').desc()
-            : sort.field('name').asc()
+        input.sort
+          ? (input.order ?? (input.sort === 'createdAt' ? 'desc' : 'asc')) ===
+            'desc'
+            ? sort.field(input.sort).desc()
+            : sort.field(input.sort).asc()
           : sort.field('createdAt').desc(),
         sort.field('id').asc(),
       ],
@@ -343,6 +347,15 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     const context = await this.options.auth.administrationContext();
     await context.internalAdapter.updateUser(userId, { disabledAt: null });
     return (await this.get(userId))!;
+  }
+
+  async passwordPolicy(): Promise<{ minLength: number; maxLength: number }> {
+    const { config } = (await this.options.auth.administrationContext())
+      .password;
+    return {
+      minLength: config.minPasswordLength,
+      maxLength: config.maxPasswordLength,
+    };
   }
 
   async resetPassword(userId: string, password: string): Promise<void> {

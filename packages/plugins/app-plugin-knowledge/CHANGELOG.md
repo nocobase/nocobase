@@ -1,5 +1,36 @@
 # @nocobase/app-plugin-knowledge
 
+## 0.1.0-beta.29
+
+### Patch Changes
+
+- 320434c: Show knowledge space and document indexing status in read-only deployments such as Demo Mode.
+- Updated dependencies [c0f142a]
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [855c007]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [477e321]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [e4898fb]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [14b10c0]
+- Updated dependencies [0cbafeb]
+  - @nocobase/app-plugin-agents@2.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-plugin-file@1.0.0-beta.39
+  - @nocobase/app-client@4.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.46
+
 ## 0.1.0-beta.28
 
 ### Minor Changes

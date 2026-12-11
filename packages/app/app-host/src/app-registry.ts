@@ -7,7 +7,11 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { sampleHostMemory, type HostMemoryUsage } from './memory.js';
+import {
+  sampleHostMemory,
+  type HostMemoryUsage,
+  type HostStartCapacity,
+} from './memory.js';
 import {
   deploymentSignal,
   withPreparationSignal,
@@ -133,6 +137,8 @@ export interface AppRuntimeRegistryOptions {
     definition: AppDefinition,
   ) => Promise<AppFactory> | AppFactory;
   maxActiveApps?: number;
+  /** Reclaim an eligible idle App when admission is full. Defaults to true. */
+  evictIdleOnCapacity?: boolean;
   idleTtlMs?: number;
   evictionIntervalMs?: number;
   startEvictionLoop?: boolean;
@@ -183,6 +189,7 @@ export class AppRuntimeRegistry {
     definition: AppDefinition,
   ) => Promise<AppFactory> | AppFactory;
   private readonly maxActiveApps: number;
+  private evictIdleOnCapacity: boolean;
   private readonly idleTtlMs: number;
   private readonly evictionIntervalMs: number;
   private readonly logger: Logger | undefined;
@@ -257,6 +264,7 @@ export class AppRuntimeRegistry {
         throw new Error('No app factory resolver configured');
       });
     this.maxActiveApps = options.maxActiveApps ?? Number.MAX_SAFE_INTEGER;
+    this.evictIdleOnCapacity = options.evictIdleOnCapacity ?? true;
     this.sampleMemory = () => ({
       ...(options.sampleMemory ?? sampleHostMemory)(),
       ...options.sampleHeap?.(),
@@ -871,6 +879,23 @@ export class AppRuntimeRegistry {
     return this.sampleMemory();
   }
 
+  /** Point-in-time capacity for one additional, cold in-process App. */
+  startCapacity(
+    memory: HostMemoryUsage = this.memoryUsage(),
+  ): HostStartCapacity {
+    const headroom = this.memoryHeadroom(memory);
+    const waiting = this.startWait(
+      this.rotationPending ? 'recycle' : this.memoryWaitForHeadroom(headroom),
+    );
+    const reason =
+      waiting === 'capacity' ? 'maxActiveApps' : waiting && 'memory';
+    return {
+      canStart: reason === null,
+      reason,
+      availableMemoryBytes: Math.max(0, headroom),
+    };
+  }
+
   private revisionKey(definition: AppDefinition): string {
     const code = definition.code ?? definition.release;
     const server = definition.server ?? definition.api;
@@ -920,6 +945,14 @@ export class AppRuntimeRegistry {
     return this.maxActiveApps === Number.MAX_SAFE_INTEGER
       ? null
       : this.maxActiveApps;
+  }
+
+  getCapacityEviction(): boolean {
+    return this.evictIdleOnCapacity;
+  }
+
+  setCapacityEviction(enabled: boolean): void {
+    this.evictIdleOnCapacity = enabled;
   }
 
   /** Once ingress is gated, existing responses may finish until the bounded drain expires. */
@@ -1280,39 +1313,56 @@ export class AppRuntimeRegistry {
       !this.loadedRevisions.has(this.revisionKey(definition))
     )
       return 'recycle';
-    const memory = this.memoryUsage();
-    return memory.heapUsed + this.appMemory >
-      memory.heapLimit * this.targetRatio ||
-      memory.available < this.appMemory + this.reserveMemory ||
-      (this.rssBudget > 0 && memory.rss + this.appMemory > this.rssBudget)
-      ? 'memory'
-      : null;
+    return this.memoryWaitForHeadroom(this.memoryHeadroom(this.memoryUsage()));
+  }
+
+  private memoryWaitForHeadroom(headroom: number): 'memory' | null {
+    return headroom < this.appMemory ? 'memory' : null;
+  }
+
+  private memoryHeadroom(memory: HostMemoryUsage): number {
+    return Math.min(
+      memory.heapLimit * this.targetRatio - memory.heapUsed,
+      memory.available - this.reserveMemory,
+      this.rssBudget > 0 ? this.rssBudget - memory.rss : Infinity,
+    );
+  }
+
+  private appLimitReached(appId?: string): boolean {
+    let occupied = this.runtimes.size;
+    for (const id of this.reservations.keys()) {
+      if (!this.runtimes.has(id)) occupied += 1;
+    }
+    const hasSlot =
+      appId !== undefined &&
+      (this.runtimes.has(appId) || this.reservations.has(appId));
+    return occupied + (hasSlot ? 0 : 1) > this.maxActiveApps;
+  }
+
+  private startWait(
+    memory: 'recycle' | 'memory' | null,
+    appId?: string,
+  ): AppWaitReason | null {
+    // No reclaimed slot would let an unloaded revision start during recycling.
+    if (memory === 'recycle') return memory;
+    return this.appLimitReached(appId) ? 'capacity' : memory;
   }
 
   private async reserveCapacityUnlocked(
     definition: AppDefinition,
   ): Promise<void> {
     const shared = definition.backend === 'in-process';
-    const occupied = () =>
-      new Map<string, { backend: AppDefinition['backend'] }>([
-        ...this.list().map((app) => [app.id, app] as const),
-        ...this.reservations,
-      ]);
-    const fullReason = (): AppWaitReason | null => {
-      const apps = occupied();
-      // Waiting for recycling comes first: no reclaimed slot would let this unloaded revision start.
-      const memory = shared ? this.memoryWait(definition) : null;
-      if (memory === 'recycle') return memory;
-      return apps.size + (apps.has(definition.id) ? 0 : 1) > this.maxActiveApps
-        ? 'capacity'
-        : memory;
-    };
-    const full = () => fullReason() !== null;
+    const fullReason = () =>
+      this.startWait(
+        shared ? this.memoryWait(definition) : null,
+        definition.id,
+      );
     const recent = (id: string) =>
       Date.now() - (this.lastAccessedAt(id) ?? 0) < CAPACITY_RECENT_USE_MS;
-    let capacityFull = full();
+    let waiting = fullReason();
     if (
-      capacityFull &&
+      waiting &&
+      this.evictIdleOnCapacity &&
       (!shared ||
         !this.rotationPending ||
         this.loadedRevisions.has(this.revisionKey(definition)))
@@ -1340,10 +1390,9 @@ export class AppRuntimeRegistry {
           { reason: 'App Host capacity reached' },
           'capacity',
         );
-        capacityFull = full();
+        waiting = fullReason();
       }
     }
-    const waiting = capacityFull ? fullReason() : null;
     if (waiting) {
       this.capacityWaits.set(definition.id, {
         at: Date.now(),
@@ -1356,7 +1405,9 @@ export class AppRuntimeRegistry {
           maxActiveApps: this.activeAppLimit(),
           memory: this.memoryUsage(),
           rotationPending: this.rotationPending,
-          occupants: [...occupied().keys()].map((id) => ({
+          occupants: [
+            ...new Set([...this.runtimes.keys(), ...this.reservations.keys()]),
+          ].map((id) => ({
             appId: id,
             reasons: this.holdsOf(id),
           })),
@@ -1401,7 +1452,9 @@ export class AppRuntimeRegistry {
         !this.isEvictable(snapshot) ||
         (source === 'idle' && !this.isIdle(snapshot, idleNow)) ||
         (source === 'capacity' &&
-          Date.now() - (this.lastAccessedAt(id) ?? 0) < CAPACITY_RECENT_USE_MS)
+          (!this.evictIdleOnCapacity ||
+            Date.now() - (this.lastAccessedAt(id) ?? 0) <
+              CAPACITY_RECENT_USE_MS))
       )
         return false;
     }

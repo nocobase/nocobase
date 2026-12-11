@@ -136,6 +136,8 @@ describe('server package generation', () => {
       nocobase: {
         title: 'Help',
         privateSetting: 'omit',
+        edition: 'enterprise',
+        pluginPolicy: 'preinstall-only',
         integrations: [
           {
             id: 'help',
@@ -145,7 +147,12 @@ describe('server package generation', () => {
           },
         ],
       },
-      exports: { './client': './dist/client.js', './private': './private.js' },
+      exports: {
+        './client': './dist/client.js',
+        './server': null,
+        './private': './private.js',
+      },
+      dependencies: { '@acme/app-plugin-search': '^1', lodash: '^4' },
       peerDependencies: { [peer]: '^2', react: '^19' },
       peerDependenciesMeta: { [peer]: { optional: true } },
     });
@@ -172,6 +179,8 @@ describe('server package generation', () => {
           exports: { './client': true },
           nocobase: {
             title: 'Help',
+            edition: 'enterprise',
+            pluginPolicy: 'preinstall-only',
             integrations: [
               {
                 id: 'help',
@@ -183,6 +192,7 @@ describe('server package generation', () => {
               },
             ],
           },
+          dependencies: { '@acme/app-plugin-search': '*' },
           peerDependencies: { [peer]: '*' },
           peerDependenciesMeta: { [peer]: { optional: true } },
         },

@@ -149,6 +149,12 @@ const servicesRace = {
   tests: 'tests/services-race.test.ts',
 };
 
+const pricesRace = {
+  dialect: 'postgres',
+  filter: '@nocobase/app-plugin-agents',
+  tests: 'tests/prices-race.test.ts',
+};
+
 const claimPagination = {
   dialect: 'postgres',
   filter: '@nocobase/app-plugin-agents',
@@ -200,6 +206,16 @@ test('model service updates select their PostgreSQL lock race', () => {
     'packages/plugins/app-plugin-agents/tests/services-race.test.ts',
   ]) {
     assert.deepEqual(selectPackageSuites([file]), [servicesRace], file);
+    assert.deepEqual(selectDatabases([file]), [], file);
+  }
+});
+
+test('price changes select their PostgreSQL revision race', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-agents/server/core/reports/prices.ts',
+    'packages/plugins/app-plugin-agents/tests/prices-race.test.ts',
+  ]) {
+    assert.deepEqual(selectPackageSuites([file]), [pricesRace], file);
     assert.deepEqual(selectDatabases([file]), [], file);
   }
 });
@@ -397,6 +413,7 @@ test('missing or unavailable comparison commits conservatively select every data
       claimConcurrency,
       chatRolesRace,
       servicesRace,
+      pricesRace,
       claimPagination,
       configStoreRace,
       ...replacementRace,

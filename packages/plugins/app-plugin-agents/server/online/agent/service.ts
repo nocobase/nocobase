@@ -1,4 +1,4 @@
-import type { ModelUsageRecorder } from '../../core/reports/model-usage.js';
+import type { OnlineTurnRecorder } from '../../core/runs/online-turns.js';
 import {
   registerWebSearchTool,
   type OnlineAgentWebSearch,
@@ -19,6 +19,8 @@ import type {
   OnlineAgentInitialConfiguration,
   OnlineAgentContext,
   OnlineAgentOptions,
+  OnlineAgentConfigureOptions,
+  OnlineAgentScopeModelSnapshot,
   OnlineAgentRealtimeOptions,
 } from './types.js';
 import { NativeOnlineAgentBackend } from './native/backend.js';
@@ -46,7 +48,7 @@ export class OnlineAgentService {
       resolver?: ServiceResolver;
       webSearch?: OnlineAgentWebSearch;
       fileInputs?: NativeFileInputs;
-      modelUsage?: ModelUsageRecorder;
+      onlineTurns?: OnlineTurnRecorder;
       model(ref: ModelRef, sessionId: string): Promise<LanguageModel>;
       defaultModel(): Promise<ModelRef | null>;
       uiStreams?: OnlineAgentUIStreams;
@@ -106,7 +108,7 @@ export class OnlineAgentService {
   async configure(
     context: OnlineAgentContext,
     id: string,
-    options: OnlineAgentOptions,
+    options: OnlineAgentConfigureOptions,
     selectedModel?: ModelRef,
     boundary?: OnlineAgentBoundary,
   ): Promise<OnlineAgentConfiguration> {
@@ -129,6 +131,16 @@ export class OnlineAgentService {
       context,
       id,
     );
+  }
+
+  /** Records provenance supplied by trusted application code for an owned historical conversation. */
+  async confirmScopeModelSource(
+    context: OnlineAgentContext,
+    id: string,
+    expected: OnlineAgentScopeModelSnapshot,
+  ): Promise<void> {
+    this.trusted(context);
+    return this.nativeBackend().confirmScopeModelSource(context, id, expected);
   }
 
   async realtime(
@@ -233,7 +245,7 @@ export class OnlineAgentService {
     return { ...resolved, defaultModel: defaults.model };
   }
 
-  private nativeBackend(): OnlineAgentBackend {
+  private nativeBackend(): NativeOnlineAgentBackend {
     if (this.deps.nativeEnabled === false)
       throw invalid('Model services are disabled.');
     return this.native;

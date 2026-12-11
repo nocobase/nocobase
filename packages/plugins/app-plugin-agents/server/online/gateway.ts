@@ -1,5 +1,6 @@
 import { WEB_SEARCH_RETRIEVAL_INSTRUCTIONS } from './search/prompts.js';
 import { deepseekSearch } from './search/deepseek.js';
+import { ollamaSearch } from './search/ollama.js';
 import { WebSearchBudget } from './search/budget.js';
 /**
  * The model gateway online agents' runs call (`ModelGateway`): the catalog of what the enabled model services offer,
@@ -924,6 +925,8 @@ export function createModelGateway(
             try {
               if (connection.provider === 'deepseek')
                 return await deepseekSearch(connection, query, querySignal);
+              if (connection.provider === 'ollama')
+                return await ollamaSearch(connection, query, querySignal);
               const { evidence: evidenceOf, ...call } = createSearchCall(
                 connection,
                 request.model.model,

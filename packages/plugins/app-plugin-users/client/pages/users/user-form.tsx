@@ -44,6 +44,14 @@ function UserFormContent(): ReactElement {
           type='password'
           autoComplete='new-password'
           required
+          description={
+            form.passwordPolicy
+              ? t('management.passwordHint', {
+                  min: form.passwordPolicy.minLength,
+                  max: form.passwordPolicy.maxLength,
+                })
+              : undefined
+          }
         />
       )}
       <UserFormRoleFields form={form} />

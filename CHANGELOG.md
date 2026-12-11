@@ -2,6 +2,42 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-11.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-11.1)
+
+### 🎉 New Features
+
+- **[Agents]**
+  - Chat Agents using an Ollama Cloud model service can now search the web with the configured service key. ([#11960](https://github.com/nocobase/nocobase/pull/11960))
+  - Enable Command Code on a Runner to use it in coding agents and ACP personal sessions. ([#11989](https://github.com/nocobase/nocobase/pull/11989))
+  - Enable TRAE CLI on a Runner or use it for personal ACP sessions. ([#11990](https://github.com/nocobase/nocobase/pull/11990))
+- **[Configuration]**
+  - Export application configuration rules in a value-free build manifest and warn when a field does not belong to the selected driver. ([#11969](https://github.com/nocobase/nocobase/pull/11969))
+  - Add a runtime configuration store, off by default, that a deployment can turn on to save supported settings while the app runs. ([#11975](https://github.com/nocobase/nocobase/pull/11975))
+  - View and change a running application's configuration through `/api/config` or `config set --target store`, see where each value comes from and when a change takes effect, and check every instance's configuration state with `config status`; enable the runtime configuration store with `config.store.type: database` (off by default). ([#11981](https://github.com/nocobase/nocobase/pull/11981))
+- **[CLI]** Check and export your application's OpenAPI documentation from the command line without starting a server. ([#11971](https://github.com/nocobase/nocobase/pull/11971))
+- **[App host]**
+  - The App Host checks a configuration change with the running App before applying it, keeps the previous file to fall back on, reports what waits for a restart, and lets an App on a single Host restart itself. ([#11980](https://github.com/nocobase/nocobase/pull/11980))
+  - App Host operators can keep idle applications running at capacity and check whether another application fits. ([#11996](https://github.com/nocobase/nocobase/pull/11996))
+
+### 🚀 Improvements
+
+- **[Skills]**
+  - The app development Skill now starts frontend work from a short UI baseline and a UI reference example with one page per standard page pattern, judges pages by one frontend rules file, and the Default template's lint checks pages for hard-coded colors, other icon libraries, Badge statuses and native validation. ([#11943](https://github.com/nocobase/nocobase/pull/11943))
+  - Generated apps have a checked pattern for read-only business access, and the built-in agent explains when an endpoint is closed to it. ([#11967](https://github.com/nocobase/nocobase/pull/11967))
+- **[CLI]** OpenAPI commands show clearer business action fixes and quieter logs, and export help explains how to match the running application's session cookie name. ([#11977](https://github.com/nocobase/nocobase/pull/11977))
+- **[Configuration]** An application now starts when a saved secret setting cannot be decrypted with its current keys: that setting falls back to its default, the log and `config check` name it, and plugins can move saved settings when they rename or remove a field. ([#11984](https://github.com/nocobase/nocobase/pull/11984))
+- **[App templates]** Start the default NocoBase 3 application template from version `3.0.0-beta.1` to distinguish it from NocoBase 2. ([#11992](https://github.com/nocobase/nocobase/pull/11992))
+
+### 🐛 Bug Fixes
+
+- **[Knowledge base]** Show indexing status on Knowledge space and document pages in Demo Mode. ([#11959](https://github.com/nocobase/nocobase/pull/11959))
+- **[Agents]**
+  - Existing conversations continue with the first available allowed model when their selected model is unavailable, or return a clear error if none is available. ([#11961](https://github.com/nocobase/nocobase/pull/11961))
+  - Refresh an existing conversation’s allowed models through the configuration API and select a newly enabled model while keeping the saved prompt and tools. ([#11962](https://github.com/nocobase/nocobase/pull/11962))
+- **[CLI]** The configuration CLI hides more connection secrets, accepts writes under empty YAML sections, and reports successful reads as `success` in JSON. ([#11968](https://github.com/nocobase/nocobase/pull/11968))
+- **[Agent runner]** Preserve the operation categories and file locations reported by ACP agents for conversation tool steps. ([#11988](https://github.com/nocobase/nocobase/pull/11988))
+- **[Server]** Fixed child application deployment failing when no configuration node ID is supplied. ([#11999](https://github.com/nocobase/nocobase/pull/11999))
+
 ## [nocobase-v3-beta/2026-12-09.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-09.1)
 
 ### 🎉 New Features

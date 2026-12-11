@@ -1,5 +1,46 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.29
+
+### Minor Changes
+
+- 855c007: Enable native web search for Ollama Cloud chat models using the configured model service key.
+- 9a9f07d: Support Command Code over ACP in Runner tools and personal sessions.
+- 0cbafeb: Add TRAE CLI as an optional coding tool for Runners and personal ACP sessions. Runner detection reports the installed version and sign-in instructions when TRAE CLI requires login.
+
+### Patch Changes
+
+- c0f142a: Continue existing conversations with the first available allowed model when their selected model is unavailable, or return a model unavailable error if no allowed model can answer.
+- f919569: Give application developers a checked pattern for read-only agent access to business data, and explain when a route refuses the built-in agent's credential.
+- 477e321: Preserve ACP tool categories, titles, and file locations in runner events and update the same tool step in live and reloaded conversations when details arrive after it starts.
+- e4898fb: Allow an idle native conversation to refresh its scoped model list and select a newly added model while keeping its saved prompt and tools.
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [0caea49]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [14b10c0]
+- Updated dependencies [0cbafeb]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/app-cli@1.0.0-beta.48
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/logging@0.1.0-beta.9
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/acp-bridge@1.0.0-beta.10
+  - @nocobase/agent-protocol@0.1.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.39
+  - @nocobase/app-client@4.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.46
+  - @nocobase/app-cli-client@0.1.0-beta.32
+
 ## 2.0.0-beta.28
 
 ### Minor Changes

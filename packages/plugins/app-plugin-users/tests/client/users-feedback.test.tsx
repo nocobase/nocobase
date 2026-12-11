@@ -1,4 +1,5 @@
-import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
+import { answerApi } from '@nocobase/app-testing/client';
+import { renderSettingsClient as renderWithApp } from '../helpers/settings-client.js';
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -239,4 +240,612 @@ it('keeps a failed account action in its dialog with no success toast', async ()
   expect(view.toasts()).toHaveLength(0);
   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
   expect(screen.queryByText('internal details')).not.toBeInTheDocument();
+});
+
+it('explains a refused precondition by its reason and forgets it when the dialog reopens', async () => {
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(({ path }) => {
+      if (path === 'authorization/permissions')
+        return { data: { unrestricted: true, permissions: [] } };
+      if (path === 'users/options') return options;
+      if (path === 'users/alice/disable')
+        return Response.json(
+          {
+            error: {
+              code: 400,
+              status: 'FAILED_PRECONDITION',
+              reason: 'LAST_ASSIGNMENT',
+              domain: 'authorization',
+              message: 'internal details',
+            },
+          },
+          { status: 400 },
+        );
+      return { data: [userRow], meta: { total: 1 } };
+    }),
+  });
+  const openDisable = async () => {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Actions for Alice' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Disable', exact: true }),
+    );
+    return screen.findByRole('alertdialog');
+  };
+  let dialog = await openDisable();
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Disable', exact: true }),
+  );
+  expect(
+    await within(dialog).findByText(enUS.management.errors.lastAssignment),
+  ).toBeVisible();
+  expect(
+    within(dialog).queryByText(enUS.management.invalidRequest),
+  ).not.toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+  );
+  dialog = await openDisable();
+  expect(
+    within(dialog).queryByText(enUS.management.errors.lastAssignment),
+  ).not.toBeInTheDocument();
+});
+
+it('resets a password from the row menu and offers Delete only when deletion is configured', async () => {
+  const user = userEvent.setup();
+  let deletionEnabled = false;
+  const calls = vi.fn(({ path }: { path: string }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options')
+      return {
+        data: {
+          roleScopes: [],
+          deletionEnabled,
+          passwordPolicy: { minLength: 8, maxLength: 128 },
+        },
+      };
+    if (path === 'users/alice/resetPassword' || path === 'users/alice')
+      return new Response(null, { status: 204 });
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  const view = await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  const menu = await screen.findByRole('button', { name: 'Actions for Alice' });
+  await user.click(menu);
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).not.toContain(enUS.management.delete);
+  await user.click(
+    screen.getByRole('menuitem', { name: enUS.management.resetPassword }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  expect(within(dialog).getByText('Use 8 to 128 characters.')).toBeVisible();
+  const confirm = within(dialog).getByRole('button', {
+    name: enUS.management.resetPassword,
+  });
+  await user.click(confirm);
+  expect(within(dialog).getByText(enUS.management.required)).toBeVisible();
+  const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  await user.type(password, 'NewPassword456!');
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.management.showPassword }),
+  );
+  expect(password).toHaveAttribute('type', 'text');
+  await user.click(confirm);
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'users/alice/resetPassword',
+        json: { password: 'NewPassword456!' },
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(view.toasts()).toMatchObject([
+      { type: 'success', title: 'Reset the password of "Alice"' },
+    ]),
+  );
+
+  // With deletion configured, Delete is the menu's last, destructive action and asks first.
+  view.unmount();
+  deletionEnabled = true;
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Actions for Alice' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', { name: enUS.management.delete }),
+  );
+  const confirmDelete = await screen.findByRole('alertdialog');
+  await user.click(
+    within(confirmDelete).getByRole('button', {
+      name: enUS.management.delete,
+    }),
+  );
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'DELETE',
+        path: 'users/alice',
+        query: { confirm: 'true' },
+      }),
+    ),
+  );
+});
+
+it('lists open invitations and revokes one after confirming', async () => {
+  const user = userEvent.setup();
+  let invitations = [
+    {
+      id: 'inv-1',
+      email: 'carol@example.test',
+      status: 'pending',
+      invitedBy: { id: 'someone-else', name: 'Ann' },
+      roleScopes: {},
+      data: {},
+      summary: [],
+      expiresAt: '2026-12-18T00:00:00.000Z',
+      sentAt: null,
+      locale: null,
+      createdAt: '2026-12-11T00:00:00.000Z',
+    },
+  ];
+  const calls = vi.fn(({ path, method }: { path: string; method: string }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    if (path === 'users/invitations')
+      return { data: invitations, meta: { total: invitations.length } };
+    if (path === 'users/invitations/inv-1' && method === 'DELETE') {
+      invitations = [];
+      return new Response(null, { status: 204 });
+    }
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    answerInvitations: true,
+    fetch: answerApi(calls),
+  });
+  expect(
+    await screen.findByRole('heading', { name: 'Invitations (1)' }),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Actions for the invitation to carol@example.test',
+    }),
+  );
+  // Someone else's invitation: its link stays with its inviter.
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual([enUS.invitations.resend, enUS.invitations.revoke]);
+  await user.click(
+    screen.getByRole('menuitem', { name: enUS.invitations.revoke }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.invitations.revoke }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('heading', { name: /Invitations/ }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(calls).toHaveBeenCalledWith(
+    expect.objectContaining({
+      method: 'DELETE',
+      path: 'users/invitations/inv-1',
+    }),
+  );
+});
+
+it('retries a reset whose outcome is unknown with the password first sent, under the same key', async () => {
+  const user = userEvent.setup();
+  const resets: { key: string | null; body: unknown }[] = [];
+  const answer = answerApi(({ path }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  const view = await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: async (request: Request) => {
+      if (!request.url.endsWith('/api/users/alice/resetPassword'))
+        return answer(request);
+      resets.push({
+        key: request.headers.get('Idempotency-Key'),
+        body: await request.json(),
+      });
+      // The first reset's response is lost: its outcome stays unknown.
+      return resets.length === 1
+        ? Response.json(
+            { error: { code: 502, message: 'Bad gateway' } },
+            { status: 502 },
+          )
+        : new Response(null, { status: 204 });
+    },
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Actions for Alice' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', {
+      name: enUS.management.resetPassword,
+    }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  await user.type(password, 'FirstPassword1!');
+  const confirm = within(dialog).getByRole('button', {
+    name: enUS.management.resetPassword,
+  });
+  await user.click(confirm);
+  expect(
+    await within(dialog).findByText(enUS.management.resetPasswordRetry),
+  ).toBeVisible();
+  // The field keeps the password that was sent and cannot be changed before the retry settles.
+  expect(password).toBeDisabled();
+  expect(password).toHaveValue('FirstPassword1!');
+  await user.type(password, 'Changed');
+  await user.click(confirm);
+  await waitFor(() =>
+    expect(view.toasts()).toMatchObject([
+      { type: 'success', title: 'Reset the password of "Alice"' },
+    ]),
+  );
+  expect(resets).toHaveLength(2);
+  expect(resets[1]).toEqual(resets[0]);
+  expect(resets[0]).toMatchObject({ body: { password: 'FirstPassword1!' } });
+});
+
+it('lets the password be edited again once a retried reset is refused by the password rules', async () => {
+  const user = userEvent.setup();
+  const resets: { key: string | null; body: unknown }[] = [];
+  const answer = answerApi(({ path }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  const view = await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: async (request: Request) => {
+      if (!request.url.endsWith('/api/users/alice/resetPassword'))
+        return answer(request);
+      resets.push({
+        key: request.headers.get('Idempotency-Key'),
+        body: await request.json(),
+      });
+      // The first response is lost; the retry reaches the server, which refuses the short password.
+      if (resets.length === 1)
+        return Response.json(
+          { error: { code: 502, message: 'Bad gateway' } },
+          { status: 502 },
+        );
+      if (resets.length === 2)
+        return Response.json(
+          {
+            error: {
+              code: 400,
+              status: 'INVALID_ARGUMENT',
+              reason: 'PASSWORD_TOO_SHORT',
+              domain: 'authentication',
+              message: 'internal details',
+            },
+          },
+          { status: 400 },
+        );
+      return new Response(null, { status: 204 });
+    },
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Actions for Alice' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', {
+      name: enUS.management.resetPassword,
+    }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  const confirm = within(dialog).getByRole('button', {
+    name: enUS.management.resetPassword,
+  });
+  await user.type(password, 'short');
+  await user.click(confirm);
+  await within(dialog).findByText(enUS.management.resetPasswordRetry);
+  expect(password).toBeDisabled();
+  await user.click(confirm);
+  expect(
+    await within(dialog).findByText(enUS.management.passwordPolicy),
+  ).toBeVisible();
+  await waitFor(() => expect(password).toBeEnabled());
+  expect(
+    within(dialog).queryByText(enUS.management.resetPasswordRetry),
+  ).not.toBeInTheDocument();
+  await user.clear(password);
+  await user.type(password, 'LongEnough123!');
+  await user.click(confirm);
+  await waitFor(() =>
+    expect(view.toasts()).toMatchObject([
+      { type: 'success', title: 'Reset the password of "Alice"' },
+    ]),
+  );
+  expect(resets.map((reset) => reset.body)).toEqual([
+    { password: 'short' },
+    { password: 'short' },
+    { password: 'LongEnough123!' },
+  ]);
+  expect(resets[1]?.key).toBe(resets[0]?.key);
+  expect(resets[2]?.key).not.toBe(resets[0]?.key);
+});
+
+it('keeps the reset form editable when another action of the user is still unconfirmed', async () => {
+  const user = userEvent.setup();
+  const resets: unknown[] = [];
+  const answer = answerApi(({ path }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: async (request: Request) => {
+      // Revoking sessions loses its response, so its outcome stays unknown.
+      if (request.url.endsWith('/api/users/alice/revokeSessions'))
+        return Response.json(
+          { error: { code: 502, message: 'Bad gateway' } },
+          { status: 502 },
+        );
+      if (request.url.endsWith('/api/users/alice/resetPassword')) {
+        resets.push(await request.json());
+        return new Response(null, { status: 204 });
+      }
+      return answer(request);
+    },
+  });
+  const menu = await screen.findByRole('button', { name: 'Actions for Alice' });
+  await user.click(menu);
+  await user.click(
+    await screen.findByRole('menuitem', {
+      name: enUS.management.revokeSessions,
+    }),
+  );
+  let dialog = await screen.findByRole('alertdialog');
+  await user.click(
+    within(dialog).getByRole('button', {
+      name: enUS.management.revokeSessions,
+    }),
+  );
+  await within(dialog).findByText(enUS.management.failed);
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+  );
+  await user.click(menu);
+  await user.click(
+    await screen.findByRole('menuitem', {
+      name: enUS.management.resetPassword,
+    }),
+  );
+  dialog = await screen.findByRole('alertdialog');
+  const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  await user.type(password, 'NewPassword456!');
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.management.resetPassword }),
+  );
+  await within(dialog).findByText(enUS.management.failed);
+  // No reset went out, so nothing is waiting to be retried with this password: the field stays editable.
+  expect(resets).toHaveLength(0);
+  expect(password).toBeEnabled();
+  expect(
+    within(dialog).queryByText(enUS.management.resetPasswordRetry),
+  ).not.toBeInTheDocument();
+  await user.type(password, 'X');
+  expect(password).toHaveValue('NewPassword456!X');
+});
+
+describe('Invite users', () => {
+  const roleOptions = {
+    data: {
+      roleScopes: [
+        {
+          key: 'app',
+          label: 'Roles',
+          selection: 'multiple',
+          requiredOnCreate: false,
+          defaultValue: ['member'],
+          options: [{ value: 'member', label: 'Member' }],
+        },
+      ],
+    },
+  };
+
+  it('waits for the role options before sending, and offers a retry when they fail', async () => {
+    const user = userEvent.setup();
+    let optionsAnswer: () => unknown = () =>
+      Response.json(
+        { error: { code: 500, message: 'Unavailable' } },
+        { status: 500 },
+      );
+    const calls = vi.fn(
+      ({ path, method }: { path: string; method: string }) => {
+        if (path === 'authorization/permissions')
+          return { data: { unrestricted: true, permissions: [] } };
+        if (path === 'users/options') return optionsAnswer();
+        if (path === 'users/invitations' && method === 'POST')
+          return {
+            data: [
+              {
+                email: 'frank@example.test',
+                outcome: 'invited',
+                invitationId: 'inv-9',
+                emailSent: true,
+              },
+            ],
+          };
+        if (path === 'users/invitations')
+          return { data: [], meta: { total: 0 } };
+        return { data: [userRow], meta: { total: 1 } };
+      },
+    );
+    await renderWithApp(<UsersPage />, {
+      route: '/settings/users',
+      namespace,
+      namespaces,
+      services,
+      answerInvitations: true,
+      fetch: answerApi(calls),
+    });
+    await user.click(
+      await screen.findByRole('button', { name: enUS.invitations.invite }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.type(
+      within(dialog).getByLabelText(`${enUS.invitations.emails} *`),
+      'frank@example.test',
+    );
+    const send = within(dialog).getByRole('button', {
+      name: enUS.invitations.send,
+    });
+    expect(
+      await within(dialog).findByText(enUS.management.failed),
+    ).toBeVisible();
+    expect(send).toBeDisabled();
+    optionsAnswer = () => roleOptions;
+    await user.click(
+      within(dialog).getByRole('button', { name: enUS.management.retry }),
+    );
+    await waitFor(() => expect(send).toBeEnabled());
+    await user.click(send);
+    await waitFor(() =>
+      expect(calls).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          path: 'users/invitations',
+          json: {
+            emails: ['frank@example.test'],
+            roleScopes: { app: ['member'] },
+          },
+        }),
+      ),
+    );
+  });
+
+  it('offers the original inviter Resend and a new link only while they may give the roles', async () => {
+    const user = userEvent.setup();
+    const invitation = (
+      id: string,
+      email: string,
+      inviter: string,
+      roleScopes: Record<string, string[]>,
+    ) => ({
+      id,
+      email,
+      status: 'pending',
+      invitedBy: { id: inviter, name: inviter },
+      roleScopes,
+      data: {},
+      summary: [],
+      expiresAt: '2026-12-18T00:00:00.000Z',
+      sentAt: null,
+      locale: null,
+      createdAt: '2026-12-11T00:00:00.000Z',
+    });
+    // The signed-in user of the test helper may invite but not assign roles.
+    const me = 'settings-test-user';
+    const invitations = [
+      invitation('own-roles', 'own-roles@example.test', me, {
+        app: ['member'],
+      }),
+      invitation('own-plain', 'own-plain@example.test', me, {}),
+      invitation('other-roles', 'other-roles@example.test', 'someone', {
+        app: ['member'],
+      }),
+    ];
+    await renderWithApp(<UsersPage />, {
+      route: '/settings/users',
+      namespace,
+      namespaces,
+      services,
+      answerInvitations: true,
+      fetch: answerApi(({ path }) => {
+        if (path === 'authorization/permissions')
+          return {
+            data: {
+              unrestricted: false,
+              permissions: [
+                {
+                  resource: { type: 'user', id: '*' },
+                  actions: ['read', 'invite'],
+                },
+              ],
+            },
+          };
+        if (path === 'users/options') return roleOptions;
+        if (path === 'users/invitations')
+          return { data: invitations, meta: { total: invitations.length } };
+        return { data: [userRow], meta: { total: 1 } };
+      }),
+    });
+    const menuOf = async (email: string) => {
+      await user.click(
+        await screen.findByRole('button', {
+          name: `Actions for the invitation to ${email}`,
+        }),
+      );
+      const items = (await screen.findAllByRole('menuitem')).map(
+        (item) => item.textContent,
+      );
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+      );
+      return items;
+    };
+    expect(await menuOf('own-roles@example.test')).toEqual([
+      enUS.invitations.revoke,
+    ]);
+    expect(await menuOf('own-plain@example.test')).toEqual([
+      enUS.invitations.newLink,
+      enUS.invitations.resend,
+      enUS.invitations.revoke,
+    ]);
+    expect(await menuOf('other-roles@example.test')).toEqual([
+      enUS.invitations.resend,
+      enUS.invitations.revoke,
+    ]);
+  });
 });

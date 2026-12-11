@@ -8,6 +8,8 @@ The complete [reading-list configuration factory](../assets/testing-example/serv
 
 Keep paths in `env`, `public` and validation errors relative to the section: `pageSize`, not `readingList.pageSize`. The application supplies the `readingList` section name. Validation receives the merged value, which originates in user input even though the callback is typed. Report issues with `context.error()` or `context.warning()`; validate without network calls or writes, because validation also runs during reload and configuration checks. Never include secret values in issue messages.
 
+Mark an optional environment mapping with `required: false` when it has no code default; otherwise the build's variables manifest can require deployment to supply it. `APP_CONFIG_NODE_ID` is optional because the configuration plugin generates an instance ID when it is unset. Leave it unset to use that generated ID.
+
 Publish the factory through a documented package export, such as `@example/app-plugin-reading-list/config`. Its consumer is the application's Server composition; importing it must not start a service or read process-wide environment variables. The example [manifest](../assets/testing-example/package.json) shows the source export, while a release must also have the corresponding compiled export and declaration files described in [package contracts](plugin-foundation.md).
 
 For application-owned Concurrency, Jobs and Queue sections, follow the [strict backend configuration and migration guide](backends-configuration.md). Named entries belong under `backends`; validation must inspect the merged user configuration, not only new factory defaults.

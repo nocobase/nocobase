@@ -74,7 +74,7 @@ const servicesZhCN: ServicesLocale = {
       delete: '删除',
       deleteTitle: '删除 {{title}}？',
       deleteDescription:
-        '使用它的模型的 Agent 将停止回答，直到改用其他模型；它的模型价格也会被删除。',
+        '使用它的模型的 Agent 将停止回答，直到改用其他模型。它的用量和模型价格会保留，供报表使用。',
       deleted: '已删除 {{title}}。',
     },
     connection: {

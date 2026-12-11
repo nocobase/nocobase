@@ -74,7 +74,7 @@ const servicesEnUS = {
       delete: 'Delete',
       deleteTitle: 'Delete {{title}}?',
       deleteDescription:
-        'Agents that use its models stop answering until they are given another, and its model prices are deleted.',
+        'Agents that use its models stop answering until they are given another. Its usage and model prices are kept for the reports.',
       deleted: '{{title}} deleted.',
     },
     connection: {

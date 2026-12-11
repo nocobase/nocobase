@@ -94,6 +94,7 @@ function useDefaultNotify(): InboxNotify {
 type InboxPageState = {
   showsDetail: boolean;
   header: InboxWorkspaceHeaderProps;
+  /** @deprecated The list's tabs and type filter carry the views and categories; kept for pages that render `InboxRail`. */
   rail: ComponentProps<typeof InboxRail>;
   list: ComponentProps<typeof InboxList>;
   detail: InboxWorkspaceDetailProps;
@@ -422,6 +423,9 @@ export function useInboxPage({
     },
     list: {
       filter,
+      unread,
+      pending: pendingTotal,
+      notificationCategories: inboxCategories,
       waiting: waitingCounts,
       feedCount,
       groups,
@@ -460,8 +464,18 @@ export function useInboxPage({
       selectedId:
         feedSelection || collectionId ? null : (selected?.item.id ?? null),
       busy: actions.pending,
+      // A new view or notification category lists other items, so the selection goes; a type keeps it.
       onFilter: (value) =>
-        replaceParams(inboxFilterParams(params, value, categories)),
+        replaceParams(
+          inboxFilterParams(
+            value.view !== view ||
+              (value.category ?? null) !== (filter.category ?? null)
+              ? withoutSelection()
+              : params,
+            value,
+            categories,
+          ),
+        ),
       collections: listCollections,
       footer: listFooter,
       onSelect: select,

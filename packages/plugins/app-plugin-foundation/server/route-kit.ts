@@ -6,9 +6,11 @@ export const tags: string[] = ['Foundation'];
 
 /** The directory holding the application's `package.json`. */
 export function applicationRoot(app: AppPluginApplication): string {
-  // A hosted archive can keep the application package under dist/ while rootDir points to the extraction root.
+  // The package.json beside the server directory is the application's: a hosted archive keeps it under dist/ while
+  // rootDir points to the extraction root, which may hold a package.json of its own. A custom server directory
+  // without one falls back to rootDir.
   return (
-    [app.paths.rootDir, app.paths.server('..')].find((directory) =>
+    [app.paths.server('..'), app.paths.rootDir].find((directory) =>
       existsSync(path.join(directory, 'package.json')),
     ) ?? app.paths.rootDir
   );

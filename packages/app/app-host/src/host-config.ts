@@ -56,6 +56,7 @@ export interface AppHostConfig {
    */
   controlDir?: string;
   maxActiveApps?: number;
+  evictIdleOnCapacity?: boolean;
   memoryBudget?: AppMemoryBudget;
   artifactRead?: ArtifactReadOptions;
   artifactWorker?: ArtifactWorkerConfig;
@@ -127,6 +128,7 @@ export async function loadAppHostConfig(
         APP_VOLUMES_DIR: envString('host.appVolumesDir'),
         APP_HOST_CONTROL_DIR: envString('host.controlDir'),
         MAX_ACTIVE_APPS: envInteger('host.maxActiveApps'),
+        APP_EVICT_IDLE_ON_CAPACITY: envBoolean('host.evictIdleOnCapacity'),
         APP_IDLE_TTL_MS: envInteger('host.idleTtlMs'),
         APP_EVICTION_INTERVAL_MS: envInteger('host.evictionIntervalMs'),
         APP_HOST_ARTIFACT_DRIVER: envString('host.artifact.driver'),
@@ -244,6 +246,7 @@ function decodeAppHostConfig(config: Config, rootDir: string): AppHostConfig {
     appVolumesDir,
     controlDir,
     maxActiveApps: optionalPositiveInteger(hostConfig, 'maxActiveApps'),
+    evictIdleOnCapacity: hostConfig.boolean('evictIdleOnCapacity'),
     artifactRead: resolveArtifactReadOptions(
       hostConfig.cut('artifactRead').raw(),
     ),

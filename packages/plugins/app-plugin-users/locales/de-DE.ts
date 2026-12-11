@@ -5,6 +5,7 @@ const deDE: AuditLocaleResource = {
     operations: {
       inviteUsers: 'Personen per E-Mail einladen',
       resendInvitation: 'Einladung erneut senden',
+      revokeInvitation: 'Einladung widerrufen',
       createUser: 'Benutzer erstellen',
       updateUser: 'Benutzer bearbeiten',
       deleteUser: 'Benutzer löschen',

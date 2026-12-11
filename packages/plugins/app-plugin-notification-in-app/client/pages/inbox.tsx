@@ -4,7 +4,6 @@ import type { ReactElement } from 'react';
 import {
   InboxLayout,
   InboxList,
-  InboxRail,
   InboxWorkspace,
   InboxWorkspaceDetail,
   InboxWorkspaceHeader,
@@ -19,11 +18,10 @@ export default function InboxRoutePage(): ReactElement {
       description={t('inbox.description', {
         defaultValue: 'Notifications and requests sent to you.',
       })}
-      render={({ showsDetail, header, rail, list, detail }) => (
+      render={({ showsDetail, header, list, detail }) => (
         <InboxLayout
           showsDetail={showsDetail}
           header={<InboxWorkspaceHeader {...header} />}
-          rail={<InboxRail {...rail} />}
           list={<InboxList {...list} />}
           detail={<InboxWorkspaceDetail {...detail} />}
         />

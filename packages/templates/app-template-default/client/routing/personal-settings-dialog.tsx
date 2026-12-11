@@ -8,7 +8,9 @@ import { useMemo } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
+import { SidebarExpandedScope } from '#components/ui/sidebar';
 import PersonalSettingsHomePage from '../pages/me/personal-settings-home.js';
+import { PersonalSettingsDialogScope } from './personal-settings-dialog-scope.js';
 import { NavigationMenu } from '../layouts/components/navigation-menu.js';
 import {
   useRouteAccess,
@@ -60,31 +62,43 @@ function DialogBody({ title }: { readonly title: string }) {
   );
   return (
     <RouteTreeProvider routes={routes} access={access}>
-      <PageBreadcrumbProvider>
-        <div className='max-h-[35dvh] shrink-0 overflow-y-auto border-b p-2 sm:max-h-full sm:w-52 sm:border-r sm:border-b-0'>
-          <DialogTitle className='px-2 pt-3 pb-4'>{title}</DialogTitle>
-          <NavigationMenu
-            items={items}
-            label={title}
-            selectedKey={selectedNavigationId(
-              routes,
-              pathname,
-              access.denied,
-              items,
-            )}
-          />
-        </div>
-        <section className='relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
-          <div className='h-full overflow-y-auto pt-6'>
-            <RouteLeaveBoundary hidden={access.loading}>
-              <Routes>
-                {personalRoutes}
-                <Route path='*' element={<PersonalSettingsHomePage />} />
-              </Routes>
-            </RouteLeaveBoundary>
+      <PersonalSettingsDialogScope.Provider value>
+        <PageBreadcrumbProvider>
+          {/* On phones the body scrolls as one column, navigation then page, under the close button; from `sm` the
+            navigation and the page scroll on their own, side by side. */}
+          <div className='flex min-h-0 flex-1 flex-col overflow-y-auto sm:flex-row sm:overflow-hidden'>
+            <div className='app-navigation shrink-0 border-b p-2 sm:w-56 sm:overflow-y-auto sm:border-e sm:border-b-0'>
+              {/* The end padding keeps the title clear of the close button in the dialog's corner. */}
+              <DialogTitle className='px-2 pt-2 pe-10 pb-2 sm:pt-3 sm:pe-2'>
+                {title}
+              </DialogTitle>
+              {/* The dialog's menu stays expanded whatever the application sidebar's state. */}
+              <SidebarExpandedScope>
+                <NavigationMenu
+                  items={items}
+                  label={title}
+                  selectedKey={selectedNavigationId(
+                    routes,
+                    pathname,
+                    access.denied,
+                    items,
+                  )}
+                />
+              </SidebarExpandedScope>
+            </div>
+            <section className='relative isolate min-w-0 flex-1 sm:min-h-0 sm:overflow-hidden'>
+              <div className='sm:h-full sm:overflow-y-auto sm:pt-6'>
+                <RouteLeaveBoundary hidden={access.loading}>
+                  <Routes>
+                    {personalRoutes}
+                    <Route path='*' element={<PersonalSettingsHomePage />} />
+                  </Routes>
+                </RouteLeaveBoundary>
+              </div>
+            </section>
           </div>
-        </section>
-      </PageBreadcrumbProvider>
+        </PageBreadcrumbProvider>
+      </PersonalSettingsDialogScope.Provider>
     </RouteTreeProvider>
   );
 }

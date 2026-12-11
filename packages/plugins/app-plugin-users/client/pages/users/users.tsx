@@ -1,13 +1,19 @@
 import {
+  InviteUsersButton,
   NewUserButton,
   UserActions,
+  UserCard,
+  UserCreatedAt,
+  UserInvitations,
   UserName,
+  UserRoles,
   UserRoleFilter,
   UserSearch,
   UserStatus,
   UserStatusFilter,
   UsersReturnLink,
   UsersTable,
+  useUserInvitations,
   useUsersList,
   type ManagedUser,
   type UserFormOutletContext,
@@ -25,14 +31,16 @@ import { PageHeader } from '#components/page-header';
 type User = ManagedUser;
 
 /**
- * User management at `/settings/users`: the users table with search, Status and Role filters and sorting by name, the
- * filters in a sheet on a phone, and the New user dialog and Edit user drawer opening over it.
+ * User management at `/settings/users`: the users table with search, Status and Role filters, sorting by name, email
+ * and creation date, a manual refresh, cards with a Sort menu on a phone, the Invite users dialog and the pending
+ * invitations under the table, and the New user dialog and Edit user drawer opening over it.
  */
 export default function UsersPage(): ReactElement {
   // The plugin's namespace, written out so that an application's locale checks see these keys are the plugin's.
   const { t } = useTranslation('@nocobase/app-plugin-users');
   const list = useUsersList<User>();
-  const { reload, assignedRoles } = list;
+  const invitations = useUserInvitations();
+  const { reload, roleNames, options } = list;
   const columns = useMemo<ColumnDef<User>[]>(
     () => [
       {
@@ -44,9 +52,26 @@ export default function UsersPage(): ReactElement {
         cell: ({ row }) => <UserName user={row.original} />,
       },
       {
-        accessorKey: 'email',
-        header: t('management.email'),
+        accessorKey: 'username',
+        header: t('management.username'),
         enableSorting: false,
+        cell: ({ row }) => (
+          <span
+            className='block max-w-40 truncate'
+            title={row.original.username}
+          >
+            {row.original.username}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'email',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('management.email')}
+          />
+        ),
         cell: ({ row }) => (
           <span className='block max-w-64 truncate' title={row.original.email}>
             {row.original.email}
@@ -63,7 +88,17 @@ export default function UsersPage(): ReactElement {
         id: 'roles',
         header: t('management.assignedRoles'),
         enableSorting: false,
-        cell: ({ row }) => assignedRoles(row.original),
+        cell: ({ row }) => <UserRoles names={roleNames(row.original)} />,
+      },
+      {
+        accessorKey: 'createdAt',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('management.createdAt')}
+          />
+        ),
+        cell: ({ row }) => <UserCreatedAt user={row.original} />,
       },
       {
         id: 'actions',
@@ -71,12 +106,17 @@ export default function UsersPage(): ReactElement {
           <span className='sr-only'>{t('management.actions')}</span>
         ),
         enableSorting: false,
-        cell: ({ row }) => <UserActions user={row.original} reload={reload} />,
+        cell: ({ row }) => (
+          <UserActions user={row.original} reload={reload} options={options} />
+        ),
       },
     ],
-    [t, reload, assignedRoles],
+    [t, reload, roleNames, options],
   );
-  const outlet: UserFormOutletContext<User> = { reload };
+  const outlet: UserFormOutletContext<User> = {
+    reload,
+    options: list.optionsRequest,
+  };
   return (
     <>
       <PageContainer>
@@ -84,7 +124,17 @@ export default function UsersPage(): ReactElement {
         <PageHeader
           title={t('management.users')}
           description={t('management.usersDescription')}
-          actions={list.canCreate ? <NewUserButton /> : undefined}
+          actions={
+            invitations.canInvite || list.canCreate ? (
+              <>
+                <InviteUsersButton
+                  invitations={invitations}
+                  options={list.optionsRequest}
+                />
+                {list.canCreate ? <NewUserButton /> : null}
+              </>
+            ) : undefined
+          }
         />
         <UsersTable
           list={list}
@@ -96,7 +146,15 @@ export default function UsersPage(): ReactElement {
               <UserRoleFilter list={list} />
             </>
           }
+          renderCard={(row, card) => (
+            <UserCard
+              user={row.original}
+              roles={roleNames(row.original)}
+              actions={card.actions}
+            />
+          )}
         />
+        <UserInvitations invitations={invitations} roleNames={roleNames} />
       </PageContainer>
       <Outlet context={outlet} />
     </>

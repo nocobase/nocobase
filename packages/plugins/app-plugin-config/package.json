@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-config",
   "displayName": "Application configuration",
   "description": "Persist application runtime configuration in the default database, serve it through an API and keep instances in step.",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {

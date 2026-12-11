@@ -26,6 +26,13 @@ export interface UserRoleScopeOption {
 
 export interface UsersOptions {
   readonly roleScopes: readonly UserRoleScopeOption[];
+  /** Whether the application configured user deletion; absent from a server that predates it, which means no. */
+  readonly deletionEnabled?: boolean;
+  /** The password lengths the application accepts, when the server reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
 
 export interface ManagedUser {
@@ -53,7 +60,8 @@ export interface ListUsersInput {
   /** Matches name, username and email. */
   readonly q?: string;
   readonly status?: 'enabled' | 'disabled';
-  readonly sort?: 'name';
+  /** Newest first when omitted. */
+  readonly sort?: 'name' | 'email' | 'createdAt';
   readonly order?: 'asc' | 'desc';
   readonly roleScope?: string;
   readonly role?: string;

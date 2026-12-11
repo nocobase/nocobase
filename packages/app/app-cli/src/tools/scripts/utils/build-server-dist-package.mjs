@@ -153,6 +153,16 @@ const pluginPeerDependencies = (packageJson) => {
   };
 };
 
+/** The plugins a plugin depends on directly, which it requires just as its non-optional plugin peers. */
+const pluginDependencies = (packageJson) => {
+  const names = Object.keys(packageJson.dependencies ?? {})
+    .filter(isPluginPackageName)
+    .sort();
+  return names.length === 0
+    ? {}
+    : { dependencies: Object.fromEntries(names.map((name) => [name, '*'])) };
+};
+
 const createRuntimePackageJson = (packageJson) => ({
   name: packageJson.name,
   displayName: packageJson.displayName,
@@ -479,7 +489,8 @@ for (const name of Object.keys(rootPackage.devDependencies ?? {})
     continue;
   }
   const manifest = readJson(manifestPath);
-  const { title, description, docs } = manifest.nocobase ?? {};
+  const { title, description, docs, edition, pluginPolicy } =
+    manifest.nocobase ?? {};
   const integrations = integrationSnapshot(
     manifest,
     path.dirname(manifestPath),
@@ -487,13 +498,17 @@ for (const name of Object.keys(rootPackage.devDependencies ?? {})
   const entries = manifest.publishConfig?.exports ?? manifest.exports ?? {};
   developmentPlugins[name] = {
     version: manifest.version,
-    nocobase: { title, description, docs, integrations },
+    nocobase: { title, description, docs, edition, pluginPolicy, integrations },
     exports: Object.fromEntries(
       ['./client', './server', './cli']
-        .filter((entry) => Object.hasOwn(entries, entry))
+        // `null` excludes a subpath, so `{ './client': null }` has no client entry.
+        .filter(
+          (entry) => Object.hasOwn(entries, entry) && entries[entry] != null,
+        )
         .map((entry) => [entry, true]),
     ),
     ...pluginPeerDependencies(manifest),
+    ...pluginDependencies(manifest),
   };
 }
 
@@ -504,7 +519,10 @@ const distPackage = {
   version: rootPackage.version ?? '0.0.0',
   private: true,
   type: 'module',
-  nocobase: { ...rootPackage.nocobase, developmentPlugins },
+  nocobase: {
+    ...rootPackage.nocobase,
+    developmentPlugins,
+  },
   main: './server/embedded.js',
   exports: {
     '.': './server/embedded.js',

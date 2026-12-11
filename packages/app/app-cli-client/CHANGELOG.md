@@ -1,5 +1,16 @@
 # @nocobase/app-cli-client
 
+## 0.1.0-beta.32
+
+### Patch Changes
+
+- Updated dependencies [f54df1b]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [0cbafeb]
+  - @nocobase/logging@0.1.0-beta.9
+  - @nocobase/acp-bridge@1.0.0-beta.10
+  - @nocobase/agent-protocol@0.1.0-beta.28
+
 ## 0.1.0-beta.31
 
 ### Minor Changes

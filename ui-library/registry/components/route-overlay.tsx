@@ -382,7 +382,7 @@ function RouteOverlayFrame({
                   <Button
                     variant='ghost'
                     size='icon-sm'
-                    className='absolute top-2 right-2'
+                    className='absolute top-2 end-2'
                   />
                 }
               >

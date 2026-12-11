@@ -564,7 +564,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(connect).toBeDisabled();
   });
 
-  it('lists an unconfigured IMAP and SMTP Provider as one that cannot be chosen, saying why', async () => {
+  it('shows an unconfigured IMAP and SMTP Provider in the account type list', async () => {
     const provider: MailProviderView = {
       type: 'imap-smtp',
       name: 'imap-smtp',
@@ -590,20 +590,14 @@ describe('[UI][SEC] mail client components and capability states', () => {
       />,
     );
 
-    await userEvent.setup().click(
-      await screen.findByRole('combobox', {
-        name: 'Mail account type',
-        expanded: false,
-      }),
-    );
-    const option = await screen.findByRole('option', {
-      name: 'IMAP / SMTP · Server setup required',
-    });
-    expect(option).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.setup().click(option);
+    await chooseAccountType('IMAP / SMTP · Server setup required');
     expect(
       screen.getByRole('combobox', { name: 'Mail account type' }),
-    ).toHaveTextContent('Select an account type');
+    ).toHaveTextContent('IMAP / SMTP · Server setup required');
+    // The selected type's card says why it cannot be connected yet.
+    expect(
+      screen.getByText('Server setup required', { selector: 'p' }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Connect account' }),
     ).toBeDisabled();

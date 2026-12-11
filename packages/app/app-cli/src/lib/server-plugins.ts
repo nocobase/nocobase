@@ -7,20 +7,13 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { SERVER_PLUGIN_SOURCE } from '@nocobase/app-server/plugins/source-entries';
+
 import {
   createPluginSourceEditor,
   formatPluginsFile,
   type PluginSourceEditor,
-  type PluginSourceDefinition,
 } from './client-plugins.ts';
-
-const SERVER_SOURCE_DEFINITION: PluginSourceDefinition = {
-  entryKind: 'value',
-  entrySpecifierSuffix: '/server',
-  entrySuffixes: ['/server/plugin', '/server'],
-  fileLabel: 'server/plugins.ts',
-  registerCallName: 'defineServerPlugins',
-};
 
 const EMPTY_FILE = `import {
   defineServerPlugins,
@@ -73,7 +66,7 @@ export async function writeServerPlugins(
 }
 
 export function createServerPluginsEditor(): PluginSourceEditor {
-  return createPluginSourceEditor(SERVER_SOURCE_DEFINITION);
+  return createPluginSourceEditor(SERVER_PLUGIN_SOURCE);
 }
 
 export async function formatServerPlugins(

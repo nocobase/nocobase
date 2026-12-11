@@ -26,6 +26,7 @@ import {
   runAttached,
   runCommand,
 } from '../../lib/run-command.ts';
+import { checkRetainedPluginReferences } from '../../lib/plugin-references.ts';
 import { resolveAppRoot } from '../../lib/workspace-app.ts';
 
 export interface PluginRemoveOptions {
@@ -99,6 +100,9 @@ export abstract class PluginRemovalCommand extends AppCommand {
       this.log(`${packageName} is not registered in this app.`);
       return { appRoot, packageName, removedFrom: [], skillRemovals };
     }
+    // Removing a plugin another enabled plugin requires, or one the application's own code imports, would leave an
+    // application that no longer builds or starts; refuse it the way plugin unregister does.
+    if (plan.changed) await checkRetainedPluginReferences(appRoot, plan);
     if (dryRun) {
       // A dry run reports the plan without writing it.
       this.setStatus('success-noop');

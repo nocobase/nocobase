@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-server",
-  "version": "5.0.0-beta.17",
+  "version": "5.0.0-beta.18",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -73,6 +73,10 @@
     "./plugins": {
       "types": "./src/plugins/index.ts",
       "import": "./src/plugins/index.ts"
+    },
+    "./plugins/source-entries": {
+      "types": "./src/plugins/source-entries.ts",
+      "import": "./src/plugins/source-entries.ts"
     },
     "./realtime": {
       "types": "./src/realtime/index.ts",
@@ -187,6 +191,10 @@
       "./plugins": {
         "types": "./dist/plugins/index.d.ts",
         "import": "./dist/plugins/index.js"
+      },
+      "./plugins/source-entries": {
+        "types": "./dist/plugins/source-entries.d.ts",
+        "import": "./dist/plugins/source-entries.js"
       },
       "./realtime": {
         "types": "./dist/realtime/index.d.ts",

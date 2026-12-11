@@ -44,6 +44,10 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
 vi.mock('../../client/layouts/components/user-menu.js', () => ({
   UserMenu: () => null,
 }));
+// Saving the theme to the signed-in account is covered with the preferences page.
+vi.mock('../../client/theme/theme-account.js', () => ({
+  ThemeAccountSync: () => null,
+}));
 vi.mock('../../client/routing/route-navigation.js', async (importOriginal) => {
   const actual =
     await importOriginal<

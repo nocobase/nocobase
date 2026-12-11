@@ -65,12 +65,15 @@ export async function planPluginUpdate({
     return { args: [], packageManager: '', packageNames: [] };
   }
 
+  // A declared plugin is updated even when nothing registers it: a Skills-only plugin in dependencies is enabled by
+  // being declared, and a preinstalled one in devDependencies is kept up to date for when it is enabled.
   const unregistered = packageNames.filter(
     (packageName) =>
       !registered.includes(packageName) &&
       !(
         isPluginPackageName(packageName) &&
-        Object.hasOwn(applicationPackage.devDependencies ?? {}, packageName)
+        (Object.hasOwn(applicationPackage.dependencies ?? {}, packageName) ||
+          Object.hasOwn(applicationPackage.devDependencies ?? {}, packageName))
       ),
   );
   if (unregistered.length > 0) {

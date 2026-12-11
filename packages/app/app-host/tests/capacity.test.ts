@@ -116,17 +116,25 @@ it('reserves starting Apps atomically, releases failed starts and evicts the eff
   const started = new Promise<void>((resolve) => {
     release = resolve;
   });
+  const factoryEntered = Promise.withResolvers<void>();
   const host = registry({
     maxActiveApps: 1,
     resolveFactory: (definition) => async () => {
-      if (definition.id === 'slow') await started;
+      if (definition.id === 'slow') {
+        factoryEntered.resolve();
+        await started;
+      }
       if (definition.id === 'broken') throw new Error('broken');
       return { fetch: () => new Response('ok'), config: new AppConfig() };
     },
   });
   await host.register('slow');
   const slow = host.ensureActive('slow');
-  await vi.waitFor(() => expect(host.isActivating('slow')).toBe(true));
+  await factoryEntered.promise;
+  expect(host.startCapacity()).toMatchObject({
+    canStart: false,
+    reason: 'maxActiveApps',
+  });
   const other = host.create('other').catch((error: unknown) => error);
   release();
   await slow;
@@ -186,6 +194,45 @@ it('returns an explicit capacity page and logs occupants without evicting connec
   );
 });
 
+it.each(['limit', 'memory'])(
+  'keeps idle Apps running when admission hits the %s with capacity eviction disabled',
+  async (constraint) => {
+    let available = 8192 * MiB;
+    const host = registry({
+      maxActiveApps: constraint === 'limit' ? 1 : undefined,
+      evictIdleOnCapacity: false,
+      idleTtlMs: 120_000,
+      sampleMemory: () => ({
+        heapUsed: 100 * MiB,
+        heapLimit: 1280 * MiB,
+        rss: 200 * MiB,
+        available,
+      }),
+    });
+    await host.create('idle');
+    laterThanRecentUse();
+    if (constraint === 'memory') available = 200 * MiB;
+    expect(host.startCapacity()).toMatchObject({
+      canStart: false,
+      reason: constraint === 'memory' ? 'memory' : 'maxActiveApps',
+    });
+    await expect(host.create('new')).rejects.toMatchObject({
+      code: 'APP_CAPACITY_EXCEEDED',
+    });
+    expect(host.isActive('idle')).toBe(true);
+    expect(host.getMetrics().capacityEvictions).toBe(0);
+
+    expect(await host.evictIdle(Date.now() + 120_000)).toHaveLength(1);
+    available = 8192 * MiB;
+    expect(host.startCapacity()).toMatchObject({
+      canStart: true,
+      reason: null,
+    });
+    await host.ensureActive('new');
+    expect(await host.evict('new')).toBe(true);
+  },
+);
+
 it('samples live heap on each admission, does not count records and recovers when pressure falls', async () => {
   let heapUsed = 100 * MiB;
   const sampleHeap = vi.fn(() => ({ heapUsed, heapLimit: 1280 * MiB }));
@@ -206,30 +253,51 @@ it('samples live heap on each admission, does not count records and recovers whe
   expect(sampleHeap.mock.calls.length).toBeGreaterThan(4);
 });
 
-it('keeps explicit system reserve and RSS budget separate from the heap and recovers without a restart', async () => {
-  let available = 1200 * MiB;
-  let rss = 400 * MiB;
-  const host = registry({
-    memoryBudget: { reserveMb: 1024, appMemoryMb: 256, rssBudgetMb: 1024 },
-    sampleMemory: () => ({
+it.each([
+  ['heap target', { heapUsed: 768 * MiB }],
+  ['system reserve', { available: 1280 * MiB }],
+  ['RSS budget', { rss: 768 * MiB }],
+] as const)(
+  'matches actual starts at and below the %s boundary',
+  async (_constraint, boundary) => {
+    const memory = {
       heapUsed: 100 * MiB,
       heapLimit: 2048 * MiB,
-      rss,
-      available,
-    }),
-  });
-  await expect(host.create('a')).rejects.toMatchObject({
-    code: 'APP_CAPACITY_EXCEEDED',
-  });
-  available = 8192 * MiB;
-  rss = 900 * MiB;
-  await expect(host.ensureActive('a')).rejects.toMatchObject({
-    code: 'APP_CAPACITY_EXCEEDED',
-  });
-  rss = 400 * MiB;
-  await host.ensureActive('a');
-  expect(host.isActive('a')).toBe(true);
-});
+      rss: 400 * MiB,
+      available: 8192 * MiB,
+      ...boundary,
+    };
+    const host = registry({
+      evictIdleOnCapacity: false,
+      memoryBudget: {
+        targetRatio: 0.5,
+        reserveMb: 1024,
+        appMemoryMb: 256,
+        rssBudgetMb: 1024,
+      },
+      sampleMemory: () => memory,
+    });
+    // Each boundary leaves exactly 256 MiB, then one byte less.
+    expect(host.startCapacity()).toEqual({
+      canStart: true,
+      reason: null,
+      availableMemoryBytes: 256 * MiB,
+    });
+    await host.create('fits');
+    if ('heapUsed' in boundary) memory.heapUsed += 1;
+    if ('available' in boundary) memory.available -= 1;
+    if ('rss' in boundary) memory.rss += 1;
+    expect(host.startCapacity()).toEqual({
+      canStart: false,
+      reason: 'memory',
+      availableMemoryBytes: 256 * MiB - 1,
+    });
+    await expect(host.create('refused')).rejects.toMatchObject({
+      code: 'APP_CAPACITY_EXCEEDED',
+    });
+    expect(host.isActive('fits')).toBe(true);
+  },
+);
 
 it('serializes cold starts, bounds the queue and cleans a late timed-out runtime without publishing it', async () => {
   vi.useFakeTimers();
@@ -582,6 +650,10 @@ it('reports why running Apps hold capacity and why a refused start waits, until 
   // A rotation pending: new code waits for the Host to be recycled, and the mark lapses after a minute.
   await host.register('fresh');
   host.pauseNewRevisions();
+  expect(host.startCapacity()).toMatchObject({
+    canStart: false,
+    reason: 'memory',
+  });
   await expect(host.ensureActive('fresh')).rejects.toMatchObject({
     code: 'APP_CAPACITY_EXCEEDED',
   });

@@ -98,9 +98,22 @@ describe('GET /api/foundation/plugins', () => {
           enabled: true,
         }),
       ],
-      meta: { deployed: false },
+      meta: { deployed: false, packageManager: 'pnpm' },
     });
+    // Nothing between the browser and the application may keep the list.
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(required).toHaveBeenCalledWith(PLUGINS_ACCESS);
+  });
+
+  it.each([
+    ['an empty package name', '?client='],
+    ['a name longer than any package name', `?client=${'a'.repeat(215)}`],
+  ])('rejects %s', async (_, search) => {
+    const { router } = await application(() => 'with-grant');
+
+    expect((await router.request(`/foundation/plugins${search}`)).status).toBe(
+      400,
+    );
   });
 
   it('answers 403 without the grant and 401 without a sign-in', async () => {
