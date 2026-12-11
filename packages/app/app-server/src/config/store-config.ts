@@ -1,21 +1,21 @@
-import { createFileConfigStore } from '@nocobase/config/file-store';
-import { ConfigStoreError, type ConfigStore } from '@nocobase/config';
+import type { ConfigStore } from '@nocobase/config';
+import { envInteger, envString } from '@nocobase/config/providers/env';
 import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
-import path from 'node:path';
 
-import { defineAppConfig, type AppConfigFactory } from './define-app-config.js';
-import { envInteger, envString } from '@nocobase/config/providers/env';
 import type { AppConfigAccessor } from './app-config-types.js';
+import { defineAppConfig, type AppConfigFactory } from './define-app-config.js';
 import type { AppPaths } from './paths.js';
+import type { ConfigNodeStatusReader } from './sync.js';
 
 export interface AppConfigStoreSettings {
   readonly store?: {
-    readonly type?: 'database' | 'file' | 'none';
-    readonly path?: string;
-    readonly shared?: boolean;
+    /** `'none'` (default) or a store type registered in `configStoreRegistryToken` (such as `'database'`). */
+    readonly type?: string;
+    /** Optional backend-specific settings read by the registered store adapter. */
+    readonly [option: string]: unknown;
   };
   readonly locked?: readonly string[];
   /** How instances learn about another instance's store write. */
@@ -33,14 +33,106 @@ export interface AppConfigStoreSettings {
   };
 }
 
+export interface ConfigStoreFactoryContext {
+  readonly config: AppConfigAccessor;
+  readonly paths: AppPaths;
+  readonly managedConfig: boolean;
+  /** The complete `config` section; backend-specific options live under `config.store`. */
+  readonly settings: AppConfigStoreSettings;
+}
+
+export type ConfigStoreFactory = (
+  context: ConfigStoreFactoryContext,
+) => ConfigStore;
+
+export interface ConfigStoreRegistrationOptions {
+  /**
+   * True when this store reads from the application's default database connection. Tells CLI inspection to apply
+   * `--no-connect`, driver preparation, and database existence checks before reading.
+   */
+  readonly requiresDatabase?: boolean;
+  /**
+   * Optional node-status reader paired with this store, bound to `configNodeStatusReaderToken` only when this store is
+   * active so multiple store plugins can be installed together without colliding.
+   */
+  readonly createNodeStatusReader?: (
+    context: ConfigStoreFactoryContext,
+  ) => ConfigNodeStatusReader;
+}
+
+/** Store backends plugins register in `register()`, selected by `config.store.type`. */
+export interface ConfigStoreRegistry {
+  register(
+    type: string,
+    factory: ConfigStoreFactory,
+    options?: ConfigStoreRegistrationOptions,
+  ): void;
+  has(type: string): boolean;
+  list(): readonly string[];
+  optionsOf(type: string): ConfigStoreRegistrationOptions | undefined;
+  create(type: string, context: ConfigStoreFactoryContext): ConfigStore;
+  createNodeStatusReader(
+    type: string,
+    context: ConfigStoreFactoryContext,
+  ): ConfigNodeStatusReader | undefined;
+}
+
+const STORE_TYPE_PATTERN = /^[\w.:-]{1,64}$/u;
+
+export const configStoreRegistryToken: ServiceToken<ConfigStoreRegistry> =
+  createServiceToken<ConfigStoreRegistry>(
+    '@nocobase/app-server/config-store-registry',
+  );
+
 export const configStoreToken: ServiceToken<ConfigStore> =
   createServiceToken<ConfigStore>('@nocobase/app-server/config-store');
+
+export function createConfigStoreRegistry(): ConfigStoreRegistry {
+  const stores = new Map<
+    string,
+    {
+      readonly factory: ConfigStoreFactory;
+      readonly options: ConfigStoreRegistrationOptions;
+    }
+  >();
+  return {
+    register(type, factory, options = {}) {
+      if (typeof type !== 'string' || !STORE_TYPE_PATTERN.test(type)) {
+        throw new TypeError(
+          'A configuration store type must be 1 to 64 letters, digits, dots, colons, dashes or underscores.',
+        );
+      }
+      if (type === 'none') {
+        throw new Error('Configuration store type "none" is reserved.');
+      }
+      if (stores.has(type)) {
+        throw new Error(`Configuration store "${type}" is already registered.`);
+      }
+      stores.set(type, { factory, options });
+    },
+    has: (type) => stores.has(type),
+    list: () => [...stores.keys()].sort(),
+    optionsOf: (type) => stores.get(type)?.options,
+    create(type, context) {
+      const entry = stores.get(type);
+      if (!entry) {
+        throw new Error(
+          `config.store.type "${type}" is not registered. Register its Server plugin, or use none.`,
+        );
+      }
+      return entry.factory(context);
+    },
+    createNodeStatusReader(type, context) {
+      return stores.get(type)?.options.createNodeStatusReader?.(context);
+    },
+  };
+}
 
 export const defineConfigStoreSettings: AppConfigFactory<AppConfigStoreSettings> =
   defineAppConfig<AppConfigStoreSettings>({
     bootstrap: true,
     defaults: {
-      store: { type: 'none', shared: false },
+      store: { type: 'none' },
       locked: [],
       notifier: { adapter: 'inProcess' },
       sync: { pollIntervalMs: 30_000 },
@@ -64,18 +156,9 @@ export const defineConfigStoreSettings: AppConfigFactory<AppConfigStoreSettings>
       const store = value?.store;
       if (
         store?.type !== undefined &&
-        !['database', 'file', 'none'].includes(store.type)
+        (typeof store.type !== 'string' || !STORE_TYPE_PATTERN.test(store.type))
       ) {
-        context.error('store.type', 'Use database, file or none.');
-      }
-      if (
-        store?.path !== undefined &&
-        (typeof store.path !== 'string' || !/\.ya?ml$/iu.test(store.path))
-      ) {
-        context.error('store.path', 'Use a YAML file path.');
-      }
-      if (store?.shared !== undefined && typeof store.shared !== 'boolean') {
-        context.error('store.shared', 'Use a boolean.');
+        context.error('store.type', 'Use "none" or a registered store name.');
       }
       const interval = value?.sync?.pollIntervalMs;
       if (
@@ -114,37 +197,6 @@ export const defineConfigStoreSettings: AppConfigFactory<AppConfigStoreSettings>
     },
   });
 
-export function resolveConfigStoreType(
-  config: AppConfigAccessor,
-  managedConfig: boolean,
-): NonNullable<NonNullable<AppConfigStoreSettings['store']>['type']> {
-  const type =
-    config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';
-  if (type === 'file' && managedConfig) {
-    throw new ConfigStoreError(
-      'CONFIG_STORE_FILE_UNDER_HOST',
-      'CONFIG_STORE_FILE_UNDER_HOST: use the database configuration store when the Host manages configuration.',
-    );
-  }
-  return type;
-}
-
-export function appFileConfigStore(
-  config: AppConfigAccessor,
-  paths: AppPaths,
-): ConfigStore {
-  const settings = config.get<AppConfigStoreSettings>('config')?.store;
-  const filePath =
-    settings?.path === undefined
-      ? paths.storage('config-store.yml')
-      : path.resolve(paths.deploymentRootDir, settings.path);
-  config.assertSeparateStoreFile?.(filePath);
-  return createFileConfigStore(filePath, {
-    shared: settings?.shared,
-    // The YAML store cannot seal, so it refuses whatever the database store would seal.
-    isSecret: (key, value) =>
-      config.requiresSealing
-        ? config.requiresSealing(key, value)
-        : (config.isSensitive?.(key, value) ?? true),
-  });
+export function resolveConfigStoreType(config: AppConfigAccessor): string {
+  return config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';
 }

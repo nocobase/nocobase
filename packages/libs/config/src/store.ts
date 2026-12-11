@@ -38,11 +38,15 @@ export interface ConfigStoreWriteOptions {
 export interface ConfigStore {
   readonly name: string;
   readonly shared: boolean;
+  /** Whether this store seals sensitive values at rest. Defaults to `true` when omitted. */
+  readonly supportsSecrets?: boolean;
   read(): Promise<ConfigStoreSnapshot>;
   write(
     changes: readonly ConfigChange[],
     options: ConfigStoreWriteOptions,
   ): Promise<ConfigStoreSnapshot>;
+  /** Optional cleanup hook invoked when the application shuts down. */
+  shutdown?(): Promise<void>;
 }
 
 export class ConfigStoreError extends ConfigError {

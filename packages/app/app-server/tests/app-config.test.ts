@@ -5,8 +5,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { hostname, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { objectProvider } from '@nocobase/config/providers/object';
@@ -14,16 +13,20 @@ import {
   environmentProvider,
   envInteger,
 } from '@nocobase/config/providers/env';
-import { createFileConfigStore } from '@nocobase/config/file-store';
 import {
   applyConfigStoreChanges,
+  ConfigRevisionConflictError,
   type ConfigStore,
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
+import { ServiceProvider } from '@nocobase/service-provider';
 import { Application } from '../src/application/index.js';
-import { createAppPaths } from '../src/config/index.js';
 import {
   AppConfig,
+  configNodeStatusReaderToken,
+  configStoreRegistryToken,
+  createAppPaths,
+  createConfigStoreRegistry,
   defineAppConfig,
   redactConnection,
 } from '../src/config/index.js';
@@ -208,7 +211,6 @@ describe('runtime configuration', () => {
   async function fixture() {
     const root = directory();
     const deployment = path.join(root, 'config.yml');
-    const storePath = path.join(root, 'store.yml');
     writeFileSync(deployment, 'feature:\n  count: 2\n  label: deployment\n');
     const config = new AppConfig()
       .loadFile(deployment)
@@ -247,15 +249,16 @@ describe('runtime configuration', () => {
         profiles: { main: { driver: 'local', size: 3 } },
       },
     });
-    const store = createFileConfigStore(storePath, {
-      isSecret: (key) => config.isSensitive(key),
+    const store = memoryStore({
+      name: 'plain',
+      supportsSecrets: false,
     });
-    return { config, store, deployment, storePath };
+    return { config, store, deployment };
   }
 
   it('combines named sources, ignores orphaned entries and isolates subscribers', async () => {
-    const { config, store, storePath } = await fixture();
-    writeFileSync(storePath, 'feature:\n  count: 3\n  missing: ignored\n');
+    const { config, store } = await fixture();
+    store.seed({ 'feature.count': 3, 'feature.missing': 'ignored' });
     const warn = vi.fn();
     config.setLogger({ debug: vi.fn(), warn });
     expect(config.get('feature.count')).toBe(2);
@@ -334,8 +337,8 @@ describe('runtime configuration', () => {
   });
 
   it('previews a replacement deployment file with how each change would apply, without applying it', async () => {
-    const { config, store, deployment, storePath } = await fixture();
-    writeFileSync(storePath, 'feature:\n  cluster: true\n');
+    const { config, store, deployment } = await fixture();
+    store.seed({ 'feature.cluster': true });
     await config.attachStore(store);
     const candidate = path.join(path.dirname(deployment), 'candidate.yml');
     writeFileSync(
@@ -368,7 +371,6 @@ describe('runtime configuration', () => {
   it('redacts secret-looking mapping keys in preview shadowed paths', async () => {
     const dir = directory();
     const deployment = path.join(dir, 'config.yml');
-    const storePath = path.join(dir, 'config-store.yml');
     writeFileSync(
       deployment,
       'feature:\n  apiKeys:\n    sk-marker-secret: true\n',
@@ -383,11 +385,9 @@ describe('runtime configuration', () => {
     config.mergeDefaults({
       feature: { apiKeys: { 'sk-marker-secret': false } },
     });
-    const store = createFileConfigStore(storePath, { isSecret: () => false });
-    writeFileSync(
-      storePath,
-      'feature:\n  apiKeys:\n    sk-marker-secret: true\n',
-    );
+    const store = memoryStore({
+      initial: { 'feature.apiKeys.sk-marker-secret': true },
+    });
     await config.attachStore(store);
     const candidate = path.join(dir, 'candidate.yml');
     writeFileSync(
@@ -584,7 +584,7 @@ describe('runtime configuration', () => {
     );
     await config.reload();
     await config.attachStore(store);
-    // The store seals what carries a credential, even below an ordinary name; a YAML store cannot, so it refuses.
+    // The store seals what carries a credential, even below an ordinary name; a store with supportsSecrets: false cannot, so it refuses.
     expect(
       config.requiresSealing('feature.url', 'redis://:secret@host:6379'),
     ).toBe(true);
@@ -650,8 +650,8 @@ describe('runtime configuration', () => {
   });
 
   it('keeps runtime replacements above stored values and reports writes they shadow', async () => {
-    const { config, store, storePath } = await fixture();
-    writeFileSync(storePath, 'feature:\n  count: 3\n');
+    const { config, store } = await fixture();
+    store.seed({ 'feature.count': 3 });
     config.overrideRuntimeValues({ 'feature.count': 7 });
     await config.attachStore(store);
     expect(config.get('feature.count')).toBe(7);
@@ -977,7 +977,6 @@ describe('runtime configuration', () => {
   it('lets a stored value satisfy a read-only section that validates it', async () => {
     const root = directory();
     writeFileSync(path.join(root, 'config.yml'), 'feature:\n  count: 20\n');
-    writeFileSync(path.join(root, 'store.yml'), 'feature:\n  count: 7\n');
     const config = new AppConfig().loadFile(path.join(root, 'config.yml'));
     await config.loadAll();
     config.defineSections(
@@ -1000,7 +999,7 @@ describe('runtime configuration', () => {
     );
     config.mergeDefaults({
       app: { name: 'layered' },
-      config: { store: { type: 'file', path: 'store.yml' } },
+      config: { store: { type: 'memory' } },
       feature: { count: 1 },
       limits: { max: 10 },
     });
@@ -1008,6 +1007,11 @@ describe('runtime configuration', () => {
       config,
       paths: createAppPaths({ rootDir: root }),
     });
+    app.addServiceProvider(
+      storeRegistrar('memory', () =>
+        memoryStore({ name: 'memory', initial: { 'feature.count': 7 } }),
+      ),
+    );
     try {
       await app.start();
       expect(config.get('feature.count')).toBe(7);
@@ -1038,14 +1042,18 @@ describe('runtime configuration', () => {
     );
     config.mergeDefaults({
       app: { name: 'layered' },
-      config: { store: { type: 'file', path: 'store.yml' } },
+      config: { store: { type: 'memory' } },
       feature: { count: 1 },
     });
-    writeFileSync(path.join(root, 'store.yml'), 'feature:\n  count: 7\n');
     const app = new Application({
       config,
       paths: createAppPaths({ rootDir: root }),
     });
+    app.addServiceProvider(
+      storeRegistrar('memory', () =>
+        memoryStore({ name: 'memory', initial: { 'feature.count': 7 } }),
+      ),
+    );
     try {
       await app.start();
       expect(config.get('feature.count')).toBe(7);
@@ -1053,19 +1061,21 @@ describe('runtime configuration', () => {
       await app.shutdown();
     }
     // Without the stored value the deployment value still stops startup, after the store is read.
-    writeFileSync(path.join(root, 'store.yml'), '{}\n');
     const invalid = new AppConfig().loadFile(path.join(root, 'config.yml'));
     await invalid.loadAll();
     invalid.defineSections(config.sectionRules());
     invalid.mergeDefaults({
       app: { name: 'layered' },
-      config: { store: { type: 'file', path: 'store.yml' } },
+      config: { store: { type: 'memory' } },
       feature: { count: 1 },
     });
     const failing = new Application({
       config: invalid,
       paths: createAppPaths({ rootDir: root }),
     });
+    failing.addServiceProvider(
+      storeRegistrar('memory', () => memoryStore({ name: 'memory' })),
+    );
     try {
       await expect(failing.start()).rejects.toMatchObject({
         code: 'CONFIG_INVALID',
@@ -1435,55 +1445,245 @@ describe('runtime configuration', () => {
     expect(afterUpdate).toHaveBeenCalledTimes(2);
   });
 
-  it('uses a file lock and rejects stale writes from independent file store handles', async () => {
-    const { config, store, storePath } = await fixture();
-    const peer = createFileConfigStore(storePath, {
-      isSecret: (key) => config.isSensitive(key),
-    });
-    const { revision } = await store.read();
-    writeFileSync(storePath + '.lock', '');
-    await expect(
-      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
-        expectedRevision: revision,
-      }),
-    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
-    // A lock left by an exited process on this host is reported with its recovery step instead of a conflict.
-    const exited = spawnSync(process.execPath, ['-e', '']).pid;
-    writeFileSync(
-      storePath + '.lock',
-      JSON.stringify({ host: hostname(), pid: exited }),
+  it('resolves custom stores through configStoreRegistryToken, pairs node readers, and shuts them down', async () => {
+    const registry = createConfigStoreRegistry();
+    expect(() => registry.register('none', () => memoryStore())).toThrow(
+      'reserved',
     );
-    await expect(
-      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
-        expectedRevision: revision,
-      }),
-    ).rejects.toMatchObject({
-      code: 'CONFIG_STORE_UNAVAILABLE',
-      message: expect.stringContaining('Remove that file'),
+    registry.register('nacos', () => memoryStore({ name: 'nacos' }));
+    expect(() =>
+      registry.register('nacos', () => memoryStore({ name: 'nacos' })),
+    ).toThrow('already registered');
+    expect(registry.list()).toEqual(['nacos']);
+
+    const root = directory();
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      app: { name: 'custom-store' },
+      config: { store: { type: 'nacos', namespace: 'prod' } },
+      feature: { count: 1 },
     });
-    rmSync(storePath + '.lock');
-    const [first, second] = await Promise.allSettled([
-      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
-        expectedRevision: revision,
+    const shutdown = vi.fn(async () => {});
+    const receivedNamespaces: unknown[] = [];
+    const nacosReader = {
+      storeRevision: async () => '9',
+      nodes: async () => [],
+    };
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    app.addServiceProvider(
+      storeRegistrar(
+        'nacos',
+        (context) => {
+          receivedNamespaces.push(context.settings.store?.namespace);
+          return memoryStore({
+            name: 'nacos',
+            shared: true,
+            initial: { 'feature.count': 5 },
+            shutdown,
+          });
+        },
+        { createNodeStatusReader: () => nacosReader },
+      ),
+    );
+    try {
+      await app.start();
+      expect(receivedNamespaces).toEqual(['prod']);
+      expect(config.get('feature.count')).toBe(5);
+      expect(config.status().store).toEqual({ name: 'nacos', shared: true });
+      expect(app.container.resolve(configNodeStatusReaderToken)).toBe(
+        nacosReader,
+      );
+      const result = await config.update(
+        [{ op: 'set', path: 'feature.count', value: 8 }],
+        { expectedRevision: config.status().revision },
+      );
+      expect(result.applied).toEqual(['feature.count']);
+      expect(config.get('feature.count')).toBe(8);
+    } finally {
+      await app.shutdown();
+    }
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches the selected store and reader when attachConfigStore() is called more than once', async () => {
+    const root = directory();
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { name: 'idempotent-store' },
+      config: { store: { type: 'cached' } },
+      feature: { count: 1 },
+    });
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    const shutdown = vi.fn(async () => undefined);
+    const createStore = vi.fn(() =>
+      memoryStore({ name: 'cached', shared: true, shutdown }),
+    );
+    const reader = {
+      storeRevision: async () => '0',
+      nodes: async () => [],
+    };
+    const createReader = vi.fn(() => reader);
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    app.addServiceProvider(
+      storeRegistrar('cached', createStore, {
+        createNodeStatusReader: createReader,
       }),
-      peer.write([{ op: 'set', path: 'feature.count', value: 5 }], {
-        expectedRevision: revision,
+    );
+    app.registerProviders();
+    try {
+      await app.attachConfigStore();
+      await app.attachConfigStore();
+      expect(createStore).toHaveBeenCalledTimes(1);
+      expect(createReader).toHaveBeenCalledTimes(1);
+      expect(app.container.resolve(configNodeStatusReaderToken)).toBe(reader);
+    } finally {
+      await app.shutdown();
+      await app.shutdown();
+    }
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('recovers cleanly when createNodeStatusReader fails on the first attachConfigStore() attempt', async () => {
+    const root = directory();
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { name: 'retry-reader' },
+      config: { store: { type: 'flaky-reader' } },
+      feature: { count: 1 },
+    });
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    const shutdown = vi.fn(async () => undefined);
+    const createStore = vi.fn(() =>
+      memoryStore({ name: 'flaky-reader', shared: true, shutdown }),
+    );
+    const reader = {
+      storeRevision: async () => '0',
+      nodes: async () => [],
+    };
+    let attempts = 0;
+    const createReader = vi.fn(() => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('reader temporarily unavailable');
+      return reader;
+    });
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    app.addServiceProvider(
+      storeRegistrar('flaky-reader', createStore, {
+        createNodeStatusReader: createReader,
       }),
-    ]);
-    expect([first.status, second.status].sort()).toEqual([
-      'fulfilled',
-      'rejected',
-    ]);
+    );
+    app.registerProviders();
+    try {
+      await expect(app.attachConfigStore()).rejects.toThrow(
+        'reader temporarily unavailable',
+      );
+      expect(app.container.has(configNodeStatusReaderToken)).toBe(false);
+      await app.attachConfigStore();
+      expect(createStore).toHaveBeenCalledTimes(1);
+      expect(createReader).toHaveBeenCalledTimes(2);
+      expect(app.container.resolve(configNodeStatusReaderToken)).toBe(reader);
+      expect(config.status().store).toEqual({
+        name: 'flaky-reader',
+        shared: true,
+      });
+    } finally {
+      await app.shutdown();
+    }
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+
+  it('degrades to none with CONFIG_STORE_DISABLED warning when config.store.type is unregistered', async () => {
+    const root = directory();
+    const config = new AppConfig().loadDeployment(
+      { kind: 'file', name: 'config.yml' },
+      objectProvider({ config: { store: { type: 'nacos' } } }),
+    );
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { name: 'missing-store' },
+    });
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    app.addServiceProvider(
+      storeRegistrar('database', () => memoryStore({ name: 'database' })),
+    );
+    try {
+      await app.start();
+      expect(config.status().store).toEqual({ name: 'none', shared: false });
+      expect(config.status().warnings).toContainEqual(
+        expect.objectContaining({
+          code: 'CONFIG_STORE_DISABLED',
+          path: 'config.store.type',
+          message: expect.stringContaining('nacos'),
+        }),
+      );
+      expect(config.status().warnings[0]?.message).toContain(
+        'registered: database',
+      );
+      expect(app.container.has(configNodeStatusReaderToken)).toBe(false);
+    } finally {
+      await app.shutdown();
+    }
   });
 
   it('reports the revision a store holds when it refuses a write it detected as stale', async () => {
-    const { config, store, storePath } = await fixture();
+    const { config, store } = await fixture();
     await config.attachStore(store);
     const { revision } = config.status();
-    // The lock stands in for a writer that won the race between this write's check and its commit.
-    writeFileSync(storePath + '.lock', '');
-    writeFileSync(storePath, 'feature:\n  count: 9\n');
+    // Simulate another writer winning the race between this write's check and its commit.
+    store.seed({ 'feature.count': 9 });
     const holds = (await store.read()).revision;
+    store.failNextWriteWithConflict();
     await expect(
       config.update([{ op: 'set', path: 'feature.count', value: 4 }], {
         expectedRevision: holds,
@@ -1496,19 +1696,72 @@ describe('runtime configuration', () => {
   });
 });
 
-function memoryStore(): ConfigStore {
-  let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+interface TestMemoryStore extends ConfigStore {
+  seed(entries: ConfigStoreSnapshot['entries']): void;
+  failNextWriteWithConflict(): void;
+}
+
+function memoryStore(
+  options: {
+    readonly name?: string;
+    readonly shared?: boolean;
+    readonly supportsSecrets?: boolean;
+    readonly initial?: ConfigStoreSnapshot['entries'];
+    readonly shutdown?: () => Promise<void>;
+  } = {},
+): TestMemoryStore {
+  let snapshot: ConfigStoreSnapshot = {
+    revision: '0',
+    entries: { ...options.initial },
+  };
+  let conflictNext = false;
   return {
-    name: 'memory',
-    shared: false,
+    name: options.name ?? 'memory',
+    shared: options.shared ?? false,
+    ...(options.supportsSecrets !== undefined
+      ? { supportsSecrets: options.supportsSecrets }
+      : {}),
+    seed(entries) {
+      snapshot = {
+        revision: String(Number(snapshot.revision) + 1),
+        entries: { ...entries },
+      };
+    },
+    failNextWriteWithConflict() {
+      conflictNext = true;
+    },
     read: async () => snapshot,
-    write: async (changes) => {
+    write: async (changes, writeOptions) => {
+      if (conflictNext || writeOptions.expectedRevision !== snapshot.revision) {
+        conflictNext = false;
+        throw new ConfigRevisionConflictError();
+      }
       snapshot = {
         revision: String(Number(snapshot.revision) + 1),
         entries: applyConfigStoreChanges(snapshot.entries, changes),
       };
       return snapshot;
     },
+    shutdown: options.shutdown,
+  };
+}
+
+function storeRegistrar(
+  type: string,
+  factory: Parameters<
+    ReturnType<typeof createConfigStoreRegistry>['register']
+  >[1],
+  options?: Parameters<
+    ReturnType<typeof createConfigStoreRegistry>['register']
+  >[2],
+) {
+  return class TestStoreRegistrar extends ServiceProvider<Application> {
+    public readonly name = `test-store-${type}`;
+    public override register(): void {
+      this.app.container
+        .resolve(configStoreRegistryToken)
+        .register(type, factory, options);
+    }
   };
 }
 

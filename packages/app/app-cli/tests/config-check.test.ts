@@ -2,15 +2,17 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Application } from '@nocobase/app-server/application';
 import {
   AppConfig,
+  configStoreRegistryToken,
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
 } from '@nocobase/app-server/config';
+import { ServiceProvider } from '@nocobase/service-provider';
 import {
   defineAppDatabaseConfig,
   MissingDatabaseDriversError,
@@ -533,11 +535,30 @@ describe('config check --json', () => {
     return { output, destroyed, rootDir };
   };
 
+  const memoryStoreProvider = (
+    name: string,
+    entries: Record<string, unknown>,
+    options?: { readonly requiresDatabase?: boolean },
+  ) =>
+    class TestStoreProvider extends ServiceProvider<Application<AppConfig>> {
+      public readonly name: string = `test/${name}-store`;
+      public override register(): void {
+        this.app.container.resolve(configStoreRegistryToken).register(
+          name,
+          () => ({
+            name,
+            shared: false,
+            read: () => Promise.resolve({ revision: '1', entries }),
+            write: () => Promise.reject(new Error('read-only')),
+          }),
+          options,
+        );
+      }
+    };
+
   it('lists saved restart paths and orphaned store records without starting providers', async () => {
     const { rootDir, runtime } = await createRuntime({
-      file:
-        SECRETS +
-        '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+      file: SECRETS + '\nconfig:\n  store:\n    type: memory\n',
       sections: {
         feature: defineAppConfig({
           defaults: { enabled: false },
@@ -545,15 +566,19 @@ describe('config check --json', () => {
         }),
       },
     });
-    await writeFile(
-      path.join(rootDir, 'runtime.yml'),
-      'feature:\n  enabled: true\n  removed: true\n',
-    );
     const result = await runConfigCheck({
       rootDir,
-      connect: 'never',
       loadRuntime: async () => runtime,
-      createApp: ({ config, paths }) => new Application({ config, paths }),
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.addServiceProvider(
+          memoryStoreProvider('memory', {
+            'feature.enabled': true,
+            'feature.removed': true,
+          }),
+        );
+        return app;
+      },
     });
     expect(result).toMatchObject({
       pendingRestart: ['feature.enabled'],
@@ -569,9 +594,7 @@ describe('config check --json', () => {
 
   it('lists stored values the secrets keys cannot open with the command that resolves them', async () => {
     const { rootDir, runtime } = await createRuntime({
-      file:
-        SECRETS +
-        '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+      file: SECRETS + '\nconfig:\n  store:\n    type: database\n',
       sections: {
         feature: defineAppConfig({
           defaults: {
@@ -598,13 +621,22 @@ describe('config check --json', () => {
       }),
       write: () => Promise.reject(new Error('read-only')),
     };
+    class UnsealableStoreProvider extends ServiceProvider<
+      Application<AppConfig>
+    > {
+      public readonly name: string = 'test/unsealable-store';
+      public override register(): void {
+        this.app.container
+          .resolve(configStoreRegistryToken)
+          .register('database', () => store);
+      }
+    }
     const result = await runConfigCheck({
       rootDir,
-      connect: 'never',
       loadRuntime: async () => runtime,
       createApp: ({ config, paths }) => {
         const app = new Application({ config, paths });
-        app.attachConfigStore = (options) => config.attachStore(store, options);
+        app.addServiceProvider(UnsealableStoreProvider);
         return app;
       },
     });
@@ -626,11 +658,11 @@ describe('config check --json', () => {
   });
 
   it('validates with the stored values startup applies', async () => {
-    const check = async (stored: string) => {
+    const check = async (entries: Record<string, unknown>) => {
       const { rootDir, runtime } = await createRuntime({
         file:
           SECRETS +
-          '\nfeature:\n  level: loud\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+          '\nfeature:\n  level: loud\nconfig:\n  store:\n    type: memory\n',
         sections: {
           feature: defineAppConfig({
             defaults: { level: 'info' },
@@ -642,22 +674,24 @@ describe('config check --json', () => {
           }),
         },
       });
-      await writeFile(path.join(rootDir, 'runtime.yml'), stored);
       return runConfigCheck({
         rootDir,
-        connect: 'never',
         loadRuntime: async () => runtime,
-        createApp: ({ config, paths }) => new Application({ config, paths }),
+        createApp: ({ config, paths }) => {
+          const app = new Application({ config, paths });
+          app.addServiceProvider(memoryStoreProvider('memory', entries));
+          return app;
+        },
       });
     };
     // A valid stored value replaces the invalid deployment value, so the application starts.
-    const corrected = await check('feature:\n  level: debug\n');
+    const corrected = await check({ 'feature.level': 'debug' });
     expect(corrected.findings).not.toContainEqual(
       expect.objectContaining({ key: 'feature.level' }),
     );
     expect(corrected.ok).toBe(true);
     // Without the stored value the deployment value still stops startup.
-    const invalid = await check('{}\n');
+    const invalid = await check({});
     expect(invalid.ok).toBe(false);
     expect(invalid.findings).toContainEqual(
       expect.objectContaining({
@@ -669,6 +703,76 @@ describe('config check --json', () => {
     expect(invalid.findings).not.toContainEqual(
       expect.objectContaining({ code: 'CONFIG_STORE_UNAVAILABLE' }),
     );
+  });
+
+  it('warns with CONFIG_STORE_DISABLED and registered backends when config.store.type is unregistered', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS + '\nconfig:\n  store:\n    type: nacos\n',
+    });
+    const result = await runConfigCheck({
+      rootDir,
+      connect: 'never',
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.addServiceProvider(memoryStoreProvider('memory', {}));
+        return app;
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.findings).toContainEqual(
+      expect.objectContaining({
+        level: 'warning',
+        code: 'CONFIG_STORE_DISABLED',
+        key: 'config.store.type',
+        message: expect.stringContaining('(registered: memory)'),
+      }),
+    );
+  });
+
+  it('skips reading a non-database configuration store when connect is never', async () => {
+    const read = vi.fn(async () => ({
+      revision: '1',
+      entries: { 'feature.enabled': true },
+    }));
+    class ExternalStoreProvider extends ServiceProvider<
+      Application<AppConfig>
+    > {
+      public readonly name: string = 'test/external-store';
+      public override register(): void {
+        this.app.container.resolve(configStoreRegistryToken).register(
+          'nacos',
+          () => ({
+            name: 'nacos',
+            shared: true,
+            read,
+            write: () => Promise.reject(new Error('read-only')),
+          }),
+          { requiresDatabase: false },
+        );
+      }
+    }
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS + '\nconfig:\n  store:\n    type: nacos\n',
+      sections: {
+        feature: defineAppConfig({
+          defaults: { enabled: false },
+          writable: true,
+        }),
+      },
+    });
+    const result = await runConfigCheck({
+      rootDir,
+      connect: 'never',
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.addServiceProvider(ExternalStoreProvider);
+        return app;
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('returns findings, connections and what the browser receives', async () => {

@@ -99,8 +99,8 @@ export interface ConfigRestartResult {
 
 /**
  * Asks the orchestrator to restart for the settings this instance and the given online nodes wait for, and records
- * the request with its outcome once the orchestrator answered. Without node status, as with a YAML store or no store,
- * only this instance's own settings count.
+ * the request with its outcome once the orchestrator answered. Without node status, as with a store that provides no
+ * node-status reader or no store, only this instance's own settings count.
  */
 export async function requestConfigRestart(
   {

@@ -1,8 +1,4 @@
-import {
-  appFileConfigStore,
-  configStoreToken,
-  resolveConfigStoreType,
-} from '../config/store-config.js';
+import { ConfigStoreProvider } from '../config/store-provider.js';
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
 import { MailSenderFactoryProvider } from '../mailers/index.js';
@@ -169,6 +165,7 @@ export class Application<
 
   private readonly providerRegistry: ServiceProviderRegistry =
     new ServiceProviderRegistry();
+  private readonly configStoreProvider: ConfigStoreProvider;
   private readonly usesDefaultWebSocket: boolean;
   private serviceProvidersRegistered = false;
   private routesRegistered = false;
@@ -236,6 +233,8 @@ export class Application<
       return dispatch(request, env);
     };
     this.addServiceProvider(MailSenderFactoryProvider);
+    this.configStoreProvider = new ConfigStoreProvider(this);
+    this.providerRegistry.add(this.configStoreProvider);
     this.addServiceProvider(ConfigNotifierProvider);
     this.addServiceProvider(RouterProvider);
     if (this.usesDefaultWebSocket) {
@@ -465,8 +464,6 @@ export class Application<
   }
 
   private async startServiceProviders(): Promise<void> {
-    if (this.config.attachStore)
-      resolveConfigStoreType(this.config, this.managedConfig);
     const configIssues = await this.validateConfig();
     if (this.config.get('drive') || this.config.get('database')) {
       this.releaseStorage = await enterRunningApplication(this.paths);
@@ -497,14 +494,13 @@ export class Application<
     readonly allowInvalid?: boolean;
   }): Promise<void> {
     if (!this.config.attachStore) return;
-    const type = resolveConfigStoreType(this.config, this.managedConfig);
-    const store =
-      type === 'file'
-        ? appFileConfigStore(this.config, this.paths)
-        : type === 'database' && this.container.has(configStoreToken)
-          ? this.container.resolve(configStoreToken)
-          : undefined;
-    await this.config.attachStore(store, options);
+    const { store, availableStores } = this.configStoreProvider.resolveSelected(
+      { managedConfig: this.managedConfig },
+    );
+    await this.config.attachStore(store, {
+      ...options,
+      availableStores,
+    });
   }
 
   /**

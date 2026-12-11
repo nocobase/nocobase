@@ -9,9 +9,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { readJournal } from '@nocobase/logging';
+import {
+  applyConfigStoreChanges,
+  type ConfigStore,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
+import { ServiceProvider } from '@nocobase/service-provider';
 import { Application } from '../src/application/index.js';
 import {
   AppConfig,
+  configStoreRegistryToken,
   createAppPaths,
   defineAppConfig,
 } from '../src/config/index.js';
@@ -340,7 +347,7 @@ it.each([undefined, 'warn'])(
     await config.loadAll();
     config.mergeDefaults({
       app: { name: 'live-logging' },
-      config: { store: { type: 'file' } },
+      config: { store: { type: 'memory' } },
       logging: {
         level: 'info',
         file: { enabled: true },
@@ -364,6 +371,29 @@ it.each([undefined, 'warn'])(
       paths: createAppPaths({ rootDir: root }),
       runtimeLogging: level ? { level, console: false } : undefined,
     });
+    app.addServiceProvider(
+      class MemoryStoreProvider extends ServiceProvider<Application> {
+        public readonly name = 'test-memory-store';
+        public override register(): void {
+          let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+          const store: ConfigStore = {
+            name: 'memory',
+            shared: false,
+            read: async () => snapshot,
+            write: async (changes) => {
+              snapshot = {
+                revision: String(Number(snapshot.revision) + 1),
+                entries: applyConfigStoreChanges(snapshot.entries, changes),
+              };
+              return snapshot;
+            },
+          };
+          this.app.container
+            .resolve(configStoreRegistryToken)
+            .register('memory', () => store);
+        }
+      },
+    );
     app.addServiceProvider(LoggingProvider);
     try {
       await app.start();
@@ -397,26 +427,3 @@ it.each([undefined, 'warn'])(
     }
   },
 );
-
-it('refuses file stores when the Host owns the configuration', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'app-host-config-store-'));
-  const config = new AppConfig();
-  await config.loadAll();
-  config.mergeDefaults({
-    app: { name: 'hosted' },
-    config: { store: { type: 'file' } },
-  });
-  const app = new Application({
-    config,
-    paths: createAppPaths({ rootDir: root }),
-    managedConfig: true,
-  });
-  try {
-    await expect(app.start()).rejects.toMatchObject({
-      code: 'CONFIG_STORE_FILE_UNDER_HOST',
-    });
-  } finally {
-    await app.shutdown();
-    await rm(root, { recursive: true, force: true });
-  }
-});

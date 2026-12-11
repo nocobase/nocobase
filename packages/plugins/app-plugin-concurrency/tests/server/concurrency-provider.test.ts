@@ -14,7 +14,11 @@ import {
 } from '@nocobase/app-server/plugins';
 import { defineRootRoutes } from '@nocobase/app-server/router';
 import { Application } from '@nocobase/app-server/application';
-import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
+import {
+  AppConfig,
+  configStoreRegistryToken,
+  createAppPaths,
+} from '@nocobase/app-server/config';
 import { defineConcurrencyConfig } from '../../config/index.js';
 import concurrencyPlugin, {
   ConcurrencyServiceProvider,
@@ -177,7 +181,39 @@ it('changes the backend used by new default lookups through a running applicatio
       second: { adapter: 'mutex', namespace: 'second' },
     },
   });
-  app.config.mergeDefaults({ config: { store: { type: 'file' } } });
+  app.config.mergeDefaults({ config: { store: { type: 'memory' } } });
+  class MemoryStoreProvider extends ServiceProvider<Application<AppConfig>> {
+    public readonly name = 'test/memory-store';
+    public override register(): void {
+      let revision = 0;
+      const entries: Record<string, string | number | boolean | null> = {};
+      this.app.container
+        .resolve(configStoreRegistryToken)
+        .register('memory', () => ({
+          name: 'memory',
+          shared: false,
+          read: () =>
+            Promise.resolve({
+              revision: String(revision),
+              entries: { ...entries },
+            }),
+          write: (changes) => {
+            for (const change of changes) {
+              if (change.op === 'set')
+                entries[change.path] = change.value as
+                  string | number | boolean | null;
+              else delete entries[change.path];
+            }
+            revision += 1;
+            return Promise.resolve({
+              revision: String(revision),
+              entries: { ...entries },
+            });
+          },
+        }));
+    }
+  }
+  app.addServiceProvider(MemoryStoreProvider);
   app.config.defineSections(
     new Map([
       [

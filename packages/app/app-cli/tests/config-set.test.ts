@@ -13,15 +13,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   AppConfig,
+  configStoreRegistryToken,
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
   envInteger,
   envString,
+  type ConfigNodeStatus,
 } from '@nocobase/app-server/config';
 import { Application } from '@nocobase/app-server/application';
-import { configStoreToken } from '@nocobase/app-server/config';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
+import { ServiceProvider } from '@nocobase/service-provider';
 import {
   applyConfigStoreChanges,
   ConfigRevisionConflictError,
@@ -492,20 +494,82 @@ describe('config set --json', () => {
   });
 });
 
+function createMemoryStore(
+  options: {
+    readonly name?: string;
+    readonly shared?: boolean;
+    readonly supportsSecrets?: boolean;
+    readonly entries?: Record<string, unknown>;
+    readonly nodes?: () => readonly ConfigNodeStatus[];
+  } = {},
+) {
+  const name = options.name ?? 'memory';
+  let snapshot: ConfigStoreSnapshot = {
+    revision: '0',
+    entries: { ...options.entries },
+  };
+  const store: ConfigStore = {
+    name,
+    shared: options.shared ?? false,
+    ...(options.supportsSecrets === undefined
+      ? {}
+      : { supportsSecrets: options.supportsSecrets }),
+    read: () => Promise.resolve(snapshot),
+    write(changes, writeOptions) {
+      if (writeOptions.expectedRevision !== snapshot.revision)
+        return Promise.reject(new ConfigRevisionConflictError());
+      snapshot = {
+        revision: String(Number(snapshot.revision) + 1),
+        entries: applyConfigStoreChanges(snapshot.entries, changes),
+      };
+      return Promise.resolve(snapshot);
+    },
+  };
+  class MemoryStoreProvider extends ServiceProvider<Application<AppConfig>> {
+    public readonly name: string = `test/${name}-store`;
+    public override register(): void {
+      this.app.container.resolve(configStoreRegistryToken).register(
+        name,
+        () => store,
+        options.nodes
+          ? {
+              createNodeStatusReader: () => ({
+                storeRevision: () => Promise.resolve(snapshot.revision),
+                nodes: () => Promise.resolve(options.nodes!()),
+              }),
+            }
+          : undefined,
+      );
+    }
+  }
+  return {
+    store,
+    provider: MemoryStoreProvider,
+    snapshot: () => snapshot,
+    seed: (next: ConfigStoreSnapshot) => {
+      snapshot = next;
+    },
+  };
+}
+
 describe('configuration file commands', () => {
   it('reports the store source and detects it shadowing a YAML edit', async () => {
-    const fixture = await createApplication({
-      file:
-        FILE + '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+    const memory = createMemoryStore({
+      entries: { 'logging.level': 'debug' },
     });
-    await writeFile(
-      path.join(fixture.rootDir, 'runtime.yml'),
-      'logging:\n  level: debug\n',
-    );
+    const fixture = await createApplication({
+      file: FILE + '\nconfig:\n  store:\n    type: memory\n',
+    });
     const context = {
       ...fixture,
-      createApp: (runtime: AppCommandRuntime) =>
-        new Application({ config: runtime.config, paths: runtime.paths }),
+      createApp: (runtime: AppCommandRuntime) => {
+        const app = new Application({
+          config: runtime.config,
+          paths: runtime.paths,
+        });
+        app.addServiceProvider(memory.provider);
+        return app;
+      },
     };
     const get = await runAppCommand(bindAppCommand(AppConfigGet, context), [
       'logging.level',
@@ -535,23 +599,26 @@ describe('configuration file commands', () => {
     expect(await readFile(fixture.configFile, 'utf8')).toContain(
       'level: trace',
     );
-    expect(
-      await readFile(path.join(fixture.rootDir, 'runtime.yml'), 'utf8'),
-    ).toContain('level: debug');
+    expect(memory.snapshot().entries['logging.level']).toBe('debug');
   });
 
   it('fixes an invalid YAML value while a store is configured', async () => {
+    const memory = createMemoryStore();
     const fixture = await createApplication({
       file:
-        FILE +
-        'logging:\n  level: loud\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+        FILE + 'logging:\n  level: loud\nconfig:\n  store:\n    type: memory\n',
     });
     expect(await readFile(fixture.configFile, 'utf8')).toContain('level: loud');
-    await writeFile(path.join(fixture.rootDir, 'runtime.yml'), '{}\n');
     const context = {
       ...fixture,
-      createApp: (runtime: AppCommandRuntime) =>
-        new Application({ config: runtime.config, paths: runtime.paths }),
+      createApp: (runtime: AppCommandRuntime) => {
+        const app = new Application({
+          config: runtime.config,
+          paths: runtime.paths,
+        });
+        app.addServiceProvider(memory.provider);
+        return app;
+      },
     };
     const edit = await runAppCommand(bindAppCommand(AppConfigSet, context), [
       'logging.level=info',
@@ -1237,20 +1304,31 @@ describe('configuration file commands', () => {
 describe('configuration store commands', () => {
   async function storeApplication(
     environment: Record<string, string> = {},
-    store = 'config:\n  store:\n    type: file\n    path: runtime.yml\n',
+    store = 'config:\n  store:\n    type: memory\n',
     options: Omit<Parameters<typeof createApplication>[0], 'environment'> = {},
   ) {
+    const memory = createMemoryStore({
+      name: 'memory',
+      shared: false,
+      supportsSecrets: false,
+    });
     const fixture = await createApplication({
       file: FILE + store,
       environment,
       ...options,
     });
-    const storeFile = path.join(fixture.rootDir, 'runtime.yml');
     return {
       ...fixture,
-      storeFile,
-      createApp: (runtime: AppCommandRuntime) =>
-        new Application({ config: runtime.config, paths: runtime.paths }),
+      snapshot: memory.snapshot,
+      seed: memory.seed,
+      createApp: (runtime: AppCommandRuntime) => {
+        const app = new Application({
+          config: runtime.config,
+          paths: runtime.paths,
+        });
+        app.addServiceProvider(memory.provider);
+        return app;
+      },
     };
   }
   const run = (
@@ -1294,7 +1372,7 @@ describe('configuration store commands', () => {
         },
       },
     });
-    expect(await readFile(context.storeFile, 'utf8')).toContain('debug');
+    expect(context.snapshot().entries['logging.level']).toBe('debug');
     expect(await readFile(context.configFile, 'utf8')).not.toContain('debug');
     const revision = (written.json().result as { data: { revision: string } })
       .data.revision;
@@ -1424,7 +1502,7 @@ describe('configuration store commands', () => {
         },
       },
     });
-    expect(await readFile(context.storeFile, 'utf8')).toContain('trace');
+    expect(context.snapshot().entries['logging.level']).toBe('trace');
     const shown = await run(AppConfigGet, context, ['logging.level']);
     expect(shown.json()).toMatchObject({
       result: {
@@ -1510,13 +1588,13 @@ describe('configuration store commands', () => {
         },
       },
     });
-    expect(await readFile(context.storeFile, 'utf8')).toContain('debug');
+    expect(context.snapshot().entries['logging.level']).toBe('debug');
     await writeFile(file, '{"format":"other"}');
     expect(
       (await run(AppConfigStoreImport, context, [file])).json(),
     ).toMatchObject({ error: { code: 'CONFIG_EXPORT_INVALID' } });
 
-    // The YAML store cannot seal, so it refuses a credential in an ordinary field as it refuses a secret path.
+    // A store with supportsSecrets: false cannot seal, so it refuses a credential in an ordinary field as it refuses a secret path.
     const refused = await run(AppConfigSet, context, [
       'logging.level=postgres://reader:pw-marker@db.example.test/app',
       '--target',
@@ -1527,7 +1605,7 @@ describe('configuration store commands', () => {
     expect(refused.json()).toMatchObject({
       error: { code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' },
     });
-    expect(await readFile(context.storeFile, 'utf8')).not.toContain(
+    expect(JSON.stringify(context.snapshot().entries)).not.toContain(
       'pw-marker',
     );
   });
@@ -1591,7 +1669,17 @@ describe('configuration store commands', () => {
           config: runtime.config,
           paths: runtime.paths,
         });
-        app.container.instance(configStoreToken, store);
+        class SealedStoreProvider extends ServiceProvider<
+          Application<AppConfig>
+        > {
+          public readonly name: string = 'test/sealed-store';
+          public override register(): void {
+            this.app.container
+              .resolve(configStoreRegistryToken)
+              .register('database', () => store);
+          }
+        }
+        app.addServiceProvider(SealedStoreProvider);
         app.container.instance(secretsServiceToken, secrets as never);
         return app;
       },
@@ -1765,16 +1853,16 @@ describe('configuration store commands', () => {
       'store',
     ]);
     // A value the validation refuses, as an edit by hand or another release's rules can leave behind.
-    await writeFile(
-      context.storeFile,
-      (await readFile(context.storeFile, 'utf8')).replace('debug', 'loud'),
-    );
+    context.seed({
+      ...context.snapshot(),
+      entries: { 'logging.level': 'loud' },
+    });
     const status = await run(AppConfigStatus, context, []);
     expect(status.json()).toMatchObject({
       ok: true,
       result: {
         data: {
-          store: { name: 'file' },
+          store: { name: 'memory' },
           errors: [{ path: 'logging.level' }],
         },
       },
@@ -1796,10 +1884,10 @@ describe('configuration store commands', () => {
       ok: true,
       result: { data: { changed: true, changedPaths: ['logging.level'] } },
     });
-    await writeFile(
-      context.storeFile,
-      (await readFile(context.storeFile, 'utf8')).replace('warn', 'loud'),
-    );
+    context.seed({
+      ...context.snapshot(),
+      entries: { 'logging.level': 'loud' },
+    });
     const cleared = await run(AppConfigStoreClear, context, []);
     expect(cleared.json()).toMatchObject({
       ok: true,
@@ -1814,7 +1902,7 @@ describe('configuration store commands', () => {
     const copied = 'deployed-marker-secret-value';
     const context = await storeApplication(
       { APP_VAULT_TOKEN: 'environment-token-value' },
-      `config:\n  store:\n    type: file\n    path: runtime.yml\nvault:\n  token: ${copied}\n  label: ${copied}\n`,
+      `config:\n  store:\n    type: memory\nvault:\n  token: ${copied}\n  label: ${copied}\n`,
       {
         sections: {
           vault: defineAppConfig({
@@ -1858,9 +1946,9 @@ describe('configuration store commands', () => {
         secret: ['*.accessKey'],
       }),
     };
-    const fileStore = await storeApplication({}, undefined, { sections });
+    const unsealedStore = await storeApplication({}, undefined, { sections });
     const context = await sealedStoreApplication({ sections });
-    const shown = await run(AppConfigGet, fileStore, [
+    const shown = await run(AppConfigGet, unsealedStore, [
       'auth.emailAndPassword.enabled',
     ]);
     expect(shown.json()).toMatchObject({
@@ -1905,8 +1993,7 @@ describe('configuration store commands', () => {
     const context = await storeApplication();
     await writeFile(
       context.configFile,
-      FILE +
-        'config:\n  store:\n    type: file\n    path: runtime.yml\nlogging:\n  level: warn\n',
+      FILE + 'config:\n  store:\n    type: memory\nlogging:\n  level: warn\n',
     );
     await run(AppConfigSet, context, [
       'logging.level=debug',
@@ -1950,6 +2037,55 @@ describe('configuration store commands', () => {
     expect((await stat(file)).mode & 0o777).toBe(0o600);
     expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
       entries: { 'logging.level': 'debug' },
+    });
+  });
+
+  it('reports cluster status from any registered store that pairs a node-status reader', async () => {
+    const now = new Date().toISOString();
+    const remote = createMemoryStore({
+      name: 'remote',
+      shared: true,
+      nodes: () => [
+        {
+          nodeId: 'remote-1',
+          startedAt: now,
+          heartbeatAt: now,
+          storeRevision: remote.snapshot().revision,
+          deploymentRevision: 'dep-1',
+          envRevision: 'env-1',
+          pendingRestart: [],
+          pendingRestartAll: [],
+          errors: [],
+        },
+      ],
+    });
+    const fixture = await createApplication({
+      file: FILE + 'config:\n  store:\n    type: remote\n',
+    });
+    const context = {
+      ...fixture,
+      createApp: (runtime: AppCommandRuntime) => {
+        const app = new Application({
+          config: runtime.config,
+          paths: runtime.paths,
+        });
+        app.addServiceProvider(remote.provider);
+        return app;
+      },
+    };
+    const status = await run(AppConfigStatus, context, []);
+    expect(status.json()).toMatchObject({
+      ok: true,
+      result: {
+        data: {
+          store: { name: 'remote', shared: true },
+          cluster: {
+            storeRevision: '0',
+            nodes: { total: 1, online: 1, applied: 1 },
+            items: [expect.objectContaining({ nodeId: 'remote-1' })],
+          },
+        },
+      },
     });
   });
 });

@@ -1,13 +1,14 @@
 import {
+  configStoreRegistryToken,
+  type AppConfigStoreSettings,
+  type AppConfigWarning,
+} from '@nocobase/app-server/config';
+import {
   appDatabaseStorageExists,
   defaultConnectionName,
   type AppDatabaseConfig,
 } from '@nocobase/app-server/database';
 import { prepareRuntimeDatabaseDrivers } from '@nocobase/app-server/runtime';
-import type {
-  AppConfigStoreSettings,
-  AppConfigWarning,
-} from '@nocobase/app-server/config';
 import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
 import { valueAt } from './config-edit.ts';
 
@@ -38,52 +39,50 @@ export async function inspectConfigStore(
     config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';
   // A store turned off: nothing is read and there is nothing to report.
   if (type === 'none') return [];
-  const database = config.get<AppDatabaseConfig>('database');
-  if (type === 'database') {
-    if (
-      !runtime.plugins?.plugins.some(
-        ({ definition }) =>
-          definition.packageName === '@nocobase/app-plugin-config',
-      )
-    ) {
-      // Only an explicit database selection is worth a warning without the plugin.
-      return valueAt(config.layers().overrides, 'config.store.type') ===
-        'database' &&
-        database &&
-        database.default !== 'none'
-        ? [
-            {
-              level: 'warning',
-              code: 'CONFIG_STORE_DISABLED',
-              path: 'config.store.type',
-              message:
-                'The database configuration store is not registered. Runtime writes are disabled.',
-            },
-          ]
-        : [];
-    }
-    if (!database || database.default === 'none' || !connect) return [];
-    const name = defaultConnectionName(database);
-    if (!name) return [];
-    try {
-      await prepareRuntimeDatabaseDrivers(config);
-      if (
-        !(await appDatabaseStorageExists(
-          config.get<AppDatabaseConfig>('database')!,
-          paths,
-          name,
-        ))
-      )
-        return [];
-    } catch {
-      // A missing driver is diagnosed by config check.
-      return [];
-    }
-  }
   try {
     const app = await createApp(runtime);
     try {
       app.registerProviders();
+      const registry = app.container.has(configStoreRegistryToken)
+        ? app.container.resolve(configStoreRegistryToken)
+        : undefined;
+      const hasStore = Boolean(registry?.has(type));
+      if (!hasStore) {
+        if (valueAt(config.layers().overrides, 'config.store.type') !== type)
+          return [];
+        const available = registry?.list() ?? [];
+        const suffix =
+          available.length > 0 ? ` (registered: ${available.join(', ')})` : '';
+        return [
+          {
+            level: 'warning',
+            code: 'CONFIG_STORE_DISABLED',
+            path: 'config.store.type',
+            message: `Configuration store "${type}" is not registered${suffix}. Runtime writes are disabled.`,
+          },
+        ];
+      }
+      if (!connect) return [];
+      if (registry?.optionsOf(type)?.requiresDatabase) {
+        const database = config.get<AppDatabaseConfig>('database');
+        if (!database || database.default === 'none') return [];
+        const name = defaultConnectionName(database);
+        if (!name) return [];
+        try {
+          await prepareRuntimeDatabaseDrivers(config);
+          if (
+            !(await appDatabaseStorageExists(
+              config.get<AppDatabaseConfig>('database')!,
+              paths,
+              name,
+            ))
+          )
+            return [];
+        } catch {
+          // A missing driver is diagnosed by config check.
+          return [];
+        }
+      }
       await app.attachConfigStore({ previewRestart });
       return config
         .status()
@@ -94,10 +93,10 @@ export async function inspectConfigStore(
   } catch (error) {
     await runtime.app?.shutdown().catch(() => undefined);
     if (
+      reportInvalid &&
       error instanceof Error &&
       'code' in error &&
-      (error.code === 'CONFIG_STORE_FILE_UNDER_HOST' ||
-        (reportInvalid && error.code === 'CONFIG_INVALID'))
+      error.code === 'CONFIG_INVALID'
     )
       throw error;
     return [
@@ -106,7 +105,7 @@ export async function inspectConfigStore(
         code: 'CONFIG_STORE_UNAVAILABLE',
         path: 'config.store',
         message:
-          'Could not read the application configuration store. Verify the database and pending migrations or the configured YAML path.',
+          'Could not read the application configuration store. Verify the configured store backend and any pending database migrations.',
       },
     ];
   }

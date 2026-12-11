@@ -45,6 +45,7 @@ export interface AppConfigAccessor {
     options?: {
       readonly previewRestart?: boolean;
       readonly allowInvalid?: boolean;
+      readonly availableStores?: readonly string[];
     },
   ): Promise<void>;
   desired?(): ConfigMap;
@@ -69,7 +70,6 @@ export interface AppConfigAccessor {
   requiresSealing?(path: string, value?: unknown): boolean;
   /** The part of a path that may be shown, up to the nearest secret parent. */
   publicPath?(path: string): string;
-  assertSeparateStoreFile?(filePath: string): void;
   setRuntimeHooks?(hooks: AppConfigRuntimeHooks): void;
   overrideRuntimeValues?(values: ConfigMap): void;
   mergeDefaults(values: ConfigMap): void;

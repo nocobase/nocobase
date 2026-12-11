@@ -1854,7 +1854,7 @@ export function createServer(scope) {
       return { changedNamespaces: [...new Set(applied.map((key) => key.split('.')[0]))] };
     },
     status: () => ({
-      revision: '8', store: { name: 'file', shared: false }, pendingRestart: pending, pendingRestartAll: [],
+      revision: '8', store: { name: 'database', shared: true }, pendingRestart: pending, pendingRestartAll: [],
       errors: current['database.default'] ? [{ path: 'database.default', level: 'error',
         message: 'names the connection "' + current['database.default'] + '", but no connection is configured.' }] : [],
       warnings: [{ level: 'warning', code: 'CONFIG_STORE_ORPHAN', path: 'old.path', message: 'ignored' }],
