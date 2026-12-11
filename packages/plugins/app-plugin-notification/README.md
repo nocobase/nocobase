@@ -84,7 +84,7 @@ To choose channels per event, register the kind with `channelSelection: 'sender'
 
 For recipient-managed kinds, `notify()` reads every recipient's choices for the kind in one query, asks each enabled channel type how to reach the people left (`resolveUsers(userIds)`: in-app by user id, email by the account address, web-push by the person's enabled devices), and renders the kind once per language: each person's own language when the kind offers it (the users plugin provides it through `notificationUserLocalesToken`), otherwise the application's default. It then makes one send with a message per channel and language, so delivery, idempotency, retries and the delivery log are the same as for a direct send. A repeat under the same `idempotencyKey` returns the first send when it is the same request (kind, people, selected channel types, data, target and source), even if preferences changed since; any other request under that key, including a direct `send()`, fails with `IDEMPOTENCY_KEY_CONFLICT`. Its result is `{ send, skipped }`, where `skipped` lists each person and channel type left out with the reason (`preference`, `no_channel` or `no_recipient`). For each channel type it uses the first enabled channel of that type in `notification.channels`. Keep `send()` and `sendTransient()` for recipients that are not users, such as an operations group, an external mailbox or a one-time code.
 
-A channel type reaches users by implementing `resolveUsers(userIds)` and `compose(content, recipients)` beside `validateMessage`; a type without them is never chosen by `notify()`. An optional `recipientKey(recipient)` names what the delivery log files a recipient under and administrators filter by, such as web-push's device id. Its static `summarize(config)` returns the safe `{ label, value }` pairs the settings page shows (mask every secret), and `contributor` names its package.
+A channel type reaches users by implementing `resolveUsers(userIds)` and `compose(content, recipients)` beside `validateMessage`; a type without them is never chosen by `notify()`. An optional `recipientKey(recipient)` names what the delivery log files a recipient under and administrators filter by, such as web-push's device id. Its static `summarize(config)` returns the safe `{ label, value, status? }` lines the settings page shows in a channel's configuration dialog: mask every secret and give it `status: 'set' | 'unset'`, which the page shows instead of the value. An optional instance `diagnose()` returns the problems an administrator should fix, such as a missing signing secret, each a `{ message, blocksTest? }`; one with `blocksTest` turns the channel's test off with the message as the reason. A `label` or a message may be a `NotificationI18nText` from the type's own server locales: the settings routes resolve it in the request's language. `contributor` names its package.
 
 ## Personal preferences
 
@@ -94,23 +94,25 @@ A channel type reaches users by implementing `resolveUsers(userIds)` and `compos
 
 The client plugin registers System settings › Messages › Notifications (route `notificationSettings`, `/settings/notifications`) with three tabs, and Personal settings › Messages › Notifications (route `notificationPreferences`, `/me/notifications`):
 
-- **Channels**: every channel in `notification.channels` with its type, masked configuration summary, contributing package and last-24-hour outcomes, the retry and jobs settings, and a Test button. A test goes to the administrator only (their inbox, account email or enabled devices; a group channel gets one test text) and appears in the delivery log.
-- **Kinds**: the registered kinds by category, with their channel policies, which channels people may change, the sends of the last 7 days and a drawer with the trigger, recipients, language policy and a synthetic preview per channel.
-- **Deliveries**: one row per delivery, filtered by outcome (failed, retrying, unknown, pending, accepted), channel, kind, recipient or source id and time, paged by an opaque `pageToken`; the drawer shows every attempt and the retry audit, and a failed delivery can be retried with a required reason.
+- **Channels**: read only. Every channel in `notification.channels` with its type name, whether it reaches users, the problems its type reports and its last-24-hour outcomes, and a Test button that is turned off, with the reason, for a disabled channel or a blocking problem. A channel's name opens its configuration (secrets only as set or not set) and a guide to changing `config.yml`, with an example and a development agent prompt for each channel type the installed plugins provide. The retry policy is shown below. A test goes to the administrator only (their inbox, account email, verified phone or enabled devices; a group channel gets one test text) and appears in the delivery log.
+- **Kinds**: the registered kinds by category, one column per message family they declare a policy for, the sends of the last 7 days and a drawer with the trigger, recipients, language policy, channel policies and a synthetic preview. A kind with `applicationTemplate` has its text edited there, per language, with a live preview of the draft, a confirmation before unsaved text is lost and a way back to the built-in text.
+- **Deliveries**: one row per delivery, filtered by outcome (failed, retrying, unknown, pending, accepted), channel, kind, recipient or source id and time, paged by number; the drawer shows every attempt and the retry audit, and a failed delivery can be retried with a required reason.
+
+The page keeps the open tab, the delivery filters and page, and the open kind or delivery in its URL. Failures of the last 24 hours lead the page and badge the delivery log; a test or a retry updates them.
 
 The settings item `notification` is declared in the authorization catalog with two actions: `read` opens the three tabs and their `GET` routes, `manage` adds the test send and the retry. Every route checks the same item:
 
-| Operation         | Route                                                                                                         | Action   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------- | -------- |
-| List channels     | `GET /api/notifications/channels`                                                                             | `read`   |
-| Test a channel    | `POST /api/notifications/channels/{name}/test`                                                                | `manage` |
-| List kinds        | `GET /api/notifications/kinds` (`search`, `category`, `channel`)                                              | `read`   |
-| One kind          | `GET /api/notifications/kinds/{kindId}`                                                                       | `read`   |
-| Preview a kind    | `POST /api/notifications/kinds/{kindId}/preview` (`{ locale }`)                                               | `read`   |
-| List deliveries   | `GET /api/notifications/deliveries` (`status`, `channel`, `kind`, `q`, `from`, `to`, `pageSize`, `pageToken`) | `read`   |
-| One delivery      | `GET /api/notifications/deliveries/{deliveryId}`                                                              | `read`   |
-| Retry a delivery  | `POST /api/notifications/deliveries/{deliveryId}/retry` (`{ reason }`)                                        | `manage` |
-| Notification logs | `GET /api/notifications/logs`, `GET /api/notifications/logs/{logId}`                                          | `read`   |
+| Operation         | Route                                                                                                                   | Action   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- | -------- |
+| List channels     | `GET /api/notifications/channels`                                                                                       | `read`   |
+| Test a channel    | `POST /api/notifications/channels/{name}/test`                                                                          | `manage` |
+| List kinds        | `GET /api/notifications/kinds` (`search`, `category`, `channel`)                                                        | `read`   |
+| One kind          | `GET /api/notifications/kinds/{kindId}`                                                                                 | `read`   |
+| Preview a kind    | `POST /api/notifications/kinds/{kindId}/preview` (`{ locale, draft? }`)                                                 | `read`   |
+| List deliveries   | `GET /api/notifications/deliveries` (`status`, `channel`, `kind`, `q`, `from`, `to`, `pageSize`, `page` or `pageToken`) | `read`   |
+| One delivery      | `GET /api/notifications/deliveries/{deliveryId}`                                                                        | `read`   |
+| Retry a delivery  | `POST /api/notifications/deliveries/{deliveryId}/retry` (`{ reason }`)                                                  | `manage` |
+| Notification logs | `GET /api/notifications/logs`, `GET /api/notifications/logs/{logId}`                                                    | `read`   |
 
 The running application documents them under the `Notifications` tag at `/api/swagger/docs`. No response carries a secret, a recipient snapshot or message content beyond the preview of synthetic data.
 
