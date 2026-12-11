@@ -84,6 +84,8 @@ function credentials(context: OnlineAgentContext): void {
     );
 }
 function supported(config: OnlineAgentConfig, selectedModel?: ModelRef): void {
+  if (config.maxSteps !== undefined)
+    throw unsupportedCapability('runner', 'step limits');
   if (
     !config.agentId ||
     config.agentId === 'online' ||

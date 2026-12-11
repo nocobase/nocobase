@@ -1334,6 +1334,8 @@ const koKR: LocaleResource<typeof enUS> = {
     queue: withPluralForms(panelEnUS.chat.queue, 'ko-KR'),
     code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
     failure: {
+      stepLimit:
+        '이번 응답은 {{limit}}단계 제한에 도달했습니다. 새 메시지를 보내 기존 도구 결과로 계속하세요.',
       detailsUnavailable: '모델 오류 세부 정보를 읽을 수 없습니다.',
       detailsLoading: '세부 정보를 불러오는 중…',
       providerCode: '제공업체 오류 코드: {{code}}',

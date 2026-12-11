@@ -33,6 +33,7 @@ const control = vi.hoisted(() => ({
   noAnswerText: false,
   /** The reply saved a failed outcome while its started actions still need checking. */
   effectReview: false,
+  stepLimit: false,
   streamError: false,
   resend: vi.fn<(options: OnlineAgentResendOptions) => void>(),
 }));
@@ -40,6 +41,8 @@ vi.mock('../../../client/chat.js', async () => {
   const demo = await import('./fixtures/chat-client.js');
   return {
     ...demo,
+    noticeText: (await import('../../../client/chat/message-model.js'))
+      .noticeText,
     useResendMessage: (id: string | null) => {
       const original = demo.useResendMessage(id);
       return {
@@ -71,14 +74,21 @@ vi.mock('../../../client/chat.js', async () => {
                   ],
                 }
               : {}),
-            ...(control.effectReview && message.role === 'assistant'
+            ...((control.effectReview || control.stepLimit) &&
+            message.role === 'assistant'
               ? {
                   parts: [
                     ...message.parts,
                     {
                       type: 'data-notice' as const,
                       id: 'execution-status',
-                      data: { type: 'failed', title: 'Interrupted' },
+                      data: {
+                        type: 'failed',
+                        title: 'Interrupted',
+                        ...(control.stepLimit
+                          ? { params: { stepLimit: '1' } }
+                          : {}),
+                      },
                     },
                   ],
                 }
@@ -168,6 +178,7 @@ afterEach(() => {
   control.hideUser = false;
   control.noAnswerText = false;
   control.effectReview = false;
+  control.stepLimit = false;
   control.streamError = false;
   control.resend.mockClear();
   resetChatDemo();
@@ -482,6 +493,21 @@ function replyCards() {
       .map((button) => button.textContent),
   }));
 }
+
+it.each([false, true])(
+  'keeps the composer and hides resend after reaching the step limit (unconfirmed=%s)',
+  async (unconfirmed) => {
+    control.stepLimit = true;
+    control.effectReview = unconfirmed;
+    panel();
+    await waitFor(() => expect(replyCards()).toHaveLength(1));
+    const [card] = replyCards();
+    expect(card.buttons).toEqual(unconfirmed ? ['Refresh history'] : []);
+    if (!unconfirmed)
+      expect(card.text).toContain('Send a new message to continue');
+    expect(screen.getByLabelText('Message to the agent')).toBeEnabled();
+  },
+);
 
 it('says a failed reply whose actions still need checking is not confirmed, in the reply, with Refresh history first', async () => {
   control.effectReview = true;

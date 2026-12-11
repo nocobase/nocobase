@@ -581,11 +581,11 @@ function ConversationBody({
   // sending the person's message again where the conversation can.
   const canResend =
     nativeMessages && conversationId !== null && !conversation?.archivedAt;
-  const statusActions = (status: ReplyStatus): ReactNode =>
+  const statusActions = (status: ReplyStatus, allowResend = true): ReactNode =>
     status === 'unknown' ? (
       <>
         <RefreshHistoryAction onClick={refreshHistory} />
-        {canResend ? (
+        {canResend && allowResend ? (
           <ResendAction
             variant='ghost'
             disabled={resendDisabled}
@@ -593,7 +593,7 @@ function ConversationBody({
           />
         ) : null}
       </>
-    ) : canResend ? (
+    ) : canResend && allowResend ? (
       <ResendAction disabled={resendDisabled} onClick={resendLast} />
     ) : null;
   // A turn whose result is not confirmed says so before anything else, even when its reply also saved a failed or

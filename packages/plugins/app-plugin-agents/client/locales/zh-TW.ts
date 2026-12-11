@@ -1382,6 +1382,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       taken: 'Agent 已收到，無法撤回',
     },
     failure: {
+      stepLimit:
+        '本輪已達 {{limit}} 步上限。請傳送一則新訊息，接續本輪已有的工具結果。',
       failed: '回覆失敗',
       unknown: '結果未確認',
       cancelled: '已取消',

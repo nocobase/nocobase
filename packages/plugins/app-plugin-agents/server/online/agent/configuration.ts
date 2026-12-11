@@ -1,3 +1,4 @@
+import { CHAT_AGENT_SCOPE } from './chat-agent-scope.js';
 import { isDeepStrictEqual } from 'node:util';
 import { WEB_SEARCH_TOOL } from '../../../shared/web-search.js';
 import { registerSandboxTools } from '../sandbox/tools.js';
@@ -223,12 +224,13 @@ export class OnlineAgentConfigurator {
       http &&
       (options.tool !== undefined ||
         options.skill !== undefined ||
+        options.maxSteps !== undefined ||
         options.model !== undefined ||
         options.systemPromptTemplate !== undefined ||
         options.context?.systemPrompt !== undefined)
     )
       throw invalid(
-        'HTTP configuration cannot override tools, models or system prompts.',
+        'HTTP configuration cannot override tools, models, step limits or system prompts.',
       );
     const supplied = http ? options.context?.variable : undefined;
     if (
@@ -251,38 +253,46 @@ export class OnlineAgentConfigurator {
           toolVersions: {},
         };
     result.skill ??= [];
-    // A retained list no longer belongs to the selected scopes when they change without supplying models.
-    if (
-      result.model?.length &&
+    const changedScopes =
       options.scope !== undefined &&
-      !isDeepStrictEqual(options.scope, result.scope)
-    )
-      result.modelFromScope = false;
+      !isDeepStrictEqual(options.scope, previous?.scope);
+    // A retained list no longer belongs to the selected scopes when they change without supplying models.
+    if (result.model?.length && changedScopes) result.modelFromScope = false;
     const layers: {
       value: OnlineAgentScope | OnlineAgentScopeProvider;
       selected: boolean;
+      name?: string;
       /** A scope the configuration already had, visited again: its level does not replace the saved one. */
       revisited?: boolean;
     }[] = previous
       ? []
       : this.globals.map((value) => ({ value, selected: false }));
     // Only explicit HTTP variable changes revisit the selected scope declarations.
-    for (const name of options.scope ??
-      (supplied !== undefined ? previous?.scope : undefined) ??
-      []) {
+    const selectedScopes =
+      options.scope ?? (supplied !== undefined ? previous?.scope : undefined);
+    for (const name of selectedScopes ?? []) {
       const revisited =
         previous?.thinking !== undefined && previous.scope.includes(name);
       layers.push(
         ...this.scopeLayers(name).map((value) => ({
           value,
           selected: true,
+          name,
           revisited,
         })),
       );
     }
     layers.push({ value: options, selected: false });
     const enteringPrompt = result.systemPrompt;
-    for (const { value: layer, selected, revisited } of layers) {
+    // A variable update revisits the selected providers, but global configuration is a conversation snapshot.
+    let globalSkills = previous?.skillSources?.global ?? [];
+    let selectedSkills: string[] | undefined;
+    let teamSkills: string[] = [];
+    const addedScopes = options.scope?.filter(
+      (name) => !previous?.scope.includes(name),
+    );
+    let switchSelectsSkills = false;
+    for (const { value: layer, selected, revisited, name } of layers) {
       const current: OnlineAgentContext = {
         ...context,
         variable: result.variable,
@@ -313,7 +323,24 @@ export class OnlineAgentConfigurator {
         result.tool = [...scope.tool];
         hasTools = true;
       }
-      if (scope.skill !== undefined) result.skill = [...new Set(scope.skill)];
+      if (scope.skill !== undefined && layer !== options) {
+        // A shared scope may be revisited along with a newly added page. Only the new
+        // scopes replace an explicit selection; on removal or reordering, consider the remaining scopes.
+        if (
+          name !== undefined &&
+          changedScopes &&
+          (!addedScopes?.length || addedScopes.includes(name))
+        )
+          switchSelectsSkills = true;
+        if (name === CHAT_AGENT_SCOPE) teamSkills = scope.skill;
+        else if (selected) selectedSkills = scope.skill;
+        else globalSkills = scope.skill;
+      }
+      if (scope.maxSteps !== undefined) {
+        if (!Number.isSafeInteger(scope.maxSteps) || scope.maxSteps < 1)
+          throw invalid('maxSteps must be a positive safe integer.');
+        result.maxSteps = scope.maxSteps;
+      }
       if (scope.model !== undefined) {
         result.model = [...scope.model];
         if (result.model.length) result.modelFromScope = layer !== options;
@@ -413,9 +440,33 @@ export class OnlineAgentConfigurator {
           systemPrompt: result.systemPrompt,
         });
     }
+    const native = !result.agentId || result.agentId === 'online';
+    // A legacy native snapshot only has the effective list. Keep it, including an empty
+    // selection, until the caller explicitly sets skills; scope refreshes cannot recover its origin.
+    if (
+      !previous ||
+      options.skill !== undefined ||
+      (selectedScopes && (!native || previous.skillSources))
+    ) {
+      const explicitSkills =
+        options.skill ??
+        (switchSelectsSkills ? undefined : previous?.skillSources?.explicit);
+      result.skill = [
+        ...new Set(
+          explicitSkills ?? [
+            ...(selectedSkills ?? globalSkills),
+            ...teamSkills,
+          ],
+        ),
+      ];
+      if (native)
+        result.skillSources = {
+          global: [...globalSkills],
+          ...(explicitSkills ? { explicit: [...explicitSkills] } : {}),
+        };
+    }
     if (options.scope !== undefined) result.scope = [...options.scope];
-    if (!hasTools && (!result.agentId || result.agentId === 'online'))
-      result.tool = ['bash', 'skill'];
+    if (!hasTools && native) result.tool = ['bash', 'skill'];
     if (
       result.skill.length &&
       (!result.tool.includes('bash') || !result.tool.includes('skill'))
