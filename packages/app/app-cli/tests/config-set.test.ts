@@ -1461,14 +1461,13 @@ describe('configuration store commands', () => {
     expect(context.snapshot().entries).toEqual({});
   });
 
-  it('edits only the file for bootstrap and locked paths, and refuses mixed batches before opening the store', async () => {
+  it('edits bootstrap paths offline and refuses mixed batches before opening the store', async () => {
     const fixture = await storeApplication(
       {},
       'config:\n  store:\n    type: memory\n  locked: [logging.level]\n',
     );
     const context = { ...fixture, createApp: vi.fn(fixture.createApp) };
     const written = await run(AppConfigSet, context, [
-      'logging.level=debug',
       'database.connections.main.host=db.internal',
     ]);
     expect(written.json()).toMatchObject({
@@ -1496,6 +1495,80 @@ describe('configuration store commands', () => {
     });
     expect(await readFile(context.configFile, 'utf8')).toBe(unlocked);
     expect(context.createApp).not.toHaveBeenCalled();
+  });
+
+  it('reports a locked store override for automatic file edits', async () => {
+    const context = await storeApplication();
+    await run(AppConfigSet, context, ['logging.level=debug']);
+    await run(AppConfigSet, context, [
+      '--json-value',
+      'config.locked=["logging"]',
+    ]);
+
+    const options = ['logging.level=warn', '--fail-on-shadowed'];
+    const preview = await run(AppConfigSet, context, [...options, '--dry-run']);
+    expect(preview.exitCode).toBe(2);
+    expect(await readFile(context.configFile, 'utf8')).not.toContain('warn');
+
+    const result = await run(AppConfigSet, context, options);
+    expect(result.exitCode).toBe(2);
+    expect(result.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_SHADOWED',
+        details: {
+          target: 'file',
+          takesEffect: 'shadowed',
+          shadowed: [{ path: 'logging.level', by: 'store' }],
+        },
+        suggestions: [
+          { message: expect.stringContaining('Remove the matching lock') },
+        ],
+      },
+    });
+    expect(await readFile(context.configFile, 'utf8')).toContain('level: warn');
+
+    const repeat = await run(AppConfigSet, context, options);
+    expect(repeat.json()).toMatchObject({
+      error: {
+        message: 'No change was saved. The value is still shadowed.',
+        details: { changed: [] },
+      },
+    });
+    const unset = await run(AppConfigUnset, context, ['logging.level']);
+    expect(unset.json()).toMatchObject({
+      result: {
+        data: {
+          target: 'file',
+          removed: ['logging.level'],
+          takesEffect: 'shadowed',
+        },
+      },
+    });
+    expect(context.snapshot().entries['logging.level']).toBe('debug');
+  });
+
+  it('validates a scalar file assignment before saving any of the batch', async () => {
+    const context = await storeApplication({}, '');
+    const result = await run(AppConfigSet, context, [
+      'server.port=14000',
+      'logging.level=loud',
+    ]);
+    expect(result.exitCode).toBe(2);
+    expect(result.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_INVALID',
+        details: {
+          paths: [
+            {
+              path: 'logging.level',
+              message: 'Use a supported logging level.',
+              fix: 'Set logging.level to info or debug.',
+            },
+          ],
+        },
+      },
+    });
+    expect(await readFile(context.configFile, 'utf8')).toBe(FILE);
   });
 
   it('reports the saved file edit on a strict shadowing failure', async () => {

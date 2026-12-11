@@ -134,12 +134,12 @@ export async function setConfigFile(
   }
 
   let proposed = previewVariantSelectors(file.config, changes);
-  const validate =
+  const requiresValidation =
     options.jsonValue || options.fromFile !== undefined || options.stdin;
   const publicPath = (key: string) => runtime?.config.publicPath(key) ?? key;
   const { missing: _missing, ...edit } = await editConfigFile(file, changes, {
     ...options,
-    ...(validate
+    ...(runtime || requiresValidation
       ? {
           preview: async (text: string) => {
             if (!runtime)
@@ -151,7 +151,8 @@ export async function setConfigFile(
               file.configFile,
               text,
             );
-            if (file.config) proposed = { ...file.config, effective: desired };
+            if (requiresValidation && file.config)
+              proposed = { ...file.config, effective: desired };
             if (issues.some(({ level }) => level === 'error'))
               throw configStoreCommandError(
                 new AppConfigInvalidError(issues),
@@ -217,9 +218,13 @@ export async function setConfigFile(
     storeName,
     'set',
     options.dryRun,
+    config,
     storeAssignments,
   );
-  warnings.push(...outcome.suggestions.map(({ message }) => message));
+  warnings.push(
+    ...(config?.warnings ?? []).map(({ message }) => message),
+    ...outcome.suggestions.map(({ message }) => message),
+  );
 
   return {
     configFile: file.configFile,

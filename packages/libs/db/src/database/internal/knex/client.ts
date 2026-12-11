@@ -17,15 +17,7 @@ export function createKnexClient(config: KnexConnectionConfig): Knex {
     searchPath: config.searchPath,
     debug: config.debug,
     log: {
-      warn(message: unknown) {
-        // Knex throws this error after logging it. Let the caller report it with context and redact driver details.
-        if (
-          typeof message === 'string' &&
-          message.startsWith('Acquire connection error: ')
-        )
-          return;
-        console.warn(message);
-      },
+      warn: console.warn,
     },
   });
   // Keep dialect detection stable when the driver uses a local subclass.

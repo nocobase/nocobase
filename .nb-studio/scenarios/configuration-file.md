@@ -12,7 +12,7 @@ function: Application configuration file
   {
     "key": "configuration-file.set-yaml",
     "title": "An operator updates YAML configuration after previewing the change",
-    "expected": "The YAML file contains the previewed values, including children added under an empty section, and retains its comments."
+    "expected": "The YAML file contains valid previewed values, including children added under an empty section, and retains its comments. An invalid scalar edit leaves the file intact."
   },
   {
     "key": "configuration-file.unset-yaml",
@@ -67,7 +67,7 @@ function: Application configuration file
   {
     "key": "configuration-file.yaml-store-shadowed",
     "title": "An operator checks whether a YAML edit will change a stored setting",
-    "expected": "The CLI reports the edit as shadowed and shows how to update or remove the store override. Strict mode exits with an error while preserving the edited YAML."
+    "expected": "The CLI reports the edit as shadowed and explains how to update or reset the store override. For a locked path, it tells the operator to remove the matching lock first. Strict mode exits with an error while preserving the edited YAML."
   },
   {
     "key": "configuration-file.auto-route-offline",

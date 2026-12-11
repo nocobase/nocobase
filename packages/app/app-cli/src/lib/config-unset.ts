@@ -82,10 +82,14 @@ export async function unsetConfigFile(
     storeName,
     'unset',
     options.dryRun,
+    config,
   );
-  const warnings = outcome.suggestions.map(({ message, run }) =>
-    run ? message + ' ' + [run.command, ...run.args].join(' ') : message,
-  );
+  const warnings = [
+    ...(config?.warnings ?? []).map(({ message }) => message),
+    ...outcome.suggestions.map(({ message, run }) =>
+      run ? message + ' ' + [run.command, ...run.args].join(' ') : message,
+    ),
+  ];
   if (unconfirmed.length > 0) {
     warnings.push(
       'Some fallback values could not be confirmed. Run pnpm nocobase config check for details.',

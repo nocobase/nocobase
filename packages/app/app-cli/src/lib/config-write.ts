@@ -23,6 +23,9 @@ import {
   type ConfigStoreWriteResult,
 } from './config-runtime.ts';
 
+import type { ConfigSetResult } from './config-set.ts';
+import type { ConfigUnsetResult } from './config-unset.ts';
+
 interface RoutedWriteOptions extends Pick<
   ConfigWriteOptions,
   'dryRun' | 'ifRevision'
@@ -33,7 +36,9 @@ interface RoutedWriteOptions extends Pick<
 }
 
 /** Route from deployment policy before opening any backend. Both targets reuse the same loaded runtime. */
-export async function runConfigWrite<T extends ConfigFileWriteOutcome>(
+export async function runConfigWrite<
+  T extends ConfigSetResult | ConfigUnsetResult,
+>(
   context: AppCommandContext,
   changes: readonly ConfigChange[],
   options: RoutedWriteOptions,
@@ -58,11 +63,22 @@ export async function runConfigWrite<T extends ConfigFileWriteOutcome>(
         ? resolveTarget(runtime, storeName, changes)
         : options.target;
     if (target === 'file') {
+      // A lock blocks new store writes but leaves existing overrides in effect.
+      const probeStore =
+        options.target === 'file' ||
+        (storeName !== 'none' &&
+          runtime?.config
+            .items()
+            .some(
+              ({ path, readonlyReason }) =>
+                readonlyReason === 'locked' &&
+                changes.some((change) => pathsOverlap(path, change.path)),
+            ) === true);
       const file = await readConfigFileFromRuntime(
         fileOptions,
         true,
         runtime,
-        options.target === 'file',
+        probeStore,
       );
       const result = await writeFile(
         file,
@@ -149,13 +165,19 @@ function resolveTarget(
 }
 
 function shadowedError(
-  result: ConfigFileWriteOutcome | ConfigStoreWriteResult,
+  result: ConfigSetResult | ConfigUnsetResult | ConfigStoreWriteResult,
   dryRun: boolean | undefined,
 ): CommandError {
+  const changed =
+    result.target === 'store'
+      ? result.changed
+      : ('removed' in result ? result.removed : result.changed).length > 0;
   return new CommandError(
     dryRun
       ? 'The proposed edit would be shadowed.'
-      : 'The edit was saved but is shadowed.',
+      : changed
+        ? 'The edit was saved but is shadowed.'
+        : 'No change was saved. The value is still shadowed.',
     {
       code: 'CONFIG_SHADOWED',
       exit: 2,
@@ -166,6 +188,14 @@ function shadowedError(
   );
 }
 
+function pathsOverlap(path: string, other: string): boolean {
+  return (
+    path === other ||
+    path.startsWith(other + '.') ||
+    other.startsWith(path + '.')
+  );
+}
+
 export function fileShadows(
   config: ConfigSnapshot | undefined,
   path: string,
@@ -173,12 +203,7 @@ export function fileShadows(
   const variable = variableFor(config, path, true);
   const shadows: ShadowedPath[] = variable ? [{ path, variable }] : [];
   for (const [key, origin] of Object.entries(config?.provenance ?? {})) {
-    if (
-      key !== path &&
-      !key.startsWith(path + '.') &&
-      !path.startsWith(key + '.')
-    )
-      continue;
+    if (!pathsOverlap(key, path)) continue;
     if (origin.source === 'env' && !variable) shadows.push({ path });
     if (origin.source === 'store') shadows.push({ path: key, by: 'store' });
   }
@@ -191,6 +216,7 @@ export function fileWriteOutcome(
   storeName: string,
   operation: 'set' | 'unset',
   dryRun: boolean | undefined,
+  config: ConfigSnapshot | undefined,
   storeAssignments?: ReadonlyMap<string, string>,
 ): ConfigFileWriteOutcome {
   const suggestions = shadowed.flatMap<CommandSuggestion>(
@@ -202,6 +228,17 @@ export function fileWriteOutcome(
           : 'has a value';
       if (by === 'store') {
         const message = `${path} ${timing} in config.yml, but the active store (${storeName}) overrides it.`;
+        if (
+          config?.items?.some(
+            (item) => item.path === path && item.readonlyReason === 'locked',
+          )
+        ) {
+          return [
+            {
+              message: `${message} Remove the matching lock from config.locked before updating or resetting the runtime override.`,
+            },
+          ];
+        }
         const assignment = storeAssignments?.get(path);
         return [
           operation === 'unset'
