@@ -62,6 +62,47 @@ const koKR: LocaleResource<typeof enUS> = {
     refreshing: '새로 고치는 중',
   },
   management: {
+    assignRoleRequired:
+      '사용자를 만들면 역할도 함께 설정되지만 역할을 할당할 권한이 없습니다. 관리자에게 권한을 요청하세요.',
+    createdAt: '생성일',
+    delete: '삭제',
+    deleteHint:
+      '계정이 삭제되어 더 이상 로그인할 수 없습니다. 이 작업은 되돌릴 수 없습니다.',
+    deleteTitle: '사용자 "{{name}}"을(를) 삭제할까요?',
+    edit: '편집',
+    hidePassword: '비밀번호 숨기기',
+    moreRoles: '+{{count}}',
+    newPassword: '새 비밀번호',
+    noRoleDefaultAccess:
+      '선택한 역할이 없습니다. 이 사용자는 로그인한 모든 사용자에게 주어지는 접근 권한은 계속 가집니다.',
+    passwordHint: '{{min}}~{{max}}자로 입력하세요.',
+    refresh: '새로 고침',
+    resetPassword: '비밀번호 재설정',
+    resetPasswordRetry:
+      '지난 요청이 완료되지 않았습니다. 확인하면 같은 비밀번호를 다시 보냅니다.',
+    resetPasswordHint:
+      '새 비밀번호를 설정하고 안전한 방법으로 사용자에게 알려 주세요. 현재 비밀번호는 더 이상 사용할 수 없습니다.',
+    resetPasswordTitle: '"{{name}}"의 비밀번호를 재설정할까요?',
+    showPassword: '비밀번호 표시',
+    errors: {
+      deletionNotConfigured:
+        '이 애플리케이션은 사용자 삭제를 지원하지 않습니다. 대신 계정을 비활성화하세요.',
+      emailConflict: '이 이메일은 다른 계정에서 사용 중입니다.',
+      invalidInvitation:
+        '초대할 수 없는 주소가 있습니다. 확인 후 다시 시도하세요.',
+      invitationClosed:
+        '이 초대는 이미 수락되었거나 취소되었습니다. 목록을 새로 고치세요.',
+      invitationLinkForbidden:
+        '초대를 보낸 사람만 링크를 받을 수 있습니다. 대신 이메일로 다시 보내세요.',
+      lastAssignment:
+        '항상 누군가 가지고 있어야 하는 역할을 가진 마지막 계정입니다. 먼저 다른 계정에 그 역할을 할당하세요.',
+      precondition: '계정의 현재 상태에서는 이 작업을 할 수 없습니다.',
+      protectedRole: '보호된 역할이라 여기서 할당하거나 제거할 수 없습니다.',
+      selfDelete: '자신의 계정은 삭제할 수 없습니다.',
+      serviceAccountPassword:
+        '서비스 계정에는 비밀번호가 없으며 API 키로만 접근합니다.',
+      usernameConflict: '이 사용자 이름은 다른 계정에서 사용 중입니다.',
+    },
     actions: '작업',
     actionsFor: '{{name}} 작업',
     all: '모든 상태',
@@ -124,6 +165,8 @@ const koKR: LocaleResource<typeof enUS> = {
     total_one: '사용자 {{count}}명',
     total_other: '사용자 {{count}}명',
     userActionSaved: {
+      resetPassword: '"{{name}}"의 비밀번호를 재설정했습니다',
+      delete: '사용자 "{{name}}"을(를) 삭제했습니다',
       disable: '사용자 "{{name}}"을(를) 비활성화했습니다',
       enable: '사용자 "{{name}}"을(를) 활성화했습니다',
       revokeSessions: '"{{name}}"의 활성 세션을 취소했습니다',
@@ -132,6 +175,52 @@ const koKR: LocaleResource<typeof enUS> = {
     username: '사용자 이름',
     users: '사용자 관리',
     usersDescription: '계정, 접근 권한 및 활성 세션을 관리합니다.',
+  },
+  invitations: {
+    actionFailed: '초대를 업데이트하지 못했습니다',
+    actionsFor: '{{email}} 초대에 대한 작업',
+    copyLink: '링크 복사',
+    copyManually:
+      '자동으로 복사하지 못했습니다. 링크가 선택되어 있으니 직접 복사하세요.',
+    done: '완료',
+    emails: '이메일 주소',
+    emailsPlaceholder: '한 줄에 하나씩, 또는 쉼표로 구분',
+    emailsRequired: '이메일 주소를 하나 이상 입력하세요.',
+    expired: '만료됨',
+    expiredAt: '{{date}}에 만료됨',
+    expiresAt: '{{date}}에 만료',
+    invalidEmails: '유효하지 않은 이메일 주소: {{emails}}',
+    invite: '사용자 초대',
+    inviteHint:
+      '각 주소로 계정 생성 초대가 전송됩니다. 이미 계정이 있는 주소는 건너뜁니다.',
+    inviteTitle: '사용자 초대',
+    invitedBy: '초대한 사람: {{name}}',
+    inviting: '초대하는 중…',
+    loadingRoles: '초대로 부여할 수 있는 역할을 불러오는 중…',
+    linkCopied: '링크를 복사했습니다',
+    linkFor: '{{email}} 초대 링크',
+    linkHint: '새 링크로 바뀌어 이전 링크는 더 이상 작동하지 않습니다.',
+    linkTitle: '{{email}} 초대 링크',
+    newLink: '새 링크 복사',
+    notSent:
+      '{{email}}에 초대 이메일을 보내지 못했습니다. 나중에 다시 시도하세요.',
+    outcome: {
+      emailSent: '초대 이메일을 보냈습니다.',
+      existingUser: '이미 계정이 있어 초대를 만들지 않았습니다.',
+      linkOnly: '이메일을 보내지 않았습니다. 링크를 복사해 전달하세요.',
+    },
+    pending: '대기 중',
+    resend: '이메일 다시 보내기',
+    resent: '{{email}}에 초대를 다시 보냈습니다',
+    results: '초대 결과',
+    resultsHint: '주소별 처리 결과:',
+    revoke: '취소',
+    revokeHint:
+      '초대 링크가 더 이상 작동하지 않습니다. 이 주소는 나중에 다시 초대할 수 있습니다.',
+    revokeTitle: '{{email}} 초대를 취소할까요?',
+    revoked: '{{email}} 초대를 취소했습니다',
+    send: '초대 보내기',
+    title: '초대 ({{count}})',
   },
   humanOnly: {
     manageAccounts:

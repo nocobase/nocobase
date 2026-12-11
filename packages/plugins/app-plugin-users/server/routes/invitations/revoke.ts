@@ -11,8 +11,11 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 import {
+  actorOf,
+  describeInvitationAudit,
   handleUsersApiError,
   InvitationParams,
+  logUserSecurityEvent,
   requireSignIn,
   requireUserPermission,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -25,6 +28,7 @@ const usersRevokeInvitation: AppApiRouteContribution<AppPluginApplication> =
     return new Hono().onError(handleUsersApiError).delete(
       '/users/invitations/:invitationId',
       requireSignIn(container),
+      describeInvitationAudit('revokeInvitation'),
       requireUserPermission('invite', '*'),
       describeRoute({
         tags: ['Users'],
@@ -47,7 +51,16 @@ const usersRevokeInvitation: AppApiRouteContribution<AppPluginApplication> =
       }),
       apiValidator('param', InvitationParams),
       async (context) => {
-        await users.revokeInvitation(context.req.valid('param').invitationId);
+        const { invitationId } = context.req.valid('param');
+        await users.revokeInvitation(invitationId);
+        const actorId = actorOf(context);
+        logUserSecurityEvent(
+          container,
+          context,
+          'user.invitation.revoke',
+          actorId,
+          { invitationId },
+        );
         return context.body(null, 204);
       },
     );

@@ -22,12 +22,14 @@ export const UserRoleScopeParams: z.ZodObject<
   scope: z.string().min(1).describe('The role scope identifier.'),
 });
 
-/** The query of the user list: paging, name sorting, a search over name, username and email, status and role filters. */
+/** The query of the user list: paging, sorting by name, email or creation time, a search over name, username and email, status and role filters. */
 export const ListUsersQuery: z.ZodObject<
   {
     page: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
     pageSize: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
-    sort: z.ZodOptional<z.ZodEnum<{ name: 'name' }>>;
+    sort: z.ZodOptional<
+      z.ZodEnum<{ name: 'name'; email: 'email'; createdAt: 'createdAt' }>
+    >;
     order: z.ZodOptional<z.ZodEnum<{ asc: 'asc'; desc: 'desc' }>>;
     q: z.ZodOptional<z.ZodString>;
     status: z.ZodOptional<
@@ -50,7 +52,10 @@ export const ListUsersQuery: z.ZodObject<
     .positive()
     .optional()
     .describe('The maximum number of records to return.'),
-  sort: z.enum(['name']).optional().describe('The field to sort by.'),
+  sort: z
+    .enum(['name', 'email', 'createdAt'])
+    .optional()
+    .describe('The field to sort by; newest first when omitted.'),
   order: z.enum(['asc', 'desc']).optional().describe('The sort direction.'),
   q: z.string().optional().describe('Text to search for.'),
   status: z
@@ -374,6 +379,17 @@ export const UserManagementOptionsSchema: z.ZodType = z
         options: z.array(RoleOptionSchema),
       }),
     ),
+    deletionEnabled: z.boolean().meta({
+      description:
+        'Whether the application configured user deletion; without it `DELETE /api/users/{userId}` answers `USER_DELETION_NOT_CONFIGURED`.',
+    }),
+    passwordPolicy: z
+      .object({ minLength: z.number().int(), maxLength: z.number().int() })
+      .optional()
+      .meta({
+        description:
+          'The password lengths the application accepts, for a password field to state them.',
+      }),
   })
   .meta({ ref: 'UsersManagementOptions' });
 

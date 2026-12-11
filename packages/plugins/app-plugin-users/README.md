@@ -18,7 +18,7 @@ users();
 users;
 ```
 
-The plugin contributes User management under System settings (`/settings/users`, with the New user dialog and the Edit user drawer) and the public invitation page at `/invite/:token`; `inviteComponentLoader` replaces the invitation page's implementation without changing its identity or path.
+The plugin contributes User management under System settings (`/settings/users`, with the New user dialog and the Edit user drawer) and the public invitation page at `/invite/:token`. The list's row menu offers Edit, Disable or Enable, Reset password, Revoke sessions and, when deletion is configured, Delete, each by the viewer's grants; holders of `invite` get an Invite users dialog and the open invitations under the list, with Copy new link (for the original inviter), Resend email and Revoke; `inviteComponentLoader` replaces the invitation page's implementation without changing its identity or path.
 
 The application must grant the required `user`
 actions on `{ type: 'user', id: '*' }`.
@@ -147,9 +147,9 @@ When the authorization plugin is installed, Users automatically registers the `a
 
 Application role scopes can implement `assertCanAdminister(userId, actorId, action, connection)` to refuse an actor acting on a protected account, such as anyone but an owner changing an owner's profile or password. The routes call it with the authenticated principal for `update`, `disable`, `enable`, `reset-password`, `revoke-sessions` and `assign-role`, inside the action's transaction and before anything changes; a refusal answers `FAILED_PRECONDITION`. The service methods take the actor as an optional last argument; server-side calls that pass none are not checked.
 
-`DELETE /api/users/:userId?confirm=true` requires the `user/delete` action and the `confirm=true` query parameter, and answers `204`. The service also rejects deleting the acting user. Application role scopes can implement `assertCanDelete(userId, actorId, connection)` and `onDelete(userId, connection)` to protect owned resources and remove credentials in the same transaction. Users does not grant access by default. Failed cleanup rolls back the deletion. Repeating a deletion changes nothing and answers `404 USER_NOT_FOUND`.
+`DELETE /api/users/:userId?confirm=true` requires the `user/delete` action and the `confirm=true` query parameter, and answers `204`. The service also rejects deleting the acting user. Application role scopes can implement `assertCanDelete(userId, actorId, connection)` and `onDelete(userId, connection)` to protect owned resources and remove credentials in the same transaction. Users does not grant access by default. `GET /api/users/options` reports `deletionEnabled`, whether some scope implements both hooks, and the list offers Delete only then and never for the viewer's own account. Failed cleanup rolls back the deletion. Repeating a deletion changes nothing and answers `404 USER_NOT_FOUND`.
 
-Deletion removes the user from management lists, revokes sessions and removes sign-in accounts. Authentication retains a disabled identity with `deletedAt` and `deletedBy` for historical attribution; it cannot be re-enabled through user management. Email and username remain reserved. The authenticated deletion route emits a structured `user.delete` security event without credentials.
+Deletion removes the user from management lists, revokes sessions and removes sign-in accounts. Authentication retains a disabled identity with `deletedAt` and `deletedBy` for historical attribution; it cannot be re-enabled through user management. Email and username remain reserved. The authenticated deletion route emits a structured `user.delete` security event without credentials. Revoking an invitation is audited as `usersRevokeInvitation` and emits `user.invitation.revoke` with the invitation id.
 
 ## Invitation links
 
@@ -161,7 +161,7 @@ Invitation emails use `notificationService.sendTransient()` so credentials never
 
 Batch invitations send at most five emails concurrently with a shared 30-second mail-delivery budget. Links are returned even when the budget is exhausted: `emailSent=false` also covers an unattempted or uncertain delivery. Timed-out providers may still complete delivery; no automatic retry is scheduled. Authorized inviters can copy the returned link or resend the invitation.
 
-Management clients can retrieve the latest account and role scopes with `UsersClient.get(userId)` (`GET /api/users/:userId`), protected by the same authenticated `user/read` boundary as the list. List requests accept `sort: 'name'` and `order: 'asc' | 'desc'`; sorting occurs before pagination and IDs break ties. Omitting sorting preserves the existing creation-time order.
+Management clients can retrieve the latest account and role scopes with `UsersClient.get(userId)` (`GET /api/users/:userId`), protected by the same authenticated `user/read` boundary as the list. List requests accept `sort: 'name' | 'email' | 'createdAt'` and `order: 'asc' | 'desc'`; sorting occurs before pagination and IDs break ties. Omitting sorting lists the newest accounts first. `GET /api/users/options` also returns `passwordPolicy` (`minLength`, `maxLength`) when the account service reports it, which the New user and Reset password dialogs state.
 
 A user editor can submit profile fields and `roleScopes` together through `PATCH /api/users/:userId`. Profile fields require `update`, scopes require `assign-role`, and a combined update requires both. Every submitted change commits in one transaction; any failure rolls the whole update back. Omitted scopes remain unchanged, and profile-only payloads retain their existing behavior.
 

@@ -5,7 +5,13 @@ import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Routes, Route, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -141,14 +147,60 @@ describe('User management pages', () => {
         fetch: answerApi(calls),
       },
     );
+    // Opened directly, the form uses the list's one read of the options, and only the dialog reports its failure.
+    const dialog = await screen.findByRole('dialog');
     expect(
-      (await screen.findAllByText(enUS.management.failed))[0],
+      await within(dialog).findByText(enUS.management.failed),
     ).toBeVisible();
+    expect(screen.getAllByText(enUS.management.failed)).toHaveLength(1);
+    expect(
+      calls.mock.calls.filter(([call]) => call.path.endsWith('/options')),
+    ).toHaveLength(1);
     expect(
       screen.getByRole('button', { name: 'Create', exact: true }),
     ).toBeDisabled();
     expect(
       screen.getAllByRole('button', { name: 'Retry' }).length,
     ).toBeGreaterThan(0);
+  });
+  it('explains instead of showing the New user form when the viewer may not assign roles', async () => {
+    const calls = vi.fn(({ path }: { path: string }) =>
+      path === 'authorization/permissions'
+        ? {
+            data: {
+              unrestricted: false,
+              permissions: [
+                {
+                  resource: { type: 'user', id: '*' },
+                  actions: ['read', 'create'],
+                },
+              ],
+            },
+          }
+        : path === 'users/options'
+          ? { data: { roleScopes: [] } }
+          : { data: [userRow], meta: { total: 1 } },
+    );
+    await renderWithApp(
+      <Routes>
+        <Route path='/settings/users' element={<UsersPage />}>
+          <Route path='create' element={<UserForm />} />
+        </Route>
+      </Routes>,
+      {
+        route: '/settings/users/create',
+        namespace: settingsNamespace,
+        namespaces,
+        services,
+        fetch: answerApi(calls),
+      },
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText(enUS.management.assignRoleRequired),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'Name *' }),
+    ).not.toBeInTheDocument();
   });
 });

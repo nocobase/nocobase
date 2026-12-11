@@ -64,6 +64,48 @@ const ptBR: LocaleResource<typeof enUS> = {
     refreshing: 'Atualizando',
   },
   management: {
+    assignRoleRequired:
+      'Criar um usuário também define seus papéis, e você não tem permissão para atribuir papéis. Peça essa permissão a um administrador.',
+    createdAt: 'Criado em',
+    delete: 'Excluir',
+    deleteHint:
+      'A conta é removida e não poderá mais entrar. Esta ação não pode ser desfeita.',
+    deleteTitle: 'Excluir o usuário "{{name}}"?',
+    edit: 'Editar',
+    hidePassword: 'Ocultar senha',
+    moreRoles: '+{{count}}',
+    newPassword: 'Nova senha',
+    noRoleDefaultAccess:
+      'Nenhum papel selecionado. Este usuário mantém o acesso que todo usuário conectado tem.',
+    passwordHint: 'De {{min}} a {{max}} caracteres.',
+    refresh: 'Atualizar',
+    resetPassword: 'Redefinir senha',
+    resetPasswordRetry:
+      'A última tentativa não terminou. Confirme para enviar a mesma senha novamente.',
+    resetPasswordHint:
+      'Defina uma nova senha e compartilhe-a com o usuário de forma segura. A senha atual deixará de funcionar.',
+    resetPasswordTitle: 'Redefinir a senha de "{{name}}"?',
+    showPassword: 'Mostrar senha',
+    errors: {
+      deletionNotConfigured:
+        'Este aplicativo não permite excluir usuários. Desative a conta em vez disso.',
+      emailConflict: 'Este e-mail já é usado por outra conta.',
+      invalidInvitation:
+        'Um ou mais endereços não podem ser convidados. Verifique-os e tente novamente.',
+      invitationClosed:
+        'Este convite já foi aceito ou revogado. Atualize a lista.',
+      invitationLinkForbidden:
+        'Somente quem enviou o convite pode obter o link. Reenvie-o por e-mail em vez disso.',
+      lastAssignment:
+        'Esta é a última conta com um papel que sempre precisa de alguém. Atribua esse papel a outra conta primeiro.',
+      precondition: 'Esta ação não é permitida no estado atual da conta.',
+      protectedRole:
+        'Este papel é protegido e não pode ser atribuído ou removido aqui.',
+      selfDelete: 'Você não pode excluir a própria conta.',
+      serviceAccountPassword:
+        'Uma conta de serviço não tem senha; ela acessa apenas com chaves de API.',
+      usernameConflict: 'Este nome de usuário já é usado por outra conta.',
+    },
     actions: 'Ações',
     actionsFor: 'Ações para {{name}}',
     all: 'Todos os status',
@@ -128,6 +170,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     total_one: '{{count}} usuário',
     total_other: '{{count}} usuários',
     userActionSaved: {
+      resetPassword: 'Senha de "{{name}}" redefinida',
+      delete: 'Usuário "{{name}}" excluído',
       disable: 'Usuário "{{name}}" desativado',
       enable: 'Usuário "{{name}}" ativado',
       revokeSessions: 'Sessões ativas de "{{name}}" revogadas',
@@ -137,6 +181,53 @@ const ptBR: LocaleResource<typeof enUS> = {
     users: 'Usuários',
     usersDescription: 'Gerencie contas, acessos e sessões ativas.',
     total_many: '{{count}} de usuários',
+  },
+  invitations: {
+    actionFailed: 'Não foi possível atualizar o convite',
+    actionsFor: 'Ações do convite para {{email}}',
+    copyLink: 'Copiar link',
+    copyManually:
+      'Não foi possível copiar automaticamente. O link está selecionado; copie-o você mesmo.',
+    done: 'Concluir',
+    emails: 'Endereços de e-mail',
+    emailsPlaceholder: 'Um por linha ou separados por vírgulas',
+    emailsRequired: 'Informe pelo menos um endereço de e-mail.',
+    expired: 'Expirado',
+    expiredAt: 'Expirou em {{date}}',
+    expiresAt: 'Expira em {{date}}',
+    invalidEmails: 'Endereços de e-mail inválidos: {{emails}}',
+    invite: 'Convidar usuários',
+    inviteHint:
+      'Cada endereço recebe um convite para criar uma conta. Endereços que já têm conta são ignorados.',
+    inviteTitle: 'Convidar usuários',
+    invitedBy: 'Convidado por {{name}}',
+    inviting: 'Convidando…',
+    loadingRoles: 'Carregando os papéis que o convite pode atribuir…',
+    linkCopied: 'Link copiado',
+    linkFor: 'Link de convite para {{email}}',
+    linkHint: 'Este novo link substitui o anterior, que não funciona mais.',
+    linkTitle: 'Link de convite para {{email}}',
+    newLink: 'Copiar novo link',
+    notSent:
+      'Não foi possível enviar o e-mail de convite para {{email}}. Tente novamente mais tarde.',
+    outcome: {
+      emailSent: 'E-mail de convite enviado.',
+      existingUser: 'Já tem uma conta; nenhum convite foi criado.',
+      linkOnly:
+        'Nenhum e-mail foi enviado. Copie o link e compartilhe com essa pessoa.',
+    },
+    pending: 'Pendente',
+    resend: 'Reenviar e-mail',
+    resent: 'Convite reenviado para {{email}}',
+    results: 'Resultados do convite',
+    resultsHint: 'O resultado de cada endereço:',
+    revoke: 'Revogar',
+    revokeHint:
+      'O link deixará de funcionar. Você pode convidar este endereço novamente depois.',
+    revokeTitle: 'Revogar o convite para {{email}}?',
+    revoked: 'Convite para {{email}} revogado',
+    send: 'Enviar convites',
+    title: 'Convites ({{count}})',
   },
   humanOnly: {
     manageAccounts:

@@ -196,7 +196,7 @@ it.each(['/users', '/settings/users'])(
     await user.click(menu);
     expect(
       (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
-    ).toEqual(['Disable', 'Revoke sessions']);
+    ).toEqual(['Edit', 'Disable', 'Reset password', 'Revoke sessions']);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(menu).toHaveFocus());
     if (base === '/users') {
@@ -402,9 +402,12 @@ it('lets role-only managers save only roleScopes and prevents protected role sel
     name: 'Alice',
     exact: true,
   });
+  // Assigning roles is editing: the row's menu offers Edit and none of the account actions.
+  await user.click(screen.getByRole('button', { name: 'Actions for Alice' }));
   expect(
-    screen.queryByRole('button', { name: 'Actions for Alice' }),
-  ).not.toBeInTheDocument();
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual(['Edit']);
+  await user.keyboard('{Escape}');
   await user.click(edit);
   expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled();
   await user.click(
@@ -539,9 +542,58 @@ it('focuses and describes the required role dropdown when creating without a rol
   await waitFor(() => expect(roles).toHaveFocus());
   expect(roles).toHaveAttribute('aria-invalid', 'true');
   expect(roles).toHaveAccessibleDescription(enUS.management.required);
+  expect(screen.getByText('Application *')).toBeVisible();
   expect(
     view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
   ).toHaveLength(0);
+  // Opened directly, the New user form uses the list's read of the role scopes instead of reading them again.
+  expect(
+    view.calls.mock.calls.filter(([call]) => call.path === 'users/options'),
+  ).toHaveLength(1);
+});
+
+it('marks only the creation-required role as required and puts a username conflict on Username', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers(
+    '/users',
+    '/alice/edit',
+    true,
+    true,
+    [],
+    {},
+    true,
+  );
+  await screen.findByRole('combobox', { name: 'Application', exact: true });
+  expect(screen.queryByText('Application *')).not.toBeInTheDocument();
+  const answer = view.calls.getMockImplementation()!;
+  view.calls.mockImplementation((call) =>
+    call.method === 'PATCH'
+      ? Response.json(
+          {
+            error: {
+              code: 409,
+              status: 'ALREADY_EXISTS',
+              reason: 'USER_USERNAME_CONFLICT',
+              domain: 'authentication',
+              message: 'internal details',
+            },
+          },
+          { status: 409 },
+        )
+      : answer(call),
+  );
+  const username = screen.getByRole('textbox', { name: 'Username' });
+  await user.clear(username);
+  await user.type(username, 'bob');
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
+  await waitFor(() => expect(username).toHaveFocus());
+  expect(username).toHaveAccessibleDescription(
+    enUS.management.errors.usernameConflict,
+  );
+  expect(screen.getByRole('textbox', { name: 'Email *' })).not.toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
 });
 
 it('uses Member only as a creation default and respects explicitly cleared selection', async () => {

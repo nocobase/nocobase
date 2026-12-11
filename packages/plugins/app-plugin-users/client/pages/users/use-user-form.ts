@@ -1,4 +1,5 @@
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import {
   ApiClientError,
   useApiClient,
@@ -47,6 +48,21 @@ const OWN_FIELDS: ReadonlySet<string> = new Set([
   'password',
 ]);
 
+/** The fields a refusal's reason names. */
+const FIELD_REASONS: Readonly<
+  Record<string, 'email' | 'username' | 'password'>
+> = {
+  USER_EMAIL_CONFLICT: 'email',
+  USER_USERNAME_CONFLICT: 'username',
+  PASSWORD_TOO_SHORT: 'password',
+  PASSWORD_TOO_LONG: 'password',
+};
+const FIELD_MESSAGES = {
+  email: 'management.errors.emailConflict',
+  username: 'management.errors.usernameConflict',
+  password: 'management.passwordPolicy',
+} as const;
+
 /** A text field's value; a field still holding `null` or `undefined` shows as empty. */
 function textValue(value: unknown): string {
   return typeof value === 'string' ? value : '';
@@ -58,6 +74,19 @@ export interface UserFormOutletContext<
 > {
   /** Refreshes the list, showing `updated` in place at once when given. */
   readonly reload: (updated?: TUser) => void;
+  /**
+   * The list's own read of `GET /users/options`, which the form then uses instead of reading the options again. A list
+   * that passes none leaves the form to read them itself.
+   */
+  readonly options?: UserOptionsRequest;
+}
+
+/** One read of `GET /users/options`, as a list shares it with its forms. */
+export interface UserOptionsRequest {
+  readonly data: UsersOptions | undefined;
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly reload: () => void;
 }
 
 /** The form's own fields. `password` is sent only when creating. */
@@ -118,6 +147,8 @@ export interface UserFormRoles {
   readonly fieldId: (scopeKey: string) => string;
   /** The viewer may not assign roles, or the form is saving. */
   readonly disabled: boolean;
+  /** The scope must have a role: only when creating, and only for a scope that requires one then. */
+  readonly required: (scope: UserRoleScopeOption) => boolean;
 }
 
 /** What `UserFormFrame` renders around the fields: the dialog or drawer, its states, footer and confirmations. */
@@ -140,6 +171,11 @@ export interface UserFormFrameState {
   readonly error: unknown;
   /** The viewer may save this form at all. */
   readonly allowed: boolean;
+  /**
+   * Creating a user also assigns their roles: the viewer may create users but not assign roles, so the form explains
+   * that instead of showing fields that cannot be saved.
+   */
+  readonly assignRoleRequired: boolean;
   readonly submitDisabled: boolean;
   readonly formRef: RefObject<HTMLFormElement | null>;
   /** Validates and saves; the form element is where an invalid field is focused. */
@@ -180,6 +216,8 @@ export interface UserFormState<
   ) => UserFormFieldState;
   readonly roles: UserFormRoles;
   readonly frame: UserFormFrameState;
+  /** The password lengths the application accepts, when the server reports them, for the password field's hint. */
+  readonly passwordPolicy: UsersOptions['passwordPolicy'];
 }
 
 /**
@@ -215,9 +253,12 @@ export function useUserForm<
       'function'
       ? (outlet as UserFormOutletContext<TUser>).reload
       : undefined;
+  // Only the Edit user form reads a user; the New user form reads nothing but the options below.
   const data = useSettingsData<{ data: TUser }>(
-    userId ? `users/${encodeURIComponent(userId)}` : 'users/options',
+    `users/${encodeURIComponent(userId ?? '')}`,
+    { active: !creating },
   );
+  const userLoading = !creating && data.loading;
   const missingRef = useRef<unknown>(undefined);
   useEffect(() => {
     if (
@@ -229,9 +270,29 @@ export function useUserForm<
       reloadParent?.();
     }
   }, [data.error, reloadParent]);
-  const usersOptions = useSettingsData<{ data: UsersOptions }>('users/options');
+  const sharedOptions =
+    outlet &&
+    typeof outlet === 'object' &&
+    typeof (outlet as Partial<UserFormOutletContext<TUser>>).options ===
+      'object'
+      ? (outlet as UserFormOutletContext<TUser>).options
+      : undefined;
+  // Read the options only when the list did not hand over its own read, so opening a form never reads them twice.
+  const ownOptions = useSettingsData<{ data: UsersOptions }>('users/options', {
+    active: !sharedOptions,
+  });
+  const usersOptions: UserOptionsRequest = sharedOptions ?? {
+    data: ownOptions.data?.data,
+    loading: ownOptions.loading,
+    error: ownOptions.error,
+    reload: ownOptions.reload,
+  };
   const canCreate = useUserPermission('create');
-  const canAssign = useUserPermission('assign-role', userId ?? '*');
+  const assignCheck = useCan({
+    resource: { type: 'user', id: userId ?? '*' },
+    action: 'assign-role',
+  });
+  const canAssign = assignCheck.can;
   const canUpdate = useUserPermission('update', userId ?? '*');
   const [draftFields, setDraftFields] = useState<Values>();
   const initial = !creating ? data.data?.data : undefined;
@@ -245,7 +306,7 @@ export function useUserForm<
       password: '',
     } as Values);
   const [roleDraft, setRoleDraft] = useState<Record<string, UserRoleValue>>({});
-  const roleScopes = usersOptions.data?.data.roleScopes ?? [];
+  const roleScopes = usersOptions.data?.roleScopes ?? [];
   const defaults = creating
     ? Object.fromEntries(
         roleScopes
@@ -305,7 +366,8 @@ export function useUserForm<
     ))
       if (typeof message === 'string' && message) errors[name] = message;
     if (!values.name.trim()) errors.name = t('management.required');
-    if (!EMAIL.test(values.email)) errors.email = t('management.invalidEmail');
+    if (!EMAIL.test(values.email.trim()))
+      errors.email = t('management.invalidEmail');
     if (creating && !values.password.trim())
       errors.password = t('management.required');
     return errors;
@@ -332,7 +394,7 @@ export function useUserForm<
     }
     if (
       data.error ||
-      data.loading ||
+      userLoading ||
       (canAssign &&
         (usersOptions.loading || usersOptions.error || !usersOptions.data))
     )
@@ -409,7 +471,7 @@ export function useUserForm<
       toaster.show({
         type: 'success',
         title: t(creating ? 'management.created' : 'management.saved', {
-          name: fields.name,
+          name: updated.name,
         }),
       });
       setConfirmRoles(false);
@@ -417,23 +479,14 @@ export function useUserForm<
       void navigate(closeTo, { replace: true });
     } catch (next) {
       setConfirmRoles(false);
-      if (
-        next instanceof ApiClientError &&
-        [
-          'PASSWORD_TOO_SHORT',
-          'PASSWORD_TOO_LONG',
-          'USER_IDENTITY_CONFLICT',
-        ].includes(next.reason ?? '')
-      ) {
-        const field =
-          next.reason === 'USER_IDENTITY_CONFLICT' ? 'email' : 'password';
-        setServerErrors({
-          [field]: t(
-            field === 'password'
-              ? 'management.passwordPolicy'
-              : 'management.identityConflict',
-          ),
-        });
+      // A refusal that names one field marks that field; `USER_IDENTITY_CONFLICT` cannot tell the email from the
+      // username apart, so it stays a message for the whole form.
+      const field =
+        next instanceof ApiClientError
+          ? FIELD_REASONS[next.reason ?? '']
+          : undefined;
+      if (field && (field !== 'password' || creating)) {
+        setServerErrors({ [field]: t(FIELD_MESSAGES[field]) });
         form.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus();
       } else {
         setError(next);
@@ -444,13 +497,13 @@ export function useUserForm<
   };
   const focusedRef = useRef(false);
   useEffect(() => {
-    if (creating || data.loading || data.error || focusedRef.current) return;
+    if (creating || userLoading || data.error || focusedRef.current) return;
     focusedRef.current = true;
     const frame = requestAnimationFrame(() =>
       document.getElementById(`${formId}-name`)?.focus(),
     );
     return () => cancelAnimationFrame(frame);
-  }, [creating, data.error, data.loading, formId]);
+  }, [creating, data.error, userLoading, formId]);
   const change = (name: string, value: unknown) => {
     setDraftFields(() => ({ ...fields, [name]: value }));
     setServerErrors((old) => ({ ...old, [name]: '' }));
@@ -486,12 +539,13 @@ export function useUserForm<
       error: (scopeKey) => serverErrors[scopeKey] || undefined,
       fieldId: (scopeKey) => `${formId}-roles-${encodeURIComponent(scopeKey)}`,
       disabled: !canAssign || busy,
+      required: (scope) => creating && scope.requiredOnCreate,
     },
     frame: {
       closeTo,
       beforeClose: leave.guard,
       leaveDialog: leave.dialog,
-      loading: !creating && data.loading,
+      loading: userLoading,
       loadError: data.error,
       reloadUser: data.reload,
       optionsError: usersOptions.error,
@@ -499,12 +553,14 @@ export function useUserForm<
       busy,
       error,
       allowed,
+      assignRoleRequired:
+        creating && canCreate && !assignCheck.isPending && !canAssign,
       submitDisabled:
         busy ||
         (!creating &&
           (!dirty || (!canUpdate && Object.keys(changedRoles).length === 0))) ||
         Boolean(data.error) ||
-        (!creating && (data.loading || (canAssign && optionsUnavailable))) ||
+        (!creating && (userLoading || (canAssign && optionsUnavailable))) ||
         (creating && optionsUnavailable),
       formRef,
       submit: (form) => void save(form),
@@ -518,5 +574,6 @@ export function useUserForm<
         cancel: () => setConfirmRoles(false),
       },
     },
+    passwordPolicy: usersOptions.data?.passwordPolicy,
   };
 }

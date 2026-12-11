@@ -19,10 +19,11 @@ import {
 import { safeReturnTo } from '../../lib/return-to.js';
 import { USERS_NAMESPACE } from '../../namespace.js';
 import type { ManagedUser, UsersOptions } from '../../user-client.js';
+import type { UserOptionsRequest } from './use-user-form.js';
 import { useSettingsData, useUserPermission } from './hooks.js';
 
 const PAGE_SIZE_OPTIONS: readonly number[] = [20, 50, 100];
-const SORT_COLUMNS: readonly string[] = ['name'];
+const SORT_COLUMNS: readonly string[] = ['name', 'email', 'createdAt'];
 /** The query parameters the list's search and filters own; Clear filters removes them. */
 const FILTER_KEYS = ['q', 'status', 'roleScope', 'role', 'page'] as const;
 
@@ -47,6 +48,14 @@ export interface UsersList<TUser extends ManagedUser = ManagedUser> {
   readonly reload: (updated?: TUser) => void;
   /** A user's assigned roles as one translated, comma-separated text, or "No roles". */
   readonly assignedRoles: (user: TUser) => string;
+  /** The translated names of a user's or an invitation's roles, one per role, for showing them as separate labels. */
+  readonly roleNames: (
+    subject: Pick<ManagedUser, 'roleScopes'>,
+  ) => readonly string[];
+  /** The role scopes, whether deletion is configured and the password rules, once `GET /users/options` answered. */
+  readonly options: UsersOptions | undefined;
+  /** The list's read of `GET /users/options`; pass it to the forms as `<Outlet context={{ reload, options }} />`. */
+  readonly optionsRequest: UserOptionsRequest;
   /** Whether the New user button belongs on the page: the viewer may create users and assign roles, and the list loaded. */
   readonly canCreate: boolean;
   /** The checked in-application page the viewer came from (`?returnTo=`), for a Back link. */
@@ -141,6 +150,15 @@ export function useUsersList<
   );
   const [composing, setComposing] = useState(false);
   const options = useSettingsData<{ data: UsersOptions }>('users/options');
+  const optionsRequest = useMemo<UserOptionsRequest>(
+    () => ({
+      data: options.data?.data,
+      loading: options.loading,
+      error: options.error,
+      reload: options.reload,
+    }),
+    [options.data, options.loading, options.error, options.reload],
+  );
   const roleScopes = useMemo(
     () => options.data?.data.roleScopes ?? [],
     [options.data],
@@ -158,18 +176,21 @@ export function useUsersList<
         : option.label,
     [t],
   );
+  const roleNames = useCallback(
+    (subject: Pick<ManagedUser, 'roleScopes'>) =>
+      Object.entries(subject.roleScopes).flatMap(([scopeKey, value]) => {
+        const scope = roleScopes.find((entry) => entry.key === scopeKey);
+        return (typeof value === 'string' ? [value] : value).map((key) => {
+          const option = scope?.options.find((entry) => entry.value === key);
+          return option ? roleText(option) : key;
+        });
+      }),
+    [roleScopes, roleText],
+  );
   const assignedRoles = useCallback(
     (user: TUser) =>
-      Object.entries(user.roleScopes)
-        .flatMap(([scopeKey, value]) => {
-          const scope = roleScopes.find((entry) => entry.key === scopeKey);
-          return (typeof value === 'string' ? [value] : value).map((key) => {
-            const option = scope?.options.find((entry) => entry.value === key);
-            return option ? roleText(option) : key;
-          });
-        })
-        .join(', ') || t('management.noAssignedRoles'),
-    [roleScopes, roleText, t],
+      roleNames(user).join(', ') || t('management.noAssignedRoles'),
+    [roleNames, t],
   );
   const roleChoices = roleScopes.flatMap((scope) =>
     scope.options.map((option) => ({
@@ -315,6 +336,9 @@ export function useUsersList<
     rows,
     reload,
     assignedRoles,
+    roleNames,
+    options: options.data?.data,
+    optionsRequest,
     canCreate:
       canCreate &&
       canAssign &&
@@ -346,7 +370,8 @@ export function useUsersList<
       filterCount: (status !== 'all' ? 1 : 0) + (roleScope || role ? 1 : 0),
       retry: request.reload,
       clearFilters,
-      optionsError: options.error,
+      // A form over the list shows the same failure itself.
+      optionsError: active ? options.error : undefined,
       reloadOptions: options.reload,
       roleFilterIncomplete: Boolean(roleScope) !== Boolean(role),
     },

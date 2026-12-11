@@ -59,6 +59,49 @@ const messages = {
     refreshing: 'Refreshing',
   },
   management: {
+    assignRoleRequired:
+      'Creating a user also sets their roles, and you do not have permission to assign roles. Ask an administrator for that permission.',
+    createdAt: 'Created',
+    delete: 'Delete',
+    deleteHint:
+      'The account is removed and can no longer sign in. This cannot be undone.',
+    deleteTitle: 'Delete user "{{name}}"?',
+    edit: 'Edit',
+    hidePassword: 'Hide password',
+    moreRoles: '+{{count}}',
+    newPassword: 'New password',
+    noRoleDefaultAccess:
+      'No roles selected. This user still gets the access every signed-in user has.',
+    passwordHint: 'Use {{min}} to {{max}} characters.',
+    refresh: 'Refresh',
+    resetPassword: 'Reset password',
+    resetPasswordRetry:
+      'The last attempt did not finish. Confirm to send the same password again.',
+    resetPasswordHint:
+      'Set a new password and share it with this user securely. Their current password stops working.',
+    resetPasswordTitle: 'Reset the password of "{{name}}"?',
+    showPassword: 'Show password',
+    errors: {
+      deletionNotConfigured:
+        'This application does not support deleting users. Disable the account instead.',
+      emailConflict: 'This email is already used by another account.',
+      invalidInvitation:
+        'One or more addresses cannot be invited. Check them and try again.',
+      invitationClosed:
+        'This invitation was already accepted or revoked. Refresh the list.',
+      invitationLinkForbidden:
+        'Only the person who sent this invitation can get its link. Resend it by email instead.',
+      lastAssignment:
+        'This is the last account holding a role that must always have someone. Give that role to another account first.',
+      precondition:
+        'This action is not allowed for the account in its current state.',
+      protectedRole:
+        'This role is protected and cannot be assigned or removed here.',
+      selfDelete: 'You cannot delete your own account.',
+      serviceAccountPassword:
+        'A service account has no password; it signs in only with API keys.',
+      usernameConflict: 'This username is already used by another account.',
+    },
     actions: 'Actions',
     actionsFor: 'Actions for {{name}}',
     all: 'All statuses',
@@ -123,6 +166,8 @@ const messages = {
     total_one: '{{count}} user',
     total_other: '{{count}} users',
     userActionSaved: {
+      resetPassword: 'Reset the password of "{{name}}"',
+      delete: 'Deleted user "{{name}}"',
       disable: 'Disabled user "{{name}}"',
       enable: 'Enabled user "{{name}}"',
       revokeSessions: 'Revoked active sessions for "{{name}}"',
@@ -131,6 +176,53 @@ const messages = {
     username: 'Username',
     users: 'Users',
     usersDescription: 'Manage accounts, access and active sessions.',
+  },
+  invitations: {
+    actionFailed: 'The invitation could not be updated',
+    actionsFor: 'Actions for the invitation to {{email}}',
+    copyLink: 'Copy link',
+    copyManually:
+      'Could not copy automatically. The link is selected; copy it yourself.',
+    done: 'Done',
+    emails: 'Email addresses',
+    emailsPlaceholder: 'One per line, or separated by commas',
+    emailsRequired: 'Enter at least one email address.',
+    expired: 'Expired',
+    expiredAt: 'Expired {{date}}',
+    expiresAt: 'Expires {{date}}',
+    invalidEmails: 'Not valid email addresses: {{emails}}',
+    invite: 'Invite users',
+    inviteHint:
+      'Each address gets an invitation to create an account. Addresses that already have an account are skipped.',
+    inviteTitle: 'Invite users',
+    invitedBy: 'Invited by {{name}}',
+    inviting: 'Inviting…',
+    loadingRoles: 'Loading the roles an invitation can give…',
+    linkCopied: 'Link copied',
+    linkFor: 'Invitation link for {{email}}',
+    linkHint: 'This new link replaces the previous one, which no longer works.',
+    linkTitle: 'Invitation link for {{email}}',
+    newLink: 'Copy new link',
+    notSent:
+      'The invitation email to {{email}} could not be sent. Try again later.',
+    outcome: {
+      emailSent: 'Invitation email sent.',
+      existingUser: 'Already has an account; no invitation was created.',
+      linkOnly:
+        'No email was sent. Copy the link and share it with this person.',
+    },
+    pending: 'Pending',
+    resend: 'Resend email',
+    resent: 'Sent the invitation to {{email}} again',
+    results: 'Invitation results',
+    resultsHint: 'What happened to each address:',
+    revoke: 'Revoke',
+    revokeHint:
+      'Its link stops working. You can invite this address again later.',
+    revokeTitle: 'Revoke the invitation to {{email}}?',
+    revoked: 'Revoked the invitation to {{email}}',
+    send: 'Send invitations',
+    title: 'Invitations ({{count}})',
   },
   humanOnly: {
     manageAccounts:
