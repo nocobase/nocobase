@@ -1,5 +1,28 @@
 # @nocobase/app-host-docker
 
+## 0.1.0-beta.8
+
+### Patch Changes
+
+- 0e168e9: Keep the App's container and its published configuration when a restart, restore or deployment fails: a Docker container that comes back unhealthy is stopped and kept so the previous configuration can start it again, and a published configuration file and its backups survive a failed restore. Configuration publishes and reloads over the Host's IPC channel are acknowledged at once instead of timing out after 30 seconds, counted revisions are always newer than a deployment id used as a revision, a restart an App asks for runs once per runtime and never restarts the runtime that replaced it, and rollback logs no longer carry configuration error details.
+- 975ab9d: Publish a running App's configuration safely: `publishAppConfig(appId, content, { revision, mode })` has the App check the configuration first and refuses invalid content, older revisions or, in `live-only` mode, changes that need a restart, all without changing the file or the App. It then replaces the file in place with the last three versions kept as backups, puts the previous file back when the reload fails or the publish cannot be recorded, and answers a result with the applied, pending and overridden paths instead of the reload result (which stays as `changedNamespaces`). Issues and status errors carry paths with a fixed message, never the App's own text, which may quote values; an App whose preview does not classify changes is refused in `live-only` mode, and one that cannot preview at all is refused before anything is written. A publish without a revision keeps the App's revision. A deployment of the same revision, such as after a Host restart, keeps the published configuration, also when the App then fails to start, and a backup runs with a copy of the configuration and records its revision as `configRevision`; a restore with a deployment carrying other configuration, inline or in a named file, is refused with `BACKUP_CONFIG_MISMATCH` before the App stops, and the restore command, the App deployed after it and a retry from the restored checkpoint run with the configuration that was checked, read once and kept as a copy for the retry, rather than one published since or a named file changed meanwhile; a retry whose copy is missing or changed, or whose earlier checkpoint recorded no configuration for a deployment that names a file, does not start the App (`RESTORE_CONFIG_MISSING`, `BACKUP_CONFIG_MISMATCH`). `getAppConfigStatus(appId)` reports where an App's configuration stands without values, `restartApp(appId, { reason })` logs why, and an in-process App can ask its Host to restart it through `scope.restartOrchestrator`. `describeHost()` reports the `configPublish: 2`, `configStatus` and `appRestart` capabilities, and each backend reports `liveConfigReload` (Docker: false). The App configuration's `preview()` now also answers which paths would apply at once, wait for a restart or are overridden.
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [83ea715]
+- Updated dependencies [0e168e9]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/app-host@0.1.0-beta.31
+  - @nocobase/logging@0.1.0-beta.9
+
 ## 0.1.0-beta.7
 
 ### Minor Changes

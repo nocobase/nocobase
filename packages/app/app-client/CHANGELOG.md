@@ -1,5 +1,12 @@
 # @nocobase/app-client
 
+## 4.0.0-beta.19
+
+### Patch Changes
+
+- Updated dependencies [f54df1b]
+  - @nocobase/service-provider@0.1.0-beta.3
+
 ## 4.0.0-beta.18
 
 ### Minor Changes

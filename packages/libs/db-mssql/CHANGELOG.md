@@ -1,5 +1,16 @@
 # @nocobase/db-mssql
 
+## 0.1.0-beta.10
+
+### Minor Changes
+
+- 6ae54eb: Declare which configuration paths are writable, how changes apply, which paths are secret, and which fields each driver accepts. Export those declarations and path types in a value-free build manifest, and report fields that do not belong to the selected variant.
+
+### Patch Changes
+
+- Updated dependencies [6ae54eb]
+  - @nocobase/db@1.0.0-beta.33
+
 ## 0.1.0-beta.9
 
 ### Patch Changes

@@ -1,5 +1,95 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- a74b558: The runtime configuration store stays off by default (`config.store.type: none`); set `config.store.type: database` or `APP_CONFIG_STORE=database` to turn it on.
+
+  The configuration plugin serves `GET` and `PATCH /api/config`, `GET /api/config/status` and `POST /api/config/restart`, guarded by the new «Application configuration · View / Change» permission (`settings:config.application`, `read` / `update`) and closed to the built-in Agent. Each item reports the redacted value the running instance uses (with the value after a restart as `pendingValue`), source, default without the store (`baseValue`, `baseSource`), a stored value a higher layer hides, a `status` (`default`, `customized`, `pendingRestart`, `lockedByEnv`, `readonly`) and the store operations the caller may perform. Writes return `takesEffect` (`now`, `restart`, `restartAll`, `shadowed`) with a `hint`; `changed` says whether the store changed and `changedPaths` lists the paths; a value an environment variable shadows is saved and reported with the variable instead of being refused, writing the current value changes nothing, and writing the default keeps the entry with a `CONFIG_STORE_EQUALS_BASE` warning. Audit records of `config.update` and `config.restart` carry paths, operations, revisions and the restart scope, never values.
+
+  Instances share changes through a configuration notifier (`configNotifierRegistryToken`, `configNotifierToken`; the built-in `inProcess` adapter reaches one process, and a plugin registers one that reaches every instance) and poll the store revision every `config.sync.pollIntervalMs` (`APP_CONFIG_SYNC_POLL_MS`, 30 seconds by default). Each instance records its revision, pending restarts and errors in the `configNodes` table under `config.node.id` (`APP_CONFIG_NODE_ID`). `restartOrchestratorToken` lets a Host or cluster plugin restart instances. `app.config.items()` and `app.config.revisions()` describe the configuration for these entry points.
+
+  The CLI writes the store without a running server with `config set|unset --target store`, reads node status from the database with `config status`, explains a value layer by layer with `config get --explain`, lists values by state with `config list --status`, and moves stored values between environments with `config store export|import|clear`, keeping sensitive values, connection-string credentials, copies of secrets and keys below a sensitive name sealed. The plugin's permission labels are translated into every supported language. `config get --json` reports sources as the API does: a deployment source is `deployment` with its `sourceName` instead of `file`, and each item lists its store `actions`. Every committed `app.config.update()` call, not only the API, announces the change to other instances and records the node's status.
+
+- f54df1b: Write declared configuration values at runtime with revision checks and a database or YAML store. The runtime configuration store is off by default (`config.store.type: none`); set `config.store.type` or `APP_CONFIG_STORE` to `database` or `file` to turn it on. The Default template registers the store plugin and creates its tables either way. Configuration layers now include the deployment source list, file, store and environment in addition to defaults and legacy overrides. Reload reports only namespaces with live changes. Restart settings remain at their running values until startup loads the desired configuration. Switch the default concurrency backend for new lookups and change the application log level live. Existing acquired locks retain their backend, and a Host log level policy takes precedence. Values replaced for one process through `AppConfig.overrideRuntimeValues()` before startup stay above every layer, including the store, report `runtime` as their source and mark store writes they cover as shadowed. Startup checks only bootstrap settings before the store is read and everything else after it, configuration subscribers cannot reload or update from their callback, validation messages never include sensitive values, including numbers, and the YAML store reports a lock left by an exited process. Configuration snapshots show only published settings below a secret-looking name, such as `auth.emailAndPassword.enabled`, and mask such a group whole when it publishes nothing, so keys that are themselves credentials never appear, and a refused reload no longer becomes the base for later default merges.
+
+### Patch Changes
+
+- c212b93: Frontend work in the app development Skill now starts from a short UI baseline: the components every page must use, seven rules to check and the commands to run before delivering, with the Skill's frontend section, its reference table and the development skills section of a new application's `AGENTS.md` pointing to it first. A new UI reference example shows every standard page pattern on one project model, one page each: a list, a detail page, a detail drawer, a create and edit dialog, a settings page, a standalone page, a multi-step wizard with a draft, a master–detail page with line totals, a relation picker, a batch edit of selected rows, a queue beside its detail, an overview with metrics and charts, and a record with a status flow (its actions, confirmation, history and lifecycle diagram). It also shows relation pickers for one or several records, setup hints for a missing role or setting, and file uploads with previews, and its README lists where every template component appears. It brings its own date picker, and its sample data follows the application's default language. Its index maps each template component to when to use it and where it appears, and the baseline points to that index. Every row action in the example sits in the row's menu. The status badge examples in the frontend references use `StatusBadge` with a tone instead of a solid `Badge`. The template's Manage members link in required-role hints no longer logs a Base UI warning in the browser console.
+
+  The UI baseline now names, for lists, create and edit forms and detail pages, the UI reference file to open and each part to copy from it. In the Default template, a route dialog or drawer stays open on Esc, the backdrop, its close button and browser back while its form is saving, so a failed save keeps the input without a `beforeClose` of the page's own, and a field's native constraint is reported in the interface language instead of the browser's. The separate date picker example is removed; the UI reference carries the same date picker and tests. The older list edit, customer contacts and business (procurement, onboarding) examples are removed as well, so the UI reference is the only frontend example. The overview's bar charts cap their bars at 48 px with `maxBarSize`, so a few categories in a wide card no longer draw very wide bars, and the index asks for it on every bar chart.
+
+  The frontend rules now live in one file, `references/frontend/ui-rules.md`: 25 Must rules and the Should rules, each with how it is checked, with the user's explicit request taking precedence. The former guideline, phone and acceptance documents, the worked example and the old example guides are removed; the remaining frontend references keep only how-to content, merged into fewer files, and the frontend workflow is five steps: read the baseline, copy the example, run the checks, look at the pages, review against the rules. The UI component check also reports hard-coded colors, arbitrary font size, spacing, radius and shadow values, icon libraries other than lucide-react, the Badge primitive used for a status on a page, and native browser validation on inputs; the Default template's `pnpm lint` runs it on the application's own pages.
+
+  The remaining frontend references were checked against the rules file and the UI reference: conflicting or outdated passages now agree with them, repeated rules link to the rules file, the vendored shadcn skill keeps its upstream text with a note pointing to a new NocoBase overrides section in `references/shadcn.md`, and the UI reference no longer passes a size to its status badges, since every badge has one size.
+
+  In the UI reference, a list row's Edit now opens the edit dialog on the list's own `edit/:id` route, so closing it returns to the list with its query unchanged, and the detail page keeps its own `:id/edit`. The UI baseline, the Default template's `AGENTS.md` and the frontend handbook now ask for one whole `pnpm lint` before delivering a frontend page and give `pnpm exec oxlint <files>` for scoped checks; the frontend references no longer tell an application to add primitives the template already ships.
+
+  Each frontend topic is now explained in one reference and linked from the others: adding shadcn primitives in `shadcn.md`, overlay routes and saving behaviour in `overlay.md`, form usage in `form.md`, toasts in `styling.md`, breadcrumbs in `page.md`, list states in `table.md` and scoped checks in `frontend-dev.md`. How the UI component check decides now sits beside the script in `scripts/check-ui-components.md`, and the design-source records leave the published Skill.
+
+  In the Default template's two presets, the chart series follow the brand: `--chart-1` is the primary blue, and `--chart-2` to `--chart-5` are a teal, a violet, an amber and a rose that sit with it, each at least 3:1 against the card in light and dark.
+
+  The UI baseline now opens with the order for building a page: copy the UI reference page of the same type, take components from the template and the UI Library (`pnpm exec shadcn search @nocobase`), compose shadcn primitives only when neither has one, and never hand-write a native control or bring in another UI library. The frontend workflow, the Skill's frontend section and the Default template's `AGENTS.md` say the same, and N1 notes that a component the UI Library has is installed, not rewritten.
+
+  The table of page types, the file to copy and its route now opens the UI baseline instead of the UI reference index, and the index's component table names each component's source: the template, a UI Library item or shadcn primitives, with UI Library components the example does not use, such as the kanban board, listed after it.
+
+  The UI reference's project and task list and detail reads accept the built-in Agent's run token and are offered as `ui-reference projects list`, `projects get`, `tasks list` and `tasks get` to callers holding the `uiReference/read` action, which its README maps to the page grant; its other GET routes keep a signed-in person's credential and give their reason in `x-agent-read-opt-out`.
+
+- f919569: Give application developers a checked pattern for read-only agent access to business data, and explain when a route refuses the built-in agent's credential.
+- 6ae54eb: Declare which configuration paths are writable, how changes apply, which paths are secret, and which fields each driver accepts. Export those declarations and path types in a value-free build manifest, and report fields that do not belong to the selected variant.
+- 6434e6c: Start the NocoBase 3 default application template on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2.
+- 14b10c0: Check and export an application's OpenAPI document from the CLI using temporary SQLite databases and local queue, job and realtime backends. The Default template's check now validates application routes with the same rules used in the source repository.
+
+  When updating an existing Default application, syncing `nocobase openapi check` into `pnpm check` can surface issues in existing routes. If `tags` is missing, add the plugin name in PascalCase to the `tags` array in `describeRoute()`. Add a short `summary` and a stable `operationId` in `describeRoute()` where either is missing. Give each operation its own ID if two routes reuse one. For a business GET available to Agents, declare `runToken` in the route's security, accept scoped credentials, and map the CLI action to the route's permission. For a GET that stays closed to Agents, add a reason in `x-agent-read-opt-out` on that endpoint. Rerun `pnpm check` after the fixes.
+
+- Updated dependencies [c0f142a]
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [855c007]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [477e321]
+- Updated dependencies [0caea49]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [e4898fb]
+- Updated dependencies [9a9f07d]
+- Updated dependencies [14b10c0]
+- Updated dependencies [0cbafeb]
+  - @nocobase/app-plugin-agents@2.0.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/app-cli@1.0.0-beta.48
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/app-plugin-users@2.0.0-beta.29
+  - @nocobase/app-plugin-config@0.1.0-beta.1
+  - @nocobase/audit@0.1.0-beta.2
+  - @nocobase/config@0.1.0-beta.5
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.6
+  - @nocobase/caching@1.0.0-beta.6
+  - @nocobase/logging@0.1.0-beta.9
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-plugin-file@1.0.0-beta.39
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.32
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.24
+  - @nocobase/app-plugin-mail@1.0.0-beta.35
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.35
+  - @nocobase/app-plugin-authorization@1.0.0-beta.46
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.27
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.26
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.23
+  - @nocobase/app-plugin-foundation@0.1.0-beta.26
+  - @nocobase/app-plugin-i18n@1.0.0-beta.27
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.2
+  - @nocobase/app-plugin-notification@2.0.0-beta.17
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.14
+
 ## 3.0.0-beta.0
 
 ## 2.0.0-beta.13

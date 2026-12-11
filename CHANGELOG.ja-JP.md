@@ -2,6 +2,42 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-11.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-11.1)
+
+### 🎉 新機能
+
+- **[Agent]**
+  - Ollama Cloud のモデルサービスを使うチャットエージェントで、設定済みのサービスキーによるウェブ検索が利用できるようになりました。 ([#11960](https://github.com/nocobase/nocobase/pull/11960))
+  - Runner で Command Code を有効にすると、コーディング Agent と ACP 個人セッションで利用できます。 ([#11989](https://github.com/nocobase/nocobase/pull/11989))
+  - Runner で TRAE CLI を有効にしたり、個人の ACP セッションで使ったりできるようになりました。 ([#11990](https://github.com/nocobase/nocobase/pull/11990))
+- **[設定]**
+  - ビルド時に設定値を含まないアプリケーション設定ルールのマニフェストを出力し、選択したドライバーに属さない項目を警告します。 ([#11969](https://github.com/nocobase/nocobase/pull/11969))
+  - 実行時の設定ストアを追加しました。既定では無効で、デプロイ側で有効にするとアプリの稼働中に対応する設定を保存できます。 ([#11975](https://github.com/nocobase/nocobase/pull/11975))
+  - `/api/config` または `config set --target store` で実行中のアプリケーションの設定を表示・変更し、各値の出所と変更が反映されるタイミングを確認し、`config status` で各インスタンスの設定状態を確認できます。実行時設定ストアは既定で無効となっており、`config.store.type: database` で有効化できます。 ([#11981](https://github.com/nocobase/nocobase/pull/11981))
+- **[CLI]** サーバーを起動せずに、コマンドラインからアプリの OpenAPI ドキュメントを検証およびエクスポートできます。 ([#11971](https://github.com/nocobase/nocobase/pull/11971))
+- **[アプリホスティング]**
+  - App Host は設定の変更を適用する前に実行中のアプリで検証し、以前の設定ファイルを戻せるよう保持し、再起動待ちの設定を報告し、単一ホストのアプリが自身を再起動できるようにします。 ([#11980](https://github.com/nocobase/nocobase/pull/11980))
+  - App Host の運用担当者は、容量不足時にアイドル状態のアプリを維持し、別のアプリを起動できるか確認できます。 ([#11996](https://github.com/nocobase/nocobase/pull/11996))
+
+### 🚀 改善
+
+- **[Skills]**
+  - アプリ開発 Skill のフロントエンド作業は、短い UI ベースラインとページパターンごとの UI リファレンス例から始まり、一つのフロントエンド判定ファイルでページを評価するようになりました。既定テンプレートの lint は、固定の色、他のアイコンライブラリ、状態表示の Badge、ブラウザー標準の検証をチェックします。 ([#11943](https://github.com/nocobase/nocobase/pull/11943))
+  - 生成アプリで業務データの読み取りアクセス設定を検査でき、組み込みエージェントは利用できないエンドポイントの理由を説明します。 ([#11967](https://github.com/nocobase/nocobase/pull/11967))
+- **[CLI]** OpenAPI コマンドのビジネスアクション修正案が明確になり、ログが簡潔になって、エクスポートのヘルプで稼働中のアプリとセッション Cookie 名を一致させる方法を確認できます。 ([#11977](https://github.com/nocobase/nocobase/pull/11977))
+- **[設定]** 保存済みの機密設定を現在の鍵で復号できなくてもアプリケーションは起動し、その設定は既定値に戻り、ログと `config check` に表示されます。プラグインはフィールドの名前変更や削除の際に保存済みの値を移行できます。 ([#11984](https://github.com/nocobase/nocobase/pull/11984))
+- **[アプリテンプレート]** NocoBase 2 との混同を避けるため、デフォルトの NocoBase 3 アプリテンプレートのバージョンを `3.0.0-beta.1` から開始します。 ([#11992](https://github.com/nocobase/nocobase/pull/11992))
+
+### 🐛 不具合修正
+
+- **[ナレッジベース]** デモモードでナレッジのスペースページとドキュメントページにインデックスの状態を表示します。 ([#11959](https://github.com/nocobase/nocobase/pull/11959))
+- **[Agent]**
+  - 既存の会話で選択したモデルが利用できない場合は許可リストの先頭から利用可能なモデルで会話を続け、利用可能なモデルがなければ明確なエラーを返します。 ([#11961](https://github.com/nocobase/nocobase/pull/11961))
+  - 設定 API から既存の会話で利用できるモデルを更新し、保存済みのプロンプトとツールを維持したまま新しく有効になったモデルを選択できます。 ([#11962](https://github.com/nocobase/nocobase/pull/11962))
+- **[CLI]** 設定 CLI は接続情報の機密値をより広くマスクし、空の YAML セクションに子項目を書き込めるようにし、読み取り成功時の JSON ステータスを `success` にします。 ([#11968](https://github.com/nocobase/nocobase/pull/11968))
+- **[Agent ランナー]** ACP エージェントが会話のツール操作で報告した操作の種類とファイルの場所を保持します。 ([#11988](https://github.com/nocobase/nocobase/pull/11988))
+- **[サーバー]** 設定ノード ID を指定しない場合に子アプリケーションのデプロイが失敗する問題を修正しました。 ([#11999](https://github.com/nocobase/nocobase/pull/11999))
+
 ## [nocobase-v3-beta/2026-12-09.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-09.1)
 
 ### 🎉 新機能
