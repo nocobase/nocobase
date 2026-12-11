@@ -169,6 +169,7 @@ function CapabilityCard({
               {copy?.title ?? t(`${prefix}.title`)}
             </CardTitle>
             {capability.edition ? (
+              // ui-component-exception: names the commercial edition the capability comes with, not a status
               <Badge variant='outline' className='text-primary'>
                 {EDITION_LABELS[capability.edition]}
               </Badge>
