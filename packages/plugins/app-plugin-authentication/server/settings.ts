@@ -103,9 +103,13 @@ function pluginOptions(
     : {};
 }
 
-/** The single sign-on (`genericOAuth()`) and social providers the application configures, by id. */
+/**
+ * The single sign-on (`genericOAuth()`) and social providers the application configures, by id, without the ones a
+ * plugin marked internal with `hideProvider()`.
+ */
 export async function configuredProviders(
   authentication: Auth,
+  hidden: ReadonlySet<string> = new Set(),
 ): Promise<readonly { id: string; name: string; type: 'oidc' | 'social' }[]> {
   const context =
     (await authentication.administrationContext()) as unknown as AuthContext;
@@ -127,7 +131,7 @@ export async function configuredProviders(
         name: provider.name || provider.id,
         type: 'social',
       });
-  return [...providers.values()];
+  return [...providers.values()].filter((provider) => !hidden.has(provider.id));
 }
 
 /**
@@ -150,7 +154,10 @@ export async function collectAuthenticationSettings(
     (await input.authentication.administrationContext()) as unknown as AuthContext;
   const options = context.options;
   const diagnosis = input.authentication.passwordResetDiagnosis();
-  const providers = await configuredProviders(input.authentication);
+  const providers = await configuredProviders(
+    input.authentication,
+    input.methods.hiddenProviders(),
+  );
   const oidcProviders = providers
     .filter((provider) => provider.type === 'oidc')
     .map((provider) => provider.id);

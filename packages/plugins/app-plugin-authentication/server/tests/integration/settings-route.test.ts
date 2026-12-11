@@ -312,6 +312,36 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     expect(await read()).toBeUndefined();
   });
 
+  it('leaves out a provider a plugin marks internal, from the settings and the providers', async () => {
+    const show = app.container
+      .resolve(signInMethodsToken)
+      .hideProvider('acme-sso');
+    const read = async <TData>(pathname: string): Promise<TData> =>
+      (
+        (await (
+          await request(pathname, { headers: { cookie: ada.cookie } })
+        ).json()) as { data: TData }
+      ).data;
+    try {
+      const settings = await read<AuthenticationSettings>(
+        '/api/authentication/settings',
+      );
+      // The only single sign-on provider is internal, so the row stays unconfigured and keeps its guide.
+      expect(
+        settings.methods.find((method) => method.id === 'sso'),
+      ).toMatchObject({ status: 'notConfigured', providers: [], guide: 'sso' });
+      expect(JSON.stringify(settings)).not.toContain('acme-sso');
+      expect(await read<unknown[]>('/api/authentication/providers')).toEqual([
+        { id: 'github', name: 'GitHub' },
+      ]);
+    } finally {
+      show();
+    }
+    expect(await read<unknown[]>('/api/authentication/providers')).toHaveLength(
+      2,
+    );
+  });
+
   it('lists the providers a signed-in person can link, by id and name only', async () => {
     expect((await request('/api/authentication/providers')).status).toBe(401);
     const response = await request('/api/authentication/providers', {
