@@ -1,4 +1,9 @@
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  useApiClient,
+  useSubmission,
+  useToaster,
+} from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { Column, ColumnDef } from '@tanstack/react-table';
@@ -161,8 +166,9 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
   const busy = requestBusy || submission.submitting;
   const passwordId = useId();
   const policy = options?.passwordPolicy;
-  // The password a reset was sent with. While its outcome is unknown the submission keeps its key, and a retry under
-  // that key must send the same body, so the field shows this password and cannot change until the retry settles.
+  // The password a reset request actually went out with. While that request's outcome is unknown the submission keeps
+  // its key, and a retry under that key must send the same body, so the field shows this password and cannot change
+  // until the retry settles. It is set only when the reset is sent, never for an attempt the submission refused.
   const [sentPassword, setSentPassword] = useState<string>();
   const passwordLocked =
     action === 'resetPassword' &&
@@ -194,23 +200,27 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
   };
   const run = async () => {
     const newPassword = shownPassword;
-    if (action === 'resetPassword') {
-      if (!newPassword) {
-        setError(new PasswordRequiredError());
-        return;
-      }
-      setSentPassword(newPassword);
+    if (action === 'resetPassword' && !newPassword) {
+      setError(new PasswordRequiredError());
+      return;
     }
     setRequestBusy(true);
     setError(undefined);
+    let sent = false;
+    let retried = false;
     try {
       const outcome = await submission.run(
         // The password stays out of the operation's fingerprint, which is kept in session storage; `sentPassword`
         // keeps a retry's body the same instead.
         { action, id: user.id },
-        async (key) => ({
-          updated: await perform(action, key, newPassword),
-        }),
+        async (key, _signal, _snapshot, recovering) => {
+          if (action === 'resetPassword') {
+            sent = true;
+            retried = recovering;
+            setSentPassword(newPassword);
+          }
+          return { updated: await perform(action, key, newPassword) };
+        },
       );
       if (!outcome) return;
       setSentPassword(undefined);
@@ -222,6 +232,14 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
       setPassword('');
       reload(outcome.updated ?? undefined);
     } catch (next) {
+      if (sent && refusedPassword(next)) {
+        // The server applied the password rules and changed nothing, even on a retry under the original key: the
+        // operation is settled, so the field can be edited again and the next attempt gets a new key.
+        if (retried) submission.acknowledgeOutcome('not-committed');
+        setSentPassword(undefined);
+      } else if (sent && !retried && settledRefusal(next))
+        // The submission drops a first attempt's key after a definite refusal; drop its password with it.
+        setSentPassword(undefined);
       setError(next);
     } finally {
       setRequestBusy(false);
@@ -341,6 +359,27 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
         ) : null}
       </ConfirmAction>
     </>
+  );
+}
+
+/** The server refused the password by its rules, so the reset changed nothing. */
+function refusedPassword(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    (error.reason === 'PASSWORD_TOO_SHORT' ||
+      error.reason === 'PASSWORD_TOO_LONG')
+  );
+}
+
+/** A refusal after which the submission no longer keeps a first attempt's key, as `SubmissionController.run` decides. */
+function settledRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    !['OPERATION_EXPIRED', 'OPERATION_CONFLICT', 'REQUEST_TIMEOUT'].includes(
+      error.reason ?? '',
+    )
   );
 }
 

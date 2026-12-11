@@ -523,6 +523,160 @@ it('retries a reset whose outcome is unknown with the password first sent, under
   expect(resets[0]).toMatchObject({ body: { password: 'FirstPassword1!' } });
 });
 
+it('lets the password be edited again once a retried reset is refused by the password rules', async () => {
+  const user = userEvent.setup();
+  const resets: { key: string | null; body: unknown }[] = [];
+  const answer = answerApi(({ path }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  const view = await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: async (request: Request) => {
+      if (!request.url.endsWith('/api/users/alice/resetPassword'))
+        return answer(request);
+      resets.push({
+        key: request.headers.get('Idempotency-Key'),
+        body: await request.json(),
+      });
+      // The first response is lost; the retry reaches the server, which refuses the short password.
+      if (resets.length === 1)
+        return Response.json(
+          { error: { code: 502, message: 'Bad gateway' } },
+          { status: 502 },
+        );
+      if (resets.length === 2)
+        return Response.json(
+          {
+            error: {
+              code: 400,
+              status: 'INVALID_ARGUMENT',
+              reason: 'PASSWORD_TOO_SHORT',
+              domain: 'authentication',
+              message: 'internal details',
+            },
+          },
+          { status: 400 },
+        );
+      return new Response(null, { status: 204 });
+    },
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Actions for Alice' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', {
+      name: enUS.management.resetPassword,
+    }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  const confirm = within(dialog).getByRole('button', {
+    name: enUS.management.resetPassword,
+  });
+  await user.type(password, 'short');
+  await user.click(confirm);
+  await within(dialog).findByText(enUS.management.resetPasswordRetry);
+  expect(password).toBeDisabled();
+  await user.click(confirm);
+  expect(
+    await within(dialog).findByText(enUS.management.passwordPolicy),
+  ).toBeVisible();
+  await waitFor(() => expect(password).toBeEnabled());
+  expect(
+    within(dialog).queryByText(enUS.management.resetPasswordRetry),
+  ).not.toBeInTheDocument();
+  await user.clear(password);
+  await user.type(password, 'LongEnough123!');
+  await user.click(confirm);
+  await waitFor(() =>
+    expect(view.toasts()).toMatchObject([
+      { type: 'success', title: 'Reset the password of "Alice"' },
+    ]),
+  );
+  expect(resets.map((reset) => reset.body)).toEqual([
+    { password: 'short' },
+    { password: 'short' },
+    { password: 'LongEnough123!' },
+  ]);
+  expect(resets[1]?.key).toBe(resets[0]?.key);
+  expect(resets[2]?.key).not.toBe(resets[0]?.key);
+});
+
+it('keeps the reset form editable when another action of the user is still unconfirmed', async () => {
+  const user = userEvent.setup();
+  const resets: unknown[] = [];
+  const answer = answerApi(({ path }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: async (request: Request) => {
+      // Revoking sessions loses its response, so its outcome stays unknown.
+      if (request.url.endsWith('/api/users/alice/revokeSessions'))
+        return Response.json(
+          { error: { code: 502, message: 'Bad gateway' } },
+          { status: 502 },
+        );
+      if (request.url.endsWith('/api/users/alice/resetPassword')) {
+        resets.push(await request.json());
+        return new Response(null, { status: 204 });
+      }
+      return answer(request);
+    },
+  });
+  const menu = await screen.findByRole('button', { name: 'Actions for Alice' });
+  await user.click(menu);
+  await user.click(
+    await screen.findByRole('menuitem', {
+      name: enUS.management.revokeSessions,
+    }),
+  );
+  let dialog = await screen.findByRole('alertdialog');
+  await user.click(
+    within(dialog).getByRole('button', {
+      name: enUS.management.revokeSessions,
+    }),
+  );
+  await within(dialog).findByText(enUS.management.failed);
+  await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+  );
+  await user.click(menu);
+  await user.click(
+    await screen.findByRole('menuitem', {
+      name: enUS.management.resetPassword,
+    }),
+  );
+  dialog = await screen.findByRole('alertdialog');
+  const password = within(dialog).getByLabelText(enUS.management.newPassword);
+  await user.type(password, 'NewPassword456!');
+  await user.click(
+    within(dialog).getByRole('button', { name: enUS.management.resetPassword }),
+  );
+  await within(dialog).findByText(enUS.management.failed);
+  // No reset went out, so nothing is waiting to be retried with this password: the field stays editable.
+  expect(resets).toHaveLength(0);
+  expect(password).toBeEnabled();
+  expect(
+    within(dialog).queryByText(enUS.management.resetPasswordRetry),
+  ).not.toBeInTheDocument();
+  await user.type(password, 'X');
+  expect(password).toHaveValue('NewPassword456!X');
+});
+
 describe('Invite users', () => {
   const roleOptions = {
     data: {
