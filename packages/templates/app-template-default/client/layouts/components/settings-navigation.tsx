@@ -29,10 +29,11 @@ import { NavigationItem } from './navigation-menu.js';
 
 /**
  * The System settings menu: a search box that filters the entries by their own or their category's name, then each
- * category as a group that folds under its heading, with its entry count. The category holding the current page starts
- * open, and so does the one a page opened from elsewhere moves into; the others keep what the viewer chose. While a
- * search is typed every matching category is open. In the desktop icon mode the search box and headings hide and every
- * entry keeps its icon.
+ * category as a group that folds under its heading, with its entry count. Every category starts open and keeps what
+ * the viewer chose while they move between settings pages; a page opened from a folded category opens it again. While
+ * a search is typed every matching category is open and its heading cannot fold it, so clearing the search brings back
+ * exactly what the viewer folded before. In the desktop icon mode the search box and headings hide and every entry
+ * keeps its icon.
  */
 export function SettingsNavigation({
   items,
@@ -124,6 +125,7 @@ export function SettingsNavigation({
             label={title(group)}
             entries={children}
             expanded={iconOnly || Boolean(needle) || !folded.isFolded(group)}
+            searching={Boolean(needle)}
             onExpandedChange={(expanded) => folded.set(group, !expanded)}
             selectedKey={selectedKey}
             iconOnly={iconOnly}
@@ -138,6 +140,7 @@ function SettingsGroup({
   label,
   entries,
   expanded,
+  searching,
   onExpandedChange,
   selectedKey,
   iconOnly,
@@ -147,18 +150,23 @@ function SettingsGroup({
   readonly iconOnly: boolean;
   readonly entries: readonly RouteNavigationItem[];
   readonly expanded: boolean;
+  /** A search holds every matching category open, so its heading is disabled until the search is cleared. */
+  readonly searching: boolean;
   readonly onExpandedChange: (expanded: boolean) => void;
   readonly selectedKey: string | undefined;
 }): ReactElement {
   return (
     <Collapsible
       open={expanded}
-      onOpenChange={onExpandedChange}
+      disabled={searching}
+      onOpenChange={(open) => {
+        if (!searching) onExpandedChange(open);
+      }}
       render={<SidebarGroup aria-label={label} className='py-1' />}
     >
       <SidebarGroupLabel
         render={<CollapsibleTrigger tabIndex={iconOnly ? -1 : undefined} />}
-        className='w-full group-data-[collapsible=icon]:pointer-events-none cursor-pointer gap-1 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+        className='w-full group-data-[collapsible=icon]:pointer-events-none cursor-pointer gap-1 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-disabled:cursor-default data-disabled:hover:bg-transparent data-disabled:hover:text-sidebar-foreground/70'
       >
         <ChevronRight
           aria-hidden
@@ -191,8 +199,8 @@ function SettingsGroup({
 }
 
 /**
- * Which categories the viewer folded. Only the category holding the current page starts open, and moving to a page
- * opens its category again; otherwise each keeps what the viewer chose.
+ * Which categories the viewer folded. Every category starts open and keeps what the viewer chose across settings pages,
+ * except that moving to a page opens its category again.
  */
 function useFoldedGroups(
   items: readonly RouteNavigationItem[],
@@ -201,29 +209,25 @@ function useFoldedGroups(
   readonly isFolded: (group: RouteNavigationItem) => boolean;
   readonly set: (group: RouteNavigationItem, folded: boolean) => void;
 } {
-  // Choices keyed by category; a category without one is open only when it holds the current page.
   const [state, setState] = useState<{
     readonly selectedKey: string | undefined;
-    readonly choices: Readonly<Record<string, boolean>>;
-  }>({ selectedKey, choices: {} });
+    readonly folded: ReadonlySet<string>;
+  }>({ selectedKey, folded: new Set() });
   if (state.selectedKey !== selectedKey) {
-    const choices = { ...state.choices };
-    for (const group of items)
-      if (containsSelection(group, selectedKey))
-        delete choices[routeKey(group.route)];
-    setState({ selectedKey, choices });
+    const opened = items.find((group) => containsSelection(group, selectedKey));
+    const folded = new Set(state.folded);
+    if (opened) folded.delete(routeKey(opened.route));
+    setState({ selectedKey, folded });
   }
-  // With no settings page selected, such as while `/settings` leads to the first one, the first category is open.
-  const opened =
-    items.find((group) => containsSelection(group, selectedKey)) ?? items[0];
   return {
-    isFolded: (group) =>
-      state.choices[routeKey(group.route)] ?? group !== opened,
-    set: (group, folded) =>
-      setState((current) => ({
-        ...current,
-        choices: { ...current.choices, [routeKey(group.route)]: folded },
-      })),
+    isFolded: (group) => state.folded.has(routeKey(group.route)),
+    set: (group, fold) =>
+      setState((current) => {
+        const folded = new Set(current.folded);
+        if (fold) folded.add(routeKey(group.route));
+        else folded.delete(routeKey(group.route));
+        return { ...current, folded };
+      }),
   };
 }
 

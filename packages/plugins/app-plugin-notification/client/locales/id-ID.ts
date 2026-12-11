@@ -164,6 +164,9 @@ const idID: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: 'Sesi Anda telah berakhir. Masuk lagi untuk melanjutkan.',
+      network:
+        'Tidak dapat menghubungi server. Periksa koneksi Anda lalu coba lagi.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -372,13 +375,34 @@ const idID: LocaleResource<typeof enUS> = {
     title: 'Notifikasi',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'Cara Anda menerima notifikasi',
+      inApp: 'Aktif',
+      inAppDetail: 'Lonceng di bilah atas dan halaman kotak masuk',
+      noEmail: 'Belum ada alamat email',
+      emailDetail: 'Email akun',
+    },
+    tableTitle: 'Preferensi notifikasi',
+    tableDescription:
+      'Setiap sakelar disimpan sendiri tanpa memengaruhi yang lain.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Saluran terkunci “Selalu dikirim” ditetapkan oleh kebijakan notifikasi dan tidak dapat dimatikan.',
+    notSent: 'Tidak dikirim melalui saluran ini',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Notifikasi dari plugin terpasang yang salurannya dapat Anda pilih akan muncul di sini. Notifikasi yang salurannya dipilih pengirim, seperti undangan anggota, tidak tercantum.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Sesi Anda telah berakhir. Masuk lagi untuk melihat pengaturan notifikasi.',
+      forbidden: 'Anda tidak diizinkan melihat pengaturan notifikasi Anda.',
+      notFound: 'Aplikasi ini tidak menyediakan pengaturan notifikasi pribadi.',
+      network:
+        'Tidak dapat menghubungi server. Periksa koneksi Anda lalu coba lagi.',
+      failed: 'Tidak dapat memuat pengaturan notifikasi. Coba lagi.',
+    },
   },
   dataTable: {
     firstPage: 'Halaman pertama',

@@ -13,13 +13,16 @@ import {
 } from './channel-display.js';
 import type { Loaded } from './hooks.js';
 
-/** A load in progress or failed, with a retry. */
+/** A load in progress or failed, with a retry where trying again can help. */
 export function LoadState({
   loaded,
   onRetry,
+  scope = 'settings',
 }: {
   readonly loaded: Exclude<Loaded<unknown>, { state: 'ready' }>;
   readonly onRetry: () => void;
+  /** Whose messages explain a failure: System settings' (the default) or the person's own notification settings. */
+  readonly scope?: 'settings' | 'preferences';
 }): ReactElement {
   const { t } = useNotificationText();
   if (loaded.state === 'loading')
@@ -38,8 +41,8 @@ export function LoadState({
       className='flex flex-col items-center gap-3 rounded-lg border px-6 py-10 text-center text-sm'
     >
       <TriangleAlertIcon aria-hidden className='size-5 text-destructive' />
-      <p>{t(`settings.errors.${loaded.error}`)}</p>
-      {loaded.error === 'failed' ? (
+      <p>{t(`${scope}.errors.${loaded.error}`)}</p>
+      {loaded.error === 'failed' || loaded.error === 'network' ? (
         <Button variant='outline' size='sm' onClick={onRetry}>
           {t('settings.retryLoad')}
         </Button>

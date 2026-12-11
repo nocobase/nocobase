@@ -166,6 +166,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: 'Sua sessão expirou. Entre novamente para continuar.',
+      network:
+        'Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -375,13 +378,36 @@ const ptBR: LocaleResource<typeof enUS> = {
     title: 'Notificações',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'Como você recebe notificações',
+      inApp: 'Ativado',
+      inAppDetail: 'Sino da barra superior e caixa de entrada',
+      noEmail: 'Sem endereço de e-mail',
+      emailDetail: 'E-mail da conta',
+    },
+    tableTitle: 'Preferências de notificação',
+    tableDescription: 'Cada chave é salva separadamente, sem afetar as outras.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Os canais bloqueados como “Sempre enviado” são definidos pela política da notificação e não podem ser desativados.',
+    notSent: 'Não enviado por este canal',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Aparecem aqui as notificações dos plugins instalados cujo canal você pode escolher. Notificações cujo canal é escolhido pelo remetente, como convites, não são listadas.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Sua sessão expirou. Entre novamente para ver suas configurações de notificação.',
+      forbidden:
+        'Você não tem permissão para ver suas configurações de notificação.',
+      notFound:
+        'Este aplicativo não oferece configurações pessoais de notificação.',
+      network:
+        'Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.',
+      failed:
+        'Não foi possível carregar suas configurações de notificação. Tente novamente.',
+    },
   },
   dataTable: {
     firstPage: 'Primeira página',

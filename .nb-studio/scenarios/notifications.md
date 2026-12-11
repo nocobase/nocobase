@@ -61,6 +61,21 @@ function: Notification delivery and inbox
     "permission": true
   },
   {
+    "key": "notifications.preferences-save-failed",
+    "title": "A recipient's preference change cannot be saved",
+    "expected": "The switch returns to its previous position and an error toast says the choice could not be saved; the other switches stay usable throughout."
+  },
+  {
+    "key": "notifications.preferences-empty",
+    "title": "A recipient opens personal notification settings when no notification offers a choice",
+    "expected": "The Notification preferences card explains that notifications whose channels they can choose will appear there, and the page shows no empty table."
+  },
+  {
+    "key": "notifications.preferences-narrow-screen",
+    "title": "A recipient changes a notification preference on a phone",
+    "expected": "On a phone-width screen each notification shows as a card with one labeled switch per channel, without horizontal scrolling, and the change is kept after reloading."
+  },
+  {
     "key": "notifications.settings",
     "title": "An administrator reviews the configured channels",
     "expected": "System settings › Notifications lists every channel from config.yml with its type name, whether it reaches users and its last-24-hour results, with no way to add or edit a channel; the channel name opens its settings with each secret shown only as Set or Not set.",

@@ -51,7 +51,9 @@ function render(
 }
 
 const preferences = (emailEnabled: boolean): NotificationPreferencesView => ({
-  channelTypes: ['email', 'in-app'],
+  email: 'alice@example.com',
+  // SMS is configured, but no kind uses it.
+  channelTypes: ['email', 'sms', 'in-app'],
   kinds: [
     {
       id: 'approval.requested',
@@ -74,38 +76,71 @@ const preferences = (emailEnabled: boolean): NotificationPreferencesView => ({
         },
       ],
     },
+    {
+      id: 'approval.result',
+      contributor: '@example/approvals',
+      name: 'Approval result',
+      // A translated category groups with the plain-text one by its key.
+      category: { ns: NS, key: 'preferences.title', defaultValue: 'Approvals' },
+      categoryKey: 'approvals',
+      channels: [
+        { type: 'in-app', policy: 'on', adjustable: true, enabled: true },
+        { type: 'email', policy: 'on', adjustable: true, enabled: true },
+      ],
+    },
   ],
 });
 
 describe('personal notification preferences', () => {
-  it('locks a required channel and saves a changed one', async () => {
+  it('shows how the person is reached and one column per channel type a kind uses', async () => {
     const calls: Call[] = [];
     await render(
       <NotificationPreferencesPage />,
-      ({ method, path }) =>
-        path === 'notifications/preferences'
-          ? { data: preferences(method !== 'PUT') }
-          : new Response(null, { status: 404 }),
+      () => ({ data: preferences(true) }),
       calls,
     );
-    expect(await screen.findByText('Always sent')).toBeVisible();
+    const methods = await screen.findByRole('list', {
+      name: enUS.preferences.methods.title,
+    });
+    expect(within(methods).getByText('alice@example.com')).toBeVisible();
+    expect(within(methods).getByText('In-app messages')).toBeVisible();
     expect(
-      screen.queryByRole('switch', {
-        name: 'Approval requested · In-app messages',
-      }),
-    ).toBeNull();
-    expect(
-      screen.getByRole('columnheader', { name: 'In-app messages' }),
+      screen.getByRole('heading', { level: 1, name: 'Notifications' }),
     ).toBeVisible();
-    expect(screen.getByRole('rowheader', { name: 'Approvals' })).toBeVisible();
-    expect(screen.getByText(/account email address/u)).toBeVisible();
+    expect(
+      screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+    ).toEqual(['Notification', 'In-app messages', 'Emailalice@example.com']);
+    expect(
+      screen.getAllByRole('rowheader', { name: 'Approvals' }),
+    ).toHaveLength(1);
+    expect(screen.getByText('Always sent')).toBeVisible();
+    expect(screen.getByText(enUS.preferences.requiredHint)).toBeVisible();
+  });
 
-    const email = screen.getByRole('switch', {
+  it('saves each switch on its own and puts it back when saving fails', async () => {
+    const calls: Call[] = [];
+    const answers: ((response: Response) => void)[] = [];
+    const rendered = await render(
+      <NotificationPreferencesPage />,
+      ({ method }) =>
+        method === 'PUT'
+          ? new Promise<Response>((resolve) => answers.push(resolve))
+          : { data: preferences(true) },
+      calls,
+    );
+    const email = await screen.findByRole('switch', {
       name: 'Approval requested · Email',
     });
-    expect(email).toBeChecked();
+    const other = screen.getByRole('switch', {
+      name: 'Approval result · Email',
+    });
     fireEvent.click(email);
-    await waitFor(() => expect(email).not.toBeChecked());
+    await waitFor(() => expect(answers).toHaveLength(1));
+    expect(email).not.toBeChecked();
+    expect(email).toHaveAttribute('aria-busy', 'true');
+    expect(other).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(other);
+    await waitFor(() => expect(answers).toHaveLength(2));
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([
       {
         method: 'PUT',
@@ -120,7 +155,49 @@ describe('personal notification preferences', () => {
           ],
         },
       },
+      {
+        method: 'PUT',
+        path: 'notifications/preferences',
+        json: {
+          items: [
+            { kind: 'approval.result', channelType: 'email', enabled: false },
+          ],
+        },
+      },
     ]);
+    answers[0]!(new Response(null, { status: 500 }));
+    answers[1]!(Response.json({ data: preferences(true) }));
+    await waitFor(() => expect(email).toBeChecked());
+    expect(other).not.toBeChecked();
+    expect(rendered.toasts().map((toast) => toast.title)).toEqual([
+      enUS.preferences.saveFailed,
+    ]);
+  });
+
+  it('explains an empty list inside its card', async () => {
+    await render(
+      <NotificationPreferencesPage />,
+      () => ({ data: { channelTypes: ['in-app'], kinds: [] } }),
+      [],
+    );
+    expect(await screen.findByText(enUS.preferences.emptyHint)).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText(enUS.preferences.requiredHint)).toBeNull();
+  });
+
+  it('tells an expired session from a lost connection and shows nothing else', async () => {
+    await render(
+      <NotificationPreferencesPage />,
+      () => new Response(null, { status: 401 }),
+      [],
+    );
+    expect(
+      await screen.findByText(enUS.preferences.errors.unauthorized),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      screen.queryByRole('list', { name: enUS.preferences.methods.title }),
+    ).toBeNull();
   });
 });
 

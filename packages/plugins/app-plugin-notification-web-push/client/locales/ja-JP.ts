@@ -9,24 +9,12 @@ const jaJP: LocaleResource<typeof enUS> = {
   'push.pause': '一時停止',
   'push.resume': '再開',
   'push.title': 'プッシュ通知',
-  'push.description':
-    'アプリを閉じている場合でも、各デバイスでリマインダーを受信します。',
-  'push.subscribe': 'このデバイスを購読する',
   'push.name': 'デバイス名',
   'push.empty': '加入しているデバイスがありません',
-  'push.emptyHint':
-    'アプリを閉じたときにリマインダーを受け取るには、このデバイスを購読します。',
-  'push.ios':
-    'iOS または iPadOS 16.4 以降では、Safari の [共有] メニューを開き、[ホーム画面に追加] を選択して、アイコンからアプリを開いて購読します。',
-  'push.unsupported':
-    'プッシュには HTTPS と Web プッシュをサポートするブラウザが必要です。',
   'push.unavailable':
     'プッシュが設定されていません。管理者に VAPID と秘密キーの構成を依頼してください。',
-  'push.denied':
-    '通知がブロックされています。ブラウザのサイト設定で許可してから、もう一度お試しください。',
   'push.current': 'このデバイス',
   'push.more': 'デバイスアクション',
-  'push.test': 'テスト通知を送信する',
   'push.remove': '削除',
   'push.removeTitle': 'デバイス「{{name}}」を削除しますか?',
   'push.removeHint':
@@ -59,6 +47,41 @@ const jaJP: LocaleResource<typeof enUS> = {
   'push.failed': 'プッシュ通知を更新できません。もう一度試してください。',
   'push.loadingFailed': 'デバイスをロードできません。もう一度試してください。',
   'push.retry': '再試行',
+  'push.description':
+    'プッシュを受け取りたいデバイスごとにオンにします。オンにすると、アプリを閉じていても通知が届きます。',
+  'push.subscribe': 'このデバイスでプッシュをオンにする',
+  'push.test': 'テスト送信',
+  'push.emptyHint':
+    '上でこのデバイスをオンにするか、ほかのデバイスでこのページを開いてオンにしてください。',
+  'push.nameHint': '名前を空欄にするとブラウザーとシステムの名前を使います',
+  'push.subscribed': 'このデバイスでプッシュをオンにしました',
+  'push.removed': 'デバイスを削除しました',
+  'push.subscribedAt': '{{date}} に登録',
+  'push.emptyBlocked':
+    '通知を許可すると、このデバイスでプッシュをオンにできます。',
+  'push.recheck': '再確認',
+  'push.blocked.unconfigured.title': 'プッシュが設定されていません',
+  'push.blocked.unconfigured.hint':
+    '管理者に config.yml でブラウザープッシュのチャネル（VAPID と秘密鍵）を設定するよう依頼してください。',
+  'push.blocked.unsupported.title': 'このブラウザーはプッシュを受信できません',
+  'push.blocked.unsupported.hint':
+    'プッシュには HTTPS と Web Push 対応ブラウザーが必要です。最新のブラウザーで HTTPS 経由でこのページを開いてください。',
+  'push.blocked.ios.title': '先にアプリをホーム画面に追加してください',
+  'push.blocked.ios.hint':
+    'iPhone / iPad（iOS 16.4 以降）では、Safari の共有メニューで「ホーム画面に追加」を選び、ホーム画面のアイコンからアプリを開いてプッシュをオンにしてください。',
+  'push.blocked.denied.title': 'このブラウザーは通知をブロックしています',
+  'push.blocked.denied.hint':
+    'ブラウザーのサイト設定で通知を許可してから、ページを再読み込みしてください。iPhone / iPad では先にアプリをホーム画面に追加し、そこから開いてください。',
+  'push.status.unavailable': '利用不可',
+  'push.status.unavailableDetail': '管理者がプッシュを設定していません',
+  'push.status.denied': 'このブラウザーは通知をブロック中',
+  'push.status.unsupported': 'このブラウザーはプッシュ非対応',
+  'push.status.otherDevices': 'ほかのデバイスでは受信できます',
+  'push.status.active': '{{n}} 台のデバイスでオン',
+  'push.status.none': 'オンのデバイスはまだありません',
+  'push.status.thisDevice': 'このデバイスを含む',
+  'push.status.notThisDevice': 'このデバイスはオフ',
+  'push.status.notOnThisBrowser': 'このブラウザーでは受信不可',
   'channelType.title': 'ブラウザープッシュ',
   'channelType.testHint':
     'プッシュをオンにしたブラウザーにテスト通知を送ります。先に個人設定 › 通知でオンにしてください。',

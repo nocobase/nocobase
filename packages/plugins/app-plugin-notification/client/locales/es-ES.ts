@@ -166,6 +166,10 @@ const esES: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized:
+        'Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.',
+      network:
+        'No se puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -374,13 +378,35 @@ const esES: LocaleResource<typeof enUS> = {
     title: 'Notificaciones',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'Cómo recibes las notificaciones',
+      inApp: 'Activado',
+      inAppDetail: 'Campana de la barra superior y bandeja de entrada',
+      noEmail: 'Sin correo electrónico',
+      emailDetail: 'Correo de la cuenta',
+    },
+    tableTitle: 'Preferencias de notificación',
+    tableDescription:
+      'Cada interruptor se guarda por separado, sin afectar a los demás.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Los canales bloqueados como «Siempre se envía» los fija la política de la notificación y no se pueden desactivar.',
+    notSent: 'No se envía por este canal',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Aquí aparecen las notificaciones de los plugins instalados cuyo canal puedes elegir. Las notificaciones cuyo canal decide el remitente, como las invitaciones, no se incluyen.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Tu sesión ha caducado. Vuelve a iniciar sesión para ver tus ajustes de notificación.',
+      forbidden: 'No tienes permiso para ver tus ajustes de notificación.',
+      notFound: 'Esta aplicación no ofrece ajustes de notificación personales.',
+      network:
+        'No se puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo.',
+      failed:
+        'No se pudieron cargar tus ajustes de notificación. Vuelve a intentarlo.',
+    },
   },
   dataTable: {
     firstPage: 'Primera página',

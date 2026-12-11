@@ -157,6 +157,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     loading: '載入中…',
     retryLoad: '重試',
     errors: {
+      unauthorized: '登入已過期，請重新登入後繼續。',
+      network: '無法連線伺服器，請檢查網路後重試。',
       forbidden: '你沒有檢視通知設定的權限。',
       notFound: '此項目已不存在。',
       failed: '載入失敗，請檢查網路後重試。',
@@ -351,13 +353,30 @@ const zhTW: LocaleResource<typeof enUS> = {
   preferences: {
     title: '通知',
     description: '選擇每類通知在哪裡接收。變更會自動儲存。',
+    methods: {
+      title: '接收方式',
+      inApp: '已開啟',
+      inAppDetail: '頂欄鈴鐺和站內信頁面',
+      noEmail: '未設定信箱',
+      emailDetail: '帳號信箱',
+    },
+    tableTitle: '通知接收偏好',
+    tableDescription: '每個開關單獨儲存，儲存時不影響其他開關。',
     notification: '通知',
     required: '必發',
-    requiredHint: '必收管道由通知策略指定。',
-    emailHint: '郵件發到你的帳號信箱。',
-    pushHint: '瀏覽器推播發到你在下方開啟的裝置。',
+    requiredHint: '帶鎖的「必收」由該通知的接收策略規定，不能關閉。',
+    notSent: '此管道不發送',
     empty: '暫時沒有可以設定的通知。',
+    emptyHint:
+      '當已安裝的外掛發送可由你選擇接收方式的通知時，會出現在這裡。成員邀請等由發送方決定管道的通知不在此列。',
     saveFailed: '儲存失敗。',
+    errors: {
+      unauthorized: '登入已過期，請重新登入後查看通知設定。',
+      forbidden: '你沒有查看個人通知設定的權限。',
+      notFound: '此應用程式未提供個人通知設定。',
+      network: '無法連線伺服器，請檢查網路後重試。',
+      failed: '無法載入通知設定，請重試。',
+    },
   },
   dataTable: {
     firstPage: '第一頁',

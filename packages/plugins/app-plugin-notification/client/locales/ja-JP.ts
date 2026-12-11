@@ -162,6 +162,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     loading: '読み込み中…',
     retryLoad: '再試行',
     errors: {
+      unauthorized:
+        'セッションの有効期限が切れました。もう一度サインインしてください。',
+      network: 'サーバーに接続できません。接続を確認して再試行してください。',
       forbidden: '通知設定を表示する権限がありません。',
       notFound: 'この項目はもう存在しません。',
       failed: '読み込めませんでした。接続を確認して再試行してください。',
@@ -368,13 +371,33 @@ const jaJP: LocaleResource<typeof enUS> = {
     title: '通知',
     description:
       '通知の種類ごとに受け取る場所を選びます。変更は自動保存されます。',
+    methods: {
+      title: '受信方法',
+      inApp: 'オン',
+      inAppDetail: '上部バーのベルと受信箱ページ',
+      noEmail: 'メールアドレス未設定',
+      emailDetail: 'アカウントのメール',
+    },
+    tableTitle: '通知の受信設定',
+    tableDescription:
+      '各スイッチは個別に保存され、ほかのスイッチには影響しません。',
     notification: '通知',
     required: '常に送信',
-    requiredHint: '必須のチャネルは通知ポリシーで指定されます。',
-    emailHint: 'メールはアカウントのメールアドレスに届きます。',
-    pushHint: 'ブラウザープッシュは下でオンにしたデバイスに届きます。',
+    requiredHint:
+      '鍵付きの「必須」は通知の受信ポリシーで決まっており、オフにできません。',
+    notSent: 'このチャネルでは送信されません',
     empty: '選択できる通知はまだありません。',
+    emptyHint:
+      'インストール済みのプラグインが受信方法を選べる通知を送ると、ここに表示されます。メンバー招待など、送信側がチャネルを決める通知は含まれません。',
     saveFailed: '保存できませんでした。',
+    errors: {
+      unauthorized:
+        'セッションの有効期限が切れました。もう一度サインインして通知設定を表示してください。',
+      forbidden: '個人の通知設定を表示する権限がありません。',
+      notFound: 'このアプリケーションでは個人の通知設定を利用できません。',
+      network: 'サーバーに接続できません。接続を確認して再試行してください。',
+      failed: '通知設定を読み込めませんでした。もう一度お試しください。',
+    },
   },
   dataTable: {
     firstPage: '最初のページ',

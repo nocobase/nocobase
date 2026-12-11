@@ -164,6 +164,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: 'Сеанс истёк. Войдите снова, чтобы продолжить.',
+      network:
+        'Не удаётся связаться с сервером. Проверьте подключение и повторите попытку.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -371,13 +374,34 @@ const ruRU: LocaleResource<typeof enUS> = {
     title: 'Уведомления',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'Как вы получаете уведомления',
+      inApp: 'Включено',
+      inAppDetail: 'Колокольчик в верхней панели и страница входящих',
+      noEmail: 'Нет адреса эл. почты',
+      emailDetail: 'Почта учётной записи',
+    },
+    tableTitle: 'Настройки уведомлений',
+    tableDescription:
+      'Каждый переключатель сохраняется отдельно и не влияет на остальные.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Каналы с замком «Всегда отправляется» задаются политикой уведомления и не могут быть отключены.',
+    notSent: 'По этому каналу не отправляется',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Здесь появляются уведомления установленных плагинов, для которых можно выбрать каналы. Уведомления, канал которых выбирает отправитель, например приглашения, здесь не показываются.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Сеанс истёк. Войдите снова, чтобы увидеть настройки уведомлений.',
+      forbidden: 'У вас нет прав на просмотр настроек уведомлений.',
+      notFound: 'В этом приложении нет личных настроек уведомлений.',
+      network:
+        'Не удаётся связаться с сервером. Проверьте подключение и повторите попытку.',
+      failed: 'Не удалось загрузить настройки уведомлений. Повторите попытку.',
+    },
   },
   dataTable: {
     firstPage: 'Первая страница',

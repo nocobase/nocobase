@@ -65,6 +65,43 @@ vi.mock('@nocobase/app-client', () => {
 
 const { MethodsTab, RegistrationTab, PasswordTab } =
   await import('../../pages/authentication-settings-page-content.js');
+// The shared page frame, marked so a test can tell it from a hand-written one with the same markup.
+vi.mock('../../components/page-container.js', async (importOriginal) => {
+  const { PageContainer } =
+    await importOriginal<typeof import('../../components/page-container.js')>();
+  return {
+    PageContainer: (props: Parameters<typeof PageContainer>[0]) => (
+      <PageContainer data-testid='shared-page-container' {...props} />
+    ),
+  };
+});
+vi.mock('../../components/page-header.js', async (importOriginal) => {
+  const { PageHeader } =
+    await importOriginal<typeof import('../../components/page-header.js')>();
+  return {
+    PageHeader: (props: Parameters<typeof PageHeader>[0]) => (
+      <div data-testid='shared-page-header'>
+        <PageHeader {...props} />
+      </div>
+    ),
+  };
+});
+// The page itself, with its parts left out: only its frame is under test here.
+vi.mock('../../pages/authentication-settings-page-parts.js', () => ({
+  useAuthenticationSettingsPage: () => ({
+    settings: { isPending: true },
+    tab: 'methods',
+    select: () => undefined,
+    tabs: [],
+  }),
+  Issues: () => null,
+  MethodsTab: () => null,
+  RegistrationTab: () => null,
+  PasswordTab: () => null,
+  SessionTab: () => null,
+}));
+const { default: AuthenticationSettingsPage } =
+  await import('../../pages/authentication-settings-page.js');
 
 const fromFile = (path: string): ConfigOrigin => ({ path, source: 'file' });
 const fromEnv = (path: string, env: string): ConfigOrigin => ({
@@ -157,6 +194,24 @@ const settings = {
 function show(element: ReactElement): void {
   render(<MemoryRouter>{element}</MemoryRouter>);
 }
+
+describe('the frame of the Authentication page', () => {
+  it('has the shared page header and container of the other settings pages', () => {
+    i18n.resource = enUS;
+    show(<AuthenticationSettingsPage />);
+    const [heading, ...others] = screen.getAllByRole('heading', { level: 1 });
+    expect(others).toEqual([]);
+    expect(heading).toHaveTextContent('Authentication');
+    const container = screen.getByTestId('shared-page-container');
+    expect(heading?.closest('[data-testid="shared-page-header"]')).toBe(
+      screen.getByTestId('shared-page-header'),
+    );
+    expect(container).toContainElement(
+      screen.getByTestId('shared-page-header'),
+    );
+    expect(container).toContainElement(screen.getByRole('status'));
+  });
+});
 
 describe('the sign-in methods of the Authentication page', () => {
   it('still offers to add a provider once single sign-on and social sign-in are on', () => {
@@ -284,6 +339,11 @@ describe('the registration section', () => {
     copied.text = [];
     show(<RegistrationTab settings={settings} />);
     fireEvent.click(screen.getByRole('button', { name: /怎么改/u }));
+    // A code block in the theme's colors stays readable in dark mode.
+    expect(screen.getByTestId('config-snippet')).toHaveClass('bg-muted');
+    expect(screen.getByTestId('config-snippet').className).not.toMatch(
+      /zinc|gray|slate|neutral/u,
+    );
     const snippet = screen.getByTestId('config-snippet').textContent ?? '';
     expect(snippet).toContain('disableSignUp: true # 仅邀请');
     expect(snippet).toContain(

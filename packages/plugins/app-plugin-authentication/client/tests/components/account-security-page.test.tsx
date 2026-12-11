@@ -57,6 +57,44 @@ vi.mock('../../settings/data.js', () => ({
 const { PasswordPanel, DevicesPanel, LinkedAccountsPanel } =
   await import('../../pages/account-security-page-content.js');
 const { useList } = await import('../../pages/use-account-security.js');
+// The shared page frame, marked so a test can tell it from a hand-written one with the same markup.
+vi.mock('../../components/page-container.js', async (importOriginal) => {
+  const { PageContainer } =
+    await importOriginal<typeof import('../../components/page-container.js')>();
+  return {
+    PageContainer: (props: Parameters<typeof PageContainer>[0]) => (
+      <PageContainer data-testid='shared-page-container' {...props} />
+    ),
+  };
+});
+vi.mock('../../components/page-header.js', async (importOriginal) => {
+  const { PageHeader } =
+    await importOriginal<typeof import('../../components/page-header.js')>();
+  return {
+    PageHeader: (props: Parameters<typeof PageHeader>[0]) => (
+      <div data-testid='shared-page-header'>
+        <PageHeader {...props} />
+      </div>
+    ),
+  };
+});
+// The page itself, with its panels left out: only its frame is under test here.
+vi.mock('../../pages/account-security-page-parts.js', () => ({
+  useAccountSecurity: () => ({
+    client: {},
+    sessions: {},
+    accounts: {},
+    user: { email: 'ada@example.com' },
+    currentToken: undefined,
+    credential: undefined,
+    passwordChanged: () => undefined,
+  }),
+  PasswordPanel: () => null,
+  DevicesPanel: () => null,
+  LinkedAccountsPanel: () => null,
+}));
+const { default: AccountSecurityPage } =
+  await import('../../pages/account-security-page.js');
 
 /** Answers each read with the next result: an array, or `fail` for a rejected read. */
 function reads<TItem>(
@@ -86,6 +124,23 @@ function list<TItem>(overrides: Partial<ListQuery<TItem>>): ListQuery<TItem> {
 }
 
 const ok = <TData,>(data: TData) => Promise.resolve({ data, error: null });
+
+describe('the frame of the Account and security page', () => {
+  it('has the shared page header and container of the other settings pages', () => {
+    render(<AccountSecurityPage />);
+    const [heading, ...others] = screen.getAllByRole('heading', { level: 1 });
+    expect(others).toEqual([]);
+    expect(heading).toHaveTextContent('Account & security');
+    const container = screen.getByTestId('shared-page-container');
+    expect(heading?.closest('[data-testid="shared-page-header"]')).toBe(
+      screen.getByTestId('shared-page-header'),
+    );
+    expect(container).toContainElement(
+      screen.getByTestId('shared-page-header'),
+    );
+    expect(container).toContainElement(screen.getByText('ada@example.com'));
+  });
+});
 
 describe('the password section', () => {
   const client = {} as AuthClient;

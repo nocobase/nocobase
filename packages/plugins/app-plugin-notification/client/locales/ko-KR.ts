@@ -161,6 +161,8 @@ const koKR: LocaleResource<typeof enUS> = {
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: '세션이 만료되었습니다. 다시 로그인하세요.',
+      network: '서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
@@ -366,13 +368,33 @@ const koKR: LocaleResource<typeof enUS> = {
     title: '알림',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: '수신 방법',
+      inApp: '켜짐',
+      inAppDetail: '상단 바 종과 받은 알림 페이지',
+      noEmail: '이메일 주소 없음',
+      emailDetail: '계정 이메일',
+    },
+    tableTitle: '알림 수신 설정',
+    tableDescription:
+      '각 스위치는 개별로 저장되며 다른 스위치에 영향을 주지 않습니다.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      '잠금 표시된 “항상 발송”은 알림 정책으로 정해져 끌 수 없습니다.',
+    notSent: '이 채널로는 발송되지 않음',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      '설치된 플러그인이 수신 방법을 선택할 수 있는 알림을 보내면 여기에 표시됩니다. 멤버 초대처럼 발신자가 채널을 정하는 알림은 포함되지 않습니다.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        '세션이 만료되었습니다. 다시 로그인하여 알림 설정을 확인하세요.',
+      forbidden: '개인 알림 설정을 볼 권한이 없습니다.',
+      notFound: '이 애플리케이션에서는 개인 알림 설정을 사용할 수 없습니다.',
+      network: '서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.',
+      failed: '알림 설정을 불러오지 못했습니다. 다시 시도하세요.',
+    },
   },
   dataTable: {
     firstPage: '첫 페이지',
