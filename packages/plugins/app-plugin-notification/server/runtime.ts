@@ -10,6 +10,7 @@ import type {
 } from '../shared/preferences.js';
 import type { NotificationLogs } from './logs.js';
 import type {
+  NotificationChannelTypeView,
   NotificationChannelView,
   NotificationDeliverySettingsView,
 } from './manager.js';
@@ -25,6 +26,8 @@ export interface NotificationRuntime extends NotificationService {
   close(): Promise<void>;
   channels(): Promise<readonly NotificationChannelView[]>;
   deliverySettings(): NotificationDeliverySettingsView;
+  /** The channel types the installed plugins provide. */
+  channelTypes?(): readonly NotificationChannelTypeView[];
   testChannel(
     name: string,
     input: {

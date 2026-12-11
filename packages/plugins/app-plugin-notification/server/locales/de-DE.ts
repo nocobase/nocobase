@@ -30,6 +30,12 @@ const deDE: NotificationServerResource = {
     read: 'Anzeigen',
     manage: 'Verwalten',
   },
+  channelIssues: {
+    unknownType:
+      'Kein installiertes Plugin stellt diesen Kanaltyp bereit. Installieren Sie das passende Plugin oder korrigieren Sie den Typ in config.yml.',
+    startFailed:
+      'Der Kanal konnte mit seiner Konfiguration nicht starten. Prüfen Sie seine Einstellungen in config.yml und das Serverprotokoll.',
+  },
 };
 
 export default deDE;

@@ -1,6 +1,7 @@
 import type {
   ChannelCapabilities,
   ChannelConfigSummaryItem,
+  ChannelIssue,
   ChannelContext,
   ChannelInstance,
   ChannelPreparationInput,
@@ -12,7 +13,7 @@ import type {
 } from '@nocobase/app-plugin-notification';
 
 import { notificationProviderText } from '../i18n.js';
-import { PROVIDERS_CONTRIBUTOR } from '../summary.js';
+import { PROVIDERS_CONTRIBUTOR, settingItem } from '../summary.js';
 import {
   createSmsProviderRegistry,
   validateSmsChannelConfig,
@@ -79,17 +80,14 @@ export class SmsChannel implements ChannelInstance<
     const service = createSmsProviderRegistry().get(config.service);
     const settings = config[config.service];
     return [
-      { label: 'service', value: String(config.service ?? 'not set') },
-      { label: 'signName', value: String(config.signName ?? 'not set') },
+      settingItem('service', config.service),
+      settingItem('signName', config.signName),
       ...(service
         ? service.summarize(
             settings && typeof settings === 'object' ? settings : {},
           )
         : []),
-      {
-        label: 'templates',
-        value: Object.keys(config.templates ?? {}).join(', ') || 'not set',
-      },
+      settingItem('templates', Object.keys(config.templates ?? {}).join(', ')),
     ];
   }
 
@@ -119,6 +117,31 @@ export class SmsChannel implements ChannelInstance<
           unknown
         >,
       );
+  }
+
+  /** Why `notify()` and a test cannot reach users yet: no phone number directory, or no `notification` template. */
+  diagnose(): readonly ChannelIssue[] {
+    if (!this.context.container.has(userPhoneDirectoryToken))
+      return [
+        {
+          message: notificationProviderText(
+            'issues.smsNoPhoneDirectory',
+            "No source of user phone numbers: enable the Verification plugin, which keeps users' verified numbers. Until then this channel only sends to numbers a message names, and cannot send a test.",
+          ),
+          blocksTest: true,
+        },
+      ];
+    if (!Object.hasOwn(this.config.templates, SMS_NOTIFICATION_TEMPLATE))
+      return [
+        {
+          message: notificationProviderText(
+            'issues.smsNoNotificationTemplate',
+            'No template is named notification. Add one with title and body variables under templates to send notifications to users and to test this channel.',
+          ),
+          blocksTest: true,
+        },
+      ];
+    return [];
   }
 
   /** Each user's verified phone number, when the verification plugin provides the directory and `notification` is configured. */

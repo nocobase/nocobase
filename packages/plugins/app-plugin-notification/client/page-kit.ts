@@ -13,7 +13,7 @@ export { ChannelsTab } from './settings/channels-tab.js';
 export { DeliveriesTab } from './settings/deliveries-tab.js';
 export { NotificationPreferenceTable } from './preferences/notification-preferences-content.js';
 export { NotificationReceiveMethods } from './preferences/receive-methods.js';
-export { LoadState } from './settings/shared.js';
+export { FailureBanner, LoadState } from './settings/shared.js';
 export { resolveNotificationText } from './text.js';
 export {
   useNotificationPreferences,

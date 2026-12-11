@@ -28,6 +28,12 @@ const viVN: NotificationServerResource = {
     read: 'Xem',
     manage: 'Quản lý',
   },
+  channelIssues: {
+    unknownType:
+      'Không có plugin đã cài nào cung cấp loại kênh này. Hãy cài plugin cung cấp nó hoặc sửa loại trong config.yml.',
+    startFailed:
+      'Kênh không khởi động được với cấu hình hiện tại. Hãy kiểm tra cài đặt trong config.yml và nhật ký máy chủ.',
+  },
 };
 
 export default viVN;

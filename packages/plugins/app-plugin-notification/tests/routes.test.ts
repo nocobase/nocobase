@@ -1,5 +1,6 @@
 import {
   authenticationToken,
+  userAdministrationServiceToken,
   type Auth,
 } from '@nocobase/app-plugin-authentication';
 import {
@@ -19,6 +20,7 @@ import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
 import serverLocales from '../server/locales/index.js';
+import { withRecipientNames } from '../server/recipient-names.js';
 import routes from '../server/routes/index.js';
 import {
   NotificationTemplateRegistry,
@@ -264,3 +266,43 @@ async function createRouter(options: RouterOptions = {}): Promise<{
     preferencesFor,
   };
 }
+
+describe('delivery log recipients', () => {
+  const entry = (channelType: string, recipientKey: string) => ({
+    delivery: { channelType, recipientKey } as never,
+    sourceType: 'application',
+  });
+
+  it('names the users in-app deliveries go to with one lookup, and leaves other recipients alone', async () => {
+    const container = new ServiceContainer();
+    const list = vi.fn(async () => ({
+      items: [{ id: 'u1', name: 'Alice', email: 'alice@example.com' }],
+      total: 1,
+      page: 1,
+      pageSize: 2,
+    }));
+    container.instance(userAdministrationServiceToken, { list } as never);
+    const named = await withRecipientNames(container, [
+      entry('in-app', 'u1'),
+      entry('in-app', 'u1'),
+      entry('email', 'u1'),
+      entry('in-app', 'gone'),
+    ]);
+    expect(named.map((item) => item.recipientName)).toEqual([
+      'Alice',
+      'Alice',
+      undefined,
+      undefined,
+    ]);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith({
+      userIds: ['u1', 'gone'],
+      kind: 'all',
+      pageSize: 2,
+    });
+    // Without the user directory the log keeps the user ids.
+    expect(
+      await withRecipientNames(new ServiceContainer(), [entry('in-app', 'u1')]),
+    ).toEqual([entry('in-app', 'u1')]);
+  });
+});

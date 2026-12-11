@@ -29,6 +29,12 @@ const enUS = {
     read: 'View',
     manage: 'Manage',
   },
+  channelIssues: {
+    unknownType:
+      'No installed plugin provides this channel type. Install the plugin that provides it, or correct the type in config.yml.',
+    startFailed:
+      'The channel could not start with its configuration. Check its settings in config.yml and the server log.',
+  },
 };
 
 export type NotificationServerResource = LocaleResource<typeof enUS>;

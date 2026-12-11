@@ -6,9 +6,38 @@ const jaJP: LocaleResource<typeof enUS> = {
   providers: {
     smtp: 'SMTP',
     resend: '再送信',
-    feishuWebhook: 'Feishu ウェブフック',
-    dingtalkWebhook: 'DingTalk ウェブフック',
+    feishuWebhook: 'Feishu グループボット',
+    dingtalkWebhook: 'DingTalk グループボット',
     sms: 'SMS',
+  },
+  summary: {
+    mailer: 'メーラー',
+    server: 'サーバー',
+    encryption: '暗号化',
+    username: 'ユーザー名',
+    password: 'パスワード',
+    sender: '差出人',
+    apiKey: 'API キー',
+    webhook: 'Webhook',
+    signingSecret: '署名シークレット',
+    service: 'サービス',
+    signName: '署名',
+    templates: 'テンプレート',
+    accessKeyId: 'AccessKey ID',
+    accessKeySecret: 'AccessKey Secret',
+    endpoint: 'エンドポイント',
+    secretId: 'SecretId',
+    secretKey: 'SecretKey',
+    sdkAppId: 'SDK AppID',
+    region: 'リージョン',
+  },
+  issues: {
+    dingtalkSecret:
+      '署名シークレットが未設定です。署名を有効にした DingTalk ロボットは secret のないメッセージをすべて拒否します。secret にロボットの署名シークレットを設定するか、キーワードや IP 許可リストで保護してください。',
+    smsNoPhoneDirectory:
+      'ユーザーの電話番号の取得元がありません。認証済み番号を管理する検証プラグインを有効にしてください。それまではメッセージで指定した番号にしか送れず、テストもできません。',
+    smsNoNotificationTemplate:
+      'notification という名前のテンプレートがありません。title と body の変数を使うテンプレートを templates に追加すると、ユーザーへの通知とテストができます。',
   },
 };
 

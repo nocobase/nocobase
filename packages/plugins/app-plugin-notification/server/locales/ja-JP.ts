@@ -29,6 +29,12 @@ const jaJP: NotificationServerResource = {
     read: '表示',
     manage: '管理',
   },
+  channelIssues: {
+    unknownType:
+      'このチャネル種類を提供するプラグインがインストールされていません。提供するプラグインをインストールするか、config.yml の種類を修正してください。',
+    startFailed:
+      'このチャネルは現在の設定では起動できません。config.yml の設定とサーバーログを確認してください。',
+  },
 };
 
 export default jaJP;

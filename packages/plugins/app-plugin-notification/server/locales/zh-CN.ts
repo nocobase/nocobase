@@ -26,6 +26,12 @@ const zhCN: NotificationServerResource = {
     read: '查看',
     manage: '管理',
   },
+  channelIssues: {
+    unknownType:
+      '没有已安装的插件提供该渠道类型。请安装提供它的插件，或在 config.yml 中更正类型。',
+    startFailed:
+      '渠道无法按当前配置启动。请检查它在 config.yml 中的设置和服务端日志。',
+  },
 };
 
 export default zhCN;

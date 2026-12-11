@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-plugin-authorization';
 import { ApiError, findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import {
+  NotificationTemplateInvalidError,
   NotificationTemplateRegistry,
   notificationTemplateRegistryToken,
   describeNotificationTemplateChannel,
@@ -106,6 +107,51 @@ describe('source-owned template directory', () => {
       ['en-US', 'sample'],
       ['en-US', 'definition'],
     ]);
+  });
+
+  it('previews an unsaved draft of application defaults and refuses one that does not render', async () => {
+    const registry = new NotificationTemplateRegistry();
+    const render = (text: string) =>
+      text.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => {
+        if (name !== 'title') throw new Error(`Unknown variable ${name}`);
+        return 'Budget';
+      });
+    registry.register(
+      definition({
+        render: undefined,
+        content: () => ({ title: 'Task', body: 'Body' }),
+        sample: { title: 'Budget' },
+        channels: { 'in-app': 'on' },
+        applicationTemplate: {
+          read: async () => ({
+            revision: 1,
+            defaults: { title: 'Review {{title}}', body: 'Please review' },
+            overrides: { body: 'Saved body' },
+          }),
+          save: async () => 'saved',
+          sample: (_locale, source) => ({
+            title: render(source.title),
+            body: render(source.body),
+          }),
+        },
+      }),
+    );
+    expect(
+      (await registry.preview('example.assigned', 'en-US'))?.content,
+    ).toEqual({ title: 'Review Budget', body: 'Saved body' });
+    // An empty part of a draft previews the built-in text, as saving it would.
+    expect(
+      await registry.preview('example.assigned', 'en-US', {
+        title: '',
+        body: 'Due {{title}}',
+      }),
+    ).toMatchObject({
+      content: { title: 'Review Budget', body: 'Due Budget' },
+      edition: { overrides: { body: 'Saved body' } },
+    });
+    await expect(
+      registry.preview('example.assigned', 'en-US', { body: '{{owner}}' }),
+    ).rejects.toBeInstanceOf(NotificationTemplateInvalidError);
   });
 
   it('keeps translatable text as namespace, key and default only, and defaults the locale mode', () => {
@@ -277,7 +323,7 @@ describe('kind routes own their permission boundary', () => {
   );
 
   it('supports filters, detail, missing/empty results and strict synthetic-only preview', async () => {
-    const { router, render } = await fixture();
+    const { router, render, registry } = await fixture();
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
     expect(
       await (
@@ -325,5 +371,37 @@ describe('kind routes own their permission boundary', () => {
       ).status,
     ).toBe(400);
     expect(render).toHaveBeenCalledTimes(2);
+    registry.register(
+      definition({
+        id: 'example.editable',
+        render: undefined,
+        content: () => ({ title: 'Task', body: 'Body' }),
+        sample: { title: 'Budget' },
+        channels: { 'in-app': 'on' },
+        applicationTemplate: {
+          read: async () => ({
+            revision: 0,
+            defaults: { title: 'Task', body: 'Body' },
+            overrides: {},
+          }),
+          save: async () => 'saved',
+          sample: () => {
+            throw new Error('Unknown variable owner');
+          },
+        },
+      }),
+    );
+    const draft = await router.request(
+      '/notifications/kinds/example.editable/preview',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ locale: 'en-US', draft: { body: '{{owner}}' } }),
+      },
+    );
+    expect(draft.status).toBe(400);
+    expect(await draft.json()).toMatchObject({
+      error: { reason: 'INVALID_TEMPLATE' },
+    });
   });
 });

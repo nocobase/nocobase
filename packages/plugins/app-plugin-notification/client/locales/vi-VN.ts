@@ -4,8 +4,7 @@ import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   templates: {
-    applicationDefault: 'Mẫu mặc định của ứng dụng',
-    inheritHint: 'Để trống trường để dùng mẫu tích hợp.',
+    inheritHint: 'Để trống một trường để dùng lại nội dung tích hợp.',
     messageTitle: 'Tiêu đề',
     messageBody: 'Nội dung',
     save: 'Lưu',
@@ -13,7 +12,7 @@ const viVN: LocaleResource<typeof enUS> = {
     templateChanged: 'Mẫu đã thay đổi. Hãy tải lại.',
     title: 'Mẫu thông báo',
     coverage:
-      'Các thông báo hệ thống tự động gửi và nội dung của chúng. Thông báo do quy trình làm việc hoặc mã tùy chỉnh gửi có thể không được liệt kê.',
+      'Thông báo hệ thống tự động gửi và nội dung của chúng. Thông báo do quy trình hoặc mã tùy chỉnh gửi trực tiếp không có ở đây.',
     filters: 'Lọc mẫu',
     search: 'Tìm kiếm mẫu',
     category: 'Danh mục',
@@ -31,7 +30,7 @@ const viVN: LocaleResource<typeof enUS> = {
     singleLocale: 'Chỉ gửi bằng {{language}}.',
     status: 'Kênh gửi',
     statusHelp:
-      'Cho biết mỗi kênh đã được thiết lập hay chưa. Không kiểm tra kết nối và không xác nhận rằng tin nhắn được gửi đến nơi.',
+      'Plugin khai báo chính sách kênh; ở đây chỉ đọc. "Đã thiết lập" chỉ nghĩa là config.yml có kênh đang bật, không bảo đảm gửi thành công.',
     configured: 'Đã thiết lập',
     unconfigured: 'Chưa thiết lập',
     enabled: 'Bật',
@@ -40,15 +39,11 @@ const viVN: LocaleResource<typeof enUS> = {
     variablesHelp:
       'Các chỗ trống sẽ được thay bằng giá trị thực khi gửi thông báo.',
     language: 'Ngôn ngữ',
-    synthetic:
-      'Dùng dữ liệu mẫu giả định. Xem trước không bao giờ gửi thông báo.',
-    definition: 'Mẫu có biến',
+    synthetic: 'Dùng dữ liệu mẫu giả định và không gửi.',
     preview: 'Xem trước',
-    html: 'Phiên bản HTML (hiển thị dưới dạng mã)',
     technical: 'Thông tin kỹ thuật',
     templateId: 'ID mẫu',
     package: 'Gói',
-    channelNames: 'Tên kênh',
     channelTypes: {
       inApp: 'Tin nhắn trong ứng dụng',
       email: 'Email',
@@ -60,6 +55,34 @@ const viVN: LocaleResource<typeof enUS> = {
     retry: 'Thử lại',
     empty: 'Chưa có mẫu thông báo nào.',
     noResults: 'Không có mẫu nào khớp với bộ lọc này.',
+    allCategories: 'Tất cả danh mục',
+    allChannels: 'Tất cả kênh',
+    builtIn: 'Đang dùng nội dung tích hợp',
+    customized: 'Đang dùng nội dung tùy chỉnh',
+    discard: 'Bỏ thay đổi',
+    discardOnClose: 'Đóng lại sẽ mất các thay đổi nội dung.',
+    discardOnLanguage:
+      'Chuyển ngôn ngữ sẽ mất thay đổi chưa lưu của ngôn ngữ hiện tại.',
+    discardTitle: 'Bỏ các thay đổi chưa lưu?',
+    editForbidden: 'Cần quyền quản lý để đổi nội dung này.',
+    insertVariable: 'Chèn biến:',
+    keepEditing: 'Tiếp tục sửa',
+    kind: 'Loại thông báo',
+    noChannel: 'Chưa có kênh',
+    notEditable:
+      'Nội dung của loại này do mã plugin cung cấp và không thể đổi ở đây.',
+    reload: 'Tải lại',
+    restore: 'Khôi phục nội dung tích hợp',
+    restoreDescription:
+      'Tiêu đề và nội dung tùy chỉnh bằng {{language}} sẽ bị xóa và dùng lại nội dung tích hợp.',
+    restoreTitle: 'Khôi phục nội dung tích hợp?',
+    restored: 'Đã khôi phục nội dung tích hợp.',
+    saveFailed: 'Không lưu được nội dung.',
+    saved: 'Đã lưu nội dung.',
+    text: 'Nội dung',
+    unknownVariables:
+      'Biến không xác định {{variables}}. Hãy sửa trước khi lưu.',
+    unsaved: 'Có thay đổi chưa lưu',
   },
   logs: {
     deliveryOperations: 'Hoạt động giao hàng',
@@ -150,32 +173,33 @@ const viVN: LocaleResource<typeof enUS> = {
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
+    failedBadge: '{{count}} lỗi',
+    refresh: 'Làm mới',
   },
   channels: {
-    configuration: 'Configuration',
     builtin: 'Built in · no setup required',
-    guideTitle: 'Add or change a channel',
-    promptTitle: 'Development agent prompt',
-    copyPrompt: 'Copy prompt',
+    guideTitle: 'Cách thêm hoặc thay đổi kênh',
+    promptTitle: 'Lời nhắc cho tác tử phát triển',
     copied: 'Prompt copied.',
-    manualCopy: 'Select the prompt and copy it manually.',
+    manualCopy:
+      'Sao chép không thành công. Hãy chọn văn bản và sao chép thủ công.',
     agentPrompt:
-      'Configure {{type}} in this NocoBase application. Check the installed notification plugins and use the application configuration mechanism for {{fields}}. Map secrets explicitly from the deployment environment. Keep credentials out of version control. Explain which files and environment variables change, how to restart, and who will receive the channel test.',
+      'Cấu hình kênh thông báo "{{type}}" trong ứng dụng NocoBase này. Trước tiên xác nhận plugin cung cấp kênh đã được đăng ký, rồi đặt {{fields}} qua cấu hình ứng dụng. Ánh xạ bí mật rõ ràng từ môi trường triển khai và giữ thông tin xác thực ngoài kho mã. Sau đó liệt kê các tệp đã đổi và biến môi trường cần cho triển khai, giải thích cách khởi động lại, cách kiểm tra và tin nhắn thử gửi cho ai.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: 'Failed deliveries in the last 24 hours: {{count}}.',
+    failureSummary: '{{count}} lần gửi thất bại trong 24 giờ qua.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',
       'dingtalk-webhook': 'DingTalk group',
       'web-push': 'Browser push',
       sms: 'SMS',
-      retry: 'Retry policy',
+      retry: 'Thử lại',
     },
     title: 'Channels',
     failing:
       'Failed deliveries on {{channel}} in the last 24 hours: {{count}}.',
-    showFailures: 'Show failures',
+    showFailures: 'Xem lần gửi thất bại',
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
@@ -195,28 +219,72 @@ const viVN: LocaleResource<typeof enUS> = {
     delivery: {
       title: 'Delivery',
       retry: 'Retries',
-      noRetry: 'No automatic retry after failure',
-      retryValue: 'Up to {{count}} attempts, {{seconds}} s apart',
+      noRetry: 'Thử lại khi gửi: không thử lại sau lỗi',
+      retryValue:
+        'Thử lại khi gửi: tối đa {{count}} lần sau lỗi, cách nhau {{seconds}} giây',
       retryHint: 'Set with notification.retry in config.yml.',
       jobs: 'Jobs',
       jobsHint: 'Deliveries run as background jobs on this configuration.',
     },
     howTo: 'Channel configuration guide',
     howToHint:
-      'Add a channel under notification.channels in config.yml and restart the application. A channel type comes from an installed plugin; secrets belong in environment variables.',
+      'Thêm kênh trong notification.channels của config.yml rồi khởi động lại ứng dụng. Chỉ liệt kê các loại kênh do plugin đã cài cung cấp; hãy đặt bí mật trong biến môi trường.',
     testTitle: 'Test {{channel}}',
     testToYou:
       'Sends a test notification to you only, on your own account or devices. It appears in the delivery log.',
     testToGroup:
       'Sends one test message to the group or address this channel is set up with. It appears in the delivery log.',
     testSend: 'Send test',
-    testSent: 'Test request {{id}}',
+    testSent: 'Đã nhận thử · bản ghi {{id}}. Số liệu 24 giờ qua đã cập nhật.',
     testFailed: 'The test could not be sent.',
+    acceptedLabel: '· đã nhận',
+    attention: 'Cần chú ý',
+    builtinBadge: 'Tích hợp sẵn',
+    config: {
+      audience: 'Gửi đến',
+      description:
+        'Từ notification.channels.{{name}} trong config.yml, chỉ đọc. Thay đổi có hiệu lực sau khi khởi động lại.',
+      disabled: 'Đã tắt (enabled: false)',
+      enabled: 'Đang bật',
+      howToChange: 'Cách thay đổi',
+      name: 'Tên kênh',
+      secretHint:
+        'Bí mật chỉ hiển thị đã đặt hay chưa, không hiển thị nội dung.',
+      set: 'Đã đặt',
+      settings: 'Cài đặt',
+      status: 'Trạng thái',
+      type: 'Loại',
+      unset: 'Chưa đặt',
+    },
+    configured: 'Kênh đã cấu hình',
+    configuredHint:
+      'Từ notification.channels trong config.yml; thay đổi có hiệu lực sau khi khởi động lại',
+    copy: 'Sao chép',
+    emptyHint:
+      'Email, bot nhóm, SMS và thông báo đẩy được thêm trong notification.channels của config.yml và hiển thị ở đây sau khi khởi động lại.',
+    emptyTitle: 'Chưa có kênh nào khác',
+    howToAdd: 'Cách thêm kênh',
+    noFailures: 'Không có lỗi',
+    pendingCount: 'Đang chờ/thử lại {{count}}',
+    showDeliveries: 'Xem nhật ký gửi',
+    testDisabled: 'Kênh đã bị tắt trong config.yml.',
+    testSending: 'Đang gửi…',
+    testToEmail:
+      'Chỉ gửi một email thử đến địa chỉ email tài khoản của bạn. Email xuất hiện trong nhật ký gửi.',
+    testToInbox:
+      'Gửi một tin nhắn thử vào hộp thư trong ứng dụng của chính bạn. Tin xuất hiện trong nhật ký gửi.',
+    testToPhone:
+      'Chỉ gửi một tin nhắn SMS thử đến số điện thoại đã xác minh của bạn. Tin xuất hiện trong nhật ký gửi.',
+    testUnsupported: 'Loại kênh này không gửi thử được.',
+    unknownCount: 'Không rõ kết quả {{count}}',
+    viewConfig: 'Xem cấu hình của {{channel}}',
+    yamlCopied: 'Đã sao chép ví dụ cấu hình.',
+    yamlTitle: 'Ví dụ config.yml',
   },
   kinds: {
     policies: {
       sender: 'Do người gửi chọn',
-      required: 'Always',
+      required: 'Luôn gửi',
       on: 'On by default',
       off: 'Off by default',
     },
@@ -226,6 +294,11 @@ const viVN: LocaleResource<typeof enUS> = {
     sentLast7Days: 'Sent {{count}} in 7 days',
     policyTitle: 'Channel policy',
     personCanChange: 'each person can change it',
+    adjustableShort: 'Người dùng có thể đổi',
+    notAdjustableShort: 'Người dùng không thể đổi',
+    policyHint:
+      'Luôn gửi: người dùng không thể tắt. Mặc định bật/tắt: người dùng đổi trong Cài đặt cá nhân › Thông báo. Plugin đăng ký từng loại khai báo chính sách kênh.',
+    senderSelects: 'Bên gửi chọn kênh và gửi thẳng đến kênh đã cấu hình',
   },
   channelTypes: {
     'in-app': 'In-app messages',
@@ -254,17 +327,16 @@ const viVN: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Recipient or source ID',
+    search: 'Người nhận, ID thông báo hoặc nguồn (chính xác)',
     columns: {
       time: 'Time',
       notification: 'Notification',
       channel: 'Channel',
       recipient: 'Recipient',
       result: 'Result',
-      attempts: 'Attempts',
+      attempts: 'Lần thử',
     },
     directSend: 'Direct send',
-    loadMore: 'Load more',
     empty: 'No deliveries match these filters.',
     details: 'Delivery details',
     source: 'Source',
@@ -284,6 +356,21 @@ const viVN: LocaleResource<typeof enUS> = {
       'Sends this delivery again on {{channel}}. The reason is kept in the retry audit.',
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
+    allChannels: 'Tất cả kênh',
+    allKinds: 'Tất cả loại thông báo',
+    clearFilters: 'Xóa bộ lọc',
+    clearSearch: 'Xóa tìm kiếm',
+    copied: 'Đã sao chép.',
+    copy: 'Sao chép {{value}}',
+    deliveryId: 'ID lần gửi',
+    notificationId: 'ID thông báo',
+    emptyHint: 'Lần gửi sẽ xuất hiện ở đây khi có thông báo được gửi.',
+    emptyTitle: 'Chưa có lần gửi nào',
+    noResults: 'Không có lần gửi nào khớp bộ lọc.',
+    reasonPlaceholder: 'Ví dụ: đã cập nhật mật khẩu SMTP',
+    recipientLabel: 'đến',
+    retried: 'Đã gửi lại lần gửi.',
+    total: 'Tổng {{count}}',
   },
   preferences: {
     title: 'Thông báo',
@@ -316,6 +403,15 @@ const viVN: LocaleResource<typeof enUS> = {
       network: 'Không thể kết nối máy chủ. Kiểm tra kết nối và thử lại.',
       failed: 'Không thể tải cài đặt thông báo. Hãy thử lại.',
     },
+  },
+  dataTable: {
+    firstPage: 'Trang đầu',
+    lastPage: 'Trang cuối',
+    nextPage: 'Trang sau',
+    previousPage: 'Trang trước',
+    pageOf: 'Trang {{page}} / {{pageCount}}',
+    rowsPerPage: 'Số dòng mỗi trang',
+    selectedCount: 'Đã chọn {{selected}}/{{total}} dòng.',
   },
 };
 

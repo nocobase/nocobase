@@ -4,9 +4,38 @@ const enUS = {
   providers: {
     smtp: 'SMTP',
     resend: 'Resend',
-    feishuWebhook: 'Feishu webhook',
-    dingtalkWebhook: 'DingTalk webhook',
+    feishuWebhook: 'Feishu group bot',
+    dingtalkWebhook: 'DingTalk group bot',
     sms: 'SMS',
+  },
+  summary: {
+    mailer: 'Mailer',
+    server: 'Server',
+    encryption: 'Encryption',
+    username: 'Username',
+    password: 'Password',
+    sender: 'Sender',
+    apiKey: 'API key',
+    webhook: 'Webhook',
+    signingSecret: 'Signing secret',
+    service: 'Service',
+    signName: 'Signature',
+    templates: 'Templates',
+    accessKeyId: 'AccessKey ID',
+    accessKeySecret: 'AccessKey secret',
+    endpoint: 'Endpoint',
+    secretId: 'SecretId',
+    secretKey: 'SecretKey',
+    sdkAppId: 'SDK AppID',
+    region: 'Region',
+  },
+  issues: {
+    dingtalkSecret:
+      "No signing secret is set. A DingTalk robot with signing turned on rejects every message without it: set secret to the robot's signing secret, or protect the robot with keywords or an IP allowlist instead.",
+    smsNoPhoneDirectory:
+      "No source of user phone numbers: enable the Verification plugin, which keeps users' verified numbers. Until then this channel only sends to numbers a message names, and cannot send a test.",
+    smsNoNotificationTemplate:
+      'No template is named notification. Add one with title and body variables under templates to send notifications to users and to test this channel.',
   },
 };
 

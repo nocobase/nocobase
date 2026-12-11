@@ -4,7 +4,11 @@ import type {
   ChannelContext,
   NotificationI18nText,
 } from '@nocobase/app-plugin-notification';
-import { maskedSecret, PROVIDERS_CONTRIBUTOR } from '../../summary.js';
+import {
+  PROVIDERS_CONTRIBUTOR,
+  secretItem,
+  settingItem,
+} from '../../summary.js';
 import {
   type NotificationProviderDefinition,
   type ProviderSendResult,
@@ -73,11 +77,11 @@ export class SmtpChannel extends MailSenderChannel {
     config: SmtpChannelConfig,
   ): readonly ChannelConfigSummaryItem[] {
     return [
-      { label: 'host', value: `${config.host}:${config.port}` },
-      { label: 'secure', value: String(config.secure ?? false) },
-      { label: 'auth.user', value: config.auth?.user ?? 'not set' },
-      { label: 'auth.pass', value: maskedSecret(config.auth?.pass) },
-      { label: 'from', value: config.from ?? 'not set' },
+      settingItem('server', `${config.host}:${config.port}`),
+      settingItem('encryption', config.secure ? 'TLS' : 'STARTTLS'),
+      settingItem('username', config.auth?.user),
+      secretItem('password', config.auth?.pass),
+      settingItem('sender', config.from),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(

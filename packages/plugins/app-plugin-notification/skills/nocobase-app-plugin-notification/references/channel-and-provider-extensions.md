@@ -17,6 +17,8 @@ Implement `ChannelInstance` in a class, and register the class once with `regist
 | `prepare(input)`                | Build one delivery's payload without external delivery side effects; honor `signal`.                                                            |
 | `send(input)`                   | Submit once and classify the outcome. Includes prepared `message`, `notificationId`, `deliveryId`, `attemptId`, `deadline` and `signal`.        |
 | `capabilities`                  | Optional instance metadata about transport idempotency.                                                                                         |
+| Static `summarize(config)`      | Optional safe `{ label, value, status? }` lines for the settings page. Mask every secret and give it `status: 'set' \| 'unset'`.                |
+| `diagnose()`                    | Optional configuration problems, `{ message, blocksTest? }`, shown beside the channel; `blocksTest` turns its test off. Cheap, no side effects. |
 | `close()`                       | Optional cleanup of resources owned by this instance. Never close services owned by the host container.                                         |
 
 The context has exactly these members:

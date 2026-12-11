@@ -1,5 +1,10 @@
 import { useState, type ReactElement } from 'react';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { apiClientToken } from '@nocobase/app-client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { describe, expect, it } from 'vitest';
 import { NotificationKinds } from '../../client/components/templates.js';
@@ -30,7 +35,13 @@ const item: NotificationTemplateView = {
   localeMode: 'separate',
   languagePolicy: 'One language per message',
   variables: [{ name: 'title', description: 'Task title' }],
+  policies: [
+    { type: 'in-app', policy: 'required', adjustable: false },
+    { type: 'email', policy: 'off', adjustable: true },
+  ],
   channels: [
+    // A configured channel of a concrete type adds no column of its own.
+    { name: 'legacy', type: 'smtp', configured: true, enabled: false },
     {
       name: 'inbox',
       type: 'in-app',
@@ -54,11 +65,25 @@ const invitation: NotificationTemplateView = {
   locales: ['en-US', 'zh-CN'],
   localeMode: 'combined',
   languagePolicy: 'All languages in the body',
+  policies: undefined,
   channels: [
     { name: 'mailer', type: 'email', configured: false, enabled: null },
   ],
 };
-const templates = [item, invitation];
+const editable: NotificationTemplateView = {
+  ...item,
+  id: 'approval.requested',
+  name: 'Approval requested',
+  locales: ['en-US', 'zh-CN'],
+};
+const templates = [item, invitation, editable];
+
+/** Saved application defaults of `approval.requested`, per language. */
+const edition = (overrides: { title?: string; body?: string }) => ({
+  revision: 2,
+  defaults: { title: 'Review {{title}}', body: 'Please review' },
+  overrides,
+});
 
 function Page({ initial = null }: { initial?: string | null }): ReactElement {
   const [id, setId] = useState<string | null>(initial);
@@ -69,8 +94,15 @@ async function renderPage({
   list = { data: templates } as unknown,
   locale,
   initial,
-}: { list?: unknown; locale?: string; initial?: string } = {}) {
+  saved = {},
+}: {
+  list?: unknown;
+  locale?: string;
+  initial?: string;
+  saved?: { title?: string; body?: string };
+} = {}) {
   const calls: string[] = [];
+  const bodies: unknown[] = [];
   await renderWithApp(<Page initial={initial ?? null} />, {
     namespace: '@nocobase/app-plugin-notification',
     ...(locale ? { locale } : {}),
@@ -94,13 +126,41 @@ async function renderPage({
         }),
       },
     },
+    services: (app) => {
+      app.container.instance(
+        authorizationClientToken,
+        new AuthorizationClient(app.container.resolve(apiClientToken)),
+      );
+    },
     fetch: answerApi(({ path, method, json }) => {
       calls.push(
         method === 'POST'
           ? `${method} ${path} ${(json as { locale: string }).locale}`
           : `${method} ${path}`,
       );
+      if (method !== 'GET') bodies.push(json);
+      if (path === 'authorization/permissions')
+        return { data: { unrestricted: true, permissions: [] } };
       if (path === 'notifications/kinds') return list;
+      if (path === 'notifications/kinds/approval.requested/template')
+        return { data: true };
+      if (path === 'notifications/kinds/approval.requested/preview') {
+        const draft = (json as { draft?: { body?: string } }).draft;
+        return {
+          data: {
+            synthetic: true,
+            requestedLocale: (json as { locale: string }).locale,
+            effectiveLocale: (json as { locale: string }).locale,
+            edition: edition(saved),
+            definition: { title: 'Review {{title}}', body: 'Please review' },
+            content: {
+              title: 'Review Budget',
+              body:
+                draft?.body?.replace('{{title}}', 'Budget') || 'Please review',
+            },
+          },
+        };
+      }
       for (const template of templates) {
         if (path === `notifications/kinds/${template.id}`)
           return { data: template };
@@ -122,34 +182,31 @@ async function renderPage({
       return new Response(null, { status: 404 });
     }),
   });
-  return calls;
+  return Object.assign(calls, { bodies });
 }
 
 describe('notification template directory', () => {
-  it('groups notifications by category and opens details in a drawer with inert HTML', async () => {
+  it('groups notifications by category with a column per message family and opens details in a drawer', async () => {
     const calls = await renderPage();
     const group = await screen.findByRole('rowgroup', { name: 'Tasks' });
     expect(screen.getByRole('rowgroup', { name: 'Accounts' })).toBeVisible();
-    const card = within(group).getByRole('button', { name: /Task assigned/u });
     expect(
-      screen.getByRole('columnheader', { name: /In-app message/u }),
+      screen.getAllByRole('columnheader').map((header) => header.textContent),
+    ).toEqual(['Notification kind', 'In-app messages', 'Email', 'Last 7 days']);
+    expect(
+      within(screen.getByRole('rowgroup', { name: 'Accounts' })).getByText(
+        /The sender selects the channels/u,
+      ),
     ).toBeVisible();
-    expect(card).not.toHaveTextContent('in-app');
+    const card = within(group).getByRole('button', { name: /Task assigned/u });
     fireEvent.click(card);
     const drawer = await screen.findByRole('dialog');
-    expect(
-      await within(drawer).findByRole('group', { name: 'Preview' }),
-    ).toHaveTextContent('Sample task');
+    expect(await within(drawer).findByText('Sample task')).toBeVisible();
     expect(drawer).toHaveTextContent('Provided by Examples');
-    expect(within(drawer).getByText('Task inbox')).toBeVisible();
-    expect(within(drawer).getByText('Off')).toBeVisible();
-    // The template id and package stay in the collapsed technical details.
-    expect(within(drawer).getByText('task.assigned')).not.toBeVisible();
-    expect(
-      within(drawer).getAllByLabelText('HTML version (shown as code)')[0],
-    ).toHaveTextContent('<script>alert(1)</script>');
+    expect(drawer).toHaveTextContent('AlwaysPeople cannot change it');
+    expect(within(drawer).getByText('task.assigned')).toBeVisible();
     expect(drawer.querySelector('img, iframe, script')).toBeNull();
-    expect(calls).toEqual([
+    expect(calls.filter((call) => !call.includes('authorization'))).toEqual([
       'GET notifications/kinds',
       'GET notifications/kinds/task.assigned',
       'POST notifications/kinds/task.assigned/preview en-US',
@@ -158,11 +215,70 @@ describe('notification template directory', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('previews a draft, keeps the drawer when a variable is unknown, and asks before discarding it', async () => {
+    const calls = await renderPage({ initial: 'approval.requested' });
+    const drawer = await screen.findByRole('dialog');
+    const body = await within(drawer).findByRole('textbox', { name: 'Body' });
+    fireEvent.change(body, { target: { value: 'Check {{owner}}' } });
+    expect(within(drawer).getByRole('alert')).toHaveTextContent(
+      'Unknown variables {{owner}}',
+    );
+    expect(within(drawer).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(within(drawer).getByText('Unsaved changes')).toBeVisible();
+    fireEvent.change(body, { target: { value: 'Check {{title}}' } });
+    expect(
+      await within(drawer).findByText('Check Budget', {}, { timeout: 2000 }),
+    ).toBeVisible();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'Keep editing' }),
+    );
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.bodies).toContainEqual({
+        locale: 'en-US',
+        revision: 2,
+        overrides: { body: 'Check {{title}}' },
+      }),
+    );
+    expect(calls.bodies).toContainEqual({
+      locale: 'en-US',
+      draft: { title: '', body: 'Check {{title}}' },
+    });
+  });
+
+  it('restores the built-in text after confirming', async () => {
+    const calls = await renderPage({
+      initial: 'approval.requested',
+      saved: { title: 'Custom' },
+    });
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('Using custom text')).toBeVisible();
+    fireEvent.click(
+      within(drawer).getByRole('button', { name: 'Restore built-in text' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'Restore built-in text' }),
+    );
+    await waitFor(() =>
+      expect(calls.bodies).toContainEqual({
+        locale: 'en-US',
+        revision: 2,
+        overrides: {},
+      }),
+    );
+  });
+
   it('searches translated text', async () => {
     await renderPage();
     const search = await screen.findByLabelText('Search notification kinds');
     fireEvent.change(search, { target: { value: 'missing' } });
     expect(screen.getByText('No templates match these filters.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('rowgroup', { name: 'Tasks' })).toBeVisible();
+    fireEvent.change(search, { target: { value: 'missing' } });
     fireEvent.change(search, { target: { value: 'invitation' } });
     expect(screen.queryByRole('rowgroup', { name: 'Tasks' })).toBeNull();
     expect(
@@ -200,9 +316,11 @@ describe('notification template directory', () => {
     ).toHaveTextContent(
       `${languageName('en-US', 'en-US')} and ${languageName('zh-CN', 'en-US')}`,
     );
-    await within(drawer).findByRole('group', { name: 'Preview' });
+    await within(drawer).findByText('Sample task');
     expect(within(drawer).queryByRole('combobox')).toBeNull();
-    expect(within(drawer).getByText('Not set up')).toBeVisible();
+    expect(
+      within(drawer).getByText(/comes from its plugin's code/u),
+    ).toBeVisible();
   });
 
   it('distinguishes an empty registry from denied access and a retryable failure', async () => {

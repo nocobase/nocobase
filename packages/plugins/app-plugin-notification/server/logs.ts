@@ -64,14 +64,17 @@ export class NotificationLogs {
     );
   }
 
-  /** One page of the delivery log, newest first, starting after `before`. */
+  /** One page of the delivery log, newest first, starting after `before` or after the first `offset` deliveries. */
   async listDeliveryLog(
     filter: NotificationDeliveryFilter,
     limit: number,
     before?: NotificationLogCursor,
+    offset?: number,
   ): Promise<readonly NotificationDeliveryLogEntry[]> {
     if (!this.store.listDeliveryLog) return [];
-    return (await this.store.listDeliveryLog(filter, limit, before)).map(
+    return (
+      await this.store.listDeliveryLog(filter, limit, before, offset)
+    ).map(
       // The store lists no snapshot or lease already.
       (entry) => entry,
     );

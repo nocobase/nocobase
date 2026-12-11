@@ -26,6 +26,12 @@ const zhTW: NotificationServerResource = {
     read: '檢視',
     manage: '管理',
   },
+  channelIssues: {
+    unknownType:
+      '沒有已安裝的外掛提供此管道類型。請安裝提供它的外掛，或在 config.yml 中更正類型。',
+    startFailed:
+      '管道無法依目前設定啟動。請檢查它在 config.yml 中的設定與伺服器日誌。',
+  },
 };
 
 export default zhTW;

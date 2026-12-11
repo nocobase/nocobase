@@ -1,17 +1,63 @@
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { ApiClientError, useApiClient } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
-import { SearchIcon, XIcon } from 'lucide-react';
-import { Button } from './ui/button.js';
+import { useToaster } from '@nocobase/app-client';
+import { cn } from 'cn';
+import { LockIcon, SearchIcon, XIcon } from 'lucide-react';
+import { useEffect, useState, type ReactElement } from 'react';
+
+import type {
+  NotificationKindChannelPolicy,
+  NotificationTemplateText,
+  NotificationTemplateView,
+} from '../../shared/templates.js';
+import type {
+  NotificationChannelView,
+  NotificationKindListItem,
+} from '../settings/api.js';
+import {
+  useCanManageNotifications,
+  useLoaded,
+  useSettingsApi,
+  type Loaded,
+} from '../settings/hooks.js';
+import {
+  CHANNEL_FAMILIES,
+  useChannelTypeDisplay,
+} from '../settings/channel-display.js';
+import {
+  EmptyState,
+  FamilyIcon,
+  LoadState,
+  ToneBadge,
+} from '../settings/shared.js';
+import { failureMessage, useNotificationText } from '../text.js';
+import {
+  languageName,
+  listLanguages,
+  pickPreviewLocale,
+} from '../template-language.js';
+import {
+  savedDraft,
+  unknownVariables,
+  type TemplateDraft,
+} from './template-draft.js';
 import { TemplateEditor } from './template-editor.js';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './ui/alert-dialog.js';
+import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
-import { Badge } from './ui/badge.js';
 import {
   Select,
-  SelectTrigger,
-  SelectValue,
   SelectContent,
   SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from './ui/select.js';
 import {
   Sheet,
@@ -20,142 +66,97 @@ import {
   SheetHeader,
   SheetTitle,
 } from './ui/sheet.js';
-import type {
-  NotificationTemplateChannel,
-  NotificationTemplatePreview,
-  NotificationTemplateText,
-  NotificationTemplateView,
-} from '../../shared/templates.js';
-import {
-  languageName,
-  listLanguages,
-  pickPreviewLocale,
-} from '../template-language.js';
-
-const namespace = '@nocobase/app-plugin-notification';
-
-/** A kind as the directory lists it, with its sends in the last seven days. */
-type KindListItem = NotificationTemplateView & {
-  readonly sentLast7Days?: number;
-};
-
-type ResolveText = (text: NotificationTemplateText) => string;
-
-/** Resolves registrant text in the interface language; a translation key falls back to its default text. */
-function useTemplateText(): {
-  readonly text: ResolveText;
-  readonly t: (key: string, options?: Record<string, unknown>) => string;
-  readonly language: string;
-} {
-  const { t, i18n } = useTranslation(namespace);
-  const translate = t as unknown as (
-    key: string,
-    options?: Record<string, unknown>,
-  ) => string;
-  const text = (value: NotificationTemplateText): string =>
-    typeof value === 'string'
-      ? value
-      : translate(value.key, {
-          ns: value.ns,
-          defaultValue: value.defaultValue,
-        });
-  return { text, t: translate, language: i18n.language };
-}
-
-const channelTypeLabel = (type: string): NotificationTemplateText => ({
-  ns: namespace,
-  key: `channelTypes.${type}`,
-  defaultValue: type,
-});
+import { Spinner } from './ui/spinner.js';
 
 const textKey = (value: NotificationTemplateText): string =>
   typeof value === 'string' ? value : `${value.ns}:${value.key}`;
 
-const channelTypeText = (
-  text: ResolveText,
-  channel: NotificationTemplateChannel,
-): string => (channel.typeLabel ? text(channel.typeLabel) : channel.type);
+/** A kind's own policies, without the per-event ones its sender chooses. */
+function declaredPolicies(
+  item: NotificationTemplateView,
+): readonly NotificationKindChannelPolicy[] {
+  return item.policies?.filter(({ policy }) => policy !== 'sender') ?? [];
+}
 
-const channelText = (
-  text: ResolveText,
-  channel: NotificationTemplateChannel,
-): string => (channel.label ? text(channel.label) : channel.name);
+/** The message families with an enabled channel, or `undefined` while channels are unknown. */
+function configuredFamilies(
+  channels: readonly NotificationChannelView[] | undefined,
+): ReadonlySet<string> | undefined {
+  return channels
+    ? new Set(
+        channels
+          .filter((channel) => channel.enabled)
+          .map((channel) => channel.channelType),
+      )
+    : undefined;
+}
 
 /**
- * The notification kinds plugins registered: grouped by category, with their channel policies, and the
- * details and a preview in a drawer. The host owns routing, page framing and permission grants.
+ * The notification kinds plugins registered: grouped by category, with their channel policy per message family, and
+ * the details, text and a preview in a drawer. The host owns routing, page framing and permission grants.
  */
 export function NotificationKinds({
   selectedId,
   onSelect,
+  loaded: givenLoaded,
+  reload: givenReload,
+  channels,
 }: {
-  /** The template whose details are open in the drawer; the host keeps it in its URL. */
+  /** The kind whose details are open in the drawer; the host keeps it in its URL. */
   readonly selectedId: string | null;
   readonly onSelect: (id: string | null) => void;
+  /** The kinds the host loaded; loaded here when absent. */
+  readonly loaded?: Loaded<readonly NotificationKindListItem[]>;
+  readonly reload?: () => void;
+  /** The configured channels, to tell which message families have one; without them the page does not say. */
+  readonly channels?: readonly NotificationChannelView[];
 }): ReactElement {
-  const api = useApiClient();
-  const { t, text } = useTemplateText();
-  const [items, setItems] = useState<readonly KindListItem[]>();
-  const [error, setError] = useState<'forbidden' | 'failed' | null>(null);
-  const [revision, setRevision] = useState(0);
+  const api = useSettingsApi();
+  const { t, text } = useNotificationText();
+  const [ownLoaded, ownReload] = useLoaded<
+    readonly NotificationKindListItem[] | undefined
+  >(
+    () => (givenLoaded ? Promise.resolve(undefined) : api.kinds()),
+    givenLoaded ? 'kinds:given' : 'kinds',
+  );
+  const loaded: Loaded<readonly NotificationKindListItem[] | undefined> =
+    givenLoaded ?? ownLoaded;
+  const reload = givenReload ?? ownReload;
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
-  const [channel, setChannel] = useState('all');
-  useEffect(() => {
-    let current = true;
-    void api
-      .request<{ data: KindListItem[] }>({
-        path: 'notifications/kinds',
-      })
-      .then(({ data }) => {
-        if (current) setItems(data);
-      })
-      .catch((cause: unknown) => {
-        if (current)
-          setError(
-            cause instanceof ApiClientError && cause.status === 403
-              ? 'forbidden'
-              : 'failed',
-          );
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, revision]);
-  const categories = useMemo(() => {
-    const entries = new Map<string, NotificationTemplateText>();
-    for (const item of items ?? [])
-      entries.set(textKey(item.category), item.category);
-    return [...entries];
-  }, [items]);
-  const channels = useMemo(() => {
-    const entries = new Map<string, NotificationTemplateChannel>();
-    for (const entry of items?.flatMap((item) => item.channels) ?? [])
-      if (!entries.has(entry.type)) entries.set(entry.type, entry);
-    // A kind sent with `notify()` names channel types even where no channel of the type is configured.
-    for (const policy of items?.flatMap((item) => item.policies ?? []) ?? [])
-      if (!entries.has(policy.type))
-        entries.set(policy.type, {
-          name: policy.type,
-          type: policy.type,
-          typeLabel: channelTypeLabel(policy.type),
-          configured: false,
-          enabled: null,
-        });
-    return [...entries];
-  }, [items]);
+  const [family, setFamily] = useState('all');
+  const [dirty, setDirty] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const items = loaded.state === 'ready' ? (loaded.data ?? []) : undefined;
+  const configured = configuredFamilies(channels);
+  const categoryEntries = new Map<string, NotificationTemplateText>();
+  for (const item of items ?? [])
+    categoryEntries.set(textKey(item.category), item.category);
+  const categories = [...categoryEntries];
+  // One column per message family a kind declares a policy for, so a channel of another type adds no column.
+  const used = new Set(
+    (items ?? []).flatMap((item) =>
+      declaredPolicies(item).map(({ type }) => type),
+    ),
+  );
+  const families = [
+    ...CHANNEL_FAMILIES.filter((value) => used.has(value)),
+    ...[...used].filter(
+      (value) =>
+        !CHANNEL_FAMILIES.includes(value as (typeof CHANNEL_FAMILIES)[number]),
+    ),
+  ];
+  const display = useChannelTypeDisplay();
   const query = search.trim().toLowerCase();
   const visible = items?.filter(
     (item) =>
       (category === 'all' || textKey(item.category) === category) &&
-      (channel === 'all' ||
-        item.channels.some((entry) => entry.type === channel) ||
-        Boolean(item.policies?.some((policy) => policy.type === channel))) &&
+      (family === 'all' ||
+        declaredPolicies(item).some((policy) => policy.type === family)) &&
       [
         text(item.name),
         text(item.category),
         text(item.trigger),
-        text(item.recipients),
         item.contributorLabel ? text(item.contributorLabel) : '',
         item.id,
       ]
@@ -171,27 +172,18 @@ export function NotificationKinds({
     }))
     .filter((group) => group.items.length);
   const categoryLabel = categories.find(([key]) => key === category)?.[1];
-  const channelEntry = channels.find(([key]) => key === channel)?.[1];
+  // A kind whose sender selects its channels spans the family columns, or takes one of its own when there are none.
+  const channelColumns = Math.max(families.length, 1);
+  const filtered = Boolean(query) || category !== 'all' || family !== 'all';
+  const close = () => {
+    if (dirty) setConfirmClose(true);
+    else onSelect(null);
+  };
   return (
-    <div className='space-y-5 min-w-0'>
+    <div className='min-w-0 space-y-4'>
       <p className='text-sm text-muted-foreground'>{t('templates.coverage')}</p>
-      {error ? (
-        <div role='alert' className='rounded-lg border p-6 space-y-3'>
-          <p>{t(`templates.${error}`)}</p>
-          {error !== 'forbidden' ? (
-            <Button
-              variant='outline'
-              onClick={() => {
-                setError(null);
-                setRevision((value) => value + 1);
-              }}
-            >
-              {t('templates.retry')}
-            </Button>
-          ) : null}
-        </div>
-      ) : !items ? (
-        <p role='status'>{t('templates.loading')}</p>
+      {loaded.state !== 'ready' ? (
+        <LoadState loaded={loaded} onRetry={reload} />
       ) : (
         <>
           <div
@@ -199,34 +191,48 @@ export function NotificationKinds({
             aria-label={t('templates.filters')}
             className='flex flex-wrap items-center gap-2'
           >
-            <div className='relative w-full sm:w-64'>
+            <div className='relative w-full sm:w-72'>
               <SearchIcon
                 aria-hidden
                 className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
               />
               <Input
-                type='search'
-                className='pl-8'
+                className='pr-8 pl-8'
                 aria-label={t('templates.search')}
                 placeholder={t('templates.search')}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
+              {search ? (
+                <Button
+                  variant='ghost'
+                  size='icon-xs'
+                  className='absolute top-1/2 right-1.5 -translate-y-1/2'
+                  aria-label={t('deliveries.clearSearch')}
+                  onClick={() => setSearch('')}
+                >
+                  <XIcon />
+                </Button>
+              ) : null}
             </div>
             <Select
               value={category}
               onValueChange={(value) => setCategory(value ?? 'all')}
             >
-              <SelectTrigger aria-label={t('templates.category')}>
-                <span className='text-muted-foreground'>
-                  {t('templates.category')}
-                </span>
+              <SelectTrigger
+                aria-label={t('templates.category')}
+                className='w-full sm:w-auto sm:min-w-36'
+              >
                 <SelectValue>
-                  {categoryLabel ? text(categoryLabel) : t('templates.all')}
+                  {categoryLabel
+                    ? text(categoryLabel)
+                    : t('templates.allCategories')}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='all'>{t('templates.all')}</SelectItem>
+                <SelectItem value='all'>
+                  {t('templates.allCategories')}
+                </SelectItem>
                 {categories.map(([key, label]) => (
                   <SelectItem key={key} value={key}>
                     {text(label)}
@@ -235,124 +241,179 @@ export function NotificationKinds({
               </SelectContent>
             </Select>
             <Select
-              value={channel}
-              onValueChange={(value) => setChannel(value ?? 'all')}
+              value={family}
+              onValueChange={(value) => setFamily(value ?? 'all')}
             >
-              <SelectTrigger aria-label={t('templates.channel')}>
-                <span className='text-muted-foreground'>
-                  {t('templates.channel')}
-                </span>
+              <SelectTrigger
+                aria-label={t('templates.channel')}
+                className='w-full sm:w-auto sm:min-w-36'
+              >
                 <SelectValue>
-                  {channelEntry
-                    ? channelTypeText(text, channelEntry)
-                    : t('templates.all')}
+                  {family === 'all'
+                    ? t('templates.allChannels')
+                    : display.familyName(family)}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='all'>{t('templates.all')}</SelectItem>
-                {channels.map(([key, entry]) => (
-                  <SelectItem key={key} value={key}>
-                    {channelTypeText(text, entry)}
+                <SelectItem value='all'>
+                  {t('templates.allChannels')}
+                </SelectItem>
+                {families.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {display.familyName(value)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {filtered ? (
+              <Button
+                variant='ghost'
+                onClick={() => {
+                  setSearch('');
+                  setCategory('all');
+                  setFamily('all');
+                }}
+              >
+                {t('deliveries.clearFilters')}
+              </Button>
+            ) : null}
           </div>
           {groups.length ? (
             <div className='overflow-x-auto rounded-lg border'>
-              <table className='w-full text-left text-sm'>
+              <table className='w-full min-w-xl text-left text-sm'>
                 <thead className='border-b bg-muted/40 text-xs text-muted-foreground'>
                   <tr>
-                    <th className='p-3'>{t('preferences.notification')}</th>
-                    {channels.map(([type, entry]) => (
-                      <th key={type} className='p-3'>
-                        {t(`channelTypes.${type}`, {
-                          defaultValue: channelTypeText(text, entry),
-                        })}
+                    <th className='px-3 py-2 font-medium'>
+                      {t('templates.kind')}
+                    </th>
+                    {families.length ? null : (
+                      <th className='px-3 py-2 font-medium'>
+                        {t('templates.channel')}
                       </th>
-                    ))}
-                    <th className='p-3'>{t('deliveries.ranges.7d')}</th>
+                    )}
+                    {families.map((value) => {
+                      return (
+                        <th
+                          key={value}
+                          className='px-3 py-2 text-center font-medium'
+                        >
+                          <span className='inline-flex items-center gap-1'>
+                            <FamilyIcon family={value} className='size-3.5' />
+                            {display.familyName(value)}
+                          </span>
+                          {configured && !configured.has(value) ? (
+                            <span className='block font-normal text-(--status-warning)'>
+                              {t('templates.noChannel')}
+                            </span>
+                          ) : null}
+                        </th>
+                      );
+                    })}
+                    <th className='px-3 py-2 text-right font-medium'>
+                      {t('deliveries.ranges.7d')}
+                    </th>
                   </tr>
                 </thead>
                 {groups.map((group, index) => (
                   <tbody
                     key={group.key}
-                    aria-labelledby={`notification-template-group-${index}`}
+                    aria-labelledby={`notification-kind-group-${index}`}
                   >
-                    <tr className='bg-muted/50'>
+                    <tr className='border-b bg-muted/20'>
                       <th
-                        id={`notification-template-group-${index}`}
+                        id={`notification-kind-group-${index}`}
                         scope='rowgroup'
-                        colSpan={channels.length + 2}
-                        className='px-3 py-1.5 text-xs'
+                        colSpan={channelColumns + 2}
+                        className='px-3 py-1.5 text-xs font-medium text-muted-foreground'
                       >
                         {group.label}
                       </th>
                     </tr>
-                    {group.items.map((item) => (
-                      <tr key={item.id} className='border-b last:border-0'>
-                        <th scope='row' className='min-w-44 p-3 font-normal'>
-                          <Button
-                            variant='link'
-                            className='h-auto p-0 text-left font-medium'
-                            onClick={() => onSelect(item.id)}
+                    {group.items.map((item) => {
+                      const policies = declaredPolicies(item);
+                      return (
+                        <tr
+                          key={item.id}
+                          aria-current={
+                            selectedId === item.id ? 'true' : undefined
+                          }
+                          className='cursor-pointer border-b last:border-0 hover:bg-muted/40 aria-[current=true]:bg-muted/60'
+                          onClick={() => onSelect(item.id)}
+                        >
+                          <th
+                            scope='row'
+                            className='min-w-48 px-3 py-2.5 font-normal'
                           >
-                            {text(item.name)}
-                          </Button>
-                          <p className='text-xs text-muted-foreground'>
-                            {text(item.trigger)}
-                          </p>
-                        </th>
-                        {channels.map(([type]) => {
-                          const policy = item.policies?.find(
-                            (entry) => entry.type === type,
-                          );
-                          const direct =
-                            !item.policies &&
-                            item.channels.some((entry) => entry.type === type);
-                          return (
-                            <td key={type} className='p-3'>
-                              {policy ? (
-                                <Badge
-                                  variant={
-                                    policy.policy === 'required'
-                                      ? 'secondary'
-                                      : 'outline'
-                                  }
+                            <Button
+                              variant='link'
+                              className='h-auto p-0 text-left font-medium text-foreground'
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onSelect(item.id);
+                              }}
+                            >
+                              {text(item.name)}
+                            </Button>
+                            <p className='text-xs text-muted-foreground'>
+                              {text(item.trigger)}
+                            </p>
+                          </th>
+                          {policies.length ? (
+                            families.map((value) => {
+                              const policy = policies.find(
+                                (entry) => entry.type === value,
+                              );
+                              return (
+                                <td
+                                  key={value}
+                                  className='px-3 py-2.5 text-center'
                                 >
-                                  {t(`kinds.policies.${policy.policy}`)}
-                                </Badge>
-                              ) : direct ? (
-                                t('kinds.sentDirectly')
-                              ) : (
-                                '—'
-                              )}
+                                  {policy ? (
+                                    <PolicyLabel policy={policy.policy} />
+                                  ) : (
+                                    <span className='text-muted-foreground'>
+                                      —
+                                    </span>
+                                  )}
+                                </td>
+                              );
+                            })
+                          ) : (
+                            <td
+                              colSpan={channelColumns}
+                              className='px-3 py-2.5 text-center text-xs text-muted-foreground'
+                            >
+                              {t('kinds.senderSelects')}
                             </td>
-                          );
-                        })}
-                        <td className='p-3 tabular-nums'>
-                          {item.sentLast7Days ?? '—'}
-                        </td>
-                      </tr>
-                    ))}
+                          )}
+                          <td className='px-3 py-2.5 text-right tabular-nums'>
+                            {item.sentLast7Days ?? '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 ))}
               </table>
             </div>
           ) : (
-            <p
-              role='status'
-              className='rounded-lg border p-8 text-center text-muted-foreground'
-            >
-              {t(items.length ? 'templates.noResults' : 'templates.empty')}
-            </p>
+            <EmptyState
+              title={t(
+                items?.length ? 'templates.noResults' : 'templates.empty',
+              )}
+            />
           )}
+          {families.length ? (
+            <p className='text-xs text-muted-foreground'>
+              {t('kinds.policyHint')}
+            </p>
+          ) : null}
         </>
       )}
       <Sheet
         open={selectedId !== null}
         onOpenChange={(open) => {
-          if (!open) onSelect(null);
+          if (!open) close();
         }}
       >
         <SheetContent
@@ -360,101 +421,234 @@ export function NotificationKinds({
           className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl'
         >
           {selectedId ? (
-            <TemplateDetail
+            <KindDetail
               key={selectedId}
               id={selectedId}
-              onClose={() => onSelect(null)}
+              channels={channels}
+              onDirtyChange={setDirty}
+              onClose={close}
+              onSaved={reload}
             />
           ) : null}
         </SheetContent>
       </Sheet>
+      <DiscardDialog
+        open={confirmClose}
+        description={t('templates.discardOnClose')}
+        onCancel={() => setConfirmClose(false)}
+        onDiscard={() => {
+          setConfirmClose(false);
+          setDirty(false);
+          onSelect(null);
+        }}
+      />
     </div>
   );
 }
 
-function TemplateDetail({
+function PolicyLabel({
+  policy,
+}: {
+  readonly policy: NotificationKindChannelPolicy['policy'];
+}): ReactElement {
+  const { t } = useNotificationText();
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1',
+        policy === 'required' ? 'font-medium' : 'text-muted-foreground',
+      )}
+    >
+      {policy === 'required' ? (
+        <LockIcon aria-hidden className='size-3.5' />
+      ) : null}
+      {t(`kinds.policies.${policy}`)}
+    </span>
+  );
+}
+
+function DiscardDialog({
+  open,
+  description,
+  onCancel,
+  onDiscard,
+}: {
+  readonly open: boolean;
+  readonly description: string;
+  readonly onCancel: () => void;
+  readonly onDiscard: () => void;
+}): ReactElement {
+  const { t } = useNotificationText();
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onCancel();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('templates.discardTitle')}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t('templates.keepEditing')}</AlertDialogCancel>
+          <AlertDialogAction variant='destructive' onClick={onDiscard}>
+            {t('templates.discard')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** One kind: when and to whom it is sent, its channels, its text with a preview, and its variables. */
+function KindDetail({
   id,
+  channels,
+  onDirtyChange,
   onClose,
+  onSaved,
 }: {
   readonly id: string;
+  readonly channels: readonly NotificationChannelView[] | undefined;
+  readonly onDirtyChange: (dirty: boolean) => void;
   readonly onClose: () => void;
+  readonly onSaved: () => void;
 }): ReactElement {
-  const api = useApiClient();
-  const { t, text, language } = useTemplateText();
-  const [detail, setDetail] = useState<NotificationTemplateView>();
+  const api = useSettingsApi();
+  const { t, text, language } = useNotificationText();
+  const display = useChannelTypeDisplay();
+  const canManage = useCanManageNotifications();
+  const toaster = useToaster();
+  const [loaded, reload] = useLoaded(() => api.kind(id), `kind:${id}`);
+  const detail = loaded.state === 'ready' ? loaded.data : undefined;
   const [chosenLocale, setChosenLocale] = useState('');
-  const [preview, setPreview] = useState<NotificationTemplatePreview>();
-  const [error, setError] = useState<
-    'forbidden' | 'notFound' | 'failed' | null
-  >(null);
-  const [revision, setRevision] = useState(0);
-  const failure = (cause: unknown): 'forbidden' | 'notFound' | 'failed' =>
-    cause instanceof ApiClientError && cause.status === 403
-      ? 'forbidden'
-      : cause instanceof ApiClientError && cause.status === 404
-        ? 'notFound'
-        : 'failed';
-  useEffect(() => {
-    let current = true;
-    void api
-      .request<{ data: NotificationTemplateView }>({
-        path: `notifications/kinds/${encodeURIComponent(id)}`,
-      })
-      .then(({ data }) => {
-        if (current) setDetail(data);
-      })
-      .catch((cause: unknown) => {
-        if (current) setError(failure(cause));
-      });
-    return () => {
-      current = false;
-    };
-  }, [api, id, revision]);
-  // Until the administrator picks a language, the preview follows the interface language.
+  // Until the administrator picks a language, the text follows the interface language.
   const locale = !detail
     ? ''
     : detail.localeMode === 'combined'
       ? (detail.locales[0] ?? 'en-US')
       : chosenLocale || pickPreviewLocale(detail.locales, language);
-  useEffect(() => {
-    if (!locale) return;
-    let current = true;
-    void api
-      .request<{ data: NotificationTemplatePreview }>({
-        path: `notifications/kinds/${encodeURIComponent(id)}/preview`,
-        method: 'POST',
-        json: { locale },
-      })
-      .then(({ data }) => {
-        if (current) setPreview(data);
-      })
-      .catch((cause: unknown) => {
-        if (current) setError(failure(cause));
+  // Nothing to preview until the kind, and so its language, is known.
+  const [preview, reloadPreview] = useLoaded(
+    () => (locale ? api.previewKind(id, locale) : new Promise<never>(() => {})),
+    `preview:${id}:${locale}`,
+  );
+  const saved = preview.state === 'ready' ? preview.data : undefined;
+  const edition = saved?.requestedLocale === locale ? saved.edition : undefined;
+  const editable = Boolean(edition && canManage);
+  const [draft, setDraft] = useState<{
+    readonly key: string;
+    readonly value: TemplateDraft;
+  }>();
+  const draftKey = edition ? `${locale}:${edition.revision}` : '';
+  const current: TemplateDraft | undefined = edition
+    ? draft?.key === draftKey
+      ? draft.value
+      : savedDraft(edition)
+    : undefined;
+  const dirty = Boolean(
+    edition &&
+    current &&
+    (current.title !== (edition.overrides.title ?? '') ||
+      current.body !== (edition.overrides.body ?? '')),
+  );
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  const [pendingLocale, setPendingLocale] = useState<string | null>(null);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<{
+    readonly message: string;
+    readonly changed: boolean;
+  } | null>(null);
+  const customized = Boolean(
+    edition &&
+    (edition.overrides.title !== undefined ||
+      edition.overrides.body !== undefined),
+  );
+  const unknown =
+    detail && current
+      ? unknownVariables(`${current.title}\n${current.body}`, detail.variables)
+      : [];
+  const switchLocale = (value: string) => {
+    if (value === locale) return;
+    if (dirty) setPendingLocale(value);
+    else setChosenLocale(value);
+  };
+  const save = async (overrides: TemplateDraft, restoring: boolean) => {
+    if (!edition) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await api.saveKindTemplate(id, {
+        locale,
+        revision: edition.revision,
+        overrides: {
+          ...(overrides.title.trim() ? { title: overrides.title } : {}),
+          ...(overrides.body.trim() ? { body: overrides.body } : {}),
+        },
       });
-    return () => {
-      current = false;
-    };
-  }, [api, id, locale, revision]);
+      toaster.show({
+        type: 'success',
+        title: t(restoring ? 'templates.restored' : 'templates.saved'),
+      });
+      setDraft(undefined);
+      reloadPreview();
+      onSaved();
+    } catch (cause) {
+      const changed =
+        typeof cause === 'object' &&
+        cause !== null &&
+        'status' in cause &&
+        cause.status === 409;
+      setSaveError({
+        message: changed
+          ? t('templates.templateChanged')
+          : failureMessage(cause, t('templates.saveFailed')),
+        changed,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
   const names = detail?.locales.map((code) => languageName(code, language));
+  const policies = detail?.policies?.filter(
+    ({ policy }) => policy !== 'sender',
+  );
+  const configured = configuredFamilies(channels);
+  // A kind its sender sends lists the channels it uses; each one's family comes from the configured channels.
+  const senderFamilies = [
+    ...new Set(
+      (detail?.channels ?? []).map(
+        (entry) =>
+          channels?.find((channel) => channel.name === entry.name)
+            ?.channelType ?? entry.type,
+      ),
+    ),
+  ];
   return (
     <>
       <SheetHeader className='border-b pr-12'>
         <SheetTitle className='text-lg'>
           {detail ? text(detail.name) : t('templates.details')}
         </SheetTitle>
-        <SheetDescription>
-          {detail
-            ? [
-                text(detail.category),
-                detail.contributorLabel
-                  ? t('templates.providedBy', {
-                      name: text(detail.contributorLabel),
-                    })
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : t('templates.loading')}
+        <SheetDescription
+          render={<div />}
+          className='flex flex-wrap items-center gap-2'
+        >
+          {detail ? (
+            <>
+              <ToneBadge>{text(detail.category)}</ToneBadge>
+              {detail.contributorLabel ? (
+                <span>
+                  {t('templates.providedBy', {
+                    name: text(detail.contributorLabel),
+                  })}
+                </span>
+              ) : null}
+            </>
+          ) : null}
         </SheetDescription>
         <Button
           variant='ghost'
@@ -467,25 +661,11 @@ function TemplateDetail({
         </Button>
       </SheetHeader>
       <div className='flex-1 space-y-6 overflow-y-auto p-4 sm:p-6'>
-        {error ? (
-          <div role='alert' className='space-y-3'>
-            <p>{t(`templates.${error}`)}</p>
-            {error === 'failed' ? (
-              <Button
-                variant='outline'
-                onClick={() => {
-                  setError(null);
-                  setRevision((value) => value + 1);
-                }}
-              >
-                {t('templates.retry')}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-        {detail && !error ? (
+        {loaded.state !== 'ready' ? (
+          <LoadState loaded={loaded} onRetry={reload} />
+        ) : detail ? (
           <>
-            <dl className='grid gap-4 text-sm'>
+            <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
               {(
                 [
                   ['trigger', detail.trigger],
@@ -493,120 +673,107 @@ function TemplateDetail({
                   ['businessRule', detail.businessRule],
                 ] as const
               ).map(([key, value]) => (
-                <div key={key}>
-                  <dt className='font-medium'>{t(`templates.${key}`)}</dt>
-                  <dd className='mt-1 break-words text-muted-foreground'>
-                    {text(value)}
-                  </dd>
+                <div key={key} className='contents'>
+                  <dt className='text-muted-foreground'>
+                    {t(`templates.${key}`)}
+                  </dt>
+                  <dd className='break-words'>{text(value)}</dd>
                 </div>
               ))}
+              <dt className='text-muted-foreground'>
+                {t('templates.languagePolicy')}
+              </dt>
+              <dd className='space-y-1 break-words'>
+                <p>{text(detail.languagePolicy)}</p>
+                {detail.localeMode === 'combined' ? (
+                  <p className='text-xs text-muted-foreground'>
+                    {t('templates.combined', {
+                      languages: names ? listLanguages(names, language) : '',
+                    })}
+                  </p>
+                ) : detail.locales.length === 1 ? (
+                  <p className='text-xs text-muted-foreground'>
+                    {t('templates.singleLocale', { language: names?.[0] })}
+                  </p>
+                ) : null}
+              </dd>
             </dl>
-            {detail.policies ? (
-              <section className='space-y-2'>
-                <h3 className='text-sm font-medium'>
-                  {t('kinds.policyTitle')}
-                </h3>
-                <ul className='space-y-1.5 text-sm'>
-                  {detail.policies.map((policy) => (
+            <section className='space-y-2'>
+              <h3 className='text-sm font-semibold'>{t('templates.status')}</h3>
+              <ul className='divide-y rounded-lg border'>
+                {(policies?.length
+                  ? policies.map((policy) => ({
+                      family: policy.type,
+                      policy,
+                    }))
+                  : senderFamilies.map((value) => ({
+                      family: value,
+                      policy: undefined,
+                    }))
+                ).map(({ family, policy }) => {
+                  return (
                     <li
-                      key={policy.type}
-                      className='flex flex-wrap items-center justify-between gap-2'
+                      key={family}
+                      className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
                     >
-                      <span>
-                        {t(`channelTypes.${policy.type}`, {
-                          defaultValue: policy.type,
-                        })}
+                      <span className='flex items-center gap-2'>
+                        <FamilyIcon family={family} className='size-4' />
+                        {display.familyName(family)}
                       </span>
-                      <span className='text-muted-foreground'>
-                        {t(`kinds.policies.${policy.policy}`)}
-                        {policy.adjustable
-                          ? ` · ${t('kinds.personCanChange')}`
-                          : ''}
+                      <span className='flex flex-wrap items-center gap-2'>
+                        {policy ? (
+                          <>
+                            <PolicyLabel policy={policy.policy} />
+                            <span className='text-xs text-muted-foreground'>
+                              {t(
+                                policy.adjustable
+                                  ? 'kinds.adjustableShort'
+                                  : 'kinds.notAdjustableShort',
+                              )}
+                            </span>
+                          </>
+                        ) : (
+                          <span className='text-xs text-muted-foreground'>
+                            {t('kinds.policies.sender')}
+                          </span>
+                        )}
+                        {configured ? (
+                          <ToneBadge
+                            tone={
+                              configured.has(family) ? 'success' : 'warning'
+                            }
+                          >
+                            {t(
+                              configured.has(family)
+                                ? 'templates.configured'
+                                : 'templates.unconfigured',
+                            )}
+                          </ToneBadge>
+                        ) : null}
                       </span>
                     </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            <section className='space-y-2'>
-              <h3 className='text-sm font-medium'>{t('templates.status')}</h3>
-              <ul className='space-y-2'>
-                {detail.channels.map((entry) => (
-                  <li
-                    className='flex flex-wrap items-center gap-2 text-sm'
-                    key={entry.name}
-                  >
-                    <span className='break-words'>
-                      {channelText(text, entry)}
-                    </span>
-                    <Badge variant='outline'>
-                      {channelTypeText(text, entry)}
-                    </Badge>
-                    <Badge variant={entry.configured ? 'secondary' : 'outline'}>
-                      {t(
-                        entry.configured
-                          ? 'templates.configured'
-                          : 'templates.unconfigured',
-                      )}
-                    </Badge>
-                    {entry.enabled === null ? null : (
-                      <Badge variant={entry.enabled ? 'secondary' : 'outline'}>
-                        {t(
-                          entry.enabled
-                            ? 'templates.enabled'
-                            : 'templates.disabled',
-                        )}
-                      </Badge>
-                    )}
-                  </li>
-                ))}
+                  );
+                })}
               </ul>
               <p className='text-xs text-muted-foreground'>
                 {t('templates.statusHelp')}
               </p>
             </section>
-            <section className='space-y-2'>
-              <h3 className='text-sm font-medium'>
-                {t('templates.languagePolicy')}
-              </h3>
-              {detail.localeMode === 'combined' ||
-              detail.locales.length === 1 ? (
-                <p className='text-sm'>
-                  {detail.localeMode === 'combined'
-                    ? t('templates.combined', {
-                        languages: names ? listLanguages(names, language) : '',
-                      })
-                    : t('templates.singleLocale', { language: names?.[0] })}
-                </p>
-              ) : null}
-              <p className='text-sm text-muted-foreground'>
-                {text(detail.languagePolicy)}
-              </p>
-            </section>
             <section className='space-y-3'>
               <div className='flex flex-wrap items-center justify-between gap-2'>
-                <h3 className='text-sm font-medium'>
-                  {t('templates.preview')}
-                </h3>
+                <h3 className='text-sm font-semibold'>{t('templates.text')}</h3>
                 {detail.localeMode === 'separate' &&
                 detail.locales.length > 1 ? (
                   <Select
                     value={locale}
                     onValueChange={(value) => {
-                      if (value) {
-                        setPreview(undefined);
-                        setError(null);
-                        setChosenLocale(value);
-                      }
+                      if (value) switchLocale(value);
                     }}
                   >
                     <SelectTrigger
                       size='sm'
                       aria-label={t('templates.language')}
                     >
-                      <span className='text-muted-foreground'>
-                        {t('templates.language')}
-                      </span>
                       <SelectValue>
                         {languageName(locale, language)}
                       </SelectValue>
@@ -621,57 +788,57 @@ function TemplateDetail({
                   </Select>
                 ) : null}
               </div>
-              <p className='text-xs text-muted-foreground'>
-                {t('templates.synthetic')}
-              </p>
-              {preview && preview.requestedLocale === locale ? (
-                <>
-                  <PreviewContent
-                    label={t('templates.preview')}
-                    content={preview.content}
-                  />
-                  {preview.edition && (
-                    <TemplateEditor
-                      key={id + ':' + locale + ':' + preview.edition.revision}
-                      id={id}
-                      locale={locale}
-                      edition={preview.edition}
-                      reload={() => {
-                        setPreview(undefined);
-                        setRevision((value) => value + 1);
-                      }}
-                    />
-                  )}
-                  <details className='rounded-lg border p-3'>
-                    <summary className='cursor-pointer text-sm font-medium'>
-                      {t('templates.definition')}
-                    </summary>
-                    <div className='mt-3'>
-                      <PreviewContent
-                        label={t('templates.definition')}
-                        content={preview.definition}
-                      />
-                    </div>
-                  </details>
-                </>
+              {preview.state === 'error' ? (
+                <LoadState loaded={preview} onRetry={reloadPreview} />
+              ) : !saved || saved.requestedLocale !== locale ? (
+                <LoadState loaded={{ state: 'loading' }} onRetry={reload} />
+              ) : editable && edition && current ? (
+                <TemplateEditor
+                  id={id}
+                  locale={locale}
+                  edition={edition}
+                  variables={detail.variables}
+                  draft={current}
+                  disabled={saving}
+                  onChange={(value) => {
+                    setSaveError(null);
+                    setDraft({ key: draftKey, value });
+                  }}
+                />
               ) : (
-                <p role='status' className='text-sm'>
-                  {t('templates.loading')}
-                </p>
+                <div className='space-y-2'>
+                  <p className='text-xs text-muted-foreground'>
+                    {t('templates.synthetic')}
+                  </p>
+                  <div className='space-y-1 rounded-lg bg-muted p-3 text-sm'>
+                    <p className='font-semibold break-words'>
+                      {saved.content.title}
+                    </p>
+                    <p className='break-words whitespace-pre-wrap'>
+                      {saved.content.body}
+                    </p>
+                  </div>
+                  <p className='text-xs text-muted-foreground'>
+                    {t(
+                      edition
+                        ? 'templates.editForbidden'
+                        : 'templates.notEditable',
+                    )}
+                  </p>
+                </div>
               )}
             </section>
             {detail.variables.length ? (
               <section className='space-y-2'>
-                <h3 className='text-sm font-medium'>
+                <h3 className='text-sm font-semibold'>
                   {t('templates.variables')}
                 </h3>
-                <p className='text-xs text-muted-foreground'>
-                  {t('templates.variablesHelp')}
-                </p>
-                <dl className='grid gap-2 sm:grid-cols-2'>
+                <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm'>
                   {detail.variables.map((variable) => (
-                    <div key={variable.name} className='text-sm'>
-                      <dt className='font-mono text-xs'>{`{{${variable.name}}}`}</dt>
+                    <div key={variable.name} className='contents'>
+                      <dt>
+                        <code className='text-xs'>{`{{${variable.name}}}`}</code>
+                      </dt>
                       <dd className='text-muted-foreground'>
                         {text(variable.description)}
                       </dd>
@@ -680,68 +847,126 @@ function TemplateDetail({
                 </dl>
               </section>
             ) : null}
-            <details className='rounded-lg border p-3 text-sm'>
-              <summary className='cursor-pointer font-medium'>
+            <section className='space-y-2'>
+              <h3 className='text-sm font-semibold'>
                 {t('templates.technical')}
-              </summary>
-              <dl className='mt-3 grid gap-2 text-muted-foreground'>
-                <div>
-                  <dt>{t('templates.templateId')}</dt>
-                  <dd className='font-mono text-xs break-all'>{detail.id}</dd>
-                </div>
-                <div>
-                  <dt>{t('templates.package')}</dt>
-                  <dd className='font-mono text-xs break-all'>
+              </h3>
+              <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 text-sm'>
+                <dt className='text-muted-foreground'>
+                  {t('templates.templateId')}
+                </dt>
+                <dd>
+                  <code className='text-xs break-all'>{detail.id}</code>
+                </dd>
+                <dt className='text-muted-foreground'>
+                  {t('templates.package')}
+                </dt>
+                <dd>
+                  <code className='text-xs break-all'>
                     {detail.contributor}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t('templates.channelNames')}</dt>
-                  <dd className='font-mono text-xs break-all'>
-                    {detail.channels
-                      .map((entry) => `${entry.name} (${entry.type})`)
-                      .join(', ')}
-                  </dd>
-                </div>
+                  </code>
+                </dd>
               </dl>
-            </details>
+            </section>
           </>
-        ) : !error ? (
-          <p role='status'>{t('templates.loading')}</p>
         ) : null}
       </div>
-    </>
-  );
-}
-
-function PreviewContent({
-  label,
-  content,
-}: {
-  readonly label: string;
-  readonly content: NotificationTemplatePreview['content'];
-}): ReactElement {
-  const { t } = useTemplateText();
-  return (
-    <div className='space-y-2 min-w-0' role='group' aria-label={label}>
-      <p className='text-sm font-medium break-words'>{content.title}</p>
-      <pre className='rounded-lg bg-muted p-4 text-sm whitespace-pre-wrap break-words max-h-96 overflow-auto font-sans'>
-        {content.body}
-      </pre>
-      {content.html ? (
-        <details>
-          <summary className='cursor-pointer text-xs text-muted-foreground'>
-            {t('templates.html')}
-          </summary>
-          <pre
-            className='mt-2 rounded-lg bg-muted p-4 text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto'
-            aria-label={t('templates.html')}
-          >
-            {content.html}
-          </pre>
-        </details>
+      {editable && edition && current ? (
+        <div className='space-y-2 border-t bg-background px-4 py-3 sm:px-6'>
+          {saveError ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {saveError.message}{' '}
+              {saveError.changed ? (
+                <Button
+                  variant='link'
+                  className='h-auto p-0'
+                  onClick={() => {
+                    setSaveError(null);
+                    setDraft(undefined);
+                    reloadPreview();
+                  }}
+                >
+                  {t('templates.reload')}
+                </Button>
+              ) : null}
+            </p>
+          ) : null}
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <span
+              className={cn(
+                'text-xs',
+                dirty ? 'text-(--status-warning)' : 'text-muted-foreground',
+              )}
+            >
+              {t(
+                dirty
+                  ? 'templates.unsaved'
+                  : customized
+                    ? 'templates.customized'
+                    : 'templates.builtIn',
+              )}
+            </span>
+            <span className='flex gap-2'>
+              <Button
+                variant='outline'
+                disabled={saving || (!customized && !dirty)}
+                onClick={() => {
+                  if (customized) setConfirmRestore(true);
+                  else setDraft({ key: draftKey, value: savedDraft(edition) });
+                }}
+              >
+                {t('templates.restore')}
+              </Button>
+              <Button
+                disabled={saving || !dirty || unknown.length > 0}
+                onClick={() => void save(current, false)}
+              >
+                {saving ? <Spinner aria-hidden /> : null}
+                {t('templates.save')}
+              </Button>
+            </span>
+          </div>
+        </div>
       ) : null}
-    </div>
+      <DiscardDialog
+        open={pendingLocale !== null}
+        description={t('templates.discardOnLanguage')}
+        onCancel={() => setPendingLocale(null)}
+        onDiscard={() => {
+          setDraft(undefined);
+          if (pendingLocale) setChosenLocale(pendingLocale);
+          setPendingLocale(null);
+        }}
+      />
+      <AlertDialog
+        open={confirmRestore}
+        onOpenChange={(open) => {
+          if (!open) setConfirmRestore(false);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('templates.restoreTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('templates.restoreDescription', {
+                language: languageName(locale, language),
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmRestore(false);
+                void save({ title: '', body: '' }, true);
+              }}
+            >
+              {t('templates.restore')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 

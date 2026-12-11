@@ -109,6 +109,34 @@ it('summarizes channel settings without any secret', () => {
   expect(EmailChannel.contributor).toBe(
     '@nocobase/app-plugin-notification-providers',
   );
+  expect(
+    DingTalkWebhookChannel.summarize({
+      type: 'dingtalk-webhook',
+      webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=tk',
+    } as never),
+  ).toContainEqual({
+    label: expect.objectContaining({ key: 'summary.signingSecret' }),
+    value: 'not set',
+    status: 'unset',
+  });
+});
+
+it('asks for the signing secret of a DingTalk robot without one', () => {
+  const dingtalk = (secret?: string) =>
+    new DingTalkWebhookChannel(
+      { channelName: 'ops', container: new ServiceContainer() },
+      {
+        type: 'dingtalk-webhook',
+        webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=tk',
+        ...(secret ? { secret } : {}),
+      } as never,
+    );
+  expect(dingtalk().diagnose()).toEqual([
+    {
+      message: expect.objectContaining({ key: 'issues.dingtalkSecret' }),
+    },
+  ]);
+  expect(dingtalk('sign-secret').diagnose()).toEqual([]);
 });
 
 it('composes a group message with the title, the body and an external link', () => {

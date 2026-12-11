@@ -77,28 +77,69 @@ function: Notification delivery and inbox
   },
   {
     "key": "notifications.settings",
-    "title": "An administrator reviews notifications settings",
-    "expected": "The notification settings page displays the configured channels and message kinds.",
+    "title": "An administrator reviews the configured channels",
+    "expected": "System settings › Notifications lists every channel from config.yml with its type name, whether it reaches users and its last-24-hour results, with no way to add or edit a channel; the channel name opens its settings with each secret shown only as Set or Not set.",
     "permission": true
+  },
+  {
+    "key": "notifications.channel-attention",
+    "title": "An administrator finds the channels that need fixing",
+    "expected": "A DingTalk channel without a signing secret and an SMS channel without a source of phone numbers are marked Needs attention with a one-line reason, and the SMS channel's Test button is disabled with that reason."
+  },
+  {
+    "key": "notifications.channel-guide",
+    "title": "An administrator copies a config.yml example for a channel type",
+    "expected": "How to add or change a channel offers only the channel types the installed plugins provide plus the retry policy, and each tab's config.yml example and development agent prompt can be copied."
+  },
+  {
+    "key": "notifications.fresh-setup",
+    "title": "An administrator opens notification settings before configuring any channel",
+    "expected": "Only the built-in in-app channel is listed, followed by a note that other channels are added in config.yml with a How to add a channel button, and the retry policy is marked Default."
+  },
+  {
+    "key": "notifications.kinds-columns",
+    "title": "An administrator compares the channel policies of notification kinds",
+    "expected": "The table has one column per message family the kinds use, shows Always, On by default or Off by default in each, marks a family without a configured channel as No channel set up, and a disabled channel adds no column of its own."
   },
   {
     "key": "notifications.preview",
     "title": "An administrator previews a message template",
-    "expected": "The preview renders the template with the supplied sample values.",
+    "expected": "The kind drawer previews its text with sample data; edited text previews as typed, and an unknown variable is reported in the preview while the rest of the drawer stays.",
     "permission": true
+  },
+  {
+    "key": "notifications.kind-text-edit",
+    "title": "An administrator changes the text of a notification kind",
+    "expected": "After the title or body is edited and saved, a Text saved message appears, the drawer reads Using custom text and the preview shows the new text with sample data.",
+    "permission": true
+  },
+  {
+    "key": "notifications.kind-text-discard",
+    "title": "An administrator leaves a notification kind with unsaved text",
+    "expected": "Closing the drawer or switching its language with unsaved text asks to discard the changes first; Keep editing leaves the text as typed."
+  },
+  {
+    "key": "notifications.kind-text-restore",
+    "title": "An administrator restores the built-in text of a notification kind",
+    "expected": "After confirming, the custom title and body are removed and the drawer reads Using the built-in text."
   },
   {
     "key": "notifications.test-channel",
     "title": "An administrator sends a test notification",
-    "expected": "The configured test destination receives the previewed notification.",
+    "expected": "The test dialog says who receives the test and cannot be closed while sending; afterwards the channel's last-24-hour counts and the delivery log include the test.",
     "permission": true,
     "requires": ["mail"]
   },
   {
     "key": "notifications.retry-delivery",
     "title": "An administrator retries a failed notification delivery",
-    "expected": "The delivery history shows a fresh attempt for the same message.",
+    "expected": "After a reason is entered, the delivery shows a fresh attempt and the reason in its retry audit, and the failure count above the tabs and on the Delivery log tab goes down.",
     "permission": true
+  },
+  {
+    "key": "notifications.deliveries-pages",
+    "title": "An administrator pages through the delivery log",
+    "expected": "The log shows the total, the rows per page and Page x of y; moving between pages or changing a filter shows only that page's deliveries, and an in-app delivery names its recipient user."
   },
   {
     "key": "notifications.retry-required-channel",

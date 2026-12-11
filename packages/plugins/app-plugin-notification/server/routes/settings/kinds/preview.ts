@@ -21,6 +21,7 @@ import {
   readAccess,
   kindParams,
   access,
+  NotificationTemplateInvalidError,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
   defineApiRoutes,
@@ -51,9 +52,13 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'Preview a notification kind',
       operationId: 'notificationsPreviewKind',
-      description: `Renders the kind with its registered sample data only, never a business record. An unsupported locale uses the kind's first locale. Never sends a message or changes anything. ${readAccess}`,
+      description: `Renders the kind with its registered sample data only, never a business record. An unsupported locale uses the kind's first locale. \`draft\` renders unsaved application defaults instead of the saved ones. Never sends a message or changes anything. ${readAccess}`,
       responses: {
         200: dataResponse(previewSchema),
+        400: apiErrorResponse(
+          400,
+          'The draft does not render, such as one naming an unknown variable (`INVALID_TEMPLATE`).',
+        ),
         404: apiErrorResponse(
           404,
           'No kind has this id (`NOTIFICATION_KIND_NOT_FOUND`).',
@@ -63,14 +68,27 @@ const route: AppApiRouteContribution<
     }),
     apiValidator('param', kindParams),
     apiValidator('json', previewInput),
-    async (context) =>
-      context.json({
-        data:
-          (await kinds().preview(
-            context.req.valid('param').kindId,
-            context.req.valid('json').locale,
-          )) ?? kindNotFound(context as Context),
-      }),
+    async (context) => {
+      const { locale, draft } = context.req.valid('json');
+      try {
+        return context.json({
+          data:
+            (await kinds().preview(
+              context.req.valid('param').kindId,
+              locale,
+              draft,
+            )) ?? kindNotFound(context as Context),
+        });
+      } catch (error) {
+        if (!(error instanceof NotificationTemplateInvalidError)) throw error;
+        throw notificationApiError(context as Context, {
+          status: 'INVALID_ARGUMENT',
+          reason: 'INVALID_TEMPLATE',
+          key: 'errors.invalidTemplate',
+          cause: error,
+        });
+      }
+    },
   );
   return new Hono().route('/', router);
 });

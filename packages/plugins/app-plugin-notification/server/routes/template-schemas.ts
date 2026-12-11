@@ -18,9 +18,32 @@ export const templateQuery: z.ZodObject<{
   channel: z.string().max(200).optional(),
 });
 export const previewInput: z.ZodObject<
-  { locale: z.ZodString },
+  {
+    locale: z.ZodString;
+    draft: z.ZodOptional<
+      z.ZodObject<
+        {
+          title: z.ZodOptional<z.ZodString>;
+          body: z.ZodOptional<z.ZodString>;
+        },
+        z.core.$strict
+      >
+    >;
+  },
   z.core.$strict
-> = z.strictObject({ locale: z.string().min(1).max(50) });
+> = z.strictObject({
+  locale: z.string().min(1).max(50),
+  draft: z
+    .strictObject({
+      title: z.string().max(2000).optional(),
+      body: z.string().max(16000).optional(),
+    })
+    .optional()
+    .meta({
+      description:
+        'Unsaved application defaults to preview instead of the saved ones, for a kind whose text can be edited. An empty part uses the built-in text.',
+    }),
+});
 export const templateContentSchema: z.ZodType<NotificationTemplateContent> =
   z.object({
     title: z.string(),

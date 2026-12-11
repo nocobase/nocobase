@@ -1,5 +1,6 @@
 import type {
   ChannelConfigSummaryItem,
+  ChannelIssue,
   ChannelContext,
   ChannelInstance,
   NotificationContent,
@@ -27,8 +28,9 @@ import type { PreparedImMessage } from '../channel.js';
 import { formatImText } from '../channel.js';
 import { evaluateJsonResult } from '../result.js';
 import {
-  maskedSecret,
   PROVIDERS_CONTRIBUTOR,
+  secretItem,
+  settingItem,
   webhookOrigin,
 } from '../../summary.js';
 import { composeImMessage } from '../channel.js';
@@ -128,8 +130,8 @@ export class DingTalkWebhookChannel implements ChannelInstance<
     config: DingTalkWebhookChannelConfig,
   ): readonly ChannelConfigSummaryItem[] {
     return [
-      { label: 'webhookUrl', value: webhookOrigin(config.webhookUrl) },
-      { label: 'secret', value: maskedSecret(config.secret) },
+      settingItem('webhook', webhookOrigin(config.webhookUrl)),
+      secretItem('signingSecret', config.secret),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(
@@ -154,6 +156,19 @@ export class DingTalkWebhookChannel implements ChannelInstance<
     input: ChannelPreparationInput<ImMessage, ImRecipient>,
   ): Promise<PreparedImMessage> {
     return prepareImMessage(input);
+  }
+  /** DingTalk refuses unsigned messages to a robot that has signing on, the usual security setting. */
+  diagnose(): readonly ChannelIssue[] {
+    return this.config.secret
+      ? []
+      : [
+          {
+            message: notificationProviderText(
+              'issues.dingtalkSecret',
+              "No signing secret is set. A DingTalk robot with signing turned on rejects every message without it: set secret to the robot's signing secret, or protect the robot with keywords or an IP allowlist instead.",
+            ),
+          },
+        ];
   }
   /** A group webhook reaches no user; a test send posts the text to its group. */
   compose(content: NotificationContent): ImMessage {

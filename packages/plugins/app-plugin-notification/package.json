@@ -182,7 +182,8 @@
     "@base-ui/react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "react-router": "catalog:"
+    "react-router": "catalog:",
+    "@tanstack/react-table": "catalog:"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",

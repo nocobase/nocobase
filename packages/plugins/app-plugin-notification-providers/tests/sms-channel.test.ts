@@ -126,6 +126,20 @@ describe('SMS channel configuration', () => {
     expect(summary).not.toMatch(
       /LTAIexample|aliyun-secret|AKIDsecretid|tencent-secret/u,
     );
+    // Each secret says only whether it is set, and every label is a translation key.
+    expect(SmsChannel.summarize(aliyun)).toContainEqual({
+      label: expect.objectContaining({ key: 'summary.accessKeySecret' }),
+      value: '••••••',
+      status: 'set',
+    });
+    expect(
+      SmsChannel.summarize({ ...aliyun, aliyun: {} } as SmsChannelConfig),
+    ).toContainEqual(
+      expect.objectContaining({
+        label: expect.objectContaining({ key: 'summary.accessKeyId' }),
+        status: 'unset',
+      }),
+    );
   });
 });
 
@@ -292,6 +306,27 @@ describe('SMS notifications', () => {
     });
     return container;
   }
+
+  it('reports why it cannot reach users or send a test yet', () => {
+    expect(channel(aliyun).diagnose()).toEqual([
+      expect.objectContaining({
+        message: expect.objectContaining({ key: 'issues.smsNoPhoneDirectory' }),
+        blocksTest: true,
+      }),
+    ]);
+    const { notification: _notification, ...codeOnly } = aliyun.templates;
+    expect(
+      channel({ ...aliyun, templates: codeOnly }, containerWith({})).diagnose(),
+    ).toEqual([
+      expect.objectContaining({
+        message: expect.objectContaining({
+          key: 'issues.smsNoNotificationTemplate',
+        }),
+        blocksTest: true,
+      }),
+    ]);
+    expect(channel(aliyun, containerWith({})).diagnose()).toEqual([]);
+  });
 
   it('resolves users to their verified numbers and skips those without one', async () => {
     const found = await channel(

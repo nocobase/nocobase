@@ -161,11 +161,12 @@ export interface NotificationStore {
     before?: NotificationLogCursor,
   ): Promise<readonly NotificationLogRecord[]>;
   getDelivery(id: string): Promise<NotificationDeliveryRecord | undefined>;
-  /** Deliveries newest first, ties broken by id, starting after `before` when given. */
+  /** Deliveries newest first, ties broken by id, starting after `before` when given, skipping `offset` rows. */
   listDeliveryLog?(
     filter: NotificationDeliveryFilter,
     limit: number,
     before?: NotificationLogCursor,
+    offset?: number,
   ): Promise<readonly NotificationDeliveryLogRecord[]>;
   /** Deliveries matching `filter` per status, ignoring its `statuses`. */
   countDeliveryStatuses?(
@@ -409,6 +410,7 @@ export class DatabaseNotificationStore implements NotificationStore {
     filter: NotificationDeliveryFilter,
     limit: number,
     before?: NotificationLogCursor,
+    offset?: number,
   ): Promise<readonly NotificationDeliveryLogRecord[]> {
     // Only what the list shows: the recipient and message snapshots can be large and the response drops them.
     let query = this.deliveryLogQuery(filter, true)
@@ -422,6 +424,7 @@ export class DatabaseNotificationStore implements NotificationStore {
       .orderBy('d.createdAt', 'desc')
       .orderBy('d.id', 'desc')
       .limit(limit);
+    if (offset) query = query.offset(offset);
     if (before)
       query = query.where((builder) =>
         builder.or([

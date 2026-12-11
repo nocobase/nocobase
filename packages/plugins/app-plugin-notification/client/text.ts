@@ -65,3 +65,30 @@ export function formatTime(value: string | undefined, locale: string): string {
         timeStyle: 'medium',
       });
 }
+
+const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * 24 * 60 * 60 * 1000],
+  ['month', 30 * 24 * 60 * 60 * 1000],
+  ['day', 24 * 60 * 60 * 1000],
+  ['hour', 60 * 60 * 1000],
+  ['minute', 60 * 1000],
+];
+
+/** How long ago `value` was, such as "10 minutes ago", in the interface language; "now" under a minute. */
+export function formatRelativeTime(
+  value: string | undefined,
+  locale: string,
+  now: number = Date.now(),
+): string {
+  if (!value) return '—';
+  const time = new Date(value).getTime();
+  if (Number.isNaN(time)) return value;
+  const format = new Intl.RelativeTimeFormat(locale || 'en-US', {
+    numeric: 'auto',
+  });
+  const elapsed = time - now;
+  for (const [unit, size] of RELATIVE_UNITS)
+    if (Math.abs(elapsed) >= size)
+      return format.format(Math.trunc(elapsed / size), unit);
+  return format.format(0, 'second');
+}

@@ -17,7 +17,11 @@ import {
   validateNotificationIdempotencyKey,
 } from './idempotency.js';
 import { notificationUserLocalesToken } from './tokens.js';
-import type { NotificationContent } from './channel-type.js';
+import type {
+  ChannelConfigSummaryItem,
+  ChannelIssue,
+  NotificationContent,
+} from './channel-type.js';
 import type {
   NotificationPreferenceChange,
   NotificationPreferencesView,
@@ -38,6 +42,7 @@ import {
   type NotificationRegistry,
 } from './registry.js';
 import { createNotificationRouter } from './router.js';
+import { NOTIFICATION_NAMESPACE } from './types.js';
 import {
   createDatabaseNotificationStore,
   summarizeNotificationDeliveries,
@@ -73,9 +78,12 @@ export interface NotificationChannelView {
   readonly typeLabel?: string | NotificationI18nText;
   readonly contributor?: string;
   readonly enabled: boolean;
-  readonly summary: readonly {
-    readonly label: string | NotificationI18nText;
-    readonly value: string;
+  readonly summary: readonly ChannelConfigSummaryItem[];
+  /** What an administrator should fix in the channel's configuration; empty when nothing is known to be wrong. */
+  readonly issues: readonly {
+    readonly message: string | NotificationI18nText;
+    /** The test is off until it is fixed. */
+    readonly blocksTest: boolean;
   }[];
   /** Whether a test send can reach it: the type composes a message, and reaches users or a fixed group. */
   readonly testable: boolean;
@@ -88,6 +96,14 @@ export interface NotificationChannelView {
     readonly pending: number;
     readonly unknown: number;
   };
+}
+
+/** A channel type an installed plugin provides, as the settings page's channel guide lists it. */
+export interface NotificationChannelTypeView {
+  readonly type: string;
+  /** The message family: `in-app`, `email`, `web-push`, `im`, `sms`. */
+  readonly channelType: string;
+  readonly typeLabel?: string | NotificationI18nText;
 }
 
 export interface NotificationDeliverySettingsView {
@@ -886,12 +902,23 @@ export class NotificationManager<
           : this.registry.describe(config);
       const enabled = config.enabled !== false;
       let audience: ReturnType<ChannelManager['audience']>;
+      const issues: ChannelIssue[] = [];
+      if (enabled && !described)
+        issues.push({
+          message: issueText('channelIssues.unknownType'),
+          blocksTest: true,
+        });
       if (enabled && described)
         try {
           await this.ensureRuntime(name);
           audience = this.channelManager.audience(name);
+          issues.push(...this.channelManager.diagnose(name));
         } catch {
           audience = undefined;
+          issues.push({
+            message: issueText('channelIssues.startFailed'),
+            blocksTest: true,
+          });
         }
       const count = (statuses: readonly string[]): number =>
         counts
@@ -909,7 +936,13 @@ export class NotificationManager<
           : {}),
         enabled,
         summary: described?.summary ?? [],
-        testable: audience?.compose !== undefined,
+        issues: issues.map((issue) => ({
+          message: issue.message,
+          blocksTest: issue.blocksTest === true,
+        })),
+        testable:
+          audience?.compose !== undefined &&
+          !issues.some((issue) => issue.blocksTest),
         reachesUsers:
           audience?.compose !== undefined &&
           audience.resolveUsers !== undefined,
@@ -922,6 +955,15 @@ export class NotificationManager<
       });
     }
     return views;
+  }
+
+  /** The channel types the installed plugins provide, which `notification.channels` may use. */
+  channelTypes(): readonly NotificationChannelTypeView[] {
+    return this.registry.listChannelTypes().map((item) => ({
+      type: item.type,
+      channelType: item.messageType,
+      ...(item.label === undefined ? {} : { typeLabel: item.label }),
+    }));
   }
 
   /** Retry and job settings deliveries use, with their defaults filled in. */
@@ -1600,4 +1642,16 @@ export function createNotificationManager<
   options: NotificationManagerOptions<TChannels>,
 ): NotificationManager<TChannels> {
   return new NotificationManager(options);
+}
+
+const CHANNEL_ISSUES = {
+  'channelIssues.unknownType':
+    'No installed plugin provides this channel type. Install the plugin that provides it, or correct the type in config.yml.',
+  'channelIssues.startFailed':
+    'The channel could not start with its configuration. Check its settings in config.yml and the server log.',
+} as const;
+
+/** A channel problem in this plugin's server locales, for the settings page to show in the reader's language. */
+function issueText(key: keyof typeof CHANNEL_ISSUES): NotificationI18nText {
+  return { ns: NOTIFICATION_NAMESPACE, key, defaultValue: CHANNEL_ISSUES[key] };
 }

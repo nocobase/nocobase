@@ -29,6 +29,12 @@ const idID: NotificationServerResource = {
     read: 'Lihat',
     manage: 'Kelola',
   },
+  channelIssues: {
+    unknownType:
+      'Tidak ada plugin terpasang yang menyediakan jenis kanal ini. Pasang plugin penyedianya atau perbaiki jenisnya di config.yml.',
+    startFailed:
+      'Kanal tidak dapat dimulai dengan konfigurasinya. Periksa pengaturannya di config.yml dan log server.',
+  },
 };
 
 export default idID;

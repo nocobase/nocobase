@@ -6,7 +6,7 @@ export type { EmailChannelReferenceConfig } from './reference-config.js';
 import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
 import type { ChannelContext } from '@nocobase/app-plugin-notification';
 import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
-import { PROVIDERS_CONTRIBUTOR } from '../summary.js';
+import { PROVIDERS_CONTRIBUTOR, settingItem } from '../summary.js';
 import { MailSenderChannel, RESEND_CAPABILITIES } from './sender-channel.js';
 
 /** A notification channel that sends through a named application mailer, or `mailers.default`. */
@@ -17,7 +17,7 @@ export class EmailChannel extends MailSenderChannel {
   static summarize(
     config: EmailChannelReferenceConfig,
   ): readonly ChannelConfigSummaryItem[] {
-    return [{ label: 'mailer', value: config.mailer ?? 'mailers.default' }];
+    return [settingItem('mailer', config.mailer ?? 'mailers.default')];
   }
   static validateConfig(config: EmailChannelReferenceConfig): void {
     validateEmailChannelReference(config);
