@@ -178,6 +178,66 @@ describe('the sign-in methods of the Authentication page', () => {
   });
 });
 
+describe('what the sign-in page shows', () => {
+  const entries = () =>
+    [...screen.getByTestId('sign-in-page-entries').children].map(
+      (entry) => entry.textContent,
+    );
+  const platform: AuthenticationSignInMethod = {
+    id: 'platform-sso',
+    title: {
+      key: 'platformSso.title',
+      ns: 'platform',
+      defaultValue: 'Platform single sign-on',
+    },
+    status: 'enabled',
+    signInEntry: true,
+    providers: [],
+  };
+
+  it('lists the entry a plugin adds to the sign-in page instead of reporting no third-party sign-in', () => {
+    i18n.resource = enUS;
+    show(
+      <MethodsTab
+        settings={{
+          ...settings,
+          methods: [platform, method('sso', 'sso', [])],
+        }}
+      />,
+    );
+    expect(entries()).toEqual([
+      'Email or username and password',
+      'No account? Register',
+      'Forgot password',
+      'Platform single sign-on',
+    ]);
+  });
+
+  it('lists the configured providers by whether the sign-in page has their button', () => {
+    i18n.resource = enUS;
+    show(<MethodsTab settings={settings} />);
+    expect(entries().slice(3)).toEqual([
+      'Sign in with acme-sso',
+      'Sign in with github (configured, no button on the sign-in page)',
+    ]);
+  });
+
+  it('says third-party sign-in is not shown when nothing adds an entry', () => {
+    i18n.resource = enUS;
+    show(
+      <MethodsTab
+        settings={{
+          ...settings,
+          methods: [{ ...platform, status: 'notConfigured' }],
+        }}
+      />,
+    );
+    expect(entries().slice(3)).toEqual([
+      'Third-party sign-in buttons (not shown)',
+    ]);
+  });
+});
+
 describe('the sign-in methods in Chinese', () => {
   it('translates what a method needs besides its code', () => {
     i18n.resource = zhCN;
