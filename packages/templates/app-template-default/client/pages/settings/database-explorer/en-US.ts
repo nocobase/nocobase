@@ -142,6 +142,8 @@ export default {
     tableNotFound: 'This table does not exist on the connection',
     unresolvable:
       'This table’s stored definition does not match the database, so it cannot be shown. Ask an administrator to reconcile them.',
+    nameConflict:
+      'A table’s name does not fit the connection’s naming rules, or two tables get the same name under them, so the tables cannot be listed. Rename the table or change the connection’s naming settings.',
     readDenied: 'The database account is not allowed to read this schema',
     invalidRequest: 'The database refused this request',
     timeout: 'The database did not answer in time',

@@ -138,6 +138,8 @@ export default {
     tableNotFound: '该连接中不存在这张数据表',
     unresolvable:
       '这张表保存的定义与数据库不一致，无法显示。请联系管理员核对。',
+    nameConflict:
+      '有数据表的名称不符合该连接的命名规则，或有两张表按规则会得到同一个名称，因此无法列出数据表。请重命名该表，或调整连接的命名设置。',
     readDenied: '数据库账号无权读取该 Schema',
     invalidRequest: '数据库拒绝了这次请求',
     timeout: '数据库未能及时响应',

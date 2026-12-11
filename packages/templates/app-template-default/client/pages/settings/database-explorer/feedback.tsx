@@ -28,6 +28,7 @@ const notices: Record<Notice, readonly [LucideIcon, boolean]> = {
   connectionNotFound: [Unplug, true],
   tableNotFound: [SearchX, true],
   unresolvable: [FileWarning, true],
+  nameConflict: [FileWarning, true],
   readDenied: [ShieldAlert, true],
   invalidRequest: [CircleAlert, true],
   timeout: [Clock, true],

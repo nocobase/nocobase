@@ -51,7 +51,11 @@ const external = {
   dialect: 'postgres',
   schemaManagement: 'external',
 };
-const apiError = (status: number, reason: string) =>
+const apiError = (
+  status: number,
+  reason: string,
+  metadata?: Record<string, unknown>,
+) =>
   Response.json(
     {
       error: {
@@ -59,6 +63,7 @@ const apiError = (status: number, reason: string) =>
         reason,
         domain: 'databaseExplorer',
         message: reason,
+        ...(metadata ? { metadata } : {}),
       },
     },
     { status },
@@ -756,6 +761,18 @@ const ordersDetail = () =>
           fields: ['status'],
           db: { predicate: 'deleted_at IS NULL', partial: true },
         },
+        {
+          // Fields and expressions are listed apart; `db.keys` keeps the index order.
+          name: 'idx_orders_code',
+          fields: ['status'],
+          expressions: ['lower(code)'],
+          db: {
+            keys: [
+              { expression: 'lower(code)' },
+              { field: 'status', order: 'desc' },
+            ],
+          },
+        },
       ],
     },
   );
@@ -799,7 +816,9 @@ it('shows comments, field descriptions, attributes, indexes and constraints, and
                   default: { expression: '0' },
                 },
               ],
-              uniqueConstraints: [],
+              uniqueConstraints: [
+                { name: 'uq_orders_order_no', columns: ['order_no'] },
+              ],
               indexes: [
                 {
                   name: 'idx_orders_customer',
@@ -807,6 +826,17 @@ it('shows comments, field descriptions, attributes, indexes and constraints, and
                   unique: false,
                   valid: true,
                   method: 'btree',
+                  // PostgreSQL reports a partial index by its predicate alone.
+                  predicate: 'customer_id IS NOT NULL',
+                },
+                {
+                  name: 'uq_orders_order_no',
+                  keys: [{ columnName: 'order_no' }],
+                  unique: true,
+                  backsConstraint: {
+                    kind: 'unique',
+                    name: 'uq_orders_order_no',
+                  },
                 },
               ],
               foreignKeys: [
@@ -875,6 +905,9 @@ it('shows comments, field descriptions, attributes, indexes and constraints, and
   expect(
     within(indexes).getByText('(status) WHERE deleted_at IS NULL'),
   ).toBeInTheDocument();
+  expect(
+    within(indexes).getByText('(lower(code), status DESC)'),
+  ).toBeInTheDocument();
   const constraints = screen.getByRole('list', { name: 'Constraints' });
   expect(
     within(constraints).getByText('uq_orders_order_no'),
@@ -897,8 +930,18 @@ it('shows comments, field descriptions, attributes, indexes and constraints, and
       'ON DELETE SET NULL · ON UPDATE NO ACTION',
     ),
   ).toBeInTheDocument();
+  const physicalIndexes = screen.getByRole('list', { name: 'Indexes' });
+  expect(within(physicalIndexes).getByText('Valid')).toBeInTheDocument();
+  expect(within(physicalIndexes).getByText('Partial')).toBeInTheDocument();
+  // A unique key backed by an index is still listed as a constraint, by its own name.
+  const physicalConstraints = screen.getByRole('list', {
+    name: 'Unique and check constraints',
+  });
   expect(
-    within(screen.getByRole('list', { name: 'Indexes' })).getByText('Valid'),
+    within(physicalConstraints).getByText('uq_orders_order_no'),
+  ).toBeInTheDocument();
+  expect(
+    within(physicalConstraints).getByText('(order_no)'),
   ).toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
@@ -1000,4 +1043,17 @@ it('rereads the list and the open table, bypassing the server’s cache, when Re
   expect(
     await screen.findByRole('table', { name: 'Fields of orders' }),
   ).toBeInTheDocument();
+});
+
+it('names a table naming conflict that stops the whole list, without offering a retry', async () => {
+  await mount(({ path }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    return apiError(400, 'COLLECTION_UNRESOLVABLE', {
+      issues: ['COLLECTION_NAME_CONFLICT'],
+    });
+  });
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'does not fit the connection’s naming rules',
+  );
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });

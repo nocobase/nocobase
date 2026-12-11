@@ -82,11 +82,10 @@ function PhysicalSections({
   t: Translate;
 }): ReactElement {
   const primary = new Set(schema.primaryKey?.columns ?? []);
-  const uniqueConstraints = schema.uniqueConstraints.filter(
-    // An index that backs a constraint is listed with the indexes already.
-    (constraint) =>
-      constraint.name === undefined || !backed(schema, constraint.name),
-  );
+  // Every unique constraint is listed by its own name, including one an index backs: the index row names the
+  // index, which need not share the constraint's name, and a table with only named unique keys would otherwise
+  // show no constraints at all.
+  const uniqueConstraints = schema.uniqueConstraints;
   return (
     <div>
       <Section
@@ -173,15 +172,6 @@ function PhysicalSections({
         />
       ) : null}
     </div>
-  );
-}
-
-function backed(schema: PhysicalSchema, name: string): boolean {
-  return schema.indexes.some((index) =>
-    [
-      ...(index.backsConstraints ?? []),
-      ...(index.backsConstraint ? [index.backsConstraint] : []),
-    ].some((reference) => reference.name === name),
   );
 }
 
@@ -276,7 +266,8 @@ function IndexItem({ index, t }: { index: Index; t: Translate }): ReactElement {
           {index.unique ? (
             <Tag tone='key'>{t('databaseExplorer.attribute.unique')}</Tag>
           ) : null}
-          {index.partial ? (
+          {/* PostgreSQL reports a partial index by its predicate alone. */}
+          {index.partial || index.predicate ? (
             <Tag tone='caution'>{t('databaseExplorer.index.partial')}</Tag>
           ) : null}
           {index.valid === undefined ? null : (

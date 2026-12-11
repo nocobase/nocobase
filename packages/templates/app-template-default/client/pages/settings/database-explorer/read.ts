@@ -87,6 +87,7 @@ export type Failure =
   | 'connectionNotFound'
   | 'tableNotFound'
   | 'unresolvable'
+  | 'nameConflict'
   | 'readDenied'
   | 'invalidRequest'
   | 'timeout'
@@ -104,7 +105,12 @@ export function describeFailure(error: unknown): Failure {
     case 'COLLECTION_NOT_FOUND':
       return 'tableNotFound';
     case 'COLLECTION_UNRESOLVABLE':
-      return 'unresolvable';
+      // A naming conflict breaks the whole listing, not one table's definition, so it is named on its own.
+      return resolutionIssues(error.payload).includes(
+        'COLLECTION_NAME_CONFLICT',
+      )
+        ? 'nameConflict'
+        : 'unresolvable';
     case 'SCHEMA_READ_DENIED':
       return 'readDenied';
     case 'INVALID_LIST_OPTIONS':
@@ -120,6 +126,16 @@ export function describeFailure(error: unknown): Failure {
       // A stale page token among them: reading again starts the listing over, which is what retrying does.
       return 'failed';
   }
+}
+
+/** The resolution issue codes a `COLLECTION_UNRESOLVABLE` answer lists in `error.metadata.issues`. */
+function resolutionIssues(payload: unknown): string[] {
+  const issues = (
+    payload as { error?: { metadata?: { issues?: unknown } } } | undefined
+  )?.error?.metadata?.issues;
+  return Array.isArray(issues)
+    ? issues.filter((issue): issue is string => typeof issue === 'string')
+    : [];
 }
 
 /**

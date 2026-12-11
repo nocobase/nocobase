@@ -270,6 +270,35 @@ export interface IndexRow {
   readonly predicate?: string;
 }
 
+type IndexDefinition = NonNullable<Definition['indexes']>[number];
+
+/**
+ * An index's keys in index order. The resolved `db.keys` keeps the order the
+ * database reported, mixing fields and expressions; `fields` and `expressions`
+ * are split apart, so they are only the fallback when `db.keys` is absent.
+ */
+function indexKeys(index: IndexDefinition, ordered: unknown): string[] {
+  if (Array.isArray(ordered) && ordered.length) {
+    return ordered.flatMap((key: unknown) => {
+      if (typeof key !== 'object' || key === null) return [];
+      const { field, expression, order } = key as Record<string, unknown>;
+      const text =
+        typeof field === 'string' ? field : expressionText(expression);
+      if (text === undefined) return [];
+      return [order === 'desc' ? `${text} DESC` : text];
+    });
+  }
+  return [
+    ...(index.fields ?? []).map((field) =>
+      index.order?.[field] === 'desc' ? `${field} DESC` : field,
+    ),
+    ...(index.expressions ?? []).flatMap((expression) => {
+      const text = expressionText(expression);
+      return text === undefined ? [] : [text];
+    }),
+  ];
+}
+
 /** The secondary indexes a definition declares. Keys behind constraints are listed with the constraints instead. */
 export function indexRows(definition: Definition): IndexRow[] {
   return (definition.indexes ?? []).map((index) => {
@@ -281,13 +310,7 @@ export function indexRows(definition: Definition): IndexRow[] {
       ...(index.type ? { method: index.type } : {}),
       unique: db.unique === true,
       partial: db.partial === true || predicate !== undefined,
-      keys: [
-        ...(index.fields ?? []),
-        ...(index.expressions ?? []).flatMap((expression) => {
-          const text = expressionText(expression);
-          return text === undefined ? [] : [text];
-        }),
-      ],
+      keys: indexKeys(index, db.keys),
       ...(predicate === undefined ? {} : { predicate }),
     };
   });
