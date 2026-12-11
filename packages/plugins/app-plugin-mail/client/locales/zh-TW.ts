@@ -100,8 +100,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     allMail: '所有郵件',
     search: '搜尋郵件',
     participant: '參與者',
-    participantHint:
-      '完整的電子郵件地址或@domain。僅符合寄件者、收件者和副本。',
+    participantPlaceholder: '寄件人、收件人或 @網域',
     participantInvalid: '輸入有效的完整電子郵件地址或@domain。',
     unreadOnly: '未讀',
     starredOnly: '已加星標',

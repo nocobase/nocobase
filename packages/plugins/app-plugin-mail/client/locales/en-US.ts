@@ -107,8 +107,7 @@ const ownEnUS = {
     allMail: 'All mail',
     search: 'Search mail',
     participant: 'Participant',
-    participantHint:
-      'Full email address or @domain. Matches From, To and Cc only.',
+    participantPlaceholder: 'Sender, recipient or @domain',
     participantInvalid: 'Enter a valid full email address or @domain.',
     unreadOnly: 'Unread',
     starredOnly: 'Starred',
