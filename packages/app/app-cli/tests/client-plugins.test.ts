@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   clientPluginEntrySpecifier,
@@ -79,12 +80,16 @@ function sourceWith(...shortNames: string[]): string {
   return `${HEADER}\n${imports}\nconst clientPlugins: AppClientPlugins = defineClientPlugins(${array});\n\nexport default clientPlugins;\n`;
 }
 
-// Exercise Node's native ESM loader without Vitest's URL transforms or fallback module lookup paths.
+// Exercise Node's ESM loader without Vitest's URL transforms or fallback module lookup paths. The editor's source in
+// `@nocobase/app-server` names its TypeScript modules by their `.js` output, so tsx maps those names; it does not lend
+// the application a TypeScript.
 function checkEditorInNode(appRoot: string, assertion: string): void {
   const editorUrl = new URL('../src/lib/client-plugins.ts', import.meta.url);
   execFileSync(
     process.execPath,
     [
+      '--import',
+      pathToFileURL(require.resolve('tsx/esm')).href,
       '--input-type=module',
       '--eval',
       `import assert from 'node:assert/strict';

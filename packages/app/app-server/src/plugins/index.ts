@@ -36,8 +36,20 @@ export {
 export {
   APPLICATION_SOURCE_DIRECTORIES,
   findPluginSourceReferences,
-  type PluginSourceReferenceOptions,
 } from './source-references.js';
+export {
+  addPluginSourceEntry,
+  CLI_PLUGIN_SOURCE,
+  CLIENT_PLUGIN_SOURCE,
+  listPluginSourceEntries,
+  localNameFor,
+  PLUGIN_SOURCE_DEFINITIONS,
+  removePluginSourceEntry,
+  SERVER_PLUGIN_SOURCE,
+  type PluginSourceDefinition,
+  type PluginSourceEdit,
+  type PluginSourceEntry,
+} from './source-entries.js';
 export type * from './types.js';
 
 import type { Hono } from 'hono';

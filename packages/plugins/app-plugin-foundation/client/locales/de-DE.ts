@@ -95,8 +95,6 @@ const deDE: LocaleResource<typeof enUS> = {
     close: 'Schließen',
   },
   commands: {
-    referencesUnknown:
-      'Dieses Deployment wurde erstellt, bevor festgehalten wurde, welche Plugins der eigene Code der Anwendung importiert, daher lässt sich das hier nicht prüfen. Verweigert plugin unregister im Quellprojekt, nennt es die Dateien, die zuerst zu ändern sind.',
     title: 'Befehle für {{title}}',
     description:
       'Führen Sie jeden Befehl einzeln im Code-Verzeichnis der Anwendung aus und starten Sie sie danach neu; für die Live-Anwendung erneut bauen und bereitstellen.',

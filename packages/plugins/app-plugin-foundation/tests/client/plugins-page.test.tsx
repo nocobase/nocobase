@@ -73,7 +73,6 @@ async function renderPage(
     readonly deployed?: boolean;
     readonly locale?: string;
     readonly packageManager?: 'pnpm' | 'npm' | 'yarn';
-    readonly referencesKnown?: boolean;
     /** Answers the request with this response instead of the list, from the call it numbers (1 is the first). */
     readonly respond?: (
       call: number,
@@ -98,7 +97,6 @@ async function renderPage(
           meta: {
             deployed: options.deployed ?? false,
             packageManager: options.packageManager ?? 'pnpm',
-            referencesKnown: options.referencesKnown ?? true,
           },
         };
       }),
@@ -336,20 +334,6 @@ describe('plugins page', () => {
       'the application’s own code imports it in client/pages/me/appearance.tsx. Remove that import first.',
     );
     expect(within(dialog).queryByText(/plugin unregister/)).toBeNull();
-  });
-
-  it('says when a deployment cannot tell whether the application’s code imports a plugin', async () => {
-    await renderPage({ deployed: true, referencesKnown: false });
-
-    const dialog = await openCommands('Database');
-    expect(
-      within(dialog).getByText(
-        'pnpm nocobase plugin unregister database-explorer',
-      ),
-    ).toBeInTheDocument();
-    expect(dialog).toHaveTextContent(
-      'This deployment was built before it recorded which plugins the application’s own code imports',
-    );
   });
 
   it('asks to restore a missing dependency declaration before disabling', async () => {

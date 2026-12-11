@@ -101,8 +101,6 @@ const frFR: LocaleResource<typeof enUS> = {
     close: 'Fermer',
   },
   commands: {
-    referencesUnknown:
-      'Ce déploiement a été construit avant d’enregistrer quels plugins le code de l’application importe, ce n’est donc pas vérifiable ici. Si plugin unregister refuse dans le projet source, il indique les fichiers à modifier d’abord.',
     title: 'Commandes pour {{title}}',
     description:
       'Exécutez chaque commande séparément dans le répertoire du code de l’application, puis redémarrez-la ; pour l’application en production, recompilez et redéployez.',

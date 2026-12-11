@@ -33,11 +33,6 @@ interface ApplicationManifest {
    * `pnpm build` recorded them, so they cannot be told.
    */
   readonly cliPlugins: ReadonlySet<string> | undefined;
-  /**
-   * The application files that import each plugin, as a deployment's build recorded them; `undefined` in a source
-   * checkout, which reads its source instead, and in a deployment built before the build recorded them.
-   */
-  readonly pluginReferences: ReadonlyMap<string, string[]> | undefined;
 }
 
 interface InstalledPlugin extends FoundationPluginMetadata {
@@ -104,12 +99,11 @@ export class FoundationPluginCatalog {
     const serverVersions = new Map(
       serverPlugins.map(({ packageName, version }) => [packageName, version]),
     );
-    // A source checkout is read as it stands; a deployment has compiled code only, so its build recorded the answer.
+    // A source checkout is checked the way `plugin unregister` checks it. A deployment has no source and never changes
+    // its plugins itself: its commands are run in the source project, where the command line checks them.
     const references = application.deployed
-      ? (application.pluginReferences ?? new Map<string, string[]>())
+      ? new Map<string, string[]>()
       : await findPluginSourceReferences(this.options.rootDir, names);
-    const referencesKnown =
-      !application.deployed || application.pluginReferences !== undefined;
 
     const classified = await Promise.all(
       names.map(async (packageName) => {
@@ -215,7 +209,6 @@ export class FoundationPluginCatalog {
       meta: {
         deployed: application.deployed,
         packageManager: application.packageManager,
-        referencesKnown,
       },
     };
   }
@@ -244,25 +237,10 @@ export class FoundationPluginCatalog {
       // Vendoring can also list a development plugin as a transitive production dependency.
       for (const name of Object.keys(developmentPlugins))
         declarations.set(name, 'devDependencies');
-      const recorded = deployed
-        ? record(nocobase?.pluginReferences)
-        : undefined;
       return {
         declarations,
         developmentPlugins,
         deployed,
-        pluginReferences:
-          recorded &&
-          new Map(
-            Object.entries(recorded).map(([name, files]) => [
-              name,
-              Array.isArray(files)
-                ? files.filter(
-                    (file): file is string => typeof file === 'string',
-                  )
-                : [],
-            ]),
-          ),
         packageManager:
           packageManagerOf(manifest?.packageManager) ?? lockfileManager,
         cliPlugins,

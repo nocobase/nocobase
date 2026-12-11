@@ -4,20 +4,17 @@ import { findPluginSourceReferences } from '@nocobase/app-server/plugins';
 import type { PluginUnregistrationPlan } from './plugin-registration.ts';
 import { resolveRegisteredPluginNames } from './skills-sync.ts';
 
-/** Check the sources as they would look after removing the three registration entries. */
+/**
+ * Refuses to drop a plugin another registered plugin requires, or that the application's code would still import once
+ * its registrations were removed. The imports are found the way the App Foundation plugins page finds them, so the
+ * page offers the disable command exactly when this accepts it.
+ */
 export async function checkRetainedPluginReferences(
   appRoot: string,
   plan: PluginUnregistrationPlan,
 ): Promise<void> {
   const { packageName } = plan;
   const blocked: string[] = [];
-  const rewritten = new Map<string, string>();
-  for (const [file, text] of [
-    [plan.clientPluginsPath, plan.clientPluginsText],
-    [plan.serverPluginsPath, plan.serverPluginsText],
-    [plan.cliPluginsPath, plan.cliPluginsText],
-  ] as const)
-    if (text !== undefined) rewritten.set(file, text);
   for (const owner of await resolveRegisteredPluginNames(appRoot)) {
     if (owner === packageName) continue;
     const manifest = JSON.parse(
@@ -37,9 +34,7 @@ export async function checkRetainedPluginReferences(
     )
       blocked.push(owner);
   }
-  const referenced = await findPluginSourceReferences(appRoot, [packageName], {
-    sources: rewritten,
-  });
+  const referenced = await findPluginSourceReferences(appRoot, [packageName]);
   blocked.push(...(referenced.get(packageName) ?? []));
   if (blocked.length)
     throw new Error(

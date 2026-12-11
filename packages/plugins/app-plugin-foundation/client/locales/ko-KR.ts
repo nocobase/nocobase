@@ -92,8 +92,6 @@ const koKR: LocaleResource<typeof enUS> = {
     close: '닫기',
   },
   commands: {
-    referencesUnknown:
-      '이 배포는 애플리케이션 자체 코드가 어떤 플러그인을 참조하는지 기록하기 전에 빌드되어 여기서는 확인할 수 없습니다. 소스 프로젝트에서 plugin unregister가 거부되면 먼저 수정할 파일을 알려 줍니다.',
     title: '{{title}} 명령',
     description:
       '애플리케이션 코드 디렉터리에서 각 명령을 하나씩 실행한 뒤 애플리케이션을 다시 시작하세요. 운영 중인 애플리케이션은 다시 빌드하고 배포하세요.',

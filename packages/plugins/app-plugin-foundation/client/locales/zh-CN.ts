@@ -87,8 +87,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     close: '关闭',
   },
   commands: {
-    referencesUnknown:
-      '这个部署包构建时还没有记录应用自身代码引用了哪些插件，这里无法检查。如果在源码项目中执行 plugin unregister 被拒绝，它会列出需要先修改的文件。',
     title: '{{title}} 的命令',
     description:
       '在应用的代码目录中逐条执行命令，然后重启应用；线上应用需要重新构建并部署。',

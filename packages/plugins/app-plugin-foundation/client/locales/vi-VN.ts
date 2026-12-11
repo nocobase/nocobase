@@ -89,8 +89,6 @@ const viVN: LocaleResource<typeof enUS> = {
     close: 'Đóng',
   },
   commands: {
-    referencesUnknown:
-      'Bản triển khai này được build trước khi ghi lại mã của chính ứng dụng nhập những plugin nào, nên không thể kiểm tra ở đây. Nếu plugin unregister bị từ chối trong dự án mã nguồn, lệnh sẽ nêu các tệp cần sửa trước.',
     title: 'Lệnh cho {{title}}',
     description:
       'Chạy từng lệnh riêng trong thư mục mã của ứng dụng rồi khởi động lại ứng dụng; với ứng dụng chạy thật, hãy build và triển khai lại.',

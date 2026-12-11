@@ -100,8 +100,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     close: 'Fechar',
   },
   commands: {
-    referencesUnknown:
-      'Esta implantação foi gerada antes de registrar quais plugins o próprio código da aplicação importa, então isso não pode ser verificado aqui. Se plugin unregister recusar no projeto de código-fonte, ele indica os arquivos a alterar primeiro.',
     title: 'Comandos de {{title}}',
     description:
       'Execute cada comando separadamente no diretório do código do aplicativo e depois reinicie-o; para o aplicativo em produção, compile e implante novamente.',

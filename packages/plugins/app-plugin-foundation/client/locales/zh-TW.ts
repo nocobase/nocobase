@@ -87,8 +87,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     close: '關閉',
   },
   commands: {
-    referencesUnknown:
-      '這個部署套件建置時還沒有記錄應用程式自身程式碼引用了哪些外掛，這裡無法檢查。如果在原始碼專案中執行 plugin unregister 被拒絕，它會列出需要先修改的檔案。',
     title: '{{title}} 的命令',
     description:
       '在應用程式的程式碼目錄中逐一執行命令，然後重新啟動應用程式；線上應用程式需要重新建置並部署。',

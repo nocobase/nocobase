@@ -1,6 +1,5 @@
 // Shared by the commands that run a development or build script against the application.
 import {
-  findPluginSourceReferences,
   listCliPluginRegistrations,
   readCliPluginRegistrations,
 } from '@nocobase/app-server/plugins';
@@ -11,12 +10,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { applicationState } from '../runtime/command-store.ts';
-import { isPluginPackageName } from './plugin-package-name.ts';
 import { runAppTool, type AppTool } from '../tools/run-tool.ts';
 import { collectCliHooks } from './cli-hooks.ts';
-
-/** The environment variable the build reads the application's plugin references from, `{ [package]: files[] }`. */
-export const PLUGIN_SOURCE_REFERENCES_ENV = 'NOCOBASE_PLUGIN_SOURCE_REFERENCES';
 
 export interface ToolCommandOptions {
   /** Hand the plugins' build and dev hooks to the script. */
@@ -74,27 +69,6 @@ export abstract class ToolCommand extends Command {
             ? null
             : createHash('sha256').update(sourceBytes).digest('hex'),
       });
-    }
-    if (this.toolOptions.cliPluginRegistrations) {
-      // The build records which declared plugins the application's own code imports, so a deployment, which has no
-      // source to read, can still tell which plugins cannot be unregistered as they stand.
-      const manifest = JSON.parse(
-        await readFile(path.join(location.root, 'package.json'), 'utf8'),
-      ) as {
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
-      const declared = [
-        ...new Set([
-          ...Object.keys(manifest.dependencies ?? {}),
-          ...Object.keys(manifest.devDependencies ?? {}),
-        ]),
-      ].filter(isPluginPackageName);
-      env[PLUGIN_SOURCE_REFERENCES_ENV] = JSON.stringify(
-        Object.fromEntries(
-          await findPluginSourceReferences(location.root, declared),
-        ),
-      );
     }
     const exitCode = await runAppTool(this.tool, {
       rootDir: location.root,

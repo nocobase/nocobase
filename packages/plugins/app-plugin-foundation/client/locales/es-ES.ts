@@ -98,8 +98,6 @@ const esES: LocaleResource<typeof enUS> = {
     close: 'Cerrar',
   },
   commands: {
-    referencesUnknown:
-      'Esta implementación se compiló antes de registrar qué plugins importa el código de la propia aplicación, así que aquí no se puede comprobar. Si plugin unregister se niega en el proyecto de código fuente, indica qué archivos cambiar primero.',
     title: 'Comandos de {{title}}',
     description:
       'Ejecuta cada comando por separado en el directorio del código de la aplicación y luego reiníciala; para la aplicación en producción, vuelve a compilar y desplegar.',

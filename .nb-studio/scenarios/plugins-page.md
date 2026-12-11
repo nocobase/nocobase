@@ -27,7 +27,7 @@ function: Plugins settings page
   {
     "key": "plugins-page.disable-blocked",
     "title": "An administrator tries to disable a plugin other plugins or the application's code still need",
-    "expected": "The Disable area gives no command and explains why: the enabled plugins that require it, in the order to disable them, or the application files that import it."
+    "expected": "The Disable area gives no command and explains why: the enabled plugins that require it, in the order to disable them, or, in a source checkout, the application files that would still import it, exactly when plugin unregister would refuse; a deployment shows the disable command."
   },
   {
     "key": "plugins-page.refresh",

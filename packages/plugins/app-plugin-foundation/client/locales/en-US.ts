@@ -88,8 +88,6 @@ const enUS = {
     close: 'Close',
   },
   commands: {
-    referencesUnknown:
-      'This deployment was built before it recorded which plugins the application’s own code imports, so that can’t be checked here. If plugin unregister refuses in the source project, it names the files to change first.',
     title: 'Commands for {{title}}',
     description:
       'Run each command on its own in the application’s code directory, then restart it; for the live application, build and deploy again.',

@@ -463,26 +463,6 @@ for (const name of Object.keys(rootPackage.devDependencies ?? {})
   };
 }
 
-// Which declared plugins the application's own code imports, read from the source by `nocobase build`: a deployment
-// has no source, and the Plugins page uses it to withhold a disable command plugin unregister would refuse.
-const pluginReferences = (() => {
-  const serialized = process.env.NOCOBASE_PLUGIN_SOURCE_REFERENCES;
-  if (serialized === undefined) return undefined;
-  const parsed = JSON.parse(serialized);
-  if (
-    typeof parsed !== 'object' ||
-    parsed === null ||
-    !Object.values(parsed).every(
-      (files) =>
-        Array.isArray(files) && files.every((file) => typeof file === 'string'),
-    )
-  )
-    throw new Error(
-      'NOCOBASE_PLUGIN_SOURCE_REFERENCES must hold { [package]: [files] }.',
-    );
-  return parsed;
-})();
-
 const distPackage = {
   name: rootPackage.name,
   // The server publishes both to the client, which shows them as the application's name and version.
@@ -493,7 +473,6 @@ const distPackage = {
   nocobase: {
     ...rootPackage.nocobase,
     developmentPlugins,
-    ...(pluginReferences === undefined ? {} : { pluginReferences }),
   },
   main: './server/embedded.js',
   exports: {

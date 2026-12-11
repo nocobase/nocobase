@@ -26,28 +26,32 @@ async function app(files: Record<string, string>): Promise<string> {
   return root;
 }
 
-it('does not count the registration in a composition root, but counts anything else it imports there', async () => {
-  const registrationOnly = await app({
-    'server/plugins.ts': `import mail from '${MAIL}/server';\nexport default [mail];`,
+const SERVER_ROOT = path.join('server', 'plugins.ts');
+
+it('does not count a registration the unregister edit removes, whichever entry it imports', async () => {
+  const root = await app({
+    'client/plugins.ts': `import mail from '${MAIL}/client';\nexport default defineClientPlugins([mail()]);\n`,
+    // `plugin unregister` also removes a registration through the plugin's `/server/plugin` entry.
+    'server/plugins.ts': `import mail from '${MAIL}/server/plugin';\nexport default defineServerPlugins([mail]);\n`,
   });
-  expect(await findPluginSourceReferences(registrationOnly, [MAIL])).toEqual(
-    new Map(),
+  expect(await findPluginSourceReferences(root, [MAIL])).toEqual(new Map());
+});
+
+it('counts every import the unregister edit would leave in a composition root', async () => {
+  // A second default import the array does not use stays behind once the registration is removed.
+  const unusedDefault = await app({
+    'server/plugins.ts': `import mail from '${MAIL}/server';\nimport legacyMail from '${MAIL}/server';\nexport default defineServerPlugins([mail]);\n`,
+  });
+  expect(await findPluginSourceReferences(unusedDefault, [MAIL])).toEqual(
+    new Map([[MAIL, [SERVER_ROOT]]]),
   );
 
   const withOptions = await app({
-    'server/plugins.ts': `import mail from '${MAIL}/server';\nimport { mailOptions } from '${MAIL}/server';\nexport default [mail(mailOptions)];`,
+    'server/plugins.ts': `import mail from '${MAIL}/server';\nimport { mailOptions } from '${MAIL}/server';\nexport default defineServerPlugins([mail(mailOptions)]);\n`,
     // Outside a composition root, even a default entry import is a reference.
     'server/routes/mail.ts': `import mail from '${MAIL}/server';\nexport { mail };`,
   });
   expect(await findPluginSourceReferences(withOptions, [MAIL])).toEqual(
-    new Map([
-      [
-        MAIL,
-        [
-          path.join('server', 'plugins.ts'),
-          path.join('server', 'routes', 'mail.ts'),
-        ],
-      ],
-    ]),
+    new Map([[MAIL, [SERVER_ROOT, path.join('server', 'routes', 'mail.ts')]]]),
   );
 });

@@ -106,11 +106,11 @@ function createWorkspace() {
   return { root, plugin, library };
 }
 
-function generate(root: string, env: Record<string, string> = {}) {
+function generate(root: string) {
   return spawnSync(process.execPath, [scriptPath], {
     cwd: root,
     encoding: 'utf8',
-    env: { ...process.env, NOCOBASE_TOOL_ROOT: root, ...env },
+    env: { ...process.env, NOCOBASE_TOOL_ROOT: root },
     timeout: 20_000,
   });
 }
@@ -149,16 +149,10 @@ describe('server package generation', () => {
       peerDependenciesMeta: { [peer]: { optional: true } },
     });
 
-    const pluginReferences = { [peer]: ['client/pages/reports.tsx'] };
-    expect(
-      generate(root, {
-        NOCOBASE_PLUGIN_SOURCE_REFERENCES: JSON.stringify(pluginReferences),
-      }).status,
-    ).toBe(0);
+    expect(generate(root).status).toBe(0);
     const dist = readJson(path.join(root, 'dist/package.json'));
     expect(dist.nocobase).toEqual({
       templateKind: 'app',
-      pluginReferences,
       developmentPlugins: {
         [portal]: {
           version: '1.0.0',

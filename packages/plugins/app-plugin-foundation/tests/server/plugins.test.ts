@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -60,11 +60,7 @@ describe('FoundationPluginCatalog', () => {
 
     const { data, meta } = await plugins.list([MAIL]);
 
-    expect(meta).toEqual({
-      deployed: false,
-      packageManager: 'pnpm',
-      referencesKnown: true,
-    });
+    expect(meta).toEqual({ deployed: false, packageManager: 'pnpm' });
     const byName = Object.fromEntries(data.map((item) => [item.name, item]));
     expect(byName.mail).toMatchObject({
       packageName: MAIL,
@@ -193,12 +189,7 @@ describe('FoundationPluginCatalog', () => {
 
     const { data, meta } = await plugins.list([MAIL]);
 
-    // Built before the build recorded the application's plugin imports.
-    expect(meta).toEqual({
-      deployed: true,
-      packageManager: 'pnpm',
-      referencesKnown: false,
-    });
+    expect(meta).toEqual({ deployed: true, packageManager: 'pnpm' });
     expect(data.map(({ packageName }) => packageName)).toEqual([MAIL]);
   });
 
@@ -576,7 +567,7 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
     ]);
   });
 
-  it('lists the application files that import a plugin, but not its registration in a composition root', async () => {
+  it('lists the application files that would still import a plugin once its registration is removed', async () => {
     const plugins = await catalog(
       {
         dependencies: [MAIL, AGENTS],
@@ -588,7 +579,7 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
         // The registrations, and one more import from the Agents entry, which unregistering it would leave behind.
         await writeFile(
           path.join(rootDir, 'client', 'plugins.ts'),
-          `import mail from '${MAIL}/client';\nimport agents from '${AGENTS}/client';\nimport { agentsOptions } from '${AGENTS}/client';\nexport default [mail, agents(agentsOptions)];\n`,
+          `import mail from '${MAIL}/client';\nimport agents from '${AGENTS}/client';\nimport { agentsOptions } from '${AGENTS}/client';\nexport default defineClientPlugins([mail(), agents(agentsOptions)]);\n`,
         );
         await writeFile(
           path.join(rootDir, 'client', 'pages', 'inbox.tsx'),
@@ -609,8 +600,7 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
     ]);
   });
 
-  it("reads a deployment's plugin imports from what its build recorded", async () => {
-    let root = '';
+  it('leaves the plugin imports of a deployment to the command line', async () => {
     const plugins = await catalog(
       {
         dependencies: [MAIL],
@@ -619,27 +609,17 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
       },
       [MAIL],
       async (rootDir) => {
-        root = rootDir;
-        const file = path.join(rootDir, 'package.json');
-        const manifest = JSON.parse(await readFile(file, 'utf8'));
+        await mkdir(path.join(rootDir, 'client'), { recursive: true });
         await writeFile(
-          file,
-          JSON.stringify({
-            ...manifest,
-            nocobase: {
-              ...manifest.nocobase,
-              pluginReferences: { [MAIL]: ['client/pages/inbox.tsx'] },
-            },
-          }),
+          path.join(rootDir, 'client', 'inbox.tsx'),
+          `import { useMail } from '${MAIL}/client';\n`,
         );
       },
     );
-    expect(root).not.toBe('');
 
-    const { data, meta } = await plugins.list([MAIL]);
+    const { data } = await plugins.list([MAIL]);
 
-    expect(meta.referencesKnown).toBe(true);
-    expect(data[0].referencedBy).toEqual(['client/pages/inbox.tsx']);
+    expect(data[0].referencedBy).toEqual([]);
   });
 
   it.each([

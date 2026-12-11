@@ -95,8 +95,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     close: '閉じる',
   },
   commands: {
-    referencesUnknown:
-      'このデプロイはアプリ自身のコードがどのプラグインを参照しているかを記録する前にビルドされたため、ここでは確認できません。ソースプロジェクトで plugin unregister が拒否された場合は、先に変更すべきファイルが表示されます。',
     title: '{{title}} のコマンド',
     description:
       'アプリのコードディレクトリでコマンドを 1 つずつ実行し、アプリを再起動してください。本番のアプリでは再ビルドしてデプロイします。',

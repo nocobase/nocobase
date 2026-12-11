@@ -94,8 +94,6 @@ const idID: LocaleResource<typeof enUS> = {
     close: 'Tutup',
   },
   commands: {
-    referencesUnknown:
-      'Deployment ini dibuat sebelum mencatat plugin mana yang diimpor kode aplikasi sendiri, jadi hal itu tidak bisa diperiksa di sini. Jika plugin unregister menolak di proyek sumber, perintah itu menyebutkan file yang perlu diubah lebih dulu.',
     title: 'Perintah untuk {{title}}',
     description:
       'Jalankan setiap perintah satu per satu di direktori kode aplikasi, lalu mulai ulang aplikasi; untuk aplikasi produksi, build dan deploy lagi.',
