@@ -83,7 +83,8 @@ export interface FoundationPluginView extends FoundationPluginMetadata {
   readonly missingRequires: readonly string[];
   /**
    * The application's own source files, relative to its root, that import this plugin outside the composition roots
-   * that register it: unregistering it would leave them importing a plugin that is gone. Empty in a deployment.
+   * that register it: unregistering it would leave them importing a plugin that is gone. A deployment reads what its
+   * build recorded.
    */
   readonly referencedBy: readonly string[];
 }
@@ -93,6 +94,11 @@ export interface FoundationPluginsMeta {
   readonly deployed: boolean;
   /** The package manager the application's commands run with, from its `packageManager` field or lockfile. */
   readonly packageManager: FoundationPackageManager;
+  /**
+   * Whether `referencedBy` could be told: always in a source checkout, and in a deployment whose build recorded it.
+   * A deployment built before that leaves every `referencedBy` empty without knowing.
+   */
+  readonly referencesKnown: boolean;
 }
 
 /**

@@ -98,7 +98,7 @@ describe('GET /api/foundation/plugins', () => {
           enabled: true,
         }),
       ],
-      meta: { deployed: false, packageManager: 'pnpm' },
+      meta: { deployed: false, packageManager: 'pnpm', referencesKnown: true },
     });
     // Nothing between the browser and the application may keep the list.
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');

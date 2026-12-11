@@ -58,10 +58,10 @@ const enUS = {
     deprecated: 'Deprecated',
   },
   reasons: {
-    partialPageOnly:
-      'Only partly enabled: its pages open, but their data does not load. Run the repair command to fix it.',
-    partialDataOnly:
-      'Only partly enabled: its data is available, but its pages are missing. Run the repair command to fix it.',
+    partialData:
+      'Only partly enabled: its data and API are not registered, so nothing it serves loads. Run the repair command to fix it.',
+    partialPages:
+      'Only partly enabled: its pages are not registered, so they do not appear. Run the repair command to fix it.',
     partialCli:
       'Only partly enabled: its pnpm nocobase commands are missing. Run the repair command to fix it.',
     devDependency:
@@ -88,6 +88,8 @@ const enUS = {
     close: 'Close',
   },
   commands: {
+    referencesUnknown:
+      'This deployment was built before it recorded which plugins the application’s own code imports, so that can’t be checked here. If plugin unregister refuses in the source project, it names the files to change first.',
     title: 'Commands for {{title}}',
     description:
       'Run each command on its own in the application’s code directory, then restart it; for the live application, build and deploy again.',

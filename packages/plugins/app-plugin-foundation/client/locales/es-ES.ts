@@ -60,10 +60,10 @@ const esES: FoundationResource = {
     deprecated: 'Obsoleto',
   },
   reasons: {
-    partialPageOnly:
-      'Solo está habilitado en parte: sus páginas se abren, pero sus datos no se cargan. Ejecuta el comando de reparación para corregirlo.',
-    partialDataOnly:
-      'Solo está habilitado en parte: sus datos están disponibles, pero faltan sus páginas. Ejecuta el comando de reparación para corregirlo.',
+    partialData:
+      'Solo está habilitado en parte: sus datos y su API no están registrados, así que no se carga nada de lo que ofrece. Ejecuta el comando de reparación para corregirlo.',
+    partialPages:
+      'Solo está habilitado en parte: sus páginas no están registradas, así que no aparecen. Ejecuta el comando de reparación para corregirlo.',
     partialCli:
       'Solo está habilitado en parte: faltan sus comandos de pnpm nocobase. Ejecuta el comando de reparación para corregirlo.',
     devDependency:
@@ -91,6 +91,8 @@ const esES: FoundationResource = {
     close: 'Cerrar',
   },
   commands: {
+    referencesUnknown:
+      'Esta implementación se compiló antes de registrar qué plugins importa el código de la propia aplicación, así que aquí no se puede comprobar. Si plugin unregister se niega en el proyecto de código fuente, indica qué archivos cambiar primero.',
     title: 'Comandos de {{title}}',
     description:
       'Ejecuta cada comando por separado en el directorio del código de la aplicación y luego reiníciala; para la aplicación en producción, vuelve a compilar y desplegar.',

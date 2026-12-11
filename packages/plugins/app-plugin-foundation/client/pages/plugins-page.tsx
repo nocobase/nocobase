@@ -105,6 +105,7 @@ export default function PluginsPage(): ReactElement {
         open={open}
         rows={rows}
         packageManager={query.data?.meta.packageManager}
+        referencesKnown={query.data?.meta.referencesKnown}
         onClose={() => setOpen(undefined)}
       />
     </PageContainer>

@@ -431,12 +431,14 @@ function EnabledCommands({
   row,
   rows,
   packageManager,
+  referencesKnown,
   copied,
   onCopy,
 }: {
   readonly row: PluginRow;
   readonly rows: readonly PluginRow[];
   readonly packageManager: FoundationPackageManager;
+  readonly referencesKnown: boolean;
   readonly copied?: CopyResult;
   readonly onCopy: (line: string) => void;
 }): ReactElement {
@@ -493,6 +495,9 @@ function EnabledCommands({
           onCopy={onCopy}
         />
         <Hint>{t('commands.noDependents')}</Hint>
+        {referencesKnown ? null : (
+          <Hint tone='warning'>{t('commands.referencesUnknown')}</Hint>
+        )}
       </>
     );
 
@@ -594,12 +599,18 @@ export function CommandDialog({
   rows,
   onClose,
   packageManager = 'pnpm',
+  referencesKnown = true,
 }: {
   readonly open?: PluginDialog;
   readonly rows: readonly PluginRow[];
   readonly onClose: () => void;
   /** The application's package manager, which the commands start with. */
   readonly packageManager?: FoundationPackageManager;
+  /**
+   * Whether the application's own imports of each plugin are known; a deployment built before its build recorded them
+   * gets a note beside the disable command instead.
+   */
+  readonly referencesKnown?: boolean;
 }): ReactElement {
   const { t } = useFoundationTranslation();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -669,6 +680,7 @@ export function CommandDialog({
             row={row}
             rows={rows}
             packageManager={packageManager}
+            referencesKnown={referencesKnown}
             copied={copied}
             onCopy={onCopy}
           />

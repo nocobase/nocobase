@@ -61,10 +61,10 @@ const koKR: FoundationResource = {
     deprecated: '지원 중단',
   },
   reasons: {
-    partialPageOnly:
-      '일부만 활성화되었습니다. 페이지는 열리지만 데이터가 로드되지 않습니다. 복구 명령을 실행해 해결하세요.',
-    partialDataOnly:
-      '일부만 활성화되었습니다. 데이터는 사용할 수 있지만 페이지가 없습니다. 복구 명령을 실행해 해결하세요.',
+    partialData:
+      '일부만 활성화되었습니다. 데이터와 API가 등록되지 않아 제공하는 내용이 로드되지 않습니다. 복구 명령을 실행해 해결하세요.',
+    partialPages:
+      '일부만 활성화되었습니다. 페이지가 등록되지 않아 표시되지 않습니다. 복구 명령을 실행해 해결하세요.',
     partialCli:
       '일부만 활성화되었습니다. pnpm nocobase 명령이 없습니다. 복구 명령을 실행해 해결하세요.',
     devDependency:
@@ -90,6 +90,8 @@ const koKR: FoundationResource = {
     close: '닫기',
   },
   commands: {
+    referencesUnknown:
+      '이 배포는 애플리케이션 자체 코드가 어떤 플러그인을 참조하는지 기록하기 전에 빌드되어 여기서는 확인할 수 없습니다. 소스 프로젝트에서 plugin unregister가 거부되면 먼저 수정할 파일을 알려 줍니다.',
     title: '{{title}} 명령',
     description:
       '애플리케이션 코드 디렉터리에서 각 명령을 하나씩 실행한 뒤 애플리케이션을 다시 시작하세요. 운영 중인 애플리케이션은 다시 빌드하고 배포하세요.',

@@ -556,6 +556,68 @@ describe('app plugin register command', () => {
     expect(JSON.parse(stdout)).toMatchObject({ ok: true, status: 'success' });
   });
 
+  it('requires the plugins a plugin depends on, and counts a declared Skills-only plugin as enabled', async () => {
+    const appRoot = await createAppWithInstalledPlugin();
+    const install = async (name: string, manifest: Record<string, unknown>) => {
+      const directory = path.join(appRoot, 'node_modules', '@nocobase', name);
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        path.join(directory, 'package.json'),
+        JSON.stringify({
+          name: `@nocobase/${name}`,
+          version: '1.0.0',
+          ...manifest,
+        }),
+      );
+    };
+    await install('app-plugin-reports', {
+      exports: { './server': './server/index.js' },
+      dependencies: { '@nocobase/app-plugin-audit-log': '^1.0.0' },
+      peerDependencies: { '@nocobase/app-plugin-print': '*' },
+    });
+    // Ships only Skills: no entry to register, enabled by being declared.
+    await install('app-plugin-print', { exports: { './client': null } });
+    const run = async (...names: string[]) => {
+      const previousExitCode = process.exitCode;
+      try {
+        const { stdout } = await runCommand(config, 'plugin:register', [
+          ...names,
+          '--dir',
+          appRoot,
+          '--no-install',
+          '--no-skills',
+          '--json',
+        ]);
+        return JSON.parse(stdout) as {
+          ok: boolean;
+          error?: { code: string; message: string };
+        };
+      } finally {
+        process.exitCode = previousExitCode;
+      }
+    };
+
+    const refused = await run('reports');
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_REQUIREMENT_MISSING' },
+    });
+    expect(refused.error?.message).toContain(
+      'requires @nocobase/app-plugin-audit-log, @nocobase/app-plugin-print, which are not registered',
+    );
+
+    const manifestPath = path.join(appRoot, 'package.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    await writeFile(
+      manifestPath,
+      JSON.stringify({
+        ...manifest,
+        dependencies: { '@nocobase/app-plugin-print': '^1.0.0' },
+      }),
+    );
+    expect(await run('audit-log', 'reports')).toMatchObject({ ok: true });
+  });
+
   it('keeps what it registered when a later plugin fails, and checks every name before writing', async () => {
     const appRoot = await createAppWithInstalledPlugin();
     const previousExitCode = process.exitCode;

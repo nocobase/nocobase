@@ -46,7 +46,7 @@ A plugin's requirements are the `app-plugin-*` and `app-portal-*` packages among
 
 Every situation needing attention is fixed by running `pnpm nocobase plugin register` again for the plugin, together with the plugins it requires: `pnpm nocobase plugin register agents knowledge`. Restart `pnpm dev` afterwards; a deployment is rebuilt with `pnpm build --tar` and upgraded with the installer. The commands start with the application's package manager (`pnpm nocobase`, `yarn nocobase` or `npm run nocobase --`), and each has its own copy button.
 
-The disable command is withheld, with the reason, while an enabled plugin still requires the plugin (directly or through another, listed in the order to disable them), while the application's own code imports it outside the composition roots, or while its `package.json` declaration is missing — the cases in which `plugin unregister` and `plugin remove` refuse.
+The disable command is withheld, with the reason, while an enabled plugin still requires the plugin (directly or through another, listed in the order to disable them), while the application's own code imports it (anything but the default entry import that registers it in a composition root; a deployment reads this from what `pnpm build` recorded), or while its `package.json` declaration is missing — the cases in which `plugin unregister` and `plugin remove` refuse.
 
 A deployed application (its `package.json` records `nocobase.builtAt`) lists development plugins from the metadata recorded by the build in `nocobase.developmentPlugins`. To enable one, register it in the source project and redeploy. Older builds require a rebuild to list these plugins.
 

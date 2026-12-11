@@ -7,11 +7,11 @@ import {
 
 /** Why a plugin is listed first, in words a person can act on. */
 export type PluginAttention =
-  /** Registered for its pages but not for the data they load. */
-  | { readonly kind: 'partialPageOnly' }
-  /** Registered for its data but not for its pages. */
-  | { readonly kind: 'partialDataOnly' }
-  /** Registered everywhere but in the application's command line. */
+  /** Registered elsewhere, but its pages (its client entry) are not. */
+  | { readonly kind: 'partialPages' }
+  /** Registered elsewhere, but its data and API (its server entry) are not. */
+  | { readonly kind: 'partialData' }
+  /** Registered elsewhere, but its commands (its CLI entry) are not. */
   | { readonly kind: 'partialCli' }
   | { readonly kind: 'devDependency' }
   /** Registered, but `package.json` does not declare it. */
@@ -86,13 +86,12 @@ const HANDLED_ISSUES = new Set([
 function attentionOf(plugin: FoundationPluginView): PluginAttention[] {
   const reasons: PluginAttention[] = [];
   if (plugin.issues.includes('PARTIALLY_REGISTERED')) {
+    // One reason for each part the application leaves out, never a claim about a part the plugin does not have.
     const missing = new Set(plugin.unregisteredEntries);
-    if (missing.has('server') && !missing.has('client'))
-      reasons.push({ kind: 'partialPageOnly' });
-    else if (missing.has('client') && !missing.has('server'))
-      reasons.push({ kind: 'partialDataOnly' });
+    if (missing.has('client')) reasons.push({ kind: 'partialPages' });
+    if (missing.has('server')) reasons.push({ kind: 'partialData' });
     if (missing.has('cli')) reasons.push({ kind: 'partialCli' });
-    if (reasons.length === 0) reasons.push({ kind: 'other' });
+    if (missing.size === 0) reasons.push({ kind: 'other' });
   }
   if (plugin.issues.includes('REGISTERED_DEV_DEPENDENCY'))
     reasons.push({ kind: 'devDependency' });

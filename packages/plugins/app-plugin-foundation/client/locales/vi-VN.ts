@@ -60,10 +60,10 @@ const viVN: FoundationResource = {
     deprecated: 'Đã ngừng hỗ trợ',
   },
   reasons: {
-    partialPageOnly:
-      'Mới bật một phần: các trang mở được nhưng dữ liệu không tải được. Chạy lệnh sửa chữa để khắc phục.',
-    partialDataOnly:
-      'Mới bật một phần: dữ liệu đã có nhưng thiếu các trang. Chạy lệnh sửa chữa để khắc phục.',
+    partialData:
+      'Mới bật một phần: dữ liệu và API của plugin chưa được đăng ký nên không nội dung nào tải được. Chạy lệnh sửa chữa để khắc phục.',
+    partialPages:
+      'Mới bật một phần: các trang của plugin chưa được đăng ký nên không hiển thị. Chạy lệnh sửa chữa để khắc phục.',
     partialCli:
       'Mới bật một phần: thiếu các lệnh pnpm nocobase của plugin. Chạy lệnh sửa chữa để khắc phục.',
     devDependency:
@@ -87,6 +87,8 @@ const viVN: FoundationResource = {
     close: 'Đóng',
   },
   commands: {
+    referencesUnknown:
+      'Bản triển khai này được build trước khi ghi lại mã của chính ứng dụng nhập những plugin nào, nên không thể kiểm tra ở đây. Nếu plugin unregister bị từ chối trong dự án mã nguồn, lệnh sẽ nêu các tệp cần sửa trước.',
     title: 'Lệnh cho {{title}}',
     description:
       'Chạy từng lệnh riêng trong thư mục mã của ứng dụng rồi khởi động lại ứng dụng; với ứng dụng chạy thật, hãy build và triển khai lại.',

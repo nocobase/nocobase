@@ -62,10 +62,10 @@ const frFR: FoundationResource = {
     deprecated: 'Obsolète',
   },
   reasons: {
-    partialPageOnly:
-      'Activé en partie seulement : ses pages s’ouvrent, mais leurs données ne se chargent pas. Exécutez la commande de réparation pour corriger.',
-    partialDataOnly:
-      'Activé en partie seulement : ses données sont disponibles, mais ses pages manquent. Exécutez la commande de réparation pour corriger.',
+    partialData:
+      'Activé en partie seulement : ses données et son API ne sont pas enregistrées, rien de ce qu’il fournit ne se charge. Exécutez la commande de réparation pour corriger.',
+    partialPages:
+      'Activé en partie seulement : ses pages ne sont pas enregistrées, elles n’apparaissent donc pas. Exécutez la commande de réparation pour corriger.',
     partialCli:
       'Activé en partie seulement : ses commandes pnpm nocobase manquent. Exécutez la commande de réparation pour corriger.',
     devDependency:
@@ -93,6 +93,8 @@ const frFR: FoundationResource = {
     close: 'Fermer',
   },
   commands: {
+    referencesUnknown:
+      'Ce déploiement a été construit avant d’enregistrer quels plugins le code de l’application importe, ce n’est donc pas vérifiable ici. Si plugin unregister refuse dans le projet source, il indique les fichiers à modifier d’abord.',
     title: 'Commandes pour {{title}}',
     description:
       'Exécutez chaque commande séparément dans le répertoire du code de l’application, puis redémarrez-la ; pour l’application en production, recompilez et redéployez.',

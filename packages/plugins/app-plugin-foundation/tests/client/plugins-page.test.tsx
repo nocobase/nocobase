@@ -73,6 +73,7 @@ async function renderPage(
     readonly deployed?: boolean;
     readonly locale?: string;
     readonly packageManager?: 'pnpm' | 'npm' | 'yarn';
+    readonly referencesKnown?: boolean;
     /** Answers the request with this response instead of the list, from the call it numbers (1 is the first). */
     readonly respond?: (
       call: number,
@@ -97,6 +98,7 @@ async function renderPage(
           meta: {
             deployed: options.deployed ?? false,
             packageManager: options.packageManager ?? 'pnpm',
+            referencesKnown: options.referencesKnown ?? true,
           },
         };
       }),
@@ -163,7 +165,7 @@ describe('plugins page', () => {
     ]);
     expect(enabled[0]).toHaveTextContent('Enabled · Needs attention');
     expect(enabled[0]).toHaveTextContent(
-      'Only partly enabled: its pages open, but their data does not load.',
+      'Only partly enabled: its data and API are not registered, so nothing it serves loads.',
     );
     expect(enabled[0].textContent).not.toMatch(/server|client/i);
     expect(enabled[1]).toHaveTextContent('Team mail');
@@ -334,6 +336,20 @@ describe('plugins page', () => {
       'the application’s own code imports it in client/pages/me/appearance.tsx. Remove that import first.',
     );
     expect(within(dialog).queryByText(/plugin unregister/)).toBeNull();
+  });
+
+  it('says when a deployment cannot tell whether the application’s code imports a plugin', async () => {
+    await renderPage({ deployed: true, referencesKnown: false });
+
+    const dialog = await openCommands('Database');
+    expect(
+      within(dialog).getByText(
+        'pnpm nocobase plugin unregister database-explorer',
+      ),
+    ).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      'This deployment was built before it recorded which plugins the application’s own code imports',
+    );
   });
 
   it('asks to restore a missing dependency declaration before disabling', async () => {
@@ -649,8 +665,22 @@ describe('plugins page', () => {
           issues: ['PARTIALLY_REGISTERED'],
           unregisteredEntries: ['client'],
         }),
+        // Only its commands are registered; it has no server entry at all.
+        view('tools', {
+          title: 'Tools',
+          state: 'inconsistent',
+          issues: ['PARTIALLY_REGISTERED'],
+          unregisteredEntries: ['client'],
+        }),
+        // Registered for its commands only, out of all three entries.
         view('scheduler', {
           title: 'Scheduler',
+          state: 'inconsistent',
+          issues: ['PARTIALLY_REGISTERED'],
+          unregisteredEntries: ['client', 'server'],
+        }),
+        view('reports', {
+          title: 'Reports',
           state: 'inconsistent',
           issues: ['PARTIALLY_REGISTERED'],
           unregisteredEntries: ['cli'],
@@ -680,10 +710,18 @@ describe('plugins page', () => {
     expect(rowOf('Knowledge')).toHaveTextContent(
       '“Knowledge” needs Agents, which is not enabled.',
     );
-    expect(rowOf('Users')).toHaveTextContent(
-      'its data is available, but its pages are missing.',
-    );
-    expect(rowOf('Scheduler')).toHaveTextContent(
+    const pages = 'its pages are not registered, so they do not appear.';
+    const data =
+      'its data and API are not registered, so nothing it serves loads.';
+    expect(rowOf('Users')).toHaveTextContent(pages);
+    expect(rowOf('Users')).not.toHaveTextContent(data);
+    // Missing pages say nothing about data the plugin does not have.
+    expect(rowOf('Tools')).toHaveTextContent(pages);
+    expect(rowOf('Tools')).not.toHaveTextContent(/data/);
+    expect(rowOf('Scheduler')).toHaveTextContent(pages);
+    expect(rowOf('Scheduler')).toHaveTextContent(data);
+    expect(rowOf('Scheduler')).not.toHaveTextContent('Not set up completely');
+    expect(rowOf('Reports')).toHaveTextContent(
       'its pnpm nocobase commands are missing.',
     );
     for (const item of screen.getAllByRole('listitem'))

@@ -62,10 +62,10 @@ const deDE: FoundationResource = {
     deprecated: 'Veraltet',
   },
   reasons: {
-    partialPageOnly:
-      'Nur teilweise aktiviert: Die Seiten öffnen sich, aber ihre Daten werden nicht geladen. Führen Sie den Reparaturbefehl aus, um das zu beheben.',
-    partialDataOnly:
-      'Nur teilweise aktiviert: Die Daten sind verfügbar, aber die Seiten fehlen. Führen Sie den Reparaturbefehl aus, um das zu beheben.',
+    partialData:
+      'Nur teilweise aktiviert: Seine Daten und seine API sind nicht registriert, daher lädt nichts, was es bereitstellt. Führen Sie den Reparaturbefehl aus, um das zu beheben.',
+    partialPages:
+      'Nur teilweise aktiviert: Seine Seiten sind nicht registriert und werden daher nicht angezeigt. Führen Sie den Reparaturbefehl aus, um das zu beheben.',
     partialCli:
       'Nur teilweise aktiviert: Die zugehörigen Befehle von pnpm nocobase fehlen. Führen Sie den Reparaturbefehl aus, um das zu beheben.',
     devDependency:
@@ -93,6 +93,8 @@ const deDE: FoundationResource = {
     close: 'Schließen',
   },
   commands: {
+    referencesUnknown:
+      'Dieses Deployment wurde erstellt, bevor festgehalten wurde, welche Plugins der eigene Code der Anwendung importiert, daher lässt sich das hier nicht prüfen. Verweigert plugin unregister im Quellprojekt, nennt es die Dateien, die zuerst zu ändern sind.',
     title: 'Befehle für {{title}}',
     description:
       'Führen Sie jeden Befehl einzeln im Code-Verzeichnis der Anwendung aus und starten Sie sie danach neu; für die Live-Anwendung erneut bauen und bereitstellen.',

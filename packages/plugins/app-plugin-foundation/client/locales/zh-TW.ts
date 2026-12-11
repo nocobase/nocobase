@@ -59,10 +59,10 @@ const zhTW: FoundationResource = {
     deprecated: '已棄用',
   },
   reasons: {
-    partialPageOnly:
-      '只啟用了一部分：頁面能開啟，但資料載入不出來。執行修復命令即可修復。',
-    partialDataOnly:
-      '只啟用了一部分：資料可以使用，但缺少頁面。執行修復命令即可修復。',
+    partialData:
+      '只啟用了一部分：它的資料與介面沒有註冊，所提供的內容都載入不出來。執行修復命令即可修復。',
+    partialPages:
+      '只啟用了一部分：它的頁面沒有註冊，不會顯示。執行修復命令即可修復。',
     partialCli:
       '只啟用了一部分：缺少它的 pnpm nocobase 命令。執行修復命令即可修復。',
     devDependency:
@@ -85,6 +85,8 @@ const zhTW: FoundationResource = {
     close: '關閉',
   },
   commands: {
+    referencesUnknown:
+      '這個部署套件建置時還沒有記錄應用程式自身程式碼引用了哪些外掛，這裡無法檢查。如果在原始碼專案中執行 plugin unregister 被拒絕，它會列出需要先修改的檔案。',
     title: '{{title}} 的命令',
     description:
       '在應用程式的程式碼目錄中逐一執行命令，然後重新啟動應用程式；線上應用程式需要重新建置並部署。',

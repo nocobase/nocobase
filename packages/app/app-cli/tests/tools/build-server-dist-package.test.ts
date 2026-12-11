@@ -106,11 +106,11 @@ function createWorkspace() {
   return { root, plugin, library };
 }
 
-function generate(root: string) {
+function generate(root: string, env: Record<string, string> = {}) {
   return spawnSync(process.execPath, [scriptPath], {
     cwd: root,
     encoding: 'utf8',
-    env: { ...process.env, NOCOBASE_TOOL_ROOT: root },
+    env: { ...process.env, NOCOBASE_TOOL_ROOT: root, ...env },
     timeout: 20_000,
   });
 }
@@ -139,16 +139,26 @@ describe('server package generation', () => {
         edition: 'enterprise',
         pluginPolicy: 'preinstall-only',
       },
-      exports: { './client': './dist/client.js', './private': './private.js' },
+      exports: {
+        './client': './dist/client.js',
+        './server': null,
+        './private': './private.js',
+      },
       dependencies: { '@acme/app-plugin-search': '^1', lodash: '^4' },
       peerDependencies: { [peer]: '^2', react: '^19' },
       peerDependenciesMeta: { [peer]: { optional: true } },
     });
 
-    expect(generate(root).status).toBe(0);
+    const pluginReferences = { [peer]: ['client/pages/reports.tsx'] };
+    expect(
+      generate(root, {
+        NOCOBASE_PLUGIN_SOURCE_REFERENCES: JSON.stringify(pluginReferences),
+      }).status,
+    ).toBe(0);
     const dist = readJson(path.join(root, 'dist/package.json'));
     expect(dist.nocobase).toEqual({
       templateKind: 'app',
+      pluginReferences,
       developmentPlugins: {
         [portal]: {
           version: '1.0.0',

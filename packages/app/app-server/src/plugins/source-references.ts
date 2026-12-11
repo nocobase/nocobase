@@ -20,15 +20,33 @@ const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist']);
 export interface PluginSourceReferenceOptions {
   /** Text to read instead of a file's content, by absolute path, such as a composition root about to be rewritten. */
   readonly sources?: ReadonlyMap<string, string>;
-  /** Absolute paths of files to leave out, such as the composition roots themselves. */
+  /** Absolute paths of files to leave out. */
   readonly skip?: ReadonlySet<string>;
 }
 
 /**
+ * The composition roots, `client/plugins.*`, `server/plugins.*` and `cli/plugins.*`, where importing a plugin's
+ * `./client`, `./server` or `./cli` entry by its default export is the plugin's registration — what `plugin register`
+ * writes and `plugin unregister` removes — rather than a reference to it. Anything else they import from it is a
+ * reference like one in any other file.
+ */
+function isCompositionRoot(appRoot: string, file: string): boolean {
+  const relative = path.relative(appRoot, file).split(path.sep);
+  return (
+    relative.length === 2 &&
+    ['client', 'server', 'cli'].includes(relative[0]) &&
+    /^plugins\.[cm]?[jt]sx?$/u.test(relative[1])
+  );
+}
+
+const ENTRY_SUFFIX = /\/(?:client|server|cli)$/u;
+
+/**
  * For each of `packageNames`, the files below `appRoot`'s source directories that import it, or a subpath of it, at
  * runtime, relative to `appRoot`. Type-only imports and exports are not counted, since they disappear from the
- * emitted JavaScript; neither is a name inside a comment or a string that is not a module specifier. A package nothing
- * imports is left out of the result.
+ * emitted JavaScript; neither is a name inside a comment or a string that is not a module specifier, nor the default
+ * import of a plugin entry in a composition root, which is its registration. A package nothing imports is left out of
+ * the result.
  */
 export async function findPluginSourceReferences(
   appRoot: string,
@@ -44,7 +62,11 @@ export async function findPluginSourceReferences(
         options.sources?.get(file) ?? (await readFile(file, 'utf8'));
       const candidates = packageNames.filter((name) => source.includes(name));
       if (candidates.length === 0) continue;
-      const specifiers = await runtimeSpecifiers(file, source);
+      const specifiers = await runtimeSpecifiers(
+        file,
+        source,
+        isCompositionRoot(appRoot, file),
+      );
       for (const packageName of candidates) {
         if (
           !specifiers.some(
@@ -105,6 +127,7 @@ function stringValue(value: unknown): string | undefined {
 async function runtimeSpecifiers(
   file: string,
   source: string,
+  compositionRoot: boolean,
 ): Promise<string[]> {
   const { parse } = await import('@babel/parser');
   const typescript = /\.[cm]?tsx?$/u.test(file);
@@ -125,9 +148,20 @@ async function runtimeSpecifiers(
   };
   const visit = (node: Node): void => {
     switch (node.type) {
-      case 'ImportDeclaration':
-        if (node.importKind !== 'type') add(stringValue(node.source));
+      case 'ImportDeclaration': {
+        if (node.importKind === 'type') break;
+        const specifier = stringValue(node.source);
+        const bindings = node.specifiers as readonly Node[];
+        // A plugin's registration in a composition root: `import mail from '@nocobase/app-plugin-mail/server'`.
+        const registration =
+          compositionRoot &&
+          specifier !== undefined &&
+          ENTRY_SUFFIX.test(specifier) &&
+          bindings.length === 1 &&
+          bindings[0]?.type === 'ImportDefaultSpecifier';
+        if (!registration) add(specifier);
         break;
+      }
       case 'ExportNamedDeclaration':
       case 'ExportAllDeclaration':
         if (node.exportKind !== 'type') add(stringValue(node.source));

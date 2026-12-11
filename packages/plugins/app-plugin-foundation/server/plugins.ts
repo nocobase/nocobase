@@ -33,6 +33,11 @@ interface ApplicationManifest {
    * `pnpm build` recorded them, so they cannot be told.
    */
   readonly cliPlugins: ReadonlySet<string> | undefined;
+  /**
+   * The application files that import each plugin, as a deployment's build recorded them; `undefined` in a source
+   * checkout, which reads its source instead, and in a deployment built before the build recorded them.
+   */
+  readonly pluginReferences: ReadonlyMap<string, string[]> | undefined;
 }
 
 interface InstalledPlugin extends FoundationPluginMetadata {
@@ -51,13 +56,6 @@ export interface FoundationPluginCatalogOptions {
     | readonly { readonly packageName: string; readonly version?: string }[]
     | undefined;
 }
-
-/** The composition roots that register plugins; importing a plugin there is its registration, not a reference. */
-const COMPOSITION_ROOTS = ['client', 'server', 'cli'].flatMap((directory) =>
-  ['ts', 'tsx', 'js', 'mjs'].map((extension) =>
-    path.join(directory, `plugins.${extension}`),
-  ),
-);
 
 /**
  * The plugins an application declares and registers, classified the way `pnpm nocobase plugin inspect` classifies
@@ -106,16 +104,12 @@ export class FoundationPluginCatalog {
     const serverVersions = new Map(
       serverPlugins.map(({ packageName, version }) => [packageName, version]),
     );
-    // A deployment has compiled code only, and is never where plugin unregister runs.
+    // A source checkout is read as it stands; a deployment has compiled code only, so its build recorded the answer.
     const references = application.deployed
-      ? new Map<string, string[]>()
-      : await findPluginSourceReferences(this.options.rootDir, names, {
-          skip: new Set(
-            COMPOSITION_ROOTS.map((file) =>
-              path.join(this.options.rootDir, file),
-            ),
-          ),
-        });
+      ? (application.pluginReferences ?? new Map<string, string[]>())
+      : await findPluginSourceReferences(this.options.rootDir, names);
+    const referencesKnown =
+      !application.deployed || application.pluginReferences !== undefined;
 
     const classified = await Promise.all(
       names.map(async (packageName) => {
@@ -221,6 +215,7 @@ export class FoundationPluginCatalog {
       meta: {
         deployed: application.deployed,
         packageManager: application.packageManager,
+        referencesKnown,
       },
     };
   }
@@ -230,7 +225,9 @@ export class FoundationPluginCatalog {
     const pending = Promise.all([
       readJson(path.join(this.options.rootDir, 'package.json')),
       readCliPlugins(this.options.rootDir),
-      detectPackageManager(this.options.rootDir),
+      this.workspaceBoundary().then((boundary) =>
+        detectPackageManager(this.options.rootDir, boundary),
+      ),
     ]).then(([manifest, cliPlugins, lockfileManager]) => {
       const nocobase = record(manifest?.nocobase);
       const deployed = typeof nocobase?.builtAt === 'string';
@@ -247,10 +244,25 @@ export class FoundationPluginCatalog {
       // Vendoring can also list a development plugin as a transitive production dependency.
       for (const name of Object.keys(developmentPlugins))
         declarations.set(name, 'devDependencies');
+      const recorded = deployed
+        ? record(nocobase?.pluginReferences)
+        : undefined;
       return {
         declarations,
         developmentPlugins,
         deployed,
+        pluginReferences:
+          recorded &&
+          new Map(
+            Object.entries(recorded).map(([name, files]) => [
+              name,
+              Array.isArray(files)
+                ? files.filter(
+                    (file): file is string => typeof file === 'string',
+                  )
+                : [],
+            ]),
+          ),
         packageManager:
           packageManagerOf(manifest?.packageManager) ?? lockfileManager,
         cliPlugins,
@@ -289,6 +301,17 @@ export class FoundationPluginCatalog {
     return pending;
   }
 
+  /** The workspace root, looked up once; a failed lookup is not kept, so the next call looks again. */
+  private workspaceBoundary(): Promise<string> {
+    if (this.boundary) return this.boundary;
+    const pending = workspaceRoot(this.options.rootDir);
+    this.boundary = pending;
+    pending.catch(() => {
+      if (this.boundary === pending) this.boundary = undefined;
+    });
+    return pending;
+  }
+
   /**
    * Resolves the package the way Node resolves a bare specifier from the application's root, looking no further up
    * than the workspace the application belongs to: a package above it belongs to whatever else the machine hosts.
@@ -296,8 +319,7 @@ export class FoundationPluginCatalog {
   private async findInstalled(
     packageName: string,
   ): Promise<InstalledPlugin | undefined> {
-    this.boundary ??= workspaceRoot(this.options.rootDir);
-    const boundary = await this.boundary;
+    const boundary = await this.workspaceBoundary();
     for (let directory = this.options.rootDir; ;) {
       const manifest = await readJson(
         path.join(directory, 'node_modules', packageName, 'package.json'),
@@ -411,8 +433,8 @@ const LOCKFILES: readonly (readonly [string, FoundationPackageManager])[] = [
 /** The package manager whose lockfile is nearest the application, up to its workspace root; pnpm without one. */
 async function detectPackageManager(
   rootDir: string,
+  boundary: string,
 ): Promise<FoundationPackageManager> {
-  const boundary = await workspaceRoot(rootDir);
   for (let directory = rootDir; ;) {
     for (const [file, manager] of LOCKFILES)
       if (await exists(path.join(directory, file))) return manager;

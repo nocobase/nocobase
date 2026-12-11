@@ -160,7 +160,7 @@ export const PluginSchema: z.ZodObject<PluginShape> = z
     }),
     referencedBy: z.array(z.string()).meta({
       description:
-        "The application's own source files that import it outside its composition roots; unregistering it first needs them changed. Empty in a deployment.",
+        "The application's own source files that import it, other than its registration in the composition roots; unregistering it first needs them changed. A deployment reports what its build recorded.",
     }),
   })
   .meta({ ref: 'FoundationPlugin' }) satisfies z.ZodType<FoundationPluginView>;
@@ -168,6 +168,7 @@ export const PluginSchema: z.ZodObject<PluginShape> = z
 type PluginsMetaShape = {
   deployed: z.ZodBoolean;
   packageManager: z.ZodType<FoundationPackageManager>;
+  referencesKnown: z.ZodBoolean;
 };
 
 /** A `ZodObject`, so an application that ejects the route can `.extend()` it. */
@@ -179,5 +180,9 @@ export const PluginsMetaSchema: z.ZodObject<PluginsMetaShape> = z.object({
   packageManager: z.enum(['pnpm', 'npm', 'yarn']).meta({
     description:
       "The package manager the application's commands run with, from its packageManager field or lockfile.",
+  }),
+  referencesKnown: z.boolean().meta({
+    description:
+      'Whether `referencedBy` could be told: false only in a deployment built before the build recorded which plugins its code imports.',
   }),
 }) satisfies z.ZodType<FoundationPluginsMeta>;

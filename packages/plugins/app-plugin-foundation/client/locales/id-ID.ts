@@ -62,10 +62,10 @@ const idID: FoundationResource = {
     deprecated: 'Usang',
   },
   reasons: {
-    partialPageOnly:
-      'Baru aktif sebagian: halamannya bisa dibuka, tetapi datanya tidak termuat. Jalankan perintah perbaikan untuk memperbaikinya.',
-    partialDataOnly:
-      'Baru aktif sebagian: datanya tersedia, tetapi halamannya tidak ada. Jalankan perintah perbaikan untuk memperbaikinya.',
+    partialData:
+      'Baru aktif sebagian: data dan API-nya tidak terdaftar sehingga tidak ada yang disediakannya termuat. Jalankan perintah perbaikan untuk memperbaikinya.',
+    partialPages:
+      'Baru aktif sebagian: halamannya tidak terdaftar sehingga tidak muncul. Jalankan perintah perbaikan untuk memperbaikinya.',
     partialCli:
       'Baru aktif sebagian: perintah pnpm nocobase miliknya tidak ada. Jalankan perintah perbaikan untuk memperbaikinya.',
     devDependency:
@@ -92,6 +92,8 @@ const idID: FoundationResource = {
     close: 'Tutup',
   },
   commands: {
+    referencesUnknown:
+      'Deployment ini dibuat sebelum mencatat plugin mana yang diimpor kode aplikasi sendiri, jadi hal itu tidak bisa diperiksa di sini. Jika plugin unregister menolak di proyek sumber, perintah itu menyebutkan file yang perlu diubah lebih dulu.',
     title: 'Perintah untuk {{title}}',
     description:
       'Jalankan setiap perintah satu per satu di direktori kode aplikasi, lalu mulai ulang aplikasi; untuk aplikasi produksi, build dan deploy lagi.',
