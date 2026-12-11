@@ -199,12 +199,20 @@ export function MethodsTab({
         ))}
       </Panel>
       <Panel title={t('settings.signInPage.title')}>
-        <div className='flex flex-wrap gap-2 px-4 py-3'>
+        <div
+          className='flex flex-wrap gap-2 px-4 py-3'
+          data-testid='sign-in-page-entries'
+        >
           <Entry on={page.password}>{t('settings.signInPage.password')}</Entry>
           <Entry on={page.signUp}>{t('settings.signInPage.signUp')}</Entry>
           <Entry on={page.forgotPassword}>
             {t('settings.signInPage.forgotPassword')}
           </Entry>
+          {providers.methods.map((method) => (
+            <Entry key={method.id} on>
+              {methodText(t, method.title)}
+            </Entry>
+          ))}
           {providers.shown.length ? (
             <Entry on>
               {t('settings.signInPage.providers', {
@@ -219,7 +227,9 @@ export function MethodsTab({
               })}
             </Entry>
           ) : null}
-          {providers.shown.length || providers.withoutButton.length ? null : (
+          {providers.shown.length ||
+          providers.withoutButton.length ||
+          providers.methods.length ? null : (
             <Entry on={false}>{t('settings.signInPage.noProviders')}</Entry>
           )}
         </div>

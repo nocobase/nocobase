@@ -139,10 +139,39 @@ describe('providerEntries', () => {
     expect(providerEntries(methods, [])).toEqual({
       shown: [],
       withoutButton: ['github'],
+      methods: [],
     });
     expect(providerEntries(methods, ['github'])).toEqual({
       shown: ['github'],
       withoutButton: [],
+      methods: [],
     });
+  });
+
+  it('counts an enabled method another plugin adds with a sign-in entry, and no built-in method', () => {
+    const added = (
+      id: string,
+      status: string,
+      signInEntry: boolean,
+    ): AuthenticationSignInMethod =>
+      ({
+        id,
+        status,
+        signInEntry,
+        providers: [],
+      }) as unknown as AuthenticationSignInMethod;
+    const platform = added('platform-sso', 'enabled', true);
+    expect(
+      providerEntries(
+        [
+          platform,
+          added('off', 'notConfigured', true),
+          added('api-key', 'enabled', false),
+          // Built in, described by the panel itself: the default sign-in page has no passkey button.
+          added('passkey', 'enabled', true),
+        ],
+        [],
+      ),
+    ).toEqual({ shown: [], withoutButton: [], methods: [platform] });
   });
 });

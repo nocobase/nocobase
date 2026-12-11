@@ -91,6 +91,11 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.sign-in-page-entries",
+    "title": "An administrator checks which sign-in options the sign-in page offers",
+    "expected": "What the sign-in page shows lists each enabled sign-in option that adds a button, such as the platform's own sign-in, and says third-party sign-in buttons are not shown only when the sign-in page has none."
+  },
+  {
     "key": "authentication-settings.unlink-account",
     "title": "A user unlinks an external account",
     "expected": "After confirming in a dialog, the account shows Not linked; cancelling the dialog keeps it linked.",
