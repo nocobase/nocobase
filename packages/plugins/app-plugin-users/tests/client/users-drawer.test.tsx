@@ -546,10 +546,10 @@ it('focuses and describes the required role dropdown when creating without a rol
   expect(
     view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
   ).toHaveLength(0);
-  // The list and the New user form read the role scopes once each.
+  // Opened directly, the New user form uses the list's read of the role scopes instead of reading them again.
   expect(
     view.calls.mock.calls.filter(([call]) => call.path === 'users/options'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
 });
 
 it('marks only the creation-required role as required and puts a username conflict on Username', async () => {

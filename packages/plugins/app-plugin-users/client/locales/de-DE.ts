@@ -81,6 +81,8 @@ const deDE: LocaleResource<typeof enUS> = {
     passwordHint: '{{min}} bis {{max}} Zeichen.',
     refresh: 'Aktualisieren',
     resetPassword: 'Passwort zurücksetzen',
+    resetPasswordRetry:
+      'Der letzte Versuch wurde nicht abgeschlossen. Bestätigen Sie, um dasselbe Passwort erneut zu senden.',
     resetPasswordHint:
       'Legen Sie ein neues Passwort fest und teilen Sie es dem Benutzer sicher mit. Das aktuelle Passwort funktioniert dann nicht mehr.',
     resetPasswordTitle: 'Passwort von „{{name}}“ zurücksetzen?',
@@ -207,6 +209,7 @@ const deDE: LocaleResource<typeof enUS> = {
     inviteTitle: 'Benutzer einladen',
     invitedBy: 'Eingeladen von {{name}}',
     inviting: 'Wird eingeladen…',
+    loadingRoles: 'Rollen für die Einladung werden geladen…',
     linkCopied: 'Link kopiert',
     linkFor: 'Einladungslink für {{email}}',
     linkHint:

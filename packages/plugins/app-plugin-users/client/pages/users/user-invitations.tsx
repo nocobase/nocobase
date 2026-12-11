@@ -1,5 +1,6 @@
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CopyIcon, MailPlusIcon } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type ReactElement } from 'react';
@@ -29,9 +30,9 @@ import {
   type UserInvitation,
   type UserInvitationResult,
   type UserRoleValue,
-  type UsersOptions,
 } from '../../user-client.js';
 import { useUserPermission } from './hooks.js';
+import type { UserOptionsRequest } from './use-user-form.js';
 import type { UserInvitationsState } from './use-user-invitations.js';
 import { settingsErrorKey } from './error-message.js';
 import { ConfirmAction, SettingsError } from './shared.js';
@@ -97,8 +98,8 @@ export function InviteUsersButton({
   options,
 }: {
   readonly invitations: Pick<UserInvitationsState, 'canInvite' | 'reload'>;
-  /** The list's `options`, for the role scopes an invitation can assign. */
-  readonly options?: UsersOptions;
+  /** The list's read of the options (`list.optionsRequest`), for the role scopes an invitation can assign. */
+  readonly options: UserOptionsRequest;
 }): ReactElement | null {
   const { t } = useTranslation(USERS_NAMESPACE);
   const [open, setOpen] = useState(false);
@@ -130,16 +131,23 @@ function InviteUsersDialog({
   onInvited,
   onClose,
 }: {
-  readonly options: UsersOptions | undefined;
+  readonly options: UserOptionsRequest;
   readonly onInvited: () => void;
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
   const api = useApiClient();
   const client = useMemo(() => new UsersClient(api), [api]);
-  const canAssign = useUserPermission('assign-role');
+  const assign = useCan({
+    resource: { type: 'user', id: '*' },
+    action: 'assign-role',
+  });
+  const canAssign = assign.can;
   const emailsId = useId();
-  const scopes = canAssign ? (options?.roleScopes ?? []) : [];
+  const scopes = canAssign ? (options.data?.roleScopes ?? []) : [];
+  // Sending before the roles are known would invite without the roles a scope gives by default: wait for the
+  // permission check, and for the options when the viewer may assign roles.
+  const rolesUnknown = assign.isPending || (canAssign && !options.data);
   const [text, setText] = useState('');
   // What the viewer chose; a scope they left alone keeps its creation default. Derived while rendering, because the
   // permission check and the options can arrive after the dialog opened.
@@ -159,6 +167,7 @@ function InviteUsersDialog({
   const submit = async () => {
     const emails = parseEmailList(text);
     const invalid = emails.filter((email) => !isEmailAddress(email));
+    if (rolesUnknown) return;
     if (emails.length === 0) return setProblem(t('invitations.emailsRequired'));
     if (invalid.length)
       return setProblem(
@@ -272,6 +281,13 @@ function InviteUsersDialog({
                 }
               />
             ))}
+            {canAssign && options.error ? (
+              <SettingsError error={options.error} retry={options.reload} />
+            ) : rolesUnknown ? (
+              <p role='status' className='text-sm text-muted-foreground'>
+                {t('invitations.loadingRoles')}
+              </p>
+            ) : null}
             <SettingsError error={error} />
           </form>
         )}
@@ -288,6 +304,7 @@ function InviteUsersDialog({
                 pendingLabel={t('invitations.inviting')}
                 type='submit'
                 form={`${emailsId}-form`}
+                disabled={rolesUnknown}
               >
                 {t('invitations.send')}
               </PendingButton>
@@ -324,9 +341,12 @@ function InvitationRow({
   const expired = invitation.status === 'expired';
   // Only the person who invited may see the link again, and only for an invitation that carries nothing of another
   // plugin's; anyone who may invite can still send the email again.
-  const ownLink =
-    invitation.invitedBy.id === session?.user.id &&
-    Object.keys(invitation.data).length === 0;
+  const own = invitation.invitedBy.id === session?.user.id;
+  // The original inviter of an invitation with roles needs to assign roles to send it again or renew its link.
+  const canAssign = useUserPermission('assign-role');
+  const canResend =
+    !own || Object.keys(invitation.roleScopes).length === 0 || canAssign;
+  const ownLink = own && canResend && Object.keys(invitation.data).length === 0;
   const failed = (error: unknown) =>
     toaster.show({
       type: 'error',
@@ -414,7 +434,7 @@ function InvitationRow({
             disabled: busy !== undefined,
             onClick: () => void newLink(),
           },
-          {
+          canResend && {
             key: 'resend',
             label: t('invitations.resend'),
             disabled: busy !== undefined,

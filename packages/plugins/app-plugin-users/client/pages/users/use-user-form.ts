@@ -74,6 +74,19 @@ export interface UserFormOutletContext<
 > {
   /** Refreshes the list, showing `updated` in place at once when given. */
   readonly reload: (updated?: TUser) => void;
+  /**
+   * The list's own read of `GET /users/options`, which the form then uses instead of reading the options again. A list
+   * that passes none leaves the form to read them itself.
+   */
+  readonly options?: UserOptionsRequest;
+}
+
+/** One read of `GET /users/options`, as a list shares it with its forms. */
+export interface UserOptionsRequest {
+  readonly data: UsersOptions | undefined;
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly reload: () => void;
 }
 
 /** The form's own fields. `password` is sent only when creating. */
@@ -257,7 +270,23 @@ export function useUserForm<
       reloadParent?.();
     }
   }, [data.error, reloadParent]);
-  const usersOptions = useSettingsData<{ data: UsersOptions }>('users/options');
+  const sharedOptions =
+    outlet &&
+    typeof outlet === 'object' &&
+    typeof (outlet as Partial<UserFormOutletContext<TUser>>).options ===
+      'object'
+      ? (outlet as UserFormOutletContext<TUser>).options
+      : undefined;
+  // Read the options only when the list did not hand over its own read, so opening a form never reads them twice.
+  const ownOptions = useSettingsData<{ data: UsersOptions }>('users/options', {
+    active: !sharedOptions,
+  });
+  const usersOptions: UserOptionsRequest = sharedOptions ?? {
+    data: ownOptions.data?.data,
+    loading: ownOptions.loading,
+    error: ownOptions.error,
+    reload: ownOptions.reload,
+  };
   const canCreate = useUserPermission('create');
   const assignCheck = useCan({
     resource: { type: 'user', id: userId ?? '*' },
@@ -277,7 +306,7 @@ export function useUserForm<
       password: '',
     } as Values);
   const [roleDraft, setRoleDraft] = useState<Record<string, UserRoleValue>>({});
-  const roleScopes = usersOptions.data?.data.roleScopes ?? [];
+  const roleScopes = usersOptions.data?.roleScopes ?? [];
   const defaults = creating
     ? Object.fromEntries(
         roleScopes
@@ -545,6 +574,6 @@ export function useUserForm<
         cancel: () => setConfirmRoles(false),
       },
     },
-    passwordPolicy: usersOptions.data?.data.passwordPolicy,
+    passwordPolicy: usersOptions.data?.passwordPolicy,
   };
 }

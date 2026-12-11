@@ -161,6 +161,14 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
   const busy = requestBusy || submission.submitting;
   const passwordId = useId();
   const policy = options?.passwordPolicy;
+  // The password a reset was sent with. While its outcome is unknown the submission keeps its key, and a retry under
+  // that key must send the same body, so the field shows this password and cannot change until the retry settles.
+  const [sentPassword, setSentPassword] = useState<string>();
+  const passwordLocked =
+    action === 'resetPassword' &&
+    submission.pending &&
+    sentPassword !== undefined;
+  const shownPassword = passwordLocked ? sentPassword : password;
   const start = (next: UserAction) => {
     setAction(next);
     setError(undefined);
@@ -174,29 +182,38 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
   const perform = async (
     current: UserAction,
     key: string,
+    newPassword: string,
   ): Promise<TUser | undefined> => {
     if (current === 'disable') return client.disable<TUser>(user.id, key);
     if (current === 'enable') return client.enable<TUser>(user.id, key);
     if (current === 'resetPassword')
-      await client.resetPassword(user.id, password, key);
+      await client.resetPassword(user.id, newPassword, key);
     else if (current === 'delete') await client.remove(user.id, key);
     else await client.revokeSessions(user.id, key);
     return undefined;
   };
   const run = async () => {
-    if (action === 'resetPassword' && !password) {
-      setError(new PasswordRequiredError());
-      return;
+    const newPassword = shownPassword;
+    if (action === 'resetPassword') {
+      if (!newPassword) {
+        setError(new PasswordRequiredError());
+        return;
+      }
+      setSentPassword(newPassword);
     }
     setRequestBusy(true);
     setError(undefined);
     try {
       const outcome = await submission.run(
-        // The password is not part of the key, so a retried reset never sends a different password under one key.
+        // The password stays out of the operation's fingerprint, which is kept in session storage; `sentPassword`
+        // keeps a retry's body the same instead.
         { action, id: user.id },
-        async (key) => ({ updated: await perform(action, key) }),
+        async (key) => ({
+          updated: await perform(action, key, newPassword),
+        }),
       );
       if (!outcome) return;
+      setSentPassword(undefined);
       toaster.show({
         type: 'success',
         title: t(`management.userActionSaved.${action}`, { name: user.name }),
@@ -290,8 +307,8 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
               id={passwordId}
               name='password'
               autoComplete='new-password'
-              value={password}
-              disabled={busy}
+              value={shownPassword}
+              disabled={busy || passwordLocked}
               aria-invalid={error instanceof PasswordRequiredError}
               aria-describedby={policy ? `${passwordId}-hint` : undefined}
               onChange={(event) => {
@@ -308,6 +325,11 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
                   min: policy.minLength,
                   max: policy.maxLength,
                 })}
+              </p>
+            ) : null}
+            {passwordLocked ? (
+              <p className='text-xs text-muted-foreground'>
+                {t('management.resetPasswordRetry')}
               </p>
             ) : null}
             {error instanceof PasswordRequiredError ? (

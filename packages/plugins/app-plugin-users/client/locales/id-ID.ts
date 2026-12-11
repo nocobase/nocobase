@@ -79,6 +79,8 @@ const idID: LocaleResource<typeof enUS> = {
     passwordHint: 'Gunakan {{min}} hingga {{max}} karakter.',
     refresh: 'Muat ulang',
     resetPassword: 'Atur ulang kata sandi',
+    resetPasswordRetry:
+      'Percobaan terakhir belum selesai. Konfirmasi untuk mengirim kata sandi yang sama lagi.',
     resetPasswordHint:
       'Tetapkan kata sandi baru dan bagikan kepada pengguna ini dengan aman. Kata sandi saat ini tidak akan berlaku lagi.',
     resetPasswordTitle: 'Atur ulang kata sandi "{{name}}"?',
@@ -199,6 +201,7 @@ const idID: LocaleResource<typeof enUS> = {
     inviteTitle: 'Undang pengguna',
     invitedBy: 'Diundang oleh {{name}}',
     inviting: 'Mengundang…',
+    loadingRoles: 'Memuat peran yang dapat diberikan undangan…',
     linkCopied: 'Tautan disalin',
     linkFor: 'Tautan undangan untuk {{email}}',
     linkHint:

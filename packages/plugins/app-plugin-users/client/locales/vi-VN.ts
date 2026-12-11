@@ -78,6 +78,8 @@ const viVN: LocaleResource<typeof enUS> = {
     passwordHint: 'Từ {{min}} đến {{max}} ký tự.',
     refresh: 'Làm mới',
     resetPassword: 'Đặt lại mật khẩu',
+    resetPasswordRetry:
+      'Lần thử trước chưa hoàn tất. Xác nhận để gửi lại cùng mật khẩu.',
     resetPasswordHint:
       'Đặt mật khẩu mới và chia sẻ an toàn với người dùng này. Mật khẩu hiện tại sẽ không còn dùng được.',
     resetPasswordTitle: 'Đặt lại mật khẩu của "{{name}}"?',
@@ -200,6 +202,7 @@ const viVN: LocaleResource<typeof enUS> = {
     inviteTitle: 'Mời người dùng',
     invitedBy: 'Người mời: {{name}}',
     inviting: 'Đang mời…',
+    loadingRoles: 'Đang tải các vai trò mà lời mời có thể gán…',
     linkCopied: 'Đã sao chép liên kết',
     linkFor: 'Liên kết mời cho {{email}}',
     linkHint:

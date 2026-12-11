@@ -80,6 +80,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     passwordHint: 'От {{min}} до {{max}} символов.',
     refresh: 'Обновить',
     resetPassword: 'Сбросить пароль',
+    resetPasswordRetry:
+      'Предыдущая попытка не завершилась. Подтвердите, чтобы снова отправить тот же пароль.',
     resetPasswordHint:
       'Задайте новый пароль и безопасно сообщите его пользователю. Текущий пароль перестанет работать.',
     resetPasswordTitle: 'Сбросить пароль пользователя «{{name}}»?',
@@ -206,6 +208,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     inviteTitle: 'Пригласить пользователей',
     invitedBy: 'Пригласил(а): {{name}}',
     inviting: 'Отправка приглашений…',
+    loadingRoles: 'Загрузка ролей для приглашения…',
     linkCopied: 'Ссылка скопирована',
     linkFor: 'Ссылка-приглашение для {{email}}',
     linkHint: 'Эта новая ссылка заменяет прежнюю, которая больше не работает.',

@@ -79,6 +79,8 @@ const esES: LocaleResource<typeof enUS> = {
     passwordHint: 'Entre {{min}} y {{max}} caracteres.',
     refresh: 'Actualizar',
     resetPassword: 'Restablecer contraseña',
+    resetPasswordRetry:
+      'El último intento no terminó. Confirma para enviar de nuevo la misma contraseña.',
     resetPasswordHint:
       'Define una nueva contraseña y compártela con el usuario de forma segura. Su contraseña actual dejará de funcionar.',
     resetPasswordTitle: '¿Restablecer la contraseña de «{{name}}»?',
@@ -202,6 +204,7 @@ const esES: LocaleResource<typeof enUS> = {
     inviteTitle: 'Invitar usuarios',
     invitedBy: 'Invitado por {{name}}',
     inviting: 'Invitando…',
+    loadingRoles: 'Cargando los roles que puede dar la invitación…',
     linkCopied: 'Enlace copiado',
     linkFor: 'Enlace de invitación para {{email}}',
     linkHint: 'Este enlace nuevo sustituye al anterior, que ya no funciona.',

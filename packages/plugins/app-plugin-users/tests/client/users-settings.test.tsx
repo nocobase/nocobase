@@ -147,12 +147,15 @@ describe('User management pages', () => {
         fetch: answerApi(calls),
       },
     );
-    // One banner in the dialog: the New user form reads the role scopes once.
+    // Opened directly, the form uses the list's one read of the options, and only the dialog reports its failure.
     const dialog = await screen.findByRole('dialog');
     expect(
       await within(dialog).findByText(enUS.management.failed),
     ).toBeVisible();
-    expect(within(dialog).getAllByText(enUS.management.failed)).toHaveLength(1);
+    expect(screen.getAllByText(enUS.management.failed)).toHaveLength(1);
+    expect(
+      calls.mock.calls.filter(([call]) => call.path.endsWith('/options')),
+    ).toHaveLength(1);
     expect(
       screen.getByRole('button', { name: 'Create', exact: true }),
     ).toBeDisabled();

@@ -79,6 +79,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     passwordHint: '{{min}}〜{{max}} 文字で入力してください。',
     refresh: '更新',
     resetPassword: 'パスワードをリセット',
+    resetPasswordRetry:
+      '前回の送信は完了していません。確定すると同じパスワードをもう一度送信します。',
     resetPasswordHint:
       '新しいパスワードを設定し、安全な方法でこのユーザーに伝えてください。現在のパスワードは使えなくなります。',
     resetPasswordTitle: '「{{name}}」のパスワードをリセットしますか？',
@@ -201,6 +203,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     inviteTitle: 'ユーザーを招待',
     invitedBy: '招待者：{{name}}',
     inviting: '招待中…',
+    loadingRoles: '招待で付与できるロールを読み込み中…',
     linkCopied: 'リンクをコピーしました',
     linkFor: '{{email}} への招待リンク',
     linkHint: '新しいリンクに置き換えられ、以前のリンクは使えなくなりました。',

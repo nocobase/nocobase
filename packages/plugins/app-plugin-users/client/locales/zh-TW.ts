@@ -75,6 +75,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     passwordHint: '長度為 {{min}}–{{max}} 個字元。',
     refresh: '重新整理',
     resetPassword: '重設密碼',
+    resetPasswordRetry: '上次送出的結果未知，確認後將再次送出相同的密碼。',
     resetPasswordHint:
       '設定新密碼後請以安全的方式告知該使用者，其目前的密碼將失效。',
     resetPasswordTitle: '重設「{{name}}」的密碼？',
@@ -182,6 +183,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     inviteTitle: '邀請使用者',
     invitedBy: '邀請人：{{name}}',
     inviting: '正在邀請…',
+    loadingRoles: '正在載入可指派的角色…',
     linkCopied: '連結已複製',
     linkFor: '{{email}} 的邀請連結',
     linkHint: '新連結已取代先前的連結，舊連結已失效。',

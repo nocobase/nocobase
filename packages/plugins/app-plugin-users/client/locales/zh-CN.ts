@@ -73,6 +73,7 @@ const zhCN: UsersResource = {
     passwordHint: '长度为 {{min}}–{{max}} 个字符。',
     refresh: '刷新',
     resetPassword: '重置密码',
+    resetPasswordRetry: '上次提交的结果未知，确认后将再次提交相同的密码。',
     resetPasswordHint:
       '设置新密码后请通过安全的方式告知该用户，其当前密码将失效。',
     resetPasswordTitle: '重置“{{name}}”的密码？',
@@ -180,6 +181,7 @@ const zhCN: UsersResource = {
     inviteTitle: '邀请用户',
     invitedBy: '邀请人：{{name}}',
     inviting: '正在邀请…',
+    loadingRoles: '正在加载可分配的角色…',
     linkCopied: '链接已复制',
     linkFor: '{{email}} 的邀请链接',
     linkHint: '新链接已替换之前的链接，旧链接已失效。',

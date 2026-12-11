@@ -67,6 +67,7 @@ export {
   type UserFormFrameState,
   type UserFormOptions,
   type UserFormOutletContext,
+  type UserOptionsRequest,
   type UserFormRoles,
   type UserFormState,
   type UserFormTextFieldName,

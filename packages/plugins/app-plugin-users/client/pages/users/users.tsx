@@ -113,7 +113,10 @@ export default function UsersPage(): ReactElement {
     ],
     [t, reload, roleNames, options],
   );
-  const outlet: UserFormOutletContext<User> = { reload };
+  const outlet: UserFormOutletContext<User> = {
+    reload,
+    options: list.optionsRequest,
+  };
   return (
     <>
       <PageContainer>
@@ -126,7 +129,7 @@ export default function UsersPage(): ReactElement {
               <>
                 <InviteUsersButton
                   invitations={invitations}
-                  options={options}
+                  options={list.optionsRequest}
                 />
                 {list.canCreate ? <NewUserButton /> : null}
               </>

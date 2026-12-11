@@ -78,6 +78,8 @@ const koKR: LocaleResource<typeof enUS> = {
     passwordHint: '{{min}}~{{max}}자로 입력하세요.',
     refresh: '새로 고침',
     resetPassword: '비밀번호 재설정',
+    resetPasswordRetry:
+      '지난 요청이 완료되지 않았습니다. 확인하면 같은 비밀번호를 다시 보냅니다.',
     resetPasswordHint:
       '새 비밀번호를 설정하고 안전한 방법으로 사용자에게 알려 주세요. 현재 비밀번호는 더 이상 사용할 수 없습니다.',
     resetPasswordTitle: '"{{name}}"의 비밀번호를 재설정할까요?',
@@ -194,6 +196,7 @@ const koKR: LocaleResource<typeof enUS> = {
     inviteTitle: '사용자 초대',
     invitedBy: '초대한 사람: {{name}}',
     inviting: '초대하는 중…',
+    loadingRoles: '초대로 부여할 수 있는 역할을 불러오는 중…',
     linkCopied: '링크를 복사했습니다',
     linkFor: '{{email}} 초대 링크',
     linkHint: '새 링크로 바뀌어 이전 링크는 더 이상 작동하지 않습니다.',

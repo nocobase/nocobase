@@ -80,6 +80,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     passwordHint: 'De {{min}} a {{max}} caracteres.',
     refresh: 'Atualizar',
     resetPassword: 'Redefinir senha',
+    resetPasswordRetry:
+      'A última tentativa não terminou. Confirme para enviar a mesma senha novamente.',
     resetPasswordHint:
       'Defina uma nova senha e compartilhe-a com o usuário de forma segura. A senha atual deixará de funcionar.',
     resetPasswordTitle: 'Redefinir a senha de "{{name}}"?',
@@ -200,6 +202,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     inviteTitle: 'Convidar usuários',
     invitedBy: 'Convidado por {{name}}',
     inviting: 'Convidando…',
+    loadingRoles: 'Carregando os papéis que o convite pode atribuir…',
     linkCopied: 'Link copiado',
     linkFor: 'Link de convite para {{email}}',
     linkHint: 'Este novo link substitui o anterior, que não funciona mais.',

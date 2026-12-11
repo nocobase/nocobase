@@ -75,6 +75,8 @@ const messages = {
     passwordHint: 'Use {{min}} to {{max}} characters.',
     refresh: 'Refresh',
     resetPassword: 'Reset password',
+    resetPasswordRetry:
+      'The last attempt did not finish. Confirm to send the same password again.',
     resetPasswordHint:
       'Set a new password and share it with this user securely. Their current password stops working.',
     resetPasswordTitle: 'Reset the password of "{{name}}"?',
@@ -195,6 +197,7 @@ const messages = {
     inviteTitle: 'Invite users',
     invitedBy: 'Invited by {{name}}',
     inviting: 'Inviting…',
+    loadingRoles: 'Loading the roles an invitation can give…',
     linkCopied: 'Link copied',
     linkFor: 'Invitation link for {{email}}',
     linkHint: 'This new link replaces the previous one, which no longer works.',

@@ -81,6 +81,8 @@ const frFR: LocaleResource<typeof enUS> = {
     passwordHint: 'De {{min}} à {{max}} caractères.',
     refresh: 'Actualiser',
     resetPassword: 'Réinitialiser le mot de passe',
+    resetPasswordRetry:
+      'La dernière tentative n’a pas abouti. Confirmez pour renvoyer le même mot de passe.',
     resetPasswordHint:
       'Définissez un nouveau mot de passe et communiquez-le à l’utilisateur de façon sûre. Son mot de passe actuel ne fonctionnera plus.',
     resetPasswordTitle: 'Réinitialiser le mot de passe de « {{name}} » ?',
@@ -206,6 +208,7 @@ const frFR: LocaleResource<typeof enUS> = {
     inviteTitle: 'Inviter des utilisateurs',
     invitedBy: 'Invité par {{name}}',
     inviting: 'Invitation…',
+    loadingRoles: 'Chargement des rôles que l’invitation peut attribuer…',
     linkCopied: 'Lien copié',
     linkFor: 'Lien d’invitation pour {{email}}',
     linkHint: 'Ce nouveau lien remplace le précédent, qui ne fonctionne plus.',
