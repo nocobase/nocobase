@@ -693,5 +693,21 @@ describe('union role: full permissions', async () => {
     const actions = afterOverride.body.data.actions;
     expect(actions['users:update']).toEqual({});
     expect(actions['roles:update']).toBeUndefined();
+
+    const ownUpdate = await rootAgent
+      .post('/dataSources/main/roles:update')
+      .query({ filterByTk: role1.name })
+      .send({
+        roleName: role1.name,
+        dataSourceKey: 'main',
+        strategy: { actions: ['update:own'] },
+      });
+    expect(ownUpdate.status).toBe(200);
+    const scoped = await agent.resource('roles').check();
+    expect(scoped.status).toBe(200);
+    expect(scoped.body.data.actions['users:update']).toEqual({
+      filter: { createdById: '{{ ctx.state.currentUser.id }}' },
+    });
+    expect(scoped.body.data.actions['roles:update']).toBeUndefined();
   });
 });

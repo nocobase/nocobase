@@ -8,6 +8,7 @@
  */
 import { assign } from '@nocobase/utils';
 import _ from 'lodash';
+import { predicate } from '../acl-available-strategy';
 import { ACLRole } from '../acl-role';
 
 export function mergeRole(roles: ACLRole[]) {
@@ -35,25 +36,52 @@ export function mergeRole(roles: ACLRole[]) {
 }
 
 function applyInheritedActions(roles: ACLRole[], resources: string[], actions: Record<string, object>) {
+  if (!resources.length) {
+    return;
+  }
+  // A general grant applies everywhere except on collections excluded by every role that supplies it.
+  const exclusions = new Map<string, { own?: Set<string>; all?: Set<string> }>();
   for (const role of roles) {
     const strategy = role.getStrategy();
-    // A scoped action cannot be represented by an unrestricted grant in the client ACL.
-    const unrestrictedActions =
-      strategy?.options.actions === '*'
-        ? [...role.acl.getAvailableActions().keys()]
-        : Object.entries(strategy?.actionsAsObject ?? {})
-            .filter(([, scope]) => !scope || scope === 'all')
-            .map(([action]) => action);
-    if (!unrestrictedActions.length) {
+    if (!strategy) {
       continue;
     }
-
-    for (const resource of resources) {
-      if (role.resources.has(resource) || !role.acl.isStrategyResource(resource)) {
+    const scopes = strategy.actionsAsObject ?? {};
+    const actionNames = strategy.options.actions === '*' ? role.acl.getAvailableActions().keys() : Object.keys(scopes);
+    const isExcluded = (resource: string) => role.resources.has(resource) || !role.acl.isStrategyResource(resource);
+    for (const action of actionNames) {
+      const scope = scopes[action] || 'all';
+      if (scope !== 'all' && scope !== 'own') {
         continue;
       }
-      for (const action of unrestrictedActions) {
-        actions[`${resource}:${action}`] = {};
+      // The permission editor only offers record scopes for actions on existing records.
+      if (scope === 'own' && role.acl.getAvailableAction(action)?.options.onNewRecord) {
+        continue;
+      }
+      let byScope = exclusions.get(action);
+      if (!byScope) {
+        byScope = {};
+        exclusions.set(action, byScope);
+      }
+      const excluded = byScope[scope];
+      if (!excluded) {
+        byScope[scope] = new Set(resources.filter(isExcluded));
+      } else {
+        for (const resource of excluded) {
+          if (!isExcluded(resource)) excluded.delete(resource);
+        }
+      }
+    }
+  }
+
+  for (const [action, { all, own }] of exclusions) {
+    for (const resource of resources) {
+      const key = `${resource}:${action}`;
+      if (all && !all.has(resource)) {
+        actions[key] = {};
+      } else if (own && !own.has(resource)) {
+        const params = _.cloneDeep(predicate.own);
+        actions[key] = actions[key] ? mergeAclActionParams(actions[key], params) : params;
       }
     }
   }
@@ -195,18 +223,10 @@ export function mergeAclActionParams(sourceParams, targetParams) {
       if (_.isEmpty(x) || _.isEmpty(y)) {
         return {};
       }
-      const xHasOr = _.has(x, '$or'),
-        yHasOr = _.has(y, '$or');
-      let $or = [x, y];
-      if (xHasOr && !yHasOr) {
-        $or = [...x.$or, y];
-      } else if (!xHasOr && yHasOr) {
-        $or = [x, ...y.$or];
-      } else if (xHasOr && yHasOr) {
-        $or = [...x.$or, ...y.$or];
-      }
-
-      return { $or: _.uniqWith($or, _.isEqual) };
+      // Flatten a standalone $or only. Sibling conditions must stay together in their original branch.
+      const branches = (filter) =>
+        Object.keys(filter).length === 1 && Array.isArray(filter.$or) ? filter.$or : [filter];
+      return { $or: _.uniqWith([...branches(x), ...branches(y)], _.isEqual) };
     },
     fields: andMerge,
     whitelist: andMerge,

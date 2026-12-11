@@ -1,0 +1,143 @@
+/**
+ * This file is part of the NocoBase (R) project.
+ * Copyright (c) 2020-2024 NocoBase Co., Ltd.
+ * Authors: NocoBase Team.
+ *
+ * This project is dual-licensed under AGPL-3.0 and NocoBase Commercial License.
+ * For more information, please refer to: https://www.nocobase.com/agreement.
+ */
+import { filterMatch } from '@nocobase/database';
+import { ACL as ClientACL } from '../../../flow-engine/src/acl/Acl';
+import { ACL, ACLAvailableStrategy, mergeRole, NoPermissionError, parseJsonTemplate, predicate } from '..';
+
+// A and B use the same numbered configurations. Expected results are copied from the reviewed 225-row table.
+const configs = [
+  { global: 'all', table: 'global' },
+  { global: 'own', table: 'global' },
+  { global: 'none', table: 'all' },
+  { global: 'none', table: 'own' },
+  { global: 'none', table: 'draft' },
+  { global: 'all', table: 'all' },
+  { global: 'all', table: 'own' },
+  { global: 'all', table: 'draft' },
+  { global: 'own', table: 'all' },
+  { global: 'own', table: 'own' },
+  { global: 'own', table: 'draft' },
+  { global: 'none', table: 'global' },
+  { global: 'none', table: 'none' },
+  { global: 'all', table: 'none' },
+  { global: 'own', table: 'none' },
+] as const;
+
+const expectedRows = [
+  'all all all all all all all all all all all all all all all',
+  'all own all own either all own either all own either own own own own',
+  'all all all all all all all all all all all all all all all',
+  'all own all own either all own either all own either own own own own',
+  'all either all either draft all either draft all either draft draft draft draft draft',
+  'all all all all all all all all all all all all all all all',
+  'all own all own either all own either all own either own own own own',
+  'all either all either draft all either draft all either draft draft draft draft draft',
+  'all all all all all all all all all all all all all all all',
+  'all own all own either all own either all own either own own own own',
+  'all either all either draft all either draft all either draft draft draft draft draft',
+  'all own all own draft all own draft all own draft none none none none',
+  'all own all own draft all own draft all own draft none none none none',
+  'all own all own draft all own draft all own draft none none none none',
+  'all own all own draft all own draft all own draft none none none none',
+];
+
+const records = [
+  { id: 1, createdById: 10, status: 'draft' },
+  { id: 2, createdById: 10, status: 'published' },
+  { id: 3, createdById: 20, status: 'draft' },
+  { id: 4, createdById: 20, status: 'published' },
+];
+
+const expectedIds = { all: [1, 2, 3, 4], own: [1, 2], draft: [1, 3], either: [1, 2, 3], none: [] };
+const state = { currentUser: { id: 10 }, currentRoles: ['A', 'B'], currentRole: '__union__' };
+const action = { resourceName: 'notices', actionName: 'update' };
+const cases = configs.flatMap((a, i) =>
+  configs.map((b, j) => ({
+    id: String(i * configs.length + j + 1).padStart(3, '0'),
+    a,
+    b,
+    expected: expectedIds[expectedRows[i].split(' ')[j] as keyof typeof expectedIds],
+  })),
+);
+
+function defineRole(acl: ACL, name: string, { global, table }: (typeof configs)[number]) {
+  const actions = global === 'none' ? [] : [global === 'own' ? 'update:own' : 'update'];
+  const role = acl.define({ role: name, strategy: { actions } });
+  if (table === 'global') {
+    return role;
+  }
+  // The collection has individual permissions even when update is unchecked.
+  role.grantAction('notices:view', {});
+  if (table !== 'none') {
+    const filter = { all: {}, own: predicate.own.filter, draft: { status: 'draft' } }[table];
+    role.grantAction('notices:update', { fields: ['title'], own: table === 'own', filter });
+  }
+  return role;
+}
+
+function idsMatching(filter: Record<string, unknown> = {}) {
+  return records.filter((record) => filterMatch(record, filter)).map(({ id }) => id);
+}
+
+async function serverIds(acl: ACL) {
+  const collection = { getField: (name: string) => name === 'createdById' };
+  try {
+    const result = await acl.resolveActionParams({ state, db: { getCollection: () => collection } }, action);
+    return idsMatching(result.mergedParams.filter);
+  } catch (e) {
+    if (e instanceof NoPermissionError) return [];
+    throw e;
+  }
+}
+
+async function serializedIds(acl: ACL, merged: ReturnType<typeof mergeRole>) {
+  if (merged.resources.includes(action.resourceName)) {
+    const params = merged.actions['notices:update'];
+    return params ? idsMatching(await parseJsonTemplate(params.filter, { state })) : [];
+  }
+  // For a collection without overrides, roles:check carries the grants as strategy tokens.
+  const ids = new Set<number>();
+  for (const token of merged.strategy.actions) {
+    const grant = new ACLAvailableStrategy(acl, { actions: [token] }).matchAction(action.actionName);
+    if (grant) {
+      const filter = typeof grant === 'object' ? grant.filter : undefined;
+      idsMatching(await parseJsonTemplate(filter, { state })).forEach((id) => ids.add(id));
+    }
+  }
+  return [...ids].sort();
+}
+
+describe.each(cases)('role union / $id', ({ a, b, expected }) => {
+  let acl: ACL;
+  beforeEach(() => {
+    acl = new ACL();
+    acl.setStrategyResources(['notices']);
+    defineRole(acl, 'A', a);
+    defineRole(acl, 'B', b);
+  });
+
+  it('server edit scope', async () => {
+    expect(await serverIds(acl)).toEqual(expected);
+  });
+
+  it('roles:check serialized scope', async () => {
+    expect(await serializedIds(acl, mergeRole(acl.getRoles(state.currentRoles)))).toEqual(expected);
+  });
+
+  it('v2 record edit permission with allowedActions', async () => {
+    // A direct collection check uses the supplied data and needs no flow engine context.
+    const client = new ClientACL(undefined);
+    client.setData(mergeRole(acl.getRoles(state.currentRoles)));
+    const allowedActions = { update: await serverIds(acl) };
+    const ids = records
+      .filter(({ id }) => client.can({ ...action, dataSourceKey: 'main', recordPkValue: id, allowedActions }))
+      .map(({ id }) => id);
+    expect(ids).toEqual(expected);
+  });
+});
