@@ -1,6 +1,8 @@
-import type { FoundationResource } from './en-US.js';
+import type { LocaleResource } from '@nocobase/i18n';
 
-const jaJP: FoundationResource = {
+import type enUS from './en-US.js';
+
+const jaJP: LocaleResource<typeof enUS> = {
   nav: {
     plugins: 'プラグイン',
     pluginsDescription:

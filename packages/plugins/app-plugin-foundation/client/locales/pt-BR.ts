@@ -1,6 +1,8 @@
-import type { FoundationResource } from './en-US.js';
+import type { LocaleResource } from '@nocobase/i18n';
 
-const ptBR: FoundationResource = {
+import type enUS from './en-US.js';
+
+const ptBR: LocaleResource<typeof enUS> = {
   nav: {
     plugins: 'Plugins',
     pluginsDescription:
@@ -19,6 +21,8 @@ const ptBR: FoundationResource = {
       'Para ativar um plugin, registre-o no projeto de origem e implante o aplicativo novamente.',
     attention_one: '{{count}} plugin precisa de atenção e aparece primeiro.',
     attention_other:
+      '{{count}} plugins precisam de atenção e aparecem primeiro.',
+    attention_many:
       '{{count}} plugins precisam de atenção e aparecem primeiro.',
     search: 'Pesquisar por nome ou pacote',
     refresh: 'Atualizar',
@@ -75,11 +79,15 @@ const ptBR: FoundationResource = {
       '“{{title}}” precisa de {{names}}, que não está ativado.',
     missingRequires_other:
       '“{{title}}” precisa de {{names}}, que não estão ativados.',
+    missingRequires_many:
+      '“{{title}}” precisa de {{names}}, que não estão ativados.',
     other:
       'Não está configurado por completo neste aplicativo. Execute o comando de ativação novamente para corrigir.',
     requiresFirst_one:
       'Ative antes: {{names}} (o comando de ativação já o inclui)',
     requiresFirst_other:
+      'Ative antes: {{names}} (o comando de ativação já os inclui)',
+    requiresFirst_many:
       'Ative antes: {{names}} (o comando de ativação já os inclui)',
     unknown:
       'Este aplicativo foi compilado antes de a compilação registrar quais plugins de linha de comando ele registra, então não é possível saber aqui se este está ativado. Execute pnpm build novamente e implante o aplicativo outra vez para vê-lo.',
@@ -110,15 +118,21 @@ const ptBR: FoundationResource = {
       'Não pode ser desativado sozinho: {{names}} depende dele. Desative-os nesta ordem: {{order}}.',
     blockedByDependents_other:
       'Não pode ser desativado sozinho: {{names}} dependem dele. Desative-os nesta ordem: {{order}}.',
+    blockedByDependents_many:
+      'Não pode ser desativado sozinho: {{names}} dependem dele. Desative-os nesta ordem: {{order}}.',
     blockedByCode_one:
       'Ainda não pode ser desativado: o próprio código do aplicativo o importa em {{files}}. Remova essa importação primeiro.',
     blockedByCode_other:
+      'Ainda não pode ser desativado: o próprio código do aplicativo o importa em {{files}}. Remova essas importações primeiro.',
+    blockedByCode_many:
       'Ainda não pode ser desativado: o próprio código do aplicativo o importa em {{files}}. Remova essas importações primeiro.',
     restoreDependency:
       'A declaração dele está faltando no package.json do aplicativo. Execute o comando de reparo ou adicione {{packageName}} de volta a dependencies antes de desativá-lo.',
     optionalDependents_one:
       '{{names}} o usa de forma opcional. Continua funcionando sem ele, mas perde os recursos que precisam dele.',
     optionalDependents_other:
+      '{{names}} o usam de forma opcional. Continuam funcionando sem ele, mas perdem os recursos que precisam dele.',
+    optionalDependents_many:
       '{{names}} o usam de forma opcional. Continuam funcionando sem ele, mas perdem os recursos que precisam dele.',
   },
   enable: {
@@ -128,9 +142,13 @@ const ptBR: FoundationResource = {
       '{{title}} precisa de {{names}}, que também ainda não está ativado; o comando o ativa primeiro.',
     requires_other:
       '{{title}} precisa de {{names}}, que também ainda não estão ativados; o comando os ativa primeiro.',
+    requires_many:
+      '{{title}} precisa de {{names}}, que também ainda não estão ativados; o comando os ativa primeiro.',
     optional_one:
       '{{names}} é opcional: {{title}} funciona sem ele e o usa para mais recursos depois que ele é ativado. O comando o deixa de fora.',
     optional_other:
+      '{{names}} são opcionais: {{title}} funciona sem eles e os usa para mais recursos depois que eles são ativados. O comando os deixa de fora.',
+    optional_many:
       '{{names}} são opcionais: {{title}} funciona sem eles e os usa para mais recursos depois que eles são ativados. O comando os deixa de fora.',
     development:
       'Desenvolvimento local: reinicie o pnpm dev depois de executar e recarregue esta página para vê-lo ativado.',

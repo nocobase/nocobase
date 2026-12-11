@@ -1,6 +1,8 @@
-import type { FoundationResource } from './en-US.js';
+import type { LocaleResource } from '@nocobase/i18n';
 
-const koKR: FoundationResource = {
+import type enUS from './en-US.js';
+
+const koKR: LocaleResource<typeof enUS> = {
   nav: {
     plugins: '플러그인',
     pluginsDescription:

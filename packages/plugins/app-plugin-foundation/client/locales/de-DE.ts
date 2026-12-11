@@ -1,6 +1,8 @@
-import type { FoundationResource } from './en-US.js';
+import type { LocaleResource } from '@nocobase/i18n';
 
-const deDE: FoundationResource = {
+import type enUS from './en-US.js';
+
+const deDE: LocaleResource<typeof enUS> = {
   nav: {
     plugins: 'Plugins',
     pluginsDescription:

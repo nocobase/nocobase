@@ -1,6 +1,8 @@
-import type { FoundationResource } from './en-US.js';
+import type { LocaleResource } from '@nocobase/i18n';
 
-const viVN: FoundationResource = {
+import type enUS from './en-US.js';
+
+const viVN: LocaleResource<typeof enUS> = {
   nav: {
     plugins: 'Plugin',
     pluginsDescription:

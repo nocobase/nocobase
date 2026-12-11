@@ -1,6 +1,8 @@
-import type { FoundationResource } from './en-US.js';
+import type { LocaleResource } from '@nocobase/i18n';
 
-const frFR: FoundationResource = {
+import type enUS from './en-US.js';
+
+const frFR: LocaleResource<typeof enUS> = {
   nav: {
     plugins: 'Plugins',
     pluginsDescription:
@@ -20,6 +22,8 @@ const frFR: FoundationResource = {
     attention_one:
       '{{count}} plugin demande votre attention et apparaît en premier.',
     attention_other:
+      '{{count}} plugins demandent votre attention et apparaissent en premier.',
+    attention_many:
       '{{count}} plugins demandent votre attention et apparaissent en premier.',
     search: 'Rechercher par nom ou paquet',
     refresh: 'Actualiser',
@@ -76,11 +80,15 @@ const frFR: FoundationResource = {
       '« {{title}} » nécessite {{names}}, qui n’est pas activé.',
     missingRequires_other:
       '« {{title}} » nécessite {{names}}, qui ne sont pas activés.',
+    missingRequires_many:
+      '« {{title}} » nécessite {{names}}, qui ne sont pas activés.',
     other:
       'Pas entièrement mis en place dans cette application. Exécutez de nouveau la commande d’activation pour corriger.',
     requiresFirst_one:
       'À activer d’abord : {{names}} (la commande d’activation l’inclut)',
     requiresFirst_other:
+      'À activer d’abord : {{names}} (la commande d’activation les inclut)',
+    requiresFirst_many:
       'À activer d’abord : {{names}} (la commande d’activation les inclut)',
     unknown:
       'Cette application a été construite avant que la construction n’enregistre les plugins de ligne de commande qu’elle déclare : impossible de savoir ici si celui-ci est activé. Relancez pnpm build puis redéployez pour le voir.',
@@ -111,15 +119,21 @@ const frFR: FoundationResource = {
       'Impossible de le désactiver seul : {{names}} en dépend. Désactivez-les dans cet ordre : {{order}}.',
     blockedByDependents_other:
       'Impossible de le désactiver seul : {{names}} en dépendent. Désactivez-les dans cet ordre : {{order}}.',
+    blockedByDependents_many:
+      'Impossible de le désactiver seul : {{names}} en dépendent. Désactivez-les dans cet ordre : {{order}}.',
     blockedByCode_one:
       'Impossible de le désactiver pour l’instant : le code propre de l’application l’importe dans {{files}}. Supprimez d’abord cet import.',
     blockedByCode_other:
+      'Impossible de le désactiver pour l’instant : le code propre de l’application l’importe dans {{files}}. Supprimez d’abord ces imports.',
+    blockedByCode_many:
       'Impossible de le désactiver pour l’instant : le code propre de l’application l’importe dans {{files}}. Supprimez d’abord ces imports.',
     restoreDependency:
       'Sa déclaration manque dans le package.json de l’application. Exécutez la commande de réparation, ou rajoutez {{packageName}} aux dependencies, avant de le désactiver.',
     optionalDependents_one:
       '{{names}} l’utilise de façon facultative. Il continue de fonctionner sans lui, mais perd les fonctions qui en ont besoin.',
     optionalDependents_other:
+      '{{names}} l’utilisent de façon facultative. Ils continuent de fonctionner sans lui, mais perdent les fonctions qui en ont besoin.',
+    optionalDependents_many:
       '{{names}} l’utilisent de façon facultative. Ils continuent de fonctionner sans lui, mais perdent les fonctions qui en ont besoin.',
   },
   enable: {
@@ -129,9 +143,13 @@ const frFR: FoundationResource = {
       '{{title}} nécessite {{names}}, qui n’est pas encore activé non plus ; la commande l’active d’abord.',
     requires_other:
       '{{title}} nécessite {{names}}, qui ne sont pas encore activés non plus ; la commande les active d’abord.',
+    requires_many:
+      '{{title}} nécessite {{names}}, qui ne sont pas encore activés non plus ; la commande les active d’abord.',
     optional_one:
       '{{names}} est facultatif : {{title}} fonctionne sans lui et s’en sert pour davantage de fonctions une fois qu’il est activé. La commande le laisse de côté.',
     optional_other:
+      '{{names}} sont facultatifs : {{title}} fonctionne sans eux et s’en sert pour davantage de fonctions une fois qu’ils sont activés. La commande les laisse de côté.',
+    optional_many:
       '{{names}} sont facultatifs : {{title}} fonctionne sans eux et s’en sert pour davantage de fonctions une fois qu’ils sont activés. La commande les laisse de côté.',
     development:
       'Développement local : redémarrez pnpm dev après l’avoir exécutée, puis rechargez cette page pour le voir activé.',

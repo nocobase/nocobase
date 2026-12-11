@@ -1,6 +1,8 @@
-import type { FoundationResource } from './en-US.js';
+import type { LocaleResource } from '@nocobase/i18n';
 
-const esES: FoundationResource = {
+import type enUS from './en-US.js';
+
+const esES: LocaleResource<typeof enUS> = {
   nav: {
     plugins: 'Plugins',
     pluginsDescription:
@@ -19,6 +21,7 @@ const esES: FoundationResource = {
       'Para habilitar un plugin, regístralo en el proyecto de origen y vuelve a desplegar la aplicación.',
     attention_one: '{{count}} plugin requiere atención y aparece primero.',
     attention_other: '{{count}} plugins requieren atención y aparecen primero.',
+    attention_many: '{{count}} plugins requieren atención y aparecen primero.',
     search: 'Buscar por nombre o paquete',
     refresh: 'Actualizar',
     refreshing: 'Actualizando…',
@@ -74,11 +77,15 @@ const esES: FoundationResource = {
       '«{{title}}» necesita {{names}}, que no está habilitado.',
     missingRequires_other:
       '«{{title}}» necesita {{names}}, que no están habilitados.',
+    missingRequires_many:
+      '«{{title}}» necesita {{names}}, que no están habilitados.',
     other:
       'No está configurado por completo en esta aplicación. Ejecuta de nuevo el comando de habilitación para corregirlo.',
     requiresFirst_one:
       'Habilita antes: {{names}} (el comando de habilitación lo incluye)',
     requiresFirst_other:
+      'Habilita antes: {{names}} (el comando de habilitación los incluye)',
+    requiresFirst_many:
       'Habilita antes: {{names}} (el comando de habilitación los incluye)',
     unknown:
       'Esta aplicación se compiló antes de que la compilación registrara qué plugins de línea de comandos registra, así que aquí no se puede saber si este está habilitado. Ejecuta pnpm build de nuevo y vuelve a desplegar para verlo.',
@@ -109,15 +116,21 @@ const esES: FoundationResource = {
       'No se puede deshabilitar por sí solo: {{names}} depende de él. Deshabilítalos en este orden: {{order}}.',
     blockedByDependents_other:
       'No se puede deshabilitar por sí solo: {{names}} dependen de él. Deshabilítalos en este orden: {{order}}.',
+    blockedByDependents_many:
+      'No se puede deshabilitar por sí solo: {{names}} dependen de él. Deshabilítalos en este orden: {{order}}.',
     blockedByCode_one:
       'Todavía no se puede deshabilitar: el propio código de la aplicación lo importa en {{files}}. Elimina primero esa importación.',
     blockedByCode_other:
+      'Todavía no se puede deshabilitar: el propio código de la aplicación lo importa en {{files}}. Elimina primero esas importaciones.',
+    blockedByCode_many:
       'Todavía no se puede deshabilitar: el propio código de la aplicación lo importa en {{files}}. Elimina primero esas importaciones.',
     restoreDependency:
       'Falta su declaración en el package.json de la aplicación. Ejecuta el comando de reparación o vuelve a añadir {{packageName}} a dependencies antes de deshabilitarlo.',
     optionalDependents_one:
       '{{names}} lo usa de forma opcional. Sigue funcionando sin él, pero pierde las funciones que lo necesitan.',
     optionalDependents_other:
+      '{{names}} lo usan de forma opcional. Siguen funcionando sin él, pero pierden las funciones que lo necesitan.',
+    optionalDependents_many:
       '{{names}} lo usan de forma opcional. Siguen funcionando sin él, pero pierden las funciones que lo necesitan.',
   },
   enable: {
@@ -127,9 +140,13 @@ const esES: FoundationResource = {
       '{{title}} necesita {{names}}, que tampoco está habilitado todavía; el comando lo habilita primero.',
     requires_other:
       '{{title}} necesita {{names}}, que tampoco están habilitados todavía; el comando los habilita primero.',
+    requires_many:
+      '{{title}} necesita {{names}}, que tampoco están habilitados todavía; el comando los habilita primero.',
     optional_one:
       '{{names}} es opcional: {{title}} funciona sin él y lo usa para más funciones una vez habilitado. El comando no lo incluye.',
     optional_other:
+      '{{names}} son opcionales: {{title}} funciona sin ellos y los usa para más funciones una vez habilitados. El comando no los incluye.',
+    optional_many:
       '{{names}} son opcionales: {{title}} funciona sin ellos y los usa para más funciones una vez habilitados. El comando no los incluye.',
     development:
       'Desarrollo local: reinicia pnpm dev después de ejecutarlo y recarga esta página para verlo habilitado.',
