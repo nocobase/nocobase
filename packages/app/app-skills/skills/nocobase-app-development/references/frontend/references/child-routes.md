@@ -224,12 +224,7 @@ const tabState = useListTabs({ tabs, parameterKeys: [/* … */] });
 if (tabState.fallback) {
   // Redirecting before the permission check finishes may land on the wrong tab.
   if (ownersAccess.isPending)
-    return (
-      <Loading
-        className='min-h-[calc(100svh-4rem)]'
-        label={t('status.loadingPage')}
-      />
-    );
+    return <Loading className='min-h-full' label={t('status.loadingPage')} />;
   const target = tabs.find((tab) => tab.path === 'owners') ?? tabs[0];
   return <Navigate replace to={tabState.destination(target)} />;
 }

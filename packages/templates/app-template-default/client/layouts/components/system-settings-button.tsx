@@ -5,7 +5,6 @@ import type { ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 import { cn } from 'cn';
 
-import { Button } from '#components/ui/button';
 import {
   Tooltip,
   TooltipContent,
@@ -27,23 +26,20 @@ export function SystemSettingsButton(): ReactElement {
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
-            variant='outline'
-            size='icon'
-            nativeButton={false}
-            render={<Link to={SYSTEM_SETTINGS_ROUTE_PATH} />}
+          <Link
+            to={SYSTEM_SETTINGS_ROUTE_PATH}
             aria-current={current ? 'page' : undefined}
-            aria-label={label}
             className={cn(
-              'size-10 rounded-xl border-border bg-background/60 text-foreground',
+              'inline-flex size-10 items-center justify-center rounded-xl border border-border bg-background/60 text-foreground transition-colors hover:bg-muted [&_svg]:size-4',
               current &&
-                'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary dark:border-primary/50',
+                'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 dark:border-primary/50',
             )}
             data-testid='system-settings-header-button'
           />
         }
+        aria-label={label}
       >
-        <Settings />
+        <Settings aria-hidden />
       </TooltipTrigger>
       <TooltipContent side='bottom'>
         {t('settings.title', { defaultValue: 'System settings' })}

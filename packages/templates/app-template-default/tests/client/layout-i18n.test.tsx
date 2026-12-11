@@ -77,7 +77,12 @@ const overview: AppClientRegisteredRoute = {
   componentLoader: async () => ({ default: () => null }),
 };
 
-async function setup(children: ReactNode, initialEntry = '/') {
+async function setup(
+  children: ReactNode,
+  initialEntry = '/',
+  /** The `client` section of config.yml. */
+  rawConfig: Record<string, unknown> = {},
+) {
   const sidebarPreference = createAppSidebarPreferenceStore('/test-app');
   vi.stubGlobal('matchMedia', () => ({
     matches: true,
@@ -98,7 +103,7 @@ async function setup(children: ReactNode, initialEntry = '/') {
     ],
   });
   const app = {
-    config: createAppClientConfig({ rawConfig: {} }),
+    config: createAppClientConfig({ rawConfig }),
     runtime: {},
   } as unknown as ClientApplication;
   render(
@@ -533,3 +538,192 @@ it.each([
     );
   },
 );
+
+/** The Settings fixture with a second category, System, holding one page. */
+function twoCategorySettingsFixture(): AppClientRegisteredRoute[] {
+  const page = async () => ({ default: () => null });
+  return [
+    ...settingsFixture(),
+    {
+      id: `${APP_CLIENT_NAMESPACE}:systemSettings.system`,
+      name: 'systemSettings.system',
+      packageName: APP_CLIENT_NAMESPACE,
+      source: 'application',
+      surface: 'systemSettings',
+      auth: 'required',
+      authz: 'skip',
+      kind: 'category',
+      category: 'system',
+      path: '/settings',
+      navigation: { title: 'settings.categories.system' },
+      children: [
+        {
+          id: 'test:settingsLicense',
+          name: 'settingsLicense',
+          packageName: 'test',
+          source: 'application',
+          surface: 'systemSettings',
+          auth: 'required',
+          authz: 'skip',
+          path: '/settings/license',
+          navigation: { title: 'License' },
+          componentLoader: page,
+        },
+      ],
+    },
+  ];
+}
+
+describe('configured shell', () => {
+  const sidebarEntry = () =>
+    within(
+      document.querySelector<HTMLElement>('[data-slot=sidebar]')!,
+    ).queryByRole('link', { name: 'System settings' });
+
+  it('places the System settings entry in the header, marked current on settings pages', async () => {
+    await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
+      systemSettings: { entry: 'header' },
+    });
+    expect(sidebarEntry()).toBeNull();
+    const button = await screen.findByRole('link', {
+      name: 'Open system settings',
+    });
+    expect(button).toHaveAttribute('href', '/settings');
+    expect(button).not.toHaveAttribute('aria-current');
+    fireEvent.click(button);
+    await screen.findByRole('navigation', { name: 'Settings navigation' });
+    expect(
+      screen.getByRole('link', { name: 'Open system settings' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows no entry with entry: none and keeps the sidebar entry by default', async () => {
+    await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
+      systemSettings: { entry: 'none' },
+    });
+    expect(sidebarEntry()).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: 'Open system settings' }),
+    ).toBeNull();
+  });
+
+  it('shows the header entry only to a viewer who may open a settings page', async () => {
+    await setup(
+      <AppLayout routes={settingsFixture().filter((r) => !r.surface)} />,
+      '/projects',
+      { systemSettings: { entry: 'header' } },
+    );
+    expect(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Open system settings' }),
+    ).toBeNull();
+  });
+
+  it('filters the settings menu and folds its categories', async () => {
+    await setup(
+      <AppLayout routes={twoCategorySettingsFixture()} />,
+      '/settings/users',
+    );
+    const menu = await screen.findByRole('navigation', {
+      name: 'Settings navigation',
+    });
+    const account = within(menu).getByRole('button', {
+      name: /Accounts & permissions/,
+    });
+    const system = within(menu).getByRole('button', { name: /System/ });
+    // The category of the current page is open; the others start folded.
+    expect(account).toHaveAttribute('aria-expanded', 'true');
+    expect(system).toHaveAttribute('aria-expanded', 'false');
+    expect(within(menu).queryByRole('link', { name: 'License' })).toBeNull();
+    fireEvent.click(system);
+    expect(system).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getByRole('link', { name: 'License' })).toBeVisible();
+    fireEvent.click(account);
+    expect(within(menu).queryByRole('link', { name: 'Users' })).toBeNull();
+
+    // A search opens every matching category, by an entry's name or its category's.
+    const search = within(menu).getByRole('searchbox', {
+      name: 'Find a setting',
+    });
+    fireEvent.change(search, { target: { value: 'use' } });
+    expect(within(menu).getByRole('link', { name: 'Users' })).toBeVisible();
+    expect(within(menu).queryByRole('link', { name: 'License' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'system' } });
+    expect(within(menu).getByRole('link', { name: 'License' })).toBeVisible();
+    expect(within(menu).queryByRole('link', { name: 'Users' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'nothing like it' } });
+    expect(within(menu).getByRole('status')).toHaveTextContent(
+      'No matching settings',
+    );
+    fireEvent.click(within(menu).getByRole('button', { name: 'Clear search' }));
+    expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
+    // Clearing restores what the viewer folded.
+    expect(within(menu).queryByRole('link', { name: 'Users' })).toBeNull();
+    expect(within(menu).getByRole('link', { name: 'License' })).toBeVisible();
+  });
+
+  it('shows the footer as configured, and the full footer as one line on settings pages', async () => {
+    await setup(<AppLayout routes={settingsFixture()} />, '/projects');
+    const footer = () => document.querySelector('[data-slot=sidebar-footer]');
+    expect(footer()).toHaveAttribute('data-footer', 'default');
+    fireEvent.click(screen.getByRole('link', { name: 'System settings' }));
+    await screen.findByRole('navigation', { name: 'Settings navigation' });
+    expect(footer()).toHaveAttribute('data-footer', 'compact');
+    expect(footer()).not.toHaveTextContent('Build reliable business systems');
+  });
+
+  it('hides the footer or shows the application’s own text', async () => {
+    await setup(<AppLayout routes={[overview]} />, '/', {
+      layout: { sidebarFooter: false },
+    });
+    expect(document.querySelector('[data-slot=sidebar-footer]')).toBeNull();
+  });
+
+  it('shows the application’s own footer text without the NocoBase link', async () => {
+    await setup(<AppLayout routes={[overview]} />, '/', {
+      layout: {
+        sidebarFooter: {
+          title: 'Acme Cloud',
+          subtitle: 'Internal platform',
+          href: 'https://acme.example',
+        },
+      },
+    });
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
+    expect(
+      within(footer).getByRole('link', { name: 'Acme Cloud' }),
+    ).toHaveAttribute('href', 'https://acme.example');
+    expect(footer).toHaveTextContent('Internal platform');
+    expect(within(footer).queryByRole('link', { name: 'NocoBase' })).toBeNull();
+  });
+
+  it('brands the sidebar with the configured logo and title, without the NocoBase watermark', async () => {
+    await setup(<AppLayout routes={[overview]} />, '/', {
+      app: { title: 'Acme', logo: 'https://cdn.example/acme.svg' },
+    });
+    const home = screen.getByRole('link', { name: 'Acme home' });
+    const logo = within(home).getByRole('img', { name: 'Acme' });
+    expect(logo).toHaveAttribute('src', 'https://cdn.example/acme.svg');
+    expect(document.querySelector('main svg[aria-hidden=true]')).toBeNull();
+    // A logo that fails to load gives way to the title.
+    fireEvent.error(logo);
+    expect(within(home).queryByRole('img')).toBeNull();
+    expect(home).toHaveTextContent('Acme');
+  });
+
+  it('keeps the NocoBase logo and watermark by default', async () => {
+    await setup(<AppLayout routes={[overview]} />);
+    const home = screen.getByRole('link', { name: 'NocoBase home' });
+    expect(
+      within(home)
+        .getAllByRole('img', { name: 'NocoBase' })
+        .map((image) => image.getAttribute('src')),
+    ).toEqual(['/main/assets/logo.png', '/main/assets/logo-dark.png']);
+    expect(document.querySelector('main svg[aria-hidden=true]')).not.toBeNull();
+  });
+});

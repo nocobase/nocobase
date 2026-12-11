@@ -56,11 +56,10 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
   const settingsEnabled = useShellConfig().systemSettings.enabled;
   const routeGroups = useMemo(() => {
     // Settings pages render in the same shell, under the application's own Settings group.
-    const routes = withSettingsShell(
-      settingsEnabled
-        ? clientRoutes
-        : clientRoutes.filter((route) => route.surface !== 'systemSettings'),
-    );
+    const mounted = settingsEnabled
+      ? clientRoutes
+      : clientRoutes.filter((route) => route.surface !== 'systemSettings');
+    const routes = withSettingsShell(mounted);
     const required = filterRouteTree(
       routes,
       (route) => route.auth === 'required',
@@ -70,6 +69,9 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
       optional: routes.filter((route) => route.auth === 'optional'),
       required,
       hasStandalone: hasStandaloneRoutes(required),
+      hasSystemSettings: mounted.some(
+        (route) => route.surface === 'systemSettings',
+      ),
     };
   }, [clientRoutes, settingsEnabled]);
 
@@ -114,7 +116,7 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
       </Route>
 
       {/* Settings pages moved under `/settings` keep their former URLs (`#lib/settings-redirects`). */}
-      {clientRoutes.some((route) => route.surface === 'systemSettings') &&
+      {routeGroups.hasSystemSettings &&
         SETTINGS_REDIRECTS.map(([from]) => (
           // `/users/*` also matches `/users` itself.
           <Route key={from} path={`${from}/*`} element={<SettingsRedirect />} />

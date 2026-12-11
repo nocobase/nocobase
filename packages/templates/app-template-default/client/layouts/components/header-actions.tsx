@@ -24,6 +24,7 @@ import {
 import { createPortal } from 'react-dom';
 import { cn } from 'cn';
 
+import manifest from '../../../package.json' with { type: 'json' };
 import { Button } from '#components/ui/button';
 import {
   Popover,
@@ -48,7 +49,7 @@ const SYSTEM_SETTINGS_HEADER_ACTION: AppClientRegisteredHeaderAction =
     order: Number.MAX_SAFE_INTEGER,
     component: SystemSettingsButton,
     auth: 'required',
-    packageName: '@nocobase/app-template-default',
+    packageName: manifest.name,
     source: 'application',
   });
 

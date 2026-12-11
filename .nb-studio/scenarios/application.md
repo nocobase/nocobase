@@ -29,6 +29,42 @@ function: Application shell and plugin inventory
     "permission": true
   },
   {
+    "key": "application.settings-entry-placement",
+    "title": "An operator moves the System settings entry to the header or hides it",
+    "expected": "With systemSettings.entry set to header, the settings button sits left of the account menu on every page, is highlighted on settings pages and on a 390px phone moves into More without wrapping the header; with none, no entry is shown and /settings still opens. A member who may open no settings page never sees the button.",
+    "permission": true
+  },
+  {
+    "key": "application.settings-disabled",
+    "title": "An operator turns System settings off",
+    "expected": "With systemSettings.enabled set to false, no settings entry is shown anywhere and opening /settings or a settings page leads to the home page."
+  },
+  {
+    "key": "application.settings-search",
+    "title": "An administrator finds a setting by name in the settings menu",
+    "expected": "Typing part of a setting's or a category's name leaves only the matching entries, with their categories open; a search with no match says no settings match, and clearing it restores the menu."
+  },
+  {
+    "key": "application.settings-groups",
+    "title": "An administrator folds the settings menu's categories to see them all",
+    "expected": "On a 1280×800 screen the settings menu shows every category with its entry count on one screen; the category of the open page is expanded, and clicking a category's heading folds or unfolds it."
+  },
+  {
+    "key": "application.white-label",
+    "title": "An operator brands the application with its own logo, title and icon",
+    "expected": "After app.title, app.logo and app.favicon are configured, the expanded sidebar, the collapsed sidebar, the sign-in page and the browser tab show the configured title, logo, square mark and icon from the first paint, the NocoBase background geometry is gone, and a logo that fails to load gives way to the title."
+  },
+  {
+    "key": "application.sidebar-footer",
+    "title": "An operator chooses the sidebar footer",
+    "expected": "layout.sidebarFooter shows the full NocoBase footer, a one-line footer, the operator's own title and subtitle without a NocoBase link, or no footer; on settings pages the full footer becomes one line."
+  },
+  {
+    "key": "application.full-height-page",
+    "title": "A user works on a full-height page under a banner",
+    "expected": "A page that fills the content area, such as Agent conversations, ends at the bottom of the window with a single scroll area, also when a banner sits above the header and with either density preset."
+  },
+  {
     "key": "plugins.view-access",
     "title": "Only a role with Plugins · View sees which plugins the application uses",
     "expected": "An identity holding Plugins · View opens System settings › System › Plugins and its older URLs lead there. A member without it does not see the entry, the page and its older URLs show \"Access denied\", and the plugin list API answers 403.",

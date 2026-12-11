@@ -79,6 +79,8 @@ export function SettingsNavigation({
           <InputGroupInput
             id={searchId}
             type='search'
+            // The clear button below replaces the browser's own.
+            className='[&::-webkit-search-cancel-button]:appearance-none'
             aria-label={searchLabel}
             placeholder={searchLabel}
             value={query}
