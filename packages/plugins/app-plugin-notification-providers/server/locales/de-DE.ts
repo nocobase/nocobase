@@ -6,9 +6,38 @@ const deDE: LocaleResource<typeof enUS> = {
   providers: {
     smtp: 'SMTP',
     resend: 'Erneut senden',
-    feishuWebhook: 'Feishu Webhook',
-    dingtalkWebhook: 'DingTalk Webhook',
+    feishuWebhook: 'Feishu-Gruppenbot',
+    dingtalkWebhook: 'DingTalk-Gruppenbot',
     sms: 'SMS',
+  },
+  summary: {
+    mailer: 'Mailer',
+    server: 'Server',
+    encryption: 'Verschlüsselung',
+    username: 'Benutzername',
+    password: 'Passwort',
+    sender: 'Absender',
+    apiKey: 'API-Schlüssel',
+    webhook: 'Webhook',
+    signingSecret: 'Signaturschlüssel',
+    service: 'Dienst',
+    signName: 'Signatur',
+    templates: 'Vorlagen',
+    accessKeyId: 'AccessKey ID',
+    accessKeySecret: 'AccessKey Secret',
+    endpoint: 'Endpunkt',
+    secretId: 'SecretId',
+    secretKey: 'SecretKey',
+    sdkAppId: 'SDK AppID',
+    region: 'Region',
+  },
+  issues: {
+    dingtalkSecret:
+      'Kein Signaturschlüssel gesetzt. Ein DingTalk-Roboter mit Signatur lehnt jede Nachricht ohne ihn ab: Setzen Sie secret auf den Signaturschlüssel oder schützen Sie den Roboter mit Schlüsselwörtern oder einer IP-Freigabeliste.',
+    smsNoPhoneDirectory:
+      'Keine Quelle für Telefonnummern: Aktivieren Sie das Verifizierungs-Plugin, das die bestätigten Nummern führt. Bis dahin sendet der Kanal nur an Nummern aus der Nachricht und kann nicht testen.',
+    smsNoNotificationTemplate:
+      'Keine Vorlage heißt notification. Fügen Sie unter templates eine mit den Variablen title und body hinzu, um Benutzer zu benachrichtigen und den Kanal zu testen.',
   },
 };
 

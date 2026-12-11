@@ -86,6 +86,17 @@ export const channelSchema: z.ZodType = z
   })
   .meta({ ref: 'NotificationChannel' });
 
+export const channelTypeSchema: z.ZodType = z
+  .object({
+    type: z.string().meta({ description: 'The `type` to configure.' }),
+    channelType: z.string().meta({
+      description:
+        'The message family: `in-app`, `email`, `web-push`, `im` or `sms`.',
+    }),
+    typeLabel: templateTextSchema.optional(),
+  })
+  .meta({ ref: 'NotificationChannelType' });
+
 export const deliverySettingsSchema: z.ZodType = z
   .object({
     retry: z.object({

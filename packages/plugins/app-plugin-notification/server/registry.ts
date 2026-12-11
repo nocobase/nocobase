@@ -56,6 +56,27 @@ export class NotificationRegistry implements NotificationExtensionRegistry {
     return this.channelTypes.get(type);
   }
 
+  /** Every channel type the installed plugins registered, for `type` in `notification.channels`, in registration order. */
+  listChannelTypes(): readonly {
+    readonly type: string;
+    readonly messageType: string;
+    readonly label?: string | NotificationI18nText;
+  }[] {
+    return [
+      ...[...this.channelTypes.values()].map(({ type, messageType, label }) =>
+        label === undefined
+          ? { type, messageType }
+          : { type, messageType, label },
+      ),
+      ...[...this.providerDefinitions.values()].map(
+        ({ type, messageType, label }) =>
+          label === undefined
+            ? { type, messageType }
+            : { type, messageType, label },
+      ),
+    ];
+  }
+
   /** @deprecated Register a ChannelInstance class with registerChannelType instead. */
   registerChannel(definition: NotificationChannelDefinition): this {
     if (this.channelDefinitions.has(definition.type))

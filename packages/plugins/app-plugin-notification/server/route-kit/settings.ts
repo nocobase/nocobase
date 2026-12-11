@@ -122,6 +122,9 @@ export { notificationRuntimeToken } from '../runtime.js';
 /** Reusable channelSchema for this plugin's API routes. */
 export { channelSchema } from '../routes/settings-schemas.js';
 
+/** Reusable channelTypeSchema for this plugin's API routes. */
+export { channelTypeSchema } from '../routes/settings-schemas.js';
+
 /** Reusable deliverySettingsSchema for this plugin's API routes. */
 export { deliverySettingsSchema } from '../routes/settings-schemas.js';
 

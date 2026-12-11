@@ -165,7 +165,7 @@ export class DingTalkWebhookChannel implements ChannelInstance<
           {
             message: notificationProviderText(
               'issues.dingtalkSecret',
-              'No signing secret is set. A DingTalk robot with signing turned on rejects every message without it: set secret to the robot\'s signing secret, or protect the robot with keywords or an IP allowlist instead.',
+              "No signing secret is set. A DingTalk robot with signing turned on rejects every message without it: set secret to the robot's signing secret, or protect the robot with keywords or an IP allowlist instead.",
             ),
           },
         ];

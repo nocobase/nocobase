@@ -6,9 +6,38 @@ const frFR: LocaleResource<typeof enUS> = {
   providers: {
     smtp: 'SMTP',
     resend: 'Renvoyer',
-    feishuWebhook: 'Webhook Feishu',
-    dingtalkWebhook: 'DingTalk',
+    feishuWebhook: 'Bot de groupe Feishu',
+    dingtalkWebhook: 'Bot de groupe DingTalk',
     sms: 'SMS',
+  },
+  summary: {
+    mailer: 'Service d’envoi',
+    server: 'Serveur',
+    encryption: 'Chiffrement',
+    username: 'Nom d’utilisateur',
+    password: 'Mot de passe',
+    sender: 'Expéditeur',
+    apiKey: 'Clé API',
+    webhook: 'Webhook',
+    signingSecret: 'Secret de signature',
+    service: 'Service',
+    signName: 'Signature',
+    templates: 'Modèles',
+    accessKeyId: 'AccessKey ID',
+    accessKeySecret: 'AccessKey Secret',
+    endpoint: 'Point de terminaison',
+    secretId: 'SecretId',
+    secretKey: 'SecretKey',
+    sdkAppId: 'SDK AppID',
+    region: 'Région',
+  },
+  issues: {
+    dingtalkSecret:
+      'Aucun secret de signature n’est défini. Un robot DingTalk avec signature rejette tout message sans lui : définissez secret avec le secret de signature du robot, ou protégez-le par mots-clés ou liste d’IP autorisées.',
+    smsNoPhoneDirectory:
+      'Aucune source de numéros d’utilisateurs : activez le plugin de vérification, qui conserve les numéros vérifiés. D’ici là, le canal n’envoie qu’aux numéros indiqués dans un message et ne peut pas être testé.',
+    smsNoNotificationTemplate:
+      'Aucun modèle ne s’appelle notification. Ajoutez-en un avec les variables title et body sous templates pour notifier les utilisateurs et tester ce canal.',
   },
 };
 

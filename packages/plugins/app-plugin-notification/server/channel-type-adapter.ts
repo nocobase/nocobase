@@ -136,9 +136,7 @@ export function adaptChannelType<
               },
             }
           : {}),
-        ...(instance.diagnose
-          ? { diagnose: () => instance.diagnose!() }
-          : {}),
+        ...(instance.diagnose ? { diagnose: () => instance.diagnose!() } : {}),
         channel: {
           type: messageType,
           validateMessage: (input) => instance.validateMessage(input),

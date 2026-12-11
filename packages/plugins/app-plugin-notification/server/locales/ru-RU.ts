@@ -28,6 +28,12 @@ const ruRU: NotificationServerResource = {
     read: 'Просмотр',
     manage: 'Управление',
   },
+  channelIssues: {
+    unknownType:
+      'Ни один установленный плагин не предоставляет этот тип канала. Установите нужный плагин или исправьте тип в config.yml.',
+    startFailed:
+      'Канал не удалось запустить с текущей конфигурацией. Проверьте его настройки в config.yml и журнал сервера.',
+  },
 };
 
 export default ruRU;

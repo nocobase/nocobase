@@ -30,6 +30,12 @@ const esES: NotificationServerResource = {
     read: 'Ver',
     manage: 'Administrar',
   },
+  channelIssues: {
+    unknownType:
+      'Ningún plugin instalado proporciona este tipo de canal. Instala el plugin que lo proporciona o corrige el tipo en config.yml.',
+    startFailed:
+      'El canal no pudo iniciarse con su configuración. Revisa sus ajustes en config.yml y el registro del servidor.',
+  },
 };
 
 export default esES;

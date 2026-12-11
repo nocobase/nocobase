@@ -27,6 +27,12 @@ const koKR: NotificationServerResource = {
     read: '보기',
     manage: '관리',
   },
+  channelIssues: {
+    unknownType:
+      '이 채널 유형을 제공하는 플러그인이 설치되어 있지 않습니다. 제공하는 플러그인을 설치하거나 config.yml의 유형을 수정하세요.',
+    startFailed:
+      '현재 구성으로 채널을 시작할 수 없습니다. config.yml의 설정과 서버 로그를 확인하세요.',
+  },
 };
 
 export default koKR;

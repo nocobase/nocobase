@@ -4,8 +4,7 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   templates: {
-    applicationDefault: 'アプリ全体の既定テンプレート',
-    inheritHint: '空欄にすると組み込みのテンプレートを使用します。',
+    inheritHint: '欄を空にすると組み込みの文面に戻ります。',
     messageTitle: 'タイトル',
     messageBody: '本文',
     save: '保存',
@@ -13,7 +12,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     templateChanged: 'テンプレートが変更されました。再読み込みしてください。',
     title: '通知テンプレート',
     coverage:
-      'システムが自動的に送信する通知と、その内容です。ワークフローやカスタムコードから送信される通知は表示されない場合があります。',
+      'システムが自動で送る通知とその内容です。ワークフローや独自コードが直接送る通知は含まれません。',
     filters: 'テンプレートを絞り込む',
     search: 'テンプレートを検索',
     category: 'カテゴリ',
@@ -31,7 +30,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     singleLocale: '{{language}}のみで送信されます。',
     status: '送信チャネル',
     statusHelp:
-      '各チャネルが設定済みかどうかを表示します。接続のテストや、通知が届くことの確認は行いません。',
+      'チャネルポリシーはプラグインが宣言し、ここでは読み取り専用です。「設定済み」は config.yml に有効なチャネルがあることだけを示し、配信の成功を意味しません。',
     configured: '設定済み',
     unconfigured: '未設定',
     enabled: 'オン',
@@ -40,15 +39,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     variablesHelp:
       '通知の送信時に実際の値に置き換えられるプレースホルダーです。',
     language: '言語',
-    synthetic:
-      '架空のサンプルデータを使用します。プレビューで通知が送信されることはありません。',
-    definition: '変数を含むテンプレート',
+    synthetic: '架空のサンプルデータを使い、送信はしません。',
     preview: 'プレビュー',
-    html: 'HTML 版（コードとして表示）',
     technical: '技術情報',
     templateId: 'テンプレート ID',
     package: 'パッケージ',
-    channelNames: 'チャネル名',
     channelTypes: {
       inApp: 'アプリ内メッセージ',
       email: 'メール',
@@ -60,6 +55,33 @@ const jaJP: LocaleResource<typeof enUS> = {
     retry: '再試行',
     empty: '通知テンプレートはまだありません。',
     noResults: '条件に一致するテンプレートはありません。',
+    allCategories: 'すべてのカテゴリ',
+    allChannels: 'すべてのチャネル',
+    builtIn: '組み込みの文面を使用中',
+    customized: 'カスタムの文面を使用中',
+    discard: '変更を破棄',
+    discardOnClose: '閉じると、文面の変更は失われます。',
+    discardOnLanguage:
+      '言語を切り替えると、現在の言語の未保存の変更は失われます。',
+    discardTitle: '未保存の変更を破棄しますか？',
+    editForbidden: '文面を変更するには管理権限が必要です。',
+    insertVariable: '変数を挿入：',
+    keepEditing: '編集を続ける',
+    kind: '通知種類',
+    noChannel: 'チャネル未設定',
+    notEditable:
+      'この通知種類の文面はプラグインのコードが提供するため、ここでは変更できません。',
+    reload: '再読み込み',
+    restore: '組み込みの文面に戻す',
+    restoreDescription:
+      '{{language}} のカスタムのタイトルと本文を削除し、組み込みの文面に戻します。',
+    restoreTitle: '組み込みの文面に戻しますか？',
+    restored: '組み込みの文面に戻しました。',
+    saveFailed: '文面を保存できませんでした。',
+    saved: '文面を保存しました。',
+    text: '文面',
+    unknownVariables:
+      '不明な変数 {{variables}} があります。修正してから保存してください。',
   },
   logs: {
     deliveryOperations: '配送業務',
@@ -143,31 +165,32 @@ const jaJP: LocaleResource<typeof enUS> = {
       notFound: 'この項目はもう存在しません。',
       failed: '読み込めませんでした。接続を確認して再試行してください。',
     },
+    failedBadge: '{{count}} 件失敗',
+    refresh: '更新',
   },
   channels: {
-    configuration: 'Configuration',
     builtin: 'Built in · no setup required',
-    guideTitle: 'Add or change a channel',
-    promptTitle: 'Development agent prompt',
-    copyPrompt: 'Copy prompt',
+    guideTitle: 'チャネルの追加・変更方法',
+    promptTitle: '開発エージェント向けプロンプト',
     copied: 'Prompt copied.',
-    manualCopy: 'Select the prompt and copy it manually.',
+    manualCopy:
+      'コピーできませんでした。テキストを選択して手動でコピーしてください。',
     agentPrompt:
-      'Configure {{type}} in this NocoBase application. Check the installed notification plugins and use the application configuration mechanism for {{fields}}. Map secrets explicitly from the deployment environment. Keep credentials out of version control. Explain which files and environment variables change, how to restart, and who will receive the channel test.',
+      'この NocoBase アプリで「{{type}}」通知チャネルを設定してください。まず提供するプラグインが登録されていることを確認し、アプリの設定機構で {{fields}} を設定します。シークレットはデプロイ環境から明示的にマッピングし、認証情報はリポジトリに含めないでください。最後に変更したファイルとデプロイに必要な環境変数を挙げ、再起動とテストの方法、テストメッセージの送信先を説明してください。',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: 'Failed deliveries in the last 24 hours: {{count}}.',
+    failureSummary: '過去 24 時間に {{count}} 件の送信が失敗しました。',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',
       'dingtalk-webhook': 'DingTalk group',
       'web-push': 'Browser push',
       sms: 'SMS',
-      retry: 'Retry policy',
+      retry: '再試行ポリシー',
     },
     title: 'チャネル',
     failing: '{{channel}} は過去 24 時間に {{count}} 回失敗しました。',
-    showFailures: '失敗を表示',
+    showFailures: '失敗した記録を見る',
     empty:
       'チャネルが設定されていません。config.yml の notification.channels に追加してください。',
     columns: {
@@ -187,23 +210,67 @@ const jaJP: LocaleResource<typeof enUS> = {
     delivery: {
       title: '配信',
       retry: '再試行',
-      noRetry: '失敗時の自動再試行なし',
-      retryValue: '最大 {{count}} 回、{{seconds}} 秒間隔',
+      noRetry: '配信の再試行：失敗後は再試行しません',
+      retryValue: '配信の再試行：失敗後に最大 {{count}} 回、{{seconds}} 秒間隔',
       retryHint: 'config.yml の notification.retry で設定します。',
       jobs: 'ジョブ',
       jobsHint: '配信はこの設定のバックグラウンドジョブで実行されます。',
     },
     howTo: 'チャネルの追加方法',
     howToHint:
-      'config.yml の notification.channels にチャネルを追加し、アプリケーションを再起動します。チャネルの種類はインストール済みのプラグインが提供します。秘密情報は環境変数に置いてください。',
+      'config.yml の notification.channels にチャネルを追加し、アプリを再起動します。インストール済みプラグインが提供するチャネル種類だけを表示します。シークレットは環境変数に置いてください。',
     testTitle: '{{channel}} をテスト',
     testToYou:
       'あなた自身のアカウントまたはデバイスにだけテスト通知を送ります。配信ログに記録されます。',
     testToGroup:
       'このチャネルに設定されたグループまたはアドレスにテストメッセージを 1 件送ります。配信ログに記録されます。',
     testSend: 'テストを送信',
-    testSent: 'テスト記録 {{id}}',
+    testSent:
+      'テストを受け付けました · 記録 {{id}}。過去 24 時間の件数を更新しました。',
     testFailed: 'テストを送信できませんでした。',
+    acceptedLabel: '· 受付',
+    attention: '要確認',
+    builtinBadge: '組み込み',
+    config: {
+      audience: '送信先',
+      description:
+        'config.yml の notification.channels.{{name}} から読み込み、読み取り専用です。変更は再起動後に反映されます。',
+      disabled: '無効（enabled: false）',
+      enabled: '有効',
+      howToChange: '変更方法',
+      name: 'チャネル名',
+      secretHint:
+        'シークレットは設定済みかどうかのみ表示し、内容は表示しません。',
+      set: '設定済み',
+      settings: '設定',
+      status: '状態',
+      type: '種類',
+      unset: '未設定',
+    },
+    configured: '設定済みのチャネル',
+    configuredHint:
+      'config.yml の notification.channels から。変更は再起動後に反映されます',
+    copy: 'コピー',
+    emptyHint:
+      'メール、グループボット、SMS、ブラウザープッシュは config.yml の notification.channels に追加し、再起動後にここに表示されます。',
+    emptyTitle: 'ほかのチャネルはまだありません',
+    howToAdd: 'チャネルの追加方法',
+    noFailures: '失敗なし',
+    pendingCount: '待機・再試行中 {{count}}',
+    showDeliveries: '送信記録を見る',
+    testDisabled: 'このチャネルは config.yml で無効になっています。',
+    testSending: '送信中…',
+    testToEmail:
+      'あなたのアカウントのメールアドレスにだけテストメールを 1 通送り、送信記録に残します。',
+    testToInbox:
+      '自分のアプリ内受信箱にテストメッセージを 1 件送り、送信記録に残します。',
+    testToPhone:
+      '認証済みの電話番号にだけテスト SMS を 1 通送り、送信記録に残します。',
+    testUnsupported: 'このチャネル種類はテスト送信できません。',
+    unknownCount: '結果不明 {{count}}',
+    viewConfig: '{{channel}} の設定を見る',
+    yamlCopied: '設定例をコピーしました。',
+    yamlTitle: 'config.yml の例',
   },
   kinds: {
     policies: {
@@ -218,6 +285,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     sentLast7Days: '7 日間で {{count}} 件送信',
     policyTitle: 'チャネルの方針',
     personCanChange: 'ユーザーが変更可能',
+    adjustableShort: 'ユーザーが変更可',
+    notAdjustableShort: 'ユーザーは変更不可',
+    policyHint:
+      '必須：ユーザーはオフにできません。既定でオン／オフ：個人設定 › 通知 で変更できます。チャネルポリシーは通知種類を登録したプラグインが宣言します。',
+    senderSelects: '送信側がチャネルを選び、設定済みチャネルに直接送信',
   },
   channelTypes: {
     'in-app': 'アプリ内メッセージ',
@@ -246,7 +318,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       '30d': '過去 30 日間',
       all: '全期間',
     },
-    search: '受信者またはソース ID',
+    search: '宛先・通知 ID・ソース ID（完全一致）',
     columns: {
       time: '時間',
       notification: '通知',
@@ -256,7 +328,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       attempts: '試行',
     },
     directSend: '直接送信',
-    loadMore: 'さらに読み込む',
     empty: '条件に一致する配信はありません。',
     details: '配信の詳細',
     source: 'ソース',
@@ -276,6 +347,21 @@ const jaJP: LocaleResource<typeof enUS> = {
       '{{channel}} でこの配信をもう一度送ります。理由は再試行の監査に記録されます。',
     reason: '理由',
     retryFailed: '配信を再試行できませんでした。',
+    allChannels: 'すべてのチャネル',
+    allKinds: 'すべての通知種類',
+    clearFilters: '絞り込みをクリア',
+    clearSearch: '検索をクリア',
+    copied: 'コピーしました。',
+    copy: '{{value}} をコピー',
+    deliveryId: '配信 ID',
+    notificationId: '通知 ID',
+    emptyHint: '通知を送信すると、ここに記録が表示されます。',
+    emptyTitle: '送信記録はまだありません',
+    noResults: '条件に一致する送信記録はありません。',
+    reasonPlaceholder: '例：SMTP のパスワードを更新した',
+    recipientLabel: '宛先',
+    retried: '配信を再送信しました。',
+    total: '合計 {{count}} 件',
   },
   preferences: {
     title: '通知',
@@ -288,6 +374,15 @@ const jaJP: LocaleResource<typeof enUS> = {
     pushHint: 'ブラウザープッシュは下でオンにしたデバイスに届きます。',
     empty: '選択できる通知はまだありません。',
     saveFailed: '保存できませんでした。',
+  },
+  dataTable: {
+    firstPage: '最初のページ',
+    lastPage: '最後のページ',
+    nextPage: '次のページ',
+    previousPage: '前のページ',
+    pageOf: '{{pageCount}} ページ中 {{page}} ページ',
+    rowsPerPage: '1 ページの行数',
+    selectedCount: '{{total}} 行中 {{selected}} 行を選択。',
   },
 };
 

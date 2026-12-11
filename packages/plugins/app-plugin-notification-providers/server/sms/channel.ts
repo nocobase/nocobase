@@ -126,7 +126,7 @@ export class SmsChannel implements ChannelInstance<
         {
           message: notificationProviderText(
             'issues.smsNoPhoneDirectory',
-            'No source of user phone numbers: enable the Verification plugin, which keeps users\' verified numbers. Until then this channel only sends to numbers a message names, and cannot send a test.',
+            "No source of user phone numbers: enable the Verification plugin, which keeps users' verified numbers. Until then this channel only sends to numbers a message names, and cannot send a test.",
           ),
           blocksTest: true,
         },

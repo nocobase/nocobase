@@ -4,8 +4,7 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   templates: {
-    applicationDefault: 'Templat bawaan aplikasi',
-    inheritHint: 'Kosongkan bidang untuk memakai templat bawaan.',
+    inheritHint: 'Kosongkan kolom untuk memakai teks bawaan lagi.',
     messageTitle: 'Judul',
     messageBody: 'Isi',
     save: 'Simpan',
@@ -13,7 +12,7 @@ const idID: LocaleResource<typeof enUS> = {
     templateChanged: 'Templat telah berubah. Muat ulang.',
     title: 'Templat notifikasi',
     coverage:
-      'Notifikasi yang dikirim sistem secara otomatis, beserta tampilannya. Notifikasi yang dikirim oleh alur kerja atau kode kustom mungkin tidak tercantum.',
+      'Notifikasi yang dikirim sistem secara otomatis beserta isinya. Notifikasi yang dikirim langsung oleh alur kerja atau kode kustom tidak tercantum.',
     filters: 'Filter templat',
     search: 'Cari templat',
     category: 'Kategori',
@@ -31,7 +30,7 @@ const idID: LocaleResource<typeof enUS> = {
     singleLocale: 'Hanya dikirim dalam {{language}}.',
     status: 'Saluran pengiriman',
     statusHelp:
-      'Menunjukkan apakah setiap saluran sudah diatur. Ini tidak menguji koneksi atau memastikan pesan terkirim.',
+      'Plugin menetapkan kebijakan kanal; di sini hanya baca. "Sudah diatur" hanya berarti config.yml punya kanal aktif, bukan jaminan terkirim.',
     configured: 'Sudah diatur',
     unconfigured: 'Belum diatur',
     enabled: 'Aktif',
@@ -40,15 +39,11 @@ const idID: LocaleResource<typeof enUS> = {
     variablesHelp:
       'Penanda yang diganti dengan nilai sebenarnya saat notifikasi dikirim.',
     language: 'Bahasa',
-    synthetic:
-      'Menggunakan data contoh fiktif. Pratinjau tidak pernah mengirim notifikasi.',
-    definition: 'Templat dengan variabel',
+    synthetic: 'Memakai data contoh fiktif dan tidak pernah mengirim.',
     preview: 'Pratinjau',
-    html: 'Versi HTML (ditampilkan sebagai kode)',
     technical: 'Detail teknis',
     templateId: 'ID templat',
     package: 'Paket',
-    channelNames: 'Nama saluran',
     channelTypes: {
       inApp: 'Pesan dalam aplikasi',
       email: 'Email',
@@ -60,6 +55,33 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     empty: 'Belum ada templat notifikasi.',
     noResults: 'Tidak ada templat yang cocok dengan filter ini.',
+    allCategories: 'Semua kategori',
+    allChannels: 'Semua kanal',
+    builtIn: 'Memakai teks bawaan',
+    customized: 'Memakai teks kustom',
+    discard: 'Buang perubahan',
+    discardOnClose: 'Perubahan teks akan hilang jika ditutup.',
+    discardOnLanguage:
+      'Perubahan yang belum disimpan akan hilang saat berganti bahasa.',
+    discardTitle: 'Buang perubahan yang belum disimpan?',
+    editForbidden: 'Perlu izin kelola untuk mengubah teks ini.',
+    insertVariable: 'Sisipkan variabel:',
+    keepEditing: 'Lanjut mengedit',
+    kind: 'Jenis notifikasi',
+    noChannel: 'Tanpa kanal',
+    notEditable:
+      'Teks jenis ini berasal dari kode plugin dan tidak dapat diubah di sini.',
+    reload: 'Muat ulang',
+    restore: 'Pulihkan teks bawaan',
+    restoreDescription:
+      'Judul dan isi kustom dalam {{language}} dihapus dan teks bawaan dipakai lagi.',
+    restoreTitle: 'Pulihkan teks bawaan?',
+    restored: 'Teks bawaan dipulihkan.',
+    saveFailed: 'Teks tidak dapat disimpan.',
+    saved: 'Teks disimpan.',
+    text: 'Teks',
+    unknownVariables:
+      'Variabel tidak dikenal {{variables}}. Perbaiki sebelum menyimpan.',
   },
   logs: {
     deliveryOperations: 'Operasi pengiriman',
@@ -145,32 +167,32 @@ const idID: LocaleResource<typeof enUS> = {
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
+    failedBadge: '{{count}} gagal',
+    refresh: 'Muat ulang',
   },
   channels: {
-    configuration: 'Configuration',
     builtin: 'Built in · no setup required',
-    guideTitle: 'Add or change a channel',
-    promptTitle: 'Development agent prompt',
-    copyPrompt: 'Copy prompt',
+    guideTitle: 'Cara menambah atau mengubah kanal',
+    promptTitle: 'Prompt untuk agen pengembangan',
     copied: 'Prompt copied.',
-    manualCopy: 'Select the prompt and copy it manually.',
+    manualCopy: 'Gagal menyalin. Pilih teks lalu salin secara manual.',
     agentPrompt:
-      'Configure {{type}} in this NocoBase application. Check the installed notification plugins and use the application configuration mechanism for {{fields}}. Map secrets explicitly from the deployment environment. Keep credentials out of version control. Explain which files and environment variables change, how to restart, and who will receive the channel test.',
+      'Konfigurasikan kanal notifikasi "{{type}}" di aplikasi NocoBase ini. Pastikan dulu plugin penyedianya terdaftar, lalu atur {{fields}} melalui konfigurasi aplikasi. Petakan rahasia secara eksplisit dari lingkungan deployment dan simpan kredensial di luar repositori. Setelah itu sebutkan file yang diubah dan variabel lingkungan yang dibutuhkan, serta jelaskan cara memulai ulang, cara menguji, dan siapa penerima pesan uji.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: 'Failed deliveries in the last 24 hours: {{count}}.',
+    failureSummary: '{{count}} pengiriman gagal dalam 24 jam terakhir.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',
       'dingtalk-webhook': 'DingTalk group',
       'web-push': 'Browser push',
       sms: 'SMS',
-      retry: 'Retry policy',
+      retry: 'Percobaan ulang',
     },
     title: 'Channels',
     failing:
       'Failed deliveries on {{channel}} in the last 24 hours: {{count}}.',
-    showFailures: 'Show failures',
+    showFailures: 'Lihat pengiriman gagal',
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
@@ -190,28 +212,73 @@ const idID: LocaleResource<typeof enUS> = {
     delivery: {
       title: 'Delivery',
       retry: 'Retries',
-      noRetry: 'No automatic retry after failure',
-      retryValue: 'Up to {{count}} attempts, {{seconds}} s apart',
+      noRetry: 'Percobaan ulang: tidak ada setelah gagal',
+      retryValue:
+        'Percobaan ulang: hingga {{count}} kali setelah gagal, jeda {{seconds}} dtk',
       retryHint: 'Set with notification.retry in config.yml.',
       jobs: 'Jobs',
       jobsHint: 'Deliveries run as background jobs on this configuration.',
     },
     howTo: 'Channel configuration guide',
     howToHint:
-      'Add a channel under notification.channels in config.yml and restart the application. A channel type comes from an installed plugin; secrets belong in environment variables.',
+      'Tambahkan kanal di notification.channels pada config.yml lalu mulai ulang aplikasi. Hanya jenis kanal dari plugin terpasang yang ditampilkan; simpan rahasia di variabel lingkungan.',
     testTitle: 'Test {{channel}}',
     testToYou:
       'Sends a test notification to you only, on your own account or devices. It appears in the delivery log.',
     testToGroup:
       'Sends one test message to the group or address this channel is set up with. It appears in the delivery log.',
     testSend: 'Send test',
-    testSent: 'Test request {{id}}',
+    testSent:
+      'Uji diterima · catatan {{id}}. Hitungan 24 jam terakhir diperbarui.',
     testFailed: 'The test could not be sent.',
+    acceptedLabel: '· diterima',
+    attention: 'Perlu perhatian',
+    builtinBadge: 'Bawaan',
+    config: {
+      audience: 'Penerima',
+      description:
+        'Dari notification.channels.{{name}} di config.yml, hanya baca. Perubahan berlaku setelah dimulai ulang.',
+      disabled: 'Nonaktif (enabled: false)',
+      enabled: 'Aktif',
+      howToChange: 'Cara mengubah',
+      name: 'Nama kanal',
+      secretHint:
+        'Rahasia hanya menunjukkan sudah diatur atau belum, tanpa isinya.',
+      set: 'Sudah diatur',
+      settings: 'Pengaturan',
+      status: 'Status',
+      type: 'Jenis',
+      unset: 'Belum diatur',
+    },
+    configured: 'Kanal terkonfigurasi',
+    configuredHint:
+      'Dari notification.channels di config.yml; perubahan berlaku setelah dimulai ulang',
+    copy: 'Salin',
+    emptyHint:
+      'Email, bot grup, SMS, dan push browser ditambahkan di notification.channels pada config.yml dan muncul di sini setelah dimulai ulang.',
+    emptyTitle: 'Belum ada kanal lain',
+    howToAdd: 'Cara menambahkan kanal',
+    noFailures: 'Tidak ada kegagalan',
+    pendingCount: 'Menunggu/mencoba ulang {{count}}',
+    showDeliveries: 'Lihat log pengiriman',
+    testDisabled: 'Kanal dinonaktifkan di config.yml.',
+    testSending: 'Mengirim…',
+    testToEmail:
+      'Mengirim satu email uji hanya ke alamat email akun Anda. Email muncul di log pengiriman.',
+    testToInbox:
+      'Mengirim satu pesan uji ke kotak masuk aplikasi Anda sendiri. Pesan muncul di log pengiriman.',
+    testToPhone:
+      'Mengirim satu SMS uji hanya ke nomor terverifikasi Anda. SMS muncul di log pengiriman.',
+    testUnsupported: 'Jenis kanal ini tidak dapat mengirim uji.',
+    unknownCount: 'Hasil tidak diketahui {{count}}',
+    viewConfig: 'Lihat konfigurasi {{channel}}',
+    yamlCopied: 'Contoh konfigurasi disalin.',
+    yamlTitle: 'Contoh config.yml',
   },
   kinds: {
     policies: {
       sender: 'Dipilih oleh pengirim',
-      required: 'Always',
+      required: 'Selalu',
       on: 'On by default',
       off: 'Off by default',
     },
@@ -221,6 +288,12 @@ const idID: LocaleResource<typeof enUS> = {
     sentLast7Days: 'Sent {{count}} in 7 days',
     policyTitle: 'Channel policy',
     personCanChange: 'each person can change it',
+    adjustableShort: 'Dapat diubah pengguna',
+    notAdjustableShort: 'Tidak dapat diubah',
+    policyHint:
+      'Selalu: tidak dapat dimatikan. Aktif atau nonaktif bawaan: dapat diubah di Pengaturan pribadi › Notifikasi. Plugin yang mendaftarkan setiap jenis menetapkan kebijakan kanalnya.',
+    senderSelects:
+      'Pengirim memilih kanal dan mengirim langsung ke kanal terkonfigurasi',
   },
   channelTypes: {
     'in-app': 'In-app messages',
@@ -249,17 +322,16 @@ const idID: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Recipient or source ID',
+    search: 'Penerima, ID notifikasi atau sumber (persis)',
     columns: {
       time: 'Time',
       notification: 'Notification',
       channel: 'Channel',
       recipient: 'Recipient',
       result: 'Result',
-      attempts: 'Attempts',
+      attempts: 'Percobaan',
     },
     directSend: 'Direct send',
-    loadMore: 'Load more',
     empty: 'No deliveries match these filters.',
     details: 'Delivery details',
     source: 'Source',
@@ -279,6 +351,21 @@ const idID: LocaleResource<typeof enUS> = {
       'Sends this delivery again on {{channel}}. The reason is kept in the retry audit.',
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
+    allChannels: 'Semua kanal',
+    allKinds: 'Semua jenis notifikasi',
+    clearFilters: 'Hapus filter',
+    clearSearch: 'Hapus pencarian',
+    copied: 'Disalin.',
+    copy: 'Salin {{value}}',
+    deliveryId: 'ID pengiriman',
+    notificationId: 'ID notifikasi',
+    emptyHint: 'Pengiriman muncul di sini setelah notifikasi dikirim.',
+    emptyTitle: 'Belum ada pengiriman',
+    noResults: 'Tidak ada pengiriman yang cocok dengan filter.',
+    reasonPlaceholder: 'Contoh: kata sandi SMTP diperbarui',
+    recipientLabel: 'ke',
+    retried: 'Pengiriman diajukan ulang.',
+    total: 'Total {{count}}',
   },
   preferences: {
     title: 'Notifikasi',
@@ -291,6 +378,15 @@ const idID: LocaleResource<typeof enUS> = {
     pushHint: 'Browser push reaches the devices you turned it on for below.',
     empty: 'There are no notifications you can choose for yet.',
     saveFailed: 'Your choice could not be saved.',
+  },
+  dataTable: {
+    firstPage: 'Halaman pertama',
+    lastPage: 'Halaman terakhir',
+    nextPage: 'Halaman berikutnya',
+    previousPage: 'Halaman sebelumnya',
+    pageOf: 'Halaman {{page}} dari {{pageCount}}',
+    rowsPerPage: 'Baris per halaman',
+    selectedCount: '{{selected}} dari {{total}} baris dipilih.',
   },
 };
 

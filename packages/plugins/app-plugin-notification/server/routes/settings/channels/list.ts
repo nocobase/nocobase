@@ -13,6 +13,7 @@ import {
   notificationErrorHandler,
   notificationRuntimeToken,
   channelSchema,
+  channelTypeSchema,
   deliverySettingsSchema,
   type SettingsEnv,
   tags,
@@ -49,6 +50,10 @@ const route: AppApiRouteContribution<
           z.object({
             total: z.number().int().min(0),
             delivery: deliverySettingsSchema,
+            channelTypes: z.array(channelTypeSchema).meta({
+              description:
+                'The channel types the installed plugins provide, which `notification.channels` may use.',
+            }),
           }),
         ),
         ...apiErrorResponses,
@@ -71,9 +76,19 @@ const route: AppApiRouteContribution<
           message: text(issue.message),
         })),
       }));
+      const channelTypes = (runtime().channelTypes?.() ?? []).map((item) => ({
+        ...item,
+        ...(item.typeLabel === undefined
+          ? {}
+          : { typeLabel: text(item.typeLabel) }),
+      }));
       return context.json({
         data,
-        meta: { total: data.length, delivery: runtime().deliverySettings() },
+        meta: {
+          total: data.length,
+          delivery: runtime().deliverySettings(),
+          channelTypes,
+        },
       });
     },
   );

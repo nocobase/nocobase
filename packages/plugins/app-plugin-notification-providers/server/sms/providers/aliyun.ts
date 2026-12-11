@@ -198,7 +198,9 @@ export const aliyunSmsService: SmsProviderDefinition<AliyunSmsOptions> = {
       secretItem('accessKeySecret', record.accessKeySecret),
       settingItem(
         'endpoint',
-        typeof record.endpoint === 'string' ? record.endpoint : DEFAULT_ENDPOINT,
+        typeof record.endpoint === 'string'
+          ? record.endpoint
+          : DEFAULT_ENDPOINT,
       ),
     ];
   },

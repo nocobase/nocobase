@@ -6,9 +6,38 @@ const idID: LocaleResource<typeof enUS> = {
   providers: {
     smtp: 'SMTP',
     resend: 'Kirim ulang',
-    feishuWebhook: 'kait web Feishu',
-    dingtalkWebhook: 'kait web DingTalk',
+    feishuWebhook: 'Bot grup Feishu',
+    dingtalkWebhook: 'Bot grup DingTalk',
     sms: 'SMS',
+  },
+  summary: {
+    mailer: 'Layanan surel',
+    server: 'Server',
+    encryption: 'Enkripsi',
+    username: 'Nama pengguna',
+    password: 'Kata sandi',
+    sender: 'Pengirim',
+    apiKey: 'Kunci API',
+    webhook: 'Webhook',
+    signingSecret: 'Rahasia tanda tangan',
+    service: 'Layanan',
+    signName: 'Tanda tangan',
+    templates: 'Templat',
+    accessKeyId: 'AccessKey ID',
+    accessKeySecret: 'AccessKey Secret',
+    endpoint: 'Endpoint',
+    secretId: 'SecretId',
+    secretKey: 'SecretKey',
+    sdkAppId: 'SDK AppID',
+    region: 'Wilayah',
+  },
+  issues: {
+    dingtalkSecret:
+      'Rahasia tanda tangan belum diatur. Robot DingTalk dengan tanda tangan aktif menolak setiap pesan tanpanya: atur secret ke rahasia tanda tangan robot, atau lindungi robot dengan kata kunci atau daftar IP yang diizinkan.',
+    smsNoPhoneDirectory:
+      'Belum ada sumber nomor telepon pengguna: aktifkan plugin Verifikasi yang menyimpan nomor terverifikasi. Sampai saat itu kanal hanya mengirim ke nomor yang disebut pesan dan tidak dapat diuji.',
+    smsNoNotificationTemplate:
+      'Tidak ada templat bernama notification. Tambahkan satu dengan variabel title dan body di templates untuk memberi notifikasi pengguna dan menguji kanal ini.',
   },
 };
 

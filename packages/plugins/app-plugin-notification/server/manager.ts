@@ -98,6 +98,14 @@ export interface NotificationChannelView {
   };
 }
 
+/** A channel type an installed plugin provides, as the settings page's channel guide lists it. */
+export interface NotificationChannelTypeView {
+  readonly type: string;
+  /** The message family: `in-app`, `email`, `web-push`, `im`, `sms`. */
+  readonly channelType: string;
+  readonly typeLabel?: string | NotificationI18nText;
+}
+
 export interface NotificationDeliverySettingsView {
   readonly retry: {
     readonly maxAttempts: number;
@@ -947,6 +955,15 @@ export class NotificationManager<
       });
     }
     return views;
+  }
+
+  /** The channel types the installed plugins provide, which `notification.channels` may use. */
+  channelTypes(): readonly NotificationChannelTypeView[] {
+    return this.registry.listChannelTypes().map((item) => ({
+      type: item.type,
+      channelType: item.messageType,
+      ...(item.label === undefined ? {} : { typeLabel: item.label }),
+    }));
   }
 
   /** Retry and job settings deliveries use, with their defaults filled in. */

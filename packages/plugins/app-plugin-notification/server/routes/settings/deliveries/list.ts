@@ -92,10 +92,7 @@ const route: AppApiRouteContribution<
         ),
         logs.countDeliveryStatuses(filter),
       ]);
-      const data = await withRecipientNames(
-        container,
-        rows.slice(0, pageSize),
-      );
+      const data = await withRecipientNames(container, rows.slice(0, pageSize));
       const last = data.at(-1);
       const statusCounts = Object.fromEntries(
         DELIVERY_OUTCOMES.map((outcome: NotificationDeliveryOutcome) => [

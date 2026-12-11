@@ -29,6 +29,12 @@ const ptBR: NotificationServerResource = {
     read: 'Visualizar',
     manage: 'Gerenciar',
   },
+  channelIssues: {
+    unknownType:
+      'Nenhum plugin instalado fornece este tipo de canal. Instale o plugin que o fornece ou corrija o tipo no config.yml.',
+    startFailed:
+      'O canal não pôde iniciar com sua configuração. Verifique as configurações no config.yml e o log do servidor.',
+  },
 };
 
 export default ptBR;

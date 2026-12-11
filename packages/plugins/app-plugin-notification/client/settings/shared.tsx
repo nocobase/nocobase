@@ -1,8 +1,16 @@
-import type { ReactElement } from 'react';
+import { cn } from 'cn';
+import { TriangleAlertIcon } from 'lucide-react';
+import { createElement, type ReactElement, type ReactNode } from 'react';
 
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
+import { Spinner } from '../components/ui/spinner.js';
 import { useNotificationText } from '../text.js';
+import {
+  familyIcon,
+  useChannelTypeDisplay,
+  type ChannelTypeLike,
+} from './channel-display.js';
 import type { Loaded } from './hooks.js';
 
 /** A load in progress or failed, with a retry. */
@@ -16,15 +24,23 @@ export function LoadState({
   const { t } = useNotificationText();
   if (loaded.state === 'loading')
     return (
-      <p role='status' className='py-6 text-sm text-muted-foreground'>
+      <div
+        role='status'
+        className='flex items-center justify-center gap-2 rounded-lg border py-10 text-sm text-muted-foreground'
+      >
+        <Spinner aria-hidden />
         {t('settings.loading')}
-      </p>
+      </div>
     );
   return (
-    <div role='alert' className='space-y-3 rounded-lg border p-6 text-sm'>
+    <div
+      role='alert'
+      className='flex flex-col items-center gap-3 rounded-lg border px-6 py-10 text-center text-sm'
+    >
+      <TriangleAlertIcon aria-hidden className='size-5 text-destructive' />
       <p>{t(`settings.errors.${loaded.error}`)}</p>
       {loaded.error === 'failed' ? (
-        <Button variant='outline' onClick={onRetry}>
+        <Button variant='outline' size='sm' onClick={onRetry}>
           {t('settings.retryLoad')}
         </Button>
       ) : null}
@@ -32,15 +48,66 @@ export function LoadState({
   );
 }
 
-const STATUS_VARIANT: Readonly<
-  Record<string, 'secondary' | 'destructive' | 'outline' | 'default'>
-> = {
-  accepted: 'secondary',
-  completed: 'secondary',
-  failed: 'destructive',
-  partial: 'destructive',
-  unknown: 'outline',
-  retrying: 'outline',
+/** A muted note when there is nothing to list, with an optional action. */
+export function EmptyState({
+  title,
+  children,
+  action,
+  className,
+}: {
+  readonly title?: ReactNode;
+  readonly children?: ReactNode;
+  readonly action?: ReactNode;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <div
+      role='status'
+      className={cn(
+        'flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center text-sm text-muted-foreground',
+        className,
+      )}
+    >
+      {title ? <p className='font-medium text-foreground'>{title}</p> : null}
+      {children ? <p className='max-w-xl'>{children}</p> : null}
+      {action ? <div className='mt-2'>{action}</div> : null}
+    </div>
+  );
+}
+
+const TONES = {
+  neutral: 'bg-muted text-muted-foreground',
+  success: 'bg-(--status-success-background) text-(--status-success)',
+  warning: 'bg-(--status-warning-background) text-(--status-warning)',
+  danger: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
+  info: 'bg-primary/8 text-primary dark:bg-primary/15',
+} as const;
+export type Tone = keyof typeof TONES;
+
+/** A quiet label in a semantic tone: a light ground with coloured text. */
+export function ToneBadge({
+  tone = 'neutral',
+  className,
+  children,
+}: {
+  readonly tone?: Tone;
+  readonly className?: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Badge variant='secondary' className={cn(TONES[tone], className)}>
+      {children}
+    </Badge>
+  );
+}
+
+const STATUS_TONES: Readonly<Record<string, Tone>> = {
+  accepted: 'success',
+  completed: 'success',
+  failed: 'danger',
+  partial: 'danger',
+  unknown: 'warning',
+  retrying: 'warning',
 };
 
 /** A delivery or attempt status in words. */
@@ -52,15 +119,66 @@ export function StatusBadge({
 }): ReactElement {
   const { t } = useNotificationText();
   return (
-    <Badge
-      variant={STATUS_VARIANT[status] ?? 'outline'}
-      className={
-        status === 'retrying' || status === 'unknown'
-          ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-          : undefined
-      }
-    >
+    <ToneBadge tone={STATUS_TONES[status] ?? 'neutral'}>
+      <span aria-hidden className='size-1.5 rounded-full bg-current' />
       {t(`status.${status}`, { defaultValue: status })}
-    </Badge>
+    </ToneBadge>
   );
+}
+
+/** The failed deliveries of the last 24 hours, with a link to them; nothing when there are none. */
+export function FailureBanner({
+  count,
+  onShow,
+}: {
+  readonly count: number;
+  readonly onShow: () => void;
+}): ReactElement | null {
+  const { t } = useNotificationText();
+  if (count <= 0) return null;
+  return (
+    <div
+      role='status'
+      className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5 text-sm text-destructive'
+    >
+      <span className='flex items-center gap-2'>
+        <TriangleAlertIcon aria-hidden className='size-4 shrink-0' />
+        {t('channels.failureSummary', { count })}
+      </span>
+      <Button
+        variant='outline'
+        size='sm'
+        className='border-destructive/30 text-destructive hover:text-destructive'
+        onClick={onShow}
+      >
+        {t('channels.showFailures')}
+      </Button>
+    </div>
+  );
+}
+
+/** The icon of a channel's type, such as an envelope for email. */
+export function ChannelTypeIcon({
+  channel,
+  className,
+}: {
+  readonly channel: Pick<ChannelTypeLike, 'type' | 'channelType'>;
+  readonly className?: string;
+}): ReactElement {
+  return (
+    <span aria-hidden className='contents'>
+      {createElement(useChannelTypeDisplay().icon(channel), { className })}
+    </span>
+  );
+}
+
+/** The icon of a message family, such as a bell for browser push. */
+export function FamilyIcon({
+  family,
+  className,
+}: {
+  readonly family: string;
+  readonly className?: string;
+}): ReactElement {
+  return createElement(familyIcon(family), { className, 'aria-hidden': true });
 }

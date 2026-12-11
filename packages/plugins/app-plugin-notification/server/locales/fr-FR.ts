@@ -30,6 +30,12 @@ const frFR: NotificationServerResource = {
     read: 'Consulter',
     manage: 'Gérer',
   },
+  channelIssues: {
+    unknownType:
+      'Aucun plugin installé ne fournit ce type de canal. Installez le plugin qui le fournit ou corrigez le type dans config.yml.',
+    startFailed:
+      'Le canal n’a pas pu démarrer avec sa configuration. Vérifiez ses paramètres dans config.yml et le journal du serveur.',
+  },
 };
 
 export default frFR;

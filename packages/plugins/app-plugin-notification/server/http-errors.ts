@@ -119,7 +119,13 @@ export function notificationText(
  */
 export function resolveRequestText(
   context: Context,
-  value: string | { readonly ns: string; readonly key: string; readonly defaultValue: string },
+  value:
+    | string
+    | {
+        readonly ns: string;
+        readonly key: string;
+        readonly defaultValue: string;
+      },
 ): string {
   if (typeof value === 'string') return value;
   const translator = context.get(TRANSLATOR_CONTEXT_KEY) as

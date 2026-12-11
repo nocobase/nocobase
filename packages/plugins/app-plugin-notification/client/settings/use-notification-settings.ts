@@ -1,7 +1,11 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { DELIVERY_OUTCOMES, type NotificationDeliveryOutcome } from './api.js';
+import {
+  DELIVERY_OUTCOMES,
+  type NotificationDeliveryOutcome,
+  type NotificationKindListItem,
+} from './api.js';
 import { type DeliveriesTabProps } from './deliveries-tab.js';
 
 import { useLoaded, useSettingsApi, type Loaded } from './hooks.js';
@@ -12,14 +16,31 @@ export const NOTIFICATION_SETTINGS_TABS = [
 ] as const;
 type Tab = (typeof NOTIFICATION_SETTINGS_TABS)[number];
 
-/** The search parameters the delivery log keeps its filters in. */
-const FILTER_PARAMS = ['status', 'channel', 'kind', 'q', 'range'] as const;
+/** The search parameters the delivery log keeps its filters and page in. */
+const FILTER_PARAMS = [
+  'status',
+  'channel',
+  'kind',
+  'q',
+  'range',
+  'page',
+  'pageSize',
+] as const;
 
 interface NotificationSettingsState {
   loaded: Loaded<
     Awaited<ReturnType<ReturnType<typeof useSettingsApi>['channels']>>
   >;
+  /** Loads the channels again: their last 24 hours and the failure count. */
   reload: () => void;
+  /** The notification kinds, for the kinds tab and the delivery log's names. */
+  kinds: Loaded<readonly NotificationKindListItem[]>;
+  reloadKinds: () => void;
+  /** Loads everything the page shows again, the open tab's list included. */
+  refresh: () => void;
+  /** When `refresh()` ran last, as a timestamp, so a tab that loads its own data can load it again; 0 before. */
+  revision: number;
+  /** Failed deliveries in the last 24 hours, over every channel. */
   failures: number;
   tab: Tab;
   openTab: (tab: Tab, extra?: Record<string, string>) => void;
@@ -31,10 +52,12 @@ interface NotificationSettingsState {
   changeFilter: DeliveriesTabProps['onFilterChange'];
 }
 
-/** Load channel summaries and manage the settings deep links. */
+/** Load channel summaries and kinds, and manage the settings deep links. */
 export function useNotificationSettings(): NotificationSettingsState {
   const api = useSettingsApi();
   const [loaded, reload] = useLoaded(() => api.channels(), 'channels');
+  const [kinds, reloadKinds] = useLoaded(() => api.kinds(), 'kinds');
+  const [revision, setRevision] = useState(0);
   const failures =
     loaded.state === 'ready'
       ? loaded.data.data.reduce(
@@ -76,7 +99,7 @@ export function useNotificationSettings(): NotificationSettingsState {
       ? { status: status as NotificationDeliveryOutcome }
       : {}),
     ...Object.fromEntries(
-      (['channel', 'kind', 'q', 'range'] as const)
+      (['channel', 'kind', 'q', 'range', 'page', 'pageSize'] as const)
         .map((key) => [key, params.get(key)] as const)
         .filter(([, value]) => value),
     ),
@@ -89,6 +112,14 @@ export function useNotificationSettings(): NotificationSettingsState {
   return {
     loaded,
     reload,
+    kinds,
+    reloadKinds,
+    refresh: () => {
+      reload();
+      reloadKinds();
+      setRevision(Date.now());
+    },
+    revision,
     failures,
     tab,
     openTab,

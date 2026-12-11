@@ -1,13 +1,18 @@
-import { SearchIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
-import { useState, type FormEvent, type ReactElement } from 'react';
+import { copyText, useToaster } from '@nocobase/app-client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { cn } from 'cn';
+import { CopyIcon, SearchIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import {
+  useId,
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
+import { DataTable } from '../components/data-table/index.js';
 import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from '../components/ui/collapsible.js';
 import { Input } from '../components/ui/input.js';
 import {
   Select,
@@ -23,34 +28,34 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../components/ui/sheet.js';
+import { Spinner } from '../components/ui/spinner.js';
 import { Textarea } from '../components/ui/textarea.js';
 import {
   failureMessage,
+  formatRelativeTime,
   formatTime,
   requestFailure,
   useNotificationText,
 } from '../text.js';
 import {
   DELIVERY_OUTCOMES,
+  type NotificationChannelView,
   type NotificationDeliveryFilter,
   type NotificationDeliveryLogDetails,
   type NotificationDeliveryLogEntry,
   type NotificationDeliveryOutcome,
   type NotificationDeliveryPage,
+  type NotificationKindListItem,
+  type NotificationSettingsApi,
 } from './api.js';
 import {
   useCanManageNotifications,
   useLoaded,
   useSettingsApi,
 } from './hooks.js';
-import { LoadState, StatusBadge } from './shared.js';
+import { useChannelTypeDisplay } from './channel-display.js';
+import { EmptyState, LoadState, StatusBadge } from './shared.js';
 
-/** The outcome chips the log offers first: the ones that need someone. */
-const CHIPS: readonly NotificationDeliveryOutcome[] = [
-  'failed',
-  'retrying',
-  'unknown',
-];
 const RANGES = ['24h', '7d', '30d', 'all'] as const;
 type Range = (typeof RANGES)[number];
 const RANGE_MS: Readonly<Record<Range, number | null>> = {
@@ -59,30 +64,64 @@ const RANGE_MS: Readonly<Record<Range, number | null>> = {
   '30d': 30 * 24 * 60 * 60 * 1000,
   all: null,
 };
+const PAGE_SIZES = [10, 20, 50, 100] as const;
+const DEFAULT_PAGE_SIZE = 20;
+const REASON_LENGTH = 500;
 
 export interface DeliveriesTabProps {
-  readonly filter: NotificationDeliveryFilter & { readonly range?: string };
-  readonly onFilterChange: (
-    filter: NotificationDeliveryFilter & { readonly range?: string },
-  ) => void;
+  /** The log's filters and page, as the host keeps them in its URL. */
+  readonly filter: NotificationDeliveryFilter & {
+    readonly range?: string;
+    /** 1-based. */
+    readonly page?: string;
+    readonly pageSize?: string;
+  };
+  readonly onFilterChange: (filter: DeliveriesTabProps['filter']) => void;
   readonly selectedId: string | null;
   readonly onSelect: (id: string | null) => void;
+  /** When the host last refreshed the page, as a timestamp; a change loads the current page again. */
+  readonly revision?: number;
+  /** After a retry, so the host can update what depends on deliveries, such as its failure count. */
+  readonly onChanged?: () => void;
+  /** The channels the host already loaded, for their names; loaded here when absent. */
+  readonly channels?: readonly NotificationChannelView[];
+  /** The kinds the host already loaded, for their names; loaded here when absent. */
+  readonly kinds?: readonly NotificationKindListItem[];
 }
 
-/** The delivery log: one row per channel delivery, filtered and paged by cursor. */
+/** The outcome groups in the order the log offers them: the ones that need someone first. */
+const OUTCOMES: readonly NotificationDeliveryOutcome[] = DELIVERY_OUTCOMES;
+
+/**
+ * The delivery log: one row per channel delivery, filtered by outcome, channel, kind, time and an exact search, paged
+ * by number. Every page, filter change and retry loads the page from the server again.
+ */
 export function DeliveriesTab({
   filter,
   onFilterChange,
   selectedId,
   onSelect,
+  revision = 0,
+  onChanged,
+  channels: givenChannels,
+  kinds: givenKinds,
 }: DeliveriesTabProps): ReactElement {
   const api = useSettingsApi();
   const { t, text, language } = useNotificationText();
+  const display = useChannelTypeDisplay();
   const range: Range = RANGES.includes(filter.range as Range)
     ? (filter.range as Range)
     : '7d';
+  const pageSize = PAGE_SIZES.includes(
+    Number(filter.pageSize) as (typeof PAGE_SIZES)[number],
+  )
+    ? Number(filter.pageSize)
+    : DEFAULT_PAGE_SIZE;
+  const page = Math.max(1, Math.floor(Number(filter.page)) || 1);
+  // The time window is measured from when the log opened or the page was refreshed last.
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [now] = useState(() => Date.now());
+  const [opened] = useState(() => Date.now());
+  const now = Math.max(opened, revision);
   const span = RANGE_MS[range];
   const query: NotificationDeliveryFilter = {
     ...(filter.status ? { status: filter.status } : {}),
@@ -91,17 +130,33 @@ export function DeliveriesTab({
     ...(filter.q ? { q: filter.q } : {}),
     ...(span === null ? {} : { from: new Date(now - span).toISOString() }),
   };
-  const key = JSON.stringify(query);
-  const [first, reload] = useLoaded(() => api.deliveries(query), key);
-  const [more, setMore] = useState<{
-    readonly key: string;
-    readonly pages: readonly NotificationDeliveryPage[];
-    readonly loading: boolean;
-    readonly error?: string;
-  }>({ key, pages: [], loading: false });
-  const pages = more.key === key ? more.pages : [];
-  const [channels] = useLoaded(() => api.channels(), 'channels');
-  const [kinds] = useLoaded(() => api.kinds(), 'kinds');
+  const key = JSON.stringify([query, page, pageSize]);
+  const [loaded, reload] = useLoaded(
+    () => api.deliveries(query, { page, pageSize }),
+    key,
+  );
+  // The last page shown stays, dimmed, while the next one loads, so the table does not jump.
+  const [kept, setKept] = useState<NotificationDeliveryPage>();
+  if (loaded.state === 'ready' && kept !== loaded.data) setKept(loaded.data);
+  const shown = loaded.state === 'ready' ? loaded.data : kept;
+  const [ownChannels] = useLoaded<
+    Awaited<ReturnType<NotificationSettingsApi['channels']>> | undefined
+  >(
+    () => (givenChannels ? Promise.resolve(undefined) : api.channels()),
+    givenChannels ? 'channels:given' : 'channels',
+  );
+  const [ownKinds] = useLoaded<readonly NotificationKindListItem[] | undefined>(
+    () => (givenKinds ? Promise.resolve(undefined) : api.kinds()),
+    givenKinds ? 'kinds:given' : 'kinds',
+  );
+  const channels =
+    givenChannels ??
+    (ownChannels.state === 'ready' ? ownChannels.data?.data : undefined) ??
+    [];
+  const kinds =
+    givenKinds ??
+    (ownKinds.state === 'ready' ? ownKinds.data : undefined) ??
+    [];
   const [search, setSearch] = useState(filter.q ?? '');
   // Follow a search the URL changes (back, a link) without an effect.
   const [searched, setSearched] = useState(filter.q);
@@ -109,276 +164,365 @@ export function DeliveriesTab({
     setSearched(filter.q);
     setSearch(filter.q ?? '');
   }
+  /** A filter change starts again at the first page. */
   const set = (change: Partial<DeliveriesTabProps['filter']>) =>
-    onFilterChange({ ...filter, ...change });
-  const last =
-    pages.at(-1) ?? (first.state === 'ready' ? first.data : undefined);
-  const loadMore = () => {
-    const token = last?.meta.nextPageToken;
-    if (!token) return;
-    setMore({ key, pages, loading: true });
-    api.deliveries(query, token).then(
-      (page) => setMore({ key, pages: [...pages, page], loading: false }),
-      (cause: unknown) =>
-        setMore({
-          key,
-          pages,
-          loading: false,
-          error: failureMessage(cause, t('settings.errors.failed')),
-        }),
-    );
-  };
-  const counts = first.state === 'ready' ? first.data.meta.statusCounts : {};
-  const rows: readonly NotificationDeliveryLogEntry[] =
-    first.state === 'ready'
-      ? [first.data, ...pages].flatMap((page) => page.data)
-      : [];
+    onFilterChange({ ...filter, ...change, page: undefined });
   const kindName = (id: string | undefined) => {
     if (!id) return undefined;
-    const found =
-      kinds.state === 'ready'
-        ? kinds.data.find((kind) => kind.id === id)
-        : undefined;
+    const found = kinds.find((kind) => kind.id === id);
     return found ? text(found.name) : id;
+  };
+  const channelOf = (entry: NotificationDeliveryLogEntry) =>
+    channels.find((channel) => channel.name === entry.delivery.channelName);
+  const channelTypeName = (entry: NotificationDeliveryLogEntry) => {
+    const channel = channelOf(entry);
+    return display.typeName(
+      channel ?? {
+        type: entry.delivery.providerType,
+        channelType: entry.delivery.channelType,
+      },
+    );
   };
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
     set({ q: search.trim() || undefined });
   };
+  const counts = shown?.meta.statusCounts ?? {};
+  const allCount = OUTCOMES.reduce(
+    (total, outcome) => total + (counts[outcome] ?? 0),
+    0,
+  );
+  const total = shown?.meta.total ?? shown?.data.length ?? 0;
+  const filtered = Boolean(
+    filter.status ||
+    filter.channel ||
+    filter.kind ||
+    filter.q ||
+    (filter.range && filter.range !== '7d'),
+  );
   const channelValue = filter.channel ?? 'all';
   const kindValue = filter.kind ?? 'all';
+  const columns: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
+    {
+      id: 'time',
+      header: t('deliveries.columns.time'),
+      cell: ({ row }) => (
+        <div className='min-w-24'>
+          <Button
+            variant='link'
+            className='h-auto p-0 text-sm font-normal text-foreground'
+            title={formatTime(row.original.delivery.createdAt, language)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelect(row.original.delivery.id);
+            }}
+          >
+            {formatRelativeTime(row.original.delivery.createdAt, language)}
+          </Button>
+          <p
+            className='max-w-32 truncate font-mono text-xs text-muted-foreground'
+            title={row.original.delivery.notificationId}
+          >
+            {row.original.delivery.notificationId}
+          </p>
+        </div>
+      ),
+    },
+    {
+      id: 'notification',
+      header: t('deliveries.columns.notification'),
+      cell: ({ row }) => {
+        const name = kindName(row.original.kind);
+        return (
+          <div className='min-w-28'>
+            <p className={cn(!name && 'text-muted-foreground')}>
+              {name ?? t('deliveries.directSend')}
+            </p>
+            {!name ? (
+              <p className='text-xs break-all text-muted-foreground'>
+                {row.original.sourceType}
+              </p>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'channel',
+      header: t('deliveries.columns.channel'),
+      cell: ({ row }) => (
+        <div className='min-w-28'>
+          <p>{channelTypeName(row.original)}</p>
+          <code className='text-xs break-all text-muted-foreground'>
+            {row.original.delivery.channelName}
+          </code>
+        </div>
+      ),
+    },
+    {
+      id: 'recipient',
+      header: t('deliveries.columns.recipient'),
+      cell: ({ row }) => {
+        const { recipientName } = row.original;
+        const key = row.original.delivery.recipientKey;
+        return recipientName ? (
+          <span className='break-all' title={key}>
+            {recipientName}
+          </span>
+        ) : key ? (
+          <span className='font-mono text-xs break-all'>{key}</span>
+        ) : (
+          <span className='text-muted-foreground'>—</span>
+        );
+      },
+    },
+    {
+      id: 'result',
+      header: t('deliveries.columns.result'),
+      cell: ({ row }) => {
+        const { status, lastError } = row.original.delivery;
+        return (
+          <div className='min-w-28 space-y-1'>
+            <StatusBadge status={status} />
+            {lastError && status !== 'accepted' ? (
+              <p
+                className={cn(
+                  'line-clamp-2 max-w-xs text-xs break-words',
+                  status === 'failed'
+                    ? 'text-destructive'
+                    : 'text-(--status-warning)',
+                )}
+                title={lastError.message}
+              >
+                {lastError.message}
+              </p>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'attempts',
+      header: t('deliveries.columns.attempts'),
+      cell: ({ row }) => (
+        <span className='tabular-nums'>
+          {row.original.delivery.attemptCount}
+        </span>
+      ),
+    },
+  ];
   return (
     <div className='min-w-0 space-y-4'>
       <div
         role='toolbar'
         aria-label={t('deliveries.filters')}
-        className='flex flex-wrap items-center gap-2'
+        className='space-y-3'
       >
         <div
           role='group'
           aria-label={t('deliveries.outcome')}
           className='flex flex-wrap gap-1.5'
         >
-          <Button
-            size='sm'
-            variant={filter.status ? 'outline' : 'secondary'}
-            aria-pressed={!filter.status}
+          <OutcomeButton
+            pressed={!filter.status}
+            count={allCount}
             onClick={() => set({ status: undefined })}
           >
             {t('deliveries.all')}
-          </Button>
-          {[
-            ...CHIPS,
-            ...DELIVERY_OUTCOMES.filter((item) => !CHIPS.includes(item)),
-          ].map((outcome) => (
-            <Button
+          </OutcomeButton>
+          {OUTCOMES.map((outcome) => (
+            <OutcomeButton
               key={outcome}
-              size='sm'
-              variant={filter.status === outcome ? 'secondary' : 'outline'}
-              aria-pressed={filter.status === outcome}
+              pressed={filter.status === outcome}
+              count={counts[outcome] ?? 0}
+              danger={outcome === 'failed'}
               onClick={() =>
                 set({ status: filter.status === outcome ? undefined : outcome })
               }
             >
               {t(`deliveries.outcomes.${outcome}`)}
-              <span className='text-muted-foreground tabular-nums'>
-                {counts[outcome] ?? 0}
-              </span>
-            </Button>
+            </OutcomeButton>
           ))}
         </div>
-        <Select
-          value={channelValue}
-          onValueChange={(value) =>
-            set({ channel: !value || value === 'all' ? undefined : value })
-          }
-        >
-          <SelectTrigger aria-label={t('deliveries.channel')} size='sm'>
-            <span className='text-muted-foreground'>
-              {t('deliveries.channel')}
-            </span>
-            <SelectValue>
-              {channelValue === 'all' ? t('deliveries.all') : channelValue}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value='all'>{t('deliveries.all')}</SelectItem>
-            {channels.state === 'ready'
-              ? channels.data.data.map((channel) => (
-                  <SelectItem key={channel.name} value={channel.name}>
-                    {channel.name}
-                  </SelectItem>
-                ))
-              : null}
-          </SelectContent>
-        </Select>
-        <Select
-          value={kindValue}
-          onValueChange={(value) =>
-            set({ kind: !value || value === 'all' ? undefined : value })
-          }
-        >
-          <SelectTrigger aria-label={t('deliveries.kind')} size='sm'>
-            <span className='text-muted-foreground'>
-              {t('deliveries.kind')}
-            </span>
-            <SelectValue>
-              {kindValue === 'all' ? t('deliveries.all') : kindName(kindValue)}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value='all'>{t('deliveries.all')}</SelectItem>
-            {kinds.state === 'ready'
-              ? kinds.data.map((kind) => (
-                  <SelectItem key={kind.id} value={kind.id}>
-                    {text(kind.name)}
-                  </SelectItem>
-                ))
-              : null}
-          </SelectContent>
-        </Select>
-        <Select
-          value={range}
-          onValueChange={(value) => set({ range: value ?? undefined })}
-        >
-          <SelectTrigger aria-label={t('deliveries.time')} size='sm'>
-            <SelectValue>{t(`deliveries.ranges.${range}`)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {RANGES.map((value) => (
-              <SelectItem key={value} value={value}>
-                {t(`deliveries.ranges.${value}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <form
-          role='search'
-          onSubmit={submitSearch}
-          className='relative w-full sm:w-64'
-        >
-          <SearchIcon
-            aria-hidden
-            className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-          />
-          <Input
-            type='search'
-            className='pl-8'
-            aria-label={t('deliveries.search')}
-            placeholder={t('deliveries.search')}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onBlur={() => {
-              if ((filter.q ?? '') !== search.trim())
-                set({ q: search.trim() || undefined });
-            }}
-          />
-        </form>
-      </div>
-      {first.state !== 'ready' ? (
-        <LoadState loaded={first} onRetry={reload} />
-      ) : rows.length ? (
-        <>
-          <div className='overflow-x-auto rounded-lg border'>
-            <table className='w-full min-w-[44rem] text-sm'>
-              <thead className='text-left text-xs text-muted-foreground'>
-                <tr className='border-b'>
-                  <th className='px-3 py-2 font-medium'>
-                    {t('deliveries.columns.time')}
-                  </th>
-                  <th className='px-3 py-2 font-medium'>
-                    {t('deliveries.columns.notification')}
-                  </th>
-                  <th className='px-3 py-2 font-medium'>
-                    {t('deliveries.columns.channel')}
-                  </th>
-                  <th className='px-3 py-2 font-medium'>
-                    {t('deliveries.columns.recipient')}
-                  </th>
-                  <th className='px-3 py-2 font-medium'>
-                    {t('deliveries.columns.result')}
-                  </th>
-                  <th className='px-3 py-2 text-right font-medium'>
-                    {t('deliveries.columns.attempts')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className='divide-y'>
-                {rows.map((row) => (
-                  <tr
-                    key={row.delivery.id}
-                    aria-current={
-                      selectedId === row.delivery.id ? 'true' : undefined
-                    }
-                    className='aria-[current=true]:bg-muted/60'
-                  >
-                    <td className='px-3 py-2 whitespace-nowrap'>
-                      <Button
-                        variant='link'
-                        size='sm'
-                        className='h-auto p-0'
-                        onClick={() => onSelect(row.delivery.id)}
-                      >
-                        {formatTime(row.delivery.createdAt, language)}
-                      </Button>
-                    </td>
-                    <td className='px-3 py-2'>
-                      <p className='font-medium'>
-                        {kindName(row.kind) ?? t('deliveries.directSend')}
-                      </p>
-                      <p className='text-xs break-all text-muted-foreground'>
-                        {[row.sourceType, row.sourceReferenceId]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                    </td>
-                    <td className='px-3 py-2 break-all'>
-                      {row.delivery.channelName}
-                    </td>
-                    <td className='px-3 py-2 font-mono text-xs break-all'>
-                      {row.delivery.recipientKey ?? '—'}
-                    </td>
-                    <td className='px-3 py-2'>
-                      <StatusBadge status={row.delivery.status} />
-                      {row.delivery.status === 'failed' &&
-                        row.delivery.lastError && (
-                          <p className='mt-1 max-w-xs break-words text-xs text-destructive'>
-                            {row.delivery.lastError.message}
-                          </p>
-                        )}
-                    </td>
-                    <td className='px-3 py-2 text-right tabular-nums'>
-                      {row.delivery.attemptCount}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {more.key === key && more.error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {more.error}
-            </p>
-          ) : null}
-          {last?.meta.nextPageToken ? (
-            <div className='flex justify-center'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Select
+            value={channelValue}
+            onValueChange={(value) =>
+              set({ channel: !value || value === 'all' ? undefined : value })
+            }
+          >
+            <SelectTrigger
+              aria-label={t('deliveries.channel')}
+              className='w-full sm:w-auto sm:min-w-44'
+            >
+              <SelectValue>
+                {channelValue === 'all'
+                  ? t('deliveries.allChannels')
+                  : channelValue}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value='all'>{t('deliveries.allChannels')}</SelectItem>
+              {channels.map((channel) => (
+                <SelectItem key={channel.name} value={channel.name}>
+                  {display.typeName(channel)} · {channel.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={kindValue}
+            onValueChange={(value) =>
+              set({ kind: !value || value === 'all' ? undefined : value })
+            }
+          >
+            <SelectTrigger
+              aria-label={t('deliveries.kind')}
+              className='w-full sm:w-auto sm:min-w-40'
+            >
+              <SelectValue>
+                {kindValue === 'all'
+                  ? t('deliveries.allKinds')
+                  : kindName(kindValue)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value='all'>{t('deliveries.allKinds')}</SelectItem>
+              {kinds.map((kind) => (
+                <SelectItem key={kind.id} value={kind.id}>
+                  {text(kind.name)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={range}
+            onValueChange={(value) => set({ range: value ?? undefined })}
+          >
+            <SelectTrigger
+              aria-label={t('deliveries.time')}
+              className='w-full sm:w-auto'
+            >
+              <SelectValue>{t(`deliveries.ranges.${range}`)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {RANGES.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {t(`deliveries.ranges.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <form
+            role='search'
+            onSubmit={submitSearch}
+            className='relative w-full sm:w-auto sm:min-w-72 sm:flex-1 lg:max-w-sm'
+          >
+            <SearchIcon
+              aria-hidden
+              className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+            />
+            <Input
+              className='pr-8 pl-8'
+              aria-label={t('deliveries.search')}
+              placeholder={t('deliveries.search')}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onBlur={() => {
+                if ((filter.q ?? '') !== search.trim())
+                  set({ q: search.trim() || undefined });
+              }}
+            />
+            {search ? (
               <Button
-                variant='outline'
-                disabled={more.key === key && more.loading}
-                onClick={loadMore}
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                className='absolute top-1/2 right-1.5 -translate-y-1/2'
+                aria-label={t('deliveries.clearSearch')}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setSearch('');
+                  set({ q: undefined });
+                }}
               >
-                {t('deliveries.loadMore')}
+                <XIcon />
               </Button>
-            </div>
+            ) : null}
+          </form>
+          {filtered ? (
+            <Button
+              variant='ghost'
+              onClick={() => {
+                setSearch('');
+                onFilterChange({});
+              }}
+            >
+              {t('deliveries.clearFilters')}
+            </Button>
           ) : null}
-        </>
+        </div>
+      </div>
+      {!shown ? (
+        loaded.state === 'error' ? (
+          <LoadState loaded={loaded} onRetry={reload} />
+        ) : (
+          <LoadState loaded={{ state: 'loading' }} onRetry={reload} />
+        )
       ) : (
-        <p
-          role='status'
-          className='rounded-lg border p-8 text-center text-sm text-muted-foreground'
-        >
-          {t('deliveries.empty')}
-        </p>
+        <>
+          {loaded.state === 'error' ? (
+            <LoadState loaded={loaded} onRetry={reload} />
+          ) : null}
+          <DataTable
+            columns={columns}
+            data={shown.data}
+            rowCount={total}
+            pagination={{ pageIndex: page - 1, pageSize }}
+            onPaginationChange={(next) =>
+              onFilterChange({
+                ...filter,
+                page:
+                  next.pageIndex > 0 ? String(next.pageIndex + 1) : undefined,
+                pageSize:
+                  next.pageSize === DEFAULT_PAGE_SIZE
+                    ? undefined
+                    : String(next.pageSize),
+                ...(next.pageSize === pageSize ? {} : { page: undefined }),
+              })
+            }
+            pageSizeOptions={PAGE_SIZES}
+            columnClassName={{ attempts: 'text-right' }}
+            summary={t('deliveries.total', { count: total })}
+            loading={loaded.state === 'loading'}
+            getRowId={(row) => row.delivery.id}
+            selectedRowId={selectedId}
+            onRowClick={(row) => onSelect(row.original.delivery.id)}
+            empty={
+              <EmptyState
+                title={t(
+                  filtered ? 'deliveries.noResults' : 'deliveries.emptyTitle',
+                )}
+                action={
+                  filtered ? (
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      onClick={() => {
+                        setSearch('');
+                        onFilterChange({});
+                      }}
+                    >
+                      {t('deliveries.clearFilters')}
+                    </Button>
+                  ) : undefined
+                }
+              >
+                {filtered ? undefined : t('deliveries.emptyHint')}
+              </EmptyState>
+            }
+          />
+        </>
       )}
       <Sheet
         open={selectedId !== null}
@@ -395,8 +539,12 @@ export function DeliveriesTab({
               key={selectedId}
               id={selectedId}
               kindName={kindName}
+              channelTypeName={channelTypeName}
               onClose={() => onSelect(null)}
-              onRetried={reload}
+              onRetried={() => {
+                reload();
+                onChanged?.();
+              }}
             />
           ) : null}
         </SheetContent>
@@ -405,14 +553,80 @@ export function DeliveriesTab({
   );
 }
 
+function OutcomeButton({
+  pressed,
+  count,
+  danger = false,
+  onClick,
+  children,
+}: {
+  readonly pressed: boolean;
+  readonly count: number;
+  readonly danger?: boolean;
+  readonly onClick: () => void;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Button
+      size='sm'
+      variant={pressed ? 'default' : 'outline'}
+      aria-pressed={pressed}
+      className='rounded-full'
+      onClick={onClick}
+    >
+      {children}
+      <span
+        className={cn(
+          'rounded-full px-1.5 text-xs tabular-nums',
+          pressed
+            ? 'bg-primary-foreground/20'
+            : danger && count > 0
+              ? 'bg-destructive/10 text-destructive'
+              : 'bg-muted text-muted-foreground',
+        )}
+      >
+        {count}
+      </span>
+    </Button>
+  );
+}
+
+function CopyValue({ value }: { readonly value: string }): ReactElement {
+  const { t } = useNotificationText();
+  const toaster = useToaster();
+  return (
+    <span className='flex min-w-0 items-center gap-1'>
+      <code className='min-w-0 text-xs break-all'>{value}</code>
+      <Button
+        variant='ghost'
+        size='icon-xs'
+        aria-label={t('deliveries.copy', { value })}
+        onClick={() => {
+          void copyText(value).then((copied) =>
+            toaster.show(
+              copied
+                ? { type: 'success', title: t('deliveries.copied') }
+                : { type: 'error', title: t('channels.manualCopy') },
+            ),
+          );
+        }}
+      >
+        <CopyIcon />
+      </Button>
+    </span>
+  );
+}
+
 function DeliveryDetail({
   id,
   kindName,
+  channelTypeName,
   onClose,
   onRetried,
 }: {
   readonly id: string;
   readonly kindName: (id: string | undefined) => string | undefined;
+  readonly channelTypeName: (entry: NotificationDeliveryLogEntry) => string;
   readonly onClose: () => void;
   readonly onRetried: () => void;
 }): ReactElement {
@@ -423,16 +637,34 @@ function DeliveryDetail({
   const detail: NotificationDeliveryLogDetails | undefined =
     loaded.state === 'ready' ? loaded.data : undefined;
   const status = detail?.delivery.status;
+  const error = detail?.delivery.lastError;
+  const recipient =
+    detail?.recipientName ?? detail?.delivery.recipientKey ?? undefined;
   return (
     <>
       <SheetHeader className='border-b pr-12'>
         <SheetTitle className='text-lg'>
           {detail
-            ? (kindName(detail.kind) ?? t('deliveries.directSend'))
+            ? `${kindName(detail.kind) ?? t('deliveries.directSend')} · ${channelTypeName(detail)}`
             : t('deliveries.details')}
         </SheetTitle>
-        <SheetDescription>
-          {detail ? formatTime(detail.delivery.createdAt, language) : null}
+        <SheetDescription
+          render={<div />}
+          className='flex flex-wrap items-center gap-x-2 gap-y-1'
+        >
+          {detail ? (
+            <>
+              <StatusBadge status={detail.delivery.status} />
+              <span title={formatTime(detail.delivery.createdAt, language)}>
+                {formatRelativeTime(detail.delivery.createdAt, language)}
+              </span>
+              {recipient ? (
+                <span className='break-all'>
+                  · {t('deliveries.recipientLabel')} {recipient}
+                </span>
+              ) : null}
+            </>
+          ) : null}
         </SheetDescription>
         <Button
           variant='ghost'
@@ -449,65 +681,111 @@ function DeliveryDetail({
           <LoadState loaded={loaded} onRetry={reload} />
         ) : detail ? (
           <>
-            <div className='flex flex-wrap items-center gap-2 text-sm'>
-              <StatusBadge status={detail.delivery.status} />
-              <span>{detail.delivery.channelName}</span>
-              {detail.delivery.recipientKey && (
-                <span className='break-all text-muted-foreground'>
-                  {detail.delivery.recipientKey}
-                </span>
-              )}
-            </div>
-            <dl className='grid gap-1 text-sm'>
-              {detail.delivery.lastError ? (
-                <>
-                  <dt className='text-muted-foreground'>
-                    {t('deliveries.lastError')}
-                  </dt>
-                  <dd className='break-words text-destructive'>
-                    {detail.delivery.lastError.code
-                      ? `${detail.delivery.lastError.code}: `
-                      : ''}
-                    {detail.delivery.lastError.message}
-                  </dd>
-                </>
-              ) : null}
-              {detail.delivery.nextRunAt ? (
-                <>
-                  <dt className='text-muted-foreground'>
-                    {t('deliveries.nextRun')}
-                  </dt>
-                  <dd>{formatTime(detail.delivery.nextRunAt, language)}</dd>
-                </>
-              ) : null}
-            </dl>
-            {status === 'unknown' ? (
-              <Alert>
+            {error && status !== 'accepted' ? (
+              <Alert
+                variant={status === 'failed' ? 'destructive' : 'default'}
+                className={cn(
+                  status === 'failed'
+                    ? 'border-destructive/30 bg-destructive/5'
+                    : 'border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)',
+                )}
+              >
                 <TriangleAlertIcon />
-                <AlertDescription>
+                <AlertDescription
+                  className={cn(
+                    'break-words',
+                    status === 'failed'
+                      ? 'text-destructive'
+                      : 'text-(--status-warning)',
+                  )}
+                >
+                  {error.code ? (
+                    <code className='mr-1.5 text-xs'>{error.code}</code>
+                  ) : null}
+                  {error.message}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {status === 'unknown' ? (
+              <Alert className='border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)'>
+                <TriangleAlertIcon />
+                <AlertDescription className='text-(--status-warning)'>
                   {t('deliveries.unknownHint')}
                 </AlertDescription>
               </Alert>
             ) : null}
-            <section aria-labelledby='delivery-attempts' className='space-y-2'>
-              <h3 id='delivery-attempts' className='text-sm font-medium'>
-                {t('deliveries.attempts')}
+            <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
+              <DetailRow label={t('deliveries.source')}>
+                <code className='text-xs break-all'>
+                  {[detail.sourceType, detail.sourceReferenceId]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </code>
+              </DetailRow>
+              <DetailRow label={t('deliveries.columns.channel')}>
+                <code className='text-xs break-all'>
+                  {detail.delivery.channelName}
+                </code>
+              </DetailRow>
+              {detail.recipientName && detail.delivery.recipientKey ? (
+                <DetailRow label={t('deliveries.columns.recipient')}>
+                  <span className='break-all'>
+                    {detail.recipientName}{' '}
+                    <code className='text-xs text-muted-foreground'>
+                      {detail.delivery.recipientKey}
+                    </code>
+                  </span>
+                </DetailRow>
+              ) : null}
+              <DetailRow label={t('deliveries.notificationId')}>
+                <CopyValue value={detail.delivery.notificationId} />
+              </DetailRow>
+              <DetailRow label={t('deliveries.deliveryId')}>
+                <CopyValue value={detail.delivery.id} />
+              </DetailRow>
+              {detail.idempotencyKey ? (
+                <DetailRow label={t('deliveries.idempotencyKey')}>
+                  <code className='text-xs break-all'>
+                    {detail.idempotencyKey}
+                  </code>
+                </DetailRow>
+              ) : null}
+              {detail.delivery.nextRunAt ? (
+                <DetailRow label={t('deliveries.nextRun')}>
+                  {formatTime(detail.delivery.nextRunAt, language)}
+                </DetailRow>
+              ) : null}
+            </dl>
+            <section aria-labelledby='delivery-attempts' className='space-y-3'>
+              <h3 id='delivery-attempts' className='text-sm font-semibold'>
+                {t('deliveries.attempts')}{' '}
+                <span className='font-normal text-muted-foreground'>
+                  {detail.attempts.length}
+                </span>
               </h3>
               {detail.attempts.length ? (
-                <ol className='space-y-2'>
+                <ol className='relative space-y-3 border-l pl-5'>
                   {detail.attempts.map((attempt) => (
-                    <li
-                      key={attempt.id}
-                      className='rounded-lg border p-3 text-sm'
-                    >
-                      <div className='flex flex-wrap items-center gap-2'>
-                        <span className='font-medium'>
+                    <li key={attempt.id} className='relative text-sm'>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'absolute top-1 -left-[1.6rem] size-2.5 rounded-full border-2 bg-background',
+                          attempt.status === 'accepted'
+                            ? 'border-(--status-success)'
+                            : attempt.status === 'failed'
+                              ? 'border-destructive'
+                              : 'border-(--status-warning)',
+                        )}
+                      />
+                      <div className='flex flex-wrap items-center justify-between gap-2'>
+                        <span className='flex items-center gap-2 font-medium'>
                           {t('deliveries.attempt', {
                             sequence: attempt.sequence,
                           })}
+                          <StatusBadge status={attempt.status} />
                         </span>
-                        <StatusBadge status={attempt.status} />
-                        <span className='text-xs text-muted-foreground'>
+                        <span className='text-xs text-muted-foreground tabular-nums'>
                           {formatTime(attempt.startedAt, language)}
                         </span>
                       </div>
@@ -528,7 +806,7 @@ function DeliveryDetail({
             </section>
             {detail.retryAudits.length ? (
               <section aria-labelledby='delivery-audits' className='space-y-2'>
-                <h3 id='delivery-audits' className='text-sm font-medium'>
+                <h3 id='delivery-audits' className='text-sm font-semibold'>
                   {t('deliveries.audits')}
                 </h3>
                 <ul className='space-y-2'>
@@ -538,7 +816,7 @@ function DeliveryDetail({
                       className='rounded-lg border p-3 text-sm'
                     >
                       <p className='break-words'>{audit.resolution.reason}</p>
-                      <p className='text-xs text-muted-foreground'>
+                      <p className='mt-1 text-xs text-muted-foreground'>
                         {formatTime(audit.resolution.requestedAt, language)}
                       </p>
                     </li>
@@ -556,37 +834,25 @@ function DeliveryDetail({
                 }}
               />
             ) : null}
-            <Collapsible>
-              <CollapsibleTrigger className='text-sm text-muted-foreground underline'>
-                {t('templates.technical')}
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <dl className='grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-sm'>
-                  <dt className='text-muted-foreground'>
-                    {t('deliveries.source')}
-                  </dt>
-                  <dd className='break-all'>
-                    {[detail.sourceType, detail.sourceReferenceId]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </dd>
-                  {detail.idempotencyKey ? (
-                    <>
-                      <dt className='text-muted-foreground'>
-                        {t('deliveries.idempotencyKey')}
-                      </dt>
-                      <dd className='font-mono text-xs break-all'>
-                        {detail.idempotencyKey}
-                      </dd>
-                    </>
-                  ) : null}
-                </dl>
-              </CollapsibleContent>
-            </Collapsible>
           </>
         ) : null}
       </div>
     </>
+  );
+}
+
+function DetailRow({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='contents'>
+      <dt className='text-muted-foreground'>{label}</dt>
+      <dd className='min-w-0'>{children}</dd>
+    </div>
   );
 }
 
@@ -601,18 +867,22 @@ function RetryForm({
 }): ReactElement {
   const api = useSettingsApi();
   const { t } = useNotificationText();
+  const toaster = useToaster();
+  const reasonId = useId();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trimmed = reason.trim();
-  const submit = () => {
-    if (!trimmed) return;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!trimmed || busy) return;
     setBusy(true);
     setError(null);
     api.retryDelivery(deliveryId, trimmed).then(
       () => {
         setBusy(false);
         setReason('');
+        toaster.show({ type: 'success', title: t('deliveries.retried') });
         onRetried();
       },
       (cause: unknown) => {
@@ -626,31 +896,47 @@ function RetryForm({
     );
   };
   return (
-    <section className='space-y-3 rounded-lg border bg-muted/30 p-4'>
-      <h3 className='font-medium'>{t('deliveries.retryTitle')}</h3>
-      <label className='space-y-1.5 text-sm'>
-        <span className='font-medium'>{t('deliveries.reason')}</span>
+    <form
+      onSubmit={submit}
+      aria-labelledby={`${reasonId}-title`}
+      className='space-y-4 rounded-lg border p-4'
+    >
+      <div className='space-y-1'>
+        <h3 id={`${reasonId}-title`} className='text-sm font-semibold'>
+          {t('deliveries.retryTitle')}
+        </h3>
+        <p className='text-xs text-muted-foreground'>
+          {t('deliveries.retryDescription', { channel })}
+        </p>
+      </div>
+      <div className='space-y-1.5'>
+        <label htmlFor={reasonId} className='block text-sm font-medium'>
+          {t('deliveries.reason')}
+        </label>
         <Textarea
+          id={reasonId}
           value={reason}
-          maxLength={500}
-          required
+          maxLength={REASON_LENGTH}
           rows={3}
+          placeholder={t('deliveries.reasonPlaceholder')}
+          disabled={busy}
           onChange={(event) => setReason(event.target.value)}
         />
-      </label>
+      </div>
       {error ? (
         <p role='alert' className='text-sm text-destructive'>
           {error}
         </p>
       ) : null}
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <span className='text-xs text-muted-foreground'>
-          {t('deliveries.retryDescription', { channel })}
+      <div className='flex items-center justify-between gap-2 pt-1'>
+        <span className='text-xs text-muted-foreground tabular-nums'>
+          {reason.length} / {REASON_LENGTH}
         </span>
-        <Button disabled={!trimmed || busy} onClick={submit}>
+        <Button type='submit' disabled={!trimmed || busy}>
+          {busy ? <Spinner aria-hidden /> : null}
           {t('deliveries.retry')}
         </Button>
       </div>
-    </section>
+    </form>
   );
 }
