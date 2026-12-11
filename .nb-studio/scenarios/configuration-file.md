@@ -12,12 +12,12 @@ function: Application configuration file
   {
     "key": "configuration-file.set-yaml",
     "title": "An operator updates YAML configuration after previewing the change",
-    "expected": "The YAML file contains the previewed values, including children added under an empty section, and retains its comments."
+    "expected": "The YAML file contains valid previewed values, including children added under an empty section, and retains its comments. An invalid scalar edit leaves the file intact, including when the configuration file is specified by a relative path."
   },
   {
     "key": "configuration-file.unset-yaml",
     "title": "An operator removes YAML configuration overrides",
-    "expected": "The selected overrides are absent and the CLI identifies any fallback source."
+    "expected": "The selected overrides are absent and the CLI identifies any fallback source. Shadowing diagnostics identify only the public parent of sensitive paths."
   },
   {
     "key": "configuration-file.reject-stale-edit",
@@ -50,6 +50,11 @@ function: Application configuration file
     "expected": "The running application writes debug log entries as soon as the runtime update succeeds."
   },
   {
+    "key": "configuration-file.runtime-env-shadowed",
+    "title": "An operator checks whether repeating a stored log-level write will change the effective level",
+    "expected": "Strict mode reports that the environment still overrides the stored log level, even though the requested value is already in the store."
+  },
+  {
     "key": "configuration-file.runtime-restart",
     "title": "An application developer schedules a configuration change for the next restart",
     "expected": "The application uses the saved value after restarting, and reports it as pending before restarting."
@@ -57,7 +62,7 @@ function: Application configuration file
   {
     "key": "configuration-file.runtime-unset",
     "title": "An application developer removes a stored override",
-    "expected": "The setting falls back to the value provided by deployment configuration or the code default."
+    "expected": "The setting falls back to its deployment or code default. A repeated reset reports no change and preserves the deployment value."
   },
   {
     "key": "configuration-file.runtime-conflict",
@@ -67,7 +72,27 @@ function: Application configuration file
   {
     "key": "configuration-file.yaml-store-shadowed",
     "title": "An operator checks whether a YAML edit will change a stored setting",
-    "expected": "The CLI names the application store as the source that overrides the edited YAML value."
+    "expected": "The CLI reports the edit as shadowed and explains how to update or reset the store override. For a locked path, it tells the operator to remove the matching lock first. Strict mode exits with an error while preserving the edited YAML."
+  },
+  {
+    "key": "configuration-file.auto-route-offline",
+    "title": "An operator edits a bootstrap setting while the configuration store is offline",
+    "expected": "The CLI reports the file as the target and the YAML contains the new bootstrap value."
+  },
+  {
+    "key": "configuration-file.reject-mixed-targets",
+    "title": "An operator avoids a partial edit across the deployment file and runtime store",
+    "expected": "The CLI names the paths for each target and both sources retain their original values."
+  },
+  {
+    "key": "configuration-file.set-json-batch",
+    "title": "An operator saves related configuration values in a single JSON batch",
+    "expected": "A valid batch updates the selected configuration source together, preserving YAML comments for file edits. An invalid batch leaves that source intact."
+  },
+  {
+    "key": "configuration-file.protect-env-assignment",
+    "title": "An operator uses an environment variable to supply a secret",
+    "expected": "The CLI blocks accidental storage of the variable name and accepts the value with the environment flag without printing the secret."
   },
   {
     "key": "configuration-file.store-default-on",

@@ -15,6 +15,7 @@ import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 import {
   isSecret,
   matchesConfigPath,
+  resolveConfigStoreType,
   type AppConfigRules,
   type AppConfigItem,
   type AppConfigProvenance,
@@ -29,7 +30,11 @@ import {
 } from '@nocobase/config/yaml-editor';
 import { Flags, type Interfaces } from '@oclif/core';
 
-import { CommandError, type CommandSuggestion } from '../command/errors.ts';
+import {
+  CommandError,
+  isCommandError,
+  type CommandSuggestion,
+} from '../command/errors.ts';
 import { nocobaseCommand } from '../command/invocation.ts';
 import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
 import { inspectConfigStore } from './config-store.ts';
@@ -79,6 +84,7 @@ export function configFileCommandError(
   error: unknown,
   operation: 'set' | 'unset' | 'get',
 ): CommandError {
+  if (isCommandError(error)) return error;
   if (error instanceof ConfigFileError) {
     return new CommandError(error.message, {
       code: configErrorCode(error.reason),
@@ -109,10 +115,20 @@ export interface ConfigWriteOptions extends ConfigFileOptions {
   readonly ifRevision?: string;
 }
 
+export interface ConfigFileWriteOutcome {
+  readonly target: 'file';
+  readonly storeName: string;
+  readonly takesEffect: 'restart' | 'shadowed' | 'unchanged';
+  readonly suggestions: readonly CommandSuggestion[];
+}
+
+export type ConfigWriteTarget = 'auto' | 'file' | 'store';
+
 export type ConfigWriteFlags = {
   'dry-run': Interfaces.BooleanFlag<boolean>;
   'if-revision': Interfaces.OptionFlag<string | undefined>;
-  target: Interfaces.OptionFlag<'file' | 'store'>;
+  target: Interfaces.OptionFlag<ConfigWriteTarget>;
+  'fail-on-shadowed': Interfaces.BooleanFlag<boolean>;
 };
 
 export const configWriteFlags: ConfigWriteFlags = {
@@ -121,13 +137,16 @@ export const configWriteFlags: ConfigWriteFlags = {
   }),
   'if-revision': Flags.string({
     description:
-      'Write only if the target still has this revision: the file revision, or with --target store the store revision.',
+      'Write only if the resolved target still has this revision. Read revisions.file or revisions.store with config get --json.',
+  }),
+  'fail-on-shadowed': Flags.boolean({
+    description: 'Exit 2 if a higher configuration layer overrides the edit.',
   }),
   target: Flags.option({
-    options: ['file', 'store'] as const,
-    default: 'file' as const,
+    options: ['auto', 'file', 'store'] as const,
+    default: 'auto' as const,
     description:
-      'file writes the deployment configuration file, the default every instance starts from. store writes the runtime configuration store, which running instances apply without a redeploy.',
+      'auto routes by path policy and rejects mixed targets. file edits the deployment YAML. store edits runtime overrides.',
   })(),
 };
 
@@ -176,32 +195,39 @@ export async function readConfigFile(
   options: ConfigFileOptions,
   yamlOnly: boolean,
 ): Promise<ConfigFile> {
-  const rootDir = path.resolve(options.rootDir);
   const runtime = await tryLoadRuntime(options.loadRuntime);
-  let configFile: string;
-  let deploymentRootDir: string;
-  let config: ConfigSnapshot | undefined;
   try {
-    deploymentRootDir =
-      runtime?.paths.deploymentRootDir ??
-      resolveDeploymentRootDir(rootDir, await detectConfigInitMode(rootDir));
-    const environment =
-      options.environment ??
-      runtime?.env ??
-      (await loadFileEnvironment(rootDir, deploymentRootDir));
-    const configuredPath =
-      runtime?.scope.configPath ?? environment.APP_CONFIG_FILE;
-    configFile = configuredPath
-      ? configuredConfigFile(rootDir, configuredPath)
-      : activeConfigFile(rootDir, deploymentRootDir, runtime, environment);
-    if (runtime)
-      config = snapshot(
-        runtime,
-        await inspectConfigStore(runtime, options.createApp),
-      );
+    return await readConfigFileFromRuntime(options, yamlOnly, runtime, true);
   } finally {
     await runtime?.scope.destroy();
   }
+}
+
+export async function readConfigFileFromRuntime(
+  options: ConfigFileOptions,
+  yamlOnly: boolean,
+  runtime: AppCommandRuntime | undefined,
+  probeStore: boolean,
+): Promise<ConfigFile> {
+  const rootDir = path.resolve(options.rootDir);
+  const deploymentRootDir =
+    runtime?.paths.deploymentRootDir ??
+    resolveDeploymentRootDir(rootDir, await detectConfigInitMode(rootDir));
+  const environment =
+    options.environment ??
+    runtime?.env ??
+    (await loadFileEnvironment(rootDir, deploymentRootDir));
+  const configuredPath =
+    runtime?.scope.configPath ?? environment.APP_CONFIG_FILE;
+  const configFile = configuredPath
+    ? configuredConfigFile(rootDir, configuredPath)
+    : activeConfigFile(rootDir, deploymentRootDir, runtime, environment);
+  const config = runtime
+    ? snapshot(
+        runtime,
+        probeStore ? await inspectConfigStore(runtime, options.createApp) : [],
+      )
+    : undefined;
   let text: string;
   try {
     text = await readFile(configFile, 'utf8');
@@ -224,12 +250,33 @@ export async function readConfigFile(
       { configFile },
     );
   }
+  const configuredStore = runtime
+    ? resolveConfigStoreType(runtime.config)
+    : 'none';
+  const storeNotAttached =
+    probeStore &&
+    config &&
+    configuredStore !== 'none' &&
+    config.store.name === 'none' &&
+    !config.warnings?.length;
   return {
     configFile,
     deploymentRootDir,
     text,
     revision: configTextRevision(text),
-    config,
+    config: storeNotAttached
+      ? {
+          ...config,
+          warnings: [
+            {
+              level: 'warning',
+              code: 'CONFIG_STORE_UNAVAILABLE',
+              path: 'config.store.type',
+              message: `The configured "${configuredStore}" store was not attached. Auto writes to eligible paths still target the store. Pass --target file to edit the deployment baseline.`,
+            },
+          ],
+        }
+      : config,
   };
 }
 
@@ -258,20 +305,7 @@ async function loadFileEnvironment(
   });
 }
 
-export async function loadConfigSnapshot(
-  loadRuntime: ConfigFileOptions['loadRuntime'],
-  createApp?: ConfigFileOptions['createApp'],
-): Promise<ConfigSnapshot | undefined> {
-  const runtime = await tryLoadRuntime(loadRuntime);
-  if (!runtime) return undefined;
-  try {
-    return snapshot(runtime, await inspectConfigStore(runtime, createApp));
-  } finally {
-    await runtime.scope.destroy();
-  }
-}
-
-async function tryLoadRuntime(
+export async function tryLoadRuntime(
   loadRuntime: ConfigFileOptions['loadRuntime'],
 ): Promise<AppCommandRuntime | undefined> {
   try {
@@ -336,7 +370,7 @@ const SENSITIVE =
 
 export function sensitivePath(
   key: string,
-  config: ConfigSnapshot | undefined,
+  config: Pick<ConfigSnapshot, 'rules'> | undefined,
 ): boolean {
   const [section, ...parts] = key.split('.');
   const rules = config?.rules.get(section);
@@ -394,7 +428,10 @@ interface ConfigFileEdit extends Omit<
 export async function editConfigFile(
   file: ConfigFile,
   changes: readonly ConfigChange[],
-  options: ConfigWriteOptions & { readonly entry?: boolean },
+  options: Pick<ConfigWriteOptions, 'dryRun' | 'ifRevision'> & {
+    readonly entry?: boolean;
+    readonly preview?: (text: string) => Promise<void>;
+  },
 ): Promise<ConfigFileEdit> {
   assertRevision(options.ifRevision, file.revision);
   let result: ReturnType<typeof applyConfigChanges>;
@@ -420,6 +457,7 @@ export async function editConfigFile(
     );
   }
 
+  if (result.changed.length > 0) await options.preview?.(result.text);
   if (!options.dryRun && result.changed.length > 0) {
     await replaceConfigFile(file.configFile, result.text, file.revision);
   }

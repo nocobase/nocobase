@@ -55,7 +55,7 @@ export default class AppConfigStoreClear extends AppCommand {
     const result = await withConfigStore(appContextOf(this), async (app) => {
       const paths = storedPaths(app, prefixes);
       if (paths.length === 0) {
-        const { revision } = app.config.status!();
+        const { revision, store } = app.config.status!();
         // Nothing to remove still answers a stale revision the way a write would.
         const expected = flags['if-revision'];
         if (expected !== undefined && expected !== revision)
@@ -75,6 +75,7 @@ export default class AppConfigStoreClear extends AppCommand {
           takesEffect: 'now' as const,
           hint: 'The store holds no matching values.',
           target: 'store' as const,
+          storeName: store.name,
           announced: false,
         };
       }
