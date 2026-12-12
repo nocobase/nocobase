@@ -108,6 +108,7 @@
     "@nocobase/service-provider": "workspace:^"
   },
   "devDependencies": {
+    "@nocobase/app-cli": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/db": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
@@ -119,6 +120,7 @@
     "nodemailer": "^10.5.0",
     "prettier": "catalog:",
     "resend": "^6.22.1",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

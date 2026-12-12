@@ -36,7 +36,6 @@ import { defineAppDatabaseConfig } from '@nocobase/app-server/database';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import { defineServerPlugins } from '@nocobase/app-server/plugins';
 import { configTextRevision } from '@nocobase/config/yaml-editor';
-import { defineMailChannelsConfig } from '@nocobase/app-plugin-notification-providers/config';
 
 import { configStoreCommandError } from '../src/lib/config-runtime.ts';
 import { describeForDebugging } from '../src/command/diagnostics.ts';
@@ -88,7 +87,7 @@ async function createApplication(
     readonly file?: string | null;
     readonly environment?: Record<string, string>;
     readonly loads?: boolean;
-    /** Sections added beside the fixture's own, or replacing one of the same name. */
+    /** Sections added beside the fixture's own. */
     readonly sections?: Record<string, ReturnType<typeof defineAppConfig>>;
   } = {},
 ) {
@@ -137,6 +136,7 @@ async function createApplication(
         },
       }),
       mailers: defineAppConfig({ defaults: {} }),
+      ...options.sections,
       drive: defineAppConfig({
         defaults: { main: { driver: 'local' } },
         variants: { '*': { by: 'driver', fields: { local: ['location'] } } },
@@ -154,7 +154,6 @@ async function createApplication(
       })),
       notification: defineAppConfig({ defaults: {} }),
       i18n: defineAppConfig({ defaults: {} }),
-      ...options.sections,
     });
     config.mergeDefaults(sections({} as never));
     config.defineSections(sections.sections!);
@@ -2610,93 +2609,6 @@ describe('configuration store commands', () => {
             nodes: { total: 1, online: 1, applied: 1 },
             items: [expect.objectContaining({ nodeId: 'remote-1' })],
           },
-        },
-      },
-    });
-  });
-
-  it('shows no notification channel credential in plain text when reading or exporting the configuration', async () => {
-    const file = [
-      'server:',
-      '  port: 13000',
-      'database:',
-      '  connections:',
-      '    main:',
-      '      dialect: postgres',
-      '      host: localhost',
-      'notification:',
-      '  channels:',
-      '    ops-feishu:',
-      '      type: feishu-webhook',
-      '      webhookUrl: https://open.feishu.cn/open-apis/bot/v2/hook/file-marker-token',
-      '      secret: file-marker-signing',
-      '    ops.cn:',
-      '      type: dingtalk-webhook',
-      '      webhookUrl: https://oapi.dingtalk.com/robot/send?access_token=file-marker-dotted',
-      '    login-sms:',
-      '      type: sms',
-      '      service: aliyun',
-      '      signName: Example',
-      '      templates:',
-      '        code:',
-      '          templateId: SMS_1',
-      '      aliyun:',
-      '        accessKeyId: file-marker-access-key-id',
-      '        accessKeySecret: file-marker-access-key-secret',
-      'config:',
-      '  store:',
-      '    type: database',
-      '',
-    ].join('\n');
-    const context = await sealedStoreApplication({
-      file,
-      sections: {
-        notification: defineMailChannelsConfig({ defaults: { channels: {} } }),
-      },
-    });
-    context.seed({
-      revision: '1',
-      entries: {
-        'notification.channels.ops-feishu.webhookUrl':
-          'https://open.feishu.cn/open-apis/bot/v2/hook/store-marker-token',
-        'notification.channels.login-sms.aliyun.accessKeyId':
-          'store-marker-access-key-id',
-      },
-    });
-    const read = await run(AppConfigGet, context, ['notification']);
-    expect(read.json()).toMatchObject({ status: 'success' });
-    expect(read.stdout).not.toMatch(/marker/u);
-    expect(read.stdout).toContain('[redacted]');
-    const listed = await run(AppConfigList, context, []);
-    expect(listed.json()).toMatchObject({ status: 'success' });
-    expect(listed.stdout).not.toMatch(/marker/u);
-
-    // An export seals sensitive entries, or leaves them out without secrets keys; neither shows them.
-    const sealed = await run(AppConfigStoreExport, context, []);
-    expect(sealed.stdout).not.toMatch(/marker/u);
-    expect(sealed.json()).toMatchObject({
-      result: {
-        data: {
-          entries: {},
-          sealed: {
-            'notification.channels.ops-feishu.webhookUrl': expect.any(String),
-            'notification.channels.login-sms.aliyun.accessKeyId':
-              expect.any(String),
-          },
-        },
-      },
-    });
-    context.secrets.ready = false;
-    const omitted = await run(AppConfigStoreExport, context, []);
-    expect(omitted.stdout).not.toMatch(/marker/u);
-    expect(omitted.json()).toMatchObject({
-      result: {
-        data: {
-          sealed: {},
-          omitted: expect.arrayContaining([
-            'notification.channels.ops-feishu.webhookUrl',
-            'notification.channels.login-sms.aliyun.accessKeyId',
-          ]),
         },
       },
     });

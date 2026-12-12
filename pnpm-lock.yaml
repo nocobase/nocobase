@@ -698,9 +698,6 @@ importers:
       '@nocobase/app-client':
         specifier: workspace:*
         version: link:../app-client
-      '@nocobase/app-plugin-notification-providers':
-        specifier: workspace:*
-        version: link:../../plugins/app-plugin-notification-providers
       '@nocobase/create-plugin':
         specifier: workspace:*
         version: link:../../tools/create-plugin
@@ -5690,6 +5687,9 @@ importers:
         specifier: workspace:^
         version: link:../../libs/service-provider
     devDependencies:
+      '@nocobase/app-cli':
+        specifier: workspace:*
+        version: link:../../app/app-cli
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing
@@ -5723,6 +5723,9 @@ importers:
       resend:
         specifier: ^6.22.1
         version: 6.24.0
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.12
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
