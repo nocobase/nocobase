@@ -61,6 +61,10 @@ export interface LdapDirectoryAccess {
   probe(username?: string): Promise<DirectoryProbe>;
 }
 
+/**
+ * @internal How the provider builds the service; not part of the plugin's public API. Other code reaches the service
+ * through `authLdapServiceToken`.
+ */
 export interface AuthLdapServiceOptions {
   /** The `ldap` configuration section, read each time it is needed so a reloaded configuration applies. */
   readonly config: () => LdapConfig | undefined;
@@ -128,6 +132,7 @@ export class AuthLdapService {
     certificateAuthority: () => string | undefined,
   ) => LdapDirectoryAccess;
 
+  /** @internal The provider creates the service; resolve it with `authLdapServiceToken`. */
   public constructor(private readonly options: AuthLdapServiceOptions) {
     this.logger = options.logger ?? silentLogger;
     this.directoryFor =

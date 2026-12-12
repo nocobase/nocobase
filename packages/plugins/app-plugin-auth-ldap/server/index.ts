@@ -54,7 +54,6 @@ export {
   AmbiguousGroupMappingError,
   AuthLdapService,
   groupPermissionSets,
-  type AuthLdapServiceOptions,
   type LdapBeforeSignInListener,
   type LdapDirectoryAccess,
   type LdapSignInEvent,

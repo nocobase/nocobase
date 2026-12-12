@@ -166,6 +166,13 @@ When a sign-in must create or link a user together with writes of its own, such 
 ```ts
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import { databaseManagerToken } from '@nocobase/db';
+import { APIError } from 'better-auth/api';
+
+const refused = () =>
+  APIError.from('FORBIDDEN', {
+    code: 'TICKET_SIGN_IN_REFUSED',
+    message: 'This sign-in was refused.',
+  });
 
 const auth = container.resolve(authenticationToken);
 const user = await container
@@ -176,15 +183,26 @@ const user = await container
       const key = { providerId: 'ticket', accountId: identity.subject };
       const account = await tx.findAccount(key);
       if (account) {
-        // Holds the user's row until commit: a second sign-in, or a deletion, waits for this one.
+        // Hold the user's row until commit, then decide only on what is read under the lock: the link may have been
+        // removed or moved, or the user disabled, while this transaction waited.
         await tx.lockUser(account.userId);
-        return tx.findUserById(account.userId);
+        const linked = await tx.findAccount(key);
+        const user = await tx.findUserById(account.userId);
+        if (
+          linked?.userId !== account.userId ||
+          !user ||
+          user.deletedAt != null ||
+          user.disabledAt != null ||
+          user.kind === 'service'
+        )
+          throw refused();
+        return user;
       }
       const created = await tx.createUserWithAccount(
         { name: identity.name, email: identity.email, emailVerified: false },
         key,
       );
-      if (!created) throw new Error('An account hook declined the link.');
+      if (!created) throw refused(); // an account hook declined the link
       await tx.connection.query
         .insertInto('ticketProfile')
         .values({ userId: created.user.id, tenant: identity.tenant })
@@ -194,7 +212,15 @@ const user = await container
   );
 ```
 
-`withTransaction()` rejects a connection that is not a transaction. Inside `work`, every operation writes through the transaction and Better Auth's adapters, so the configured `databaseHooks` and user initializers run as for any sign-in, and `authTransactionConnection()` returns the transaction in them; `tx.connection` is the same transaction for the plugin's own writes. Throwing from `work` rolls everything back. `createUserWithAccount()` creates both or neither, answering `null` when an account hook declines the link; `linkAccount()` and `updateUser()` answer `null` when a hook declines them. Reads return users whatever their state, so check `deletedAt`, `disabledAt` and `kind` (a service account never signs in) before signing anyone in, and check again after `lockUser()` when the decision was made before the lock. `tx.betterAuth((context) => …)` runs any other Better Auth call bound to the transaction. The operations authorize nothing: the plugin decides who may be created, linked or changed. Create the session after the commit, through the endpoint context, so that the session hooks see the committed user.
+The lock serializes only with code that takes it too: user deletion and the other account administration of the authentication plugin do, and every other writer of these accounts (an unlink endpoint of the plugin, for example) must lock the user before it changes them.
+
+- `withTransaction()` rejects a connection that is not a transaction. `tx.connection` is the same transaction, for the plugin's own writes.
+- Each operation writes through the transaction and Better Auth's adapters, so the configured `databaseHooks` and user initializers run; `authTransactionConnection()` returns the transaction in them. Only the profile fields (`name`, `email`, `emailVerified`, `image`, `username`) of what `createUserWithAccount()` and `updateUser()` are given are written.
+- `createUserWithAccount()` runs in a savepoint of its own and creates both or neither: it answers `null` when an account hook declines the link, and rejects, with the savepoint rolled back, when a user hook declines the user or any hook throws. `linkAccount()` and `updateUser()` answer `null` when a hook declines them. Treat `null` as a refusal and throw.
+- A rejection of `work` reaches the caller; the transaction rolls back only when the caller lets it propagate, as above. Hooks Better Auth runs after a commit (`after` database hooks, refreshing cached sessions after `updateUser()`) wait for the outermost commit and are dropped on rollback; their failures do not reach the caller. A hook's effects outside the database, such as mail sent from a `before` hook, are not rolled back.
+- Reads return users whatever their state: check `deletedAt`, `disabledAt` and `kind` (a service account never signs in) before signing anyone in, after `lockUser()` when the decision depends on it.
+- `tx` is valid only while `work` runs. `tx.betterAuth((context) => …)` hands the whole Better Auth context, bound to the transaction, to code that needs an operation the methods do not cover; it bypasses their field filtering and refusal handling, so keep it to trusted code and finish it inside `work`.
+- The operations authorize nothing: the plugin decides who may be created, linked or changed. Create the session after the commit, through the endpoint context, so that the session hooks see the committed user.
 
 ## Replay protection
 

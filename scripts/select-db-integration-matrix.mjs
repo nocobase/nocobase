@@ -53,6 +53,7 @@ export const packageSuites = [
     // Auth.withTransaction() writes through the caller's transaction, and a user row it locks holds a second
     // transaction locking that user until the first ends.
     paths: [
+      'packages/plugins/app-plugin-authentication/server/auth.ts',
       'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
       'packages/plugins/app-plugin-authentication/server/user-administration.ts',
       'packages/plugins/app-plugin-authentication/server/better-auth/',

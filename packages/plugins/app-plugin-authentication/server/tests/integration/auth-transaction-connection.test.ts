@@ -3,7 +3,11 @@
 import assert from 'node:assert/strict';
 import type { DatabaseConnection } from '@nocobase/db';
 import { afterEach, describe, expect, it } from 'vitest';
-import { authTransactionConnection } from '../../index.js';
+import {
+  authTransactionConnection,
+  type AuthUserChanges,
+  type NewAuthUser,
+} from '../../index.js';
 import { createAuthFixture } from './support.js';
 
 describe('authTransactionConnection', () => {
@@ -196,7 +200,10 @@ describe('Auth.withTransaction', () => {
               hookConnections.push(await authTransactionConnection());
             },
             async after(user) {
-              hooks.push(`user.create.after ${user.email}`);
+              // After the caller's commit, outside its transaction.
+              hooks.push(
+                `user.create.after ${user.email} ${String(await authTransactionConnection())}`,
+              );
             },
           },
           update: {
@@ -282,9 +289,9 @@ describe('Auth.withTransaction', () => {
     expect(hooks).toEqual([
       'user.create.before ada@example.com',
       'account.create.before directory',
-      'user.create.after ada@example.com',
       'account.create.before other',
       'user.update.before Ada Lovelace',
+      'user.create.after ada@example.com undefined',
     ]);
     // Every hook ran on the caller's transaction, or a savepoint of it, never on the main connection.
     expect(hookConnections).toHaveLength(3);
@@ -311,8 +318,19 @@ describe('Auth.withTransaction', () => {
     ).toEqual([{ userId }]);
   });
 
-  it('rolls every write back with the caller’s transaction', async () => {
-    const { auth, connection } = await setup();
+  it('rolls every write back with the caller’s transaction, and drops the hooks that wait for its commit', async () => {
+    const after: string[] = [];
+    const { auth, connection } = await setup({
+      databaseHooks: {
+        user: {
+          create: {
+            async after(user) {
+              after.push(user.email);
+            },
+          },
+        },
+      },
+    });
     await connection.builder.createCollection('grant', (collection) => {
       collection.string('userId', { length: 64 }).notNull();
     });
@@ -334,9 +352,53 @@ describe('Auth.withTransaction', () => {
       ),
     ).rejects.toThrow('refused');
     expect(await rows(connection)).toEqual({ users: [], accounts: [] });
+    expect(after).toEqual([]);
     expect(
       await connection.query.selectFrom('grant').select('userId').execute(),
     ).toEqual([]);
+  });
+
+  it('leaves a signed-in user’s cached session as committed: unchanged after a rollback, refreshed after a commit', async () => {
+    const { auth, connection, router, signUp } = await setup();
+    const { response, cookie } = await signUp();
+    expect(response.status).toBe(200);
+    const { id } = await connection.query
+      .selectFrom('user')
+      .select('id')
+      .executeTakeFirstOrThrow<{ id: string }>();
+    const sessionName = async () => {
+      const read = await router.request('/private', {
+        headers: { cookie: cookie.split(';')[0]! },
+      });
+      expect(read.status).toBe(200);
+      return ((await read.json()) as { auth: { user: { name: string } } }).auth
+        .user.name;
+    };
+    expect(await sessionName()).toBe('Alice');
+
+    await expect(
+      connection.transaction((transaction) =>
+        auth.withTransaction(transaction, async (tx) => {
+          await tx.updateUser(id, { name: 'Rejected' });
+          throw new Error('refused');
+        }),
+      ),
+    ).rejects.toThrow('refused');
+    expect(
+      await connection.query
+        .selectFrom('user')
+        .select('name')
+        .where('id', '=', id)
+        .executeTakeFirst(),
+    ).toEqual({ name: 'Alice' });
+    expect(await sessionName()).toBe('Alice');
+
+    await connection.transaction((transaction) =>
+      auth.withTransaction(transaction, async (tx) => {
+        await tx.updateUser(id, { name: 'Committed' });
+      }),
+    );
+    expect(await sessionName()).toBe('Committed');
   });
 
   it('creates neither the user nor its account when an account hook declines the link', async () => {
@@ -381,6 +443,94 @@ describe('Auth.withTransaction', () => {
     });
   });
 
+  it('answers null when a user hook declines a profile change, and propagates a refused or failing creation', async () => {
+    const fixture = await setup({
+      databaseHooks: {
+        user: {
+          create: {
+            async before(user) {
+              if (user.email === 'refused@example.com') return false;
+              if (user.email === 'failing@example.com')
+                throw new Error('hook failed');
+            },
+          },
+          update: {
+            async before(user) {
+              if (user.name === 'Declined') return false;
+            },
+          },
+        },
+      },
+    });
+    const { auth, connection } = fixture;
+    await connection.transaction((transaction) =>
+      auth.withTransaction(transaction, async (tx) => {
+        const created = await tx.createUserWithAccount(
+          { name: 'Ada', email: 'ada@example.com' },
+          { providerId: 'directory', accountId: 'ada-1' },
+        );
+        assert(created);
+        expect(
+          await tx.updateUser(created.user.id, { name: 'Declined' }),
+        ).toBeNull();
+        expect((await tx.findUserById(created.user.id))?.name).toBe('Ada');
+        await expect(
+          tx.createUserWithAccount(
+            { name: 'Refused', email: 'refused@example.com' },
+            { providerId: 'directory', accountId: 'refused-1' },
+          ),
+        ).rejects.toThrow();
+        await expect(
+          tx.createUserWithAccount(
+            { name: 'Failing', email: 'failing@example.com' },
+            { providerId: 'directory', accountId: 'failing-1' },
+          ),
+        ).rejects.toThrow('hook failed');
+      }),
+    );
+    expect(await rows(connection)).toEqual({
+      users: [{ email: 'ada@example.com', name: 'Ada' }],
+      accounts: [{ providerId: 'directory', accountId: 'ada-1' }],
+    });
+  });
+
+  it('writes only the profile fields, whatever else the object passed holds', async () => {
+    const { auth, connection } = await setup();
+    // Typed as the profile, carrying more at runtime.
+    const newUser: NewAuthUser = Object.assign(
+      { name: 'Ada', email: 'ada@example.com' },
+      { kind: 'service', disabledAt: new Date(), id: 'chosen-id' },
+    );
+    const changes: AuthUserChanges = Object.assign(
+      { name: 'Ada Lovelace' },
+      { kind: 'service', disabledAt: new Date(), deletedBy: 'someone' },
+    );
+    await connection.transaction((transaction) =>
+      auth.withTransaction(transaction, async (tx) => {
+        const created = await tx.createUserWithAccount(newUser, {
+          providerId: 'directory',
+          accountId: 'ada-1',
+        });
+        assert(created);
+        expect(created.user.id).not.toBe('chosen-id');
+        await tx.updateUser(created.user.id, changes);
+      }),
+    );
+    expect(
+      await connection.query
+        .selectFrom('user')
+        .select(['name', 'kind', 'disabledAt', 'deletedBy'])
+        .execute(),
+    ).toEqual([
+      {
+        name: 'Ada Lovelace',
+        kind: 'person',
+        disabledAt: null,
+        deletedBy: null,
+      },
+    ]);
+  });
+
   it('refuses a connection that is not a transaction', async () => {
     const { auth, connection } = await setup();
     let ran = false;
@@ -399,38 +549,53 @@ describe('Auth.withTransaction', () => {
       .selectFrom('user')
       .select('id')
       .executeTakeFirstOrThrow<{ id: string }>();
+    // SQLite runs one transaction at a time, so there the second only starts once the first has ended; the server
+    // dialects run both at once on separate connections, so there only the row lock makes the second wait.
+    const serialized = connection.dialect === 'sqlite';
     const events: string[] = [];
     const firstLocked = Promise.withResolvers<void>();
+    const secondReady = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    const first = connection.transaction((transaction) =>
-      auth.withTransaction(transaction, async (tx) => {
-        await tx.lockUser(id);
-        events.push('first locked');
-        firstLocked.resolve();
-        await release.promise;
-        await tx.updateUser(id, { name: 'First' });
-        events.push('first done');
-      }),
-    );
-    await firstLocked.promise;
-    const second = connection.transaction((transaction) =>
-      auth.withTransaction(transaction, async (tx) => {
-        await tx.lockUser(id);
-        events.push('second locked');
-        // Under the lock, the second transaction reads what the first committed.
-        expect((await tx.findUserById(id))?.name).toBe('First');
-      }),
-    );
-    // Long enough for the second transaction to take the lock if nothing held it.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    events.push('released');
-    release.resolve();
-    await Promise.all([first, second]);
-    expect(events).toEqual([
-      'first locked',
-      'released',
-      'first done',
-      'second locked',
-    ]);
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+    try {
+      const first = connection.transaction((transaction) =>
+        auth.withTransaction(transaction, async (tx) => {
+          await tx.lockUser(id);
+          events.push('first locked');
+          firstLocked.resolve();
+          await release.promise;
+          await tx.updateUser(id, { name: 'First' });
+          events.push('first done');
+        }),
+      );
+      await firstLocked.promise;
+      const second = connection.transaction((transaction) =>
+        auth.withTransaction(transaction, async (tx) => {
+          // An ordinary read first: on a server dialect it proves the transaction has a connection of its own.
+          expect(await tx.findUserById(id)).not.toBeNull();
+          events.push('second ready');
+          secondReady.resolve();
+          await tx.lockUser(id);
+          events.push('second locked');
+          // Under the lock, the second transaction reads what the first committed.
+          expect((await tx.findUserById(id))?.name).toBe('First');
+        }),
+      );
+      if (!serialized) await secondReady.promise;
+      // Time for the second transaction to take the lock if nothing held it.
+      await pause();
+      expect(events).toEqual(
+        serialized ? ['first locked'] : ['first locked', 'second ready'],
+      );
+      release.resolve();
+      await Promise.all([first, second]);
+      expect(events).toEqual(
+        serialized
+          ? ['first locked', 'first done', 'second ready', 'second locked']
+          : ['first locked', 'second ready', 'first done', 'second locked'],
+      );
+    } finally {
+      release.resolve();
+    }
   });
 });

@@ -67,6 +67,14 @@ export interface LdapTestAppOptions {
   /** A Better Auth account hook that declines, without throwing, the accounts of the providers it answers `true` for. */
   readonly refuseAccount?: (providerId: string) => boolean;
   /**
+   * A Better Auth user hook on creating and updating users: `true` declines the write without throwing, `'throw'`
+   * throws from the hook.
+   */
+  readonly refuseUser?: (
+    user: { readonly name?: unknown; readonly email?: unknown },
+    operation: 'create' | 'update',
+  ) => boolean | 'throw';
+  /**
    * Leaves `app.publicOrigin` out, as the default template does in development: Better Auth then derives its base
    * URL from each request and gives every request its own context.
    */
@@ -107,6 +115,23 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
               })()
             : { plugins: [ldap(runtime)] }),
           databaseHooks: {
+            ...(options.refuseUser
+              ? {
+                  user: Object.fromEntries(
+                    (['create', 'update'] as const).map((operation) => [
+                      operation,
+                      {
+                        before: (user: { name?: unknown; email?: unknown }) => {
+                          const verdict = options.refuseUser!(user, operation);
+                          if (verdict === 'throw')
+                            throw new Error('A user hook failed.');
+                          return verdict ? false : undefined;
+                        },
+                      },
+                    ]),
+                  ),
+                }
+              : {}),
             ...(options.refuseSession
               ? {
                   session: {

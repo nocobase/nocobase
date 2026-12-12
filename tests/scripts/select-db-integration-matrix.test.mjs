@@ -338,12 +338,11 @@ test('Auth.withTransaction() selects its own suite and the LDAP linking race on 
     ]),
     [...authTransaction, ...ldapLinkRace],
   );
-  assert.deepEqual(
-    selectPackageSuites([
-      'packages/plugins/app-plugin-authentication/server/better-auth/database-adapter.ts',
-    ]),
-    authTransaction,
-  );
+  for (const file of [
+    'packages/plugins/app-plugin-authentication/server/auth.ts',
+    'packages/plugins/app-plugin-authentication/server/better-auth/database-adapter.ts',
+  ])
+    assert.deepEqual(selectPackageSuites([file]), authTransaction, file);
   assert.deepEqual(
     selectPackageSuites([
       'packages/plugins/app-plugin-authentication/client/index.ts',

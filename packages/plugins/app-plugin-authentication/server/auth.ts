@@ -843,9 +843,11 @@ export class Auth {
    * Runs `work` with trusted user and account operations on `transaction`, a transaction the caller owns: finding users
    * and accounts, creating a user with a linked account, linking an account, updating a profile, locking a user's row,
    * and Better Auth calls bound to the transaction. They write through Better Auth's adapters, so the configured
-   * database hooks and user initializers run, and they commit or roll back with the caller's transaction; inside it,
-   * `authTransactionConnection()` returns the transaction. Throw from `work` to roll everything back. The operations
-   * authorize nothing; the caller has decided the write is allowed. Rejects when `transaction` is not a transaction.
+   * database hooks and user initializers run, and their database writes commit or roll back with the caller's
+   * transaction; inside it, `authTransactionConnection()` returns the transaction. A rejection of `work` is returned to
+   * the caller, whose transaction rolls back when the caller lets it propagate. Better Auth's after-commit hooks wait for
+   * the outermost commit (see `AuthTransaction`). The operations authorize nothing; the caller has decided the write is
+   * allowed. Rejects when `transaction` is not a transaction.
    */
   async withTransaction<T>(
     transaction: DatabaseConnection,
