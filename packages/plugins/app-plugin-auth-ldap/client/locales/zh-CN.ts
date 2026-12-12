@@ -241,7 +241,9 @@ const zhCN: AuthLdapResource = {
     CLIENT_CERT_REQUIRED:
       '服务器在 TLS 握手期间关闭了连接：它可能要求客户端证书，而当前没有配置（tls.cert、tls.key）。',
     CLIENT_CERT_REJECTED:
-      '出示客户端证书后服务器关闭了连接：它不接受该证书（不是它信任的 CA 签发的、已过期或已吊销）。',
+      '服务器拒绝了出示的客户端证书：它不接受该证书（不是它信任的 CA 签发的、已过期或已吊销）。',
+    CLIENT_CERT_MAYBE_REJECTED:
+      '出示客户端证书后，每台服务器都关闭了连接且未说明原因：可能是它不接受该证书（不是它信任的 CA 签发的、已过期或已吊销），也可能是网络中断了连接。',
   },
 };
 

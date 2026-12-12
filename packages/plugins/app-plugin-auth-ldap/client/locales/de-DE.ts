@@ -266,7 +266,9 @@ const deDE: AuthLdapResource = {
     CLIENT_CERT_REQUIRED:
       'Der Server hat die Verbindung während des TLS-Handshakes geschlossen: Er verlangt möglicherweise ein Client-Zertifikat, und keines ist konfiguriert (tls.cert, tls.key).',
     CLIENT_CERT_REJECTED:
-      'Der Server hat die Verbindung geschlossen, nachdem das Client-Zertifikat vorgelegt wurde: Er akzeptiert dieses Zertifikat nicht (nicht von einer vertrauenswürdigen CA ausgestellt, abgelaufen oder widerrufen).',
+      'Der Server hat das vorgelegte Client-Zertifikat abgelehnt: Er akzeptiert es nicht (nicht von einer vertrauenswürdigen CA ausgestellt, abgelaufen oder widerrufen).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Jeder Server hat die Verbindung nach dem Vorlegen des Client-Zertifikats ohne Angabe von Gründen geschlossen: Möglicherweise akzeptiert er dieses Zertifikat nicht (nicht von einer vertrauenswürdigen CA ausgestellt, abgelaufen oder widerrufen), oder das Netzwerk hat die Verbindung getrennt.',
   },
 };
 

@@ -390,6 +390,23 @@ describe('the transport', () => {
         certificate,
         { stage: 'tls', code: 'CLIENT_CERT_REJECTED' },
       ],
+      // Node 24 (OpenSSL 3) names alerts 42 to 46 SSL/TLS_ALERT_*; earlier builds SSLV3_ALERT_*.
+      ...[
+        'ERR_SSL_SSL/TLS_ALERT_BAD_CERTIFICATE',
+        'ERR_SSL_SSL/TLS_ALERT_UNSUPPORTED_CERTIFICATE',
+        'ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_REVOKED',
+        'ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_EXPIRED',
+        'ERR_SSL_SSL/TLS_ALERT_CERTIFICATE_UNKNOWN',
+        'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE',
+      ].map(
+        (code) =>
+          [
+            'ldaps://dc1.example.test',
+            { bind: alert(code) },
+            certificate,
+            { stage: 'tls', code: 'CLIENT_CERT_REJECTED' },
+          ] as const,
+      ),
       [
         'ldap://dc1.example.test',
         { startTLS: alert('ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION') },
@@ -479,11 +496,48 @@ describe('the transport', () => {
           ).authenticate('alice', 'alice-password'),
         );
         expect(all.options).toHaveLength(2);
+        // Only suspected: the servers said nothing about the certificate.
         expect(error).toMatchObject({
           stage: 'tls',
-          code: presented ? 'CLIENT_CERT_REJECTED' : 'CLIENT_CERT_REQUIRED',
+          code: presented
+            ? 'CLIENT_CERT_MAYBE_REJECTED'
+            : 'CLIENT_CERT_REQUIRED',
         });
       }
+    }
+
+    // When one server fails another way, the certificate is not named: the last failure is reported as such.
+    const refused = () =>
+      Promise.reject(
+        Object.assign(new Error('connect ECONNREFUSED'), {
+          code: 'ECONNREFUSED',
+        }),
+      );
+    for (const order of [
+      [{ startTLS: handshake }, { startTLS: refused }],
+      [{ startTLS: refused }, { startTLS: handshake }],
+    ]) {
+      const mixed = scriptedClients();
+      let opened = 0;
+      const error = await failure(
+        directory(
+          {
+            url: ['ldap://dc1.example.test', 'ldap://dc2.example.test'],
+            startTls: true,
+            ...SERVICE,
+          },
+          {
+            createClient: (options) =>
+              Object.assign(mixed.createClient(options), order[opened++]),
+            clientCertificate: () => certificate,
+          },
+        ).authenticate('alice', 'alice-password'),
+      );
+      expect(mixed.options).toHaveLength(2);
+      expect(error).not.toMatchObject({
+        code: expect.stringMatching(/^CLIENT_CERT_/u),
+      });
+      expect(error).toMatchObject({ stage: 'connect' });
     }
 
     // A file that cannot be read is a configuration problem, found before connecting.

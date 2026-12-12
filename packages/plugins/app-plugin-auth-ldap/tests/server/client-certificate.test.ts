@@ -111,7 +111,7 @@ describe.skipIf(!env)('a directory that demands a client certificate', () => {
   );
 
   it.each(transports)(
-    'cannot sign in with a certificate from a CA the server does not trust over %s, and the test says it was refused',
+    'cannot sign in with a certificate from a CA the server does not trust over %s, and the test says it may have been refused',
     async (_transport, change) => {
       await withLdapConfig(
         testApp,
@@ -127,7 +127,8 @@ describe.skipIf(!env)('a directory that demands a client certificate', () => {
           expect((await signInAlice()).status).toBe(503);
           expect(await tlsStage()).toMatchObject({
             status: 'failed',
-            code: 'CLIENT_CERT_REJECTED',
+            // slapd closes the connection without an alert the client sees, so the refusal is only suspected.
+            code: 'CLIENT_CERT_MAYBE_REJECTED',
           });
         },
       );

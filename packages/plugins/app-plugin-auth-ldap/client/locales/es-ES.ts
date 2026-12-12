@@ -264,7 +264,9 @@ const esES: AuthLdapResource = {
     CLIENT_CERT_REQUIRED:
       'El servidor cerró la conexión durante el protocolo TLS: puede exigir un certificado de cliente y no hay ninguno configurado (tls.cert, tls.key).',
     CLIENT_CERT_REJECTED:
-      'El servidor cerró la conexión tras presentarse el certificado de cliente: no acepta ese certificado (no lo emitió una CA en la que confía, caducó o fue revocado).',
+      'El servidor rechazó el certificado de cliente presentado: no lo acepta (no lo emitió una CA en la que confía, caducó o fue revocado).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Todos los servidores cerraron la conexión tras presentarse el certificado de cliente, sin decir por qué: puede que no acepten ese certificado (no lo emitió una CA en la que confían, caducó o fue revocado) o que la red cortara la conexión.',
   },
 };
 

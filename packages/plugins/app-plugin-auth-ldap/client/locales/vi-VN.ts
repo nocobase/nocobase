@@ -260,7 +260,9 @@ const viVN: AuthLdapResource = {
     CLIENT_CERT_REQUIRED:
       'Máy chủ đã đóng kết nối trong quá trình bắt tay TLS: có thể nó yêu cầu chứng chỉ máy khách, nhưng chưa có chứng chỉ nào được cấu hình (tls.cert, tls.key).',
     CLIENT_CERT_REJECTED:
-      'Máy chủ đã đóng kết nối sau khi chứng chỉ máy khách được xuất trình: nó không chấp nhận chứng chỉ đó (không do CA nó tin cậy cấp, đã hết hạn hoặc bị thu hồi).',
+      'Máy chủ đã từ chối chứng chỉ máy khách được xuất trình: nó không chấp nhận chứng chỉ đó (không do CA nó tin cậy cấp, đã hết hạn hoặc bị thu hồi).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Mọi máy chủ đều đóng kết nối sau khi chứng chỉ máy khách được xuất trình mà không nêu lý do: có thể nó không chấp nhận chứng chỉ đó (không do CA nó tin cậy cấp, đã hết hạn hoặc bị thu hồi), hoặc mạng đã ngắt kết nối.',
   },
 };
 

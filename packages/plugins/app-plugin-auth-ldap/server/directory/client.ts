@@ -77,8 +77,10 @@ export const DIRECTORY_MESSAGES = {
     'The client certificate or its key (tls.cert, tls.key) cannot be read.',
   CLIENT_CERT_REQUIRED:
     'The server closed the connection during the TLS handshake: it may demand a client certificate, and none is configured (tls.cert, tls.key).',
+  CLIENT_CERT_MAYBE_REJECTED:
+    'Every server closed the connection after the client certificate was presented, without saying why: it may not accept that certificate (not issued by a CA it trusts, expired or revoked), or the network dropped the connection.',
   CLIENT_CERT_REJECTED:
-    'The server closed the connection after the client certificate was presented: it does not accept that certificate (not issued by a CA it trusts, expired or revoked).',
+    'The server refused the client certificate presented: it does not accept it (not issued by a CA it trusts, expired or revoked).',
   INSECURE_TRANSPORT:
     'Server {{index}} is unencrypted and allowInsecureTransport is off.',
   NO_SERVER: 'No usable server URL is configured.',
@@ -733,7 +735,10 @@ export class LdapDirectory {
     let lastError: unknown;
     // What the last server's failure may say about the client certificate, when it ended the way a server demanding one
     // ends a connection; only a hint, since an ordinary network failure looks the same.
-    let certificateHint: DirectoryCode | undefined;
+    // Encrypted attempts that failed, and how many of them failed that way.
+    let failedAttempts = 0;
+    let ambiguousAttempts = 0;
+    let presentedCertificate = false;
     let triedEncrypted = false;
     for (const [index, endpoint] of endpoints.entries()) {
       const encrypted = endpoint.secure || this.settings.startTls;
@@ -797,16 +802,20 @@ export class LdapDirectory {
         )
           throw unavailableOrRefused(error);
         lastError = error;
-        certificateHint =
-          encrypted && possibleCertificateRefusal(error)
-            ? presented
-              ? 'CLIENT_CERT_REJECTED'
-              : 'CLIENT_CERT_REQUIRED'
-            : undefined;
+        failedAttempts += 1;
+        if (encrypted && possibleCertificateRefusal(error))
+          ambiguousAttempts += 1;
+        presentedCertificate ||= presented;
       }
     }
-    if (certificateHint)
-      throw new DirectoryUnavailableError('tls', certificateHint);
+    // Only when every server ended the connection that way is the certificate a likely cause; it is still not certain.
+    if (failedAttempts > 0 && ambiguousAttempts === failedAttempts)
+      throw new DirectoryUnavailableError(
+        'tls',
+        presentedCertificate
+          ? 'CLIENT_CERT_MAYBE_REJECTED'
+          : 'CLIENT_CERT_REQUIRED',
+      );
     throw unavailable('connect', lastError, 'LDAP_RESULT');
   }
 
@@ -1131,12 +1140,18 @@ function rangedKeys(entry: Entry, attribute: string): string[] {
  */
 const CERTIFICATE_ALERTS = new Set([
   'ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED',
-  'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE',
-  'ERR_SSL_SSLV3_ALERT_UNSUPPORTED_CERTIFICATE',
-  'ERR_SSL_SSLV3_ALERT_CERTIFICATE_REVOKED',
-  'ERR_SSL_SSLV3_ALERT_CERTIFICATE_EXPIRED',
-  'ERR_SSL_SSLV3_ALERT_CERTIFICATE_UNKNOWN',
   'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA',
+  // Alerts 42 to 46: OpenSSL 3, as in Node 24, names them `SSL/TLS_ALERT_*`; older builds `SSLV3_ALERT_*`.
+  ...[
+    'BAD_CERTIFICATE',
+    'UNSUPPORTED_CERTIFICATE',
+    'CERTIFICATE_REVOKED',
+    'CERTIFICATE_EXPIRED',
+    'CERTIFICATE_UNKNOWN',
+  ].flatMap((alert) => [
+    `ERR_SSL_SSL/TLS_ALERT_${alert}`,
+    `ERR_SSL_SSLV3_ALERT_${alert}`,
+  ]),
 ]);
 
 /**

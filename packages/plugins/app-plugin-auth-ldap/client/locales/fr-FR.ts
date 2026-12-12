@@ -264,7 +264,9 @@ const frFR: AuthLdapResource = {
     CLIENT_CERT_REQUIRED:
       'Le serveur a fermé la connexion pendant la négociation TLS : il exige peut-être un certificat client, et aucun n’est configuré (tls.cert, tls.key).',
     CLIENT_CERT_REJECTED:
-      'Le serveur a fermé la connexion après la présentation du certificat client : il n’accepte pas ce certificat (non émis par une autorité de confiance, expiré ou révoqué).',
+      'Le serveur a refusé le certificat client présenté : il ne l’accepte pas (non émis par une autorité de confiance, expiré ou révoqué).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Chaque serveur a fermé la connexion après la présentation du certificat client, sans dire pourquoi : il n’accepte peut-être pas ce certificat (non émis par une autorité de confiance, expiré ou révoqué), ou le réseau a coupé la connexion.',
   },
 };
 

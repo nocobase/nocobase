@@ -261,7 +261,9 @@ const ptBR: AuthLdapResource = {
     CLIENT_CERT_REQUIRED:
       'O servidor fechou a conexão durante o handshake TLS: ele pode exigir um certificado de cliente, e nenhum está configurado (tls.cert, tls.key).',
     CLIENT_CERT_REJECTED:
-      'O servidor fechou a conexão depois que o certificado de cliente foi apresentado: ele não aceita esse certificado (não emitido por uma CA confiável, expirado ou revogado).',
+      'O servidor recusou o certificado de cliente apresentado: ele não o aceita (não emitido por uma CA confiável, expirado ou revogado).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Todos os servidores fecharam a conexão depois que o certificado de cliente foi apresentado, sem dizer por quê: talvez não aceitem esse certificado (não emitido por uma CA confiável, expirado ou revogado), ou a rede derrubou a conexão.',
   },
 };
 

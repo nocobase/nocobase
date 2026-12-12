@@ -259,7 +259,9 @@ const idID: AuthLdapResource = {
     CLIENT_CERT_REQUIRED:
       'Server menutup koneksi selama jabat tangan TLS: server mungkin mewajibkan sertifikat klien, dan belum ada yang dikonfigurasi (tls.cert, tls.key).',
     CLIENT_CERT_REJECTED:
-      'Server menutup koneksi setelah sertifikat klien diberikan: server tidak menerima sertifikat itu (tidak diterbitkan CA yang dipercayainya, kedaluwarsa, atau dicabut).',
+      'Server menolak sertifikat klien yang diberikan: server tidak menerimanya (tidak diterbitkan CA yang dipercayainya, kedaluwarsa, atau dicabut).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Setiap server menutup koneksi setelah sertifikat klien diberikan, tanpa menyebut alasannya: mungkin server tidak menerima sertifikat itu (tidak diterbitkan CA yang dipercayainya, kedaluwarsa, atau dicabut), atau jaringan memutus koneksi.',
   },
 };
 

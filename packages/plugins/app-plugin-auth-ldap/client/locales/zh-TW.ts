@@ -242,7 +242,9 @@ const zhTW: AuthLdapResource = {
     CLIENT_CERT_REQUIRED:
       '伺服器在 TLS 交握期間關閉了連線：它可能要求用戶端憑證，而目前沒有設定（tls.cert、tls.key）。',
     CLIENT_CERT_REJECTED:
-      '出示用戶端憑證後伺服器關閉了連線：它不接受該憑證（不是它信任的 CA 簽發、已過期或已撤銷）。',
+      '伺服器拒絕了出示的用戶端憑證：它不接受該憑證（不是它信任的 CA 簽發、已過期或已撤銷）。',
+    CLIENT_CERT_MAYBE_REJECTED:
+      '出示用戶端憑證後，每台伺服器都關閉了連線且未說明原因：可能是它不接受該憑證（不是它信任的 CA 簽發、已過期或已撤銷），也可能是網路中斷了連線。',
   },
 };
 

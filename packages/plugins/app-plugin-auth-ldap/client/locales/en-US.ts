@@ -256,7 +256,9 @@ const enUS = {
     CLIENT_CERT_REQUIRED:
       'The server closed the connection during the TLS handshake: it may demand a client certificate, and none is configured (tls.cert, tls.key).',
     CLIENT_CERT_REJECTED:
-      'The server closed the connection after the client certificate was presented: it does not accept that certificate (not issued by a CA it trusts, expired or revoked).',
+      'The server refused the client certificate presented: it does not accept it (not issued by a CA it trusts, expired or revoked).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Every server closed the connection after the client certificate was presented, without saying why: it may not accept that certificate (not issued by a CA it trusts, expired or revoked), or the network dropped the connection.',
   },
 };
 
