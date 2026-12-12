@@ -11,6 +11,7 @@ import {
   DatabaseNotificationStore,
   type NotificationAttemptRecord,
   type NotificationDeliveryRecord,
+  type NotificationErrorRecord,
   type NotificationLogBundle,
 } from '../server/store.js';
 import { createNotificationTestDatabase } from './helpers/database.js';
@@ -46,123 +47,201 @@ describe('DatabaseNotificationStore', () => {
     });
   });
 
-  it('stores the error of a failed delivery as text with credentials, URLs and addresses removed', async () => {
-    const bundle = createBundle();
-    const secret =
-      'SMTP login failed for alice@example.com: password=hunter2 at smtp://mailer:hunter2@smtp.example.com:587/?token=abc ';
-    await store.create({
-      ...bundle,
-      deliveries: [
+  // Errors whose original text must never be stored or shown. `secrets` are the parts that would leak it.
+  const unsafeErrors: readonly {
+    readonly name: string;
+    readonly error: NotificationErrorRecord;
+    readonly shown: NotificationErrorRecord;
+    readonly secrets: readonly string[];
+  }[] = [
+    {
+      name: 'a credential holding a URL with several parameters',
+      error: {
+        code: 'WEBHOOK',
+        category: 'provider',
+        message:
+          'Webhook failed: secretUrl=https://example.invalid/hook?ts=1&sign=SIGN-VALUE',
+      },
+      shown: {
+        code: 'WEBHOOK',
+        category: 'provider',
+        message: 'Provider unavailable',
+      },
+      secrets: ['SIGN-VALUE', 'sign=', 'example.invalid'],
+    },
+    {
+      name: 'a credential whose quote never closes',
+      error: {
+        code: 'WEBHOOK',
+        message:
+          'Webhook failed: POST https://example.invalid/hook?token="TOKEN-VALUE and the rest',
+      },
+      shown: { code: 'WEBHOOK', message: 'Delivery failed' },
+      secrets: ['TOKEN-VALUE', 'token=', 'example.invalid'],
+    },
+    {
+      name: 'a bare token and an address',
+      error: {
+        code: 'EAUTH',
+        category: 'authentication',
+        message: 'Login rejected for alice@example.com with sk_live_BARE-TOKEN',
+      },
+      shown: {
+        code: 'EAUTH',
+        category: 'authentication',
+        message: 'Authentication failed',
+      },
+      secrets: ['BARE-TOKEN', 'alice'],
+    },
+    {
+      name: 'a code that is not an identifier and an unknown category',
+      error: {
+        code: 'token=CODE-SECRET&next=/hook?a=1',
+        category: 'leaked' as NotificationErrorRecord['category'],
+        message: 'CODE-SECRET',
+      },
+      shown: {
+        code: 'DELIVERY_FAILED',
+        category: 'unknown',
+        message: 'Delivery failed',
+      },
+      secrets: ['CODE-SECRET', 'token='],
+    },
+    {
+      name: 'a code too long for an identifier',
+      error: {
+        code: `E${'X'.repeat(64)}`,
+        category: 'timeout',
+        message: 'TIMEOUT-DETAIL',
+      },
+      shown: {
+        code: 'DELIVERY_FAILED',
+        category: 'timeout',
+        message: 'Request timed out',
+      },
+      secrets: ['XXXX', 'TIMEOUT-DETAIL'],
+    },
+  ];
+
+  it.each(unsafeErrors)(
+    'keeps none of $name in the stored error, and shows none of it from an error stored by an earlier release',
+    async ({ error, shown, secrets }) => {
+      const expectNoSecret = (value: unknown): void => {
+        const text = JSON.stringify(value);
+        for (const secret of secrets) expect(text).not.toContain(secret);
+      };
+      const readRows = async (): Promise<
+        readonly [Record<string, unknown>, Record<string, unknown>]
+      > => {
+        const [delivery] = await database
+          .query()
+          .selectFrom('notificationDeliveries')
+          .select(['lastError'])
+          .where('id', '=', 'delivery-1')
+          .execute();
+        const [attempt] = await database
+          .query()
+          .selectFrom('notificationDeliveryAttempts')
+          .select(['errorCode', 'errorCategory', 'errorMessage'])
+          .where('id', '=', 'attempt-1')
+          .execute();
+        return [delivery, attempt];
+      };
+
+      // A delivery stored already failed, as the manager records a recipient it could not reach.
+      const bundle = createBundle();
+      await store.create({
+        ...bundle,
+        deliveries: [
+          { ...bundle.deliveries[0], status: 'failed', lastError: error },
+        ],
+      });
+      const [created] = await readRows();
+      expect(JSON.parse(String(created.lastError))).toEqual(shown);
+      expectNoSecret(created);
+
+      // A provider failure recorded on the attempt and the delivery.
+      await database
+        .query()
+        .updateTable('notificationDeliveries')
+        .set({ status: 'pending', lastError: null })
+        .where('id', '=', 'delivery-1')
+        .execute();
+      const claimed = await store.claimDelivery(
+        'delivery-1',
+        'lease-1',
+        '2026-08-24T00:01:00.000Z',
+      );
+      const started = await store.startAttempt(
+        claimed!,
+        createAttempt(),
+        '2026-08-24T00:01:00.000Z',
+      );
+      await store.finishAttemptAndDelivery(
         {
-          ...bundle.deliveries[0],
+          ...createAttempt(),
           status: 'failed',
-          // An object, as the manager records a recipient it could not reach; SQLite refuses to bind one.
-          lastError: {
-            code: 'RECIPIENT_UNSUPPORTED',
-            message: secret.repeat(40),
-          },
+          finishedAt: '2026-08-24T00:00:02.000Z',
+          error,
         },
-      ],
-    });
+        started!,
+        'failed',
+        error,
+      );
+      const [delivery, attempt] = await readRows();
+      expect(JSON.parse(String(delivery.lastError))).toEqual(shown);
+      expect(attempt).toEqual({
+        errorCode: shown.code ?? null,
+        errorCategory: shown.category ?? null,
+        errorMessage: shown.message,
+      });
+      expectNoSecret([delivery, attempt]);
 
-    const stored = await store.getDelivery('delivery-1');
-    const message = stored?.lastError?.message ?? '';
-    expect(stored?.lastError?.code).toBe('RECIPIENT_UNSUPPORTED');
-    expect(message.length).toBeLessThanOrEqual(1_000);
-    expect(message).toContain('al***@example.com');
-    expect(message).toContain('password=[redacted]');
-    expect(message).toContain('smtp://smtp.example.com:587/[redacted]');
-    expect(message).not.toMatch(/hunter2|alice@|token=abc/u);
-  });
+      // The same error as an earlier release stored it, unsanitized.
+      await database
+        .query()
+        .updateTable('notificationDeliveries')
+        .set({ lastError: JSON.stringify(error) })
+        .where('id', '=', 'delivery-1')
+        .execute();
+      await database
+        .query()
+        .updateTable('notificationDeliveryAttempts')
+        .set({
+          errorCode: error.code ?? null,
+          errorCategory: error.category ?? null,
+          errorMessage: error.message,
+        })
+        .where('id', '=', 'attempt-1')
+        .execute();
+      const details = await new NotificationLogs(store).getDelivery(
+        'delivery-1',
+      );
+      expect(details?.delivery.lastError).toEqual(shown);
+      expect(details?.attempts.map((item) => item.error)).toEqual([shown]);
+      expectNoSecret(details);
+    },
+  );
 
-  it('shows an error stored before sanitizing existed without its secrets', async () => {
+  it('shows the text of an error the service records itself, such as an interrupted worker', async () => {
     await store.create(createBundle());
     await database
       .query()
       .updateTable('notificationDeliveries')
       .set({
-        status: 'failed',
+        status: 'unknown',
         lastError: JSON.stringify({
-          code: 'SMTP',
-          message: 'Login failed: auth.pass=hunter2 for alice@corp',
+          code: 'LEASE_EXPIRED',
+          message: 'Provider result is unknown after worker interruption.',
         }),
       })
       .where('id', '=', 'delivery-1')
       .execute();
-
-    const shown = await new NotificationLogs(store).getDelivery('delivery-1');
-
-    expect(shown?.delivery.lastError).toEqual({
-      code: 'SMTP',
-      message: 'Login failed: auth.pass=[redacted] for al***@corp',
+    const details = await new NotificationLogs(store).getDelivery('delivery-1');
+    expect(details?.delivery.lastError).toEqual({
+      code: 'LEASE_EXPIRED',
+      message: 'Provider result is unknown after worker interruption',
     });
-  });
-
-  it('replaces a credential whose end is unknown to the end of the message, when storing and when showing', async () => {
-    const unclosed = `SMTP rejected the login: auth.pass="${'s'.repeat(5_000)} trailing`;
-    const bundle = createBundle();
-    await store.create({
-      ...bundle,
-      deliveries: [
-        {
-          ...bundle.deliveries[0],
-          status: 'failed',
-          lastError: { code: 'SMTP', message: unclosed },
-        },
-      ],
-    });
-    const masked = 'SMTP rejected the login: auth.pass=[redacted]';
-    expect((await store.getDelivery('delivery-1'))?.lastError?.message).toBe(
-      masked,
-    );
-
-    // An error stored by an earlier release, with the closing quote never written.
-    await database
-      .query()
-      .updateTable('notificationDeliveries')
-      .set({
-        lastError: JSON.stringify({
-          code: 'SMTP',
-          message: 'SMTP rejected the login: auth.pass="hunter2 and the rest',
-        }),
-      })
-      .where('id', '=', 'delivery-1')
-      .execute();
-    expect(
-      (await new NotificationLogs(store).getDelivery('delivery-1'))?.delivery
-        .lastError?.message,
-    ).toBe(masked);
-  });
-
-  it('removes an unclosed credential inside a URL when storing an error and when showing an older one', async () => {
-    const leaked =
-      'Webhook failed: POST https://example.invalid/hook?token="VALUE-secret';
-    const masked = 'Webhook failed: POST https://example.invalid/[redacted]';
-    const bundle = createBundle();
-    await store.create({
-      ...bundle,
-      deliveries: [
-        {
-          ...bundle.deliveries[0],
-          status: 'failed',
-          lastError: { code: 'WEBHOOK', message: leaked },
-        },
-      ],
-    });
-    expect((await store.getDelivery('delivery-1'))?.lastError?.message).toBe(
-      masked,
-    );
-
-    // The same error as an earlier release stored it, unsanitized.
-    await database
-      .query()
-      .updateTable('notificationDeliveries')
-      .set({ lastError: JSON.stringify({ code: 'WEBHOOK', message: leaked }) })
-      .where('id', '=', 'delivery-1')
-      .execute();
-    const shown = await new NotificationLogs(store).getDelivery('delivery-1');
-    expect(shown?.delivery.lastError?.message).toBe(masked);
-    expect(JSON.stringify(shown)).not.toContain('VALUE-secret');
   });
 
   it('never hands one worker the claim another worker made meanwhile', async () => {

@@ -811,9 +811,7 @@ export class DatabaseNotificationStore implements NotificationStore {
               status: attempt.status,
               finishedAt: attempt.finishedAt,
               providerMessageId: attempt.providerMessageId,
-              errorCategory: attempt.error?.category,
-              errorCode: attempt.error?.code,
-              errorMessage: sanitizeError(attempt.error)?.message,
+              ...attemptErrorColumns(attempt.error),
             })
             .where('id', '=', attempt.id)
             .where('status', '=', 'submitting')
@@ -1244,12 +1242,22 @@ function toAttemptRow(record: NotificationAttemptRecord): AttemptRow {
     startedAt: record.startedAt,
     finishedAt: record.finishedAt,
     providerMessageId: record.providerMessageId,
-    errorCategory: record.error?.category,
-    errorCode: record.error?.code,
-    errorMessage: sanitizeError(record.error)?.message,
+    ...attemptErrorColumns(record.error),
     retryResolution: record.retryResolution
       ? JSON.stringify(record.retryResolution)
       : undefined,
+  };
+}
+
+/** An attempt's error as its columns keep it, sanitized like a delivery's `lastError`. */
+function attemptErrorColumns(
+  error: NotificationErrorRecord | undefined,
+): Pick<AttemptRow, 'errorCategory' | 'errorCode' | 'errorMessage'> {
+  const sanitized = sanitizeError(error);
+  return {
+    errorCategory: sanitized?.category,
+    errorCode: sanitized?.code,
+    errorMessage: sanitized?.message,
   };
 }
 

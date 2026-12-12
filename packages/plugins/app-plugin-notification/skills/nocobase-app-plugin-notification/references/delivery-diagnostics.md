@@ -9,7 +9,7 @@
 5. Correlate structured server logs by Notification id, Delivery id, Attempt id, Channel, and Provider identity.
 6. Inspect effective redacted configuration and runtime registration only after fixing the failing layer in the evidence chain.
 
-The protected logs API intentionally omits message and recipient snapshots plus lease tokens, masks email and phone recipient keys, and stores errors with URLs, credentials and addresses removed. Use server-side business context for content diagnosis; do not weaken redaction or query raw tables merely to display secrets.
+The protected logs API intentionally omits message and recipient snapshots plus lease tokens, masks email and phone recipient keys, and stores and shows errors as a safe code, a category and a fixed message for that category, never the provider's own text. Use server-side business context for content diagnosis; do not weaken redaction or query raw tables merely to display secrets.
 
 ## Status-specific checks
 

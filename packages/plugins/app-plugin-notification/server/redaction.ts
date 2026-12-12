@@ -1,30 +1,13 @@
 import type { NotificationErrorRecord } from './store.js';
-
-/** The longest error message the store keeps; providers can echo whole responses. */
-export const MAX_STORED_ERROR_MESSAGE_LENGTH = 1_000;
-/** How much of a message is examined at all: the patterns below never run over a whole provider response. */
-const MAX_EXAMINED_LENGTH = 4_000;
-/** The longest error code the store keeps, the width of its column. */
-const MAX_ERROR_CODE_LENGTH = 191;
+import {
+  isNotificationProviderErrorCategory,
+  type NotificationProviderErrorCategory,
+} from './types.js';
 
 // Any address the email channel accepts, `alice@corp` included: a domain needs no dot.
 const EMAIL = /^([^\s@]+)@([^\s@]+)$/u;
 // E.164 only: user ids are digit strings too, and must stay readable.
 const PHONE = /^\+[1-9]\d{6,14}$/u;
-const URL_PATTERN = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/giu;
-const EMAIL_IN_TEXT = /[^\s@"'<>(),;:[\]]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*/giu;
-const PHONE_IN_TEXT = /(?<![\w+])\+[1-9]\d{6,14}(?!\d)/gu;
-/**
- * A credential written as `name: value` or `name=value`, in text or JSON: any name containing pass, secret, token, a
- * key of an API, access or private key, signature, credential or authorization, such as `password`, `auth.pass`,
- * `accessKeySecret`, `secretKey` or `client_secret`, and the bare names `key`, `sig` and `pwd`. A quoted value is
- * replaced whole, spaces included. When its closing quote is missing — the provider cut its message, or the message was
- * cut here — where the credential ends is unknown, so everything from its start to the end of the message is replaced;
- * the text before it stays for diagnosis.
- */
-const SECRET_PAIR =
-  /(["']?)\b((?:[\w.-]*(?:pass|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|signature|credential|authorization)[\w.-]*)|key|sig|pwd)\1(\s*[:=]\s*)(?:"(?:[^"\\]|\\[\s\S]?)*(?:"|$)|'(?:[^'\\]|\\[\s\S]?)*(?:'|$)|(?:(?:Bearer|Basic|Token)\s+)?[^\s"',;&}]+)/giu;
-const AUTH_SCHEME = /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{6,}/gu;
 
 /**
  * A recipient key as the delivery log shows it: an email address keeps the first two characters of its local part and
@@ -42,55 +25,73 @@ export function maskRecipientKey(key: string): string {
   return key;
 }
 
-/**
- * An error message as the store keeps it and the delivery log shows it: URLs reduced to their scheme and host,
- * credentials in `name=value` pairs and authorization headers replaced, email addresses and phone numbers masked, and
- * the result cut to {@link MAX_STORED_ERROR_MESSAGE_LENGTH} characters. A provider or a failing transport may put a
- * webhook URL with its token, an SMTP password or a recipient address in an exception. Applying it twice changes
- * nothing, so the log runs it again over errors stored before it existed.
- */
-export function sanitizeErrorMessage(message: string): string {
-  const sanitized = message
-    .slice(0, MAX_EXAMINED_LENGTH)
-    // Credentials first, on the text as it came: a URL rule running first would drop a key such as `?token=` and leave
-    // its value, unclosed quote and all, where nothing recognizes it any more.
-    .replace(
-      SECRET_PAIR,
-      (_match, quote: string, key: string, separator: string) =>
-        `${quote}${key}${quote}${separator}[redacted]`,
-    )
-    .replace(URL_PATTERN, (url) => {
-      try {
-        const parsed = new URL(url);
-        return parsed.pathname === '/' && !parsed.search && !parsed.hash
-          ? `${parsed.protocol}//${parsed.host}`
-          : `${parsed.protocol}//${parsed.host}/[redacted]`;
-      } catch {
-        return '[redacted-url]';
-      }
-    })
-    .replace(AUTH_SCHEME, (_match, scheme: string) => `${scheme} [redacted]`)
-    .replace(EMAIL_IN_TEXT, (address) => maskRecipientKey(address))
-    .replace(PHONE_IN_TEXT, (phone) => maskRecipientKey(phone));
-  return sanitized.length > MAX_STORED_ERROR_MESSAGE_LENGTH
-    ? `${sanitized.slice(0, MAX_STORED_ERROR_MESSAGE_LENGTH - 1)}…`
-    : sanitized;
-}
+/** The error code given to an error whose own code is not a safe identifier. */
+export const GENERIC_ERROR_CODE = 'DELIVERY_FAILED';
+
+// An identifier, never a sentence: no spaces, quotes, `=`, `/`, `?` or `&`, so neither a URL nor a `name=value` pair fits.
+const SAFE_ERROR_CODE = /^[A-Za-z0-9_.:-]{1,64}$/u;
 
 /**
- * The error as the store keeps it: only its code, category and sanitized message. Anything else a provider attached,
- * such as a raw response, is dropped. `undefined` stays `undefined`.
+ * The text shown for a stored error, chosen by its category. A provider's or a transport's own message may carry a
+ * webhook URL with its token, an SMTP password or a recipient address in any shape, so none of it is stored or shown.
+ */
+const CATEGORY_MESSAGES: Readonly<
+  Record<NotificationProviderErrorCategory, string>
+> = {
+  authentication: 'Authentication failed',
+  channel: 'Channel unavailable',
+  configuration: 'Channel configuration is invalid',
+  content: 'Message content was rejected',
+  network: 'Network error',
+  provider: 'Provider unavailable',
+  rate_limit: 'Rate limited by the provider',
+  recipient: 'Recipient was rejected',
+  storage: 'Storage error',
+  timeout: 'Request timed out',
+  unknown: 'Delivery failed',
+};
+
+/** Codes the notification service sets itself, with a text more precise than their category's. */
+const CODE_MESSAGES: Readonly<Record<string, string>> = {
+  LEASE_EXPIRED: 'Provider result is unknown after worker interruption',
+  PROVIDER_TIMEOUT: 'Provider result is unknown after timeout',
+  PROVIDER_UNAVAILABLE: 'Provider unavailable',
+};
+
+/**
+ * The error as the store keeps it and the delivery log shows it, new or stored by an earlier release: a code only when
+ * it is a safe identifier ({@link GENERIC_ERROR_CODE} otherwise), a category only from the known list (`unknown`
+ * otherwise), and a fixed message looked up from them. Nothing of the original message is kept, nor anything else a
+ * provider attached, such as a raw response. Applying it twice changes nothing. `undefined` stays `undefined`.
  */
 export function sanitizeError<T extends NotificationErrorRecord | undefined>(
   error: T,
 ): T {
   if (!error) return error;
-  const { code, category, message } = error;
+  const code = sanitizeErrorCode(error.code);
+  const category: NotificationProviderErrorCategory | undefined =
+    error.category === undefined || error.category === null
+      ? undefined
+      : isNotificationProviderErrorCategory(error.category)
+        ? error.category
+        : 'unknown';
   return {
-    ...(typeof code === 'string' && code
-      ? { code: code.slice(0, MAX_ERROR_CODE_LENGTH) }
-      : {}),
+    ...(code ? { code } : {}),
     ...(category ? { category } : {}),
-    message: sanitizeErrorMessage(String(message ?? '')),
+    message:
+      (code !== undefined && Object.hasOwn(CODE_MESSAGES, code)
+        ? CODE_MESSAGES[code]
+        : undefined) ?? CATEGORY_MESSAGES[category ?? 'unknown'],
   } as T;
+}
+
+/**
+ * A stored error code: kept when it is a safe identifier, {@link GENERIC_ERROR_CODE} when it is anything else, such as
+ * a sentence, a URL or a value too long for one, and `undefined` when there is none.
+ */
+export function sanitizeErrorCode(code: unknown): string | undefined {
+  if (code === undefined || code === null || code === '') return undefined;
+  return typeof code === 'string' && SAFE_ERROR_CODE.test(code)
+    ? code
+    : GENERIC_ERROR_CODE;
 }
