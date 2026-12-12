@@ -1,6 +1,8 @@
 // @vitest-environment node
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { createServer, request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { mkdtemp, rm, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -32,7 +34,6 @@ import {
   type FileRepositoryApiExposure,
 } from '../server/routes.js';
 import { serverFileRepositoryManagerToken } from '../server/token.js';
-import { guardMultipart } from '../server/multipart-guard.js';
 import { ClientFileRepositoryManager } from '../client/manager.js';
 import { FileRepositoryServiceProvider } from '../server/providers/index.js';
 import { ClientFileRepositoryServiceProvider } from '../client/providers/index.js';
@@ -495,46 +496,186 @@ describe('upload policy boundaries', () => {
     expect(put).not.toHaveBeenCalled();
     expect(await f.files.count()).toBe(0);
   });
-  it('stops reading a multipart body at the first part over a limit', async () => {
+  describe('a body without a declared length', () => {
     const boundary = 'test-boundary';
-    const part = (index: number) =>
-      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${index}.txt"\r\nContent-Type: text/plain\r\n\r\nx\r\n`;
-    let pulled = 0;
-    const source = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        pulled += 1;
-        if (pulled > 50) controller.close();
-        else controller.enqueue(new TextEncoder().encode(part(pulled)));
+    const filePart = (index: number, content = 'x') =>
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${index}.txt"\r\nContent-Type: text/plain\r\n\r\n${content}\r\n`;
+    const textPart = (content: string) =>
+      `--${boundary}\r\nContent-Disposition: form-data; name="note"\r\n\r\n${content}\r\n`;
+    const end = `--${boundary}--\r\n`;
+    /** The body in 256-byte chunks. */
+    const chunks = (body: string): Buffer[] => {
+      const bytes = Buffer.from(body);
+      const result: Buffer[] = [];
+      for (let offset = 0; offset < bytes.length; offset += 256)
+        result.push(bytes.subarray(offset, offset + 256));
+      return result;
+    };
+    const cases: [string, string, number, string][] = [
+      [
+        'more files than maxFiles',
+        Array.from({ length: 40 }, (_item, index) => filePart(index)).join('') +
+          end,
+        400,
+        'TOO_MANY_FILES',
+      ],
+      [
+        'a file over maxSize',
+        filePart(0, 'x'.repeat(8 * 1024)) + end,
+        413,
+        'FILE_TOO_LARGE',
+      ],
+      [
+        'more bytes than the body may hold',
+        textPart('x'.repeat(100 * 1024)) + end,
+        413,
+        'BODY_TOO_LARGE',
+      ],
+    ];
+    const exposure = { actions: { uploadMany: { maxSize: 700, maxFiles: 2 } } };
+
+    it.each(cases)(
+      'stops reading a streamed body with %s',
+      async (_name, body, status, reason) => {
+        const f = await fixture(exposure);
+        const put = vi.spyOn(f.drive.use('local'), 'putStream');
+        const parts = chunks(body);
+        let read = 0;
+        let index = 0;
+        const response = await f.router.request(
+          '/main/api/attachments/uploadMany',
+          {
+            method: 'POST',
+            headers: {
+              'content-type': `multipart/form-data; boundary=${boundary}`,
+            },
+            body: new ReadableStream<Uint8Array>({
+              pull(controller) {
+                const next = parts[index++];
+                if (!next) return controller.close();
+                read += next.length;
+                controller.enqueue(next);
+              },
+            }),
+            duplex: 'half',
+          } as RequestInit,
+        );
+        expect(response.status).toBe(status);
+        expect(await response.json()).toMatchObject({ error: { reason } });
+        // Refused at the part that broke the limit, long before the end of the body.
+        expect(read).toBeLessThan(Buffer.byteLength(body) / 2);
+        expect(put).not.toHaveBeenCalled();
+        expect(await f.files.count()).toBe(0);
       },
-    });
-    const guard = guardMultipart(source, boundary, {
-      maxFiles: 2,
-      maxFileBytes: 10,
-    });
-    await expect(new Response(guard.stream).arrayBuffer()).rejects.toThrow();
-    expect(guard.violation()).toBe('TOO_MANY_FILES');
-    expect(pulled).toBeLessThan(10);
-    const oversized = guardMultipart(
-      new Response(
-        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.txt"\r\n\r\n${'x'.repeat(11)}\r\n--${boundary}--\r\n`,
-      ).body!,
-      boundary,
-      { maxFiles: 2, maxFileBytes: 10 },
     );
-    await expect(
-      new Response(oversized.stream).arrayBuffer(),
-    ).rejects.toThrow();
-    expect(oversized.violation()).toBe('FILE_TOO_LARGE');
-    // Text fields are neither counted nor measured as files.
-    const text = guardMultipart(
-      new Response(
-        `--${boundary}\r\nContent-Disposition: form-data; name="note"\r\n\r\n${'x'.repeat(50)}\r\n--${boundary}--\r\n`,
-      ).body!,
-      boundary,
-      { maxFiles: 0, maxFileBytes: 10 },
+
+    it.each(cases)(
+      'stops reading a chunked HTTP request with %s',
+      async (_name, body, status, reason) => {
+        const f = await fixture(exposure);
+        const put = vi.spyOn(f.drive.use('local'), 'putStream');
+        let read = 0;
+        // A real HTTP server, so the request arrives with `Transfer-Encoding: chunked` and no length.
+        const server = createServer((request, reply) => {
+          let encoding = request.headers['transfer-encoding'];
+          // Pulled one chunk at a time, so `read` is what the route actually consumed.
+          const incoming = request[
+            Symbol.asyncIterator
+          ]() as AsyncIterator<Buffer>;
+          const counted = new ReadableStream<Uint8Array>({
+            async pull(controller) {
+              const next = await incoming.next();
+              if (next.done) return controller.close();
+              read += next.value.byteLength;
+              controller.enqueue(new Uint8Array(next.value));
+            },
+            async cancel() {
+              await incoming.return?.();
+            },
+          });
+          void f.router
+            .fetch(
+              new Request(`http://example.test${request.url}`, {
+                method: request.method,
+                headers: request.headers as Record<string, string>,
+                body: counted,
+                duplex: 'half',
+              } as RequestInit),
+            )
+            .then(async (response) => {
+              reply.writeHead(response.status, {
+                'content-type': 'application/json',
+                'x-request-encoding': String(encoding),
+              });
+              reply.end(Buffer.from(await response.arrayBuffer()));
+              encoding = undefined;
+            });
+        });
+        await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+        cleanup.push(
+          () => new Promise<void>((done) => server.close(() => done())),
+        );
+        const { port } = server.address() as AddressInfo;
+        const answer = await new Promise<{
+          status: number;
+          encoding: string;
+          body: string;
+        }>((resolve, reject) => {
+          const request = httpRequest(
+            {
+              host: '127.0.0.1',
+              port,
+              method: 'POST',
+              path: '/main/api/attachments/uploadMany',
+              headers: {
+                'content-type': `multipart/form-data; boundary=${boundary}`,
+              },
+            },
+            (response) => {
+              let text = '';
+              response.on('data', (chunk: Buffer) => (text += chunk));
+              response.on('end', () =>
+                resolve({
+                  status: response.statusCode!,
+                  encoding: String(response.headers['x-request-encoding']),
+                  body: text,
+                }),
+              );
+            },
+          );
+          // The server answers early and stops reading, which may reset the upload mid-write.
+          request.on('error', () => {});
+          request.on('close', () => {});
+          for (const part of chunks(body)) request.write(part);
+          request.end();
+          request.on('error', reject);
+        });
+        expect(answer.encoding).toBe('chunked');
+        expect(answer.status).toBe(status);
+        expect(JSON.parse(answer.body)).toMatchObject({ error: { reason } });
+        expect(read).toBeLessThan(Buffer.byteLength(body) / 2);
+        expect(put).not.toHaveBeenCalled();
+        expect(await f.files.count()).toBe(0);
+      },
     );
-    await new Response(text.stream).arrayBuffer();
-    expect(text.violation()).toBeUndefined();
+
+    it('accepts a streamed body within every limit', async () => {
+      const f = await fixture(exposure);
+      const body = filePart(0, 'x'.repeat(700)) + filePart(1, 'y') + end;
+      const response = await f.router.request(
+        '/main/api/attachments/uploadMany',
+        {
+          method: 'POST',
+          headers: {
+            'content-type': `multipart/form-data; boundary=${boundary}`,
+          },
+          body: Readable.toWeb(Readable.from(chunks(body))),
+          duplex: 'half',
+        } as RequestInit,
+      );
+      expect(response.status).toBe(201);
+      expect(await f.files.count()).toBe(2);
+    });
   });
   it('caps the files of one batch at 20 unless the exposure sets maxFiles', async () => {
     const small = (count: number) =>

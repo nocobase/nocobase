@@ -1,18 +1,20 @@
 /**
- * Limits a multipart body while it streams in, before anything parses it: how many file parts it carries, in any
- * field, and how large each one is. Parsing a form buffers every part, so checking the parsed form would let a caller
+ * Limits a multipart body while it streams in, before anything parses it: its total size, how many file parts it
+ * carries, in any field, and how large each one is. Parsing a form buffers every part, so checking the parsed form would let a caller
  * make the server read and hold everything the body limit allows before being refused.
  */
 
 /** Why a multipart body was cut off. */
 export type MultipartViolation =
-  'TOO_MANY_FILES' | 'FILE_TOO_LARGE' | 'INVALID_MULTIPART';
+  'BODY_TOO_LARGE' | 'TOO_MANY_FILES' | 'FILE_TOO_LARGE' | 'INVALID_MULTIPART';
 
 export interface MultipartLimits {
   /** File parts the body may carry, counted across every field. */
   readonly maxFiles: number;
   /** The largest file part's content, in bytes. */
   readonly maxFileBytes: number;
+  /** The whole body, in bytes, whether or not the request declared its length. */
+  readonly maxBytes: number;
 }
 
 export interface GuardedMultipart {
@@ -47,6 +49,7 @@ export function guardMultipart(
   let files = 0;
   let contentBytes = 0;
   let broken: MultipartViolation | undefined;
+  let received = 0;
 
   const consume = (segment: Buffer): void => {
     if (broken || !segment.length) return;
@@ -96,22 +99,35 @@ export function guardMultipart(
     carry = data.subarray(data.length - keep);
   };
 
-  const stream = body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        scan(Buffer.concat([carry, Buffer.from(chunk)]), false);
-        if (broken) {
-          controller.error(new Error(`Multipart body rejected: ${broken}.`));
-          return;
-        }
-        controller.enqueue(chunk);
-      },
-      flush(controller) {
+  // Read on demand, one chunk per pull: nothing is read ahead of the parser, and once a limit breaks no further chunk
+  // is requested. The source is released rather than cancelled, so the rest stays unread for the server to discard
+  // with the connection instead of being pulled in to be thrown away.
+  const reader = body.getReader();
+  const reject = (controller: ReadableStreamDefaultController<Uint8Array>) => {
+    reader.releaseLock();
+    controller.error(new Error(`Multipart body rejected: ${broken}.`));
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await reader.read();
+      if (next.done) {
         scan(carry, true);
-        if (broken)
-          controller.error(new Error(`Multipart body rejected: ${broken}.`));
-      },
-    }),
-  );
+        if (broken) reject(controller);
+        else controller.close();
+        return;
+      }
+      const chunk = next.value;
+      // Counted on each chunk as it arrives, before it is scanned or passed on, so an oversized body stops here
+      // however it is framed: with a declared length, without one, or chunked.
+      received += chunk.byteLength;
+      if (received > limits.maxBytes) broken = 'BODY_TOO_LARGE';
+      else scan(Buffer.concat([carry, Buffer.from(chunk)]), false);
+      if (broken) reject(controller);
+      else controller.enqueue(chunk);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
   return { stream, violation: () => broken };
 }

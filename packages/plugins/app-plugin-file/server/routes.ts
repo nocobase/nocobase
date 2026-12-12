@@ -22,7 +22,6 @@ import {
 import type { RepositoryPolicy } from '@nocobase/db';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { limitBytes } from '../shared/upload-limits.js';
 import {
   attachmentDisposition,
@@ -331,19 +330,16 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
             async (c, next) => {
               const limit = limits();
               fileLimit.set(c, limit);
-              return bodyLimit({
-                maxSize: maxFiles * (limit.bytes + MULTIPART_PART_OVERHEAD),
-                onError: (context) =>
-                  apiErrorHandler(
-                    uploadError(
-                      'INVALID_ARGUMENT',
-                      'BODY_TOO_LARGE',
-                      'Upload request body is too large.',
-                      413,
-                    ),
-                    context,
-                  ),
-              })(c, next);
+              // A declared length over the limit is refused before a byte is read. Without one, or for a chunked
+              // body, the same limit is enforced on the stream itself as it arrives (see `guardMultipart`), so no
+              // part of the body is buffered ahead of the checks.
+              const declared = Number(c.req.header('content-length'));
+              if (
+                Number.isFinite(declared) &&
+                declared > maxFiles * (limit.bytes + MULTIPART_PART_OVERHEAD)
+              )
+                throw bodyTooLarge();
+              await next();
             },
             async (c) => {
               const writable = authorized.get(c);
@@ -389,9 +385,11 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
               if (!boundary || !c.req.raw.body) throw invalid();
               // Every file part, in any field, is counted and measured while the body streams in, so a body that
               // breaks a limit is refused as a whole before it has been read and held.
+              const fileBytes = limit?.bytes ?? Number.MAX_SAFE_INTEGER;
               const guard = guardMultipart(c.req.raw.body, boundary, {
                 maxFiles,
-                maxFileBytes: limit?.bytes ?? Number.MAX_SAFE_INTEGER,
+                maxFileBytes: fileBytes,
+                maxBytes: maxFiles * (fileBytes + MULTIPART_PART_OVERHEAD),
               });
               let form: FormData;
               try {
@@ -403,6 +401,7 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
                 } as RequestInit).formData();
               } catch (cause) {
                 const violation = guard.violation();
+                if (violation === 'BODY_TOO_LARGE') throw bodyTooLarge();
                 if (violation === 'TOO_MANY_FILES') throw tooMany();
                 if (violation === 'FILE_TOO_LARGE' && limit)
                   throw limit.tooLarge();
@@ -632,6 +631,16 @@ function isMissingObject(error: unknown, depth = 0): boolean {
   )
     return true;
   return isMissingObject(value.cause, depth + 1);
+}
+
+/** 413 `BODY_TOO_LARGE`: the body exceeds what `maxFiles` files of the largest size and their envelope allow. */
+function bodyTooLarge(): ApiError {
+  return uploadError(
+    'INVALID_ARGUMENT',
+    'BODY_TOO_LARGE',
+    'Upload request body is too large.',
+    413,
+  );
 }
 
 /** The largest file an upload accepts, and the error a larger one answers. */
