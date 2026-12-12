@@ -21,6 +21,13 @@ export interface MailExecutionLimits {
   readonly queueTimeoutMs?: number;
 }
 
+export interface MailSubmitOptions {
+  /** The caller's cancellation: a submission still waiting leaves the queue. */
+  readonly signal?: AbortSignal | undefined;
+  /** Epoch milliseconds after which a waiting submission is refused rather than started. */
+  readonly startBy?: number | undefined;
+}
+
 export type MailCapacityReason =
   | 'MAIL_QUEUE_FULL'
   | 'MAIL_QUEUE_TIMEOUT'
@@ -96,7 +103,7 @@ export class MailExecutions {
    */
   public submit<T>(
     work: (signal: AbortSignal) => Promise<T>,
-    options: { readonly signal?: AbortSignal | undefined } = {},
+    options: MailSubmitOptions = {},
   ): MailExecution<T> | undefined {
     if (this.stopped) return undefined;
     const controller = new AbortController();
@@ -128,10 +135,16 @@ export class MailExecutions {
       if (index >= 0) this.queue.splice(index, 1);
       waiter.refuse(new MailCapacityError(reason));
     };
-    const timer = setTimeout(
-      () => leave('MAIL_QUEUE_TIMEOUT'),
-      this.queueTimeoutMs,
-    );
+    const wait =
+      options.startBy === undefined
+        ? this.queueTimeoutMs
+        : Math.min(this.queueTimeoutMs, options.startBy - Date.now());
+    if (wait <= 0)
+      return {
+        completion: Promise.reject(new MailCapacityError('MAIL_QUEUE_TIMEOUT')),
+        signal: controller.signal,
+      };
+    const timer = setTimeout(() => leave('MAIL_QUEUE_TIMEOUT'), wait);
     timer.unref();
     const aborted = (): void => leave('MAIL_QUEUE_ABORTED');
     caller?.addEventListener('abort', aborted, { once: true });
@@ -201,10 +214,10 @@ export class MailExecutions {
 export async function runMailExecution(
   executions: MailExecutions,
   work: (signal: AbortSignal) => Promise<MailResult>,
-  signal: AbortSignal | undefined,
+  options: MailSubmitOptions,
   closed: () => boolean,
 ): Promise<MailResult> {
-  const execution = executions.submit(work, { signal });
+  const execution = executions.submit(work, options);
   if (!execution)
     return capacityFailure(
       closed() ? 'MAIL_TRANSPORT_CLOSED' : 'MAIL_QUEUE_FULL',

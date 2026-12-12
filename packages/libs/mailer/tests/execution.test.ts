@@ -141,4 +141,28 @@ describe('mail execution queue', () => {
     await executions.wait();
     expect(started).not.toHaveBeenCalled();
   });
+
+  it("refuses a queued submission that has not started by its caller's start-by time and never starts it later", async () => {
+    vi.useFakeTimers();
+    const executions = new MailExecutions(1, 1_000, {
+      size: 4,
+      timeoutMs: 60_000,
+    });
+    const release = Promise.withResolvers<void>();
+    executions.submit(() => release.promise);
+    const started = vi.fn(async () => undefined);
+    const late = executions.submit(started, { startBy: Date.now() + 50 })!;
+    const outcome = late.completion.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(51);
+    expect(await outcome).toMatchObject({ code: 'MAIL_QUEUE_TIMEOUT' });
+    const expired = executions.submit(started, { startBy: Date.now() - 1 })!;
+    await expect(expired.completion).rejects.toMatchObject({
+      code: 'MAIL_QUEUE_TIMEOUT',
+    });
+    release.resolve();
+    await executions.wait();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(started).not.toHaveBeenCalled();
+    executions.stop();
+  });
 });

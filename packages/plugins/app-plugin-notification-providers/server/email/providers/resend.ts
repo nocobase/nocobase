@@ -16,7 +16,11 @@ import {
 import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
 import { validateResendProviderConfig } from '@nocobase/mailer';
 import { notificationProviderText } from '../../i18n.js';
-import { MailSenderChannel, RESEND_CAPABILITIES } from '../sender-channel.js';
+import {
+  MailSenderChannel,
+  RESEND_CAPABILITIES,
+  mailSendOptions,
+} from '../sender-channel.js';
 
 import type { PreparedEmailMessage, ResendProviderConfig } from '../types.js';
 
@@ -47,14 +51,10 @@ export function createResendProviderDefinition(): NotificationProviderDefinition
       return {
         type: 'resend',
         capabilities: RESEND_CAPABILITIES,
-        async send({
-          message,
-          deliveryId,
-          signal,
-        }): Promise<ProviderSendResult> {
+        async send(input): Promise<ProviderSendResult> {
           return sender.send(
-            { ...message.content, to: message.to },
-            { idempotencyKey: deliveryId, signal },
+            { ...input.message.content, to: input.message.to },
+            mailSendOptions(input),
           );
         },
         close: () => sender.close(),

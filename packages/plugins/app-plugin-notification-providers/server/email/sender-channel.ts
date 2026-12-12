@@ -1,4 +1,4 @@
-import type { MailSender } from '@nocobase/app-server/mailers';
+import type { MailSender, MailSendOptions } from '@nocobase/app-server/mailers';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import type {
   ChannelCapabilities,
@@ -16,6 +16,29 @@ import type {
   EmailRecipient,
   PreparedEmailMessage,
 } from './types.js';
+
+/**
+ * How long before the delivery's deadline a message still waiting for a free connection gives up. The notification
+ * engine records an unknown result at the deadline itself; giving up earlier lets a message that was never submitted
+ * come back as retryable instead.
+ */
+export const MAIL_START_MARGIN_MS = 1_000;
+
+/** The send options of one delivery attempt. */
+export function mailSendOptions(input: {
+  readonly deliveryId: string;
+  readonly signal: AbortSignal;
+  readonly deadline?: string;
+}): MailSendOptions {
+  const deadline = input.deadline ? Date.parse(input.deadline) : Number.NaN;
+  return {
+    idempotencyKey: input.deliveryId,
+    signal: input.signal,
+    ...(Number.isFinite(deadline)
+      ? { startBy: deadline - MAIL_START_MARGIN_MS }
+      : {}),
+  };
+}
 
 /** Resend keeps a submission's idempotency key for 24 hours; SMTP has no server-side equivalent. */
 export const RESEND_CAPABILITIES: ChannelCapabilities = {
@@ -64,14 +87,12 @@ export class MailSenderChannel implements ChannelInstance<
   ): Promise<PreparedEmailMessage> {
     return prepareEmailMessage(input);
   }
-  send({
-    message,
-    deliveryId,
-    signal,
-  }: ChannelSendInput<PreparedEmailMessage>): Promise<ProviderSendResult> {
+  send(
+    input: ChannelSendInput<PreparedEmailMessage>,
+  ): Promise<ProviderSendResult> {
     return this.sender.send(
-      { ...message.content, to: message.to },
-      { idempotencyKey: deliveryId, signal },
+      { ...input.message.content, to: input.message.to },
+      mailSendOptions(input),
     );
   }
   close(): Promise<void> {

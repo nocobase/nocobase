@@ -61,4 +61,9 @@ export interface MailTransport {
 export interface MailSendOptions {
   readonly signal?: AbortSignal;
   readonly idempotencyKey?: string;
+  /**
+   * Epoch milliseconds by which the submission must have started. A submission still waiting for a free slot then is
+   * refused as `MAIL_QUEUE_TIMEOUT`, which is safe to retry, instead of starting after its caller has given up.
+   */
+  readonly startBy?: number;
 }

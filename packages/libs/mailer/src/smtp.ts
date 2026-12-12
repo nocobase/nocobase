@@ -1,6 +1,4 @@
 import { mailErrorCode as providerErrorCode } from './error.js';
-import { connect, type Socket } from 'node:net';
-import { connect as connectTls } from 'node:tls';
 import nodemailer from 'nodemailer';
 import {
   MailExecutions,
@@ -17,8 +15,10 @@ import type {
 } from './types.js';
 
 /**
- * Each submission opens its own connection and closes it when it ends: cancelling one stalled submission destroys
- * only its socket, which a connection shared between submissions could not do.
+ * One pool of connections per transport, at most one per concurrent submission, reused across submissions. Each
+ * submission passes its own signal: cancelling it removes it from the pool's queue or closes only the connection
+ * delivering it, and the pool never resubmits a message after a connection breaks (`maxRequeues: 0`), because the
+ * server may already have accepted it.
  */
 export function createSmtpTransport(
   config: SmtpProviderConfig,
@@ -26,6 +26,7 @@ export function createSmtpTransport(
 ): MailTransport {
   validateSmtpProviderConfig(config);
   const executions = MailExecutions.forTransport(limits);
+  let transporter: ReturnType<typeof createPool> | undefined;
   let closing: Promise<void> | undefined;
   return {
     async send(
@@ -38,66 +39,7 @@ export function createSmtpTransport(
           const signal = options.signal
             ? AbortSignal.any([deadline, options.signal])
             : deadline;
-          let socket: Socket | undefined;
-          const cancel = (): void => {
-            socket?.destroy(new Error('Mail submission cancelled.'));
-          };
-          signal.addEventListener('abort', cancel, { once: true });
-          const transporter = nodemailer.createTransport({
-            host: config.host,
-            port: config.port,
-            secure: config.secure,
-            auth: config.auth,
-            connectionTimeout: 10_000,
-            greetingTimeout: 10_000,
-            socketTimeout: 20_000,
-            logger: false,
-            debug: false,
-            getSocket(
-              _options: unknown,
-              callback: (
-                error: Error | null,
-                options: { connection: Socket; secured: boolean } | undefined,
-              ) => void,
-            ) {
-              if (signal.aborted) {
-                callback(new Error('Mail submission cancelled.'), undefined);
-                return;
-              }
-              let supplied = false;
-              const connected = (): void => {
-                supplied = true;
-                callback(null, {
-                  connection: socket!,
-                  secured: config.secure === true,
-                });
-              };
-              socket = config.secure
-                ? connectTls(
-                    {
-                      host: config.host,
-                      port: config.port,
-                      servername: config.host,
-                    },
-                    connected,
-                  )
-                : connect({ host: config.host, port: config.port }, connected);
-              socket.once('error', (error) => {
-                if (!supplied) {
-                  supplied = true;
-                  callback(error, undefined);
-                }
-              });
-              socket.setTimeout(10_000, () =>
-                socket?.destroy(
-                  Object.assign(new Error('Mail connection timed out.'), {
-                    code: 'ETIMEDOUT',
-                  }),
-                ),
-              );
-              if (signal.aborted) cancel();
-            },
-          });
+          transporter ??= createPool(config, limits?.concurrency ?? 4);
           try {
             const info = await transporter.sendMail({
               from: message.from ?? config.from,
@@ -106,6 +48,7 @@ export function createSmtpTransport(
               text: message.text,
               html: message.html,
               replyTo: message.replyTo ?? config.replyTo,
+              signal,
             });
             return { status: 'accepted', providerMessageId: info.messageId };
           } catch (error) {
@@ -129,13 +72,9 @@ export function createSmtpTransport(
               error: detail,
               disposition: smtpDisposition(error, transportFailure),
             };
-          } finally {
-            signal.removeEventListener('abort', cancel);
-            socket?.destroy();
-            transporter.close();
           }
         },
-        options.signal,
+        options,
         () => closing !== undefined,
       );
     },
@@ -152,12 +91,35 @@ export function createSmtpTransport(
         } catch (error) {
           failures.push(error);
         }
+        // Every submission has ended: only idle connections remain.
+        try {
+          transporter?.close();
+        } catch (error) {
+          failures.push(error);
+        }
         if (failures.length)
           throw new AggregateError(failures, 'SMTP transport shutdown failed.');
       })();
       return closing;
     },
   };
+}
+
+function createPool(config: SmtpProviderConfig, maxConnections: number) {
+  return nodemailer.createTransport({
+    pool: true,
+    maxConnections,
+    maxRequeues: 0,
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    auth: config.auth,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
+    logger: false,
+    debug: false,
+  });
 }
 
 function smtpDisposition(

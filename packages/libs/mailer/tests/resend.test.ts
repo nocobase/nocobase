@@ -95,24 +95,50 @@ it('waits for fetch that ignores cancellation and queues beyond capacity without
   expect((await transport.send(message)).status).toBe('failed');
 });
 
-it('delivers more than four concurrent messages by queueing them', async () => {
-  let running = 0;
-  let peak = 0;
-  const fetch = vi.fn(async () => {
-    running += 1;
-    peak = Math.max(peak, running);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    running -= 1;
-    return new Response(JSON.stringify({ id: 'synthetic-id' }));
-  });
-  vi.stubGlobal('fetch', fetch);
-  const transport = createResendTransport(config);
-  const results = await Promise.all(
-    Array.from({ length: 12 }, () => transport.send(message)),
+it('runs as many requests as its concurrency limit and queues the rest for its queue time', async () => {
+  vi.useFakeTimers();
+  const releases: Array<() => void> = [];
+  const fetch = vi.fn(
+    () =>
+      new Promise<Response>((resolve) =>
+        releases.push(() =>
+          resolve(new Response(JSON.stringify({ id: 'synthetic-id' }))),
+        ),
+      ),
   );
-  expect(results.every((result) => result.status === 'accepted')).toBe(true);
-  expect(fetch).toHaveBeenCalledTimes(12);
-  expect(peak).toBe(4);
+  vi.stubGlobal('fetch', fetch);
+  const transport = createResendTransport(config, {
+    concurrency: 2,
+    queueTimeoutMs: 1_000,
+  });
+  const sends = Array.from({ length: 5 }, () => transport.send(message));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  // Each released request lets one queued message start.
+  releases.shift()!();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  releases.shift()!();
+  releases.shift()!();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(fetch).toHaveBeenCalledTimes(5);
+  releases.splice(0).forEach((release) => release());
+  expect((await Promise.all(sends)).map((result) => result.status)).toEqual(
+    Array.from({ length: 5 }, () => 'accepted'),
+  );
+  // A message still waiting after the queue time is refused without being sent.
+  const blockers = Array.from({ length: 2 }, () => transport.send(message));
+  await vi.advanceTimersByTimeAsync(0);
+  const waiting = transport.send(message);
+  await vi.advanceTimersByTimeAsync(1_001);
+  expect(await waiting).toMatchObject({
+    status: 'failed',
+    disposition: 'same_provider',
+    error: { code: 'MAIL_QUEUE_TIMEOUT' },
+  });
+  expect(fetch).toHaveBeenCalledTimes(7);
+  releases.splice(0).forEach((release) => release());
+  await Promise.all(blockers);
   await transport.close();
 });
 

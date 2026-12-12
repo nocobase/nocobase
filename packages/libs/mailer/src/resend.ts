@@ -142,7 +142,7 @@ export function createResendTransport(
             return thrownFailure(error);
           }
         },
-        options.signal,
+        options,
         () => closing !== undefined,
       );
     },
