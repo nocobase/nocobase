@@ -628,13 +628,10 @@ export function groupPermissionSets(
       const key = dnKey(mapping.group);
       matches = key !== undefined && keys.has(key);
     } else if (matchByName) {
-      const wanted = mapping.group.trim().normalize('NFC').toLowerCase();
+      const wanted = mapping.group.trim().toLowerCase();
       const named = new Set(
         groups
-          .filter(
-            (dn) =>
-              leadingRdnValue(dn)?.normalize('NFC').toLowerCase() === wanted,
-          )
+          .filter((dn) => leadingRdnValue(dn)?.toLowerCase() === wanted)
           .map((dn) => dnKey(dn)),
       );
       if (named.size > 1) throw new AmbiguousGroupMappingError(mapping.group);

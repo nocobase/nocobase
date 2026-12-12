@@ -13,7 +13,7 @@ import {
 } from '@nocobase/app-server/config';
 
 export { ldapLabelFor } from '../shared/label.js';
-import { dnKey } from './directory/dn.js';
+import { dnKey, trimDn } from './directory/dn.js';
 import { unknownPlaceholders, usesPlaceholder } from './directory/escape.js';
 import { parseLdapUrl } from './directory/url.js';
 
@@ -409,13 +409,14 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
   const labels = resolveLabels(config.labels);
   const ca = text(config.tls?.ca);
   const serverName = text(config.tls?.serverName);
-  const bindDn = text(config.bindDn);
-  const userDnTemplate = text(config.userDnTemplate);
+  // DNs keep an escaped trailing space, which is part of their last value.
+  const bindDn = trimDn(config.bindDn);
+  const userDnTemplate = trimDn(config.userDnTemplate);
   const phone =
     attributes.phone === undefined
       ? defaults.attributes.phone
       : text(attributes.phone);
-  const searchBase = text(config.groups?.searchBase);
+  const searchBase = trimDn(config.groups?.searchBase);
   const id = text(attributes.id);
   return {
     enabled: config.enabled === true,
@@ -437,7 +438,7 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
     ...(bindDn ? { bindDn } : {}),
     ...(config.bindPassword ? { bindPassword: config.bindPassword } : {}),
     userSearch: {
-      base: text(config.userSearch?.base) ?? '',
+      base: trimDn(config.userSearch?.base) ?? '',
       filter: text(config.userSearch?.filter) ?? defaults.userFilter,
       scope: config.userSearch?.scope === 'one' ? 'one' : 'sub',
     },
@@ -466,8 +467,9 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
       ...(searchBase ? { searchBase } : {}),
       searchFilter: text(config.groups?.searchFilter) ?? defaults.groupFilter,
       matchByName: config.groups?.matchByName === true,
+      // A DN is compared as written: its parser ignores the spaces around it, but keeps an escaped trailing one.
       mappings: (config.groups?.mappings ?? []).map((mapping) => ({
-        group: mapping.group.trim(),
+        group: mapping.group,
         permissionSets: [...new Set(mapping.permissionSets)],
       })),
     },
@@ -846,7 +848,7 @@ export function ldapConfigIssues(
   error(mappingsValid, 'groups.mappings', 'MAPPINGS');
   if (mappingsValid && Array.isArray(mappings))
     (mappings as readonly LdapGroupMapping[]).forEach((mapping, index) => {
-      const group = mapping.group.trim();
+      const group = mapping.group;
       if (group.includes('='))
         error(
           dnKey(group) !== undefined,

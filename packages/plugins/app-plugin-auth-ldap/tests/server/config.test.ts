@@ -398,6 +398,26 @@ describe('group mappings', () => {
     );
   });
 
+  it('keeps an escaped space at the end of a configured DN and of a group the directory returns', () => {
+    const config: LdapConfig = {
+      ...ENABLED,
+      bindDn: '  CN=svc\\ ',
+      bindPassword: 'secret',
+      groups: {
+        mappings: [{ group: 'CN=Plant\\ ', permissionSets: ['plant'] }],
+      },
+    };
+    expect(ldapConfigIssues(config)).toEqual([]);
+    const settings = resolveLdapSettings(config);
+    expect(settings.bindDn).toBe('CN=svc\\ ');
+    expect(
+      groupPermissionSets(settings.groups.mappings, ['CN=Plant\\20']),
+    ).toEqual(['plant']);
+    expect(groupPermissionSets(settings.groups.mappings, ['CN=Plant'])).toEqual(
+      [],
+    );
+  });
+
   it('refuses a name that matches two of the user’s groups', () => {
     expect(() =>
       groupPermissionSets(

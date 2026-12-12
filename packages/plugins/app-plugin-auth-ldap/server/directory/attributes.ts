@@ -48,13 +48,16 @@ export function firstText(
   return undefined;
 }
 
-/** Every value of an attribute as trimmed, non-empty text. */
+/**
+ * Every value of an attribute as the directory returned it, without blank ones. Values are not trimmed: a DN may end in
+ * an escaped space that belongs to it.
+ */
 export function allText(entry: RawEntry, attribute: string): string[] {
   return attributeValues(entry, attribute)
     .map((value) =>
-      (typeof value === 'string' ? value : value.toString('utf8')).trim(),
+      typeof value === 'string' ? value : value.toString('utf8'),
     )
-    .filter(Boolean);
+    .filter((value) => value.trim() !== '');
 }
 
 /**

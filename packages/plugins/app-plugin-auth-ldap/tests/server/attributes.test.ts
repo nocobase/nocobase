@@ -54,17 +54,17 @@ describe('entry attributes', () => {
     dn: 'CN=Alice,OU=Staff,DC=example,DC=com',
     sAMAccountName: 'alice',
     Mail: ['  Alice@Example.com  '],
-    memberOf: ['CN=A,DC=example,DC=com', 'CN=B,DC=example,DC=com', ' '],
+    memberOf: ['CN=A,DC=example,DC=com', 'CN=B\\ ', ' '],
     objectGUID: Buffer.from('ae4f1df8ec7dd011a76500a0c91e6bf6', 'hex'),
     entryUUID: 'D2D6A6F2-3F5A-4C7A-9E1B-3B8C5D0E2F11',
   };
 
-  it('finds attributes whatever their case and skips empty values', () => {
+  it('finds attributes whatever their case and skips empty values, keeping a DN’s escaped trailing space', () => {
     expect(firstText(entry, 'mail')).toBe('Alice@Example.com');
     expect(firstText(entry, 'missing')).toBeUndefined();
     expect(allText(entry, 'MEMBEROF')).toEqual([
       'CN=A,DC=example,DC=com',
-      'CN=B,DC=example,DC=com',
+      'CN=B\\ ',
     ]);
   });
 
