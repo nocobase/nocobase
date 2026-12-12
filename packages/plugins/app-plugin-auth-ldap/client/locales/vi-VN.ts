@@ -31,7 +31,7 @@ const viVN: AuthLdapResource = {
     issues: 'Cấu hình cần sửa',
     warnings: 'Kiểm tra cấu hình',
     endpointMissing:
-      'Đăng nhập LDAP đã bật nhưng ứng dụng không cung cấp: hãy thêm ldap() từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
+      'Đăng nhập LDAP đã bật nhưng ứng dụng không cung cấp: hãy thêm ldap(runtime) từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
     loading: 'Đang tải',
     loadError: 'Không thể tải cài đặt LDAP.',
     retry: 'Thử lại',
@@ -88,7 +88,7 @@ const viVN: AuthLdapResource = {
     test: {
       title: 'Kiểm tra kết nối',
       description:
-        'Kết nối bằng các cài đặt ở trên và đăng nhập tài khoản dịch vụ. Nhập tên người dùng để tìm cả người dùng đó và đếm số nhóm của họ. Không gửi mật khẩu và không ai đăng nhập.',
+        'Kết nối bằng các thiết lập ở trên và đăng nhập tài khoản dịch vụ. Nhập tên người dùng để tìm thêm người dùng đó và liệt kê các nhóm của họ cùng các bộ quyền mà các nhóm cấp. Không gửi mật khẩu và không ai được đăng nhập.',
       username: 'Tên người dùng (không bắt buộc)',
       run: 'Kiểm tra',
       running: 'Đang kiểm tra…',
@@ -172,8 +172,9 @@ const viVN: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       'cần plugin phân quyền để gán bộ quyền; hãy đăng ký plugin hoặc xóa cài đặt này.',
     ENDPOINT_MISSING:
-      'là true, nhưng auth.plugins không có plugin ldap(). Hãy thêm ldap() từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
-    ENDPOINT_DUPLICATE: 'là true, nhưng auth.plugins có nhiều hơn một ldap().',
+      'là true, nhưng auth.plugins không có plugin ldap(runtime). Hãy thêm ldap(runtime) từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
+    ENDPOINT_DUPLICATE:
+      'là true, nhưng auth.plugins có nhiều hơn một ldap(runtime).',
     PERMISSION_SET_MISSING:
       'tham chiếu các bộ quyền không tồn tại: {{keys}}. Đăng nhập của người dùng sẽ nhận chúng bị từ chối cho đến khi chúng được tạo.',
   },

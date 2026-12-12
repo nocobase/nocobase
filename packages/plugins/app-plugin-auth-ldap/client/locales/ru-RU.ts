@@ -30,7 +30,7 @@ const ruRU: AuthLdapResource = {
     issues: 'Исправьте конфигурацию',
     warnings: 'Проверьте конфигурацию',
     endpointMissing:
-      'Вход через LDAP включён, но приложение его не обслуживает: добавьте ldap() из @nocobase/app-plugin-auth-ldap/server в auth.plugins в server/config/auth.ts.',
+      'Вход через LDAP включён, но приложение его не обслуживает: добавьте ldap(runtime) из @nocobase/app-plugin-auth-ldap/server в auth.plugins в server/config/auth.ts.',
     loading: 'Загрузка',
     loadError: 'Не удалось загрузить настройки LDAP.',
     retry: 'Повторить',
@@ -87,7 +87,7 @@ const ruRU: AuthLdapResource = {
     test: {
       title: 'Проверить подключение',
       description:
-        'Подключается с указанными выше настройками и выполняет вход служебной учётной записью. Введите имя пользователя, чтобы также найти этого пользователя и подсчитать его группы. Пароль не отправляется, и никто не входит в систему.',
+        'Подключается с указанными выше настройками и выполняет вход сервисной учетной записью. Введите имя пользователя, чтобы также найти этого пользователя и показать его группы и наборы разрешений, которые они дают. Пароль не передается, и никто не входит в систему.',
       username: 'Имя пользователя (необязательно)',
       run: 'Проверить',
       running: 'Проверка…',
@@ -171,9 +171,9 @@ const ruRU: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       'требует плагин авторизации для назначения наборов разрешений; зарегистрируйте его или удалите настройку.',
     ENDPOINT_MISSING:
-      'имеет значение true, но в auth.plugins нет плагина ldap(). Добавьте ldap() из @nocobase/app-plugin-auth-ldap/server в auth.plugins в server/config/auth.ts.',
+      'имеет значение true, но в auth.plugins нет плагина ldap(runtime). Добавьте ldap(runtime) из @nocobase/app-plugin-auth-ldap/server в auth.plugins в server/config/auth.ts.',
     ENDPOINT_DUPLICATE:
-      'имеет значение true, но в auth.plugins больше одного ldap().',
+      'имеет значение true, но в auth.plugins больше одного ldap(runtime).',
     PERMISSION_SET_MISSING:
       'указывает несуществующие наборы разрешений: {{keys}}. Вход пользователей, которые получили бы их, отклоняется, пока они не созданы.',
   },

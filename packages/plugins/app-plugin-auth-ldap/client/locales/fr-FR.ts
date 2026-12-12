@@ -32,7 +32,7 @@ const frFR: AuthLdapResource = {
     issues: 'Configuration à corriger',
     warnings: 'Vérifier la configuration',
     endpointMissing:
-      'La connexion LDAP est activée, mais l’application ne la propose pas : ajoutez ldap() de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
+      'La connexion LDAP est activée, mais l’application ne la propose pas : ajoutez ldap(runtime) de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
     loading: 'Chargement',
     loadError: 'Impossible de charger les paramètres LDAP.',
     retry: 'Réessayer',
@@ -90,7 +90,7 @@ const frFR: AuthLdapResource = {
     test: {
       title: 'Tester la connexion',
       description:
-        'Se connecte avec les paramètres ci-dessus et connecte le compte de service. Saisissez un nom d’utilisateur pour rechercher aussi cet utilisateur et compter ses groupes. Aucun mot de passe n’est envoyé et personne ne se connecte.',
+        'Se connecte avec les paramètres ci-dessus et connecte le compte de service. Saisissez un nom d’utilisateur pour aussi trouver cet utilisateur et lister ses groupes avec les ensembles de permissions qu’ils accordent. Aucun mot de passe n’est envoyé et personne n’est connecté.',
       username: 'Nom d’utilisateur (facultatif)',
       run: 'Tester',
       running: 'Test en cours…',
@@ -175,9 +175,9 @@ const frFR: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       'nécessite le plugin d’autorisation pour attribuer des ensembles d’autorisations ; enregistrez-le ou supprimez ce paramètre.',
     ENDPOINT_MISSING:
-      'est true, mais auth.plugins ne contient aucun plugin ldap(). Ajoutez ldap() de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
+      'est true, mais auth.plugins ne contient aucun plugin ldap(runtime). Ajoutez ldap(runtime) de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
     ENDPOINT_DUPLICATE:
-      'est true, mais auth.plugins contient plusieurs ldap().',
+      'est true, mais auth.plugins contient plusieurs ldap(runtime).',
     PERMISSION_SET_MISSING:
       'cite des ensembles de permissions qui n’existent pas : {{keys}}. Les connexions des utilisateurs qui les recevraient sont refusées tant qu’ils ne sont pas créés.',
   },

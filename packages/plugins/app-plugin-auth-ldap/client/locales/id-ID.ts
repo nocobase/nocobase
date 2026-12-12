@@ -30,7 +30,7 @@ const idID: AuthLdapResource = {
     issues: 'Perbaiki konfigurasi',
     warnings: 'Periksa konfigurasi',
     endpointMissing:
-      'Masuk dengan LDAP diaktifkan, tetapi aplikasi tidak menyediakannya: tambahkan ldap() dari @nocobase/app-plugin-auth-ldap/server ke auth.plugins di server/config/auth.ts.',
+      'Masuk dengan LDAP diaktifkan, tetapi aplikasi tidak menyediakannya: tambahkan ldap(runtime) dari @nocobase/app-plugin-auth-ldap/server ke auth.plugins di server/config/auth.ts.',
     loading: 'Memuat',
     loadError: 'Pengaturan LDAP tidak dapat dimuat.',
     retry: 'Coba lagi',
@@ -87,7 +87,7 @@ const idID: AuthLdapResource = {
     test: {
       title: 'Uji koneksi',
       description:
-        'Menghubungkan dengan pengaturan di atas dan memasukkan akun layanan. Masukkan nama pengguna untuk juga mencari pengguna tersebut dan menghitung grupnya. Tidak ada kata sandi yang dikirim dan tidak ada yang masuk.',
+        'Terhubung dengan pengaturan di atas dan masuk dengan akun layanan. Masukkan nama pengguna untuk juga menemukan pengguna itu serta mencantumkan grupnya beserta set izin yang diberikan grup tersebut. Tidak ada kata sandi yang dikirim dan tidak ada yang masuk.',
       username: 'Nama pengguna (opsional)',
       run: 'Uji',
       running: 'Menguji…',
@@ -171,9 +171,9 @@ const idID: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       'memerlukan plugin otorisasi untuk menetapkan set izin; daftarkan plugin tersebut atau hapus pengaturan ini.',
     ENDPOINT_MISSING:
-      'bernilai true, tetapi auth.plugins tidak memiliki plugin ldap(). Tambahkan ldap() dari @nocobase/app-plugin-auth-ldap/server ke auth.plugins di server/config/auth.ts.',
+      'bernilai true, tetapi auth.plugins tidak memiliki plugin ldap(runtime). Tambahkan ldap(runtime) dari @nocobase/app-plugin-auth-ldap/server ke auth.plugins di server/config/auth.ts.',
     ENDPOINT_DUPLICATE:
-      'bernilai true, tetapi auth.plugins berisi lebih dari satu ldap().',
+      'bernilai true, tetapi auth.plugins berisi lebih dari satu ldap(runtime).',
     PERMISSION_SET_MISSING:
       'menyebut set izin yang tidak ada: {{keys}}. Masuk pengguna yang akan menerimanya ditolak hingga set tersebut dibuat.',
   },

@@ -32,7 +32,7 @@ const deDE: AuthLdapResource = {
     issues: 'Konfiguration korrigieren',
     warnings: 'Konfiguration prüfen',
     endpointMissing:
-      'Die LDAP-Anmeldung ist aktiviert, wird von der Anwendung aber nicht bereitgestellt: Fügen Sie ldap() aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
+      'Die LDAP-Anmeldung ist aktiviert, wird von der Anwendung aber nicht bereitgestellt: Fügen Sie ldap(runtime) aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
     loading: 'Wird geladen',
     loadError: 'Die LDAP-Einstellungen konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
@@ -89,7 +89,7 @@ const deDE: AuthLdapResource = {
     test: {
       title: 'Verbindung testen',
       description:
-        'Verbindet sich mit den obigen Einstellungen und meldet das Dienstkonto an. Geben Sie einen Benutzernamen ein, um auch diesen Benutzer zu suchen und seine Gruppen zu zählen. Es wird kein Passwort gesendet und niemand wird angemeldet.',
+        'Verbindet sich mit den obigen Einstellungen und meldet das Dienstkonto an. Geben Sie einen Benutzernamen ein, um auch diesen Benutzer zu finden und seine Gruppen mit den Berechtigungssätzen aufzulisten, die sie vergeben. Es wird kein Passwort gesendet und niemand angemeldet.',
       username: 'Benutzername (optional)',
       run: 'Testen',
       running: 'Wird getestet…',
@@ -175,9 +175,9 @@ const deDE: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       'benötigt das Autorisierungs-Plugin, um Berechtigungssätze zuzuweisen; registrieren Sie es oder entfernen Sie die Einstellung.',
     ENDPOINT_MISSING:
-      'ist true, aber auth.plugins enthält kein ldap()-Plugin. Fügen Sie ldap() aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
+      'ist true, aber auth.plugins enthält kein ldap(runtime)-Plugin. Fügen Sie ldap(runtime) aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
     ENDPOINT_DUPLICATE:
-      'ist true, aber auth.plugins enthält mehr als ein ldap().',
+      'ist true, aber auth.plugins enthält mehr als ein ldap(runtime).',
     PERMISSION_SET_MISSING:
       'nennt Berechtigungssätze, die nicht existieren: {{keys}}. Anmeldungen von Benutzern, die sie erhalten würden, werden abgelehnt, bis sie angelegt sind.',
   },

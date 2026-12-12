@@ -29,7 +29,7 @@ const koKR: AuthLdapResource = {
     issues: '구성 수정',
     warnings: '구성 확인',
     endpointMissing:
-      'LDAP 로그인은 켜져 있지만 애플리케이션이 이를 제공하지 않습니다. server/config/auth.ts의 auth.plugins에 @nocobase/app-plugin-auth-ldap/server의 ldap()를 추가하세요.',
+      'LDAP 로그인은 켜져 있지만 애플리케이션이 이를 제공하지 않습니다. server/config/auth.ts의 auth.plugins에 @nocobase/app-plugin-auth-ldap/server의 ldap(runtime)를 추가하세요.',
     loading: '불러오는 중',
     loadError: 'LDAP 설정을 불러오지 못했습니다.',
     retry: '다시 시도',
@@ -86,7 +86,7 @@ const koKR: AuthLdapResource = {
     test: {
       title: '연결 테스트',
       description:
-        '위 설정으로 연결하고 서비스 계정으로 로그인합니다. 사용자 이름을 입력하면 해당 사용자도 찾아 소속 그룹 수를 셉니다. 비밀번호는 전송되지 않으며 아무도 로그인하지 않습니다.',
+        '위 설정으로 연결하고 서비스 계정으로 로그인합니다. 사용자 이름을 입력하면 해당 사용자를 찾고, 그 사용자의 그룹과 그룹이 부여하는 권한 세트를 나열합니다. 비밀번호는 전송되지 않으며 아무도 로그인하지 않습니다.',
       username: '사용자 이름(선택)',
       run: '테스트',
       running: '테스트 중…',
@@ -170,8 +170,9 @@ const koKR: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       '권한 집합을 할당하려면 권한 부여 플러그인이 필요합니다. 플러그인을 등록하거나 이 설정을 제거하세요.',
     ENDPOINT_MISSING:
-      'true이지만 auth.plugins에 ldap() 플러그인이 없습니다. server/config/auth.ts의 auth.plugins에 @nocobase/app-plugin-auth-ldap/server의 ldap()를 추가하세요.',
-    ENDPOINT_DUPLICATE: 'true이지만 auth.plugins에 ldap()가 둘 이상 있습니다.',
+      'true이지만 auth.plugins에 ldap(runtime) 플러그인이 없습니다. server/config/auth.ts의 auth.plugins에 @nocobase/app-plugin-auth-ldap/server의 ldap(runtime)를 추가하세요.',
+    ENDPOINT_DUPLICATE:
+      'true이지만 auth.plugins에 ldap(runtime)가 둘 이상 있습니다.',
     PERMISSION_SET_MISSING:
       '존재하지 않는 권한 세트를 지정합니다: {{keys}}. 생성되기 전까지 이를 받게 될 사용자의 로그인은 거부됩니다.',
   },

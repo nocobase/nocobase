@@ -32,7 +32,7 @@ const jaJP: AuthLdapResource = {
     issues: '修正が必要な設定',
     warnings: '設定を確認',
     endpointMissing:
-      'LDAP サインインは有効ですが、アプリケーションが提供していません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap() を追加してください。',
+      'LDAP サインインは有効ですが、アプリケーションが提供していません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap(runtime) を追加してください。',
     loading: '読み込み中',
     loadError: 'LDAP の設定を読み込めませんでした。',
     retry: '再試行',
@@ -89,7 +89,7 @@ const jaJP: AuthLdapResource = {
     test: {
       title: '接続テスト',
       description:
-        '上記の設定で接続し、サービスアカウントでサインインします。ユーザー名を入力すると、そのユーザーも検索し、所属グループ数を数えます。パスワードは送信されず、誰もサインインしません。',
+        '上記の設定で接続し、サービスアカウントでサインインします。ユーザー名を入力すると、そのユーザーを検索し、所属グループとそれらが付与する権限セットを一覧表示します。パスワードは送信されず、誰もサインインしません。',
       username: 'ユーザー名（任意）',
       run: 'テスト',
       running: 'テスト中…',
@@ -174,8 +174,9 @@ const jaJP: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       '権限セットを割り当てるには認可プラグインが必要です。プラグインを登録するか、この設定を削除してください。',
     ENDPOINT_MISSING:
-      'true ですが、auth.plugins に ldap() プラグインがありません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap() を追加してください。',
-    ENDPOINT_DUPLICATE: 'true ですが、auth.plugins に ldap() が複数あります。',
+      'true ですが、auth.plugins に ldap(runtime) プラグインがありません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap(runtime) を追加してください。',
+    ENDPOINT_DUPLICATE:
+      'true ですが、auth.plugins に ldap(runtime) が複数あります。',
     PERMISSION_SET_MISSING:
       '存在しない権限セットを参照しています: {{keys}}。作成されるまで、それらを付与されるユーザーのサインインは拒否されます。',
   },

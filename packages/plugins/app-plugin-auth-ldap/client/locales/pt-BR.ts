@@ -30,7 +30,7 @@ const ptBR: AuthLdapResource = {
     issues: 'Corrija a configuração',
     warnings: 'Verifique a configuração',
     endpointMissing:
-      'O login com LDAP está ativado, mas o aplicativo não o oferece: adicione ldap() de @nocobase/app-plugin-auth-ldap/server a auth.plugins em server/config/auth.ts.',
+      'O login com LDAP está ativado, mas o aplicativo não o oferece: adicione ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins em server/config/auth.ts.',
     loading: 'Carregando',
     loadError: 'Não foi possível carregar as configurações de LDAP.',
     retry: 'Tentar novamente',
@@ -87,7 +87,7 @@ const ptBR: AuthLdapResource = {
     test: {
       title: 'Testar a conexão',
       description:
-        'Conecta com as configurações acima e faz login com a conta de serviço. Informe um nome de usuário para também encontrar esse usuário e contar seus grupos. Nenhuma senha é enviada e ninguém faz login.',
+        'Conecta com as configurações acima e faz login com a conta de serviço. Informe um nome de usuário para também encontrar esse usuário e listar seus grupos com os conjuntos de permissões que concedem. Nenhuma senha é enviada e ninguém faz login.',
       username: 'Nome de usuário (opcional)',
       run: 'Testar',
       running: 'Testando…',
@@ -172,8 +172,9 @@ const ptBR: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       'requer o plugin de autorização para atribuir conjuntos de permissões; registre-o ou remova a configuração.',
     ENDPOINT_MISSING:
-      'é true, mas auth.plugins não tem nenhum plugin ldap(). Adicione ldap() de @nocobase/app-plugin-auth-ldap/server a auth.plugins em server/config/auth.ts.',
-    ENDPOINT_DUPLICATE: 'é true, mas auth.plugins contém mais de um ldap().',
+      'é true, mas auth.plugins não tem nenhum plugin ldap(runtime). Adicione ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins em server/config/auth.ts.',
+    ENDPOINT_DUPLICATE:
+      'é true, mas auth.plugins contém mais de um ldap(runtime).',
     PERMISSION_SET_MISSING:
       'cita conjuntos de permissões que não existem: {{keys}}. Os logins dos usuários que os receberiam são recusados até que sejam criados.',
   },

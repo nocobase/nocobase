@@ -27,7 +27,7 @@ const zhCN: AuthLdapResource = {
     issues: '需要修正的配置',
     warnings: '检查配置',
     endpointMissing:
-      '已启用 LDAP 登录，但应用未提供该服务：请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap()。',
+      '已启用 LDAP 登录，但应用未提供该服务：请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap(runtime)。',
     loading: '加载中',
     loadError: '无法加载 LDAP 设置。',
     retry: '重试',
@@ -84,7 +84,7 @@ const zhCN: AuthLdapResource = {
     test: {
       title: '测试连接',
       description:
-        '使用上方设置连接并登录服务账号。输入用户名可同时查找该用户并统计其所在组数。不会发送密码，也不会有人登录。',
+        '使用上面的设置连接并登录服务账号。输入用户名可同时查找该用户，并列出其所在的组及这些组授予的权限集。不会发送密码，也不会登录任何人。',
       username: '用户名（可选）',
       run: '测试',
       running: '正在测试…',
@@ -162,8 +162,8 @@ const zhCN: AuthLdapResource = {
     AUTHORIZATION_MISSING:
       '需要授权插件才能分配权限集；请注册该插件或删除此设置。',
     ENDPOINT_MISSING:
-      '为 true，但 auth.plugins 中没有 ldap() 插件。请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap()。',
-    ENDPOINT_DUPLICATE: '为 true，但 auth.plugins 中有多个 ldap()。',
+      '为 true，但 auth.plugins 中没有 ldap(runtime) 插件。请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap(runtime)。',
+    ENDPOINT_DUPLICATE: '为 true，但 auth.plugins 中有多个 ldap(runtime)。',
     PERMISSION_SET_MISSING:
       '引用了不存在的权限集：{{keys}}。在创建这些权限集之前，会获得它们的用户将无法登录。',
   },

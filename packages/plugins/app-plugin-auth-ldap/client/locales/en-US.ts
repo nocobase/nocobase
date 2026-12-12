@@ -29,7 +29,7 @@ const enUS = {
     issues: 'Fix the configuration',
     warnings: 'Check the configuration',
     endpointMissing:
-      'LDAP sign-in is on, but the application does not serve it: add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
+      'LDAP sign-in is on, but the application does not serve it: add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
     loading: 'Loading',
     loadError: 'The LDAP settings could not be loaded.',
     retry: 'Retry',
@@ -86,7 +86,7 @@ const enUS = {
     test: {
       title: 'Test the connection',
       description:
-        'Connects with the settings above and signs the service account in. Enter a user name to also find that user and count their groups. No password is sent and nobody signs in.',
+        'Connects with the settings above and signs the service account in. Enter a user name to also find that user and list their groups with the permission sets they give. No password is sent and nobody signs in.',
       username: 'User name (optional)',
       run: 'Test',
       running: 'Testing…',
@@ -169,8 +169,9 @@ const enUS = {
     AUTHORIZATION_MISSING:
       'needs the authorization plugin to assign permission sets; register it or remove the setting.',
     ENDPOINT_MISSING:
-      'is true, but auth.plugins has no ldap() plugin. Add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
-    ENDPOINT_DUPLICATE: 'is true, but auth.plugins holds more than one ldap().',
+      'is true, but auth.plugins has no ldap(runtime) plugin. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
+    ENDPOINT_DUPLICATE:
+      'is true, but auth.plugins holds more than one ldap(runtime).',
     PERMISSION_SET_MISSING:
       'names permission sets that do not exist: {{keys}}. Sign-ins of users who would get them are refused until they are created.',
   },
