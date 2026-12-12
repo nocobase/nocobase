@@ -36,6 +36,12 @@ describe('role data source permission display names', () => {
     await i18n.init({ lng, resources: { 'zh-CN': { translation: zh, billing: { Invoices: '发票' } } } });
     const label = (key: keyof typeof zh) => (lng === 'zh-CN' ? zh[key] : key);
     const defaultName = '{{t("Main")}}';
+    const unsupportedTitles = [
+      '{{t("Orders", { defaultValue: "订单" })}}',
+      '{{t("Invoices", { ns: "billing", count: 2 })}}',
+      '{{t("Payments", { ns: 123 })}}',
+      '{{t("Receipts", { ns: "billing" }, "extra")}}',
+    ];
     const collections = ['Users', 'Roles', 'Departments'].map((key) => ({
       name: key.toLowerCase(),
       title: `{{t("${key}")}}`,
@@ -62,6 +68,7 @@ describe('role data source permission display names', () => {
           data: [
             ...collections,
             { name: 'invoices', title: "{{t('Invoices', { ns: 'billing' })}}", from: 'db2cm', fields: [] },
+            ...unsupportedTitles.map((title, i) => ({ name: `preset_${i}`, title, from: 'db2cm', fields: [] })),
             { name: 'custom', title: '{{t("Users")}}', fields: [] },
           ],
         },
@@ -94,6 +101,9 @@ describe('role data source permission display names', () => {
       within(screen.getByRole('row', { name: /invoices/ })).getByText(lng === 'zh-CN' ? '发票' : 'Invoices'),
     ).toBeInTheDocument();
     expect(within(screen.getByRole('row', { name: /custom/ })).getByText('{{t("Users")}}')).toBeInTheDocument();
+    for (const title of unsupportedTitles) {
+      expect(screen.getByText(title)).toBeInTheDocument();
+    }
     const usersRow = screen.getByRole('row', { name: /\busers\b/ });
     fireEvent.click(within(usersRow).getByText('Configure'));
     fireEvent.click(await screen.findByText('Individual', { exact: true }));

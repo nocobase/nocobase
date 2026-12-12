@@ -63,7 +63,7 @@ const useFormBlockProps = () => {
     ctx.form.setInitialValues({
       resourceName: name,
     });
-  }, [ctx.form, name]);
+  }, [name]);
   return {
     form: ctx.form,
   };

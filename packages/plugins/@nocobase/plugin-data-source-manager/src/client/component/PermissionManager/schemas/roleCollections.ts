@@ -27,15 +27,25 @@ function useCollectionTitleProps({ value }: { value?: string }) {
   if (!marker) {
     return {};
   }
-  // Parse the literal arguments used in collection definitions, including { ns: '...' }.
+  // Only translate t(key) and t(key, { ns }) so other options are never silently dropped.
   try {
-    const [key, options] = JSON5.parse<[unknown, { ns?: unknown }?]>(`[${marker[1]}]`);
-    if (typeof key === 'string') {
-      const ns = options?.ns;
-      if (typeof ns === 'string' || (Array.isArray(ns) && ns.every((item) => typeof item === 'string'))) {
-        return { value: t(key, { ns }) };
-      }
+    const args = JSON5.parse<unknown[]>(`[${marker[1]}]`);
+    const [key, options] = args;
+    if (typeof key !== 'string') {
+      return {};
+    }
+    if (args.length === 1) {
       return { value: t(key) };
+    }
+    if (args.length !== 2 || !options || typeof options !== 'object') {
+      return {};
+    }
+    if (Object.keys(options).length !== 1 || !('ns' in options)) {
+      return {};
+    }
+    const { ns } = options;
+    if (typeof ns === 'string' || (Array.isArray(ns) && ns.every((item) => typeof item === 'string'))) {
+      return { value: t(key, { ns }) };
     }
   } catch {
     // Keep unsupported expressions as display text.
