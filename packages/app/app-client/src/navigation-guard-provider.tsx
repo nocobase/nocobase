@@ -42,8 +42,9 @@ function historyIndex(navigator: Navigator): number | undefined {
  * keep publishing the accepted location until guards allow the new one, so a declined traversal cannot unmount
  * an editor. The navigator is scoped to descendants, never patched on the shared router object.
  *
- * Entries an overlay pushes at the current URL (`overlayEntryState`) pass without asking the guards, whether pushed,
- * replaced, or reached by Back, Forward or `go(-n)`: they open or close the overlay and leave the page in place.
+ * A move that only changes the overlay depth at the current URL (`isOverlayEntryChange`) passes without asking the
+ * guards, whether pushed, replaced, or reached by Back, Forward or `go(-n)`: it opens or closes an overlay and leaves the
+ * page in place. Any change to the URL or to the page's own state is still asked.
  */
 export function NavigationGuardProvider({
   children,

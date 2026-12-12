@@ -25,6 +25,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { NavigationGuardProvider } from '../src/navigation-guard-provider.js';
 import {
+  isOverlayEntryChange,
   overlayEntryDepth,
   overlayEntryState,
   useNavigationGuard,
@@ -155,6 +156,96 @@ describe('host navigation guards', () => {
       expect(screen.getByTestId('outer-location')).toHaveTextContent('/edit'),
     );
     expect(screen.getByRole('textbox')).toHaveValue('Draft');
+  });
+
+  const at = (record: string, depth: number) => ({
+    pathname: '/main/edit',
+    search: '?x=1',
+    hash: '#test',
+    state: depth > 0 ? overlayEntryState({ record }, depth) : { record },
+  });
+  it.each([
+    ['push', [at('A', 1)], 0, 'B', 1],
+    ['replace', [at('A', 1)], 0, 'B', 2],
+    ['pop', [at('B', 0), at('A', 1)], 1, -1, 0],
+    ['pop', [at('B', 0), at('A', 1), at('A', 2)], 2, -2, 0],
+  ] as const)(
+    'asks the page before a %s to another record at the same URL (row %#)',
+    async (action, entries, index, move, depth) => {
+      const leave = vi.fn(() => false);
+      function Page(): ReactElement {
+        const location = useLocation();
+        const navigate = useNavigate();
+        const record = (location.state as { record: string }).record;
+        const go = (): void => {
+          if (typeof move === 'number') void navigate(move);
+          else
+            void navigate(location, {
+              replace: action === 'replace',
+              state: overlayEntryState({ record: move }, depth),
+            });
+        };
+        return (
+          <>
+            <output data-testid='record'>{record}</output>
+            <button onClick={go}>Switch</button>
+            <Editor key={record} decide={leave} />
+          </>
+        );
+      }
+      render(
+        <MemoryRouter
+          basename='/main'
+          initialEntries={[...entries]}
+          initialIndex={index}
+        >
+          <NavigationGuardProvider>
+            <Page />
+          </NavigationGuardProvider>
+        </MemoryRouter>,
+      );
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'Draft' },
+      });
+      fireEvent.click(screen.getByText('Switch'));
+      await waitFor(() =>
+        expect(leave).toHaveBeenCalledWith(expect.objectContaining({ action })),
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(screen.getByTestId('record')).toHaveTextContent('A');
+      expect(screen.getByRole('textbox')).toHaveValue('Draft');
+    },
+  );
+
+  it('compares page state by value and guards states an overlay entry cannot carry', () => {
+    const page = { pathname: '/edit', search: '', hash: '' };
+    const state = { record: { id: 1, tags: ['a'] } };
+    // Browsers hand Back a structured clone of the stored state.
+    const opened = structuredClone(overlayEntryState(state, 1));
+    expect(
+      isOverlayEntryChange({ ...page, state }, { ...page, state: opened }),
+    ).toBe(true);
+    expect(
+      isOverlayEntryChange(
+        { ...page, state: opened },
+        { ...page, state: null },
+      ),
+    ).toBe(false);
+    expect(
+      isOverlayEntryChange(
+        { ...page, state: null },
+        { ...page, state: overlayEntryState(null, 1) },
+      ),
+    ).toBe(true);
+    for (const other of ['record-a', ['a']])
+      expect(
+        isOverlayEntryChange(
+          { ...page, state: other },
+          { ...page, state: overlayEntryState(other, 1) },
+        ),
+      ).toBe(false);
   });
 
   it.each([

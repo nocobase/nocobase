@@ -22,36 +22,76 @@ export interface NavigationAttempt {
 const OVERLAY_ENTRY_KEY = 'nocobaseOverlayEntry';
 
 /**
+ * The page states an overlay entry carries over unchanged: none, or a plain object (the shape `navigate(to, { state })`
+ * callers pass). Any other value cannot sit beside the marker without changing its shape; an overlay over such a page
+ * pushes an entry without it, and the boundary then treats moving to or from that entry as an ordinary navigation.
+ */
+export type OverlayBaseState =
+  Readonly<Record<string, unknown>> | null | undefined;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object') return false;
+  const prototype = Object.getPrototypeOf(value) as unknown;
+  return prototype === Object.prototype || prototype === null;
+}
+
+/**
  * The history state for an entry an overlay pushes over the current location: the location's own state, marked with
  * the overlay's depth (1 for the first overlay, 2 for one opened over it). Push it at the current URL with
  * `navigate(location, { state: overlayEntryState(location.state, depth) })`, so browser Back closes the overlay
  * instead of leaving the page. The boundary lets such entries through without asking the page's guards.
  */
 export function overlayEntryState(
-  state: unknown,
+  state: OverlayBaseState,
   depth: number,
 ): Record<string, unknown> {
-  const base =
-    state !== null && typeof state === 'object'
-      ? (state as Record<string, unknown>)
-      : {};
-  return { ...base, [OVERLAY_ENTRY_KEY]: depth };
+  return { ...(isPlainObject(state) ? state : {}), [OVERLAY_ENTRY_KEY]: depth };
 }
 
 /** The overlay depth an entry's history state carries, 0 for an ordinary entry. */
 export function overlayEntryDepth(state: unknown): number {
-  const depth =
-    state !== null && typeof state === 'object'
-      ? (state as Record<string, unknown>)[OVERLAY_ENTRY_KEY]
-      : undefined;
+  const depth = isPlainObject(state) ? state[OVERLAY_ENTRY_KEY] : undefined;
   return typeof depth === 'number' && Number.isInteger(depth) && depth > 0
     ? depth
     : 0;
 }
 
+/** The page's own part of an entry's state: the overlay marker removed, and an empty object read as no state. */
+function pageState(state: unknown): unknown {
+  if (!isPlainObject(state)) return state ?? undefined;
+  const { [OVERLAY_ENTRY_KEY]: _marker, ...rest } = state;
+  return Object.keys(rest).length > 0 ? rest : undefined;
+}
+
 /**
- * Whether moving between two locations only opens or closes overlays: the same pathname, search and hash, with at
- * least one side an overlay entry. Such a move leaves the page in place, so the page's guards are not asked.
+ * Structural equality of history states. Browsers store a structured clone, so an entry reached by Back holds an equal
+ * copy, not the same object. Only plain objects, arrays and primitives compare by value; any other object is equal only
+ * to itself, which errs towards asking the guards.
+ */
+function sameState(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+      return false;
+    return a.every((item, index) => sameState(item, b[index]));
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (key) =>
+        Object.prototype.hasOwnProperty.call(b, key) &&
+        sameState(a[key], b[key]),
+    )
+  );
+}
+
+/**
+ * Whether moving between two locations only opens or closes overlays: the same pathname, search and hash, a different
+ * overlay depth, and otherwise equal state. Such a move leaves the page in place, so the page's guards are not asked.
+ * A move that keeps the depth, or changes the page's own state (another record at the same URL), is an ordinary
+ * navigation.
  */
 export function isOverlayEntryChange(
   from: Pick<Location, 'pathname' | 'search' | 'hash' | 'state'>,
@@ -61,7 +101,8 @@ export function isOverlayEntryChange(
     (to.pathname ?? from.pathname) === from.pathname &&
     (to.search ?? '') === from.search &&
     (to.hash ?? '') === from.hash &&
-    (overlayEntryDepth(from.state) > 0 || overlayEntryDepth(to.state) > 0)
+    overlayEntryDepth(from.state) !== overlayEntryDepth(to.state) &&
+    sameState(pageState(from.state), pageState(to.state))
   );
 }
 
