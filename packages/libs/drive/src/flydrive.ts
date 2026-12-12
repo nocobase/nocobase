@@ -76,7 +76,14 @@ function createDriver(disk: AppDriveDiskDefinition): DriverContract {
     return createOssDriver(disk);
   }
 
-  return createS3Driver(disk);
+  if (disk.driver === 's3') {
+    return createS3Driver(disk);
+  }
+
+  // A disk without a known driver used to become an S3 disk silently; name the problem instead.
+  throw new Error(
+    `Drive disk driver "${String((disk as { driver?: unknown }).driver)}" is not supported; use "fs", "s3", "oss" or a factory function.`,
+  );
 }
 
 function createFsDriver(disk: FsDriveDiskConfig): DriverContract {
@@ -110,10 +117,11 @@ function createS3Driver(disk: S3DriveDiskConfig): DriverContract {
   return new S3Driver(options);
 }
 
+/** Without both keys the AWS SDK's default chain applies, such as an IAM role, its environment or its profile. */
 function createS3Credentials(
   disk: S3DriveDiskConfig,
 ): S3ClientConfig['credentials'] {
-  const { accessKeyId, secretAccessKey } = disk.credentials;
+  const { accessKeyId, secretAccessKey } = disk.credentials ?? {};
   if (!accessKeyId || !secretAccessKey) {
     return undefined;
   }

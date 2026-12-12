@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineAuditConfig } from '@nocobase/audit';
 import { AppConfig } from '@nocobase/app-server/config';
+import { parseDriveDiskConfig } from '@nocobase/drive';
 import { describe, expect, it } from 'vitest';
 
 // `pnpm nocobase config init` writes config.yml from this file: it replaces the instruction on the first line with
@@ -93,6 +94,36 @@ describe('config.example.yml', () => {
             },
           },
         },
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+  it('keeps object storage opt-in and ships an S3 disk example its driver accepts', async () => {
+    const active = new AppConfig().loadFile(
+      fileURLToPath(new URL('../../config.example.yml', import.meta.url)),
+    );
+    await active.loadAll();
+    expect(active.get('drive')).toBeUndefined();
+    const example = (await read()).match(/^# drive:\n(?:# {2,}.*\n)+/m)?.[0];
+    expect(example).toBeDefined();
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), 'drive-config-example-'),
+    );
+    try {
+      const file = path.join(directory, 'config.yml');
+      await writeFile(file, example!.replace(/^# ?/gm, ''));
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      const drive = config.get<{
+        default: string;
+        disks: Record<string, unknown>;
+      }>('drive')!;
+      expect(drive.default).toBe('s3');
+      expect(parseDriveDiskConfig(drive.disks.s3)).toMatchObject({
+        driver: 's3',
+        bucket: 'my-bucket',
+        visibility: 'private',
       });
     } finally {
       await rm(directory, { recursive: true, force: true });

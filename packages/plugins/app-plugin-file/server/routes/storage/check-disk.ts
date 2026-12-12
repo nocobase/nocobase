@@ -15,7 +15,8 @@ import {
 import { Hono } from 'hono';
 import {
   FILE_STORAGE_CHECK,
-  runCheck,
+  checkDiskAudit,
+  noStore,
   CheckResultSchema,
   DiskParams,
   DOMAIN,
@@ -23,7 +24,6 @@ import {
   accessDescription,
   requireStorageAccess,
   storageRouteState,
-  selectStorageDisk,
 } from '@nocobase/app-plugin-file/server/route-kit';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -34,7 +34,7 @@ import {
 const route: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes<AppPluginApplication>((app) => {
     const { container } = app;
-    const { checks, disks } = storageRouteState(app);
+    const { check, disks } = storageRouteState(app);
     const router = new Hono<AuthorizationEnv>();
     if (
       !container.has(authenticationToken) ||
@@ -48,6 +48,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       .onError((error, context) => apiErrorHandler(error, context))
       .post(
         '/file/disks/:disk/check',
+        noStore,
         authentication.required(),
         authorization.middleware(),
         requireStorageAccess,
@@ -62,11 +63,12 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             });
           await next();
         },
+        checkDiskAudit,
         describeRoute({
           tags,
           summary: 'Check a disk',
           operationId: 'fileCheckDisk',
-          description: `Writes a temporary file under the disk's \`nocobase-check/\` directory, reads it back and compares it, asks for its URL, and deletes it, reporting each step. No other file is touched, and only this application instance is checked. A disk whose configuration is incomplete is not contacted: its first step fails with \`CONFIG_INCOMPLETE\`. A failure names a fixed reason and the error's own name, never its message. ${accessDescription} The check also requires the \`settings:file-storage/check\` grant, else 403 \`FILE_STORAGE_CHECK_REQUIRED\`.`,
+          description: `Writes a temporary file under the disk's \`nocobase-check/\` directory, reads it back and compares it, asks for its URL, and deletes it, reporting each step. No other file is touched, and only this application instance is checked. Each step fails with \`TimeoutError\` after 15 seconds, and a request for a disk that is already being checked on this instance waits for that check instead of starting another. A disk whose configuration is incomplete is not contacted: its first step fails with \`CONFIG_INCOMPLETE\`. A failure names a fixed reason and the error's own name, never its message. ${accessDescription} The check also requires the \`settings:file-storage/check\` grant, else 403 \`FILE_STORAGE_CHECK_REQUIRED\`.`,
           responses: {
             200: dataResponse(CheckResultSchema, 'The steps of the check.'),
             ...apiErrorResponses,
@@ -87,17 +89,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
               domain: DOMAIN,
               message: `Disk "${name}" is not configured.`,
             });
-          const result = await runCheck({
-            disk,
-            // Resolved only for a complete disk, so an incomplete one answers CONFIG_INCOMPLETE even when Drive cannot be
-            // created.
-            drive: {
-              use: (name) => selectStorageDisk(app, name),
-            },
-            log: (message) => console.error(message),
-          });
-          checks.set(disk.name, result);
-          return context.json({ data: result });
+          return context.json({ data: await check(disk) });
         },
       );
     return new Hono().route('/', router);

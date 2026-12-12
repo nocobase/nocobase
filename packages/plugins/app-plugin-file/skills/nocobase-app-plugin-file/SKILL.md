@@ -109,8 +109,8 @@ const fileRoutes: ReturnType<typeof defineFileRepositoryApiRoutes> =
           findMany: { maxLimit: 100 },
           findOne: {},
           deleteOne: {},
-          uploadOne: { maxSize: 5 * 1024 * 1024 },
-          uploadMany: { maxSize: 20 * 1024 * 1024 },
+          uploadOne: {},
+          uploadMany: { maxFiles: 10 },
         },
       },
     ],
@@ -128,7 +128,7 @@ Every exposed action appears in the application's API document at `/api/swagger/
 
 An upload supplies no caller fields, so it binds a Policy derived from this one: the `create` scope and defaults are inherited and the field allowlist is replaced by the file columns. `create: false` therefore forbids uploading as well as creating metadata — decided, with the principal, before the body limit, the content type or the multipart body is read, so a refused upload answers `403 WRITE_FORBIDDEN` (domain `app`) and stores nothing — and a `create.defaults` of `{ ownerId }` is stamped onto uploaded rows — which is what keeps an uploaded file inside the same scope `findMany` reads. The content route under `accessPath` is the exception: it is public and this Policy does not reach it.
 
-Content is GET `<accessPath>/<uuid>.<ext>` outside `/api`, omitting the dot when extensionless. Stream returns full bytes as an attachment; redirect returns a public storage URL or a five-minute signed URL. A disk without URL support requires stream mode; there is no automatic fallback.
+Content is GET `<accessPath>/<uuid>.<ext>` outside `/api`, omitting the dot when extensionless. It serves a record only when its `disk` is the exposure's disk and its `key` is exactly `<storagePrefix>/<uuid>.<ext>` (`<uuid>.<ext>` for the root), so a record written through a broad create or update Policy cannot read other files on the disk. Stream returns full bytes as an attachment; redirect returns a public storage URL or a five-minute signed URL. Every upload stores `Content-Disposition: attachment` with the object and signed URLs request it again, so a storage URL never renders HTML on the storage origin. A disk without URL support requires stream mode; there is no automatic fallback.
 
 These are public routes. For restricted files, register App-owned authentication and authorization on the paths each contribution owns before mounting it — `/<name>/<action>` per exposed API action, `<accessPath>/*` for content. Never `router.use('*', ...)` in a contribution router: contributions share the mounted router, so it also guards the SPA and every contribution mounted after yours. Check the operation and record/parent-record access; a login page, private disk, Client filter or Policy field allowlist is not authentication. Add scoped middleware and principal-based Policy to the generated routes first. If an existing contract needs an adapter, extend that module using the public Server manager and retain its authorization checks; missing built-in authentication alone is not a reason to replace the routes. Never trust browser-supplied ownership.
 
@@ -183,7 +183,7 @@ Both public Server entry points normalize and validate the prefix before using s
 
 `storagePrefix` is static, trusted Server configuration. Never copy it from request body/query fields or allow a client to choose an arbitrary path. Date/tenant/record callbacks are not supported. The Client repository and upload inputs have no storage path option. Continue using ordinary uploads so the plugin creates metadata and cleans up actual keys on failure or transaction rollback.
 
-File records save the complete `key`. Changing `storagePrefix` affects new uploads only; keep old objects and records unchanged. Downloads and public/signed storage URLs use each record's original disk/key. No database migration or data movement is needed. Test default, nested and root uploads, invalid configuration, old-file access after changing configuration, and actual-key cleanup.
+File records save the complete `key`. Changing `storagePrefix` affects new uploads only, and the content route then serves only keys under the new prefix: move old objects and update their records' `key` together, or keep the prefix. The Server repository's `getStorageUrl()` still uses each record's own disk/key. Test default, nested and root uploads, invalid configuration, content access after changing configuration, and actual-key cleanup.
 
 ## Server and Client services
 
@@ -307,7 +307,7 @@ Verify upload → query → contentUrl → identical downloaded bytes, including
 
 For preview integration or changes, verify each of PDF/DOCX/XLSX/PPTX with real files in development and a served production build. Check relative same-origin URLs, an authorized and unauthorized session, cross-origin CORS success/failure, failed requests and invalid documents, and `download={false}`. Close or switch files while loading and after a failure: pending requests must abort, viewers must be destroyed, and the next file must render without stale state. Verify PDF in a headed browser: previewing and paging a PDF must keep the top-level URL and the session. In a headless browser without a PDF viewer, a download or an `about:blank` tab is a browser limitation: record the browser and its mode and retry headed before reporting a component defect. A login redirect points to the content route or the session. Unit mocks and a successful build do not establish document rendering fidelity.
 
-- Upload defaults are 5 MiB single / 20 MiB batch for the whole multipart body, including overhead. Direct Server uploads have no HTTP limit; UI maxSize checks an individual file. The Client supplies the multipart boundary.
+- Without `maxSize`, HTTP uploads follow the exposure disk's `drive.disks.<disk>.maxFileSizeMb` (default 20 MiB) for every file, read per request, and refuse a larger file with 413 `FILE_TOO_LARGE`; a batch carries at most `uploadMany.maxFiles` files (default 20, else 400 `TOO_MANY_FILES`). An explicit `maxSize` caps the whole multipart body in bytes instead. Direct Server uploads have no HTTP limit; UI maxSize checks an individual file. The Client supplies the multipart boundary.
 - Upload failures use the standard `/api` error body with domain `file`; branch on `error.reason` (`ApiClientError.reason` in the Client), never on `message`. A successful upload answers 201.
 - BODY_TOO_LARGE (413) and UNSUPPORTED_MEDIA_TYPE (415): reduce request size or adjust route limits; send `multipart/form-data`. INVALID_MULTIPART/INVALID_FILE/INVALID_FILES (400): send native File values and a nonempty batch. PRINCIPAL_REQUIRED (403): a Policy function needs a resolved principal.
 - INVALID_FILE_COLLECTION: first compare the migration name, route collection and Server repository argument; then await collections.get(logicalName) and check the active connection and generated metadata. SQLite physical text does not imply a broken datetime definition. Fix the specific lookup, metadata or schema problem and retry the same upload; do not bypass File Repository. Use a new migration for corrections to already-merged history.
@@ -318,7 +318,7 @@ There is no built-in route authentication, row ACL, Range/206, ETag, conditional
 
 ## Per-disk upload limits
 
-Issue, comment and Agent conversation attachments check `drive.disks.<name>.maxFileSizeMb` (positive integer MiB, default 20) using the shared `assertFileUploadSize` helper before writing bytes. Oversized attachments return 413 `FILE_TOO_LARGE` in domain `file`, with `maxFileSizeMb` metadata. Other File Repository callers retain their own size policies, and public routes retain the 5 MiB single / 20 MiB batch request-body defaults.
+Issue, comment and Agent conversation attachments check `drive.disks.<name>.maxFileSizeMb` (positive integer MiB, default 20) using the shared `assertFileUploadSize` helper before writing bytes. Oversized attachments return 413 `FILE_TOO_LARGE` in domain `file`, with `maxFileSizeMb` metadata. File Repository upload routes follow the same disk limit unless an exposure sets `maxSize`; direct Server callers retain their own size policies.
 
 The runtime embeds sanitized `drive.uploadLimits` in the page's public configuration, exposing only disk names and numeric limits. The Client provider reads it synchronously, with no startup request. `useFileUploadLimit(disk?)` reads that snapshot, or returns the default 20 MiB when there is no application context or published snapshot. Restart and reload after changing limits; raise reverse proxy request-body limits to allow the multipart envelope.
 
@@ -333,7 +333,7 @@ Two grants govern it, both granted to roles in the permission workspace: the pag
 | `GET /api/file/storage`             | `page:file-storage/access`                       | `{ defaultDisk, canCheck, disks, usages }`                                      |
 | `POST /api/file/disks/{disk}/check` | the page grant and `settings:file-storage/check` | `{ disk, ok, checkedAt, steps: [{ step, status, detail, reason, errorName }] }` |
 
-Responses are built field by field: they never contain credentials, secrets, endpoint user information or an absolute path on the server; a local directory is shown relative to the application directory, and one outside it is only flagged. A failed step reports a fixed `reason` (`CONFIG_INCOMPLETE`, `WRITE_FAILED`, `READ_FAILED`, `CONTENT_MISMATCH`, `URL_FAILED`, `DELETE_FAILED`, `DISK_UNAVAILABLE`) and the error's own name or code, never its message; the raw error goes to the server log. A disk whose configuration is incomplete, such as the template's `s3` disk without a bucket, is not contacted. The latest check of each disk is kept in memory on the instance that ran it and is forgotten on restart; with several instances only the instance that answered is checked.
+Responses are built field by field: they never contain credentials, secrets, endpoint user information or an absolute path on the server; a local directory is shown relative to the application directory, and one outside it is only flagged. A failed step reports a fixed `reason` (`CONFIG_INCOMPLETE`, `WRITE_FAILED`, `READ_FAILED`, `CONTENT_MISMATCH`, `URL_FAILED`, `DELETE_FAILED`, `DISK_UNAVAILABLE`) and the error's own name or code, never its message; the raw error goes to the server log. A disk whose configuration is incomplete, such as an `s3` disk without a bucket, is not contacted. Each step fails with `TimeoutError` after 15 seconds; a check of a disk that is already being checked on the instance waits for that check instead of starting another; every check is recorded in the audit log with the disk as its target; and a `DELETE_FAILED` step names the temporary key left behind. Both responses carry `Cache-Control: private, no-store`. Each setting's `sources` entry, including `sources.urls` for how files are downloaded, is `config` for a value from config.yml, the configuration store, a deployment file or the environment, `code` for the application's code, and `default` for Drive's own default. A feature's `stats` count the records on the disk it uses now, and `stats.disks` breaks the Collection down by every disk its records name, so files left on a previous default disk stay visible. The latest check of each disk is kept in memory on the instance that ran it and is forgotten on restart; with several instances only the instance that answered is checked.
 
 A plugin or application declares each feature that stores files from a service provider's `boot()`:
 
@@ -365,4 +365,4 @@ Run `pnpm nocobase plugin eject file --list` to see the units this plugin publis
 
 Pages: `fileStorage`.
 
-File repository operations, uploads and content URLs are generated from the application’s file exposure configuration. Change them at the `defineFileRepositoryRoutes` declaration in your application.
+File repository operations, uploads and content URLs are generated from the application’s file exposure configuration. Change them at the `defineFileRepositoryApiRoutes` declaration in your application.

@@ -23,9 +23,12 @@ import type { RepositoryPolicy } from '@nocobase/db';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { limitBytes, type DriveUploadLimit } from '../shared/upload-limits.js';
 import {
+  attachmentDisposition,
   FileRepositoryError,
   normalizeAccessPath,
+  objectKey,
   normalizeStoragePrefix,
   normalizeFileRecord,
   validMime,
@@ -39,11 +42,29 @@ import {
   uploadOneResultSchema,
 } from './schemas.js';
 import { serverFileRepositoryManagerToken } from './token.js';
+import { assertFileUploadSize } from './upload-limits.js';
 
 export interface FileRepositoryApiActions extends RepositoryApiActions {
+  /**
+   * `maxSize` caps the whole multipart body in bytes. Omitted, the body may hold one file of the disk's
+   * `drive.disks.<disk>.maxFileSizeMb` plus the multipart envelope, and a larger file is refused.
+   */
   readonly uploadOne?: { readonly maxSize?: number };
-  readonly uploadMany?: { readonly maxSize?: number };
+  /**
+   * `maxSize` caps the whole multipart body in bytes. Omitted, each file may have the disk's
+   * `drive.disks.<disk>.maxFileSizeMb` and the body `maxFiles` such files plus the multipart envelope. `maxFiles`
+   * caps how many files one request carries; it defaults to {@link DEFAULT_UPLOAD_MANY_MAX_FILES}.
+   */
+  readonly uploadMany?: {
+    readonly maxSize?: number;
+    readonly maxFiles?: number;
+  };
 }
+
+/** How many files one `uploadMany` request may carry when the exposure does not say. */
+export const DEFAULT_UPLOAD_MANY_MAX_FILES = 20;
+/** Room for one multipart part's boundary and headers, such as a long file name, on top of its bytes. */
+const MULTIPART_PART_OVERHEAD = 16 * 1024;
 export interface FileRepositoryApiExposure<P = unknown> {
   readonly name: string;
   readonly collection?: string;
@@ -123,19 +144,27 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
     )
       throw new Error('Invalid file accessMode.');
     const { uploadOne, uploadMany, ...actions } = entry.actions;
-    for (const upload of [uploadOne, uploadMany]) {
+    for (const [upload, allowed] of [
+      [uploadOne, ['maxSize']],
+      [uploadMany, ['maxSize', 'maxFiles']],
+    ] as const) {
       if (upload === undefined) continue;
       if (
         !upload ||
         typeof upload !== 'object' ||
-        Object.keys(upload).some((key) => key !== 'maxSize')
+        Object.keys(upload).some(
+          (key) => !(allowed as readonly string[]).includes(key),
+        )
       )
         throw new Error('Invalid upload action configuration.');
-      if (
-        upload.maxSize !== undefined &&
-        (!Number.isSafeInteger(upload.maxSize) || upload.maxSize <= 0)
-      )
-        throw new Error('maxSize must be a positive safe integer.');
+      for (const key of allowed) {
+        const value = (upload as Record<string, unknown>)[key];
+        if (
+          value !== undefined &&
+          (!Number.isSafeInteger(value) || (value as number) <= 0)
+        )
+          throw new Error(`${key} must be a positive safe integer.`);
+      }
     }
     return {
       ...entry,
@@ -246,8 +275,23 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
           // input and nothing is ever written to storage on its behalf. The Repository that step binds reaches the
           // handler through the request's own Context, which every handler in the chain shares.
           const authorized = new WeakMap<Context, ServerFileRepository>();
-          const maxSize =
-            config.maxSize ?? (action === 'uploadOne' ? 5 : 20) * 1024 * 1024;
+          const maxFiles =
+            action === 'uploadMany'
+              ? (entry.uploadMany?.maxFiles ?? DEFAULT_UPLOAD_MANY_MAX_FILES)
+              : 1;
+          // An explicit `maxSize` caps the body as it always has. Without one, the disk's own limit applies to every
+          // file and is read per request, so it is the value the file storage page and upload fields show.
+          const limits = (): { body: number; file?: DriveUploadLimit } => {
+            if (config.maxSize !== undefined) return { body: config.maxSize };
+            const file = app.container
+              .resolve(driveManagerToken)
+              .getUploadLimit(entry.disk);
+            return {
+              body: maxFiles * (limitBytes(file) + MULTIPART_PART_OVERHEAD),
+              file,
+            };
+          };
+          const fileLimit = new WeakMap<Context, DriveUploadLimit>();
           router.post(
             `/${entry.name}/${action}`,
             async (c, next) => {
@@ -278,20 +322,24 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
               authorized.set(c, resolve(app, entry, policy));
               await next();
             },
-            describeUpload(entry.name, action, maxSize),
-            bodyLimit({
-              maxSize,
-              onError: (c) =>
-                apiErrorHandler(
-                  uploadError(
-                    'INVALID_ARGUMENT',
-                    'BODY_TOO_LARGE',
-                    'Upload request body is too large.',
-                    413,
+            describeUpload(entry.name, action, config.maxSize, maxFiles),
+            async (c, next) => {
+              const { body, file } = limits();
+              if (file) fileLimit.set(c, file);
+              return bodyLimit({
+                maxSize: body,
+                onError: (context) =>
+                  apiErrorHandler(
+                    uploadError(
+                      'INVALID_ARGUMENT',
+                      'BODY_TOO_LARGE',
+                      'Upload request body is too large.',
+                      413,
+                    ),
+                    context,
                   ),
-                  c,
-                ),
-            }),
+              })(c, next);
+            },
             async (c) => {
               const writable = authorized.get(c);
               if (!writable)
@@ -321,6 +369,7 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
                 );
               }
               const value = body.file;
+              const limit = fileLimit.get(c);
               if (action === 'uploadOne') {
                 if (!(value instanceof File))
                   throw uploadError(
@@ -328,6 +377,7 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
                     'INVALID_FILE',
                     'Exactly one File is required.',
                   );
+                if (limit) assertFileUploadSize(value, limit);
                 // Every successful upload creates a file record.
                 return c.json(
                   {
@@ -354,6 +404,15 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
                   'INVALID_FILES',
                   'At least one File is required.',
                 );
+              if (uploads.length > maxFiles)
+                throw uploadError(
+                  'INVALID_ARGUMENT',
+                  'TOO_MANY_FILES',
+                  `An upload may carry at most ${maxFiles} files.`,
+                );
+              if (limit)
+                for (const upload of uploads as File[])
+                  assertFileUploadSize(upload, limit);
               return c.json(
                 {
                   data: decorate(
@@ -382,13 +441,20 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
             );
           if (!match) return c.notFound();
           const record = await files.findOne({ filter: { id: match[1] } });
-          if (!record || record.ext !== (match[2] ?? '')) return c.notFound();
-          const disk = app.container
-            .resolve(driveManagerToken)
-            .use(record.disk);
-          if (!(await disk.exists(record.key))) return c.notFound();
+          // The route serves only what this exposure's own uploads write: its disk, and exactly the key an upload
+          // composes from the record's id and extension. Any other record a broad create or update Policy lets a
+          // caller write, such as one naming `config-store.yml` beside the objects directory, is not found.
+          if (
+            !record ||
+            record.ext !== (match[2] ?? '') ||
+            record.disk !== entry.disk ||
+            record.key !== objectKey(entry.storagePrefix, record)
+          )
+            return c.notFound();
+          const disk = app.container.resolve(driveManagerToken).use(entry.disk);
           c.header('Cache-Control', 'private, no-store');
           if (entry.accessMode === 'redirect') {
+            // The storage answers a missing object itself, so it is not asked twice.
             const url = await files.getStorageUrl(record);
             const publicBasePath = app.publicBasePath ?? '';
             // Check the final target after the host rewrites root-relative redirects.
@@ -410,13 +476,14 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
               );
             return c.redirect(url, 302);
           }
+          if (!(await disk.exists(record.key))) return c.notFound();
           c.header('Content-Type', validMime(record.mimeType));
           c.header('Content-Length', String(record.size));
           c.header('X-Content-Type-Options', 'nosniff');
           c.header('Content-Security-Policy', "sandbox; default-src 'none'");
           c.header(
             'Content-Disposition',
-            `attachment; filename*=UTF-8''${encodeURIComponent(Buffer.from(record.filename).toString('utf8')).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+            attachmentDisposition(record.filename),
           );
           return c.body(
             Readable.toWeb(
@@ -438,16 +505,21 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
 function describeUpload(
   exposure: string,
   action: 'uploadOne' | 'uploadMany',
-  maxSize: number,
+  maxSize: number | undefined,
+  maxFiles: number,
 ): MiddlewareHandler {
   const one = action === 'uploadOne';
+  const size =
+    maxSize === undefined
+      ? `${one ? 'one file' : `at most ${maxFiles} files, each`} no larger than the disk's \`maxFileSizeMb\``
+      : `at most ${maxSize} bytes${one ? '' : ` with at most ${maxFiles} files`}`;
   return describeRoute({
     tags: [`${exposure.charAt(0).toUpperCase()}${exposure.slice(1)}`],
     summary: one
       ? `Upload a file to ${exposure}`
       : `Upload several files to ${exposure}`,
     operationId: `${exposure}${action.charAt(0).toUpperCase()}${action.slice(1)}`,
-    description: `${one ? 'Stores one file and creates its file record.' : 'Stores every file and creates their file records in one write; if any of them fails, none is kept.'} The body is \`multipart/form-data\` of at most ${maxSize} bytes. The exposure's Policy decides whether the caller may create records, before the body is read. The record's \`contentUrl\` serves the content; that route is public to anyone holding the URL.`,
+    description: `${one ? 'Stores one file and creates its file record.' : 'Stores every file and creates their file records in one write; if any of them fails, none is kept.'} The body is \`multipart/form-data\` of ${size}. The exposure's Policy decides whether the caller may create records, before the body is read. The record's \`contentUrl\` serves the content; that route is public to anyone holding the URL.`,
     requestBody: {
       required: true,
       content: {
@@ -464,7 +536,7 @@ function describeUpload(
       ...apiErrorResponses,
       400: apiErrorResponse(
         400,
-        `The body is not valid multipart (\`INVALID_MULTIPART\`) or ${one ? 'does not hold exactly one `file` (`INVALID_FILE`)' : 'holds no `file` or a `file` field that is not a file (`INVALID_FILES`)'}.`,
+        `The body is not valid multipart (\`INVALID_MULTIPART\`) or ${one ? 'does not hold exactly one `file` (`INVALID_FILE`)' : `holds no \`file\` or a \`file\` field that is not a file (\`INVALID_FILES\`), or more than ${maxFiles} files (\`TOO_MANY_FILES\`)`}.`,
       ),
       403: apiErrorResponse(
         403,
@@ -472,7 +544,9 @@ function describeUpload(
       ),
       413: apiErrorResponse(
         413,
-        `The body exceeds ${maxSize} bytes (\`BODY_TOO_LARGE\`).`,
+        maxSize === undefined
+          ? "The body exceeds what the disk's limit allows (`BODY_TOO_LARGE`), or a file is larger than the disk's `maxFileSizeMb` (`FILE_TOO_LARGE`)."
+          : `The body exceeds ${maxSize} bytes (\`BODY_TOO_LARGE\`).`,
       ),
       415: apiErrorResponse(
         415,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { CheckResult, DiskDescription } from './storage.js';
+import type { FileUsageStats } from './repository.js';
 import type { FileUsageDescription } from './usages.js';
 
 // Schemas of the file storage routes in the API document at `/api/swagger/docs`. The responses are annotated with the
@@ -49,7 +50,9 @@ export const CheckResultSchema: z.ZodType<CheckResult> = z
   .object({
     disk: z.string(),
     ok: z.boolean().meta({ description: 'Whether every step passed.' }),
-    checkedAt: z.string().meta({ description: 'ISO 8601 time of the check.' }),
+    checkedAt: z.iso
+      .datetime()
+      .meta({ description: 'ISO 8601 time of the check.' }),
     steps: z.array(checkStepSchema),
   })
   .meta({ ref: 'FileStorageCheckResult' });
@@ -65,14 +68,17 @@ const diskSchema: z.ZodType<
       outsideApp: z.boolean(),
       bucket: z.string().nullable(),
       region: z.string().nullable(),
-      endpointHost: z.string().nullable(),
+      endpointHost: z.string().nullable().meta({
+        description:
+          'The host of an S3 custom endpoint or an OSS custom domain, without user information.',
+      }),
     })
     .meta({
       description:
         'A summary of where files are stored. A local directory is relative to the application directory; one outside it is only flagged. No credentials and no absolute path are ever included.',
     }),
   visibility: z.enum(['public', 'private']).nullable(),
-  maxFileSizeMb: z.number().int(),
+  maxFileSizeMb: z.number().int().positive(),
   urls: z.enum(['application', 'public', 'signed']).meta({
     description:
       'How files are downloaded: served by the application, at a public URL, or at a signed URL.',
@@ -96,6 +102,10 @@ const diskSchema: z.ZodType<
     location: source,
     visibility: source,
     maxFileSizeMb: source,
+    urls: source.meta({
+      description:
+        'Where the settings deciding `urls` come from: the visibility and, for a local disk, its public URL.',
+    }),
   }),
   lastCheck: CheckResultSchema.nullable().meta({
     description:
@@ -103,10 +113,10 @@ const diskSchema: z.ZodType<
   }),
 });
 
+const count = z.number().int().nonnegative();
+
 const usageSchema: z.ZodType<
-  FileUsageDescription & {
-    readonly stats: { readonly files: number; readonly bytes: number } | null;
-  }
+  FileUsageDescription & { readonly stats: FileUsageStats | null }
 > = z.object({
   id: z.string(),
   title: text,
@@ -122,11 +132,20 @@ const usageSchema: z.ZodType<
       "`authenticated`: through the plugin's own routes, which check permission. `public`: through a public content URL anyone holding it can open.",
   }),
   stats: z
-    .object({ files: z.number().int(), bytes: z.number() })
+    .object({
+      files: count,
+      bytes: count,
+      disks: z
+        .array(z.object({ disk: z.string(), files: count, bytes: count }))
+        .meta({
+          description:
+            "Every disk the Collection's records name, with their count and total size, including files left on a disk the feature no longer writes to.",
+        }),
+    })
     .nullable()
     .meta({
       description:
-        'How many records the file Collection holds and their total size in bytes; null when they could not be counted.',
+        "How many of the file Collection's records are on `disk` and their total size in bytes; null when they could not be counted.",
     }),
 });
 
@@ -138,7 +157,7 @@ export interface FileStorageView {
     readonly lastCheck: CheckResult | null;
   })[];
   readonly usages: readonly (FileUsageDescription & {
-    readonly stats: { readonly files: number; readonly bytes: number } | null;
+    readonly stats: FileUsageStats | null;
   })[];
 }
 

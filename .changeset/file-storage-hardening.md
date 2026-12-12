@@ -1,0 +1,16 @@
+---
+'@nocobase/app-plugin-file': patch
+'@nocobase/drive': patch
+'@nocobase/app-server': patch
+'@nocobase/app-template-default': patch
+---
+
+Harden file storage and make it start cleanly.
+
+`@nocobase/app-plugin-file`: the content route under `accessPath` now serves a record only when its `disk` is the exposure's disk and its `key` is exactly `<storagePrefix>/<uuid>.<ext>` (`<uuid>.<ext>` at the root), so a record written through a broad create or update Policy can no longer read other files on the disk, such as `config-store.yml` under the storage directory. Content URLs of objects stored under an earlier `storagePrefix` answer 404 until the objects are moved and their records updated. Every upload stores `Content-Disposition: attachment` with the object and signed redirect URLs request it again, so redirect mode no longer lets an uploaded HTML file run on the storage origin. Stored filenames also drop C1 controls and bidirectional formatting characters and are capped at 255 characters. Without an explicit `maxSize`, `uploadOne` and `uploadMany` follow the exposure disk's `drive.disks.<disk>.maxFileSizeMb` for every file (413 `FILE_TOO_LARGE`), and `uploadMany` accepts at most `maxFiles` files per request, default 20 (400 `TOO_MANY_FILES`). The file storage routes answer `Cache-Control: private, no-store`; a disk check times each step out after 15 seconds, joins a check already running for the same disk, is recorded in the audit log and logs through the application's logger. `GET /api/file/storage` reads each setting's source from the configuration's provenance, so values from the configuration store, a deployment file or the environment show as `config`, adds `sources.urls`, shows an OSS custom domain's host, no longer flags a directory named `..files` as outside the application, and counts each feature's files per disk (`stats.disks`). A rolled back upload now tries to remove every object even when one removal fails.
+
+`@nocobase/drive`: an S3 disk may omit `credentials` to use the AWS SDK's default chain, such as an IAM role; a disk with an unknown `driver` fails when used instead of silently becoming an S3 disk; `parseDriveDiskConfig()` accepts `oss` disks with the rules the OSS driver applies; OSS errors keep the upstream error `code` (such as `AccessDenied`) without the SDK message; and the local filesystem driver refuses to read the backup bookkeeping under `.nocobase-backup`.
+
+`@nocobase/app-server`: serving the page no longer creates Drive while the routes are built, so an application whose default disk is an `s3` disk without a bucket starts and an administrator can open the file storage settings to see why; an `s3` placeholder whose bucket holds only spaces is dropped like an empty one.
+
+`@nocobase/app-template-default`: new applications no longer declare an empty `s3` disk, which the file storage page reported as incomplete; `config.example.yml` carries a commented S3 disk example instead.

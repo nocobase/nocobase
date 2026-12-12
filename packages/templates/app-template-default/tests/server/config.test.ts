@@ -161,6 +161,8 @@ describe('application config', () => {
       visibility: 'private',
     });
     expect(drive.disks.public).toBeUndefined();
+    // No placeholder object storage disk: a new application lists only the local disk, with nothing to warn about.
+    expect(Object.keys(drive.disks)).toEqual(['local']);
     expect(
       runtime.config.get<AppLoggingConfig>('logging')!.default,
     ).toBeUndefined();

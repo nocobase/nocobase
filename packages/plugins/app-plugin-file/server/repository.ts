@@ -52,13 +52,21 @@ export interface FileOperations {
   uploadOne(input: UploadOneInput): Promise<UploadOneResult>;
   uploadMany(input: UploadManyInput): Promise<UploadManyResult>;
   getUrl(record: Pick<FileRecord, 'id' | 'ext'>): string;
-  getStorageUrl(record: Pick<FileRecord, 'disk' | 'key'>): Promise<string>;
+  /** A record carrying its `filename` gets a signed URL that downloads the file under that name. */
+  getStorageUrl(
+    record: Pick<FileRecord, 'disk' | 'key'> &
+      Partial<Pick<FileRecord, 'filename'>>,
+  ): Promise<string>;
 }
 export type ServerFileRepository = Repository<FileRecord> & FileOperations;
 
 /**
  * The columns a file Collection must provide, which are also the columns
  * `store()` composes for every upload.
+ *
+ * A migration should index `disk`, and `(disk, key)` once the Collection is
+ * large: the file storage page groups records by disk, and an upload that
+ * cannot confirm its commit looks objects up by both.
  *
  * Exported so application code that selects or validates file records can
  * reference the contract instead of repeating it. A migration must still spell
@@ -181,10 +189,22 @@ export interface FileDriveConfig {
   readonly disks: Readonly<Record<string, unknown>>;
 }
 
-/** What a file Collection holds: how many records, and the sum of their `size`. */
+/** How many file records name one disk, and the sum of their `size`. */
+export interface FileDiskUsageStats {
+  readonly disk: string;
+  readonly files: number;
+  readonly bytes: number;
+}
+
+/**
+ * What a file Collection holds on the disk asked about: how many records, and the sum of their `size`. `disks` breaks
+ * the whole Collection down by the disk each record names, so files left on a disk the feature no longer writes to
+ * stay visible instead of being counted on the new one.
+ */
 export interface FileUsageStats {
   readonly files: number;
   readonly bytes: number;
+  readonly disks: readonly FileDiskUsageStats[];
 }
 
 /** The part of the database configuration that names its connections. */
@@ -300,16 +320,36 @@ export class ServerFileRepositoryManager {
     return this.usages.describe(this.config);
   }
 
-  /** Counts a declared feature's file records and sums their sizes, in one aggregate query. */
+  /**
+   * Counts a declared feature's file records and sums their sizes per disk, in one grouped query. `files` and `bytes`
+   * cover `usage.disk` when it is given and the whole Collection otherwise.
+   */
   async usageStats(
-    usage: Pick<FileUsageDefinition, 'collection' | 'connection'>,
+    usage: Pick<FileUsageDefinition, 'collection' | 'connection'> & {
+      readonly disk?: string;
+    },
   ): Promise<FileUsageStats> {
-    const result = (await this.database
-      .repository(usage.collection, usage.connection)
-      .aggregate({
+    const groups = await this.database
+      .repository<FileRecord>(usage.collection, usage.connection)
+      .groupBy({
+        by: ['disk'],
         aggregate: (a) => ({ files: a.count(), bytes: a.sum('size') }),
-      })) as { files?: unknown; bytes?: unknown };
-    return { files: toCount(result.files), bytes: toCount(result.bytes) };
+      });
+    const disks = groups
+      .map((group) => ({
+        disk: String(group.disk),
+        files: toCount(group.files),
+        bytes: toCount(group.bytes),
+      }))
+      .sort((a, b) => a.disk.localeCompare(b.disk));
+    const counted = disks.filter(
+      (item) => usage.disk === undefined || item.disk === usage.disk,
+    );
+    return {
+      files: counted.reduce((sum, item) => sum + item.files, 0),
+      bytes: counted.reduce((sum, item) => sum + item.bytes, 0),
+      disks,
+    };
   }
 
   /**
@@ -437,27 +477,25 @@ export class ServerFileRepositoryManager {
     const store = async (file: File, owned: string[]): Promise<FileRecord> => {
       const disk = this.drive.use(options.disk);
       const id = randomUUID();
-      // Strip client paths, controls and malformed Unicode before generating any headers.
-
-      const filename =
-        (Buffer.from(file.name).toString('utf8').split(/[\\/]/).pop() ?? '')
-          .normalize('NFC')
-          // eslint-disable-next-line no-control-regex -- Strip controls from an untrusted filename.
-          .replace(/[\u0000-\u001f\u007f]/g, '')
-          .trim() || 'file';
+      const filename = sanitizeFilename(file.name);
       const suffix =
         filename.lastIndexOf('.') > 0
           ? filename.slice(filename.lastIndexOf('.') + 1).toLowerCase()
           : '';
       const ext = /^[a-z0-9]{1,32}$/.test(suffix) ? suffix : '';
-      const basename = `${id}${ext ? `.${ext}` : ''}`;
-      const key = storagePrefix ? `${storagePrefix}/${basename}` : basename;
+      const key = objectKey(storagePrefix, { id, ext });
       const mimeType = validMime(file.type);
       owned.push(key); // A failed put may have left a partial object.
+      // Stored with the object, so a storage URL that serves it directly, public or signed, downloads it as the
+      // content route does instead of rendering it on the storage's origin.
       await disk.putStream(
         key,
         Readable.fromWeb(file.stream() as NodeReadableStream<Uint8Array>),
-        { contentType: mimeType, contentLength: file.size },
+        {
+          contentType: mimeType,
+          contentLength: file.size,
+          contentDisposition: attachmentDisposition(filename),
+        },
       );
       const metadata = await disk.getMetaData(key);
       if (
@@ -537,10 +575,24 @@ export class ServerFileRepositoryManager {
         collection,
         connection.name,
       );
-      for (const key of owned) {
-        if (!(await committed.exists({ filter: { key, disk: options.disk } })))
-          await this.drive.use(options.disk).delete(key);
-      }
+      // Every key is tried even when one fails, so a single storage error never leaves the rest behind.
+      const results = await Promise.allSettled(
+        owned.map(async (key) => {
+          if (
+            !(await committed.exists({ filter: { key, disk: options.disk } }))
+          )
+            await this.drive.use(options.disk).delete(key);
+        }),
+      );
+      const failures = results.flatMap((result) =>
+        result.status === 'rejected' ? [result.reason as unknown] : [],
+      );
+      if (failures.length)
+        throw new FileRepositoryError(
+          'FILE_CLEANUP_FAILED',
+          'Some objects of a rolled back upload could not be removed.',
+          { cause: new AggregateError(failures) },
+        );
     };
     const operations: FileOperations = {
       validateCollection,
@@ -551,7 +603,18 @@ export class ServerFileRepositoryManager {
           const url =
             (await disk.getVisibility(record.key)) === 'public'
               ? await disk.getUrl(record.key)
-              : await disk.getSignedUrl(record.key, { expiresIn: '5 mins' });
+              : await disk.getSignedUrl(record.key, {
+                  expiresIn: '5 mins',
+                  // Objects stored before their disposition was, or by another writer, download all the same.
+                  ...('filename' in record &&
+                  typeof record.filename === 'string'
+                    ? {
+                        contentDisposition: attachmentDisposition(
+                          record.filename,
+                        ),
+                      }
+                    : {}),
+                });
           if (
             !url ||
             (!url.startsWith('/') && !/^https?:\/\//i.test(url)) ||
@@ -703,6 +766,53 @@ function normalizeFileResult(
   if (mutationResult && 'records' in value)
     return { ...value, records: normalizeFileResult(value.records) };
   return normalizeFileRecord(value);
+}
+
+/** The key an upload stores a record's object under: `<storagePrefix>/<id>.<ext>`, or `<id>.<ext>` at the root. */
+export function objectKey(
+  storagePrefix: string,
+  record: Pick<FileRecord, 'id' | 'ext'>,
+): string {
+  const basename = `${record.id}${record.ext ? `.${record.ext}` : ''}`;
+  return storagePrefix ? `${storagePrefix}/${basename}` : basename;
+}
+
+/** The longest stored filename, in characters; longer names keep their extension and lose the end of their stem. */
+export const MAX_FILENAME_LENGTH = 255;
+
+/**
+ * An untrusted client filename made safe to store and to put in a header: no client path, no control characters
+ * (C0, DEL and C1), no bidirectional overrides that make `evil\u202Efdp.exe` read as `evilexe.pdf`, NFC, and at most
+ * {@link MAX_FILENAME_LENGTH} characters so a `Content-Disposition` header stays well under proxy header limits.
+ */
+export function sanitizeFilename(name: string): string {
+  const cleaned = (
+    Buffer.from(name).toString('utf8').split(/[\\/]/).pop() ?? ''
+  )
+    .normalize('NFC')
+    .replace(
+      // eslint-disable-next-line no-control-regex -- Strip controls and bidirectional formatting from an untrusted filename.
+      /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
+      '',
+    )
+    .trim();
+  const characters = [...cleaned];
+  if (characters.length <= MAX_FILENAME_LENGTH) return cleaned || 'file';
+  const dot = cleaned.lastIndexOf('.');
+  const extension =
+    dot > 0 && cleaned.length - dot <= 33 ? [...cleaned.slice(dot)] : [];
+  return (
+    characters
+      .slice(0, characters.length - extension.length)
+      .slice(0, MAX_FILENAME_LENGTH - extension.length)
+      .join('')
+      .trimEnd() + extension.join('')
+  );
+}
+
+/** `attachment` with the RFC 5987 encoded filename, the same header every download of a stored file carries. */
+export function attachmentDisposition(filename: string): string {
+  return `attachment; filename*=UTF-8''${encodeURIComponent(sanitizeFilename(filename)).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 }
 
 export function validMime(value: string): string {
