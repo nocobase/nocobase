@@ -4,7 +4,12 @@ import type {
   ProviderSendResult,
 } from '@nocobase/app-plugin-notification';
 
-import { providerErrorCode, sanitizeProviderErrorMessage } from './error.js';
+import { providerErrorCode } from './error.js';
+
+// Fixed texts, as in `sms/http.ts`: an underlying error or parse failure can quote the request URL or the provider's
+// answer, so none of its text is kept and the error code says what went wrong.
+const INVALID_RESPONSE_MESSAGE = 'Provider returned an invalid response.';
+const NETWORK_FAILURE_MESSAGE = 'Provider network request failed.';
 
 export async function postJson(
   url: string,
@@ -29,17 +34,14 @@ export async function postJson(
       if (!options.evaluateSuccess) return { status: 'accepted' };
       try {
         return await options.evaluateSuccess(response);
-      } catch (error) {
+      } catch {
         return {
           status: 'failed',
           disposition: 'never',
           error: {
             code: 'INVALID_PROVIDER_RESPONSE',
             category: 'provider',
-            message: sanitizeProviderErrorMessage(
-              error,
-              'Provider returned an invalid response.',
-            ),
+            message: INVALID_RESPONSE_MESSAGE,
           },
         };
       }
@@ -64,10 +66,7 @@ export async function postJson(
       };
     return { status: 'failed', error, disposition: 'never' };
   } catch (error) {
-    const message = sanitizeProviderErrorMessage(
-      error,
-      'Provider network request failed.',
-    );
+    const message = NETWORK_FAILURE_MESSAGE;
     if (input.signal.aborted)
       return {
         status: 'submission_unknown',

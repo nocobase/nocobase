@@ -126,11 +126,16 @@ describe('IM webhook Providers', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
-        throw Object.assign(new TypeError('fetch failed'), {
-          cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), {
-            code: 'ENOTFOUND',
-          }),
-        });
+        throw Object.assign(
+          new TypeError(
+            'fetch failed: POST https://open.feishu.cn/open-apis/bot/v2/hook/example-token',
+          ),
+          {
+            cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), {
+              code: 'ENOTFOUND',
+            }),
+          },
+        );
       }),
     );
     const provider =
@@ -142,21 +147,29 @@ describe('IM webhook Providers', () => {
         }),
       );
 
-    await expect(provider.send(sendInput())).resolves.toEqual({
+    const result = await provider.send(sendInput());
+    // Only the error code and a fixed text: the underlying error can quote the webhook URL.
+    expect(result).toEqual({
       status: 'failed',
       disposition: 'same_provider',
       error: {
         code: 'ENOTFOUND',
         category: 'network',
-        message: 'fetch failed',
+        message: 'Provider network request failed.',
       },
     });
+    expect(JSON.stringify(result)).not.toMatch(/example-token|fetch failed/u);
   });
 
   it('classifies a malformed successful response as a Provider failure', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('not json', { status: 200 })),
+      vi.fn(
+        async () =>
+          new Response('{"access_token":"SECRET_TOKEN", not json', {
+            status: 200,
+          }),
+      ),
     );
     const provider =
       await createFeishuWebhookProviderDefinition().createProvider(
@@ -173,7 +186,7 @@ describe('IM webhook Providers', () => {
       error: {
         code: 'INVALID_PROVIDER_RESPONSE',
         category: 'provider',
-        message: expect.any(String),
+        message: 'Provider returned an invalid response.',
       },
     });
   });
@@ -370,7 +383,7 @@ describe('IM webhook Markdown and limits', () => {
       error: {
         code: 'INVALID_PROVIDER_RESPONSE',
         category: 'provider',
-        message: 'Provider response is too large.',
+        message: 'Provider returned an invalid response.',
       },
     });
     expect(pulled).toBeLessThan(10);
@@ -390,8 +403,13 @@ describe('IM webhook Markdown and limits', () => {
       'POST //open.feishu.cn/open-apis/bot/v2/hook/[redacted] returned 400',
     ],
     [
-      'POST https://oapi.dingtalk.com/robot/send?access_token=abc123&timestamp=1&sign=xyz returned 400',
-      'POST https://oapi.dingtalk.com/robot/send?[redacted] returned 400',
+      'POST https://open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc?a=1 returned 400',
+      'POST https://open.feishu.cn/open-apis/bot/v2/hook/[redacted]?[redacted] returned 400',
+    ],
+    // A query ends at a JSON delimiter, so the fields after it are kept.
+    [
+      '{"url":"https://open.feishu.cn/x?a=1","code":"E1"}',
+      '{"url":"https://open.feishu.cn/x?[redacted]","code":"E1"}',
     ],
     [
       'sign match fail or timestamp is not within one hour',
@@ -416,6 +434,11 @@ describe('IM webhook Markdown and limits', () => {
     'code=401 token=first)second tail',
     'code=401 password="first"second tail',
     'before POST //open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc api_key: k1 k2 after',
+    'POST https://oapi.dingtalk.com/robot/send?access_token=abc123&timestamp=1&sign=xyz returned 400',
+    // A URL right before an authorization field or a password with a space, in compact JSON.
+    '{"url":"https://open.feishu.cn/x?a=1","Authorization":"Bearer SECRET_TOKEN"}',
+    '{"url":"https://oapi.dingtalk.com/robot/send?access_token=example","Authorization":"Bearer sample-value"}',
+    '{"url":"https://open.feishu.cn/x?a=1","password":"first second"}',
   ])('drops a message carrying a credential whole: %s', (input) => {
     expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe('fallback');
   });
@@ -438,18 +461,37 @@ describe('IM webhook Markdown and limits', () => {
     expect(JSON.stringify(result)).not.toMatch(/first|second|before|after/u);
   });
 
+  it('keeps only the error code of a DingTalk rejection whose message puts a URL next to a credential', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          errcode: 310000,
+          errmsg:
+            '{"url":"https://oapi.dingtalk.com/robot/send?access_token=example","Authorization":"Bearer sample-value","password":"first second"}',
+        }),
+      ),
+    );
+    const result = await (await dingtalk()).send(sendInput());
+    expect(result).toMatchObject({
+      status: 'failed',
+      error: { code: '310000', message: 'IM Provider rejected the message.' },
+    });
+    expect(JSON.stringify(result)).not.toMatch(
+      /example|sample-value|first|second|dingtalk/u,
+    );
+  });
+
   it('redacts webhook tokens in a URL path or query from error messages', () => {
     const message = sanitizeProviderErrorMessage(
       new Error(
         'POST https://open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc failed; ' +
-          'POST https://oapi.dingtalk.com/robot/send?access_token=abc123 failed; ' +
           'POST https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi failed',
       ),
       'fallback',
     );
     expect(message).toBe(
       'POST https://open.feishu.cn/open-apis/bot/v2/hook/[redacted] failed; ' +
-        'POST https://oapi.dingtalk.com/robot/send?[redacted] failed; ' +
         'POST https://hooks.example.com/services/T000/B000/[redacted] failed',
     );
   });

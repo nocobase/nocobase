@@ -75,12 +75,15 @@ export function sanitizeProviderErrorMessage(
           typeof value === 'bigint'
         ? String(value)
         : '';
-  // URLs come first, so a query such as `?access_token=…&sign=…` is hidden whole rather than ending a value unclearly.
+  // Checked on the original text before any URL is rewritten, so a rewrite cannot hide the key or scheme in front of
+  // a credential. A URL with a credential in its query, such as DingTalk's `?access_token=…&sign=…`, is dropped too.
+  if (SUSPICIOUS_CREDENTIAL.test(message)) return fallback;
   const urls = message
     .replace(/[\r\n\t]+/g, ' ')
     // With or without a scheme: `//open.feishu.cn/open-apis/bot/v2/hook/<token>` names a host just the same.
+    // A query or fragment ends at a quote, bracket or JSON delimiter.
     .replace(
-      /((?:\b[a-z][a-z0-9+.-]*:)?\/\/[^\s/?#]+)(\/[^\s?#]*)?([?#]\S*)?/gi,
+      /((?:\b[a-z][a-z0-9+.-]*:)?\/\/[^\s/?#]+)(\/[^\s?#]*)?([?#][^\s"'`<>)}\]]*)?/gi,
       (_url, origin: string, path: string | undefined, rest?: string) =>
         `${origin}${redactUrlPath(path ?? '')}${rest ? '?[redacted]' : ''}`,
     )
@@ -90,8 +93,6 @@ export function sanitizeProviderErrorMessage(
       (_match, before: string, path: string) =>
         `${before}${redactUrlPath(path)}`,
     );
-  // Checked after URLs are redacted, so a token in a URL's query or path does not cost the rest of the message.
-  if (SUSPICIOUS_CREDENTIAL.test(urls)) return fallback;
   const sanitized = urls
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted-email]')
     .replace(/\s{2,}/g, ' ')
