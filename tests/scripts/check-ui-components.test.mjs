@@ -1206,6 +1206,39 @@ test('keeps navigation, choices, tags, field groups, detail lines and timelines 
   assert.deepEqual(result.findings, []);
 });
 
+test('distinguishes action hints, timelines and relation definitions from the records they describe', () => {
+  const result = inspect(`const Page = () => <>
+    {blocked.map(x => <li key={x.name}>{x.title}{x.blockers.map(reason)}</li>)}
+    {detail.available.map(x => <li key={x.name}>{x.allowed}{x.blockers.map(reason)}</li>)}
+    <ol>{history.map(({id, actorId, at, from, event}) => <li key={id}>{from} → {event.result.state}</li>)}</ol>
+    <ol>{entries.map(x => <li key={x.key}>{x.node}</li>)}</ol>
+    {entity.relations.map(x => <section key={x.name}>{x.many ? x.target : x.name}</section>)}
+    {blocked.map(x => <li key={x.id}>{x.title}{x.blockers.map(reason)}</li>)}
+    {entries.map(x => <li key={x.key}>{x.node}{x.status}</li>)}
+    {entity.relations.map(x => <section key={x.id}>{x.name}{x.many ? x.target : x.name}</section>)}
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [7, 8, 9],
+  );
+});
+
+test('keeps editable draft lines and static action panels distinct from saved records', () => {
+  const result =
+    inspect(`const panels = [{ id: 'stock', title: 'Stock', hint: 'Adjust', actions: ['add'] }] as const;
+  const Page = ({ rows, records }) => <>
+    {rows.map((row, i) => <div key={i}><Input value={row.amount} onChange={edit}/></div>)}
+    {rows.map((row, i) => <div key={i}>{row.amount}</div>)}
+    {rows.map((row, i) => <div key={i}>{row.id}<Input value={row.amount} onChange={edit}/></div>)}
+    {panels.map(x => <Card key={x.id}>{x.title}{x.hint}{x.actions.map(button)}</Card>)}
+    {records.map(x => <Card key={x.id}>{x.title}{x.hint}{x.actions.map(button)}</Card>)}
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [4, 5, 7],
+  );
+});
+
 test('distinguishes a conversation timeline from records with the same collection name', () => {
   const result = inspect(`const Page = () => <>
     <ol>{thread.map(item => item.kind === 'event'

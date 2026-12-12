@@ -572,6 +572,44 @@ export function inspectSource(parser, text, file, root) {
     }
     // Links, state transitions, file previews and schema metadata are embedded UI, not record collections.
     const hasField = (...names) => names.some((key) => fields.has(key));
+    const onlyFields = (...keys) =>
+      fields.size === keys.length && keys.every((key) => fields.has(key));
+    // Action availability, transition timelines and relation definitions describe one record.
+    if (
+      (node.name.name === 'li' &&
+        (onlyFields('name', 'title', 'blockers') ||
+          onlyFields('name', 'allowed', 'blockers') ||
+          onlyFields('key', 'node') ||
+          onlyFields('id', 'actorId', 'at', 'from', 'event'))) ||
+      (node.name.name === 'section' && onlyFields('name', 'target', 'many'))
+    )
+      return;
+    // Static action panels have labels and buttons even when there is no underlying record.
+    if (
+      node.name.name === 'Card' &&
+      onlyFields('id', 'title', 'hint', 'actions') &&
+      isIdentifier(collection)
+    ) {
+      const init = lexicalDeclaration(collection)?.init;
+      const value = init?.type === 'TSAsExpression' ? init.expression : init;
+      if (value?.type === 'ArrayExpression') return;
+    }
+    // Unsaved detail lines use the map index as their key and bind an input to the line.
+    const index = fn.params[1];
+    if (
+      isIdentifier(item) &&
+      isIdentifier(index) &&
+      attribute(node, 'key')?.value?.expression?.name === index.name &&
+      !hasField('id', 'title', 'status') &&
+      parentOf(node).children.some((child) => {
+        const input = child.openingElement;
+        if (input?.name.name !== 'Input' || !attribute(input, 'onChange'))
+          return false;
+        const value = attribute(input, 'value')?.value?.expression;
+        return isMember(value) && value.object.name === item.name;
+      })
+    )
+      return;
     // A conversation interleaves event text with authored messages in the same map.
     if (
       name === 'thread' &&
