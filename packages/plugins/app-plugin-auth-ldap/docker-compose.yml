@@ -11,8 +11,8 @@ services:
       - ./tests/fixtures/directories:/fixtures:ro
 
   # A Samba Active Directory domain controller serving LDAP only: sAMAccountName, userPrincipalName, objectGUID,
-  # memberOf, LDAP_MATCHING_RULE_IN_CHAIN and userAccountControl behave as in Windows Active Directory. Like AD, it
-  # refuses simple binds over unencrypted LDAP.
+  # memberOf, LDAP_MATCHING_RULE_IN_CHAIN and userAccountControl behave as in Windows Active Directory. Like a
+  # Windows domain controller that requires LDAP signing, it refuses simple binds over unencrypted LDAP.
   samba:
     image: smblds/smblds@sha256:3dd5612be21158f10648a9be72c00bdade799ee9b1e99ed989eac9d3a185f613
     network_mode: bridge
