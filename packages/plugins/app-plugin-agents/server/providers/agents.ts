@@ -11,7 +11,10 @@ import {
   runRetentionDays,
 } from '../core/runs/run-data-purge.js';
 import { retryBaseDelayMs } from '../core/runs/policy.js';
-import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
+import {
+  DEFAULT_FILE_UPLOAD_LIMIT,
+  serverFileRepositoryManagerToken,
+} from '@nocobase/app-plugin-file/server';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -183,7 +186,17 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
       return createAgents({
         modelServices: config?.modelServices,
         limitForDisk: resolver.has(driveManagerToken)
-          ? (disk) => resolver.resolve(driveManagerToken).getUploadLimit(disk)
+          ? (disk) => {
+              // Drive fails to create while its default disk is unusable, such as an S3 disk without a bucket. The
+              // application still starts with the default limit so the file storage page can say why.
+              let drive;
+              try {
+                drive = resolver.resolve(driveManagerToken);
+              } catch {
+                return DEFAULT_FILE_UPLOAD_LIMIT;
+              }
+              return drive.getUploadLimit(disk);
+            }
           : undefined,
         resolver,
         sandbox: {
