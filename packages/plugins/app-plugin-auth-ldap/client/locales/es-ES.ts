@@ -9,7 +9,10 @@ const esES: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Nombre de usuario del directorio',
-    usernamePlaceholder: 'nombre, nombre@dominio o DOMINIO\\nombre',
+    usernamePlaceholder: {
+      activeDirectory: 'nombre, nombre@dominio o DOMINIO\\nombre',
+      openldap: 'ID de usuario (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:

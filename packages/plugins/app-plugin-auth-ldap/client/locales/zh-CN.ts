@@ -8,7 +8,10 @@ const zhCN: AuthLdapResource = {
   login: {
     label: 'LDAP 登录',
     usernameLabel: '目录用户名',
-    usernamePlaceholder: '用户名、用户名@域 或 域\\用户名',
+    usernamePlaceholder: {
+      activeDirectory: '用户名、用户名@域 或 域\\用户名',
+      openldap: '用户 ID（uid）',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未启用目录账号登录。',

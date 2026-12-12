@@ -8,7 +8,10 @@ const enUS = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Directory user name',
-    usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
+    usernamePlaceholder: {
+      activeDirectory: 'name, name@domain or DOMAIN\\name',
+      openldap: 'user ID (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Directory sign-in is not enabled.',

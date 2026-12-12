@@ -9,7 +9,10 @@ const frFR: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Nom d’utilisateur de l’annuaire',
-    usernamePlaceholder: 'nom, nom@domaine ou DOMAINE\\nom',
+    usernamePlaceholder: {
+      activeDirectory: 'nom, nom@domaine ou DOMAINE\\nom',
+      openldap: 'identifiant (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:

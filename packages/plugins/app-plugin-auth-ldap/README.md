@@ -92,7 +92,7 @@ methods={[
 ]}
 ```
 
-`useLdapSignInMethod()` reads the public `ldap.enabled`, `ldap.label` and `ldap.labels` fields, so the tab appears only while the server accepts LDAP sign-in. It also returns `usernameLabel` ("Directory user name") and `usernamePlaceholder` (`name, name@domain or DOMAIN\name`), translated, for a form that shows a placeholder, because the field takes a directory name rather than a local user name or email. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.
+`useLdapSignInMethod()` reads the public `ldap.enabled`, `ldap.label`, `ldap.labels` and `ldap.directoryType` fields, so the tab appears only while the server accepts LDAP sign-in. It also returns `usernameLabel` ("Directory user name") and `usernamePlaceholder`, translated, for a form that shows a placeholder: `name, name@domain or DOMAIN\name` for Active Directory and `user ID (uid)` for OpenLDAP, after `ldap.directoryType`, which is published too, because the field takes a directory name rather than a local user name or email. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.
 
 Then declare the tab in `client/plugins.ts`, where the application registers the authentication plugin, so that System settings › Authentication knows the sign-in page renders it:
 

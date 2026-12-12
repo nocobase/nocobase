@@ -259,10 +259,14 @@ export const LDAP_PLUGIN_ID = 'ldap';
 /** The most servers one configuration may list. */
 export const MAX_SERVERS = 10;
 
-/** The `ldap` fields the browser may read: whether the sign-in page shows the method, and its name there. */
+/**
+ * The `ldap` fields the browser may read: whether the sign-in page shows the method, its name there, and the kind of
+ * directory, which picks the user name examples of the field.
+ */
 export const LDAP_PUBLIC_PATHS: readonly string[] = [
   'enabled',
   'label',
+  'directoryType',
   // The browser receives only single values, so each locale of `labels` is published on its own.
   ...LDAP_LABEL_LOCALES.map((locale) => `labels.${locale}`),
 ];

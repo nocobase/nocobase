@@ -9,7 +9,10 @@ const idID: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Nama pengguna direktori',
-    usernamePlaceholder: 'nama, nama@domain, atau DOMAIN\\nama',
+    usernamePlaceholder: {
+      activeDirectory: 'nama, nama@domain, atau DOMAIN\\nama',
+      openldap: 'ID pengguna (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Masuk dengan akun direktori belum diaktifkan.',

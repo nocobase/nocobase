@@ -8,8 +8,10 @@ const jaJP: AuthLdapResource = {
   login: {
     label: 'LDAP ログイン',
     usernameLabel: 'ディレクトリのユーザー名',
-    usernamePlaceholder:
-      'ユーザー名、ユーザー名@ドメイン、ドメイン\\ユーザー名',
+    usernamePlaceholder: {
+      activeDirectory: 'ユーザー名、ユーザー名@ドメイン、ドメイン\\ユーザー名',
+      openldap: 'ユーザー ID（uid）',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:

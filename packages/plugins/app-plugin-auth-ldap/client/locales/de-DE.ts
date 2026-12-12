@@ -9,7 +9,10 @@ const deDE: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Verzeichnis-Benutzername',
-    usernamePlaceholder: 'Name, Name@Domäne oder DOMÄNE\\Name',
+    usernamePlaceholder: {
+      activeDirectory: 'Name, Name@Domäne oder DOMÄNE\\Name',
+      openldap: 'Benutzer-ID (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:

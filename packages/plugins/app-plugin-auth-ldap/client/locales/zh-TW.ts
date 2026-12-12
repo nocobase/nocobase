@@ -8,7 +8,10 @@ const zhTW: AuthLdapResource = {
   login: {
     label: 'LDAP 登入',
     usernameLabel: '目錄使用者名稱',
-    usernamePlaceholder: '使用者名稱、使用者名稱@網域 或 網域\\使用者名稱',
+    usernamePlaceholder: {
+      activeDirectory: '使用者名稱、使用者名稱@網域 或 網域\\使用者名稱',
+      openldap: '使用者 ID（uid）',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未啟用目錄帳號登入。',

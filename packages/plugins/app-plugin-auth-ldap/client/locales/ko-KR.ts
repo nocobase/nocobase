@@ -8,7 +8,10 @@ const koKR: AuthLdapResource = {
   login: {
     label: 'LDAP 로그인',
     usernameLabel: '디렉터리 사용자 이름',
-    usernamePlaceholder: '이름, 이름@도메인 또는 도메인\\이름',
+    usernamePlaceholder: {
+      activeDirectory: '이름, 이름@도메인 또는 도메인\\이름',
+      openldap: '사용자 ID(uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '디렉터리 로그인이 활성화되어 있지 않습니다.',

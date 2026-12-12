@@ -9,7 +9,10 @@ const ruRU: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Имя пользователя каталога',
-    usernamePlaceholder: 'имя, имя@домен или ДОМЕН\\имя',
+    usernamePlaceholder: {
+      activeDirectory: 'имя, имя@домен или ДОМЕН\\имя',
+      openldap: 'идентификатор пользователя (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Вход через каталог не включён.',

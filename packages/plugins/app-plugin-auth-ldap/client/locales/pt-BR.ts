@@ -9,7 +9,10 @@ const ptBR: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Nome de usuário do diretório',
-    usernamePlaceholder: 'nome, nome@domínio ou DOMÍNIO\\nome',
+    usernamePlaceholder: {
+      activeDirectory: 'nome, nome@domínio ou DOMÍNIO\\nome',
+      openldap: 'ID de usuário (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'O login com conta do diretório não está ativado.',

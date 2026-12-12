@@ -9,7 +9,10 @@ const viVN: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Tên người dùng thư mục',
-    usernamePlaceholder: 'tên, tên@miền hoặc MIỀN\\tên',
+    usernamePlaceholder: {
+      activeDirectory: 'tên, tên@miền hoặc MIỀN\\tên',
+      openldap: 'ID người dùng (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Chưa bật đăng nhập bằng tài khoản thư mục.',

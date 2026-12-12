@@ -226,6 +226,16 @@ describe('whether the sign-in page offers the method', () => {
         usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
       },
     ],
+    // The examples follow the directory: OpenLDAP's default filter finds the uid, without a domain.
+    [
+      { 'ldap.enabled': true, 'ldap.directoryType': 'openldap' },
+      {
+        available: true,
+        label: 'LDAP',
+        usernameLabel: 'Directory user name',
+        usernamePlaceholder: 'user ID (uid)',
+      },
+    ],
   ])('reads %j as %j', async (values, expected) => {
     expect(await method(values)).toEqual(expected);
   });
