@@ -18,6 +18,8 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 
+import { useForgetPushDevice } from '#hooks/use-forget-push-device';
+
 import { ThemeSettings } from '../../theme/index.js';
 import { LanguageSwitcher } from './language-switcher.js';
 
@@ -41,6 +43,7 @@ export function UserMenu(): ReactElement {
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const { open } = usePersonalSettingsNavigation();
+  const forgetPushDevice = useForgetPushDevice();
   const { config, runtime } = useClientApplication();
   const hasPersonalSettings = runtime.routes.some(
     (route) => route.surface === 'personalSettings',
@@ -111,6 +114,7 @@ export function UserMenu(): ReactElement {
             void (async () => {
               setIsLoggingOut(true);
               try {
+                await forgetPushDevice();
                 // Better Auth returns API failures as data rather than throwing.
                 const result = await client.signOut();
                 if (result.error) {

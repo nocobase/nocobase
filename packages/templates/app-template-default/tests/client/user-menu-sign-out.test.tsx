@@ -2,6 +2,7 @@ import { AppThemeProvider } from '../../client/theme/index.js';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { rememberDevice } from '@nocobase/app-plugin-notification-web-push/client';
 import { UserMenu } from '../../client/layouts/components/user-menu.tsx';
 import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
 
@@ -38,6 +39,34 @@ describe('account menu sign out', () => {
     expect(view.toasts()).toHaveLength(0);
     await openAccountMenu();
     expect(screen.queryByText(view.session.user.email)).not.toBeInTheDocument();
+  });
+  it('removes this browser’s push device first and still signs out when the server no longer has it', async () => {
+    const requests: string[] = [];
+    const view = await renderAuthenticatedClient(
+      <AppThemeProvider>
+        <UserMenu />
+      </AppThemeProvider>,
+      {
+        beforeRequest(request) {
+          requests.push(`${request.method} ${new URL(request.url).pathname}`);
+        },
+      },
+    );
+    rememberDevice(
+      view.server.publicBasePath,
+      view.session.user.id,
+      'forgotten-device',
+    );
+    await signOutFromMenu();
+    await waitFor(() => expect(view.identity().session).toBeNull());
+    const removal = requests.findIndex((request) =>
+      request.endsWith('/webPush/subscriptions/forgotten-device'),
+    );
+    expect(requests[removal]).toMatch(/^DELETE /u);
+    expect(removal).toBeLessThan(
+      requests.findIndex((request) => request.endsWith('/sign-out')),
+    );
+    expect(view.toasts()).toHaveLength(0);
   });
   it('reports a rejected origin without pretending the session ended', async () => {
     const view = await renderAuthenticatedClient(

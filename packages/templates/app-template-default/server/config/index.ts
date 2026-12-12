@@ -8,6 +8,7 @@ import {
 import auth from './auth.js';
 import authorization from './authorization.js';
 import notification from './notification.js';
+import push from './push.js';
 import mail from './mail.js';
 import secrets from './secrets.js';
 import session from './session.js';
@@ -38,6 +39,7 @@ const defaultConfigs: AppConfigFactory<{
   auth: ReturnType<typeof auth>;
   authorization: ReturnType<typeof authorization>;
   notification: ReturnType<typeof notification>;
+  push: ReturnType<typeof push>;
   mail: ReturnType<typeof mail>;
   secrets: ReturnType<typeof secrets>;
   session: ReturnType<typeof session>;
@@ -66,6 +68,7 @@ const defaultConfigs: AppConfigFactory<{
   auth,
   authorization,
   notification,
+  push,
   mail,
   secrets,
   session,

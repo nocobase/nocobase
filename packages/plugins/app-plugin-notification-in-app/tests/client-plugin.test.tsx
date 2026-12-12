@@ -56,7 +56,10 @@ vi.mock('../client/inbox-page/extensions.js', async (importOriginal) => {
 });
 
 import notificationInApp from '../client/plugin.js';
-import { useInboxBadge } from '../client/components/inbox-badge.js';
+import {
+  createInboxBadge,
+  useInboxBadge,
+} from '../client/components/inbox-badge.js';
 import {
   combineInboxSources,
   createInboxExtensionList,
@@ -141,6 +144,20 @@ describe('inbox header badge', () => {
     const none = renderHook(() => useInboxBadge(), { wrapper });
     await waitFor(() => expect(mocks.fetchUnreadCount).toHaveBeenCalled());
     expect(none.result.current).toBeUndefined();
+  });
+
+  it('hands the unread count to the app icon badge when asked', async () => {
+    expect(createInboxBadge()).toBe(useInboxBadge);
+    expect(
+      notificationInApp({ appBadge: vi.fn() }).headerActions[0]?.badge,
+    ).not.toBe(useInboxBadge);
+    const appBadge = vi.fn();
+    mocks.fetchUnreadCount.mockResolvedValue(7);
+    mocks.sources = [];
+    const useBadge = createInboxBadge(appBadge);
+    const badge = renderHook(() => useBadge(), { wrapper });
+    await waitFor(() => expect(badge.result.current).toEqual({ count: 7 }));
+    expect(appBadge).toHaveBeenCalledExactlyOnceWith(7);
   });
 });
 
