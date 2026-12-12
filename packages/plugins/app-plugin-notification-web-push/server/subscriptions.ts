@@ -306,7 +306,7 @@ export function createSubscriptions(
       enabled: boolean,
     ): Promise<Device> {
       const changed = await rows().updateMany({
-        filter: { id, userId, endpointHash },
+        filter: { id, userId },
         values: { enabled, updatedAt: new Date().toISOString() },
         select: (select) =>
           select.fields(
