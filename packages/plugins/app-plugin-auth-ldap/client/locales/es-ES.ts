@@ -186,6 +186,8 @@ const esES: AuthLdapResource = {
       'no se puede aplicar: auth.plugins contiene un ldap(runtime) que no se creó con el runtime de esta aplicación. Créelo en el server/config/auth.ts de esta aplicación como ldap(runtime), con el runtime que recibe defineAuthConfig({ defaults: (runtime) => … }), y no comparta una instancia entre aplicaciones.',
     ENDPOINT_NOT_SERVED:
       'es true, pero el servicio de autenticación no sirve un único endpoint ldap(runtime) creado para esta aplicación. Añada ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins en server/config/auth.ts.',
+    PROVIDER_ID_RESERVED:
+      'ya es el provider id de cuenta de otro método de inicio de sesión ({{method}}), cuyos vínculos de cuenta compartiría LDAP. Dé a LDAP un id propio, como ldap o ldap-<directorio>.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'El servidor rechazó la conexión.',

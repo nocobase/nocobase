@@ -483,6 +483,8 @@ export const LDAP_ISSUE_MESSAGES = {
   ONE_OF: 'must be one of: {{values}}.',
   PROVIDER_ID:
     'must start with a lower-case letter and hold only lower-case letters, digits and hyphens (at most 64).',
+  PROVIDER_ID_RESERVED:
+    'is already the account provider id of another sign-in method ({{method}}), whose account links LDAP would share. Give LDAP an id of its own, such as ldap or ldap-<directory>.',
   NUMBER_RANGE: 'must be a whole number from {{min}} to {{max}}.',
   URL_LIST: 'must be a URL or a list of URLs.',
   URL_INVALID:
@@ -554,6 +556,47 @@ export interface LdapConfigContext {
   readonly authPlugins?: readonly unknown[];
   /** Whether the authorization plugin is there to assign permission sets, when known. */
   readonly authorizationAvailable?: boolean;
+  /** The account provider ids other sign-in methods use, with the method, when the authentication section is known. */
+  readonly providerIdsInUse?: ReadonlyMap<string, string>;
+}
+
+const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * The account provider ids the other sign-in methods of an authentication section use, each with where it comes from:
+ * `credential` (password sign-in), every social provider, every `genericOAuth()` provider, and the providers an SSO
+ * plugin declares in its options (`defaultSSO`). Providers an application only registers at run time, such as ones
+ * kept in its database, are not in the configuration and so not here.
+ */
+export function otherProviderIds(auth: unknown): ReadonlyMap<string, string> {
+  const ids = new Map<string, string>([['credential', 'emailAndPassword']]);
+  if (!isObject(auth)) return ids;
+  const social: unknown = Reflect.get(auth, 'socialProviders');
+  if (isObject(social))
+    for (const id of Object.keys(social)) ids.set(id, `socialProviders.${id}`);
+  const plugins: unknown = Reflect.get(auth, 'plugins');
+  const declared = (list: unknown, method: string): void => {
+    if (!Array.isArray(list)) return;
+    for (const entry of list as unknown[]) {
+      const id: unknown = isObject(entry)
+        ? Reflect.get(entry, 'providerId')
+        : undefined;
+      if (typeof id === 'string' && id) ids.set(id, method);
+    }
+  };
+  if (Array.isArray(plugins))
+    for (const plugin of plugins as unknown[]) {
+      if (!isObject(plugin)) continue;
+      const options: unknown = Reflect.get(plugin, 'options');
+      if (!isObject(options)) continue;
+      const id: unknown = Reflect.get(plugin, 'id');
+      if (id === 'generic-oauth')
+        declared(Reflect.get(options, 'config'), 'genericOAuth()');
+      else if (id === 'sso')
+        declared(Reflect.get(options, 'defaultSSO'), 'sso()');
+    }
+  return ids;
 }
 
 /** One configuration issue with its English text. */
@@ -682,6 +725,16 @@ export function ldapConfigIssues(
       PROVIDER_ID.test(config.providerId.trim()),
       'providerId',
       'PROVIDER_ID',
+    );
+  // Links are found by provider id and account id: an id another method also writes would mix their accounts.
+  const providerId =
+    typeof config.providerId === 'string' && config.providerId.trim()
+      ? config.providerId.trim()
+      : DEFAULT_PROVIDER_ID;
+  const clash = context.providerIdsInUse?.get(providerId);
+  if (clash !== undefined)
+    issues.push(
+      issue('error', 'providerId', 'PROVIDER_ID_RESERVED', { method: clash }),
     );
   const ranges = {
     connectTimeout: [100, 120_000],
@@ -1014,7 +1067,9 @@ export const validateLdapConfig: ConfigValidator<LdapConfig> = (
   // An authentication section without `plugins` installs no ldap() either.
   const authPlugins = Array.isArray(plugins) ? (plugins as unknown[]) : [];
   reportLdapConfigIssues(config, context, {
-    ...(typeof auth === 'object' && auth !== null ? { authPlugins } : {}),
+    ...(typeof auth === 'object' && auth !== null
+      ? { authPlugins, providerIdsInUse: otherProviderIds(auth) }
+      : {}),
   });
   // The running application's own checks, reached through the LDAP service its ldap(runtime) serves: what startup
   // refuses, a reload refuses too. Before the application has started, and in `config check`, there is none.

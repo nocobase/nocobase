@@ -12,6 +12,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import {
   LDAP_PLUGIN_ID,
   ldapPluginService,
+  otherProviderIds,
   type LdapConfig,
 } from '../config.js';
 import type { LdapLogger } from '../logger.js';
@@ -45,6 +46,7 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
         new AuthLdapService({
           config: () => config.get<LdapConfig>(LDAP_CONFIG_SECTION),
           authPlugins: () => config.get<AuthConfig>('auth')?.plugins,
+          providerIdsInUse: () => otherProviderIds(config.get('auth')),
           writes: {
             transaction: (work) =>
               resolver

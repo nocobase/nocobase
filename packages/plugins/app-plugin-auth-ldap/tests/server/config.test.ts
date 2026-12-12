@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { genericOAuth } from 'better-auth/plugins';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,6 +13,7 @@ import {
   groupPermissionSets,
   ldap,
   ldapConfigIssues,
+  otherProviderIds,
   parseLdapUrl,
   resolveLdapSettings,
   validateLdapConfig,
@@ -339,6 +341,56 @@ describe('configuration problems', () => {
       codes(ENABLED, { authPlugins: [installed, { id: 'ldap' }] }),
     ).toEqual(['ENDPOINT_DUPLICATE']);
     expect(codes(ENABLED, { authPlugins: [installed] })).toEqual([]);
+  });
+
+  it('refuses a provider id another sign-in method of the authentication section uses', () => {
+    const auth = {
+      emailAndPassword: { enabled: true },
+      socialProviders: { google: { clientId: 'id', clientSecret: 'secret' } },
+      plugins: [
+        genericOAuth({
+          config: [
+            {
+              providerId: 'corp-sso',
+              clientId: 'id',
+              clientSecret: 'secret',
+              discoveryUrl:
+                'https://sso.example.com/.well-known/openid-configuration',
+            },
+          ],
+        }),
+        { id: 'sso', options: { defaultSSO: [{ providerId: 'okta' }] } },
+        ldap({}),
+      ],
+    };
+    const inUse = otherProviderIds(auth);
+    expect(Object.fromEntries(inUse)).toEqual({
+      credential: 'emailAndPassword',
+      google: 'socialProviders.google',
+      'corp-sso': 'genericOAuth()',
+      okta: 'sso()',
+    });
+    for (const providerId of ['credential', 'google', 'corp-sso', 'okta']) {
+      const error = vi.fn();
+      validateLdapConfig(
+        { enabled: false, providerId },
+        {
+          error,
+          warning: vi.fn(),
+          isUserProvided: () => true,
+          get: (key) => (key === 'auth' ? auth : undefined),
+        },
+      );
+      expect(error).toHaveBeenCalledWith(
+        'providerId',
+        expect.stringContaining(`(${inUse.get(providerId)})`),
+      );
+    }
+    expect(
+      ldapConfigIssues(ENABLED, { providerIdsInUse: inUse }).map(
+        (issue) => issue.code,
+      ),
+    ).toEqual([]);
   });
 
   it('accepts clear text and unchecked certificates only with allowInsecureTransport, and warns about them and name mappings', () => {

@@ -1501,6 +1501,21 @@ describe('how the application composes ldap()', () => {
     }
   });
 
+  test('refuses a provider id that password sign-in already uses for its accounts', async () => {
+    const testApp = await createTestApp(options({}));
+    try {
+      await expect(
+        setLdapConfig(testApp, { providerId: 'credential' }),
+      ).rejects.toThrow(/already the account provider id/u);
+      expect(
+        testApp.application.container.resolve(authLdapServiceToken).settings()
+          .providerId,
+      ).toBe('ldap');
+    } finally {
+      await testApp.close();
+    }
+  });
+
   test('refuses to turn LDAP on by a reload while the application serves no ldap()', async () => {
     const testApp = await createTestApp({
       createServer: createLdapTestServer(

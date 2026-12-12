@@ -74,6 +74,8 @@ export interface AuthLdapServiceOptions {
   readonly config: () => LdapConfig | undefined;
   /** The Better Auth plugins the application configures in `auth.plugins`; an omitted list is none. */
   readonly authPlugins?: () => readonly unknown[] | undefined;
+  /** The account provider ids other sign-in methods use, with the method (`otherProviderIds()`). */
+  readonly providerIdsInUse?: () => ReadonlyMap<string, string>;
   /** Whether the authentication service really serves the `ldap()` endpoint, read from its effective plugins. */
   readonly endpointServed?: () => boolean;
   /** The application's authorization, when the authorization plugin is installed. */
@@ -205,6 +207,9 @@ export class AuthLdapService {
     return {
       authPlugins: this.options.authPlugins?.() ?? [],
       authorizationAvailable: Boolean(this.options.authorization?.()),
+      ...(this.options.providerIdsInUse
+        ? { providerIdsInUse: this.options.providerIdsInUse() }
+        : {}),
     };
   }
 
@@ -302,9 +307,13 @@ export class AuthLdapService {
     username?: string,
   ): Promise<LdapConnectionTestResult> {
     const config = this.options.config() ?? {};
+    const { authorizationAvailable, providerIdsInUse } = this.configContext();
     const errors = ldapConfigIssues(
       { ...config, enabled: true },
-      { authorizationAvailable: this.configContext().authorizationAvailable },
+      {
+        authorizationAvailable,
+        ...(providerIdsInUse ? { providerIdsInUse } : {}),
+      },
     ).filter((issue) => issue.level === 'error');
     if (errors.length)
       return {

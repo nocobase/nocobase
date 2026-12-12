@@ -181,6 +181,8 @@ const koKR: AuthLdapResource = {
       '을(를) 적용할 수 없습니다: auth.plugins에 이 애플리케이션의 runtime으로 만들지 않은 ldap(runtime)이 있습니다. 이 애플리케이션의 server/config/auth.ts에서 defineAuthConfig({ defaults: (runtime) => … })가 받는 runtime으로 ldap(runtime)을 만들고, 한 인스턴스를 여러 애플리케이션이 공유하지 마세요.',
     ENDPOINT_NOT_SERVED:
       '이(가) true이지만 인증 서비스가 이 애플리케이션용으로 만든 ldap(runtime) 엔드포인트를 정확히 하나 제공하지 않습니다. server/config/auth.ts의 auth.plugins에 @nocobase/app-plugin-auth-ldap/server의 ldap(runtime)을 추가하세요.',
+    PROVIDER_ID_RESERVED:
+      '은(는) 이미 다른 로그인 방식({{method}})의 계정 provider id여서 LDAP가 그 계정 연결을 함께 쓰게 됩니다. ldap 또는 ldap-<디렉터리>처럼 LDAP 전용 id를 지정하세요.',
   },
   diagnostics: {
     CONNECTION_REFUSED: '서버가 연결을 거부했습니다.',

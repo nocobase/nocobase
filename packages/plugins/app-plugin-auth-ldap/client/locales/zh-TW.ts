@@ -172,6 +172,8 @@ const zhTW: AuthLdapResource = {
       '無法生效：auth.plugins 中有一個不是用本應用程式的 runtime 建立的 ldap(runtime)。請在本應用程式的 server/config/auth.ts 中以 defineAuthConfig({ defaults: (runtime) => … }) 提供的 runtime 建立 ldap(runtime)，不要在多個應用程式之間共用同一個實例。',
     ENDPOINT_NOT_SERVED:
       '為 true，但驗證服務沒有提供唯一一個為本應用程式建立的 ldap(runtime) 端點。請在 server/config/auth.ts 的 auth.plugins 中加入來自 @nocobase/app-plugin-auth-ldap/server 的 ldap(runtime)。',
+    PROVIDER_ID_RESERVED:
+      '已是另一種登入方式（{{method}}）的帳號 provider id，LDAP 會與它共用帳號連結。請給 LDAP 一個專屬的 id，例如 ldap 或 ldap-<目錄名稱>。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '伺服器拒絕了連線。',
