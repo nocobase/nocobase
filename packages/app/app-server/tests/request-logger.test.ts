@@ -168,6 +168,7 @@ describe('requestLogger', () => {
         subjectId: '394741478850560',
         limit: '20',
         status: 'running',
+        countryCode: 'cn',
         token: 'abc',
         access_token: '123',
         apiKey: 'key',
@@ -204,6 +205,7 @@ describe('requestLogger', () => {
           subjectId: '394741478850560',
           limit: '20',
           status: 'running',
+          countryCode: 'cn',
         });
       }
       const serialized = JSON.stringify(output.records());
