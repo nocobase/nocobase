@@ -60,6 +60,8 @@ const idID: AuthLdapResource = {
       timeouts: 'Batas waktu',
       timeoutValue:
         'koneksi {{connect}} md, operasi {{operation}} md, seluruh proses masuk {{deadline}} md',
+      clientCertificate: 'Sertifikat klien',
+      clientCertificateSet: 'Diatur (diberikan ke server yang memintanya)',
     },
     users: {
       title: 'Pengguna',
@@ -187,6 +189,14 @@ const idID: AuthLdapResource = {
       'bernilai true, tetapi layanan autentikasi tidak menyajikan tepat satu endpoint ldap(runtime) yang dibuat untuk aplikasi ini. Tambahkan ldap(runtime) dari @nocobase/app-plugin-auth-ldap/server ke auth.plugins di server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
       'sudah menjadi provider id akun metode masuk lain ({{method}}), yang tautan akunnya akan dipakai bersama oleh LDAP. Beri LDAP id sendiri, misalnya ldap atau ldap-corp.',
+    CLIENT_CERT_PAIR:
+      'memerlukan tls.cert dan tls.key: sertifikat klien diberikan bersama kunci privatnya.',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: 'diatur, tetapi tls.key tidak.',
+    CLIENT_CERT_UNREADABLE:
+      'bukan teks PEM maupun berkas terbaca yang berisi sertifikat.',
+    CLIENT_KEY_UNREADABLE:
+      'bukan teks PEM maupun berkas terbaca yang berisi kunci privat, atau frasa sandinya (tls.passphrase) tidak ada atau salah.',
+    CLIENT_KEY_MISMATCH: 'bukan kunci privat dari sertifikat di tls.cert.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Server menolak koneksi.',
@@ -244,6 +254,14 @@ const idID: AuthLdapResource = {
       'Pemetaan berdasarkan nama {{group}} cocok dengan lebih dari satu grup pengguna, sehingga proses masuk pengguna ditolak. Petakan grup tersebut dengan DN lengkap.',
     STRONGER_AUTH_REQUIRED:
       'Direktori menolak simple bind pada koneksi ini (strongerAuthRequired): gunakan ldaps:// atau startTls; pengendali domain yang mewajibkan penandatanganan LDAP menolaknya melalui LDAP tanpa enkripsi.',
+    CLIENT_CERT_UNREADABLE:
+      'Sertifikat klien atau kuncinya (tls.cert, tls.key) tidak dapat dibaca.',
+    CLIENT_CERT_REQUIRED:
+      'Server menutup koneksi selama jabat tangan TLS: server mungkin mewajibkan sertifikat klien, dan belum ada yang dikonfigurasi (tls.cert, tls.key).',
+    CLIENT_CERT_REJECTED:
+      'Server menolak sertifikat klien yang diberikan: server tidak menerimanya (tidak diterbitkan CA yang dipercayainya, kedaluwarsa, atau dicabut).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Setiap server menutup koneksi setelah sertifikat klien diberikan, tanpa menyebut alasannya: mungkin server tidak menerima sertifikat itu (tidak diterbitkan CA yang dipercayainya, kedaluwarsa, atau dicabut), atau jaringan memutus koneksi.',
   },
 };
 

@@ -62,6 +62,8 @@ const frFR: AuthLdapResource = {
       timeouts: 'Délais',
       timeoutValue:
         'connexion {{connect}} ms, opération {{operation}} ms, connexion complète {{deadline}} ms',
+      clientCertificate: 'Certificat client',
+      clientCertificateSet: 'Défini (présenté aux serveurs qui le demandent)',
     },
     users: {
       title: 'Utilisateurs',
@@ -192,6 +194,14 @@ const frFR: AuthLdapResource = {
       'vaut true, mais le service d’authentification ne sert aucun point d’accès ldap(runtime) unique créé pour cette application. Ajoutez ldap(runtime) de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
       'est déjà le provider id de compte d’une autre méthode de connexion ({{method}}), dont LDAP partagerait les liens de compte. Donnez à LDAP un id qui lui est propre, comme ldap ou ldap-corp.',
+    CLIENT_CERT_PAIR:
+      'nécessite tls.cert et tls.key : un certificat client est présenté avec sa clé privée.',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: 'est défini, mais tls.key ne l’est pas.',
+    CLIENT_CERT_UNREADABLE:
+      'n’est ni du texte PEM ni un fichier lisible contenant un certificat.',
+    CLIENT_KEY_UNREADABLE:
+      'n’est ni du texte PEM ni un fichier lisible contenant une clé privée, ou sa phrase secrète (tls.passphrase) manque ou est fausse.',
+    CLIENT_KEY_MISMATCH: 'n’est pas la clé privée du certificat de tls.cert.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Le serveur a refusé la connexion.',
@@ -249,6 +259,14 @@ const frFR: AuthLdapResource = {
       'La correspondance par nom {{group}} désigne plusieurs groupes de l’utilisateur : sa connexion est refusée. Associez ces groupes par leur DN complet.',
     STRONGER_AUTH_REQUIRED:
       'L’annuaire refuse un bind simple sur cette connexion (strongerAuthRequired) : utilisez ldaps:// ou startTls ; un contrôleur de domaine qui exige la signature LDAP le refuse sur LDAP non chiffré.',
+    CLIENT_CERT_UNREADABLE:
+      'Le certificat client ou sa clé (tls.cert, tls.key) ne peut pas être lu.',
+    CLIENT_CERT_REQUIRED:
+      'Le serveur a fermé la connexion pendant la négociation TLS : il exige peut-être un certificat client, et aucun n’est configuré (tls.cert, tls.key).',
+    CLIENT_CERT_REJECTED:
+      'Le serveur a refusé le certificat client présenté : il ne l’accepte pas (non émis par une autorité de confiance, expiré ou révoqué).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Chaque serveur a fermé la connexion après la présentation du certificat client, sans dire pourquoi : il n’accepte peut-être pas ce certificat (non émis par une autorité de confiance, expiré ou révoqué), ou le réseau a coupé la connexion.',
   },
 };
 

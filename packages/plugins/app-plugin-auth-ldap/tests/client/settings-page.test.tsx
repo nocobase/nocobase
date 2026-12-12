@@ -34,7 +34,12 @@ const SETTINGS: LdapSettingsView = {
   urls: ['ldaps://dc1.example.com', 'ldaps://dc2.example.com'],
   startTls: false,
   allowInsecureTransport: false,
-  tls: { caConfigured: true, rejectUnauthorized: true, serverName: null },
+  tls: {
+    caConfigured: true,
+    clientCertificateConfigured: true,
+    rejectUnauthorized: true,
+    serverName: null,
+  },
   connectTimeout: 5000,
   timeout: 10000,
   deadline: 20000,
@@ -159,6 +164,10 @@ it('shows the effective settings and runs the connection test', async () => {
     screen.getByText('Verified against the configured CA'),
   ).toBeInTheDocument();
   expect(screen.getByText(/password set/u)).toBeInTheDocument();
+  // Whether a client certificate is set, never what it is.
+  expect(
+    screen.getByText('Set (presented to servers that ask for one)'),
+  ).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent(
     'ldap.url server 2 is unencrypted ldap:// without startTls',
   );

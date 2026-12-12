@@ -25,6 +25,7 @@ const project = `nocobase-auth-ldap-${randomBytes(4).toString('hex')}`;
 const SUITES = [
   'tests/server/active-directory.test.ts',
   'tests/server/openldap.test.ts',
+  'tests/server/client-certificate.test.ts',
 ];
 
 function run(command, args, { capture = false, env = process.env } = {}) {
@@ -187,7 +188,14 @@ if (suites.length === 0) {
   try {
     console.error(`[auth-ldap] Starting the directory servers (${project}).`);
     await compose(['run', '--rm', 'certs']);
-    await compose(['up', '--detach', '--wait', 'samba', 'openldap']);
+    await compose([
+      'up',
+      '--detach',
+      '--wait',
+      'samba',
+      'openldap',
+      'openldap-mtls',
+    ]);
     const directory = await mkdtemp(path.join(tmpdir(), 'nocobase-auth-ldap-'));
     const caFile = path.join(directory, 'ca.pem');
     await writeFile(
@@ -210,7 +218,31 @@ if (suites.length === 0) {
       LDAP_TEST_OPENLDAP_BASE_DN: 'dc=example,dc=test',
       LDAP_TEST_OPENLDAP_ADMIN_DN: 'cn=admin,dc=example,dc=test',
       LDAP_TEST_OPENLDAP_ADMIN_PASSWORD: 'admin-test-password',
+      LDAP_TEST_MTLS_URL: `ldap://127.0.0.1:${await publishedPort('openldap-mtls', 389)}`,
+      LDAP_TEST_MTLS_LDAPS_URL: `ldaps://127.0.0.1:${await publishedPort('openldap-mtls', 636)}`,
     };
+    // The client certificates the mutual-TLS server is tested with.
+    for (const [variable, file] of [
+      ['LDAP_TEST_CLIENT_CERT_FILE', 'client.pem'],
+      ['LDAP_TEST_CLIENT_KEY_FILE', 'client.key'],
+      ['LDAP_TEST_ROGUE_CERT_FILE', 'rogue-client.pem'],
+      ['LDAP_TEST_ROGUE_KEY_FILE', 'rogue-client.key'],
+    ]) {
+      environment[variable] = path.join(directory, file);
+      await writeFile(
+        environment[variable],
+        await compose(
+          [
+            'exec',
+            '-T',
+            'openldap-mtls',
+            'cat',
+            `/container/service/slapd/assets/certs/${file}`,
+          ],
+          { capture: true },
+        ),
+      );
+    }
     exitCode = await runSuites(suites, environment);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

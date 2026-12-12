@@ -60,6 +60,9 @@ const ptBR: AuthLdapResource = {
       timeouts: 'Tempos limite',
       timeoutValue:
         'conexão {{connect}} ms, operação {{operation}} ms, login completo {{deadline}} ms',
+      clientCertificate: 'Certificado de cliente',
+      clientCertificateSet:
+        'Configurado (apresentado aos servidores que o pedem)',
     },
     users: {
       title: 'Usuários',
@@ -188,6 +191,14 @@ const ptBR: AuthLdapResource = {
       'é true, mas o serviço de autenticação não serve um único endpoint ldap(runtime) criado para esta aplicação. Adicione ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins em server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
       'já é o provider id de conta de outro método de login ({{method}}), cujos vínculos de conta o LDAP compartilharia. Dê ao LDAP um id próprio, como ldap ou ldap-corp.',
+    CLIENT_CERT_PAIR:
+      'precisa de tls.cert e tls.key: um certificado de cliente é apresentado com sua chave privada.',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: 'está definido, mas tls.key não.',
+    CLIENT_CERT_UNREADABLE:
+      'não é texto PEM nem um arquivo legível com um certificado.',
+    CLIENT_KEY_UNREADABLE:
+      'não é texto PEM nem um arquivo legível com uma chave privada, ou sua senha (tls.passphrase) está ausente ou errada.',
+    CLIENT_KEY_MISMATCH: 'não é a chave privada do certificado em tls.cert.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'O servidor recusou a conexão.',
@@ -245,6 +256,14 @@ const ptBR: AuthLdapResource = {
       'O mapeamento por nome {{group}} corresponde a mais de um grupo do usuário, então o login dele é recusado. Mapeie esses grupos pelo DN completo.',
     STRONGER_AUTH_REQUIRED:
       'O diretório recusa um bind simples nesta conexão (strongerAuthRequired): use ldaps:// ou startTls; um controlador de domínio que exige assinatura LDAP o recusa sobre LDAP sem criptografia.',
+    CLIENT_CERT_UNREADABLE:
+      'Não é possível ler o certificado de cliente ou sua chave (tls.cert, tls.key).',
+    CLIENT_CERT_REQUIRED:
+      'O servidor fechou a conexão durante o handshake TLS: ele pode exigir um certificado de cliente, e nenhum está configurado (tls.cert, tls.key).',
+    CLIENT_CERT_REJECTED:
+      'O servidor recusou o certificado de cliente apresentado: ele não o aceita (não emitido por uma CA confiável, expirado ou revogado).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Todos os servidores fecharam a conexão depois que o certificado de cliente foi apresentado, sem dizer por quê: talvez não aceitem esse certificado (não emitido por uma CA confiável, expirado ou revogado), ou a rede derrubou a conexão.',
   },
 };
 

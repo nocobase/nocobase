@@ -66,5 +66,35 @@ services:
       timeout: 5s
       retries: 90
 
+  # The same OpenLDAP, demanding a client certificate the test CA issued (TLSVerifyClient demand), as Google Workspace
+  # Secure LDAP does: StartTLS on 389 and LDAPS on 636.
+  openldap-mtls:
+    image: osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28
+    network_mode: bridge
+    command: --copy-service
+    environment:
+      LDAP_ORGANISATION: Example
+      LDAP_DOMAIN: example.test
+      LDAP_ADMIN_PASSWORD: admin-test-password
+      LDAP_TLS_CRT_FILENAME: server.pem
+      LDAP_TLS_KEY_FILENAME: server.key
+      LDAP_TLS_CA_CRT_FILENAME: ca.pem
+      LDAP_TLS_DH_PARAM_FILENAME: dhparam.pem
+      LDAP_TLS_VERIFY_CLIENT: demand
+    ports:
+      - '127.0.0.1::389'
+      - '127.0.0.1::636'
+    volumes:
+      - certs:/container/service/slapd/assets/certs:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'ldapsearch -x -H ldapi:/// -D cn=admin,dc=example,dc=test -w admin-test-password -s base -b dc=example,dc=test > /dev/null 2>&1 || ldapsearch -x -H ldap://localhost -D cn=admin,dc=example,dc=test -w admin-test-password -s base -b dc=example,dc=test > /dev/null 2>&1',
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+
 volumes:
   certs:

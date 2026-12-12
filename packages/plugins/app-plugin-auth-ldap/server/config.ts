@@ -1,4 +1,6 @@
+import { createPrivateKey, X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createSecureContext } from 'node:tls';
 import path from 'node:path';
 
 import {
@@ -66,6 +68,15 @@ export interface LdapConfig {
     readonly rejectUnauthorized?: boolean;
     /** The host name to check the certificate against when the URL names the server another way, such as by IP. */
     readonly serverName?: string;
+    /**
+     * The client certificate to present, PEM text or the path of a PEM file, for a directory that demands one (mutual
+     * TLS), such as Google Workspace Secure LDAP. Needs `key`.
+     */
+    readonly cert?: string;
+    /** The private key of `cert`, PEM text or the path of a PEM file. A secret; set it through `LDAP_TLS_KEY`. */
+    readonly key?: string;
+    /** The passphrase of an encrypted `key`. A secret; set it through `LDAP_TLS_PASSPHRASE`. */
+    readonly passphrase?: string;
   };
   /** Milliseconds to wait for the TCP and TLS connection to one server. */
   readonly connectTimeout?: number;
@@ -168,6 +179,9 @@ export interface LdapSettings {
     readonly ca?: string;
     readonly rejectUnauthorized: boolean;
     readonly serverName?: string;
+    readonly cert?: string;
+    readonly key?: string;
+    readonly passphrase?: string;
   };
   readonly connectTimeout: number;
   readonly timeout: number;
@@ -299,6 +313,22 @@ export const LDAP_ENVIRONMENT: Readonly<Record<string, EnvironmentMapping>> = {
     description: 'PEM CA certificates, or the path of a PEM file, to trust.',
     required: false,
   }),
+  LDAP_TLS_CERT: envString('tls.cert', {
+    description:
+      'PEM client certificate, or the path of a PEM file, for a directory that demands one.',
+    required: false,
+  }),
+  LDAP_TLS_KEY: envString('tls.key', {
+    description:
+      'PEM private key of the client certificate, or the path of a PEM file.',
+    secret: true,
+    required: false,
+  }),
+  LDAP_TLS_PASSPHRASE: envString('tls.passphrase', {
+    description: 'Passphrase of an encrypted client certificate key.',
+    secret: true,
+    required: false,
+  }),
   LDAP_TLS_REJECT_UNAUTHORIZED: envBoolean('tls.rejectUnauthorized', {
     description:
       'Refuse untrusted server certificates (default true). Turning it off needs LDAP_ALLOW_INSECURE_TRANSPORT.',
@@ -413,6 +443,8 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
   const labels = resolveLabels(config.labels);
   const ca = text(config.tls?.ca);
   const serverName = text(config.tls?.serverName);
+  const cert = text(config.tls?.cert);
+  const key = text(config.tls?.key);
   // DNs keep an escaped trailing space, which is part of their last value.
   const bindDn = trimDn(config.bindDn);
   const userDnTemplate = trimDn(config.userDnTemplate);
@@ -435,6 +467,9 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
       ...(ca ? { ca } : {}),
       rejectUnauthorized: config.tls?.rejectUnauthorized !== false,
       ...(serverName ? { serverName } : {}),
+      ...(cert ? { cert } : {}),
+      ...(key ? { key } : {}),
+      ...(config.tls?.passphrase ? { passphrase: config.tls.passphrase } : {}),
     },
     connectTimeout: config.connectTimeout ?? DEFAULT_CONNECT_TIMEOUT,
     timeout: config.timeout ?? DEFAULT_TIMEOUT,
@@ -525,6 +560,14 @@ export const LDAP_ISSUE_MESSAGES = {
   NESTED_NEEDS_AD:
     'needs Active Directory; other directories have no transitive membership rule.',
   CA_UNREADABLE: 'is neither PEM text nor a readable file.',
+  CLIENT_CERT_PAIR:
+    'needs both tls.cert and tls.key: a client certificate is presented with its private key.',
+  CLIENT_PASSPHRASE_WITHOUT_KEY: 'is set, but tls.key is not.',
+  CLIENT_CERT_UNREADABLE:
+    'is neither PEM text nor a readable file holding a certificate.',
+  CLIENT_KEY_UNREADABLE:
+    'is neither PEM text nor a readable file holding a private key, or its passphrase (tls.passphrase) is missing or wrong.',
+  CLIENT_KEY_MISMATCH: 'is not the private key of the certificate in tls.cert.',
   PERMISSION_SET_MISSING:
     'names permission sets that do not exist: {{keys}}. Sign-ins of users who would get them are refused until they are created.',
   LABEL: 'must map locales ({{locales}}) to non-empty text.',
@@ -727,7 +770,13 @@ export function ldapConfigIssues(
     'userDnTemplate',
   ] as const)
     error(isText(config[field]), field, 'TEXT');
-  for (const field of ['ca', 'serverName'] as const)
+  for (const field of [
+    'ca',
+    'serverName',
+    'cert',
+    'key',
+    'passphrase',
+  ] as const)
     error(isText(config.tls?.[field]), `tls.${field}`, 'TEXT');
   if (typeof config.providerId === 'string')
     error(
@@ -972,6 +1021,7 @@ export function ldapConfigIssues(
     );
   if (settings.tls.ca && !settings.tls.ca.includes('-----BEGIN'))
     error(readableFile(settings.tls.ca), 'tls.ca', 'CA_UNREADABLE');
+  for (const entry of clientCertificateIssues(settings.tls)) issues.push(entry);
   if (context.authorizationAvailable === false) {
     error(
       settings.users.defaultPermissionSets.length === 0,
@@ -1027,6 +1077,11 @@ function readableFile(file: string): boolean {
 export function readCertificateAuthority(
   value: string | undefined,
 ): string | undefined {
+  return readPem(value);
+}
+
+/** PEM text as configured, or the content of the file a value that holds no PEM names. */
+export function readPem(value: string | undefined): string | undefined {
   if (!value) return undefined;
   if (value.includes('-----BEGIN')) return value;
   return readFileSync(path.resolve(value), 'utf8');
@@ -1049,6 +1104,121 @@ function applicationChecks(
     typeof Reflect.get(service, 'applicationIssues') === 'function'
     ? (service as LdapApplicationChecks)
     : undefined;
+}
+
+/** The client certificate a TLS connection presents, read from `tls.cert`, `tls.key` and `tls.passphrase`. */
+export interface LdapClientCertificate {
+  readonly cert: string;
+  readonly key: string;
+  readonly passphrase?: string;
+}
+
+/** The configured client certificate with its key, read; `undefined` without one. Throws when a file cannot be read. */
+export function readClientCertificate(
+  tls: LdapSettings['tls'],
+): LdapClientCertificate | undefined {
+  if (!tls.cert || !tls.key) return undefined;
+  const material = {
+    cert: readPem(tls.cert)!,
+    key: readPem(tls.key)!,
+    ...(tls.passphrase ? { passphrase: tls.passphrase } : {}),
+  };
+  const problem = clientCertificateProblem(material);
+  if (problem) throw new ClientCertificateError(problem.path, problem.code);
+  return material;
+}
+
+/** Client certificate material that cannot be used; never carries the material itself. */
+export class ClientCertificateError extends Error {
+  public constructor(
+    public readonly path: 'tls.cert' | 'tls.key',
+    public readonly code: LdapIssueCode,
+  ) {
+    super(`ldap.${path} ${LDAP_ISSUE_MESSAGES[code]}`);
+    this.name = 'ClientCertificateError';
+  }
+}
+
+const PEM_BLOCK = /-----BEGIN ([A-Z0-9 ]+)-----\r?\n[\s\S]*?-----END \1-----/gu;
+
+/**
+ * What is wrong with client certificate material, read: every certificate block must parse, the key must read (with the
+ * passphrase), be the first certificate's own, and the whole must make a TLS context, which is what connections use.
+ */
+function clientCertificateProblem(
+  material: LdapClientCertificate,
+):
+  | { readonly path: 'tls.cert' | 'tls.key'; readonly code: LdapIssueCode }
+  | undefined {
+  const blocks = [...material.cert.matchAll(PEM_BLOCK)];
+  // Everything in the file must be a certificate: no other block, and nothing left over that only looks like one.
+  if (
+    blocks.length === 0 ||
+    blocks.some((block) => block[1] !== 'CERTIFICATE') ||
+    material.cert.replace(PEM_BLOCK, '').includes('-----')
+  )
+    return { path: 'tls.cert', code: 'CLIENT_CERT_UNREADABLE' };
+  let certificates: X509Certificate[];
+  try {
+    certificates = blocks.map((block) => new X509Certificate(block[0]));
+  } catch {
+    return { path: 'tls.cert', code: 'CLIENT_CERT_UNREADABLE' };
+  }
+  let key: ReturnType<typeof createPrivateKey>;
+  try {
+    if (!material.key.includes('-----BEGIN')) throw new Error('no key');
+    key = createPrivateKey({
+      key: material.key,
+      ...(material.passphrase ? { passphrase: material.passphrase } : {}),
+    });
+  } catch {
+    return { path: 'tls.key', code: 'CLIENT_KEY_UNREADABLE' };
+  }
+  if (!certificates[0].checkPrivateKey(key))
+    return { path: 'tls.key', code: 'CLIENT_KEY_MISMATCH' };
+  try {
+    createSecureContext({
+      cert: material.cert,
+      key: material.key,
+      ...(material.passphrase ? { passphrase: material.passphrase } : {}),
+    });
+  } catch {
+    return { path: 'tls.cert', code: 'CLIENT_CERT_UNREADABLE' };
+  }
+  return undefined;
+}
+
+/**
+ * The problems of a client certificate: `tls.cert` and `tls.key` set together, each PEM text or a readable file, the
+ * key readable with `tls.passphrase`, and the key the certificate's own. Never quotes the key or the passphrase.
+ */
+function clientCertificateIssues(tls: LdapSettings['tls']): LdapConfigIssue[] {
+  if (!tls.cert && !tls.key)
+    return tls.passphrase
+      ? [issue('error', 'tls.passphrase', 'CLIENT_PASSPHRASE_WITHOUT_KEY')]
+      : [];
+  if (!tls.cert || !tls.key)
+    return [
+      issue('error', tls.cert ? 'tls.key' : 'tls.cert', 'CLIENT_CERT_PAIR'),
+    ];
+  let cert: string;
+  try {
+    cert = readPem(tls.cert)!;
+  } catch {
+    return [issue('error', 'tls.cert', 'CLIENT_CERT_UNREADABLE')];
+  }
+  let key: string;
+  try {
+    key = readPem(tls.key)!;
+  } catch {
+    return [issue('error', 'tls.key', 'CLIENT_KEY_UNREADABLE')];
+  }
+  const problem = clientCertificateProblem({
+    cert,
+    key,
+    ...(tls.passphrase ? { passphrase: tls.passphrase } : {}),
+  });
+  return problem ? [issue('error', problem.path, problem.code)] : [];
 }
 
 /** Reports the issues of a configuration to a validation context. */
@@ -1108,6 +1278,6 @@ export function defineLdapConfig(
     public: [...LDAP_PUBLIC_PATHS],
     env: LDAP_ENVIRONMENT,
     apply: 'live',
-    secret: ['bindPassword'],
+    secret: ['bindPassword', 'tls.key', 'tls.passphrase'],
   });
 }

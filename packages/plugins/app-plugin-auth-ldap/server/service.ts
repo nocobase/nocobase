@@ -16,7 +16,9 @@ import {
   ldapConfigIssues,
   ldapPluginService,
   readCertificateAuthority,
+  readClientCertificate,
   resolveLdapSettings,
+  type LdapClientCertificate,
   type LdapConfig,
   type LdapConfigContext,
   type LdapConfigIssue,
@@ -84,6 +86,7 @@ export interface AuthLdapServiceOptions {
   readonly directory?: (
     settings: LdapSettings,
     certificateAuthority: () => string | undefined,
+    clientCertificate?: () => LdapClientCertificate | undefined,
   ) => LdapDirectoryAccess;
   /**
    * How sign-in reads and writes users: in a new database transaction, with the authentication plugin's operations on
@@ -148,9 +151,15 @@ export class AuthLdapService {
     readonly revision: string;
     readonly pem: string;
   };
+  private client?: {
+    readonly source: string;
+    readonly revision: string;
+    readonly certificate: LdapClientCertificate;
+  };
   private readonly directoryFor: (
     settings: LdapSettings,
     certificateAuthority: () => string | undefined,
+    clientCertificate: () => LdapClientCertificate | undefined,
   ) => LdapDirectoryAccess;
 
   /** @internal The provider creates the service; resolve it with `authLdapServiceToken`. */
@@ -158,8 +167,11 @@ export class AuthLdapService {
     this.logger = options.logger ?? silentLogger;
     this.directoryFor =
       options.directory ??
-      ((settings, certificateAuthority) =>
-        new LdapDirectory(settings, { certificateAuthority }));
+      ((settings, certificateAuthority, clientCertificate) =>
+        new LdapDirectory(settings, {
+          certificateAuthority,
+          clientCertificate,
+        }));
   }
 
   public settings(): LdapSettings {
@@ -228,6 +240,7 @@ export class AuthLdapService {
   /** Drops what was cached for the previous configuration, such as the CA certificates read from a file. */
   public configurationChanged(): void {
     this.certificate = undefined;
+    this.client = undefined;
   }
 
   /** The settings without the bind password, with sanitized server URLs and the configuration problems to fix. */
@@ -248,6 +261,9 @@ export class AuthLdapService {
       allowInsecureTransport: settings.allowInsecureTransport,
       tls: {
         caConfigured: Boolean(settings.tls.ca),
+        clientCertificateConfigured: Boolean(
+          settings.tls.cert && settings.tls.key,
+        ),
         rejectUnauthorized: settings.tls.rejectUnauthorized,
         serverName: settings.tls.serverName ?? null,
       },
@@ -357,8 +373,10 @@ export class AuthLdapService {
         groups: null,
       };
     const settings = resolveLdapSettings({ ...config, enabled: true });
-    const probe = await this.directoryFor(settings, () =>
-      this.certificateAuthority(settings),
+    const probe = await this.directoryFor(
+      settings,
+      () => this.certificateAuthority(settings),
+      () => this.clientCertificate(settings),
     ).probe(username);
     const missing = missingPermissionSetIssues(
       settings,
@@ -420,8 +438,10 @@ export class AuthLdapService {
     username: string,
     password: string,
   ): Promise<DirectoryUser> {
-    return this.directoryFor(settings, () =>
-      this.certificateAuthority(settings),
+    return this.directoryFor(
+      settings,
+      () => this.certificateAuthority(settings),
+      () => this.clientCertificate(settings),
     ).authenticate(username, password);
   }
 
@@ -713,6 +733,31 @@ export class AuthLdapService {
         pem: readCertificateAuthority(source)!,
       };
     return this.certificate.pem;
+  }
+
+  /**
+   * The configured client certificate and key. Like the CA, files are read again when their size or modification time
+   * changes, so a renewed certificate at the same path applies without a configuration change.
+   */
+  private clientCertificate(
+    settings: LdapSettings,
+  ): LdapClientCertificate | undefined {
+    const { cert, key, passphrase } = settings.tls;
+    if (!cert || !key) return undefined;
+    const revisionOf = (value: string): string => {
+      if (value.includes('-----BEGIN')) return 'inline';
+      const stat = statSync(path.resolve(value));
+      return `${stat.size}:${stat.mtimeMs}`;
+    };
+    const source = `${cert}\0${key}\0${passphrase ?? ''}`;
+    const revision = `${revisionOf(cert)}/${revisionOf(key)}`;
+    if (this.client?.source !== source || this.client.revision !== revision)
+      this.client = {
+        source,
+        revision,
+        certificate: readClientCertificate(settings.tls)!,
+      };
+    return this.client.certificate;
   }
 }
 

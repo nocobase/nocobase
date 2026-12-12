@@ -62,6 +62,9 @@ const deDE: AuthLdapResource = {
       timeouts: 'Zeitlimits',
       timeoutValue:
         'Verbindung {{connect}} ms, Vorgang {{operation}} ms, gesamte Anmeldung {{deadline}} ms',
+      clientCertificate: 'Client-Zertifikat',
+      clientCertificateSet:
+        'Festgelegt (wird Servern vorgelegt, die eines verlangen)',
     },
     users: {
       title: 'Benutzer',
@@ -191,6 +194,15 @@ const deDE: AuthLdapResource = {
       'ist true, aber der Authentifizierungsdienst stellt keinen einzelnen für diese Anwendung erstellten ldap(runtime)-Endpunkt bereit. Fügen Sie ldap(runtime) aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
     PROVIDER_ID_RESERVED:
       'ist bereits die Konto-Provider-ID einer anderen Anmeldemethode ({{method}}), deren Kontoverknüpfungen LDAP teilen würde. Geben Sie LDAP eine eigene ID, etwa ldap oder ldap-corp.',
+    CLIENT_CERT_PAIR:
+      'benötigt tls.cert und tls.key: Ein Client-Zertifikat wird mit seinem privaten Schlüssel vorgelegt.',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: 'ist festgelegt, tls.key aber nicht.',
+    CLIENT_CERT_UNREADABLE:
+      'ist weder PEM-Text noch eine lesbare Datei mit einem Zertifikat.',
+    CLIENT_KEY_UNREADABLE:
+      'ist weder PEM-Text noch eine lesbare Datei mit einem privaten Schlüssel, oder seine Passphrase (tls.passphrase) fehlt oder ist falsch.',
+    CLIENT_KEY_MISMATCH:
+      'ist nicht der private Schlüssel des Zertifikats in tls.cert.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Der Server hat die Verbindung abgelehnt.',
@@ -249,6 +261,14 @@ const deDE: AuthLdapResource = {
       'Die Zuordnung nach Namen {{group}} passt auf mehr als eine Gruppe des Benutzers, daher wird seine Anmeldung abgelehnt. Ordnen Sie diese Gruppen über ihren vollständigen DN zu.',
     STRONGER_AUTH_REQUIRED:
       'Das Verzeichnis lehnt einen einfachen Bind auf dieser Verbindung ab (strongerAuthRequired): Verwenden Sie ldaps:// oder startTls; ein Domänencontroller, der LDAP-Signierung verlangt, lehnt ihn über unverschlüsseltes LDAP ab.',
+    CLIENT_CERT_UNREADABLE:
+      'Das Client-Zertifikat oder sein Schlüssel (tls.cert, tls.key) kann nicht gelesen werden.',
+    CLIENT_CERT_REQUIRED:
+      'Der Server hat die Verbindung während des TLS-Handshakes geschlossen: Er verlangt möglicherweise ein Client-Zertifikat, und keines ist konfiguriert (tls.cert, tls.key).',
+    CLIENT_CERT_REJECTED:
+      'Der Server hat das vorgelegte Client-Zertifikat abgelehnt: Er akzeptiert es nicht (nicht von einer vertrauenswürdigen CA ausgestellt, abgelaufen oder widerrufen).',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'Jeder Server hat die Verbindung nach dem Vorlegen des Client-Zertifikats ohne Angabe von Gründen geschlossen: Möglicherweise akzeptiert er dieses Zertifikat nicht (nicht von einer vertrauenswürdigen CA ausgestellt, abgelaufen oder widerrufen), oder das Netzwerk hat die Verbindung getrennt.',
   },
 };
 

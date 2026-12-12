@@ -13,6 +13,7 @@ export {
   resolveLdapSettings,
   validateLdapConfig,
   type LdapApplicationChecks,
+  type LdapClientCertificate,
   type LdapConfig,
   type LdapConfigContext,
   type LdapConfigIssue,

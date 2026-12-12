@@ -61,6 +61,8 @@ const jaJP: AuthLdapResource = {
       timeouts: 'タイムアウト',
       timeoutValue:
         '接続 {{connect}} ミリ秒、操作 {{operation}} ミリ秒、サインイン全体 {{deadline}} ミリ秒',
+      clientCertificate: 'クライアント証明書',
+      clientCertificateSet: '設定済み（サーバーが求めたときに提示）',
     },
     users: {
       title: 'ユーザー',
@@ -190,6 +192,15 @@ const jaJP: AuthLdapResource = {
       'が true ですが、認証サービスはこのアプリケーション用に作成された ldap(runtime) エンドポイントを 1 つだけ提供していません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap(runtime) を追加してください。',
     PROVIDER_ID_RESERVED:
       'は別のサインイン方法（{{method}}）のアカウント provider id として既に使われており、LDAP がそのアカウントの関連付けを共有してしまいます。ldap や ldap-corp など、LDAP 専用の id を指定してください。',
+    CLIENT_CERT_PAIR:
+      'には tls.cert と tls.key の両方が必要です。クライアント証明書は秘密鍵とともに提示します。',
+    CLIENT_PASSPHRASE_WITHOUT_KEY:
+      'が設定されていますが、tls.key が設定されていません。',
+    CLIENT_CERT_UNREADABLE:
+      'が PEM テキストでも、証明書を含む読み取り可能なファイルでもありません。',
+    CLIENT_KEY_UNREADABLE:
+      'が PEM テキストでも、秘密鍵を含む読み取り可能なファイルでもないか、そのパスフレーズ（tls.passphrase）がないか間違っています。',
+    CLIENT_KEY_MISMATCH: 'が tls.cert の証明書の秘密鍵ではありません。',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'サーバーが接続を拒否しました。',
@@ -247,6 +258,14 @@ const jaJP: AuthLdapResource = {
       '名前によるマッピング {{group}} がユーザーの複数のグループに一致するため、このユーザーのサインインは拒否されます。これらのグループは完全な DN でマッピングしてください。',
     STRONGER_AUTH_REQUIRED:
       'ディレクトリはこの接続での単純バインドを拒否しました（strongerAuthRequired）。ldaps:// または startTls を使用してください。LDAP 署名を必須にしているドメインコントローラーは、暗号化されていない LDAP での単純バインドを拒否します。',
+    CLIENT_CERT_UNREADABLE:
+      'クライアント証明書またはその秘密鍵（tls.cert、tls.key）を読み取れません。',
+    CLIENT_CERT_REQUIRED:
+      'サーバーが TLS ハンドシェイク中に接続を閉じました。クライアント証明書を必須にしている可能性がありますが、設定されていません（tls.cert、tls.key）。',
+    CLIENT_CERT_REJECTED:
+      'サーバーは提示されたクライアント証明書を拒否しました。その証明書を受け付けていません（信頼する CA が発行していない、期限切れ、または失効）。',
+    CLIENT_CERT_MAYBE_REJECTED:
+      'クライアント証明書の提示後、どのサーバーも理由を示さずに接続を閉じました。その証明書を受け付けていない（信頼する CA が発行していない、期限切れ、または失効）か、ネットワークで接続が切れた可能性があります。',
   },
 };
 

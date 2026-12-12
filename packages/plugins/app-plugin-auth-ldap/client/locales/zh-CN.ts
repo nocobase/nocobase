@@ -57,6 +57,8 @@ const zhCN: AuthLdapResource = {
       timeouts: '超时',
       timeoutValue:
         '连接 {{connect}} 毫秒，操作 {{operation}} 毫秒，整个登录 {{deadline}} 毫秒',
+      clientCertificate: '客户端证书',
+      clientCertificateSet: '已设置（服务器要求时出示）',
     },
     users: {
       title: '用户',
@@ -177,6 +179,13 @@ const zhCN: AuthLdapResource = {
       '为 true，但认证服务没有提供唯一一个为本应用创建的 ldap(runtime) 端点。请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap(runtime)。',
     PROVIDER_ID_RESERVED:
       '已是另一种登录方式（{{method}}）的账号 provider id，LDAP 会与它共用账号关联。请给 LDAP 一个独有的 id，例如 ldap 或 ldap-corp。',
+    CLIENT_CERT_PAIR:
+      '需要同时设置 tls.cert 和 tls.key：客户端证书要与其私钥一起出示。',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: '已设置，但未设置 tls.key。',
+    CLIENT_CERT_UNREADABLE: '既不是 PEM 文本，也不是可读取的证书文件。',
+    CLIENT_KEY_UNREADABLE:
+      '既不是 PEM 文本，也不是可读取的私钥文件，或其密码（tls.passphrase）缺失或不正确。',
+    CLIENT_KEY_MISMATCH: '不是 tls.cert 中证书的私钥。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '服务器拒绝了连接。',
@@ -228,6 +237,13 @@ const zhCN: AuthLdapResource = {
       '按名称的映射 {{group}} 匹配了该用户的多个用户组，因此该用户的登录会被拒绝。请改用完整 DN 映射这些用户组。',
     STRONGER_AUTH_REQUIRED:
       '目录拒绝在此连接上进行简单绑定（strongerAuthRequired）：请使用 ldaps:// 或 startTls；要求 LDAP 签名的域控制器会拒绝未加密 LDAP 上的简单绑定。',
+    CLIENT_CERT_UNREADABLE: '无法读取客户端证书或其私钥（tls.cert、tls.key）。',
+    CLIENT_CERT_REQUIRED:
+      '服务器在 TLS 握手期间关闭了连接：它可能要求客户端证书，而当前没有配置（tls.cert、tls.key）。',
+    CLIENT_CERT_REJECTED:
+      '服务器拒绝了出示的客户端证书：它不接受该证书（不是它信任的 CA 签发的、已过期或已吊销）。',
+    CLIENT_CERT_MAYBE_REJECTED:
+      '出示客户端证书后，每台服务器都关闭了连接且未说明原因：可能是它不接受该证书（不是它信任的 CA 签发的、已过期或已吊销），也可能是网络中断了连接。',
   },
 };
 

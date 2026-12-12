@@ -24,6 +24,8 @@ import {
 import {
   LDAP_MATCHING_RULE_IN_CHAIN,
   readCertificateAuthority,
+  readClientCertificate,
+  type LdapClientCertificate,
   type LdapSettings,
 } from '../config.js';
 import {
@@ -71,6 +73,14 @@ export const DIRECTORY_MESSAGES = {
   GROUPS_MAPPING_AMBIGUOUS:
     'The mapping by name {{group}} matches more than one of the user’s groups, so the user’s sign-in is refused. Map those groups by full DN.',
   CA_UNREADABLE: 'The CA certificate file cannot be read.',
+  CLIENT_CERT_UNREADABLE:
+    'The client certificate or its key (tls.cert, tls.key) cannot be read.',
+  CLIENT_CERT_REQUIRED:
+    'The server closed the connection during the TLS handshake: it may demand a client certificate, and none is configured (tls.cert, tls.key).',
+  CLIENT_CERT_MAYBE_REJECTED:
+    'Every server closed the connection after the client certificate was presented, without saying why: it may not accept that certificate (not issued by a CA it trusts, expired or revoked), or the network dropped the connection.',
+  CLIENT_CERT_REJECTED:
+    'The server refused the client certificate presented: it does not accept it (not issued by a CA it trusts, expired or revoked).',
   INSECURE_TRANSPORT:
     'Server {{index}} is unencrypted and allowInsecureTransport is off.',
   NO_SERVER: 'No usable server URL is configured.',
@@ -283,6 +293,8 @@ export interface DirectoryOptions {
   readonly createClient?: DirectoryClientFactory;
   /** The CA certificates to trust, read once per configuration; the default reads `tls.ca` on every connection. */
   readonly certificateAuthority?: () => string | undefined;
+  /** The client certificate and key to present; the default reads `tls.cert` and `tls.key` on every connection. */
+  readonly clientCertificate?: () => LdapClientCertificate | undefined;
   /** Resolves a host name for the connection test; tests substitute it. */
   readonly lookupHost?: (host: string) => Promise<unknown>;
   /** The clock deadlines are measured with; tests substitute it. */
@@ -330,6 +342,8 @@ interface Connection {
   readonly client: Client;
   readonly endpoint: LdapEndpoint;
   readonly deadline: number;
+  /** Whether TLS presents a client certificate on this connection. */
+  readonly presented: boolean;
   /** Set by the first close, which every later one awaits. */
   closing?: Promise<void>;
 }
@@ -338,6 +352,7 @@ interface Connection {
 export class LdapDirectory {
   private readonly createClient: DirectoryClientFactory;
   private readonly certificateAuthority: () => string | undefined;
+  private readonly clientCertificate: () => LdapClientCertificate | undefined;
   private readonly lookupHost: (host: string) => Promise<unknown>;
   private readonly now: () => number;
   private readonly closeTimeout: number;
@@ -352,6 +367,9 @@ export class LdapDirectory {
     this.certificateAuthority =
       options.certificateAuthority ??
       (() => readCertificateAuthority(this.settings.tls.ca));
+    this.clientCertificate =
+      options.clientCertificate ??
+      (() => readClientCertificate(this.settings.tls));
     this.lookupHost = options.lookupHost ?? ((host) => lookup(host));
   }
 
@@ -631,10 +649,24 @@ export class LdapDirectory {
     } catch {
       throw new DirectoryUnavailableError('config', 'CA_UNREADABLE');
     }
+    let client: LdapClientCertificate | undefined;
+    try {
+      client = this.clientCertificate();
+    } catch {
+      throw new DirectoryUnavailableError('config', 'CLIENT_CERT_UNREADABLE');
+    }
     const serverName = this.settings.tls.serverName;
     return {
       rejectUnauthorized: this.settings.tls.rejectUnauthorized,
       ...(ca ? { ca } : {}),
+      // Presented to a server that asks for a client certificate (mutual TLS), on LDAPS and StartTLS alike.
+      ...(client
+        ? {
+            cert: client.cert,
+            key: client.key,
+            ...(client.passphrase ? { passphrase: client.passphrase } : {}),
+          }
+        : {}),
       // StartTLS upgrades an existing socket, where Node checks the certificate against `servername`, else `host`.
       host: serverName ?? endpoint.hostname,
       ...(serverName
@@ -701,6 +733,12 @@ export class LdapDirectory {
     if (endpoints.length === 0)
       throw new DirectoryUnavailableError('config', 'NO_SERVER');
     let lastError: unknown;
+    // What the last server's failure may say about the client certificate, when it ended the way a server demanding one
+    // ends a connection; only a hint, since an ordinary network failure looks the same.
+    // Encrypted attempts that failed, and how many of them failed that way.
+    let failedAttempts = 0;
+    let ambiguousAttempts = 0;
+    let presentedCertificate = false;
     let triedEncrypted = false;
     for (const [index, endpoint] of endpoints.entries()) {
       const encrypted = endpoint.secure || this.settings.startTls;
@@ -721,7 +759,8 @@ export class LdapDirectory {
         // Only for LDAPS: a client given tlsOptions speaks TLS even on an ldap:// URL.
         ...(endpoint.secure && tlsOptions ? { tlsOptions } : {}),
       });
-      const connection: Connection = { client, endpoint, deadline };
+      const presented = Boolean(tlsOptions?.cert);
+      const connection: Connection = { client, endpoint, deadline, presented };
       try {
         if (this.settings.startTls && !endpoint.secure) {
           try {
@@ -729,6 +768,8 @@ export class LdapDirectory {
               client.startTLS(tlsOptions),
             );
           } catch (error) {
+            const alert = certificateAlert(error, presented);
+            if (alert) throw alert;
             if (isTransportError(error)) throw error;
             throw error instanceof DirectoryUnavailableError
               ? error
@@ -740,6 +781,12 @@ export class LdapDirectory {
         return connection;
       } catch (error) {
         await this.close(connection);
+        if (
+          error instanceof DirectoryUnavailableError &&
+          (error.code === 'CLIENT_CERT_REQUIRED' ||
+            error.code === 'CLIENT_CERT_REJECTED')
+        )
+          throw error;
         if (
           error instanceof DirectoryUnavailableError &&
           error.stage === 'bind'
@@ -755,8 +802,20 @@ export class LdapDirectory {
         )
           throw unavailableOrRefused(error);
         lastError = error;
+        failedAttempts += 1;
+        if (encrypted && possibleCertificateRefusal(error))
+          ambiguousAttempts += 1;
+        presentedCertificate ||= presented;
       }
     }
+    // Only when every server ended the connection that way is the certificate a likely cause; it is still not certain.
+    if (failedAttempts > 0 && ambiguousAttempts === failedAttempts)
+      throw new DirectoryUnavailableError(
+        'tls',
+        presentedCertificate
+          ? 'CLIENT_CERT_MAYBE_REJECTED'
+          : 'CLIENT_CERT_REQUIRED',
+      );
     throw unavailable('connect', lastError, 'LDAP_RESULT');
   }
 
@@ -771,6 +830,8 @@ export class LdapDirectory {
         ),
       );
     } catch (error) {
+      const alert = certificateAlert(error, connection.presented);
+      if (alert) throw alert;
       if (isTransportError(error) || error instanceof DirectoryUnavailableError)
         throw error;
       if (error instanceof ResultCodeError && error.code === 49)
@@ -791,6 +852,8 @@ export class LdapDirectory {
         connection.client.bind(dn, password),
       );
     } catch (error) {
+      const alert = certificateAlert(error, connection.presented);
+      if (alert) throw alert;
       if (isTransportError(error) || error instanceof DirectoryUnavailableError)
         throw error;
       if (
@@ -1068,6 +1131,54 @@ function rangedKeys(entry: Entry, attribute: string): string[] {
   const prefix = `${attribute.toLowerCase()};range=`;
   return Object.keys(entry).filter((key) =>
     key.toLowerCase().startsWith(prefix),
+  );
+}
+
+/**
+ * The TLS alerts by which a server says it wants a client certificate, or does not accept the one presented. Other
+ * alerts (a protocol version, a cipher) say nothing about the client certificate.
+ */
+const CERTIFICATE_ALERTS = new Set([
+  'ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED',
+  'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA',
+  // Alerts 42 to 46: OpenSSL 3, as in Node 24, names them `SSL/TLS_ALERT_*`; older builds `SSLV3_ALERT_*`.
+  ...[
+    'BAD_CERTIFICATE',
+    'UNSUPPORTED_CERTIFICATE',
+    'CERTIFICATE_REVOKED',
+    'CERTIFICATE_EXPIRED',
+    'CERTIFICATE_UNKNOWN',
+  ].flatMap((alert) => [
+    `ERR_SSL_SSL/TLS_ALERT_${alert}`,
+    `ERR_SSL_SSLV3_ALERT_${alert}`,
+  ]),
+]);
+
+/**
+ * A server's definite refusal of the client certificate: a certificate alert, read from the original error before
+ * anything turns it into a generic TLS failure. It fails the connection at once, since every server of a directory
+ * demands the same certificate.
+ */
+function certificateAlert(
+  error: unknown,
+  presented: boolean,
+): DirectoryUnavailableError | undefined {
+  if (!CERTIFICATE_ALERTS.has(errorCode(error) ?? '')) return undefined;
+  return new DirectoryUnavailableError(
+    'tls',
+    presented ? 'CLIENT_CERT_REJECTED' : 'CLIENT_CERT_REQUIRED',
+  );
+}
+
+/**
+ * Whether a connection ended the way a server demanding a client certificate may end it without an alert the client
+ * sees: closed during the handshake, or, with TLS 1.3, where the client finishes its side first, before the first
+ * answer. An ordinary network failure looks the same, so it moves on to the next server like one, and only names the
+ * certificate as a possible cause once every server has failed.
+ */
+function possibleCertificateRefusal(error: unknown): boolean {
+  return /before secure TLS connection was established|Connection closed before message response/iu.test(
+    errorMessage(error),
   );
 }
 

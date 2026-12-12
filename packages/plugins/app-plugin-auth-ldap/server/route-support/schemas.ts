@@ -37,6 +37,10 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
     allowInsecureTransport: z.boolean(),
     tls: z.object({
       caConfigured: z.boolean(),
+      clientCertificateConfigured: z.boolean().meta({
+        description:
+          'Whether a client certificate and its key are configured; the key and its passphrase are never returned.',
+      }),
       rejectUnauthorized: z.boolean(),
       serverName: z.string().nullable(),
     }),
