@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -534,6 +534,14 @@ describe('the client certificate', () => {
   // A self-signed test certificate and keys, made once with openssl for these tests only.
   const fixture = (name: string): string =>
     path.resolve(import.meta.dirname, '../fixtures/client-certificate', name);
+  const emptyFile = (): string => {
+    const file = path.join(
+      mkdtempSync(path.join(tmpdir(), 'ldap-empty-')),
+      'empty.pem',
+    );
+    writeFileSync(file, '');
+    return file;
+  };
   const codes = (tls: LdapConfig['tls']) =>
     ldapConfigIssues({ ...ENABLED, tls }).map(
       (issue) => `${issue.path} ${issue.code}`,
@@ -558,7 +566,7 @@ describe('the client certificate', () => {
       {
         cert: fixture('client.pem'),
         key: fixture('client-encrypted.key'),
-        passphrase: 'test-passphrase',
+        passphrase: 'Client-Key-Passphrase-Never-Returned',
       },
       [],
     ],
@@ -574,7 +582,7 @@ describe('the client certificate', () => {
     ],
     [
       'a passphrase without a key',
-      { passphrase: 'test-passphrase' },
+      { passphrase: 'Client-Key-Passphrase-Never-Returned' },
       ['tls.passphrase CLIENT_PASSPHRASE_WITHOUT_KEY'],
     ],
     [
@@ -594,6 +602,24 @@ describe('the client certificate', () => {
         key: fixture('client-encrypted.key'),
         passphrase: 'wrong',
       },
+      ['tls.key CLIENT_KEY_UNREADABLE'],
+    ],
+    [
+      'a certificate followed by a block that is not one',
+      {
+        cert: `${readFileSync(fixture('client.pem'), 'utf8')}-----BEGIN CERTIFICATE-----\nbroken\n-----END CERTIFICATE-----\n`,
+        key: fixture('client.key'),
+      },
+      ['tls.cert CLIENT_CERT_UNREADABLE'],
+    ],
+    [
+      'an empty certificate file',
+      { cert: emptyFile(), key: fixture('client.key') },
+      ['tls.cert CLIENT_CERT_UNREADABLE'],
+    ],
+    [
+      'an empty key file',
+      { cert: fixture('client.pem'), key: emptyFile() },
       ['tls.key CLIENT_KEY_UNREADABLE'],
     ],
     [
@@ -629,28 +655,69 @@ describe('the client certificate', () => {
     );
   });
 
-  it('reads a renewed certificate and key at the same paths again without a configuration change', async () => {
+  it('checks every replaced certificate and key before using them, and recovers once they are fixed', async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'ldap-client-'));
     const cert = path.join(directory, 'client.pem');
     const key = path.join(directory, 'client.key');
-    writeFileSync(cert, '-----BEGIN CERTIFICATE-----\nfirst\n');
-    writeFileSync(key, '-----BEGIN PRIVATE KEY-----\nfirst\n');
-    const seen: (string | undefined)[] = [];
+    const good = {
+      cert: readFileSync(fixture('client.pem'), 'utf8'),
+      key: readFileSync(fixture('client.key'), 'utf8'),
+    };
+    const install = (
+      files: { cert: string; key: string },
+      revision: number,
+    ) => {
+      writeFileSync(cert, files.cert);
+      writeFileSync(key, files.key);
+      // A distinct modification time for every revision, so a change is seen even within one clock tick.
+      utimesSync(cert, revision, revision);
+      utimesSync(key, revision, revision);
+    };
+    install(good, 1);
+    const seen: string[] = [];
     const service = new AuthLdapService({
       config: () => ({ ...ENABLED, tls: { cert, key } }),
       directory: (_settings, _ca, clientCertificate) => ({
         authenticate: async () => {
-          seen.push(clientCertificate?.()?.cert.split('\n')[1]);
+          try {
+            seen.push(clientCertificate?.() ? 'used' : 'none');
+          } catch (error) {
+            seen.push((error as { code?: string }).code ?? 'error');
+          }
           throw new Error('not signing in');
         },
         probe: async () => ({ ok: true, stages: [] }),
       }),
     });
-    const settings = service.settings();
-    await service.authenticate(settings, 'alice', 'x').catch(() => undefined);
-    writeFileSync(cert, '-----BEGIN CERTIFICATE-----\nthe renewal\n');
-    await service.authenticate(settings, 'alice', 'x').catch(() => undefined);
-    expect(seen).toEqual(['first', 'the renewal']);
+    const attempt = () =>
+      service
+        .authenticate(service.settings(), 'alice', 'x')
+        .catch(() => undefined);
+    await attempt();
+    for (const [files, revision] of [
+      [{ ...good, cert: '' }, 2],
+      [{ ...good, key: '' }, 3],
+      [
+        {
+          ...good,
+          cert: `${good.cert}-----BEGIN CERTIFICATE-----\nbroken\n-----END CERTIFICATE-----\n`,
+        },
+        4,
+      ],
+      [{ ...good, key: readFileSync(fixture('other.key'), 'utf8') }, 5],
+      [good, 6],
+    ] as const) {
+      install(files, revision);
+      await attempt();
+    }
+    expect(seen).toEqual([
+      'used',
+      'CLIENT_CERT_UNREADABLE',
+      'CLIENT_KEY_UNREADABLE',
+      'CLIENT_CERT_UNREADABLE',
+      'CLIENT_KEY_MISMATCH',
+      'used',
+    ]);
   });
 });
 

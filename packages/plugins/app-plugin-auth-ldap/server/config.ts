@@ -1,5 +1,6 @@
 import { createPrivateKey, X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createSecureContext } from 'node:tls';
 import path from 'node:path';
 
 import {
@@ -1117,11 +1118,74 @@ export function readClientCertificate(
   tls: LdapSettings['tls'],
 ): LdapClientCertificate | undefined {
   if (!tls.cert || !tls.key) return undefined;
-  return {
+  const material = {
     cert: readPem(tls.cert)!,
     key: readPem(tls.key)!,
     ...(tls.passphrase ? { passphrase: tls.passphrase } : {}),
   };
+  const problem = clientCertificateProblem(material);
+  if (problem) throw new ClientCertificateError(problem.path, problem.code);
+  return material;
+}
+
+/** Client certificate material that cannot be used; never carries the material itself. */
+export class ClientCertificateError extends Error {
+  public constructor(
+    public readonly path: 'tls.cert' | 'tls.key',
+    public readonly code: LdapIssueCode,
+  ) {
+    super(`ldap.${path} ${LDAP_ISSUE_MESSAGES[code]}`);
+    this.name = 'ClientCertificateError';
+  }
+}
+
+const PEM_BLOCK = /-----BEGIN ([A-Z0-9 ]+)-----\r?\n[\s\S]*?-----END \1-----/gu;
+
+/**
+ * What is wrong with client certificate material, read: every certificate block must parse, the key must read (with the
+ * passphrase), be the first certificate's own, and the whole must make a TLS context, which is what connections use.
+ */
+function clientCertificateProblem(
+  material: LdapClientCertificate,
+):
+  | { readonly path: 'tls.cert' | 'tls.key'; readonly code: LdapIssueCode }
+  | undefined {
+  const blocks = [...material.cert.matchAll(PEM_BLOCK)];
+  // Everything in the file must be a certificate: no other block, and nothing left over that only looks like one.
+  if (
+    blocks.length === 0 ||
+    blocks.some((block) => block[1] !== 'CERTIFICATE') ||
+    material.cert.replace(PEM_BLOCK, '').includes('-----')
+  )
+    return { path: 'tls.cert', code: 'CLIENT_CERT_UNREADABLE' };
+  let certificates: X509Certificate[];
+  try {
+    certificates = blocks.map((block) => new X509Certificate(block[0]));
+  } catch {
+    return { path: 'tls.cert', code: 'CLIENT_CERT_UNREADABLE' };
+  }
+  let key: ReturnType<typeof createPrivateKey>;
+  try {
+    if (!material.key.includes('-----BEGIN')) throw new Error('no key');
+    key = createPrivateKey({
+      key: material.key,
+      ...(material.passphrase ? { passphrase: material.passphrase } : {}),
+    });
+  } catch {
+    return { path: 'tls.key', code: 'CLIENT_KEY_UNREADABLE' };
+  }
+  if (!certificates[0].checkPrivateKey(key))
+    return { path: 'tls.key', code: 'CLIENT_KEY_MISMATCH' };
+  try {
+    createSecureContext({
+      cert: material.cert,
+      key: material.key,
+      ...(material.passphrase ? { passphrase: material.passphrase } : {}),
+    });
+  } catch {
+    return { path: 'tls.cert', code: 'CLIENT_CERT_UNREADABLE' };
+  }
+  return undefined;
 }
 
 /**
@@ -1137,24 +1201,24 @@ function clientCertificateIssues(tls: LdapSettings['tls']): LdapConfigIssue[] {
     return [
       issue('error', tls.cert ? 'tls.key' : 'tls.cert', 'CLIENT_CERT_PAIR'),
     ];
-  let certificate: X509Certificate;
+  let cert: string;
   try {
-    certificate = new X509Certificate(readPem(tls.cert)!);
+    cert = readPem(tls.cert)!;
   } catch {
     return [issue('error', 'tls.cert', 'CLIENT_CERT_UNREADABLE')];
   }
-  let key: ReturnType<typeof createPrivateKey>;
+  let key: string;
   try {
-    key = createPrivateKey({
-      key: readPem(tls.key)!,
-      ...(tls.passphrase ? { passphrase: tls.passphrase } : {}),
-    });
+    key = readPem(tls.key)!;
   } catch {
     return [issue('error', 'tls.key', 'CLIENT_KEY_UNREADABLE')];
   }
-  return certificate.checkPrivateKey(key)
-    ? []
-    : [issue('error', 'tls.key', 'CLIENT_KEY_MISMATCH')];
+  const problem = clientCertificateProblem({
+    cert,
+    key,
+    ...(tls.passphrase ? { passphrase: tls.passphrase } : {}),
+  });
+  return problem ? [issue('error', problem.path, problem.code)] : [];
 }
 
 /** Reports the issues of a configuration to a validation context. */
