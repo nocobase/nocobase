@@ -3,11 +3,22 @@ import { EventEmitter, once } from 'node:events';
 import { createServer } from 'node:net';
 import { Readable } from 'node:stream';
 import { expect, it, vi } from 'vitest';
-import { parsePushProxy } from '../../server/config.js';
-import { sendPush } from '../../server/transport.js';
+import {
+  isPlaceholderContact,
+  isPushContact,
+  parsePushProxy,
+} from '../../server/config.js';
+import { vapidKeys } from '../../server/keys.js';
+import { createPushTransport, sendPush } from '../../server/transport.js';
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), proxyResponse: vi.fn() }));
-vi.mock('node:https', () => ({ request: mocks.request }));
+vi.mock('node:https', () => ({
+  request: mocks.request,
+  Agent: class {
+    readonly keepAlive = true;
+    destroy() {}
+  },
+}));
 vi.mock('undici', async (importOriginal) => {
   const actual = await importOriginal<typeof import('undici')>();
   return {
@@ -42,7 +53,13 @@ it('creates an encrypted VAPID request and binds the actual HTTPS socket to the 
     };
     req.end = (body) => {
       ciphertext = body;
-      callback({ statusCode: 201, destroy: vi.fn() });
+      callback({
+        statusCode: 201,
+        on() {
+          return this;
+        },
+        resume: vi.fn(),
+      });
     };
     return req;
   });
@@ -55,7 +72,9 @@ it('creates an encrypted VAPID request and binds the actual HTTPS socket to the 
   ).toBe(201);
   const [url, options] = mocks.request.mock.calls[0]!;
   expect(url.href).toBe(device.endpoint);
-  expect(options).toMatchObject({ method: 'POST', signal, agent: false });
+  expect(options).toMatchObject({ method: 'POST', signal });
+  // Pushes share kept-alive TLS connections instead of a new socket each time.
+  expect(options.agent).toMatchObject({ keepAlive: true });
   expect(options.headers).toMatchObject({ TTL: 3_600, Urgency: 'high' });
   expect(options.headers['Content-Encoding']).toBe('aes128gcm');
   expect(options.headers.Authorization).toMatch(/^vapid t=/u);
@@ -125,7 +144,11 @@ it.each(['http', 'socks5'])(
           { ...config, proxyUrl: `${protocol}://127.0.0.1:${address.port}` },
           AbortSignal.timeout(3_000),
         ),
-      ).rejects.toThrow('Web Push proxy transport failed.');
+      ).rejects.toMatchObject({
+        message: 'Web Push proxy transport failed.',
+        // A refused tunnel never reached the push service, so the delivery may retry.
+        ...(protocol === 'http' ? { sent: false } : {}),
+      });
       expect(seen).toEqual([
         protocol === 'http'
           ? 'CONNECT fcm.googleapis.com:443 HTTP/1.1'
@@ -140,17 +163,11 @@ it.each(['http', 'socks5'])(
   },
 );
 
-it('returns the gateway status even when discarding the unread proxy response aborts the stream', async () => {
-  const body = new Readable({
-    read() {
-      throw new Error('Web Push must discard gateway response bodies.');
-    },
-    destroy(_error, callback) {
-      callback(new Error('The unread response was aborted.'));
-    },
+it('returns the gateway status even when discarding the proxy response body fails', async () => {
+  const dump = vi.fn(async () => {
+    throw new Error('The unread response was aborted.');
   });
-  const closed = new Promise<void>((resolve) => body.once('close', resolve));
-  mocks.proxyResponse.mockReturnValueOnce({ statusCode: 201, body });
+  mocks.proxyResponse.mockReturnValueOnce({ statusCode: 201, body: { dump } });
   expect(
     await sendPush(
       subscription(),
@@ -159,8 +176,44 @@ it('returns the gateway status even when discarding the unread proxy response ab
       AbortSignal.timeout(3_000),
     ),
   ).toBe(201);
-  await closed;
+  // The body is drained up to a small bound, never parsed, so the pooled connection can be reused.
+  expect(dump).toHaveBeenCalledWith({ limit: 16_384 });
 });
+
+it.each([
+  ['ECONNREFUSED', false],
+  ['ENOTFOUND', false],
+  ['CERT_HAS_EXPIRED', false],
+  ['ECONNRESET', true],
+  [undefined, true],
+])(
+  'tells whether a direct %s failure may have reached the push service',
+  async (code, sent) => {
+    const warn = vi.fn();
+    mocks.request.mockImplementationOnce(() => {
+      const req = new EventEmitter() as EventEmitter & { end: () => void };
+      req.end = () =>
+        req.emit('error', Object.assign(new Error('socket failed'), { code }));
+      return req;
+    });
+    await expect(
+      createPushTransport({ warn }).send(
+        subscription(),
+        { title: 'Test' },
+        config,
+        AbortSignal.timeout(3_000),
+      ),
+    ).rejects.toMatchObject({ sent, message: 'Web Push transport failed.' });
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'web_push.transport_failed',
+        code,
+        submitted: sent ? 'unknown' : 'no',
+      }),
+      expect.any(String),
+    );
+  },
+);
 
 it('authenticates to a SOCKS5 proxy with credentials decoded exactly once', async () => {
   const username = 'push@team%40';
@@ -220,4 +273,35 @@ it('authenticates to a SOCKS5 proxy with credentials decoded exactly once', asyn
     proxy.close();
     await once(proxy, 'close');
   }
+});
+
+it('accepts hex and base64url VAPID private keys and rejects malformed ones', () => {
+  const hex = 'a'.repeat(64);
+  const encoded = Buffer.from(hex, 'hex').toString('base64url');
+  expect(vapidKeys(encoded)).toEqual(vapidKeys(hex));
+  expect(vapidKeys(`${encoded}=`)).toEqual(vapidKeys(hex));
+  for (const value of [
+    '',
+    '0'.repeat(64),
+    `${encoded.slice(0, 42)}!`,
+    `${encoded.slice(0, 40)}+/==`,
+    encoded.slice(1),
+  ])
+    expect(() => vapidKeys(value)).toThrow('32-byte P-256 private key');
+});
+
+it('requires a reachable contact and recognizes the placeholder one', () => {
+  for (const value of ['mailto:ops@company.test', 'https://company.test/push'])
+    expect(isPushContact(value)).toBe(true);
+  for (const value of [
+    'mailto:',
+    'mailto:ops',
+    'https://',
+    'http://a.test',
+    '',
+  ])
+    expect(isPushContact(value)).toBe(false);
+  expect(isPlaceholderContact('mailto:admin@example.com')).toBe(true);
+  expect(isPlaceholderContact('https://www.example.org/contact')).toBe(true);
+  expect(isPlaceholderContact('mailto:ops@company.test')).toBe(false);
 });

@@ -20,6 +20,9 @@ const transport = vi.hoisted(() => ({
   outcome: new Map<string, number | Error>(),
 }));
 vi.mock('node:https', () => ({
+  Agent: class {
+    destroy() {}
+  },
   request: (
     url: URL,
     _options: unknown,
@@ -30,7 +33,14 @@ vi.mock('node:https', () => ({
       transport.requests.push(url.href);
       const outcome = transport.outcome.get(url.href) ?? 201;
       if (outcome instanceof Error) req.emit('error', outcome);
-      else callback({ statusCode: outcome, destroy() {} });
+      else
+        callback({
+          statusCode: outcome,
+          on() {
+            return this;
+          },
+          resume() {},
+        });
     };
     return req;
   },
@@ -38,7 +48,11 @@ vi.mock('node:https', () => ({
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
-    push: { privateKey: 'b'.repeat(64), contact: 'mailto:test@example.com' },
+    push: {
+      privateKey: 'b'.repeat(64),
+      contact: 'mailto:test@example.com',
+      maxDevices: 3,
+    },
   },
 });
 
@@ -167,6 +181,47 @@ test('rejects unknown JSON fields and returns current device state with strict H
   ).toBe(404);
 });
 
+test('limits each person to the configured number of browsers and saves one endpoint once under concurrency', async ({
+  testApp,
+}) => {
+  const browser = await account(testApp, 'limits');
+  const post = (body: object) =>
+    browser.fetch('/webPush/subscriptions', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  const same = subscription('limits-concurrent');
+  const saved = await Promise.all([post(same), post(same)]);
+  expect(saved.map((response) => response.status)).toEqual([200, 200]);
+  const [first, second] = await Promise.all(
+    saved.map(async (response) => (await response.json()).data.id),
+  );
+  expect(second).toBe(first);
+  for (const name of ['limits-second', 'limits-third'])
+    expect((await post(subscription(name))).status).toBe(200);
+  const refused = await post(subscription('limits-fourth'));
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({
+    error: { reason: 'PUSH_DEVICE_LIMIT_REACHED' },
+  });
+  // A browser already subscribed renews its subscription at the limit.
+  expect((await post(same)).status).toBe(200);
+  const listed = await browser.fetch('/webPush/subscriptions');
+  expect(listed.headers.get('cache-control')).toBe('no-store');
+  const { data } = (await listed.json()) as {
+    data: { id: string; createdAt: string }[];
+  };
+  expect(data).toHaveLength(3);
+  expect(data[0]!.id).toBe(first);
+  expect(data.map((device) => device.createdAt)).toEqual(
+    data.map((device) => device.createdAt).toSorted(),
+  );
+});
+
 test('retains a saved device when subscription initialization fails and reuses its identity on retry', async ({
   app,
   testApp,
@@ -258,7 +313,7 @@ test('documents only actual responses with a shared device schema and list total
     [
       '/api/webPush/subscriptions',
       'post',
-      ['200', '400', '401', '403', '500', '503'],
+      ['200', '400', '401', '403', '409', '500', '503'],
     ],
     [
       '/api/webPush/subscriptions/{id}',
@@ -328,10 +383,12 @@ test('subscribes, manages and submits an encrypted test push in a standalone app
     ['PATCH', '/subscriptions/device'],
     ['DELETE', '/subscriptions/device'],
     ['POST', '/subscriptions/device/test'],
-  ])
-    expect((await testApp.request(`/webPush${path}`, { method })).status).toBe(
-      401,
-    );
+  ]) {
+    const refused = await testApp.request(`/webPush${path}`, { method });
+    expect(refused.status).toBe(401);
+    // Device answers are per person, refusals included, so no cache may keep them.
+    expect(refused.headers.get('cache-control')).toBe('no-store');
+  }
   const credentials = {
     email: 'browser@example.com',
     password: 'web-push-test-password',

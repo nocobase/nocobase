@@ -11,7 +11,10 @@ import type {
 import { webPushServiceToken } from './tokens.js';
 import type { WebPushMessage } from './service.js';
 import {
+  appPath,
+  fitPushText,
   PushMessage,
+  pushTarget,
   type PreparedPush,
   type WebPushService,
 } from './service.js';
@@ -55,17 +58,34 @@ export class WebPushChannel implements ChannelInstance<
   recipientKey(recipient: PreparedPush['device']): string {
     return recipient.id;
   }
-  /** Opens the notification's route, or the application home for an external link the worker would refuse. */
+  /**
+   * Opens the notification's route inside the application's base path, or the application home for an external link
+   * the worker would refuse. Long titles and bodies are shortened to fit the push payload.
+   */
   compose(
     content: NotificationContent,
     recipients: readonly PreparedPush['device'][],
   ): WebPushMessage {
+    const { base } = this.service;
+    const home = appPath(base);
+    let url = home;
+    if (content.target?.type === 'route')
+      try {
+        url = pushTarget(appPath(base, content.target.path), base);
+      } catch {
+        // A route the worker would refuse opens the application home instead of failing the notification.
+      }
     return {
       to: [...recipients],
-      title: content.title.slice(0, 200),
-      ...(content.body ? { body: content.body } : {}),
-      url: content.target?.type === 'route' ? content.target.path : '/',
-      dedupeKey: `${content.kind}:${content.key}`.slice(0, 512),
+      ...fitPushText(
+        {
+          title: content.title,
+          ...(content.body ? { body: content.body } : {}),
+          url,
+          dedupeKey: `${content.kind}:${content.key}`.slice(0, 512),
+        },
+        base,
+      ),
     };
   }
   validateMessage(

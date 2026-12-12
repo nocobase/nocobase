@@ -10,6 +10,7 @@ import type {
 import { z } from 'zod';
 import {
   PushError,
+  PushTransportError,
   type Subscriptions,
   type SubscriptionRow,
   type SubscriptionInputValue,
@@ -73,8 +74,44 @@ export interface WebPushDependencies {
     options?: PushDeliveryOptions,
   ) => Promise<number>;
   base: string;
-  channel?: string;
+  /** The configured `web-push` channel device tests use, read on each test. */
+  channel?: string | (() => string);
   i18n?: I18nRuntime;
+  /** Shares the device test cooldown across application instances; in-process memory without it. */
+  testLimiter?: PushTestLimiter;
+}
+/** One device test per person per cooldown. */
+export interface PushTestLimiter {
+  /** Reserves the person's test; `false` while a previous one is still cooling down. */
+  take(userId: string): Promise<boolean>;
+  /** Releases a reservation whose test failed, so the person can retry at once. */
+  release(userId: string): Promise<void>;
+}
+export const PUSH_TEST_COOLDOWN_MS = 30_000;
+/** A bounded least-recently-used cooldown in this process's memory. */
+export function memoryTestLimiter(
+  cooldown: number = PUSH_TEST_COOLDOWN_MS,
+  capacity: number = 2048,
+): PushTestLimiter {
+  const testing = new Map<string, number>();
+  return {
+    async take(userId) {
+      const now = Date.now();
+      const last = testing.get(userId);
+      if (last !== undefined && now - last < cooldown) return false;
+      testing.delete(userId);
+      testing.set(userId, now);
+      if (testing.size > capacity) testing.delete(testing.keys().next().value!);
+      return true;
+    },
+    async release(userId) {
+      testing.delete(userId);
+    },
+  };
+}
+/** `path` inside the application at `base`: `/approvals/1` under `/main` is `/main/approvals/1`. */
+export function appPath(base: string, path = '/'): string {
+  return `${base.replace(/\/+$/u, '')}/${path.replace(/^\/+/u, '')}`;
 }
 /** Constrain even malformed/absolute click URLs to the application's path; the worker rechecks origin. */
 export function pushTarget(value: string, base: string): string {
@@ -105,11 +142,11 @@ export interface WebPushPayload {
   badgeVersion?: number;
   badgeScope?: string;
 }
-export function pushPayload(
+function payloadOf(
   message: Omit<WebPushMessage, 'to'>,
   base: string,
 ): WebPushPayload {
-  const payload = {
+  return {
     title: message.title,
     body: message.body ?? '',
     url: pushTarget(message.url, base),
@@ -125,15 +162,60 @@ export function pushPayload(
         }
       : {}),
   };
-  if (
-    Buffer.byteLength(JSON.stringify(payload), 'utf8') >
-    MAX_WEB_PUSH_PAYLOAD_BYTES
-  )
+}
+const payloadBytes = (payload: WebPushPayload): number =>
+  Buffer.byteLength(JSON.stringify(payload), 'utf8');
+export function pushPayload(
+  message: Omit<WebPushMessage, 'to'>,
+  base: string,
+): WebPushPayload {
+  const payload = payloadOf(message, base);
+  if (payloadBytes(payload) > MAX_WEB_PUSH_PAYLOAD_BYTES)
     throw new PushError('payload');
   return payload;
 }
+/** The longest prefix of `text` that `fits`, ending in an ellipsis, cut between code points so emoji stay whole. */
+function clip(text: string, fits: (value: string) => boolean): string {
+  if (fits(text)) return text;
+  const characters = Array.from(text);
+  let low = 0;
+  let high = characters.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(`${characters.slice(0, middle).join('')}…`)) low = middle;
+    else high = middle - 1;
+  }
+  const clipped = `${characters.slice(0, low).join('')}…`;
+  return fits(clipped) ? clipped : '';
+}
+/**
+ * Shortens the body, then the title, until the browser payload fits the Web Push size limit, and the title to its
+ * 200 UTF-16 units. Notifications composed from long content arrive shortened rather than failing.
+ */
+export function fitPushText<T extends Omit<WebPushMessage, 'to'>>(
+  message: T,
+  base: string,
+): T {
+  const title = clip(message.title, (value) => value.length <= 200);
+  const fits = (candidate: Omit<WebPushMessage, 'to'>) =>
+    payloadBytes(payloadOf(candidate, base)) <= MAX_WEB_PUSH_PAYLOAD_BYTES;
+  let fitted: T = { ...message, title };
+  if (fitted.body && !fits(fitted))
+    fitted = {
+      ...fitted,
+      body: clip(fitted.body, (body) => fits({ ...fitted, body })),
+    };
+  if (!fits(fitted))
+    fitted = {
+      ...fitted,
+      title: clip(fitted.title, (value) => fits({ ...fitted, title: value })),
+    };
+  return fitted;
+}
 export interface WebPushService {
   readonly subscriptions: Subscriptions;
+  /** The application's public base path, which every click URL stays inside. */
+  readonly base: string;
   validateMessage(input: unknown): WebPushMessage;
   beforeSend(name: string, hook: BeforePush): () => void;
   afterSubscribe(name: string, hook: AfterSubscribe): () => void;
@@ -167,9 +249,13 @@ export function createWebPushService(
 ): WebPushService {
   const hooks = new Map<string, BeforePush>();
   const subscribed = new Map<string, AfterSubscribe>();
-  const testing = new Map<string, number>();
+  const limiter = deps.testLimiter ?? memoryTestLimiter();
+  const channel = () =>
+    (typeof deps.channel === 'function' ? deps.channel() : deps.channel) ??
+    'webPush';
   return {
     subscriptions: deps.subscriptions,
+    base: deps.base,
     validateMessage(input: unknown): WebPushMessage {
       const message = PushMessage.parse(input);
       return { ...message, ...pushPayload(message, deps.base) };
@@ -201,49 +287,54 @@ export function createWebPushService(
       const row = await deps.subscriptions.get(userId, id);
       if (!row) throw new PushError('missing');
       if (!row.enabled) throw new PushError('paused');
-      const now = Date.now();
-      if (now - (testing.get(userId) ?? 0) < 30_000)
-        throw new PushError('limited');
-      testing.set(userId, now);
-      if (testing.size > 2048) testing.delete(testing.keys().next().value!);
-      const locale =
-        resolveSupportedLocale(row.locale, Object.keys(locales)) ?? 'en-US';
-      let title: string;
-      if (deps.i18n) {
-        await deps.i18n.ensureLocaleLoaded(locale);
-        title = deps.i18n.getFixedT(
-          '@nocobase/app-plugin-notification-web-push',
-          locale,
-        )('testNotification');
-      } else {
-        // Standalone service users can load the same catalogue without an application container.
-        const resource = (await locales[locale]()) as {
-          default: WebPushServerResource;
-        };
-        title = resource.default.testNotification;
+      if (!(await limiter.take(userId))) throw new PushError('limited');
+      try {
+        await send();
+      } catch (error) {
+        // A test that did not reach the browser does not spend the person's cooldown.
+        await limiter.release(userId).catch(() => undefined);
+        throw error;
       }
-      const dedupeKey = `test:${randomUUID()}`;
-      const [result] = await deps.notifications().sendTransient({
-        channel: deps.channel ?? 'webPush',
-        message: {
-          to: [{ id, userId }],
-          title,
-          body: '',
-          url: `${deps.base.replace(/\/$/u, '')}/`,
-          dedupeKey,
-          requireDelivery: true,
-        },
-      });
-      if (result?.status !== 'accepted') {
-        const category = result?.error.category;
-        if (category === 'recipient') {
-          // The transient sender keeps the failure category and strips provider-specific details.
-          const current = await deps.subscriptions.get(userId, id);
-          throw new PushError(
-            current?.enabled === false ? 'paused' : 'expired',
-          );
+      async function send(): Promise<void> {
+        const locale =
+          resolveSupportedLocale(row!.locale, Object.keys(locales)) ?? 'en-US';
+        let title: string;
+        if (deps.i18n) {
+          await deps.i18n.ensureLocaleLoaded(locale);
+          title = deps.i18n.getFixedT(
+            '@nocobase/app-plugin-notification-web-push',
+            locale,
+          )('testNotification');
+        } else {
+          // Standalone service users can load the same catalogue without an application container.
+          const resource = (await locales[locale]()) as {
+            default: WebPushServerResource;
+          };
+          title = resource.default.testNotification;
         }
-        throw new PushError(testFailure(category));
+        const dedupeKey = `test:${randomUUID()}`;
+        const [result] = await deps.notifications().sendTransient({
+          channel: channel(),
+          message: {
+            to: [{ id, userId }],
+            title,
+            body: '',
+            url: appPath(deps.base),
+            dedupeKey,
+            requireDelivery: true,
+          },
+        });
+        if (result?.status !== 'accepted') {
+          const category = result?.error.category;
+          if (category === 'recipient') {
+            // The transient sender keeps the failure category and strips provider-specific details.
+            const current = await deps.subscriptions.get(userId, id);
+            throw new PushError(
+              current?.enabled === false ? 'paused' : 'expired',
+            );
+          }
+          throw new PushError(testFailure(category));
+        }
       }
     },
     async deliver(
@@ -308,7 +399,12 @@ export function createWebPushService(
           { ttl: message.ttl, urgency: message.urgency },
         );
         if (status === 404 || status === 410)
-          await deps.subscriptions.remove(row.userId, row.id);
+          // The push service already said the subscription is gone; failing to delete it now changes nothing.
+          try {
+            await deps.subscriptions.remove(row.userId, row.id);
+          } catch {
+            // Cleanup is retried by the next push that meets the same answer.
+          }
         if (status >= 200 && status < 300) return { status: 'accepted' };
         return {
           status: 'failed',
@@ -337,6 +433,15 @@ export function createWebPushService(
             },
           };
         }
+        if (error instanceof PushTransportError && !error.sent)
+          return {
+            status: 'failed',
+            disposition: 'same_provider',
+            error: {
+              category: 'network',
+              message: 'Web Push service could not be reached.',
+            },
+          };
         return {
           status: 'submission_unknown',
           error: {

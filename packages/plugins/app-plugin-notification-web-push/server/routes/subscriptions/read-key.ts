@@ -7,6 +7,7 @@ import {
   vapidKeys,
   webPushServiceToken,
   webPushErrorHandler,
+  noStore,
   describe,
 } from '@nocobase/app-plugin-notification-web-push/server/route-kit/subscriptions';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -21,6 +22,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       .onError(webPushErrorHandler)
       .get(
         '/webPush/key',
+        noStore,
         app.container.resolve(authenticationToken).required(),
         describe(
           'webPushReadPushKey',

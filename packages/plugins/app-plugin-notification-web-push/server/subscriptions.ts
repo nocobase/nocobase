@@ -62,11 +62,23 @@ export class PushError extends Error {
       | 'network'
       | 'gateway_auth'
       | 'gateway_limited'
-      | 'gateway',
+      | 'gateway'
+      | 'device_limit_reached',
   ) {
     super(`Web Push ${code}.`);
   }
 }
+/** A transport failure; `sent` is false when the request never reached the push service, so a retry is safe. */
+export class PushTransportError extends Error {
+  constructor(
+    message: string,
+    public readonly sent: boolean,
+  ) {
+    super(message);
+  }
+}
+/** How many browsers one person may subscribe unless `push.maxDevices` says otherwise. */
+export const DEFAULT_MAX_PUSH_DEVICES = 20;
 /** A closed set of browser vendors prevents subscription APIs becoming an arbitrary HTTP client. */
 export function validateEndpoint(value: string): URL {
   const url = new URL(value);
@@ -111,6 +123,8 @@ export interface Subscriptions {
 export function createSubscriptions(
   connection: () => DatabaseConnection,
   secrets: Pick<SecretsService, 'ready' | 'seal' | 'open'>,
+  /** Read on each new device, so a configuration change applies without a restart. */
+  maxDevices: () => number = () => DEFAULT_MAX_PUSH_DEVICES,
 ): Subscriptions {
   const rows = () =>
     connection().repository<SubscriptionRow>('webPushSubscriptions');
@@ -119,7 +133,15 @@ export function createSubscriptions(
       return secrets.ready;
     },
     async list(userId: string): Promise<Device[]> {
-      return (await rows().findMany({ filter: { userId } })).map(publicDevice);
+      return (
+        await rows().findMany({
+          filter: { userId },
+          sort: (sort) => [
+            sort.field('createdAt').asc(),
+            sort.field('id').asc(),
+          ],
+        })
+      ).map(publicDevice);
     },
     async enabled(): Promise<SubscriptionRow[]> {
       return rows().findMany({ filter: { enabled: true } });
@@ -158,31 +180,49 @@ export function createSubscriptions(
       const endpointHash = createHash('sha256')
         .update(subscription.endpoint)
         .digest('hex');
-      const previous = await rows().findOne({ filter: { endpointHash } });
-      if (previous && previous.userId !== userId) throw new PushError('owned');
-      const id = previous?.id ?? randomUUID();
       const now = new Date().toISOString();
-      const values = {
+      const values = (id: string, enabled: boolean) => ({
         name: input.name,
         locale: input.locale,
-        enabled: previous?.enabled ?? true,
+        enabled,
         updatedAt: now,
         subscriptionSealed: secrets.seal(JSON.stringify(subscription), {
           purpose: PUSH_SECRET_PURPOSE,
           aad: [id, userId],
         }),
-      };
-      if (previous) await rows().updateMany({ filter: { id, userId }, values });
-      else
-        await rows().createOne({
-          values: { id, userId, endpointHash, createdAt: now, ...values },
+      });
+      const renew = async (previous: SubscriptionRow): Promise<Device> => {
+        if (previous.userId !== userId) throw new PushError('owned');
+        const changed = values(previous.id, previous.enabled);
+        await rows().updateMany({
+          filter: { id: previous.id, userId },
+          values: changed,
         });
+        return publicDevice({ ...previous, ...changed });
+      };
+      const previous = await rows().findOne({ filter: { endpointHash } });
+      if (previous) return renew(previous);
+      // A new browser counts against the person's devices; removing one is theirs to choose, never silent.
+      if ((await rows().count({ filter: { userId } })) >= maxDevices())
+        throw new PushError('device_limit_reached');
+      const id = randomUUID();
+      const created = values(id, true);
+      try {
+        await rows().createOne({
+          values: { id, userId, endpointHash, createdAt: now, ...created },
+        });
+      } catch (error) {
+        // Two concurrent saves of one endpoint: the unique hash lets one insert win, the other renews it.
+        const winner = await rows().findOne({ filter: { endpointHash } });
+        if (!winner) throw error;
+        return renew(winner);
+      }
       return publicDevice({
         id,
         userId,
         endpointHash,
-        createdAt: previous?.createdAt ?? now,
-        ...values,
+        createdAt: now,
+        ...created,
       });
     },
     async update(

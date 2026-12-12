@@ -3,10 +3,12 @@ import locales from '../../server/locales/index.js';
 import type { WebPushServerResource } from '../../server/locales/en-US.js';
 import { expect, it, vi } from 'vitest';
 import {
+  appPath,
   createWebPushService,
   pushTarget,
   type PreparedPush,
 } from '../../server/service.js';
+import { PushTransportError } from '../../server/subscriptions.js';
 
 const input: PreparedPush = {
   device: { id: 'device', userId: 'alice' },
@@ -131,4 +133,78 @@ it('rejects hook-produced oversized payloads without transport or retries', asyn
     await f.service.deliver(input, new AbortController().signal),
   ).toMatchObject({ status: 'failed', disposition: 'never' });
   expect(f.transport).not.toHaveBeenCalled();
+});
+
+it.each([
+  [new PushTransportError('Web Push transport failed.', false), 'failed'],
+  [
+    new PushTransportError('Web Push transport failed.', true),
+    'submission_unknown',
+  ],
+])(
+  'retries a push that never reached the push service and leaves a possibly sent one unknown',
+  async (error, status) => {
+    const f = fixture();
+    f.service.beforeSend('policy', async () => ({}));
+    f.transport.mockRejectedValue(error);
+    expect(
+      await f.service.deliver(input, new AbortController().signal),
+    ).toMatchObject(
+      status === 'failed'
+        ? {
+            status,
+            disposition: 'same_provider',
+            error: { category: 'network' },
+          }
+        : { status },
+    );
+  },
+);
+it('reports an expired subscription even when removing it fails', async () => {
+  const f = fixture();
+  f.service.beforeSend('policy', async () => ({}));
+  f.transport.mockResolvedValue(410);
+  f.remove.mockRejectedValue(new Error('database unavailable'));
+  expect(
+    await f.service.deliver(input, new AbortController().signal),
+  ).toMatchObject({
+    status: 'failed',
+    disposition: 'never',
+    error: { category: 'recipient' },
+  });
+});
+it('joins application paths onto any base path without doubled slashes', () => {
+  expect(appPath('/main', '/approvals/1')).toBe('/main/approvals/1');
+  expect(appPath('/main//', '/')).toBe('/main/');
+  expect(appPath('/', '/inbox')).toBe('/inbox');
+  expect(appPath('/')).toBe('/');
+});
+it('tests through the configured channel and keeps the cooldown only when the test was accepted', async () => {
+  const sendTransient = vi
+    .fn()
+    .mockResolvedValueOnce([
+      { status: 'failed', error: { category: 'network' } },
+    ])
+    .mockResolvedValue([{ status: 'accepted' }]);
+  const service = createWebPushService({
+    subscriptions: {
+      get: async () => ({ enabled: true, locale: 'en-US' }),
+    } as never,
+    notifications: () => ({ sendTransient }) as never,
+    transport: async () => 201,
+    base: '/main/',
+    channel: () => 'browserPush',
+  });
+  await expect(service.test('alice', 'device')).rejects.toMatchObject({
+    code: 'network',
+  });
+  await service.test('alice', 'device');
+  await expect(service.test('alice', 'device')).rejects.toMatchObject({
+    code: 'limited',
+  });
+  expect(sendTransient).toHaveBeenCalledTimes(2);
+  expect(sendTransient).toHaveBeenLastCalledWith({
+    channel: 'browserPush',
+    message: expect.objectContaining({ url: '/main/' }),
+  });
 });
