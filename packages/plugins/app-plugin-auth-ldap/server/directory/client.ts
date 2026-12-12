@@ -35,7 +35,7 @@ import {
   stableIdentifier,
   type RawEntry,
 } from './attributes.js';
-import { renderDn, renderFilter } from './escape.js';
+import { renderDn, renderFilter, usesPlaceholder } from './escape.js';
 import { parseLdapUrl, type LdapEndpoint } from './url.js';
 
 /** The step of talking to the directory that failed, for logs and the connection test. */
@@ -61,6 +61,10 @@ export const DIRECTORY_MESSAGES = {
   SEARCH_FAILED: 'The search failed with LDAP result {{result}}.',
   GROUPS_FAILED:
     'Reading the user’s groups failed with LDAP result {{result}}.',
+  GROUPS_INCOMPLETE:
+    'The user’s groups could not be read completely: the directory returned a partial list or referred to another server.',
+  GROUPS_USERNAME_MISSING:
+    'The group search filter needs the user’s {{attribute}} attribute, which the directory did not return.',
   CA_UNREADABLE: 'The CA certificate file cannot be read.',
   INSECURE_TRANSPORT:
     'Server {{index}} is unencrypted and allowInsecureTransport is off.',
@@ -215,7 +219,7 @@ function isTimeout(error: unknown): boolean {
 function isTransportError(error: unknown): boolean {
   if (error instanceof ResultCodeError || isTlsError(error)) return false;
   const code = errorCode(error);
-  if (code && code in TRANSPORT_CODES) return true;
+  if (code && Object.hasOwn(TRANSPORT_CODES, code)) return true;
   return /Connection timeout|Socket connection not established|Socket error|Connection closed|timed out/iu.test(
     errorMessage(error),
   );
@@ -231,7 +235,7 @@ export function describeDirectoryError(error: unknown): {
   if (error instanceof DirectoryRefusedError)
     return { code: 'USER_REFUSED', params: {} };
   const code = errorCode(error);
-  if (code && code in TRANSPORT_CODES)
+  if (code && Object.hasOwn(TRANSPORT_CODES, code))
     return { code: TRANSPORT_CODES[code], params: {} };
   if (isTlsError(error)) return { code: 'TLS_FAILED', params: {} };
   if (isTimeout(error)) return { code: 'TIMEOUT', params: {} };
@@ -264,6 +268,10 @@ export interface DirectoryOptions {
   readonly certificateAuthority?: () => string | undefined;
   /** Resolves a host name for the connection test; tests substitute it. */
   readonly lookupHost?: (host: string) => Promise<unknown>;
+  /** The clock deadlines are measured with; tests substitute it. */
+  readonly now?: () => number;
+  /** Milliseconds a connection may take to close before its socket is destroyed. */
+  readonly closeTimeout?: number;
 }
 
 /** One stage of a connection test. */
@@ -303,6 +311,8 @@ interface Connection {
   readonly client: Client;
   readonly endpoint: LdapEndpoint;
   readonly deadline: number;
+  /** Set by the first close, which every later one awaits. */
+  closing?: Promise<void>;
 }
 
 /** The directory configured in `settings`. Each call opens its own connection and closes it before returning. */
@@ -310,12 +320,16 @@ export class LdapDirectory {
   private readonly createClient: DirectoryClientFactory;
   private readonly certificateAuthority: () => string | undefined;
   private readonly lookupHost: (host: string) => Promise<unknown>;
+  private readonly now: () => number;
+  private readonly closeTimeout: number;
 
   public constructor(
     private readonly settings: LdapSettings,
     options: DirectoryOptions = {},
   ) {
     this.createClient = options.createClient ?? defaultClientFactory;
+    this.now = options.now ?? Date.now;
+    this.closeTimeout = options.closeTimeout ?? 1_000;
     this.certificateAuthority =
       options.certificateAuthority ??
       (() => readCertificateAuthority(this.settings.tls.ca));
@@ -337,7 +351,7 @@ export class LdapDirectory {
       throw new DirectoryRefusedError('empty-password');
     if (password.length > MAX_PASSWORD_LENGTH || password.includes('\0'))
       throw new DirectoryRefusedError('invalid-credentials', 'password shape');
-    const deadline = Date.now() + this.settings.deadline;
+    const deadline = this.now() + this.settings.deadline;
 
     if (this.settings.userDnTemplate) {
       const dn = renderDn(this.settings.userDnTemplate, { username: login });
@@ -348,10 +362,10 @@ export class LdapDirectory {
         const user = this.toUser(entry, login);
         return {
           ...user,
-          groups: await this.groupsOf(connection, entry, login),
+          groups: await this.groupsOf(connection, entry, user.username),
         };
       } finally {
-        await close(connection.client);
+        await this.close(connection);
       }
     }
 
@@ -360,10 +374,15 @@ export class LdapDirectory {
       const entry = await this.findUser(connection, login);
       await this.bindAsUser(connection, entry.dn, password);
       const user = this.toUser(entry, login);
-      if (this.groupsNeedSearch()) await this.bindService(connection);
-      return { ...user, groups: await this.groupsOf(connection, entry, login) };
+      // Groups belong to the entry that proved the password, read as the service account.
+      if (this.groupsNeedSearch() || this.rangedMembership(entry))
+        await this.bindService(connection);
+      return {
+        ...user,
+        groups: await this.groupsOf(connection, entry, user.username),
+      };
     } finally {
-      await close(connection.client);
+      await this.close(connection);
     }
   }
 
@@ -378,7 +397,7 @@ export class LdapDirectory {
       for (const stage of from)
         stages.push(stageOf(stage, 'skipped', 'NOT_REACHED'));
     };
-    const deadline = Date.now() + this.settings.deadline;
+    const deadline = this.now() + this.settings.deadline;
     const endpoints = this.endpoints();
     if (endpoints.length === 0) {
       stages.push(stageOf('config', 'failed', 'NO_SERVER'));
@@ -438,9 +457,7 @@ export class LdapDirectory {
         return { ok: true, url, stages };
       }
       try {
-        await this.within(
-          connection,
-          'search',
+        await this.within(connection, 'search', () =>
           connection.client.search(base, {
             scope: 'base',
             filter: '(objectClass=*)',
@@ -461,10 +478,11 @@ export class LdapDirectory {
         return { ok: true, url, stages };
       }
       let entry: Entry;
+      let canonical: string | undefined;
       try {
         const login = this.normalizeUsername(username);
         entry = await this.findUser(connection, login);
-        this.toUser(entry, login);
+        canonical = this.toUser(entry, login).username;
       } catch (error) {
         const { code, params } =
           error instanceof DirectoryRefusedError
@@ -479,11 +497,7 @@ export class LdapDirectory {
         return { ok: true, url, stages };
       }
       try {
-        const groups = await this.groupsOf(
-          connection,
-          entry,
-          this.normalizeUsername(username),
-        );
+        const groups = await this.groupsOf(connection, entry, canonical);
         stages.push(
           stageOf('groups', 'ok', 'GROUPS_COUNTED', { count: groups.length }),
         );
@@ -494,7 +508,7 @@ export class LdapDirectory {
         return { ok: false, url, stages };
       }
     } finally {
-      await close(connection.client);
+      await this.close(connection);
     }
   }
 
@@ -536,7 +550,7 @@ export class LdapDirectory {
     ];
     const limit = Math.max(
       1,
-      Math.min(this.settings.connectTimeout, deadline - Date.now()),
+      Math.min(this.settings.connectTimeout, deadline - this.now()),
     );
     const results = await Promise.all(
       hosts.map(async (host) => {
@@ -589,25 +603,29 @@ export class LdapDirectory {
     };
   }
 
-  /** Runs one operation within the deadline; when it runs out, the connection is closed and the stage is failed. */
+  /**
+   * Starts one operation within the deadline: an operation that would start after the deadline never starts, and one
+   * still running when it passes is abandoned, its connection closed and the stage failed.
+   */
   private async within<T>(
-    connection: Pick<Connection, 'client' | 'deadline'>,
+    connection: Connection,
     stage: DirectoryStage,
-    work: Promise<T>,
+    start: () => Promise<T>,
   ): Promise<T> {
-    work.catch(() => undefined);
-    const left = connection.deadline - Date.now();
+    const left = connection.deadline - this.now();
     if (left <= 0) {
-      await close(connection.client);
+      void this.close(connection);
       throw new DirectoryUnavailableError(stage, 'DEADLINE_EXCEEDED');
     }
+    const work = start();
+    work.catch(() => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
         work,
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => {
-            void close(connection.client);
+            void this.close(connection);
             reject(new DirectoryUnavailableError(stage, 'DEADLINE_EXCEEDED'));
           }, left);
         }),
@@ -615,6 +633,15 @@ export class LdapDirectory {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * Closes a connection once, however often it is asked to: an unbind given `closeTimeout` to finish, then the socket
+   * destroyed, so a server that stops answering cannot hold a sign-in past its deadline.
+   */
+  private close(connection: Connection): Promise<void> {
+    connection.closing ??= closeWithin(connection.client, this.closeTimeout);
+    return connection.closing;
   }
 
   /**
@@ -646,7 +673,7 @@ export class LdapDirectory {
         timeout: this.settings.timeout,
         connectTimeout: Math.max(
           1,
-          Math.min(this.settings.connectTimeout, deadline - Date.now()),
+          Math.min(this.settings.connectTimeout, deadline - this.now()),
         ),
         // Only for LDAPS: a client given tlsOptions speaks TLS even on an ldap:// URL.
         ...(endpoint.secure && tlsOptions ? { tlsOptions } : {}),
@@ -655,7 +682,9 @@ export class LdapDirectory {
       try {
         if (this.settings.startTls && !endpoint.secure) {
           try {
-            await this.within(connection, 'tls', client.startTLS(tlsOptions));
+            await this.within(connection, 'tls', () =>
+              client.startTLS(tlsOptions),
+            );
           } catch (error) {
             if (isTransportError(error)) throw error;
             throw error instanceof DirectoryUnavailableError
@@ -667,7 +696,7 @@ export class LdapDirectory {
         else await this.bindService(connection);
         return connection;
       } catch (error) {
-        await close(client);
+        await this.close(connection);
         if (
           error instanceof DirectoryUnavailableError &&
           error.stage === 'bind'
@@ -692,9 +721,7 @@ export class LdapDirectory {
   private async bindService(connection: Connection): Promise<void> {
     const dn = this.settings.bindDn ?? '';
     try {
-      await this.within(
-        connection,
-        'bind',
+      await this.within(connection, 'bind', () =>
         connection.client.bind(
           dn,
           dn ? (this.settings.bindPassword ?? '') : '',
@@ -715,9 +742,7 @@ export class LdapDirectory {
     password: string,
   ): Promise<void> {
     try {
-      await this.within(
-        connection,
-        'bind',
+      await this.within(connection, 'bind', () =>
         connection.client.bind(dn, password),
       );
     } catch (error) {
@@ -743,7 +768,7 @@ export class LdapDirectory {
     return [
       ...new Set(
         [
-          attributes.id === 'dn' ? undefined : attributes.id,
+          attributes.id,
           attributes.username,
           attributes.email,
           attributes.name,
@@ -777,14 +802,15 @@ export class LdapDirectory {
       ({ searchEntries: entries } = await this.within(
         connection,
         'search',
-        connection.client.search(this.settings.userSearch.base, {
-          scope: this.settings.userSearch.scope,
-          filter,
-          // Two are enough to tell "exactly one" from "more than one".
-          sizeLimit: 2,
-          attributes: this.requestedAttributes(),
-          explicitBufferAttributes: this.binaryAttributes(),
-        }),
+        () =>
+          connection.client.search(this.settings.userSearch.base, {
+            scope: this.settings.userSearch.scope,
+            filter,
+            // Two are enough to tell "exactly one" from "more than one".
+            sizeLimit: 2,
+            attributes: this.requestedAttributes(),
+            explicitBufferAttributes: this.binaryAttributes(),
+          }),
       ));
     } catch (error) {
       if (error instanceof SizeLimitExceededError)
@@ -804,9 +830,7 @@ export class LdapDirectory {
     dn: string,
   ): Promise<Entry | undefined> {
     try {
-      const { searchEntries } = await this.within(
-        connection,
-        'search',
+      const { searchEntries } = await this.within(connection, 'search', () =>
         connection.client.search(dn, {
           scope: 'base',
           filter: '(objectClass=*)',
@@ -857,35 +881,107 @@ export class LdapDirectory {
     );
   }
 
+  /** The attribute key of a ranged membership value (`memberOf;range=0-1499`), when the directory returned one. */
+  private rangedMembership(entry: Entry): string | undefined {
+    const { groups } = this.settings;
+    if (groups.mode !== 'memberOf' || groups.nested) return undefined;
+    const prefix = `${groups.attribute.toLowerCase()};range=`;
+    return Object.keys(entry).find((key) =>
+      key.toLowerCase().startsWith(prefix),
+    );
+  }
+
+  /**
+   * The groups of the entry that proved the password: its DN, and for a filter that uses `{{username}}` the username the
+   * directory returned, never the name that was typed. A membership the directory returns only in part, as a ranged
+   * attribute it cannot finish or a search with continuation references, fails rather than count as complete.
+   */
   private async groupsOf(
     connection: Connection,
     entry: Entry,
-    username: string,
+    username: string | undefined,
   ): Promise<string[]> {
     const { groups } = this.settings;
     const raw = entry as unknown as RawEntry;
     if (groups.mode === 'none') return [];
-    if (!this.groupsNeedSearch()) return allText(raw, groups.attribute);
+    if (!this.groupsNeedSearch()) {
+      const ranged = this.rangedMembership(entry);
+      return ranged
+        ? this.rangedValues(connection, entry, ranged)
+        : allText(raw, groups.attribute);
+    }
+    if (
+      !groups.nested &&
+      usesPlaceholder(groups.searchFilter, ['username']) &&
+      !username
+    )
+      throw new DirectoryUnavailableError('groups', 'GROUPS_USERNAME_MISSING', {
+        attribute: this.settings.attributes.username,
+      });
     const filter = groups.nested
       ? renderFilter(
           `(&(objectClass=group)(member:${LDAP_MATCHING_RULE_IN_CHAIN}:={{dn}}))`,
           { dn: entry.dn },
         )
-      : renderFilter(groups.searchFilter, { dn: entry.dn, username });
+      : renderFilter(groups.searchFilter, {
+          dn: entry.dn,
+          username: username ?? '',
+        });
+    let result: { searchEntries: Entry[]; searchReferences: string[] };
     try {
-      // Continuation references are left out: a group on another server grants nothing.
-      const { searchEntries } = await this.within(
-        connection,
-        'groups',
+      result = await this.within(connection, 'groups', () =>
         connection.client.search(
           groups.searchBase ?? this.settings.userSearch.base,
           { scope: 'sub', filter, attributes: ['1.1'], paged: true },
         ),
       );
-      return searchEntries.map((group) => group.dn);
     } catch (error) {
       throw unavailable('groups', error, 'GROUPS_FAILED');
     }
+    // Referrals are not followed, so groups the server only refers to are unknown: the list is not complete.
+    if (result.searchReferences.length > 0)
+      throw new DirectoryUnavailableError('groups', 'GROUPS_INCOMPLETE');
+    return result.searchEntries.map((group) => group.dn);
+  }
+
+  /** Reads every range of a ranged membership attribute (Active Directory returns 1500 values at a time). */
+  private async rangedValues(
+    connection: Connection,
+    entry: Entry,
+    key: string,
+  ): Promise<string[]> {
+    const attribute = this.settings.groups.attribute;
+    const prefix = `${attribute.toLowerCase()};range=`;
+    const values = allText(entry, key);
+    let current = key;
+    for (let page = 0; page < 100; page += 1) {
+      const end = /;range=\d+-(\d+|\*)$/iu.exec(current)?.[1];
+      if (end === undefined) break;
+      if (end === '*') return values;
+      const next = `${attribute};range=${Number(end) + 1}-*`;
+      let found: Entry | undefined;
+      try {
+        const { searchEntries } = await this.within(connection, 'groups', () =>
+          connection.client.search(entry.dn, {
+            scope: 'base',
+            filter: '(objectClass=*)',
+            attributes: [next],
+          }),
+        );
+        found = searchEntries[0];
+      } catch (error) {
+        throw unavailable('groups', error, 'GROUPS_FAILED');
+      }
+      const nextKey =
+        found &&
+        Object.keys(found).find((name) =>
+          name.toLowerCase().startsWith(prefix),
+        );
+      if (!found || !nextKey) break;
+      values.push(...allText(found, nextKey));
+      current = nextKey;
+    }
+    throw new DirectoryUnavailableError('groups', 'GROUPS_INCOMPLETE');
   }
 }
 
@@ -912,6 +1008,23 @@ function refusalCode(
   }
 }
 
-async function close(client: Client): Promise<void> {
-  await client.unbind().catch(() => undefined);
+async function closeWithin(client: Client, timeout: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const unbound = client.unbind().then(
+    () => true,
+    () => true,
+  );
+  const finished = await Promise.race([
+    unbound,
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeout);
+    }),
+  ]);
+  clearTimeout(timer);
+  // ldapts keeps the socket on the client; an unbind that does not finish leaves it to be destroyed.
+  if (!finished) {
+    const socket: unknown = Reflect.get(client, 'socket');
+    if (socket && typeof Reflect.get(socket, 'destroy') === 'function')
+      (socket as { destroy(): void }).destroy();
+  }
 }

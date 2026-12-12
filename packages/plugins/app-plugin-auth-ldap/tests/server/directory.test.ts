@@ -84,6 +84,17 @@ function scriptedClients(
     readonly startTLS?: () => Promise<void>;
     readonly userBind?: (password: string) => Promise<void>;
     readonly groups?: readonly string[];
+    /** Continuation references the group search returns. */
+    readonly references?: readonly string[];
+    /** Answers the group search instead of `groups`. */
+    readonly groupSearch?: () => Promise<unknown>;
+    /** The user entry the user search finds. */
+    readonly entry?: Record<string, unknown>;
+    /** Answers a base search of the user entry asking for more attribute values. */
+    readonly rangeSearch?: (
+      attributes: readonly string[],
+    ) => Record<string, unknown> | undefined;
+    readonly unbind?: () => Promise<void>;
   } = {},
 ): {
   calls: string[];
@@ -112,17 +123,36 @@ function scriptedClients(
               );
           }
         },
-        search: async (base: string, search: { filter: string }) => {
+        search: async (
+          base: string,
+          search: { filter: string; attributes?: readonly string[] },
+        ) => {
           calls.push(`search ${search.filter}`);
-          if (search.filter.includes('member:'))
+          if (search.filter.includes('member'))
+            return answers.groupSearch
+              ? answers.groupSearch()
+              : {
+                  searchEntries: (answers.groups ?? []).map((dn) => ({ dn })),
+                  searchReferences: [...(answers.references ?? [])],
+                };
+          if (
+            answers.rangeSearch &&
+            search.attributes?.some((name) => name.includes(';range='))
+          ) {
+            const found = answers.rangeSearch(search.attributes);
             return {
-              searchEntries: (answers.groups ?? []).map((dn) => ({ dn })),
-              searchReferences: ['ldap://elsewhere.example.test/DC=other'],
+              searchEntries: found ? [found] : [],
+              searchReferences: [],
             };
-          return { searchEntries: [ALICE], searchReferences: [] };
+          }
+          return {
+            searchEntries: [answers.entry ?? ALICE],
+            searchReferences: [],
+          };
         },
         unbind: async () => {
           calls.push('unbind');
+          await answers.unbind?.();
         },
       } as unknown as Client;
     },
@@ -311,6 +341,56 @@ describe('the transport', () => {
     expect(clients.calls[0]).toContain('"servername":"dc1.example.test"');
   });
 
+  it('starts no operation once the deadline has passed', async () => {
+    let now = 1_000_000;
+    const clients = scriptedClients({
+      userBind: async () => {
+        // The bind itself takes the rest of the budget.
+        now += 5_000;
+      },
+    });
+    const error = await failure(
+      directory(
+        {
+          url: 'ldaps://dc.example.test',
+          deadline: 2_000,
+          groups: { nested: true },
+          ...SERVICE,
+        },
+        { createClient: clients.createClient, now: () => now },
+      ).authenticate('alice', 'alice-password'),
+    );
+    expect(error).toMatchObject({ code: 'DEADLINE_EXCEEDED' });
+    // Neither the service account's second bind nor the group search started.
+    expect(
+      clients.calls.filter((call) => call.startsWith('bind')),
+    ).toHaveLength(2);
+    expect(clients.calls.some((call) => call.includes('member:'))).toBe(false);
+  });
+
+  it('bounds the cleanup of a connection whose unbind never finishes', async () => {
+    const clients = scriptedClients({
+      userBind: () => new Promise(() => undefined),
+      unbind: () => new Promise(() => undefined),
+    });
+    const started = Date.now();
+    const error = await failure(
+      directory(
+        {
+          url: 'ldaps://dc.example.test',
+          deadline: 1_000,
+          timeout: 60_000,
+          ...SERVICE,
+        },
+        { createClient: clients.createClient, closeTimeout: 200 },
+      ).authenticate('alice', 'alice-password'),
+    );
+    expect(error).toMatchObject({ code: 'DEADLINE_EXCEEDED' });
+    expect(Date.now() - started).toBeLessThan(2_500);
+    // Closed once, however many paths asked for it.
+    expect(clients.calls.filter((call) => call === 'unbind')).toHaveLength(1);
+  });
+
   it('gives up when the deadline passes, however many operations remain', async () => {
     const clients = scriptedClients({
       userBind: () => new Promise(() => undefined),
@@ -366,6 +446,164 @@ describe('signing in', () => {
     ]);
     expect(clients.calls[2]).toBe(`bind ${ALICE.dn}`);
     expect(clients.calls[3]).toBe(`bind ${SERVICE.bindDn}`);
+  });
+
+  it('reads a group search with the username the directory returned, never the name that was typed', async () => {
+    const clients = scriptedClients({
+      groups: ['cn=staff,ou=groups,dc=example,dc=test'],
+    });
+    const ldap = directory(
+      {
+        url: 'ldaps://dc.example.test',
+        groups: {
+          mode: 'search',
+          searchFilter: '(&(objectClass=posixGroup)(memberUid={{username}}))',
+        },
+        ...SERVICE,
+      },
+      { createClient: clients.createClient, lookupHost: async () => undefined },
+    );
+    // Signed in by an alias: the user principal name.
+    const user = await ldap.authenticate(
+      'alice@example.test',
+      'alice-password',
+    );
+    expect(user).toMatchObject({
+      login: 'alice@example.test',
+      username: 'alice',
+    });
+    expect(clients.calls).toContain(
+      'search (&(objectClass=posixGroup)(memberUid=alice))',
+    );
+    expect(clients.calls.join('\n')).not.toContain(
+      'memberUid=alice@example.test',
+    );
+    expect(await ldap.probe('alice@example.test')).toMatchObject({
+      ok: true,
+      stages: expect.arrayContaining([
+        expect.objectContaining({ stage: 'groups', code: 'GROUPS_COUNTED' }),
+      ]),
+    });
+    expect(
+      clients.calls.filter((call) => call.includes('memberUid=alice@')),
+    ).toEqual([]);
+
+    const nameless = scriptedClients({
+      entry: { ...ALICE, sAMAccountName: undefined },
+    });
+    const withoutName = directory(
+      {
+        url: 'ldaps://dc.example.test',
+        groups: {
+          mode: 'search',
+          searchFilter: '(&(objectClass=posixGroup)(memberUid={{username}}))',
+        },
+        ...SERVICE,
+      },
+      {
+        createClient: nameless.createClient,
+        lookupHost: async () => undefined,
+      },
+    );
+    expect(
+      await failure(
+        withoutName.authenticate('alice@example.test', 'alice-password'),
+      ),
+    ).toMatchObject({
+      stage: 'groups',
+      code: 'GROUPS_USERNAME_MISSING',
+      params: { attribute: 'sAMAccountName' },
+    });
+    expect(nameless.calls.some((call) => call.includes('memberUid'))).toBe(
+      false,
+    );
+    expect(await withoutName.probe('alice@example.test')).toMatchObject({
+      ok: false,
+      stages: expect.arrayContaining([
+        expect.objectContaining({
+          stage: 'groups',
+          code: 'GROUPS_USERNAME_MISSING',
+        }),
+      ]),
+    });
+  });
+
+  it('refuses incomplete membership: a group search with continuation references, a range it cannot finish, or a page that fails', async () => {
+    const referred = scriptedClients({
+      groups: ['CN=Staff,DC=example,DC=test'],
+      references: ['ldap://elsewhere.example.test/DC=other'],
+    });
+    expect(
+      await failure(
+        directory(
+          {
+            url: 'ldaps://dc.example.test',
+            groups: { nested: true },
+            ...SERVICE,
+          },
+          { createClient: referred.createClient },
+        ).authenticate('alice', 'alice-password'),
+      ),
+    ).toMatchObject({ stage: 'groups', code: 'GROUPS_INCOMPLETE' });
+
+    const failing = scriptedClients({
+      groupSearch: () => Promise.reject(new BusyError('second page failed')),
+    });
+    expect(
+      await failure(
+        directory(
+          {
+            url: 'ldaps://dc.example.test',
+            groups: { nested: true },
+            ...SERVICE,
+          },
+          { createClient: failing.createClient },
+        ).authenticate('alice', 'alice-password'),
+      ),
+    ).toMatchObject({
+      stage: 'groups',
+      code: 'GROUPS_FAILED',
+      params: { result: 51 },
+    });
+
+    const ranged = {
+      ...ALICE,
+      'memberOf;range=0-1': [
+        'CN=G0,DC=example,DC=test',
+        'CN=G1,DC=example,DC=test',
+      ],
+    };
+    const complete = scriptedClients({
+      entry: ranged,
+      rangeSearch: (attributes) =>
+        attributes[0] === 'memberOf;range=2-*'
+          ? { dn: ALICE.dn, 'memberOf;range=2-*': ['CN=G2,DC=example,DC=test'] }
+          : undefined,
+    });
+    expect(
+      (
+        await directory(
+          { url: 'ldaps://dc.example.test', ...SERVICE },
+          { createClient: complete.createClient },
+        ).authenticate('alice', 'alice-password')
+      ).groups,
+    ).toEqual([
+      'CN=G0,DC=example,DC=test',
+      'CN=G1,DC=example,DC=test',
+      'CN=G2,DC=example,DC=test',
+    ]);
+    const unfinished = scriptedClients({
+      entry: ranged,
+      rangeSearch: () => undefined,
+    });
+    expect(
+      await failure(
+        directory(
+          { url: 'ldaps://dc.example.test', ...SERVICE },
+          { createClient: unfinished.createClient },
+        ).authenticate('alice', 'alice-password'),
+      ),
+    ).toMatchObject({ stage: 'groups', code: 'GROUPS_INCOMPLETE' });
   });
 
   it('refuses account-specific bind answers like a wrong password, and reports other answers as unavailable', async () => {
