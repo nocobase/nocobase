@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MailCapacityError, MailExecutions } from '../src/execution.js';
+import {
+  MailCapacityError,
+  MailExecutions,
+  runMailExecution,
+} from '../src/execution.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -193,6 +197,32 @@ describe('mail execution queue', () => {
     });
     await vi.runAllTimersAsync();
     expect(expiredWork).not.toHaveBeenCalled();
+    executions.stop();
+  });
+
+  it('does not send a submission whose start-by time passes after it was admitted and before it starts', async () => {
+    vi.useFakeTimers();
+    const executions = new MailExecutions(1, 1_000, { size: 4 });
+    const send = vi.fn(async () => ({ status: 'sent' as const }));
+    const result = runMailExecution(
+      executions,
+      send,
+      { startBy: Date.now() + 50 },
+      () => false,
+    );
+    // Synchronous work right after the submission crosses the start-by time before the work gets its first turn.
+    vi.setSystemTime(Date.now() + 100);
+    await expect(result).resolves.toMatchObject({
+      status: 'failed',
+      disposition: 'same_provider',
+      error: { code: 'MAIL_QUEUE_TIMEOUT' },
+    });
+    expect(send).not.toHaveBeenCalled();
+    // The slot it held is free again: the next submission sends.
+    await expect(
+      runMailExecution(executions, send, {}, () => false),
+    ).resolves.toEqual({ status: 'sent' });
+    expect(send).toHaveBeenCalledTimes(1);
     executions.stop();
   });
 });

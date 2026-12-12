@@ -118,7 +118,7 @@ export class MailExecutions {
       };
     if (this.active.size < this.limit)
       return {
-        completion: this.start(controller, work),
+        completion: this.start(controller, work, expired),
         signal: controller.signal,
       };
     if (this.queue.length >= this.queueSize) return undefined;
@@ -137,7 +137,7 @@ export class MailExecutions {
           reject(new MailCapacityError('MAIL_QUEUE_TIMEOUT'));
           return false;
         }
-        this.start(controller, work).then(resolve, reject);
+        this.start(controller, work, expired).then(resolve, reject);
         return true;
       },
       refuse: (error) => {
@@ -176,10 +176,15 @@ export class MailExecutions {
   private start<T>(
     controller: AbortController,
     work: (signal: AbortSignal) => Promise<T>,
+    expired: () => boolean,
   ): Promise<T> {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     timer.unref();
-    const completion = Promise.resolve().then(() => work(controller.signal));
+    // The work starts a microtask later; the start-by time can pass in between, so it is checked once more right before.
+    const completion = Promise.resolve().then(() => {
+      if (expired()) throw new MailCapacityError('MAIL_QUEUE_TIMEOUT');
+      return work(controller.signal);
+    });
     this.active.set(controller, completion);
     const cleanup = (): void => {
       clearTimeout(timer);
