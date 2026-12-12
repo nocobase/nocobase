@@ -11,6 +11,7 @@ import {
   defineDingTalkWebhookProviderConfig,
   defineFeishuWebhookProviderConfig,
 } from '../server/im/providers/index.js';
+import { sanitizeProviderErrorMessage } from '../server/error.js';
 
 describe('IM webhook Providers', () => {
   afterEach(() => {
@@ -239,6 +240,156 @@ describe('IM webhook Providers', () => {
     });
     expect(JSON.stringify(result)).not.toContain('secret-value');
     expect(JSON.stringify(result)).not.toContain('alice@example.com');
+  });
+});
+
+describe('IM webhook Markdown and limits', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const feishu = () =>
+    createFeishuWebhookProviderDefinition().createProvider(
+      providerContext(),
+      defineFeishuWebhookProviderConfig({
+        webhookUrl:
+          'https://open.feishu.cn/open-apis/bot/v2/hook/example-token',
+      }),
+    );
+  const dingtalk = () =>
+    createDingTalkWebhookProviderDefinition().createProvider(
+      providerContext(),
+      defineDingTalkWebhookProviderConfig({
+        webhookUrl:
+          'https://oapi.dingtalk.com/robot/send?access_token=example-token',
+      }),
+    );
+  const markdown = (): NotificationProviderSendInput<PreparedImMessage> => {
+    const input = sendInput();
+    return {
+      ...input,
+      message: {
+        ...input.message,
+        content: {
+          ...input.message.content,
+          text: '**Review** it',
+          format: 'markdown',
+        },
+      },
+    };
+  };
+
+  it('sends Feishu Markdown as a message card titled by the notification', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ code: 0 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect((await feishu()).send(markdown())).resolves.toEqual({
+      status: 'accepted',
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      msg_type: 'interactive',
+      card: {
+        header: { title: { tag: 'plain_text', content: 'Approval' } },
+        elements: [
+          {
+            tag: 'markdown',
+            content:
+              '**Review** it\n\n[https://example.com/approvals/1](https://example.com/approvals/1)',
+          },
+        ],
+      },
+    });
+  });
+
+  it('sends DingTalk Markdown with the title as its heading', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ errcode: 0 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect((await dingtalk()).send(markdown())).resolves.toEqual({
+      status: 'accepted',
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      msgtype: 'markdown',
+      markdown: {
+        title: 'Approval',
+        text: '### Approval\n\n**Review** it\n\n[https://example.com/approvals/1](https://example.com/approvals/1)',
+      },
+    });
+  });
+
+  it('retries the DingTalk robot rate limit 130101', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ errcode: 130101, errmsg: 'send too fast' }),
+      ),
+    );
+    await expect((await dingtalk()).send(sendInput())).resolves.toEqual({
+      status: 'failed',
+      disposition: 'same_provider',
+      error: {
+        code: '130101',
+        category: 'rate_limit',
+        message: 'send too fast',
+      },
+    });
+  });
+
+  it('treats a redirecting webhook as a configuration problem', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://example.com/' },
+          }),
+      ),
+    );
+    await expect((await feishu()).send(sendInput())).resolves.toMatchObject({
+      status: 'failed',
+      disposition: 'never',
+      error: { code: '302', category: 'configuration' },
+    });
+  });
+
+  it('stops reading an answer longer than a provider API answer', async () => {
+    const chunk = new TextEncoder().encode(' '.repeat(16 * 1024));
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body)),
+    );
+    await expect((await feishu()).send(sendInput())).resolves.toEqual({
+      status: 'failed',
+      disposition: 'never',
+      error: {
+        code: 'INVALID_PROVIDER_RESPONSE',
+        category: 'provider',
+        message: 'Provider response is too large.',
+      },
+    });
+    expect(pulled).toBeLessThan(10);
+  });
+
+  it('redacts webhook tokens in a URL path or query from error messages', () => {
+    const message = sanitizeProviderErrorMessage(
+      new Error(
+        'POST https://open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc failed; ' +
+          'POST https://oapi.dingtalk.com/robot/send?access_token=abc123 failed; ' +
+          'POST https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi failed',
+      ),
+      'fallback',
+    );
+    expect(message).toBe(
+      'POST https://open.feishu.cn/open-apis/bot/v2/hook/[redacted] failed; ' +
+        'POST https://oapi.dingtalk.com/robot/send?[redacted] failed; ' +
+        'POST https://hooks.example.com/services/T000/B000/[redacted] failed',
+    );
   });
 });
 

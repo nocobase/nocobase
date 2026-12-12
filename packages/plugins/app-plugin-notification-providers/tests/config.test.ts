@@ -280,4 +280,126 @@ describe('notification email configuration migration', () => {
       },
     ]);
   });
+
+  it('redacts the credentials of channels under any name in every configuration view', async () => {
+    const credentials = [
+      'feishu-path-token-0001',
+      'dingtalk-access-token-0002',
+      'robot-signing-secret-0003',
+      'smtp-password-0004',
+      'resend-api-key-0005',
+      'aliyun-access-key-id-0006',
+      'aliyun-access-key-secret-0007',
+      'tencent-secret-id-0008',
+      'tencent-secret-key-0009',
+    ];
+    const channels = {
+      'ops-feishu': {
+        type: 'feishu-webhook',
+        webhookUrl: `https://open.feishu.cn/open-apis/bot/v2/hook/${credentials[0]}`,
+        secret: credentials[2],
+      },
+      'ops-dingtalk': {
+        type: 'dingtalk-webhook',
+        webhookUrl: `https://oapi.dingtalk.com/robot/send?access_token=${credentials[1]}`,
+      },
+      'billing-email': {
+        type: 'smtp',
+        host: 'localhost',
+        port: 25,
+        auth: { user: 'synthetic', pass: credentials[3] },
+      },
+      'billing-resend': {
+        type: 'resend',
+        from: 'synthetic@example.test',
+        apiKey: credentials[4],
+      },
+      'login-sms': {
+        type: 'sms',
+        service: 'aliyun',
+        signName: 'Example',
+        templates: { code: { templateId: 'SMS_1' } },
+        aliyun: {
+          accessKeyId: credentials[5],
+          accessKeySecret: credentials[6],
+        },
+        tencent: { secretId: credentials[7], secretKey: credentials[8] },
+      },
+    };
+    const config = new AppConfig().load({
+      name: 'notification-secrets',
+      read: async () => ({
+        kind: 'map',
+        value: { notification: { channels } },
+      }),
+    });
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'notification',
+          defineMailChannelsConfig({ defaults: { channels: {} } }).rules!,
+        ],
+      ]),
+    );
+    expect(await config.validate()).toEqual([]);
+    const shown = JSON.stringify([
+      config.desired(),
+      config.items(),
+      config.publicValues(),
+    ]);
+    for (const credential of credentials)
+      expect(shown).not.toContain(credential);
+    expect(config.desired()).toMatchObject({
+      notification: {
+        channels: {
+          'ops-feishu': { webhookUrl: '[redacted]', secret: '[redacted]' },
+          'login-sms': {
+            service: 'aliyun',
+            aliyun: { accessKeyId: '[redacted]' },
+            tencent: { secretId: '[redacted]' },
+          },
+        },
+      },
+    });
+  });
+
+  it.each([
+    {
+      channel: {
+        type: 'feishu-webhook',
+        webhookUrl: 'https://open.feishu.cn/open-apis/bot/v2/hook/token',
+        secret: 123456,
+      },
+      message: 'secret must be a non-empty string.',
+    },
+    {
+      channel: {
+        type: 'dingtalk-webhook',
+        webhookUrl: 'https://example.com/robot/send?access_token=token',
+      },
+      message: 'Provider URL host "example.com" is not allowed.',
+    },
+    {
+      channel: {
+        type: 'dingtalk-webhook',
+        webhookUrl: 'https://oapi.dingtalk.com:8443/robot/send',
+      },
+      message: 'Provider URL must not set a port.',
+    },
+    {
+      channel: { type: 'feishu-webhook' },
+      message: 'webhookUrl is required.',
+    },
+  ])(
+    'rejects an invalid IM channel before it starts: $message',
+    async ({ channel, message }) => {
+      const current = await snapshot(
+        defineMailChannelsConfig({ defaults: { channels: { im: channel } } }),
+      );
+      expect(current.issues).toEqual([
+        { level: 'error', path: 'notification.channels.im', message },
+      ]);
+    },
+  );
 });

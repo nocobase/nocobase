@@ -97,6 +97,41 @@ describe('SMS channel configuration', () => {
       },
       /tencent.sdkAppId is required/,
     ],
+    [
+      {
+        ...aliyun,
+        service: 'tencent',
+        tencent: { secretId: 12345, secretKey: 'b', sdkAppId: 1 },
+      },
+      /tencent.secretId is required and must be a string/,
+    ],
+    [
+      {
+        ...aliyun,
+        aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com:8443' },
+      },
+      /must not set a port/,
+    ],
+    [
+      {
+        ...aliyun,
+        aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com/proxy' },
+      },
+      /host name only/,
+    ],
+    [
+      {
+        ...aliyun,
+        service: 'tencent',
+        tencent: {
+          secretId: 'a',
+          secretKey: 'b',
+          sdkAppId: 1,
+          endpoint: 'sms.tencentcloudapi.com?x=1',
+        },
+      },
+      /host name only/,
+    ],
   ] as const)('rejects an invalid configuration: %#', (config, message) => {
     expect(() => SmsChannel.validateConfig(config as never)).toThrow(message);
   });
@@ -295,7 +330,10 @@ describe('SMS messages', () => {
       signal: controller.signal,
       message: prepared,
     });
-    expect(result.status).toBe('submission_unknown');
+    expect(result).toMatchObject({
+      status: 'submission_unknown',
+      error: { code: 'SMS_ABORTED', category: 'timeout' },
+    });
   });
 });
 
@@ -431,6 +469,31 @@ describe('SMS service registry', () => {
     expect(() =>
       channel({ ...config, acme: {} } as SmsChannelConfig, container),
     ).toThrow(/acme.apiKey is required/);
+  });
+
+  it('summarizes a registered service through the application registry', () => {
+    const container = new ServiceContainer();
+    const provider = new NotificationProvidersProvider({
+      container,
+    } as never);
+    provider.register();
+    container.resolve(smsProviderRegistryToken).register({
+      service: 'acme',
+      validate: () => undefined,
+      summarize: (options) => [
+        { label: 'acme.apiKey', value: options.apiKey ? '••••••' : 'not set' },
+      ],
+      create: (): SmsProvider => ({ send: async () => ({}) }),
+    });
+    const registry = createNotificationRegistry();
+    registerBuiltInNotificationProviders(
+      registry,
+      container.resolve(smsProviderRegistryToken),
+    );
+    const config = { ...aliyun, service: 'acme', acme: { apiKey: 'k' } };
+    expect(
+      registry.describe({ ...config, type: 'sms' })?.summary,
+    ).toContainEqual({ label: 'acme.apiKey', value: '••••••' });
   });
 
   it('refuses a duplicate or nameless service', () => {

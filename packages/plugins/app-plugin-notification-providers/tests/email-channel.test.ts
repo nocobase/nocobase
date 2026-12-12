@@ -18,12 +18,22 @@ it('validates native email addresses and accepts HTML-only messages', async () =
     { address: 'b@example.com' },
   ]);
   expect(validated.message).toMatchObject(input);
+  expect(
+    channel.validateMessage({
+      ...input,
+      to: 'Jane Doe <jane@example.com>',
+      from: '"Billing" <billing@example.com>',
+    }).recipients,
+  ).toEqual([{ address: 'Jane Doe <jane@example.com>' }]);
   for (const to of [
     undefined,
     [],
     '',
     'bad',
     ['valid@example.com', 'bad'],
+    'Jane <bad>',
+    'Jane <jane@example.com',
+    'Jane\r\nBcc: x@example.com <jane@example.com>',
     { type: 'user', id: '123' },
   ]) {
     expect(() => channel.validateMessage({ ...input, to })).toThrow();
