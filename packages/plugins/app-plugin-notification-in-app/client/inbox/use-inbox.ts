@@ -84,6 +84,8 @@ export function useInboxItems(
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextPageToken,
     placeholderData: keepPreviousData,
+    // `useInboxRefresh` reads every inbox query once when the browser comes back online.
+    refetchOnReconnect: false,
   });
 }
 
@@ -105,6 +107,7 @@ export function useInboxUnreadCount(): UseQueryResult<number> {
     },
     retry: false,
     staleTime: 30_000,
+    refetchOnReconnect: false,
   });
 }
 
@@ -121,6 +124,7 @@ export function useInboxUnreadByCategory(): UseQueryResult<
       (await fetchUnreadByCategory(client, signal)).categories,
     retry: false,
     staleTime: 30_000,
+    refetchOnReconnect: false,
   });
 }
 

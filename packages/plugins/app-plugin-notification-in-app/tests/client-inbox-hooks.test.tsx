@@ -488,6 +488,8 @@ describe('in-app notification inbox hooks', () => {
     mocks.fetchUnreadCount.mockResolvedValue(1);
     mocks.fetchUnreadByCategory.mockResolvedValue({ categories: [] });
     const { queryClient, wrapper } = setup();
+    // Stale queries, so React Query's own reconnect refetch would read them a second time.
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
     const view = renderHook(
       () => {
         useInboxRefresh();
@@ -504,6 +506,7 @@ describe('in-app notification inbox hooks', () => {
     vi.clearAllMocks();
 
     act(() => {
+      window.dispatchEvent(new Event('offline'));
       window.dispatchEvent(new Event('online'));
     });
     await settle();
