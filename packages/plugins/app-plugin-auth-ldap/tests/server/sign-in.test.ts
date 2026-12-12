@@ -326,9 +326,30 @@ describe('signing in with a directory account', () => {
     }
   });
 
-  test('publishes a per-locale method name to the browser', async ({
+  test('publishes a per-locale method name to the browser and names the sign-in entry on the settings page with it', async ({
     testApp,
   }) => {
+    const describeLdap = () =>
+      testApp.application.container
+        .resolve(signInMethodsToken)
+        .list()
+        .find((method) => method.id === 'ldap')
+        ?.describe();
+    expect(describeLdap()).toEqual({
+      status: 'enabled',
+      configPath: 'ldap.enabled',
+    });
+    // Without a configured name, the settings page names the entry as the tab does.
+    expect(
+      testApp.application.container
+        .resolve(signInMethodsToken)
+        .list()
+        .find((method) => method.id === 'ldap')?.entryTitle,
+    ).toEqual({
+      key: 'login.label',
+      ns: '@nocobase/app-plugin-auth-ldap',
+      defaultValue: 'LDAP',
+    });
     await withLdapConfig(
       testApp,
       {
@@ -342,6 +363,14 @@ describe('signing in with a directory account', () => {
         expect(config.publicValues()).toMatchObject({
           ldap: {
             enabled: true,
+            label: 'Contoso',
+            labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
+          },
+        });
+        expect(describeLdap()).toEqual({
+          status: 'enabled',
+          configPath: 'ldap.enabled',
+          entryLabel: {
             label: 'Contoso',
             labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
           },

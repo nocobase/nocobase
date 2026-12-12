@@ -34,6 +34,7 @@ export type {
   ConfigSource,
   PasswordResetSenderDescription,
   SettingValue,
+  SignInEntryLabel,
   SignInMethodText,
 } from '../shared/settings.js';
 export {

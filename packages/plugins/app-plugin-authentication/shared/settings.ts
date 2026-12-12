@@ -15,6 +15,17 @@ export interface SignInMethodText {
   readonly defaultValue: string;
 }
 
+/**
+ * The name the application configured for a method's entry on the sign-in page, such as LDAP's `ldap.label` and
+ * `ldap.labels`: one name for everybody, names by locale, or both. The settings page shows the name for the reader's
+ * locale, else one for the same language in another region (not between Simplified and Traditional Chinese), else
+ * `label`, else the `en-US` name, else the method's title.
+ */
+export interface SignInEntryLabel {
+  readonly label?: string;
+  readonly labels?: Readonly<Record<string, string>>;
+}
+
 /** An effective value and where it comes from. */
 export interface SettingValue<TValue> {
   readonly value: TValue;
@@ -39,6 +50,10 @@ export interface AuthenticationSignInMethod {
   readonly status: 'enabled' | 'notConfigured';
   readonly origin?: ConfigOrigin;
   readonly signInEntry: boolean;
+  /** For a method with a sign-in entry: the name the application configured for that entry. */
+  readonly entryLabel?: SignInEntryLabel;
+  /** For a method with a sign-in entry: the entry's name while the application configures none. */
+  readonly entryTitle?: SignInMethodText;
   readonly detailsPath?: string;
   /** For single sign-on and social sign-in: the configured provider ids. */
   readonly providers: readonly string[];

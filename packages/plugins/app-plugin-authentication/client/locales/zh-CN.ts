@@ -142,6 +142,7 @@ const zhCN: AuthenticationResource = {
       providers: '使用 {{names}} 登录',
       noProviders: '第三方登录按钮',
       noButton: '已配置，登录页没有按钮',
+      notRendered: '已启用，但登录页没有显示',
       hidden: '不显示',
     },
     registration: {

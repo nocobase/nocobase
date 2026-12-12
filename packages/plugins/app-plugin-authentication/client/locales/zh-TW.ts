@@ -145,6 +145,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       providers: '使用 {{names}} 登入',
       noProviders: '第三方登入按鈕',
       noButton: '已設定，登入頁面上沒有按鈕',
+      notRendered: '已啟用，但登入頁面沒有顯示',
       hidden: '不顯示',
     },
     registration: {

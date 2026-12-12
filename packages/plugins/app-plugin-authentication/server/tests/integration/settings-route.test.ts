@@ -295,11 +295,20 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     });
   });
 
-  it('lists a sign-in method another plugin adds, until it is removed', async () => {
+  it('lists a sign-in method another plugin adds, with the name of its sign-in entry, until it is removed', async () => {
     const remove = app.container.resolve(signInMethodsToken).add({
       id: 'test-method',
       title: { key: 'test.title', ns: 'test', defaultValue: 'Test method' },
-      describe: () => ({ status: 'enabled', configPath: 'auth.plugins' }),
+      signInEntry: true,
+      entryTitle: { key: 'test.entry', ns: 'test', defaultValue: 'Test' },
+      describe: () => ({
+        status: 'enabled',
+        configPath: 'auth.plugins',
+        entryLabel: {
+          label: 'Contoso AD',
+          labels: { 'zh-CN': 'Contoso 域账号' },
+        },
+      }),
     });
     const read = async () =>
       (
@@ -312,6 +321,12 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     expect(await read()).toMatchObject({
       status: 'enabled',
       origin: { path: 'auth.plugins' },
+      signInEntry: true,
+      entryTitle: { key: 'test.entry', ns: 'test', defaultValue: 'Test' },
+      entryLabel: {
+        label: 'Contoso AD',
+        labels: { 'zh-CN': 'Contoso 域账号' },
+      },
     });
     remove();
     expect(await read()).toBeUndefined();

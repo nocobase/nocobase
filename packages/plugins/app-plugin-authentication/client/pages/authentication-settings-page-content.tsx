@@ -2,10 +2,11 @@ import { TriangleAlertIcon, CheckIcon, XIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useService } from '@nocobase/app-client';
+import { useLocale } from '@nocobase/i18n/client';
 import { Button } from '../components/ui/button.js';
 import { usePermission } from '../permissions.js';
 import { authenticationClientSettingsToken } from '../tokens.js';
-import { providerEntries } from './sign-in-entries.js';
+import { providerEntries, signInEntryName } from './sign-in-entries.js';
 import {
   type AuthenticationSettings,
   type AuthenticationSignInMethod,
@@ -108,11 +109,17 @@ export function MethodsTab({
   readonly settings: AuthenticationSettings;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
+  const { locale } = useLocale();
   const page = settings.signInPage;
+  const declared = useService(authenticationClientSettingsToken);
   const providers = providerEntries(
     settings.methods,
-    useService(authenticationClientSettingsToken).signInButtons,
+    declared.signInButtons,
+    declared.signInMethods,
   );
+  const entryName = (method: AuthenticationSignInMethod): string =>
+    signInEntryName(method.entryLabel, locale) ??
+    methodText(t, method.entryTitle ?? method.title);
   return (
     <>
       <Panel>
@@ -210,7 +217,16 @@ export function MethodsTab({
           </Entry>
           {providers.methods.map((method) => (
             <Entry key={method.id} on>
-              {methodText(t, method.title)}
+              {entryName(method)}
+            </Entry>
+          ))}
+          {providers.notRendered.map((method) => (
+            <Entry
+              key={method.id}
+              on={false}
+              note={`${t('settings.signInPage.notRendered')} · signInMethods: ${method.id}`}
+            >
+              {entryName(method)}
             </Entry>
           ))}
           {providers.shown.length ? (
@@ -229,7 +245,8 @@ export function MethodsTab({
           ) : null}
           {providers.shown.length ||
           providers.withoutButton.length ||
-          providers.methods.length ? null : (
+          providers.methods.length ||
+          providers.notRendered.length ? null : (
             <Entry on={false}>{t('settings.signInPage.noProviders')}</Entry>
           )}
         </div>
