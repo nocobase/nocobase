@@ -325,6 +325,33 @@ test('LDAP account linking selects its row-lock race on both server dialects', (
   );
 });
 
+const authTransaction = ['postgres', 'mysql'].map((dialect) => ({
+  dialect,
+  filter: '@nocobase/app-plugin-authentication',
+  tests: 'server/tests/integration/auth-transaction-connection.test.ts',
+}));
+
+test('Auth.withTransaction() selects its own suite and the LDAP linking race on both server dialects', () => {
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
+    ]),
+    [...authTransaction, ...ldapLinkRace],
+  );
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-authentication/server/better-auth/database-adapter.ts',
+    ]),
+    authTransaction,
+  );
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-authentication/client/index.ts',
+    ]),
+    [],
+  );
+});
+
 test('every package suite names tests that exist', () => {
   for (const suite of packageSuites) {
     const packageName = suite.filter.replace('@nocobase/', '');
@@ -430,6 +457,7 @@ test('missing or unavailable comparison commits conservatively select every data
     assert.deepEqual(plan.suites, [
       ...serverBackups,
       ...receiptConcurrency,
+      ...authTransaction,
       ...ldapLinkRace,
       claimConcurrency,
       chatRolesRace,

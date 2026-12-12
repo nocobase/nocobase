@@ -2,11 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
-import { lockUserForAdministration } from '@nocobase/app-plugin-authentication';
+import type { AuthTransaction } from '@nocobase/app-plugin-authentication/server';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
-import type { DatabaseConnection } from '@nocobase/db';
-import { runWithAdapter } from '@better-auth/core/context';
-import type { AuthContext } from 'better-auth';
 import { APIError } from 'better-auth/api';
 
 import type {
@@ -79,14 +76,11 @@ export interface AuthLdapServiceOptions {
     certificateAuthority: () => string | undefined,
   ) => LdapDirectoryAccess;
   /**
-   * How sign-in writes to existing users in one transaction: the transaction, and Better Auth's context bound to it.
-   * Without it, those writes are refused.
+   * How sign-in reads and writes users: in a new database transaction, with the authentication plugin's operations on
+   * it (`Auth.withTransaction()`). Without it, sign-ins are refused.
    */
   readonly writes?: {
-    transaction<T>(
-      work: (connection: DatabaseConnection) => Promise<T>,
-    ): Promise<T>;
-    contextFor(connection: DatabaseConnection): Promise<AuthContext>;
+    transaction<T>(work: (auth: AuthTransaction) => Promise<T>): Promise<T>;
   };
   /** Connection tests one person may run per minute. */
   readonly connectionTestsPerMinute?: number;
@@ -388,18 +382,16 @@ export class AuthLdapService {
         }
         await this.checkPermissionSets(settings, decision);
       },
+      read: (work) => this.inTransaction(work),
       atomically: (work) =>
-        this.inTransaction(async (connection, context) => {
+        this.inTransaction(async (auth) => {
           const authorization = this.authorizationFor(settings);
           return work({
-            internalAdapter: context.internalAdapter,
-            adapter: context.adapter,
-            // The authentication plugin's row lock: FOR UPDATE, or the database's write lock on SQLite.
-            lockUser: (userId) => lockUserForAdministration(connection, userId),
+            auth,
             syncPermissionSets: async (userId, directoryUser) => {
               if (!authorization) return;
               await this.replaceGroupSets(
-                authorization.permissionSets.withTransaction(connection),
+                authorization.permissionSets.withTransaction(auth.connection),
                 settings,
                 userId,
                 directoryUser,
@@ -409,19 +401,14 @@ export class AuthLdapService {
         }),
       creating: (directoryUser, work) =>
         this.creations.run({ directoryUser, settings }, () =>
-          this.inTransaction((_connection, context) =>
-            work({ internalAdapter: context.internalAdapter }),
-          ),
+          this.inTransaction(work),
         ),
     };
   }
 
-  /**
-   * Runs `work` in one database transaction with Better Auth's context bound to it. The endpoint runs with the main
-   * adapter as Better Auth's current one, so the work runs with the transaction's instead.
-   */
+  /** Runs `work` in one database transaction, with the authentication plugin's user and account operations on it. */
   private inTransaction<T>(
-    work: (connection: DatabaseConnection, context: AuthContext) => Promise<T>,
+    work: (auth: AuthTransaction) => Promise<T>,
   ): Promise<T> {
     const writes = this.options.writes;
     if (!writes)
@@ -430,10 +417,7 @@ export class AuthLdapService {
           'LDAP sign-in needs the database and authentication services to write users.',
         ),
       );
-    return writes.transaction(async (connection) => {
-      const context = await writes.contextFor(connection);
-      return runWithAdapter(context.adapter, () => work(connection, context));
-    });
+    return writes.transaction(work);
   }
 
   /**

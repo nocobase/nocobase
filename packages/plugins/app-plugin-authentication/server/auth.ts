@@ -39,6 +39,11 @@ import {
   routeAcceptsScheme,
 } from '@nocobase/app-server/router';
 import { databaseAdapter } from './better-auth/database-adapter.js';
+import {
+  isTransactionConnection,
+  runAuthTransaction,
+  type AuthTransaction,
+} from './auth-transaction.js';
 import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { z } from 'zod';
@@ -826,9 +831,35 @@ export class Auth {
     return (await this.auth.$context).authCookies.sessionToken.name;
   }
 
-  /** @internal Used by the Authentication-owned administration service. */
+  /**
+   * @internal Used by the Authentication-owned administration service. Other plugins use `withTransaction()`, which
+   * binds Better Auth to their transaction.
+   */
   administrationContext(): typeof this.auth.$context {
     return this.auth.$context;
+  }
+
+  /**
+   * Runs `work` with trusted user and account operations on `transaction`, a transaction the caller owns: finding users
+   * and accounts, creating a user with a linked account, linking an account, updating a profile, locking a user's row,
+   * and Better Auth calls bound to the transaction. They write through Better Auth's adapters, so the configured
+   * database hooks and user initializers run, and they commit or roll back with the caller's transaction; inside it,
+   * `authTransactionConnection()` returns the transaction. Throw from `work` to roll everything back. The operations
+   * authorize nothing; the caller has decided the write is allowed. Rejects when `transaction` is not a transaction.
+   */
+  async withTransaction<T>(
+    transaction: DatabaseConnection,
+    work: (auth: AuthTransaction) => Promise<T>,
+  ): Promise<T> {
+    if (!(await isTransactionConnection(transaction)))
+      throw new TypeError(
+        'Auth.withTransaction() needs a transaction: call it inside connection.transaction().',
+      );
+    const bound = this.forConnection(transaction);
+    // The same context object: its type is parameterized by this instance's literal options, which TypeScript holds
+    // invariant against `AuthContext<BetterAuthOptions>`.
+    const context = (await bound.auth.$context) as unknown as AuthContext;
+    return runAuthTransaction(context, transaction, work);
   }
 
   /** Binds trusted server operations to a caller-owned connection or transaction. */

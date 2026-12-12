@@ -155,3 +155,282 @@ describe('authTransactionConnection', () => {
     expect(connections[0]).not.toBe(connections[1]);
   });
 });
+
+describe('Auth.withTransaction', () => {
+  const fixtures: Awaited<ReturnType<typeof createAuthFixture>>[] = [];
+
+  async function setup(options: Parameters<typeof createAuthFixture>[0] = {}) {
+    const fixture = await createAuthFixture(options);
+    fixtures.push(fixture);
+    return fixture;
+  }
+
+  afterEach(async () => {
+    await Promise.all(fixtures.splice(0).map((fixture) => fixture.dispose()));
+  });
+
+  async function rows(connection: DatabaseConnection) {
+    return {
+      users: await connection.query
+        .selectFrom('user')
+        .select(['email', 'name'])
+        .orderBy('email')
+        .execute(),
+      accounts: await connection.query
+        .selectFrom('account')
+        .select(['providerId', 'accountId'])
+        .orderBy('accountId')
+        .execute(),
+    };
+  }
+
+  it('creates, links, finds and updates users and accounts on the caller’s transaction, running the hooks', async () => {
+    const hooks: string[] = [];
+    const hookConnections: (DatabaseConnection | undefined)[] = [];
+    const fixture = await setup({
+      databaseHooks: {
+        user: {
+          create: {
+            async before(user) {
+              hooks.push(`user.create.before ${user.email}`);
+              hookConnections.push(await authTransactionConnection());
+            },
+            async after(user) {
+              hooks.push(`user.create.after ${user.email}`);
+            },
+          },
+          update: {
+            async before(user) {
+              hooks.push(`user.update.before ${String(user.name)}`);
+            },
+          },
+        },
+        account: {
+          create: {
+            async before(account) {
+              hooks.push(`account.create.before ${account.providerId}`);
+              hookConnections.push(await authTransactionConnection());
+            },
+          },
+        },
+      },
+    });
+    const { auth, connection } = fixture;
+    const initialized: DatabaseConnection[] = [];
+    fixture.auth.addUserInitializer(async (_user, transaction) => {
+      initialized.push(transaction);
+    });
+
+    const userId = await connection.transaction((transaction) =>
+      auth.withTransaction(transaction, async (tx) => {
+        expect(tx.connection).toBe(transaction);
+        expect(await authTransactionConnection()).toBe(transaction);
+        const created = await tx.createUserWithAccount(
+          { name: 'Ada', email: 'Ada@Example.com', username: 'Ada.L' },
+          { providerId: 'directory', accountId: 'ada-1' },
+        );
+        assert(created);
+        expect(created.user).toMatchObject({
+          name: 'Ada',
+          email: 'ada@example.com',
+          username: 'ada.l',
+          emailVerified: false,
+        });
+        expect(created.account).toMatchObject({
+          providerId: 'directory',
+          accountId: 'ada-1',
+          userId: created.user.id,
+        });
+        const id = created.user.id;
+        // Reads go through the transaction, so they see its uncommitted rows.
+        expect((await tx.findUserById(id))?.email).toBe('ada@example.com');
+        expect((await tx.findUserByEmail('ADA@example.com'))?.id).toBe(id);
+        expect((await tx.findUserByUsername(' Ada.L '))?.id).toBe(id);
+        expect(await tx.findUserByUsername('nobody')).toBeNull();
+        expect(
+          await tx.findAccount({ providerId: 'directory', accountId: 'ada-1' }),
+        ).toMatchObject({ userId: id });
+        expect(
+          await tx.findAccount({
+            providerId: 'directory',
+            accountId: 'nobody',
+          }),
+        ).toBeNull();
+        expect(
+          await tx.linkAccount({
+            providerId: 'other',
+            accountId: 'ada-2',
+            userId: id,
+          }),
+        ).toMatchObject({ providerId: 'other', userId: id });
+        expect(
+          (await tx.listAccounts(id)).map((account) => account.providerId),
+        ).toEqual(expect.arrayContaining(['directory', 'other']));
+        expect(await tx.updateUser(id, { name: 'Ada Lovelace' })).toMatchObject(
+          { id, name: 'Ada Lovelace' },
+        );
+        expect(
+          await tx.betterAuth(async (context) => {
+            expect(await authTransactionConnection()).toBe(transaction);
+            return context.internalAdapter.findUserById(id);
+          }),
+        ).toMatchObject({ name: 'Ada Lovelace' });
+        return id;
+      }),
+    );
+
+    expect(hooks).toEqual([
+      'user.create.before ada@example.com',
+      'account.create.before directory',
+      'user.create.after ada@example.com',
+      'account.create.before other',
+      'user.update.before Ada Lovelace',
+    ]);
+    // Every hook ran on the caller's transaction, or a savepoint of it, never on the main connection.
+    expect(hookConnections).toHaveLength(3);
+    for (const hookConnection of hookConnections) {
+      assert(hookConnection);
+      expect(hookConnection).not.toBe(connection);
+    }
+    expect(initialized).toHaveLength(1);
+    expect(initialized[0]).not.toBe(connection);
+    await expect(authTransactionConnection()).resolves.toBeUndefined();
+    expect(await rows(connection)).toEqual({
+      users: [{ email: 'ada@example.com', name: 'Ada Lovelace' }],
+      accounts: [
+        { providerId: 'directory', accountId: 'ada-1' },
+        { providerId: 'other', accountId: 'ada-2' },
+      ],
+    });
+    expect(
+      await connection.query
+        .selectFrom('account')
+        .select('userId')
+        .distinct()
+        .execute(),
+    ).toEqual([{ userId }]);
+  });
+
+  it('rolls every write back with the caller’s transaction', async () => {
+    const { auth, connection } = await setup();
+    await connection.builder.createCollection('grant', (collection) => {
+      collection.string('userId', { length: 64 }).notNull();
+    });
+    await expect(
+      connection.transaction((transaction) =>
+        auth.withTransaction(transaction, async (tx) => {
+          const created = await tx.createUserWithAccount(
+            { name: 'Ada', email: 'ada@example.com' },
+            { providerId: 'directory', accountId: 'ada-1' },
+          );
+          assert(created);
+          await tx.connection.query
+            .insertInto('grant')
+            .values({ userId: created.user.id })
+            .execute();
+          await tx.updateUser(created.user.id, { name: 'Ada Lovelace' });
+          throw new Error('refused');
+        }),
+      ),
+    ).rejects.toThrow('refused');
+    expect(await rows(connection)).toEqual({ users: [], accounts: [] });
+    expect(
+      await connection.query.selectFrom('grant').select('userId').execute(),
+    ).toEqual([]);
+  });
+
+  it('creates neither the user nor its account when an account hook declines the link', async () => {
+    const fixture = await setup({
+      databaseHooks: {
+        account: {
+          create: {
+            async before(account) {
+              if (account.providerId === 'declined') return false;
+            },
+          },
+        },
+      },
+    });
+    const { auth, connection } = fixture;
+    await connection.transaction((transaction) =>
+      auth.withTransaction(transaction, async (tx) => {
+        const kept = await tx.createUserWithAccount(
+          { name: 'Ada', email: 'ada@example.com' },
+          { providerId: 'directory', accountId: 'ada-1' },
+        );
+        assert(kept);
+        expect(
+          await tx.createUserWithAccount(
+            { name: 'Bob', email: 'bob@example.com' },
+            { providerId: 'declined', accountId: 'bob-1' },
+          ),
+        ).toBeNull();
+        expect(await tx.findUserByEmail('bob@example.com')).toBeNull();
+        expect(
+          await tx.linkAccount({
+            providerId: 'declined',
+            accountId: 'ada-2',
+            userId: kept.user.id,
+          }),
+        ).toBeNull();
+      }),
+    );
+    expect(await rows(connection)).toEqual({
+      users: [{ email: 'ada@example.com', name: 'Ada' }],
+      accounts: [{ providerId: 'directory', accountId: 'ada-1' }],
+    });
+  });
+
+  it('refuses a connection that is not a transaction', async () => {
+    const { auth, connection } = await setup();
+    let ran = false;
+    await expect(
+      auth.withTransaction(connection, async () => {
+        ran = true;
+      }),
+    ).rejects.toThrow(TypeError);
+    expect(ran).toBe(false);
+  });
+
+  it('holds a second transaction locking the same user until the first ends', async () => {
+    const { auth, connection, signUp } = await setup();
+    expect((await signUp()).response.status).toBe(200);
+    const { id } = await connection.query
+      .selectFrom('user')
+      .select('id')
+      .executeTakeFirstOrThrow<{ id: string }>();
+    const events: string[] = [];
+    const firstLocked = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const first = connection.transaction((transaction) =>
+      auth.withTransaction(transaction, async (tx) => {
+        await tx.lockUser(id);
+        events.push('first locked');
+        firstLocked.resolve();
+        await release.promise;
+        await tx.updateUser(id, { name: 'First' });
+        events.push('first done');
+      }),
+    );
+    await firstLocked.promise;
+    const second = connection.transaction((transaction) =>
+      auth.withTransaction(transaction, async (tx) => {
+        await tx.lockUser(id);
+        events.push('second locked');
+        // Under the lock, the second transaction reads what the first committed.
+        expect((await tx.findUserById(id))?.name).toBe('First');
+      }),
+    );
+    // Long enough for the second transaction to take the lock if nothing held it.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    events.push('released');
+    release.resolve();
+    await Promise.all([first, second]);
+    expect(events).toEqual([
+      'first locked',
+      'released',
+      'first done',
+      'second locked',
+    ]);
+  });
+});

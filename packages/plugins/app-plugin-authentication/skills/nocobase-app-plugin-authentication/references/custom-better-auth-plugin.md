@@ -159,6 +159,43 @@ export default migration;
 The plugin schema and the migration describe the same structure; change both
 together. Do not add physical foreign keys to the authentication tables.
 
+## Writing users and accounts in your own transaction
+
+When a sign-in must create or link a user together with writes of its own, such as permission sets or a profile it keeps, and all of it must commit or roll back as one, run them in one transaction with `Auth.withTransaction()` rather than through the endpoint context's adapters, which write on the main connection:
+
+```ts
+import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
+import { databaseManagerToken } from '@nocobase/db';
+
+const auth = container.resolve(authenticationToken);
+const user = await container
+  .resolve(databaseManagerToken)
+  .connection()
+  .transaction((transaction) =>
+    auth.withTransaction(transaction, async (tx) => {
+      const key = { providerId: 'ticket', accountId: identity.subject };
+      const account = await tx.findAccount(key);
+      if (account) {
+        // Holds the user's row until commit: a second sign-in, or a deletion, waits for this one.
+        await tx.lockUser(account.userId);
+        return tx.findUserById(account.userId);
+      }
+      const created = await tx.createUserWithAccount(
+        { name: identity.name, email: identity.email, emailVerified: false },
+        key,
+      );
+      if (!created) throw new Error('An account hook declined the link.');
+      await tx.connection.query
+        .insertInto('ticketProfile')
+        .values({ userId: created.user.id, tenant: identity.tenant })
+        .execute();
+      return created.user;
+    }),
+  );
+```
+
+`withTransaction()` rejects a connection that is not a transaction. Inside `work`, every operation writes through the transaction and Better Auth's adapters, so the configured `databaseHooks` and user initializers run as for any sign-in, and `authTransactionConnection()` returns the transaction in them; `tx.connection` is the same transaction for the plugin's own writes. Throwing from `work` rolls everything back. `createUserWithAccount()` creates both or neither, answering `null` when an account hook declines the link; `linkAccount()` and `updateUser()` answer `null` when a hook declines them. Reads return users whatever their state, so check `deletedAt`, `disabledAt` and `kind` (a service account never signs in) before signing anyone in, and check again after `lockUser()` when the decision was made before the lock. `tx.betterAuth((context) => …)` runs any other Better Auth call bound to the transaction. The operations authorize nothing: the plugin decides who may be created, linked or changed. Create the session after the commit, through the endpoint context, so that the session hooks see the committed user.
+
 ## Replay protection
 
 "Read then delete" races under concurrency. Hash the credential with a purpose

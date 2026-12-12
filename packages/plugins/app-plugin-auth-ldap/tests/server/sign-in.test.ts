@@ -1167,27 +1167,51 @@ describe('writing a sign-in', () => {
   }) => {
     const { entry, local, config } = await linkable(app);
     const auth = app.container.resolve(authenticationToken);
-    const forConnection = auth.forConnection.bind(auth);
+    const withTransaction = auth.withTransaction.bind(auth);
     const spy = vi
-      .spyOn(auth, 'forConnection')
-      .mockImplementation((connection) => {
-        const bound = forConnection(connection);
-        const context = bound.administrationContext.bind(bound);
-        bound.administrationContext = (async () => {
-          const resolved = await context();
-          return {
-            ...resolved,
-            internalAdapter: {
-              ...resolved.internalAdapter,
-              updateUser: () => Promise.reject(new Error('injected')),
-            },
-          };
-        }) as unknown as typeof bound.administrationContext;
-        return bound;
-      });
+      .spyOn(auth, 'withTransaction')
+      .mockImplementation((transaction, work) =>
+        withTransaction(transaction, (operations) =>
+          work({
+            ...operations,
+            updateUser: () => Promise.reject(new Error('injected')),
+          }),
+        ),
+      );
     try {
       await withLdapConfig(testApp, config, async () => {
         expect((await signInAs(request, entry)).status).toBe(500);
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await accountsOf(app, local.id)).toEqual([]);
+    expect(await setsOf(app, local.id)).toEqual(['member']);
+  });
+
+  test('refuses the sign-in and rolls the link back when a user hook declines the profile update', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    const { entry, local, config } = await linkable(app);
+    const auth = app.container.resolve(authenticationToken);
+    const withTransaction = auth.withTransaction.bind(auth);
+    const spy = vi
+      .spyOn(auth, 'withTransaction')
+      .mockImplementation((transaction, work) =>
+        withTransaction(transaction, (operations) =>
+          work({ ...operations, updateUser: () => Promise.resolve(null) }),
+        ),
+      );
+    try {
+      await withLdapConfig(testApp, config, async () => {
+        const response = await signInAs(request, entry);
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: 'LDAP_SIGN_IN_REFUSED',
+        });
+        expect(response.headers.getSetCookie()).toEqual([]);
       });
     } finally {
       spy.mockRestore();

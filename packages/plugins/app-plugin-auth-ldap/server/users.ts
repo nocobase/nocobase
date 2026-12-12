@@ -9,10 +9,16 @@
  * transaction that first locks the user's row and checks again, under the lock, that no other directory entry of the
  * provider owns it: of two directory users linking one local user at once, exactly one commits. A new user is created
  * with its link and its permission sets in the transaction that inserts it. Session creation follows the commit.
+ *
+ * Reads and writes go through the authentication plugin's `Auth.withTransaction()`, on a transaction of their own.
  */
 import { createHash } from 'node:crypto';
 
-import type { AuthContext, User } from 'better-auth';
+import type {
+  AuthTransaction,
+  AuthUserChanges,
+  AuthUserRecord,
+} from '@nocobase/app-plugin-authentication/server';
 import { APIError } from 'better-auth/api';
 
 import { isUniqueConstraintViolation } from '@nocobase/db';
@@ -21,7 +27,13 @@ import type { LdapSettings } from './config.js';
 import type { DirectoryUser } from './directory/client.js';
 import { logText, type LdapLogger } from './logger.js';
 
-export type LocalUser = User & Record<string, unknown>;
+export type LocalUser = AuthUserRecord;
+
+/** The lookups a sign-in makes before it decides what to write. */
+export type LdapUserLookup = Pick<
+  AuthTransaction,
+  'findUserById' | 'findUserByEmail' | 'findUserByUsername' | 'findAccount'
+>;
 
 export interface ResolvedLdapUser {
   readonly user: LocalUser;
@@ -43,11 +55,8 @@ export interface LdapSignInDecision {
 
 /** The writes of one sign-in to an existing user, all on one transaction. */
 export interface LdapWriteScope {
-  /** Better Auth's adapters, bound to the transaction. */
-  readonly internalAdapter: AuthContext['internalAdapter'];
-  readonly adapter: AuthContext['adapter'];
-  /** Locks the user's row until the transaction ends. */
-  lockUser(userId: string): Promise<void>;
+  /** The authentication plugin's user and account operations on the transaction, `lockUser()` among them. */
+  readonly auth: AuthTransaction;
   /** Gives the user exactly the permission sets of their groups, in the transaction. */
   syncPermissionSets(
     userId: string,
@@ -57,17 +66,19 @@ export interface LdapWriteScope {
 
 /** What resolving a user asks of the application around its writes. */
 export interface LdapUserHooks {
+  /** Runs lookups on a transaction of their own. */
+  read<T>(work: (auth: LdapUserLookup) => Promise<T>): Promise<T>;
   /** Runs before anything is written; a throw refuses the sign-in. */
   beforeWrite(decision: LdapSignInDecision): Promise<void>;
   /** Runs the writes to an existing user in one transaction. */
   atomically<T>(work: (scope: LdapWriteScope) => Promise<T>): Promise<T>;
   /**
-   * Runs the creation of a user in one transaction, with Better Auth's adapters bound to it, so that the user, its
-   * link and its permission sets are committed together or not at all.
+   * Runs the creation of a user in one transaction, so that the user, its link and its permission sets are committed
+   * together or not at all.
    */
   creating<T>(
     directoryUser: DirectoryUser,
-    work: (scope: Pick<LdapWriteScope, 'internalAdapter'>) => Promise<T>,
+    work: (auth: AuthTransaction) => Promise<T>,
   ): Promise<T>;
 }
 
@@ -177,13 +188,11 @@ function requireUsable(user: LocalUser): void {
 }
 
 export async function resolveLdapUser(
-  context: AuthContext,
   settings: LdapSettings,
   directoryUser: DirectoryUser,
   log: LdapLogger,
   hooks: LdapUserHooks,
 ): Promise<ResolvedLdapUser> {
-  const internal = context.internalAdapter;
   const key = { providerId: settings.providerId, accountId: directoryUser.id };
   const email = directoryUser.email?.toLowerCase();
   const name =
@@ -193,10 +202,12 @@ export async function resolveLdapUser(
     accountId: logText(directoryUser.id),
   };
 
-  const linkedUser = async (): Promise<LocalUser | undefined> => {
-    const account = await internal.findAccountByKey(key);
+  const linkedUser = async (
+    auth: LdapUserLookup,
+  ): Promise<LocalUser | undefined> => {
+    const account = await auth.findAccount(key);
     if (!account) return undefined;
-    const user = await internal.findUserById(account.userId);
+    const user = await auth.findUserById(account.userId);
     if (!user) {
       log.warn(
         logged,
@@ -216,15 +227,13 @@ export async function resolveLdapUser(
     link: boolean,
   ): Promise<ResolvedLdapUser> =>
     hooks.atomically(async (scope) => {
-      await scope.lockUser(userId);
-      const user = (await scope.internalAdapter.findUserById(
-        userId,
-      )) as LocalUser | null;
+      await scope.auth.lockUser(userId);
+      const user = await scope.auth.findUserById(userId);
       if (!user) throw accountDisabled();
       requireUsable(user);
-      const accounts = (
-        await scope.internalAdapter.findAccounts(userId)
-      ).filter((account) => account.providerId === settings.providerId);
+      const accounts = (await scope.auth.listAccounts(userId)).filter(
+        (account) => account.providerId === settings.providerId,
+      );
       if (accounts.some((account) => account.accountId !== directoryUser.id)) {
         log.warn(
           { ...logged, userId },
@@ -239,7 +248,7 @@ export async function resolveLdapUser(
         // The match was made before the lock; the local username or email may have changed since. Match again on the
         // transaction: it must still find this user, and no matcher may name another one.
         const rematched = await matchExistingUser(
-          scope,
+          scope.auth,
           settings,
           directoryUser,
           log,
@@ -251,16 +260,13 @@ export async function resolveLdapUser(
           );
           throw ldapError('FORBIDDEN', 'LDAP_ACCOUNT_CONFLICT');
         }
-        const account = await scope.internalAdapter.linkAccount({
-          ...key,
-          userId,
-        });
-        // An account hook may refuse the write without throwing.
+        const account = await scope.auth.linkAccount({ ...key, userId });
+        // An account hook may decline the write without throwing.
         if (!account) throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
       }
       await scope.syncPermissionSets(userId, directoryUser);
       const updated = await updateProfile(
-        scope.internalAdapter,
+        scope.auth,
         settings,
         user,
         { name, email },
@@ -291,20 +297,45 @@ export async function resolveLdapUser(
    */
   const afterConflict = async (error: unknown): Promise<ResolvedLdapUser> => {
     if (!isUniquenessConflict(error)) throw error;
-    const winner = await linkedUser();
+    const winner = await hooks.read(linkedUser);
     if (!winner) throw error;
     return signInLinked(winner);
   };
 
-  const existing = await linkedUser();
-  if (existing) return signInLinked(existing);
-
-  const matched = await matchExistingUser(
-    context,
-    settings,
-    directoryUser,
-    log,
+  // What decides the sign-in, read at once: the linked user, else the user the matchers name, else whether the email
+  // and username a new user would get are free.
+  const found = await hooks.read(
+    async (
+      auth,
+    ): Promise<{
+      existing?: LocalUser;
+      matched?: LocalUser;
+      emailTaken?: boolean;
+      username?: string;
+    }> => {
+      const existing = await linkedUser(auth);
+      if (existing) return { existing };
+      const matched = await matchExistingUser(
+        auth,
+        settings,
+        directoryUser,
+        log,
+      );
+      if (matched || !settings.users.autoCreate) return { matched };
+      const username = usernameCandidate(directoryUser);
+      return {
+        emailTaken:
+          email !== undefined && (await auth.findUserByEmail(email)) !== null,
+        username:
+          username !== undefined && !(await auth.findUserByUsername(username))
+            ? username
+            : undefined,
+      };
+    },
   );
+  if (found.existing) return signInLinked(found.existing);
+
+  const matched = found.matched;
   if (matched) {
     requireUsable(matched);
     await hooks.beforeWrite({
@@ -328,9 +359,9 @@ export async function resolveLdapUser(
     throw ldapError('FORBIDDEN', 'LDAP_USER_NOT_PROVISIONED');
   }
 
-  if (email && (await internal.findUserByEmail(email))) {
+  if (found.emailTaken) {
     // A concurrent first sign-in of the same directory user may have created that user meanwhile.
-    const winner = await linkedUser();
+    const winner = await hooks.read(linkedUser);
     if (winner) return signInLinked(winner);
     log.warn(
       logged,
@@ -344,27 +375,20 @@ export async function resolveLdapUser(
     action: 'create',
     user: null,
   });
-  const username = usernameCandidate(directoryUser);
-  const usernameFree =
-    username !== undefined &&
-    !(await context.adapter.findOne({
-      model: 'user',
-      where: [{ field: 'username', value: username }],
-    }));
   let created: LocalUser;
   try {
-    created = await hooks.creating(directoryUser, async (scope) => {
-      const result = await scope.internalAdapter.createOAuthUser(
+    created = await hooks.creating(directoryUser, async (auth) => {
+      const result = await auth.createUserWithAccount(
         {
           email: email ?? placeholderEmail(settings.providerId, directoryUser),
           emailVerified: false,
           name,
-          ...(usernameFree ? { username } : {}),
+          ...(found.username ? { username: found.username } : {}),
         },
         key,
       );
-      // An account hook may decline the link without throwing; a user without it must not be committed.
-      if (!result?.user || !result.account) {
+      // An account hook may decline the link without throwing; the user is then not created either.
+      if (!result) {
         log.warn(
           logged,
           'LDAP sign-in refused: the link of the new user was not created.',
@@ -387,7 +411,7 @@ export async function resolveLdapUser(
  * the sign-in.
  */
 async function matchExistingUser(
-  context: Pick<AuthContext, 'adapter' | 'internalAdapter'>,
+  auth: LdapUserLookup,
   settings: LdapSettings,
   directoryUser: DirectoryUser,
   log: LdapLogger,
@@ -398,15 +422,11 @@ async function matchExistingUser(
     if (attribute === 'username') {
       const username = directoryUser.username?.trim().toLowerCase();
       if (!username) continue;
-      user =
-        (await context.adapter.findOne<LocalUser>({
-          model: 'user',
-          where: [{ field: 'username', value: username }],
-        })) ?? undefined;
+      user = (await auth.findUserByUsername(username)) ?? undefined;
     } else {
       const email = directoryUser.email?.toLowerCase();
       if (!email) continue;
-      user = (await context.internalAdapter.findUserByEmail(email))?.user;
+      user = (await auth.findUserByEmail(email)) ?? undefined;
     }
     if (user && field(user, 'deletedAt') == null) found.set(user.id, user);
   }
@@ -421,13 +441,15 @@ async function matchExistingUser(
 }
 
 async function updateProfile(
-  internalAdapter: AuthContext['internalAdapter'],
+  auth: Pick<AuthTransaction, 'findUserByEmail' | 'updateUser'>,
   settings: LdapSettings,
   user: LocalUser,
   profile: { name: string; email: string | undefined },
   log: LdapLogger,
 ): Promise<LocalUser> {
-  const changes: Record<string, unknown> = {};
+  const changes: {
+    -readonly [K in keyof AuthUserChanges]: AuthUserChanges[K];
+  } = {};
   if (settings.users.syncName && profile.name && profile.name !== user.name)
     changes.name = profile.name;
   if (
@@ -435,8 +457,8 @@ async function updateProfile(
     profile.email &&
     profile.email !== user.email.toLowerCase()
   ) {
-    const owner = await internalAdapter.findUserByEmail(profile.email);
-    if (owner && owner.user.id !== user.id)
+    const owner = await auth.findUserByEmail(profile.email);
+    if (owner && owner.id !== user.id)
       log.warn(
         { userId: user.id },
         'LDAP sign-in kept the user’s email: the directory email belongs to another user.',
@@ -447,5 +469,8 @@ async function updateProfile(
     }
   }
   if (Object.keys(changes).length === 0) return user;
-  return internalAdapter.updateUser<Record<string, unknown>>(user.id, changes);
+  const updated = await auth.updateUser(user.id, changes);
+  // A user hook may decline the change without throwing.
+  if (!updated) throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+  return updated;
 }

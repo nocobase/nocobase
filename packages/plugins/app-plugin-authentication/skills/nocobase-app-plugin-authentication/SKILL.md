@@ -44,7 +44,8 @@ Server, from `@nocobase/app-plugin-authentication` (the root entry is the
 server entry) or `@nocobase/app-plugin-authentication/server`:
 
 - `authenticationToken` resolves the `Auth` instance: `required()`,
-  `optional()`, `getSession(headers)`, `handler(request)`, `signInUser(userId, request)`.
+  `optional()`, `getSession(headers)`, `handler(request)`, `signInUser(userId, request)`,
+  `withTransaction(transaction, work)`.
 - `AuthEnv` types a Hono router whose routes read `context.get('auth')`.
 - `userAdministrationServiceToken` resolves `UserAdministrationService`:
   `list`, `get`, `create`, `update`, `disable`, `enable`, `resetPassword`,
@@ -155,6 +156,8 @@ Prefer props and page composition in `client/pages/auth/`, then new application 
 ## Trusted plugin API
 
 `Auth.pluginApi<TPlugin>(pluginId)` returns only the registered plugin’s API methods through Better Auth’s normal dispatch, including before and after hooks. It does not expose the full authentication context and does not authenticate a caller. `Auth.forConnection(connection)` binds those operations to a caller-owned transaction. Consumers still enforce authorization; HTTP-specific hooks must explicitly check for `request` or `headers` instead of accidentally denying trusted server calls.
+
+`Auth.withTransaction(transaction, work)` gives trusted server code, such as a sign-in method's plugin, typed user and account operations on a transaction it owns: find a user by id, email or username, find an account by `providerId + accountId`, list a user's accounts, create a user with a linked account, link an account, update a profile, lock a user's row, and run other Better Auth calls bound to the transaction. Use it instead of reaching into Better Auth's context; see [writing users and accounts in your own transaction](references/custom-better-auth-plugin.md#writing-users-and-accounts-in-your-own-transaction).
 
 ## Initial administrator
 
