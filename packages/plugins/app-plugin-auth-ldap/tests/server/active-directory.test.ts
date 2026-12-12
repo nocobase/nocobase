@@ -1,5 +1,6 @@
-// Integration suite against a real Samba Active Directory domain controller. `pnpm test:integration` starts the
-// server and sets the LDAP_TEST_AD_* variables; without them the suite is skipped, so `pnpm test` needs no Docker.
+// Integration suite against a real Active Directory domain controller: the Samba AD DC `pnpm test:integration` starts,
+// or an existing domain controller (such as Windows Server) the LDAP_TEST_AD_* variables name. Without them the suite is
+// skipped, so `pnpm test` needs no Docker.
 import { createServer, type Server, type Socket } from 'node:net';
 
 import {
@@ -30,7 +31,7 @@ import {
 
 const env = activeDirectoryEnvironment();
 
-describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
+describe.skipIf(!env)('Active Directory', () => {
   let testApp: TestApp;
   let app: Application;
   let ad: AdFixture;
@@ -311,7 +312,12 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
     );
   });
 
-  it('refuses unencrypted LDAP unless allowed, and reports that Active Directory refuses a simple bind over it anyway', async () => {
+  // Samba, and Windows domain controllers that require LDAP signing (LDAPServerIntegrity=2, the default of new Windows
+  // Server 2025 domains), refuse a simple bind over unencrypted LDAP; Windows Server 2019/2022 accept it by default.
+  // LDAP_TEST_AD_PLAIN_BIND=accepted runs the suite against such a server.
+  const plainBindAccepted = process.env.LDAP_TEST_AD_PLAIN_BIND === 'accepted';
+
+  it('refuses unencrypted LDAP unless allowed, and reports whether the directory refuses a simple bind over it', async () => {
     await expect(
       setLdapConfig(testApp, { url: env!.ldapUrl, startTls: false }),
     ).rejects.toThrow(/allowInsecureTransport/u);
@@ -321,15 +327,21 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
       async () => {
         expect(
           (await signInAs(ad.alice.sAMAccountName, ad.alice.password)).status,
-        ).toBe(503);
+        ).toBe(plainBindAccepted ? 200 : 503);
         const { text } = await testConnection();
         expect(JSON.parse(text)).toMatchObject({
-          data: {
-            ok: false,
-            stages: expect.arrayContaining([
-              expect.objectContaining({ stage: 'bind', status: 'failed' }),
-            ]),
-          },
+          data: plainBindAccepted
+            ? { ok: true }
+            : {
+                ok: false,
+                stages: expect.arrayContaining([
+                  expect.objectContaining({
+                    stage: 'bind',
+                    status: 'failed',
+                    code: 'STRONGER_AUTH_REQUIRED',
+                  }),
+                ]),
+              },
         });
       },
     );

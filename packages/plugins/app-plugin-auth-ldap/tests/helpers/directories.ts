@@ -1,5 +1,6 @@
-// Seeds the real directory servers `pnpm test:integration` starts. Every run writes below an organizational unit of its
-// own, so runs never meet each other's entries; the servers are thrown away afterwards.
+// Seeds the real directory servers `pnpm test:integration` starts, or an existing domain controller it is pointed at.
+// Every run writes below an organizational unit of its own, so runs never meet each other's entries; started servers
+// are thrown away afterwards, while an existing domain controller keeps the run's organizational unit.
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -23,7 +24,7 @@ export interface OpenLdapEnvironment {
   readonly caFile: string;
 }
 
-/** The Samba AD server, when `pnpm test:integration` started one. */
+/** The Active Directory domain controller: the Samba AD DC `pnpm test:integration` started, or one it was pointed at. */
 export function activeDirectoryEnvironment():
   ActiveDirectoryEnvironment | undefined {
   const env = process.env;
@@ -137,7 +138,8 @@ export async function seedActiveDirectory(
       sAMAccountName,
       upn: `${sAMAccountName}@${env.upnSuffix}`,
       dn: `CN=${name} ${run},${ou}`,
-      password: `Pw-${name}-${run}-9a!`,
+      // Without the account or display name in it: Windows AD's default password complexity refuses those.
+      password: `Pw-${run}-${name.charCodeAt(0)}x${name.length}9a!Xq`,
       displayName: `${name[0]!.toUpperCase()}${name.slice(1)} Tester`,
       ...(extra.mail ? { mail: extra.mail } : {}),
       disabled: extra.disabled === true,
