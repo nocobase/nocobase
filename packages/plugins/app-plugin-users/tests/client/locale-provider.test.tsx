@@ -101,13 +101,17 @@ async function setup(
       </I18nProvider>
     </ClientApplicationContext.Provider>
   );
+  preference = undefined;
   const view = render(tree());
   await screen.findByText('content');
+  // The consumer publishes the active provider's preference in an effect after its content appears.
+  await waitFor(() => expect(preference).toBeDefined());
   if (!load) await waitFor(() => expect(preference?.ready).toBe(true));
   return { request, values, rerender: () => view.rerender(tree()) };
 }
 afterEach(async () => {
   failPreferenceWrites = false;
+  preference = undefined;
   await app?.shutdown();
   localStorage.clear();
   identity.user = 'ann';
