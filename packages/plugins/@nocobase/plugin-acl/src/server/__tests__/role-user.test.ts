@@ -31,6 +31,49 @@ describe('role', () => {
     await api.destroy();
   });
 
+  it('preserves the cached default role for existing role cache events', async () => {
+    const user = await db.getRepository('users').create({});
+    const defaultRoleKey = `roles:${user.id}:defaultRole`;
+    await api.cache.set(defaultRoleKey, { roleName: 'member' });
+
+    await api.emitAsync('cache:del:roles', { userId: user.id });
+
+    expect(await api.cache.get(defaultRoleKey)).toEqual({ roleName: 'member' });
+  });
+
+  it.each([
+    ['single key', (ids: number[]) => ({ filterByTk: ids[0] }), 1],
+    ['multiple keys', (ids: number[]) => ({ filterByTk: ids.join(',') }), 2],
+    ['request body', (ids: number[]) => ({ values: ids }), 2],
+  ] as const)('clears role caches for removed members (%s)', async (_, params, count) => {
+    const roleName = 'reviewer';
+    await db.getRepository('roles').create({ values: { name: roleName } });
+    const members = db.getRepository<BelongsToManyRepository>('roles.users', roleName);
+    const users = db.getRepository('users');
+    const first = await users.create({});
+    const second = await users.create({});
+    const ids = [first.id, second.id];
+    await members.add(ids);
+
+    for (const id of ids) {
+      await api.cache.set(`roles:${id}`, [{ name: roleName }]);
+      await api.cache.set(`roles:${id}:defaultRole`, { roleName });
+    }
+
+    const response = await api.agent().resource('roles.users', roleName).remove(params(ids));
+
+    expect(response.status).toBe(200);
+    expect(await members.count()).toBe(ids.length - count);
+    for (const id of ids.slice(0, count)) {
+      expect(await api.cache.get(`roles:${id}`)).toBeUndefined();
+      expect(await api.cache.get(`roles:${id}:defaultRole`)).toBeUndefined();
+    }
+    for (const id of ids.slice(count)) {
+      expect(await api.cache.get(`roles:${id}`)).toEqual([{ name: roleName }]);
+      expect(await api.cache.get(`roles:${id}:defaultRole`)).toEqual({ roleName });
+    }
+  });
+
   it.skip('should create user with roles', async () => {
     const role1 = await db.getRepository('roles').create({
       values: {

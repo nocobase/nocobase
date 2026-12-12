@@ -33,6 +33,8 @@ export default async function (
     },
     context: {
       executionId: instance.executionId,
+      isClientInput: true,
+      state: { currentUser: { id: instance.userId } },
     },
     transaction,
   });

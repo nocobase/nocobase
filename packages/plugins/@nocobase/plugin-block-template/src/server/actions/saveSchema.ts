@@ -7,10 +7,10 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { Context } from '@nocobase/actions';
+import type { Context, Next } from '@nocobase/actions';
 import { UiSchemaRepository } from '@nocobase/plugin-ui-schema-storage';
 
-export async function saveSchema(ctx: Context, next) {
+export async function saveSchema(ctx: Context, next: Next) {
   const { filterByTk, values, removeParentsIfNoChildren, breakRemoveOn, position } = ctx.action.params;
 
   const repository = ctx.db.getRepository<UiSchemaRepository>('uiSchemas');

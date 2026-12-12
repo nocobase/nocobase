@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +21,7 @@ import { useWorkflowTaskCounts, useWorkflowTaskRecord } from '../../taskCenter';
 
 const holder = vi.hoisted(() => ({
   ctx: null as WorkflowTaskFlowContext | null,
-  params: { taskType: 'demo', status: 'pending', popupId: undefined as string | undefined },
+  params: {} as { taskType?: string; status?: string; popupId?: string },
   location: { pathname: '/admin/workflow/tasks/demo/pending', search: '', hash: '' },
   navigate: vi.fn(),
   isMobileLayout: false,
@@ -391,7 +391,7 @@ describe('WorkflowTasksPage', () => {
     expect(otherGetPopupRecord).toHaveBeenCalledWith(holder.ctx.api, { params: { filterByTk: '7' } });
   });
 
-  it('uses the mobile route layout and passes onlyIcon to task actions', async () => {
+  it('passes the mobile drawer to icon-only task actions', async () => {
     const Actions = vi.fn((props: { onlyIcon?: boolean }) => (
       <button type="button">actions:{String(props.onlyIcon)}</button>
     ));
@@ -413,8 +413,51 @@ describe('WorkflowTasksPage', () => {
     await screen.findByTestId('workflow-tasks-mobile');
     fireEvent.click(await screen.findByText('Task A'));
 
-    expect(Actions.mock.calls.some(([props]) => props.onlyIcon === true)).toBe(true);
+    expect(Actions).toHaveBeenCalledWith(
+      expect.objectContaining({ onlyIcon: true, MobileDrawer: expect.any(Function) }),
+      expect.anything(),
+    );
     expect(holder.navigate).toHaveBeenCalledWith('/mobile/page/workflow-tasks/demo/pending/1');
+  });
+
+  it('keeps status and detail navigation on the configured mobile tab and restores a detail from its URL', async () => {
+    const getPopupRecord = vi.fn().mockResolvedValue({ data: { data: { id: 7, title: 'Approval' } } });
+    const { registry, taskType } = createTaskTypes({ getPopupRecord });
+    const listMine = vi.fn().mockResolvedValue({ data: { data: [{ id: 7, title: 'Approval' }], meta: { count: 1 } } });
+    const userWorkflowTasks = {
+      listMine: vi.fn().mockResolvedValue({ data: [{ type: 'demo', stats: { pending: 1, all: 1 } }] }),
+    };
+    holder.ctx = makeCtx(registry, { demoTasks: { listMine }, userWorkflowTasks });
+    const tabPath = '/mobile/my-task-tab';
+    const listPath = tabPath + '/workflow-tasks/demo';
+    holder.params = {};
+    holder.location = { pathname: tabPath, search: '?keep=1', hash: '#here' };
+    const view = renderWithApp(<WorkflowTasksPage mobileTabPath={tabPath} />);
+    await screen.findByText('Approval');
+    expect(taskType.useActionParams).toHaveBeenCalledWith('pending', undefined);
+    expect(holder.navigate).toHaveBeenCalledWith(listPath + '/pending?keep=1#here', { replace: true });
+
+    fireEvent.click(screen.getByText('Completed'));
+    expect(holder.navigate).toHaveBeenCalledWith(listPath + '/completed?keep=1#here');
+    holder.params = { taskType: 'demo', status: 'completed', popupId: undefined };
+    holder.location.pathname = listPath + '/completed';
+    view.rerender(
+      <App>
+        <WorkflowTasksPage mobileTabPath={tabPath} />
+      </App>,
+    );
+    await waitFor(() => expect(taskType.useActionParams).toHaveBeenCalledWith('completed', undefined));
+    fireEvent.click(screen.getByText('Approval'));
+    expect(holder.navigate).toHaveBeenCalledWith(listPath + '/completed/7?keep=1#here');
+    view.unmount();
+
+    holder.params.popupId = '7';
+    holder.location.pathname += '/7';
+    renderWithApp(<WorkflowTasksPage mobileTabPath={tabPath} />);
+    expect(await screen.findByText('detail:Approval')).toBeVisible();
+    expect(getPopupRecord).toHaveBeenCalledWith(holder.ctx.api, { params: { filterByTk: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(holder.navigate).toHaveBeenCalledWith(listPath + '/completed?keep=1#here', { replace: true });
   });
 
   it('detects workflow task mobile routes under a route prefix', async () => {
@@ -470,11 +513,18 @@ describe('WorkflowTasksPage', () => {
     holder.isMobileLayout = true;
     holder.ctx = makeCtx(registry, { demoTasks, otherTasks, userWorkflowTasks });
 
-    renderWithApp(<WorkflowTasksPage />);
+    renderWithApp(
+      <div className="nb-ui-layout-mobile-viewport" data-testid="phone">
+        <WorkflowTasksPage />
+      </div>,
+    );
 
     await screen.findByTestId('workflow-tasks-mobile');
     fireEvent.click(screen.getByRole('button', { name: 'Select workflow' }));
-    fireEvent.click(await screen.findByText('Other tasks'));
+    const selector = await within(screen.getByTestId('phone')).findByRole('dialog');
+    expect(selector.closest('.ant-drawer-bottom')).toBeInTheDocument();
+    fireEvent.click(await within(selector).findByText('Other tasks'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     expect(holder.navigate).toHaveBeenCalledWith('/admin/workflow/tasks/other/pending');
     expect(holder.navigate).not.toHaveBeenCalledWith('/mobile/page/workflow-tasks/other/pending');
@@ -581,6 +631,27 @@ describe('WorkflowTasksPage', () => {
     });
 
     expect(holder.navigate).toHaveBeenCalledWith('/mobile/page/workflow-tasks/demo/pending', { replace: true });
+  });
+
+  it('keeps the mobile list mounted for task types with a mobile detail modal', async () => {
+    const { registry } = createTaskTypes({
+      MobileDetailModal: ({ record, children, MobileDrawer }) =>
+        MobileDrawer && <MobileDrawer open={Boolean(record)}>{children}</MobileDrawer>,
+    });
+    const demoTasks = {
+      listMine: vi.fn().mockResolvedValue({ data: { data: [{ id: 9, title: 'Open me' }], meta: { count: 1 } } }),
+    };
+    const userWorkflowTasks = {
+      listMine: vi.fn().mockResolvedValue({ data: [{ type: 'demo', stats: { pending: 1, all: 1 } }] }),
+    };
+    holder.isMobileLayout = true;
+    holder.ctx = makeCtx(registry, { demoTasks, userWorkflowTasks });
+    renderWithApp(<WorkflowTasksPage />);
+    fireEvent.click(await screen.findByText('Open me'));
+    const detail = await screen.findByRole('dialog');
+    expect(detail).toHaveTextContent('detail:Open me');
+    expect(detail.closest('.ant-drawer-bottom')).toBeInTheDocument();
+    expect(screen.getByTestId('workflow-task-list-region')).toBeInTheDocument();
   });
 
   it('keeps the clicked record open while loading the same popup record from the route', async () => {

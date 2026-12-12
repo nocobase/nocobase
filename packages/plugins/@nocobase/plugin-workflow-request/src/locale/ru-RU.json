@@ -23,5 +23,6 @@
   "Timeout config": "Настройка тайм-аута",
   "URL": "URL",
   "Use variable": "Использовать переменную",
-  "ms": "мс"
+  "ms": "мс",
+  "Only return response data": "Возвращать только данные ответа"
 }

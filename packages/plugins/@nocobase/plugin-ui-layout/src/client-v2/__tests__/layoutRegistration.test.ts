@@ -106,10 +106,19 @@ describe('plugin-ui-layout layout registration', () => {
         }),
       },
       layoutManager: createLayoutManager(),
+      router: { add: vi.fn() },
     };
 
     await registerUiLayoutsFromApi(app);
 
+    expect(app.router.add).toHaveBeenCalledTimes(1);
+    expect(app.router.add).toHaveBeenCalledWith(
+      'mobile.workflowTasks',
+      expect.objectContaining({
+        path: ':name/workflow-tasks/:taskType/:status/:popupId?',
+        authCheck: false,
+      }),
+    );
     expect(app.layoutManager.registerLayout).toHaveBeenCalledTimes(2);
     expect(app.layoutManager.registerLayout).toHaveBeenNthCalledWith(1, {
       routeName: 'workspace',
@@ -132,7 +141,7 @@ describe('plugin-ui-layout layout registration', () => {
   it('should not register a routeName that is already registered', () => {
     const layoutManager = createLayoutManager({ registeredRouteNames: ['workspace'] });
 
-    registerUiLayoutRecords(layoutManager, [desktopLayout]);
+    registerUiLayoutRecords({ layoutManager, router: { add: vi.fn() } }, [desktopLayout]);
 
     expect(layoutManager.hasLayout).toHaveBeenCalledWith('workspace');
     expect(layoutManager.registerLayout).not.toHaveBeenCalled();
@@ -153,7 +162,7 @@ describe('plugin-ui-layout layout registration', () => {
       enabled: true,
     };
 
-    registerUiLayoutRecords(layoutManager, [desktopLayout, mobileLayout]);
+    registerUiLayoutRecords({ layoutManager, router: { add: vi.fn() } }, [desktopLayout, mobileLayout]);
 
     expect(layoutManager.registerLayout).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledWith(
@@ -170,6 +179,7 @@ describe('plugin-ui-layout layout registration', () => {
         request: vi.fn().mockRejectedValue(new Error('request failed')),
       },
       layoutManager: createLayoutManager(),
+      router: { add: vi.fn() },
     };
 
     await expect(registerUiLayoutsFromApi(app)).resolves.toBeUndefined();

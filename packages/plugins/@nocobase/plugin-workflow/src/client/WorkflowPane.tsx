@@ -24,6 +24,7 @@ import {
   useResourceContext,
 } from '@nocobase/client';
 
+import { useWorkflowCopy } from '../shared/useWorkflowCopy';
 import { ExecutionLink } from './ExecutionLink';
 import { ExecutionResourceProvider } from './ExecutionResourceProvider';
 import { WorkflowLink } from './WorkflowLink';
@@ -102,24 +103,21 @@ function useRevisionAction() {
   const { setVisible } = useActionContext();
   const { [targetKey]: filterByTk } = useRecord();
   const form = useForm();
-  const field = useField();
+  const { copying, runCopy } = useWorkflowCopy(lang('Copying workflow…'), async () => {
+    await resource.revision({ filterByTk, values: form.values });
+    message.success(t('Operation succeeded'));
+    refresh();
+    setVisible(false);
+  });
 
   return {
+    loading: copying,
     async run() {
       try {
         await form.submit();
-        field.data = field.data || {};
-        field.data.loading = true;
-        await resource.revision({ filterByTk, values: form.values });
-        message.success(t('Operation succeeded'));
-        refresh();
-        setVisible(false);
+        await runCopy();
       } catch (error) {
         console.error(error);
-      } finally {
-        if (field.data) {
-          field.data.loading = false;
-        }
       }
     },
   };

@@ -1,7 +1,7 @@
 {
-  "Delete draft": "Delete draft",
-  "Draft settings": "Draft settings",
-  "Enable drafts": "Enable drafts",
-  "This is an unsubmitted draft. You can continue editing and submit it, or click “Delete draft” to start over.": "This is an unsubmitted draft. You can continue editing and submit it, or click “Delete draft” to start over.",
-  "Your draft has been saved. You can continue editing and submit it, or click “Delete Draft” to start over.": "Your draft has been saved. You can continue editing and submit it, or click “Delete Draft” to start over."
+  "Delete draft": "Удалить черновик",
+  "Draft settings": "Настройки черновиков",
+  "Enable drafts": "Включить черновики",
+  "This is an unsubmitted draft. You can continue editing and submit it, or click “Delete draft” to start over.": "Это несохранённый черновик. Можно продолжить редактирование и отправить форму или нажать “Удалить черновик”, чтобы начать заново.",
+  "Your draft has been saved. You can continue editing and submit it, or click “Delete Draft” to start over.": "Черновик сохранён. Можно продолжить редактирование и отправить форму или нажать “Удалить черновик”, чтобы начать заново."
 }

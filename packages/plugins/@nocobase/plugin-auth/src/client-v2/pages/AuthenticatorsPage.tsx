@@ -384,7 +384,7 @@ export default function AuthenticatorsPage() {
               onClick={() => {
                 if (!record.authType) return;
                 if (!plugin.authTypes.get(record.authType)) {
-                  message.error(t('Auth type {{type}} is not registered.').replace('{{type}}', record.authType));
+                  message.error(t('Auth type {{type}} is not registered.', { type: record.authType }));
                   return;
                 }
                 openForm('edit', record.authType, record);

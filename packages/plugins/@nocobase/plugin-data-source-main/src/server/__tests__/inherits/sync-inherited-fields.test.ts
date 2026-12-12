@@ -87,9 +87,10 @@ describe.runIf(process.env.DB_DIALECT === 'postgres')('sync PostgreSQL inherited
     expect(beforeOverride.get('overriding')).toBe(true);
 
     for (let pass = 0; pass < 2; pass++) {
-      expect(
-        (await agent.resource('mainDataSource').syncFields({ values: { collections: ['dogs', 'puppies'] } })).status,
-      ).toBe(200);
+      const response = await agent
+        .resource('mainDataSource')
+        .syncFields({ values: { collections: ['dogs', 'puppies'] } });
+      expect(response.status, response.text).toBe(200);
       const dogFields = await ownFields('dogs');
       expect(dogFields.map((field) => field.get('name'))).toEqual(['bark', 'id', 'label']);
       expect(dogFields[0].get('uiSchema').title).toBe('Local bark');
@@ -99,19 +100,23 @@ describe.runIf(process.env.DB_DIALECT === 'postgres')('sync PostgreSQL inherited
       expect((await ownFields('puppies')).map((field) => field.get('name'))).toEqual(['id', 'microchip']);
     }
 
+    const validation = [{ max: 32 }];
     for (const name of ['title', 'label']) {
       expect(
         (
           await agent.resource('collections.fields', 'animals').update({
             filterByTk: name,
-            values: { uiSchema: { title: 'Updated ' + name } },
+            values: { uiSchema: { title: 'Updated ' + name, 'x-validator': validation } },
           })
         ).status,
       ).toBe(200);
       expect(db.getCollection('animals').getField(name).options.uiSchema.title).toBe('Updated ' + name);
     }
     for (const collection of [dogs, puppies]) {
-      expect(collection.getField('title').options.uiSchema.title).toBe('Updated title');
+      expect(collection.getField('title').options.uiSchema).toMatchObject({
+        title: 'Updated title',
+        'x-validator': validation,
+      });
       expect(collection.getField('label').options.uiSchema.title).toBe('Dog label');
     }
     await expect(puppies.repository.create({ values: { title: null } })).rejects.toThrow(/notNull|null value/i);

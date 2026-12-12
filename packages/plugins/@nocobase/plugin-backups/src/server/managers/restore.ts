@@ -231,6 +231,7 @@ export class RestoreManager {
     options?: RestoreOptions,
   ): Promise<void> {
     await this.#dbAdapter.check('restore');
+    await this.#assertPreRestoreDumpVersion();
     const extractedDir = await this.#decompressFiles(filePath, password);
     const backupFiles = await fsPromises.readdir(extractedDir);
     const dbFile = backupFiles.find((file) => file === 'data');
@@ -294,7 +295,55 @@ export class RestoreManager {
       throw new Error(this.#t('ERROR_PARSING_BACKUP_FILE', error.message));
     }
     await this.#assertMetadata(metadata, tolerentMode, options);
+    await this.#assertRestoreClientVersion(metadata);
     return metadata;
+  }
+
+  async #assertRestoreClientVersion(metadata: Metadata): Promise<void> {
+    if (this.#dbAdapter.dbOpts.dialect !== 'postgres') {
+      return;
+    }
+
+    const backupClientVersion = metadata.database.backupClientVersion;
+    const restoreClientVersion = await this.#dbAdapter.clientVersion('restore');
+    const backupMajorVersion =
+      typeof backupClientVersion === 'string'
+        ? backupClientVersion.trim().match(/^pg_dump \(PostgreSQL\) (\d+)(?:\.\d+)*(?=\s|$)/)?.[1]
+        : undefined;
+    const restoreMajorVersion =
+      typeof restoreClientVersion === 'string'
+        ? restoreClientVersion.trim().match(/^pg_restore \(PostgreSQL\) (\d+)(?:\.\d+)*(?=\s|$)/)?.[1]
+        : undefined;
+
+    if (!backupMajorVersion || !restoreMajorVersion) {
+      throw new Error(this.#t('ERROR_PG_RESTORE_VERSION_UNKNOWN'));
+    }
+    if (Number(backupMajorVersion) > Number(restoreMajorVersion)) {
+      throw new Error(
+        this.#t('ERROR_PG_RESTORE_VERSION_MISMATCH', {
+          backupClientVersion: backupMajorVersion,
+          restoreClientVersion: restoreMajorVersion,
+        }),
+      );
+    }
+  }
+
+  async #assertPreRestoreDumpVersion(): Promise<void> {
+    if (this.#dbAdapter.dbOpts.dialect !== 'postgres') {
+      return;
+    }
+    const localDumpVersion = await this.#dbAdapter.clientVersion('backup');
+    const localDumpMajor =
+      typeof localDumpVersion === 'string' &&
+      localDumpVersion.trim().match(/^pg_dump \(PostgreSQL\) (\d+)(?:\.\d+)*(?=\s|$)/)?.[1];
+    const serverVersion = await this.#dbAdapter.serverVersion?.();
+    const serverMajor = serverVersion?.trim().match(/^(\d+)(?:\.|\s|$)/)?.[1];
+    if (!localDumpMajor || !serverMajor) {
+      throw new Error(this.#t('ERROR_PG_SAFETY_BACKUP_VERSION_UNKNOWN'));
+    }
+    if (Number(localDumpMajor) < Number(serverMajor)) {
+      throw new Error(this.#t('ERROR_PG_SAFETY_BACKUP_VERSION', { localDumpMajor, serverMajor }));
+    }
   }
 
   async #assertMetadata(metadata: Metadata, tolerentMode: boolean, options?: RestoreOptions): Promise<boolean> {

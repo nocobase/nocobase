@@ -8,22 +8,57 @@
  */
 
 import { Context, Next } from '@nocobase/actions';
+import { Transaction } from '@nocobase/database';
+import { cloneDeep, has, isPlainObject, pick, toPath } from 'lodash';
 import { SQLCollection, SQLModel } from '../sql-collection';
-import { checkSQL } from '../utils';
+import { checkSQL, hasSQLDefinition } from '../utils';
 
-const updateCollection = async (ctx: Context, transaction: any) => {
-  const { filterByTk, values } = ctx.action.params;
+type CollectionValues = {
+  fields?: { name: string; key?: string }[];
+  sources?: string[];
+  [key: string]: unknown;
+};
+
+const updateCollection = async (ctx: Context, transaction: Transaction, values: CollectionValues) => {
+  const { filterByTk } = ctx.action.params;
   const repo = ctx.db.getRepository('collections');
   const collection = await repo.findOne({
     filter: {
       name: filterByTk,
     },
     transaction,
+    lock: true,
   });
+
+  if (!collection) {
+    ctx.throw(404);
+  }
+  if (hasSQLDefinition(values.sql) && collection.get('template') !== 'sql') {
+    ctx.throw(400);
+  }
+
+  const optionPaths = Object.keys(values)
+    .map(toPath)
+    .filter(([root]) => root === 'options');
+  if (optionPaths.length) {
+    const { options, ...attributes } = values;
+    if (options !== undefined && !isPlainObject(options)) {
+      ctx.throw(400);
+    }
+    if (has(options, 'sql') || optionPaths.some(([, field]) => field === 'sql')) {
+      ctx.throw(400);
+    }
+    const storedOptions = collection.get('options');
+    // A full object replaces ordinary options. Dotted paths patch the stored JSON object.
+    const base = options === undefined ? cloneDeep(storedOptions) : pick(storedOptions, ['sql', 'template']);
+    values = { options: { ...base, ...(options as Record<string, unknown>) }, ...attributes };
+  }
 
   const existFields = await collection.getFields({ transaction });
 
-  const deletedFields = existFields.filter((field: any) => !values.fields?.find((f: any) => f.name === field.name));
+  const deletedFields = values.fields
+    ? existFields.filter((field: { name: string }) => !values.fields.some((f) => f.name === field.name))
+    : [];
 
   for (const field of deletedFields) {
     await field.destroy({ transaction });
@@ -31,14 +66,8 @@ const updateCollection = async (ctx: Context, transaction: any) => {
 
   const upRes = await repo.update({
     filterByTk,
-    values: {
-      ...values,
-      fields: values.fields?.map((f: any) => {
-        delete f.key;
-        return f;
-      }),
-    },
-    updateAssociationValues: ['fields'],
+    values: values.fields ? { ...values, fields: values.fields.map(({ key, ...field }) => field) } : values,
+    updateAssociationValues: values.fields ? ['fields'] : [],
     transaction,
   });
 
@@ -87,11 +116,15 @@ export default {
       await next();
     },
     setFields: async (ctx: Context, next: Next) => {
+      const values = pick(ctx.action.params.values, ['fields', 'sources']);
+      if (!Array.isArray(values.fields)) {
+        ctx.throw(400);
+      }
       const transaction = await ctx.app.db.sequelize.transaction();
       try {
         const {
           upRes: [collection],
-        } = await updateCollection(ctx, transaction);
+        } = await updateCollection(ctx, transaction, values);
         await collection.loadFields({
           transaction,
         });
@@ -103,8 +136,12 @@ export default {
       await next();
     },
     update: async (ctx: Context, next: Next) => {
-      const { sql } = ctx.action.params.values || {};
-      if (sql) {
+      const values = ctx.action.params.values || {};
+      const { sql } = values;
+      if (sql !== undefined) {
+        if (typeof sql !== 'string') {
+          ctx.throw(400);
+        }
         try {
           checkSQL(sql);
         } catch (e) {
@@ -113,8 +150,14 @@ export default {
       }
       const transaction = await ctx.app.db.sequelize.transaction();
       try {
-        const { upRes } = await updateCollection(ctx, transaction);
+        const { collection: stored, upRes } = await updateCollection(ctx, transaction, values);
         const [collection] = upRes;
+        if ((stored.get('template') === 'sql') !== (collection.get('template') === 'sql')) {
+          ctx.throw(400);
+        }
+        if (collection.get('sql') !== (sql ?? stored.get('sql'))) {
+          ctx.throw(400);
+        }
         await collection.load({ transaction, resetFields: true });
         await transaction.commit();
         ctx.body = upRes;
