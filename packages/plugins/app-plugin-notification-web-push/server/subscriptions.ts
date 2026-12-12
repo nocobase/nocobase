@@ -129,7 +129,9 @@ export interface Subscriptions {
    * Removes a device the push service reported gone, only while it still has the endpoint that push went to: a
    * device renewed in place meanwhile keeps its new endpoint when the old one's answer arrives late.
    */
-  expire(row: Pick<SubscriptionRow, 'id' | 'userId' | 'endpointHash'>): Promise<boolean>;
+  expire(
+    row: Pick<SubscriptionRow, 'id' | 'userId' | 'endpointHash'>,
+  ): Promise<boolean>;
   open(row: SubscriptionRow): SubscriptionInputValue['subscription'];
 }
 /** Runs `run` while no other new-device save of the same person runs, in this or, with a shared lock, any instance. */

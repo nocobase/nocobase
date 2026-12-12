@@ -76,6 +76,18 @@ function: Browser push notifications
     "requires": ["device"]
   },
   {
+    "key": "web-push.renewal-offline",
+    "title": "A user whose browser went offline while its push subscription was renewed opens the push settings again",
+    "expected": "The same device stays in the user's list and receives the user's next notification.",
+    "requires": ["device"]
+  },
+  {
+    "key": "web-push.removed-elsewhere",
+    "title": "A user removes a browser from another device while that browser still has the settings open",
+    "expected": "After the browser's settings reload, the removed device does not come back in the user's list until the user turns push on again there.",
+    "requires": ["device"]
+  },
+  {
     "key": "web-push.app-badge",
     "title": "A user with unread inbox messages looks at the installed app's icon",
     "expected": "The icon shows the unread count and updates when messages are read.",

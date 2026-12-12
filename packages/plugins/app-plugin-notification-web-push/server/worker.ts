@@ -214,7 +214,8 @@ self.addEventListener('notificationclick', (event) => {
  * The browser renewed or dropped the subscription on its own. Subscribe again with the key the page used and move the
  * remembered device to the new endpoint, keeping its ID, name and paused state. The server accepts that only for the
  * device's own person signed in with this browser's session: after an account switch, or once the device was
- * removed, the renewal stops, the new subscription is dropped and the remembered details are forgotten.
+ * removed, the renewal stops, the new subscription is dropped and the remembered details are forgotten. Any other
+ * failure leaves the details marked pending, so the settings page sends the subscription again when it next opens.
  */
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
@@ -223,6 +224,10 @@ self.addEventListener('pushsubscriptionchange', (event) => {
         devices.get('current'),
       );
       if (!device?.deviceId || !options.api) return;
+      // Until the server confirms the new endpoint, the page's next check sends this browser's subscription again.
+      await store('nocobase:push-device', 'device', (devices) =>
+        devices.put({ ...device, pending: true }),
+      );
       const subscription =
         event.newSubscription ??
         (await self.registration.pushManager.subscribe({
@@ -251,6 +256,9 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       if (!response.ok) return;
       const saved = (await response.json())?.data;
       if (typeof saved?.id !== 'string') return;
+      await store('nocobase:push-device', 'device', (devices) =>
+        devices.put({ ...device, pending: false }),
+      );
       // An open page updates which device is this browser.
       for (const client of await self.clients.matchAll({
         type: 'window',

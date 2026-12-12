@@ -150,28 +150,34 @@ interface StoredDevice {
   readonly name: string;
   readonly locale: string;
   readonly key: string;
+  /**
+   * Set while this browser's subscription changed and the server has not confirmed the device's new endpoint, such as
+   * when the save after a key change failed offline. The next check sends it again even though the key matches.
+   */
+  readonly pending?: boolean;
 }
-function deviceStore(
+function deviceStore<T>(
   base: string,
-  run: (store: IDBObjectStore) => void,
-): Promise<void> {
-  if (typeof indexedDB === 'undefined') return Promise.resolve();
+  run: (store: IDBObjectStore) => IDBRequest<T> | void,
+): Promise<T | undefined> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(undefined);
   return new Promise((resolve) => {
     const opening = indexedDB.open(`nocobase:push-device:${pushBase(base)}`, 1);
     opening.onupgradeneeded = () =>
       opening.result.createObjectStore('device', { keyPath: 'id' });
-    opening.onerror = () => resolve();
+    opening.onerror = () => resolve(undefined);
     opening.onsuccess = () => {
       const db = opening.result;
       const tx = db.transaction('device', 'readwrite');
-      run(tx.objectStore('device'));
-      tx.oncomplete =
-        tx.onerror =
-        tx.onabort =
-          () => {
-            db.close();
-            resolve();
-          };
+      const request = run(tx.objectStore('device'));
+      tx.oncomplete = () => {
+        db.close();
+        resolve(request ? request.result : undefined);
+      };
+      tx.onerror = tx.onabort = () => {
+        db.close();
+        resolve(undefined);
+      };
     };
   });
 }
@@ -185,11 +191,40 @@ export async function storeDevice(
     else store.delete('current');
   });
 }
+/** The device details this browser keeps for the worker, if any. */
+export function storedDevice(base: string): Promise<StoredDevice | undefined> {
+  return deviceStore<StoredDevice | undefined>(
+    base,
+    (store) => store.get('current') as IDBRequest<StoredDevice | undefined>,
+  );
+}
+
+function saveSubscription(
+  api: Pick<ApiClient, 'request'>,
+  subscription: PushSubscription,
+  input: { name: string; locale: string; replaces?: string | null },
+): Promise<PushDevice> {
+  return api
+    .request<{ data: PushDevice }>({
+      method: 'POST',
+      path: 'webPush/subscriptions',
+      json: {
+        name: input.name,
+        locale: input.locale,
+        ...(input.replaces ? { replaces: input.replaces } : {}),
+        subscription: subscription.toJSON(),
+      },
+    })
+    .then(({ data }) => data);
+}
+const reason = (error: unknown) =>
+  error instanceof ApiClientError ? error.reason : undefined;
 
 /**
- * Subscribes this browser for the signed-in person and saves it on the server. When the browser's subscription
- * belongs to another account that used this browser before (`PUSH_OWNED`), it subscribes the browser afresh, which
- * gives it a new endpoint the person owns.
+ * Turns push on for the signed-in person when they ask to: subscribes this browser and saves it on the server. This is
+ * the only path that may add a device. When the browser's subscription belongs to another account that used this
+ * browser before (`PUSH_OWNED`), it subscribes the browser afresh, which gives it a new endpoint the person owns; when
+ * the device it replaces was removed meanwhile, the browser becomes a new device.
  */
 export async function subscribeDevice(
   api: Pick<ApiClient, 'request'>,
@@ -202,44 +237,37 @@ export async function subscribeDevice(
     locale: string;
     /** The person's device this browser already is, renewed in place to keep its ID and paused state. */
     replaces?: string | null;
-    /** Subscribe the browser anew even when its subscription matches the key, such as when the browser lost it. */
-    renew?: boolean;
   },
 ): Promise<PushDevice> {
-  const save = async (
-    subscription: PushSubscription,
-    replaces: string | null | undefined,
-  ) =>
-    (
-      await api.request<{ data: PushDevice }>({
-        method: 'POST',
-        path: 'webPush/subscriptions',
-        json: {
-          name: input.name,
-          locale: input.locale,
-          ...(replaces ? { replaces } : {}),
-          subscription: subscription.toJSON(),
-        },
-      })
-    ).data;
-  const reason = (error: unknown) =>
-    error instanceof ApiClientError ? error.reason : undefined;
-  let subscription = await subscribeBrowser(registration, input.publicKey, {
-    renew: input.renew,
-  });
+  if (input.replaces)
+    await storeDevice(input.base, {
+      userId: input.userId,
+      deviceId: input.replaces,
+      name: input.name,
+      locale: input.locale,
+      key: input.publicKey,
+      pending: true,
+    });
+  let subscription = await subscribeBrowser(registration, input.publicKey);
   let device: PushDevice;
   try {
-    device = await save(subscription, input.replaces);
+    device = await saveSubscription(api, subscription, input);
   } catch (error) {
     if (reason(error) === 'PUSH_MISSING' && input.replaces)
-      // The device was removed meanwhile: this browser becomes a new one.
-      device = await save(subscription, null);
+      // The device was removed meanwhile: the person asked for push, so this browser becomes a new one.
+      device = await saveSubscription(api, subscription, {
+        ...input,
+        replaces: null,
+      });
     else if (reason(error) === 'PUSH_OWNED') {
       // Another account that used this browser owns its subscription: subscribe afresh for this person.
       subscription = await subscribeBrowser(registration, input.publicKey, {
         renew: true,
       });
-      device = await save(subscription, null);
+      device = await saveSubscription(api, subscription, {
+        ...input,
+        replaces: null,
+      });
     } else throw error;
   }
   rememberDevice(input.base, input.userId, device.id);
@@ -254,9 +282,12 @@ export async function subscribeDevice(
 }
 
 /**
- * Checks that this browser's push subscription still matches the server's key and exists, and renews the person's
- * device in place when it does not, such as after the server's VAPID key changed. It never asks for permission:
- * without it, or without a remembered device, it does nothing. Answers whether it renewed.
+ * Checks that this browser's push subscription still matches the server's key, exists and reached the server, and
+ * renews the person's device in place when it does not, such as after the server's VAPID key changed or a save that
+ * failed offline. It never asks for permission and never adds a device: without permission or a remembered device it
+ * does nothing, and when the server refuses the device as missing or not the caller's (`403`/`404`, such as after it
+ * was removed elsewhere or another tab switched account) it stops and forgets the device on this browser. A save that
+ * fails otherwise is rethrown and sent again by the next check. Answers whether it contacted the server.
  */
 export async function verifyDevice(
   api: Pick<ApiClient, 'request'>,
@@ -279,16 +310,47 @@ export async function verifyDevice(
     pushBase(input.base),
   );
   if (!registration) return false;
+  const stored = await storedDevice(input.base);
+  const pending =
+    stored?.pending === true &&
+    stored.userId === input.userId &&
+    stored.deviceId === input.deviceId;
   const existing = await registration.pushManager.getSubscription();
   if (
+    !pending &&
     existing &&
     sameKey(existing.options.applicationServerKey, decodeKey(input.publicKey))
   )
     return false;
-  await subscribeDevice(api, registration, {
-    ...input,
-    replaces: input.deviceId,
-  });
+  const details = {
+    userId: input.userId,
+    deviceId: input.deviceId,
+    name: input.name,
+    locale: input.locale,
+    key: input.publicKey,
+  };
+  // Recorded before the browser's subscription changes, so a save that never arrives is sent again next time.
+  await storeDevice(input.base, { ...details, pending: true });
+  const subscription = await subscribeBrowser(registration, input.publicKey);
+  try {
+    await saveSubscription(api, subscription, {
+      ...input,
+      replaces: input.deviceId,
+    });
+  } catch (error) {
+    if (
+      error instanceof ApiClientError &&
+      (error.status === 403 || error.status === 404)
+    ) {
+      // Never another person's device, and never a new one: only the person turning push on adds a device.
+      await subscription.unsubscribe().catch(() => false);
+      await storeDevice(input.base, null);
+      rememberDevice(input.base, input.userId, null);
+      return true;
+    }
+    throw error;
+  }
+  await storeDevice(input.base, details);
   return true;
 }
 

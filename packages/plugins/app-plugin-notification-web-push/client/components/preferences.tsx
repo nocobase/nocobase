@@ -117,7 +117,8 @@ export function PushPreferences(): ReactElement {
   const [remove, setRemove] = useState<PushDevice | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const thisDevice = devices.data?.find((device) => device.id === current);
-  // A browser already on may hold a subscription for an earlier server key, or none at all: renew it in place.
+  // A browser already on may hold a subscription for an earlier server key, none at all, or one whose save never
+  // reached the server: renew this device in place. This never adds a device; only the form below does.
   useEffect(() => {
     if (!thisDevice || !key.data || blocker) return;
     let cancelled = false;
@@ -129,8 +130,8 @@ export function PushPreferences(): ReactElement {
       name: thisDevice.name,
       locale,
     })
-      .then((renewed) => {
-        if (renewed && !cancelled) void devices.refetch();
+      .then((contacted) => {
+        if (contacted && !cancelled) void devices.refetch();
       })
       .catch(() => {
         // The next visit checks again; the device list stays as it is.

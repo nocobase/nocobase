@@ -11,7 +11,9 @@ import {
   defaultDeviceName,
   rememberDevice,
   unsubscribeDevice,
+  storedDevice,
 } from '../../client/browser.js';
+import { memoryIndexedDB } from '../fixtures/memory-indexeddb.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -303,7 +305,7 @@ it('renews a registered device in place when the server key changed, and leaves 
   expect(request).not.toHaveBeenCalled();
 });
 
-it('subscribes as a new device when the remembered one was removed meanwhile', async () => {
+it('turns push on as a new device when the remembered one was removed meanwhile', async () => {
   const push = browserPush([1, 0, 1]);
   const request = vi
     .fn()
@@ -326,4 +328,82 @@ it('subscribes as a new device when the remembered one was removed meanwhile', a
     ),
   ).toEqual(['removed', undefined]);
   expect(currentDevice('/app/', 'alice')).toBe('fresh');
+});
+
+const refused = (status: number, reason: string) =>
+  new ApiClientError('Refused.', {
+    status,
+    reason,
+    method: 'POST',
+    url: '/api/webPush/subscriptions',
+  });
+
+it.each([
+  ['another tab switched to another account', 404, 'PUSH_MISSING'],
+  ['the device was removed on another device', 404, 'PUSH_MISSING'],
+  ["the endpoint is another account's", 403, 'PUSH_OWNED'],
+])(
+  'stops an automatic renewal without adding a device when %s',
+  async (_case, status, why) => {
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    vi.stubGlobal('indexedDB', memoryIndexedDB());
+    const rotated = browserPush([9, 9, 9]);
+    vi.stubGlobal('navigator', {
+      serviceWorker: { getRegistration: async () => rotated.registration },
+    });
+    rememberDevice('/app/', 'alice', 'device');
+    const request = vi.fn().mockRejectedValue(refused(status, why));
+    expect(
+      await verifyDevice({ request } as never, {
+        ...input,
+        deviceId: 'device',
+      }),
+    ).toBe(true);
+    // One save, for the remembered device only: never retried without `replaces` as a new device.
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        json: expect.objectContaining({ replaces: 'device' }),
+      }),
+    );
+    expect(currentDevice('/app/', 'alice')).toBeNull();
+    expect(await storedDevice('/app/')).toBeUndefined();
+    const fresh = await rotated.pushManager.getSubscription();
+    expect(fresh.unsubscribe).toHaveBeenCalledOnce();
+  },
+);
+
+it('sends a renewal whose first save failed offline again when the settings open, though the key now matches', async () => {
+  vi.stubGlobal('Notification', { permission: 'granted' });
+  vi.stubGlobal('indexedDB', memoryIndexedDB());
+  const rotated = browserPush([9, 9, 9]);
+  vi.stubGlobal('navigator', {
+    serviceWorker: { getRegistration: async () => rotated.registration },
+  });
+  const device = { ...input, deviceId: 'device' };
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValue({ data: { id: 'device' } });
+  await expect(verifyDevice({ request } as never, device)).rejects.toThrow(
+    'Failed to fetch',
+  );
+  expect(await storedDevice('/app/')).toMatchObject({
+    deviceId: 'device',
+    pending: true,
+  });
+  // The browser now holds a subscription for the current key, which the server never received.
+  expect(await verifyDevice({ request } as never, device)).toBe(true);
+  expect(rotated.pushManager.subscribe).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      json: expect.objectContaining({
+        replaces: 'device',
+        subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/new' },
+      }),
+    }),
+  );
+  expect((await storedDevice('/app/'))?.pending).toBeUndefined();
+  request.mockClear();
+  expect(await verifyDevice({ request } as never, device)).toBe(false);
+  expect(request).not.toHaveBeenCalled();
 });

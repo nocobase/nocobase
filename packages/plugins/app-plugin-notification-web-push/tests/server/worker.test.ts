@@ -378,3 +378,43 @@ it.each([403, 404])(
     expect(fetch).toHaveBeenCalledOnce();
   },
 );
+
+it('marks a renewal pending until the server confirms it, so the settings page sends it again', async () => {
+  const storage = memoryIndexedDB();
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: 'laptop' } }), {
+        status: 200,
+      }),
+    );
+  const { dispatch } = await worker(
+    storage,
+    { title: 'Application', api: '/nested/app/api' },
+    fetch,
+  );
+  await seedDevice(storage);
+  const stored = () =>
+    new Promise<{ pending?: boolean } | undefined>((resolve) => {
+      const opening = storage.open('nocobase:push-device:/nested/app/') as {
+        result: {
+          transaction(name: string): {
+            objectStore(): { get(id: string): { result?: unknown } };
+            oncomplete?: () => void;
+          };
+        };
+        onsuccess?: () => void;
+      };
+      opening.onsuccess = () => {
+        const tx = opening.result.transaction('device');
+        const request = tx.objectStore().get('current');
+        tx.oncomplete = () =>
+          resolve(request.result as { pending?: boolean } | undefined);
+      };
+    });
+  await dispatch('pushsubscriptionchange', {});
+  expect(await stored()).toMatchObject({ deviceId: 'laptop', pending: true });
+  await dispatch('pushsubscriptionchange', {});
+  expect(await stored()).toMatchObject({ deviceId: 'laptop', pending: false });
+});
