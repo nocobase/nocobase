@@ -157,6 +157,16 @@ function: Notification delivery and inbox
     "expected": "The log shows the total, the rows per page and Page x of y; moving between pages or changing a filter shows only that page's deliveries, and an in-app delivery names its recipient user."
   },
   {
+    "key": "notifications.deliveries-recipient-masked",
+    "title": "An administrator looks up an email delivery in the delivery log",
+    "expected": "Searching the full address finds the delivery, and the log and its drawer show the recipient as ch***@example.com (a phone number as +86138****8000), never the whole address."
+  },
+  {
+    "key": "notifications.test-channel-rate-limited",
+    "title": "An administrator sends test notifications in quick succession",
+    "expected": "After ten tests within a minute, the next test reports too many requests and how many seconds to wait, and no further test reaches the channel."
+  },
+  {
     "key": "notifications.retry-required-channel",
     "title": "A recipient gets a notification after the required inbox channel recovers",
     "expected": "The recipient's inbox contains exactly one copy after the application retries the same notification event following the outage."

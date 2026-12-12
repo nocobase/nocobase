@@ -9,7 +9,7 @@
 5. Correlate structured server logs by Notification id, Delivery id, Attempt id, Channel, and Provider identity.
 6. Inspect effective redacted configuration and runtime registration only after fixing the failing layer in the evidence chain.
 
-The protected logs API intentionally omits message and recipient snapshots plus lease tokens. Use server-side business context for content diagnosis; do not weaken redaction or query raw tables merely to display secrets.
+The protected logs API intentionally omits message and recipient snapshots plus lease tokens, masks email and phone recipient keys, and stores errors with URLs, credentials and addresses removed. Use server-side business context for content diagnosis; do not weaken redaction or query raw tables merely to display secrets.
 
 ## Status-specific checks
 
@@ -21,7 +21,7 @@ The protected logs API intentionally omits message and recipient snapshots plus 
 - For `retrying`, the Delivery is scheduled for retry and `nextRunAt` records its earliest execution time.
 - For a long `preparing`/`submitting` state, inspect lease heartbeat, worker health, Provider timeout, and application shutdown.
 
-An expired preparation lease returns to pending. An expired submission lease becomes unknown because the worker may have completed the external request before losing persistence.
+An expired preparation lease returns to pending. An expired submission lease becomes unknown because the worker may have completed the external request before losing persistence. A worker that finds its lease gone (`notification.delivery.lease_lost`) stops before submitting, or aborts the provider request in progress, so another worker never sends the same Delivery twice. With every channel disabled, Deliveries left waiting end as failed with `PROVIDER_UNAVAILABLE`.
 
 ### Failed
 

@@ -114,7 +114,9 @@ The settings item `notification` is declared in the authorization catalog with t
 | Retry a delivery  | `POST /api/notifications/deliveries/{deliveryId}/retry` (`{ reason }`)                                                  | `manage` |
 | Notification logs | `GET /api/notifications/logs`, `GET /api/notifications/logs/{logId}`                                                    | `read`   |
 
-The running application documents them under the `Notifications` tag at `/api/swagger/docs`. No response carries a secret, a recipient snapshot or message content beyond the preview of synthetic data.
+The running application documents them under the `Notification` tag at `/api/swagger/docs`. No response carries a secret, a recipient snapshot or message content beyond the preview of synthetic data. A delivery's `recipientKey` shows an email address as `ch***@example.com` and a phone number as `+86138****8000`; the store keeps it whole, so `q` still finds a delivery by the full address. Errors are stored with URLs cut to their host, credentials and addresses removed, and at most 1,000 characters.
+
+Each signed-in person may test a channel or retry a delivery 10 times a minute, and preview a kind or save their preferences 60 times a minute; past that a route answers 429 `RATE_LIMITED` with `Retry-After`. `notification.rateLimits` changes them per action (`channelTest`, `deliveryRetry`, `kindPreview`, `preferencesUpdate`), such as `channelTest: { max: 5, windowMs: 60000 }`. The counters live in each process. A retry records who asked for it in its audit (`requestedBy`), and saving a kind's text passes the signed-in user to its `applicationTemplate.save()` as the fourth argument.
 
 ## Customizing
 
