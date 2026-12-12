@@ -855,6 +855,74 @@ describe('runtime configuration', () => {
     },
   );
 
+  it('keeps lists and ordinary objects under globstar secret paths visible and still hides nested credentials', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'notification',
+          defineAppConfig({
+            defaults: {},
+            secret: [
+              'channels.*.**.webhookUrl',
+              'channels.*.**.secret',
+              'channels.*.**.auth.pass',
+            ],
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      notification: {
+        channels: {
+          'ops.cn': {
+            type: 'feishu-webhook',
+            webhookUrl:
+              'https://open.feishu.cn/open-apis/bot/v2/hook/private-a',
+            secret: 'private-b',
+            recipients: ['ops@example.test'],
+            templates: { notification: { subject: 'Hello' } },
+          },
+          mail: {
+            type: 'smtp',
+            smtp: { auth: { user: 'sender', pass: 'private-c' } },
+          },
+        },
+      },
+    });
+    const desired = config.desired() as {
+      notification: { channels: Record<string, Record<string, unknown>> };
+    };
+    expect(desired.notification.channels['ops.cn']).toMatchObject({
+      type: 'feishu-webhook',
+      recipients: ['ops@example.test'],
+      templates: { notification: { subject: 'Hello' } },
+    });
+    expect(JSON.stringify(config.desired())).not.toContain('private-');
+    expect(JSON.stringify(config.layers())).not.toContain('private-');
+    expect(
+      config.isSensitive('notification.channels.ops.recipients', ['a@b.test']),
+    ).toBe(false);
+    expect(
+      config.isSensitive('notification.channels.ops.templates', {
+        notification: { subject: 'Hello' },
+      }),
+    ).toBe(false);
+    expect(
+      config.isSensitive('notification.channels.mail.smtp', {
+        auth: { user: 'sender', pass: 'x' },
+      }),
+    ).toBe(true);
+    expect(
+      config.isSensitive('notification.channels.ops.webhookUrl', 'x'),
+    ).toBe(true);
+    // A value that is not known may hold a credential below it.
+    expect(config.isSensitive('notification.channels.ops.templates')).toBe(
+      true,
+    );
+  });
+
   it.each([7654321, 123])(
     'never echoes the numeric secret %s in validation diagnostics',
     async (pin) => {

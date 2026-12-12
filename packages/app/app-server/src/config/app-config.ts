@@ -564,19 +564,22 @@ export class AppConfig {
   public isSensitive(key: string, value?: unknown): boolean {
     const [section, ...parts] = key.split('.');
     const rules = this.sections.get(section) ?? noRules;
-    // A scalar has no descendants, so only a secret path itself or above it covers it. Asking whether a pattern could
-    // match below it would mark every leaf a globstar pattern such as `channels.*.**.secret` passes through.
-    const scalar =
-      value !== undefined && !Array.isArray(value) && !isConfigMapping(value);
     const relative = parts.join('.');
+    // A known value is judged by the secret paths that name it and, for a list or mapping, by its actual children.
+    // Asking whether a pattern could match somewhere below it would mark every value a globstar pattern such as
+    // `channels.*.**.secret` passes through, such as a channel's `templates` or a list of recipients. Only a path
+    // whose value is unknown is sensitive when a secret could be below it.
     if (
-      (scalar ? isSecret(rules, relative) : overlapsSecret(rules, relative)) ||
+      (value === undefined
+        ? overlapsSecret(rules, relative)
+        : isSecret(rules, relative)) ||
       isSecretPath(key)
     )
       return true;
     if (Array.isArray(value) || isConfigMapping(value))
-      return Object.entries(value).some(([part, child]) =>
-        this.isSensitive(`${key}.${part}`, child),
+      return Object.entries(value).some(
+        ([part, child]) =>
+          child !== undefined && this.isSensitive(`${key}.${part}`, child),
       );
     // Below a parent whose name only looks secret, such as `emailAndPassword`, only a published leaf is not sensitive.
     return (

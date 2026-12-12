@@ -364,6 +364,35 @@ describe('IM webhook Markdown and limits', () => {
     });
   });
 
+  it('reports an unknown submission when cancelled while reading a successful answer', async () => {
+    const cancel = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"code":'));
+            cancel.signal.addEventListener('abort', () =>
+              controller.error(cancel.signal.reason),
+            );
+          },
+        });
+        setTimeout(() => cancel.abort(), 10);
+        return new Response(body);
+      }),
+    );
+    await expect(
+      (await feishu()).send({ ...sendInput(), signal: cancel.signal }),
+    ).resolves.toEqual({
+      status: 'submission_unknown',
+      error: {
+        code: 'HTTP_ABORTED',
+        category: 'timeout',
+        message: 'Provider network request failed.',
+      },
+    });
+  });
+
   it('stops reading an answer longer than a provider API answer', async () => {
     const chunk = new TextEncoder().encode(' '.repeat(16 * 1024));
     let pulled = 0;
@@ -439,6 +468,9 @@ describe('IM webhook Markdown and limits', () => {
     '{"url":"https://open.feishu.cn/x?a=1","Authorization":"Bearer SECRET_TOKEN"}',
     '{"url":"https://oapi.dingtalk.com/robot/send?access_token=example","Authorization":"Bearer sample-value"}',
     '{"url":"https://open.feishu.cn/x?a=1","password":"first second"}',
+    // A key with a prefix joined by an underscore.
+    'code=99991663 app_secret=first second',
+    '{"bot_token":"first second"}',
   ])('drops a message carrying a credential whole: %s', (input) => {
     expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe('fallback');
   });
@@ -494,6 +526,50 @@ describe('IM webhook Markdown and limits', () => {
       'POST https://open.feishu.cn/open-apis/bot/v2/hook/[redacted] failed; ' +
         'POST https://hooks.example.com/services/T000/B000/[redacted] failed',
     );
+  });
+
+  it.each([
+    [
+      '{"url":"https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi"}',
+      '{"url":"https://hooks.example.com/services/T000/B000/[redacted]"}',
+    ],
+    [
+      "url='https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi' failed",
+      "url='https://hooks.example.com/services/T000/B000/[redacted]' failed",
+    ],
+    [
+      '(https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi)',
+      '(https://hooks.example.com/services/T000/B000/[redacted])',
+    ],
+    [
+      '[https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi], retry later',
+      '[https://hooks.example.com/services/T000/B000/[redacted]], retry later',
+    ],
+    [
+      '{"path":"/services/T000/B000/XyZ123abcDEF456ghi"}',
+      '{"path":"/services/T000/B000/[redacted]"}',
+    ],
+    [
+      'connect https://sender:first-second@smtp.example.test/submit failed',
+      'connect https://smtp.example.test/submit failed',
+    ],
+    [
+      '{"url":"https://open.feishu.cn/x","from":"ops@example.test"}',
+      '{"url":"https://open.feishu.cn/x","from":"[redacted-email]"}',
+    ],
+  ])(
+    'ends a URL at its closing delimiter and removes embedded credentials: %s',
+    (input, expected) => {
+      expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe(expected);
+    },
+  );
+
+  it.each(['a.', 'a-'])('scans a long run of %s in linear time', (unit) => {
+    const input = unit.repeat(32 * 1024);
+    const started = performance.now();
+    sanitizeProviderErrorMessage(input, 'fallback');
+    // An unbounded scheme took about a second on this input.
+    expect(performance.now() - started).toBeLessThan(200);
   });
 });
 

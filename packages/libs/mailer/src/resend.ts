@@ -68,7 +68,8 @@ class PrivateResend extends Resend {
       };
     }
     const body = await readJson(response);
-    if (body === undefined)
+    // A success answer that is not a JSON object, such as `null`, is unreadable like one that is not JSON.
+    if (!body || typeof body !== 'object')
       return {
         data: null,
         error: {

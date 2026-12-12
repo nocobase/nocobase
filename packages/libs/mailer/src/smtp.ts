@@ -56,9 +56,11 @@ export function createSmtpTransport(
             const code = providerErrorCode(error);
             const responseCode = smtpResponseCode(error);
             const detail = {
+              // Nodemailer reports a cancelled submission as `EABORT`.
               category:
-                transportFailure === 'submission_unknown' &&
-                code === 'ETIMEDOUT'
+                code === 'EABORT' ||
+                (transportFailure === 'submission_unknown' &&
+                  code === 'ETIMEDOUT')
                   ? ('timeout' as const)
                   : smtpErrorCategory(error),
               code: code ?? (signal.aborted ? 'MAIL_ABORTED' : undefined),
@@ -180,13 +182,38 @@ const SMTP_TRANSPORT_ERROR_CODES = new Set([
   'EAI_AGAIN',
   'ESOCKET',
   'ECONNECTION',
+  'EDNS',
+  'ETLS',
 ]);
 
+/**
+ * Failures that end a connection before any message data is sent, so the same message can safely be sent again.
+ * Nodemailer reports a DNS failure as `EDNS` and a TLS handshake or STARTTLS failure as `ETLS`; a socket failure is
+ * `ESOCKET`, with the system error, such as `ECONNREFUSED`, kept as `originalCode`.
+ */
 const SMTP_SAFE_RETRY_CODES = new Set([
+  'EDNS',
+  'ETLS',
   'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
   'ENOTFOUND',
   'EAI_AGAIN',
+  // A certificate is checked during the TLS handshake, before any message data.
+  'CERT_HAS_EXPIRED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
 ]);
+
+/** The system error Nodemailer moved aside when it replaced `code` with its own, such as `ESOCKET`. */
+function smtpOriginalCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const code: unknown = Reflect.get(error, 'originalCode');
+  return typeof code === 'string' ? code : undefined;
+}
 
 function classifySmtpTransportFailure(
   error: unknown,
@@ -194,7 +221,13 @@ function classifySmtpTransportFailure(
   if (smtpResponseCode(error) !== undefined) return undefined;
   const code = providerErrorCode(error);
   if (!code || !SMTP_TRANSPORT_ERROR_CODES.has(code)) return undefined;
-  return SMTP_SAFE_RETRY_CODES.has(code)
+  const originalCode = code === 'ESOCKET' ? smtpOriginalCode(error) : undefined;
+  return SMTP_SAFE_RETRY_CODES.has(code) ||
+    (originalCode !== undefined &&
+      (SMTP_SAFE_RETRY_CODES.has(originalCode) ||
+        // A TLS handshake failure, such as `ERR_SSL_WRONG_VERSION_NUMBER` after STARTTLS.
+        originalCode.startsWith('ERR_TLS_') ||
+        originalCode.startsWith('ERR_SSL_')))
     ? 'pre_submission'
     : 'submission_unknown';
 }

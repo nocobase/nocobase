@@ -119,7 +119,10 @@ it('ends a stalled DATA operation after cancellation and reports an unknown subm
   );
   await vi.waitFor(() => expect(smtp.messages).toHaveLength(1));
   cancel.abort();
-  expect((await completion).status).toBe('submission_unknown');
+  expect(await completion).toMatchObject({
+    status: 'submission_unknown',
+    error: { category: 'timeout', code: 'EABORT' },
+  });
   await vi.waitFor(() => expect(smtp.sockets.size).toBe(0));
   expect(smtp.connections()).toBe(1);
   expect(smtp.messages).toHaveLength(1);
@@ -207,6 +210,78 @@ it('does not resubmit a message when the connection breaks after its data', asyn
     ).toBe('submission_unknown');
     expect(smtp.messages).toHaveLength(1);
     expect(smtp.connections()).toBe(1);
+  } finally {
+    await transport.close();
+  }
+});
+
+it('retries a refused connection, which Nodemailer reports as ESOCKET with the system error kept aside', async () => {
+  const closed = createServer();
+  await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
+  const address = closed.address();
+  if (!address || typeof address === 'string') throw new Error('No port.');
+  await new Promise<void>((resolve) => closed.close(() => resolve()));
+  const transport = createSmtpTransport(config(address.port));
+  try {
+    expect(
+      await transport.send({ to: 'recipient@example.test', subject: 'S' }),
+    ).toMatchObject({
+      status: 'failed',
+      disposition: 'same_provider',
+      error: { category: 'network', code: 'ESOCKET' },
+    });
+  } finally {
+    await transport.close();
+  }
+});
+
+it('retries a host name that does not resolve', async () => {
+  const transport = createSmtpTransport({
+    ...config(25),
+    host: 'smtp.nonexistent.invalid',
+  });
+  try {
+    expect(
+      await transport.send({ to: 'recipient@example.test', subject: 'S' }),
+    ).toMatchObject({
+      status: 'failed',
+      disposition: 'same_provider',
+      error: { category: 'network', code: 'EDNS' },
+    });
+  } finally {
+    await transport.close();
+  }
+});
+
+it('retries a failed STARTTLS handshake, which ends before any message data', async () => {
+  // The server offers STARTTLS and then answers the handshake with bytes that are not TLS.
+  const server = createServer((socket) => {
+    socket.write('220 local.test ESMTP\r\n');
+    socket.on('data', (chunk) => {
+      const line = chunk.toString();
+      if (line.startsWith('EHLO'))
+        socket.write('250-local.test\r\n250 STARTTLS\r\n');
+      else if (line.startsWith('STARTTLS')) {
+        socket.write('220 go ahead\r\n');
+        setTimeout(() => socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'), 20);
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('No port.');
+  cleanups.push(
+    () => new Promise<void>((resolve) => server.close(() => resolve())),
+  );
+  const transport = createSmtpTransport(config(address.port));
+  try {
+    expect(
+      await transport.send({ to: 'recipient@example.test', subject: 'S' }),
+    ).toMatchObject({
+      status: 'failed',
+      disposition: 'same_provider',
+      error: { category: 'network', code: 'ESOCKET' },
+    });
   } finally {
     await transport.close();
   }

@@ -35,6 +35,16 @@ export async function postJson(
       try {
         return await options.evaluateSuccess(response);
       } catch {
+        // Cancelled while its answer was read: the provider may have accepted the message.
+        if (input.signal.aborted)
+          return {
+            status: 'submission_unknown',
+            error: {
+              code: 'HTTP_ABORTED',
+              category: 'timeout',
+              message: NETWORK_FAILURE_MESSAGE,
+            },
+          };
         return {
           status: 'failed',
           disposition: 'never',

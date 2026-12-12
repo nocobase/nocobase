@@ -197,6 +197,26 @@ it.each([
   },
 );
 
+it.each(['null', '"queued"', 'not json'])(
+  'reports an unknown submission for a success answer that is not a JSON object: %s',
+  async (body) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(body, { status: 200 })),
+    );
+    const transport = createResendTransport(config);
+    expect(await transport.send(message)).toEqual({
+      status: 'submission_unknown',
+      error: {
+        code: 'application_error',
+        category: 'network',
+        message: 'Resend request failed.',
+      },
+    });
+    await transport.close();
+  },
+);
+
 it('sends an HTML-only message without an empty text part', async () => {
   const fetch = vi
     .fn()

@@ -43,8 +43,9 @@ const SECRET_KEYS = [
  * A message that contains one is dropped whole: where a credential ends cannot be told reliably, so none of its text
  * is kept, and the result's error code says what went wrong.
  */
+// Not preceded by a letter or digit, so a key with a prefix such as `app_secret=` or `bot_token=` is found too.
 const SUSPICIOUS_CREDENTIAL = new RegExp(
-  `\\b(?:(?:${SECRET_KEYS})["']?\\s*[:=]|(?:Bearer|Basic)\\s+\\S)`,
+  `(?<![a-z0-9])(?:(?:${SECRET_KEYS})["']?\\s*[:=]|(?:Bearer|Basic)\\s+\\S)`,
   'i',
 );
 
@@ -80,21 +81,26 @@ export function sanitizeProviderErrorMessage(
   if (SUSPICIOUS_CREDENTIAL.test(message)) return fallback;
   const urls = message
     .replace(/[\r\n\t]+/g, ' ')
-    // With or without a scheme: `//open.feishu.cn/open-apis/bot/v2/hook/<token>` names a host just the same.
-    // A query or fragment ends at a quote, bracket or JSON delimiter.
+    // With or without a scheme: `//open.feishu.cn/open-apis/bot/v2/hook/<token>` names a host just the same. A scheme
+    // is at most 16 characters, so a long run of letters is not scanned again from every position. A path, query or
+    // fragment ends at a quote, bracket, comma or JSON delimiter, and credentials embedded as `user:pass@` are removed.
     .replace(
-      /((?:\b[a-z][a-z0-9+.-]*:)?\/\/[^\s/?#]+)(\/[^\s?#]*)?([?#][^\s"'`<>)}\]]*)?/gi,
+      /((?:\b[a-z][a-z0-9+.-]{0,15}:)?\/\/[^\s/?#"'`<>]+)(\/[^\s?#"'`<>)}\],]*)?([?#][^\s"'`<>)}\]]*)?/gi,
       (_url, origin: string, path: string | undefined, rest?: string) =>
-        `${origin}${redactUrlPath(path ?? '')}${rest ? '?[redacted]' : ''}`,
+        `${origin.replace(/(\/\/).*@/, '$1')}${redactUrlPath(path ?? '')}${rest ? '?[redacted]' : ''}`,
     )
     // A path without a host, such as the request line `POST /open-apis/bot/v2/hook/<token>`.
     .replace(
-      /(^|[\s"'(=:])(\/(?!\/)[^\s?#"')]+)/g,
+      /(^|[\s"'(=:])(\/(?!\/)[^\s?#"'`<>)}\],]+)/g,
       (_match, before: string, path: string) =>
         `${before}${redactUrlPath(path)}`,
     );
   const sanitized = urls
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted-email]')
+    // A mailbox's local part is at most 64 characters, which also keeps a long run of words from being rescanned.
+    .replace(
+      /\b[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+      '[redacted-email]',
+    )
     .replace(/\s{2,}/g, ' ')
     .trim();
   if (!sanitized) return fallback;
