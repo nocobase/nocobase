@@ -25,6 +25,7 @@ import {
   resolveMailOAuthReturnUrl,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailConfig,
+  resolveMailProviderConfig,
   type MailConfig,
 } from '../config.js';
 import { createDatabaseMailCredentialVault } from '../credentials.js';
@@ -49,7 +50,6 @@ import {
   mailStoreToken,
 } from '../tokens.js';
 import type { ImapSmtpMailProviderConfig } from '../adapters/imap-smtp/config.js';
-import { mailFailedPrecondition } from '../services/errors.js';
 
 // Keep this historical destination fixed: the current default no longer names a Dev page.
 const LEGACY_DEVELOPMENT_MAIL_OAUTH_RETURN_PATH = '/dev/mail/accounts';
@@ -284,14 +284,7 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
   private resolveProviderConfig(
     provider: import('../../shared/mail.js').MailProviderIdentity,
   ): import('../../shared/mail.js').MailProviderConfig {
-    const config = this.getMailConfig().providers[provider.name];
-    if (!config || config.type !== provider.type || config.enabled === false) {
-      throw mailFailedPrecondition(
-        'MAIL_PROVIDER_UNAVAILABLE',
-        `Mail Provider configuration "${provider.name}" is unavailable.`,
-      );
-    }
-    return { ...config, name: provider.name };
+    return resolveMailProviderConfig(this.getMailConfig(), provider);
   }
 
   private getMailConfig(): MailConfig {

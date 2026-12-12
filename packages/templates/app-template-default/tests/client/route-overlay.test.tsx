@@ -1557,8 +1557,13 @@ describe('unsaved values of a FeedbackForm, compared with the saved ones', () =>
 
 describe('the unsaved-changes question for a plain form', () => {
   // The bypass a generated dialog took: React Hook Form-style fields in a plain `<form>` (no FeedbackForm, no
-  // `values`), a Select-like widget with no field of its own, a draft saved on every change and no `dirty`.
-  function PlainEdit() {
+  // `values`), a Select-like widget with no field of its own, a draft saved on every change and no `dirty`. With
+  // `reportsSave` it stays open after a save and says so, as the Integrations plugin's connection forms do.
+  function PlainEdit({
+    reportsSave = false,
+  }: {
+    readonly reportsSave?: boolean;
+  }) {
     const [priority, setPriority] = useState('Normal');
     const navigate = useNavigate();
     const { search } = useLocation();
@@ -1583,9 +1588,14 @@ describe('the unsaved-changes question for a plain form', () => {
             ) as HTMLInputElement;
             // An empty name fails validation; "fail" fails on the server without marking a field; anything else
             // saves and leaves.
+            const form = event.currentTarget;
             if (field.value.trim() && field.value !== 'fail')
               void Promise.resolve().then(() =>
-                navigate({ pathname: '..', search }),
+                reportsSave
+                  ? form.dispatchEvent(
+                      new CustomEvent('nocobase:form-saved', { bubbles: true }),
+                    )
+                  : navigate({ pathname: '..', search }),
               );
           }}
           onChange={(event) => {
@@ -1608,7 +1618,7 @@ describe('the unsaved-changes question for a plain form', () => {
       </RouteDialog>
     );
   }
-  function setup() {
+  function setup(reportsSave = false) {
     const history: { back?: () => void; path?: string } = {};
     function Probe() {
       const navigate = useNavigate();
@@ -1628,7 +1638,10 @@ describe('the unsaved-changes question for a plain form', () => {
           <Probe />
           <Routes>
             <Route path='/orders' element={<Outlet />}>
-              <Route path='edit' element={<PlainEdit />} />
+              <Route
+                path='edit'
+                element={<PlainEdit reportsSave={reportsSave} />}
+              />
             </Route>
           </Routes>
         </NavigationGuardProvider>
@@ -1720,6 +1733,33 @@ describe('the unsaved-changes question for a plain form', () => {
       within(prompt).getByRole('button', { name: 'Discard' }),
     );
     await waitFor(() => expect(history.path).toBe('/orders?page=2'));
+  });
+
+  it('takes a plain form that reports its save as saved, and leaves without asking', async () => {
+    const history = setup(true);
+    const field = await screen.findByRole('textbox', { name: 'Equipment' });
+    await userEvent.type(field, ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // Saved and still open: what it shows is saved, so browser back leaves without a question.
+    act(() => history.back!());
+    await waitFor(() => expect(history.path).toBe('/orders?page=2'));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('asks about a change made after a reported save', async () => {
+    setup(true);
+    const field = await screen.findByRole('textbox', { name: 'Equipment' });
+    await userEvent.type(field, ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      const reload = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(reload);
+      expect(reload.defaultPrevented).toBe(false);
+    });
+    await userEvent.type(field, ' more');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await keep();
+    expect(field).toHaveValue('Pump 2 more');
   });
 
   it('asks on browser back after a failed save, without Cancel first', async () => {

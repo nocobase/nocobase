@@ -48,6 +48,10 @@ export const IDENTITY_SENSITIVE_PACKAGES = new Map([
   ],
   ['@nocobase/i18n', 'exports React contexts for the i18n runtime'],
   [
+    '@nocobase/integrations',
+    'exports the service tokens a plugin registers integrations through, which @nocobase/app-plugin-integrations binds',
+  ],
+  [
     '@tanstack/react-query',
     'the application query cache reaches pages and plugins through its React context, which a second copy does not read',
   ],

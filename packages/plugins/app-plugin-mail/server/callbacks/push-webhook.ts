@@ -8,7 +8,7 @@ import {
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
-import { type MailConfig } from '../config.js';
+import { isMailProviderEnabled, type MailConfig } from '../config.js';
 import {
   mailProviderRegistryToken,
   mailRuntimeToken,
@@ -57,7 +57,7 @@ export const mailPushWebhookRoutes: AppRootRouteContribution<AppPluginApplicatio
         if (
           !providerConfig ||
           providerConfig.type !== provider.type ||
-          providerConfig.enabled === false ||
+          !isMailProviderEnabled(providerConfig) ||
           !definition?.push
         ) {
           return context.json({ accepted: false }, 404);

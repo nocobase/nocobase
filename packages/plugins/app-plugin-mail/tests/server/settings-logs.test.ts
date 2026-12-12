@@ -71,7 +71,11 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       adapters: { resolve: () => Promise.reject(new Error('Not used.')) },
       outbox: { kick() {} },
       registry,
-      listProviderConfigs: () => [{ type: 'fixture', name: 'company' }],
+      // `archive` is kept switched off, as the Integrations page keeps a disabled service.
+      listProviderConfigs: () => [
+        { type: 'fixture', name: 'company' },
+        { type: 'fixture', name: 'archive', enabled: false },
+      ],
     } as unknown as ConstructorParameters<typeof DefaultMailService>[0]);
     for (const [user, id] of Object.entries(accounts))
       await store.saveAccount({
@@ -558,8 +562,17 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           name: 'company',
           type: 'fixture',
           source: 'config',
+          enabled: true,
           accountCount: 2,
           attentionCount: 1,
+        },
+        // Switched off, it is listed as such rather than left out.
+        {
+          name: 'archive',
+          type: 'fixture',
+          source: 'config',
+          enabled: false,
+          accountCount: 0,
         },
       ],
       accounts: { total: 2, reauthorizationRequired: 1 },

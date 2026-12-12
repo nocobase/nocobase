@@ -1369,6 +1369,10 @@ export const MailSettingsOverviewSchema: z.ZodType<MailSettingsOverview> = z
           description:
             '`config` when `mail.providers` names it; `code` when it is only registered in code.',
         }),
+        enabled: z.boolean().meta({
+          description:
+            'False for an entry `mail.providers` keeps switched off (`enabled: false`); nobody can connect or use it.',
+        }),
         accountCount: z.number(),
         attentionCount: z.number().meta({
           description: 'Accounts that need reauthorization or were revoked.',

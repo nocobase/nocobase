@@ -3,6 +3,43 @@ import type { LocaleResource } from '@nocobase/i18n';
 import pagesEnUS from '../../shared/locales/pages.en-US.js';
 
 const ownEnUS = {
+  integrations: {
+    gmail: 'Gmail mail',
+    microsoft: 'Microsoft 365 mail',
+    imapSmtp: 'IMAP / SMTP',
+    services: 'Services',
+    servicesCount_one: '{{count}} service',
+    servicesCount_other: '{{count}} services',
+    connectMailbox: 'Connect my mailbox',
+    accounts: 'Accounts',
+    accountsCount_one: '{{count}} connected',
+    accountsCount_other: '{{count}} connected',
+    disableWarning_one:
+      '{{count}} mail account is connected through this service and stops working until it is enabled again.',
+    disableWarning_other:
+      '{{count}} mail accounts are connected through this service and stop working until it is enabled again.',
+    clientId: 'Client ID',
+    clientSecret: 'Client secret',
+    callbackUrl: 'OAuth redirect URI',
+    callbackHint:
+      "Enter this address as an authorized redirect URI in the provider's console.",
+    tenant: 'Tenant',
+    tenantHint:
+      'Leave empty to accept work, school and personal accounts (common).',
+    projectId: 'Google Cloud project ID',
+    quotaHint:
+      'Optional. Set the quota of the Cloud project when it differs from the defaults.',
+    unitsPerUser: 'Quota units per user per minute',
+    unitsPerProject: 'Quota units per project per minute',
+    incoming: 'Incoming server (IMAP)',
+    outgoing: 'Outgoing server (SMTP)',
+    host: 'Host',
+    port: 'Port',
+    secure: 'Use TLS from the start',
+    lockedBy: 'Set by the environment variable {{variable}}',
+    manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
+  },
   content: {
     tooLarge:
       'The body exceeds the 16 MiB viewing limit. Open it in your original mailbox. Attachments can still be downloaded.',

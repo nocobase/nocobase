@@ -596,6 +596,71 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     );
   });
 
+  it.each([
+    { connect: 'gmail:google', chosen: 'Gmail · google' },
+    // A service that is not there, or that cannot be connected yet, leaves the page as it is.
+    { connect: 'gmail:archive', chosen: null },
+    { connect: 'imap-smtp:imap-smtp', chosen: null },
+  ])(
+    'opens Connect account on the service the address names: $connect',
+    async ({ connect, chosen }) => {
+      const capabilities = {
+        receive: true,
+        send: true,
+        incrementalSync: true,
+        pushNotifications: false,
+        folders: true,
+        labels: false,
+        drafts: false,
+        moveMessage: false,
+        aliases: false,
+      };
+      mail.listProviders.mockResolvedValue([
+        {
+          type: 'gmail',
+          name: 'google',
+          label: 'Gmail',
+          connection: 'oauth',
+          capabilities,
+          configured: true,
+        },
+        {
+          type: 'imap-smtp',
+          name: 'imap-smtp',
+          label: 'IMAP / SMTP',
+          connection: 'credentials',
+          capabilities,
+          configured: false,
+        },
+      ]);
+      const originalUrl = window.location.href;
+      try {
+        window.history.replaceState(
+          null,
+          '',
+          `?${new URLSearchParams({ connect, source: 'link' }).toString()}`,
+        );
+        await renderPage(<MailAccountsPage />);
+        expect(await screen.findByRole('table')).toBeInTheDocument();
+        // Read once: a reload does not open it again.
+        expect(window.location.search).toBe('?source=link');
+        if (chosen) {
+          const dialog = await screen.findByRole('dialog', {
+            name: 'Add mail account',
+          });
+          expect(
+            within(dialog).getByRole('combobox', { name: 'Mail account type' }),
+          ).toHaveTextContent(chosen);
+        } else {
+          await waitFor(() => expect(mail.listProviders).toHaveBeenCalled());
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        }
+      } finally {
+        window.history.replaceState(null, '', originalUrl);
+      }
+    },
+  );
+
   it('shows the saved initial sync date for each account', async () => {
     mail.listAccounts.mockResolvedValueOnce([
       {

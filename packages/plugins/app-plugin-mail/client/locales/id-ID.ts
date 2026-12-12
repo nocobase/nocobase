@@ -6,6 +6,43 @@ import pagesIdID from '../../shared/locales/pages.id-ID.js';
 
 const idID: LocaleResource<typeof enUS> = {
   ...pagesIdID,
+  integrations: {
+    gmail: 'Email Gmail',
+    microsoft: 'Email Microsoft 365',
+    imapSmtp: 'IMAP / SMTP',
+    services: 'Services',
+    servicesCount_one: '{{count}} service',
+    servicesCount_other: '{{count}} services',
+    connectMailbox: 'Hubungkan kotak surat saya',
+    accounts: 'Accounts',
+    accountsCount_one: '{{count}} connected',
+    accountsCount_other: '{{count}} connected',
+    disableWarning_one:
+      '{{count}} mail account is connected through this service and stops working until it is enabled again.',
+    disableWarning_other:
+      '{{count}} mail accounts are connected through this service and stop working until it is enabled again.',
+    clientId: 'Client ID',
+    clientSecret: 'Client secret',
+    callbackUrl: 'OAuth redirect URI',
+    callbackHint:
+      "Enter this address as an authorized redirect URI in the provider's console.",
+    tenant: 'Tenant',
+    tenantHint:
+      'Leave empty to accept work, school and personal accounts (common).',
+    projectId: 'Google Cloud project ID',
+    quotaHint:
+      'Optional. Set the quota of the Cloud project when it differs from the defaults.',
+    unitsPerUser: 'Quota units per user per minute',
+    unitsPerProject: 'Quota units per project per minute',
+    incoming: 'Incoming server (IMAP)',
+    outgoing: 'Outgoing server (SMTP)',
+    host: 'Host',
+    port: 'Port',
+    secure: 'Use TLS from the start',
+    lockedBy: 'Set by the environment variable {{variable}}',
+    manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
+  },
   content: {
     tooLarge:
       'Tubuh melebihi batas tampilan 16 MiB. Buka di kotak surat asli Anda. Lampiran masih dapat diunduh.',

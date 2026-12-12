@@ -137,6 +137,7 @@ const pagesFrFR: MailPagesResource = {
         accounts: 'Comptes',
         source: 'Source',
         attention: '{{count}} nécessitent une réautorisation',
+        disabled: 'Désactivé',
         howTo: 'Ajouter un fournisseur',
         howToDescription:
           "Ajoutez une entrée sous mail.providers dans la configuration de l'application et conservez les secrets dans des variables d'environnement. Redémarrez l'application pour l'appliquer.",

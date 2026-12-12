@@ -23,6 +23,7 @@ import notification from '@nocobase/app-plugin-notification/client';
 import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
 import mail from '@nocobase/app-plugin-mail/client';
+import integrations from '@nocobase/app-plugin-integrations/client';
 
 const auditLabels = defineClientPlugin({
   packageName: '@nocobase/audit',
@@ -55,6 +56,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
   foundation(),
+  integrations(),
 ]);
 
 export default clientPlugins;
