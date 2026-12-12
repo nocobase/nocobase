@@ -64,6 +64,46 @@ describe('pnpm lint runs the UI component check', () => {
     expect(result.stdout).not.toContain('client/pages/auth');
   });
 
+  it('checks package clients with package-local primitives and exemptions', () => {
+    const result = run(
+      app({
+        'packages/portal/client/pages/home/overview.tsx':
+          'export default () => <button/>;',
+        'packages/plugin/client/feature.tsx': `import { Input } from './components/ui/input.js';
+        export default () => <Input type="date"/>;`,
+        'packages/plugin/client/components/ui/input.tsx':
+          'export const Input = () => <input/>;',
+        'packages/plugin/client/pages/sample.test.tsx':
+          'export default () => <button/>;',
+      }),
+    );
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      'packages/portal/client/pages/home/overview.tsx',
+    );
+    expect(result.stdout).toContain('packages/plugin/client/feature.tsx');
+    expect(result.stdout).toContain('DatePicker');
+    expect(result.stdout).not.toContain('input.tsx');
+    expect(result.stdout).not.toContain('sample.test.tsx');
+  });
+
+  it('warns when packages exist but no business pages were scanned', () => {
+    const result = run(
+      app({
+        'packages/server/package.json': '{}',
+        'packages/plugin/client/components/ui/input.tsx':
+          'export const Input = () => <input/>;',
+        'packages/plugin/client/index.ts': 'export {};',
+      }),
+    );
+    expect(result.stderr).toContain(
+      'warning: packages exist but no business pages',
+    );
+    expect(result.stdout).not.toContain(
+      'no business pages under client/pages yet',
+    );
+  });
+
   it('passes business pages built from template components, and an application without any yet', () => {
     expect(
       run(

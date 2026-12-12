@@ -1,10 +1,7 @@
 // The UI component check of the development Skill (`scripts/check-ui-components.mjs`), run by `pnpm lint` after
 // oxlint so that running lint also checks the controls, styling and validation the frontend rules name.
 //
-// It scans the application's business pages: every directory under client/pages except the template's own pages
-// listed below. The template's own pages and components are left out until their remaining findings are fixed or
-// exempted where the check is maintained; scan them by hand with
-// `node .agents/skills/nocobase-app-development/scripts/check-ui-components.mjs client`.
+// Only the app owns these built-in pages. The checker also scans local packages with their own primitive directories.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -42,10 +39,6 @@ const businessPages = existsSync(pagesDirectory)
       .filter((entry) => !TEMPLATE_PAGES.has(entry.name))
       .map((entry) => path.join('client/pages', entry.name))
   : [];
-if (businessPages.length === 0) {
-  console.log('UI component check: no business pages under client/pages yet.');
-  process.exit(0);
-}
 const checker = findChecker();
 if (!checker) {
   console.error(
@@ -55,7 +48,7 @@ if (!checker) {
 }
 const result = spawnSync(
   process.execPath,
-  [checker, '--root', root, ...businessPages],
+  [checker, '--root', root, '--packages', ...businessPages],
   { stdio: 'inherit' },
 );
 process.exit(result.status ?? 1);

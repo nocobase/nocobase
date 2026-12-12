@@ -1147,10 +1147,11 @@ export function inspectSource(parser, text, file, root) {
   return { findings, accepted };
 }
 
-function collectFiles(root, requested) {
-  const files = new Set();
+function collectFiles(root, requested, packages) {
+  const files = new Map();
   let skipped = 0;
-  function visit(file) {
+  let hasPackages = false;
+  function visit(file, owner) {
     if (!inside(root, file)) throw new Error(`Path is outside --root: ${file}`);
     const stat = lstatSync(file);
     const parts = relative(root, file).split(sep);
@@ -1159,7 +1160,7 @@ function collectFiles(root, requested) {
       parts.some(
         (part) => ignoredDirectories.has(part) || part.startsWith('.'),
       ) ||
-      inside(resolve(root, 'client/components/ui'), file) ||
+      inside(resolve(owner, 'client/components/ui'), file) ||
       /\.(test|spec|stories)\.[jt]sx?$/.test(file) ||
       file.endsWith('.d.ts')
     ) {
@@ -1167,12 +1168,41 @@ function collectFiles(root, requested) {
       return;
     }
     if (stat.isDirectory()) {
-      for (const entry of readdirSync(file).sort()) visit(resolve(file, entry));
-    } else if (/\.[jt]sx?$/.test(extname(file))) files.add(file);
+      for (const entry of readdirSync(file).sort())
+        visit(resolve(file, entry), owner);
+    } else if (/\.[jt]sx?$/.test(extname(file))) files.set(file, owner);
   }
-  for (const file of requested.length ? requested : ['client'])
-    visit(resolve(root, file));
-  return { files: [...files].sort(), skipped };
+  if (packages && isDirectory(resolve(root, 'packages'))) {
+    for (const entry of readdirSync(resolve(root, 'packages'), {
+      withFileTypes: true,
+    })) {
+      if (
+        !entry.isDirectory() ||
+        entry.name.startsWith('.') ||
+        ignoredDirectories.has(entry.name)
+      )
+        continue;
+      const owner = resolve(root, 'packages', entry.name);
+      const client = resolve(owner, 'client');
+      if (isDirectory(client)) {
+        hasPackages = true;
+        visit(client, owner);
+      } else if (
+        lstatSync(resolve(owner, 'package.json'), {
+          throwIfNoEntry: false,
+        })?.isFile()
+      ) {
+        hasPackages = true;
+      }
+    }
+  }
+  for (const file of requested.length || packages ? requested : ['client'])
+    visit(resolve(root, file), root);
+  return { files, skipped, hasPackages };
+}
+
+function isDirectory(path) {
+  return lstatSync(path, { throwIfNoEntry: false })?.isDirectory();
 }
 
 function label(item) {
@@ -1183,10 +1213,11 @@ function label(item) {
 export function main(args) {
   let root = process.cwd();
   const requested = [];
+  let packages = false;
   for (let index = 0; index < args.length; index += 1) {
     if (args[index] === '--help') {
       console.log(
-        'Usage: node check-ui-components.mjs [--root <app-or-plugin>] [files-or-directories...]\nPaths are relative to --root; default: client/. Exit 1: findings; exit 2: incomplete scan.',
+        'Usage: node check-ui-components.mjs [--root <app-or-plugin>] [--packages] [files-or-directories...]\nPaths are relative to --root; default: client/. --packages scans packages/*/client plus any explicit paths. Exit 1: findings; exit 2: incomplete scan.',
       );
       return 0;
     }
@@ -1194,7 +1225,8 @@ export function main(args) {
       if (!args[index + 1] || args[index + 1].startsWith('--'))
         throw new Error('--root needs a directory');
       root = resolve(args[++index]);
-    } else if (args[index].startsWith('--'))
+    } else if (args[index] === '--packages') packages = true;
+    else if (args[index].startsWith('--'))
       throw new Error(`Unknown option: ${args[index]}`);
     else requested.push(args[index]);
   }
@@ -1221,15 +1253,30 @@ export function main(args) {
       );
     }
   }
-  const { files, skipped } = collectFiles(root, requested);
+  const { files, skipped, hasPackages } = collectFiles(
+    root,
+    requested,
+    packages,
+  );
+  if (packages && ![...files.keys()].some((file) => /\.[jt]sx$/.test(file))) {
+    if (hasPackages)
+      console.warn(
+        'UI component check warning: packages exist but no business pages were found under client/pages or packages/*/client. Check the page locations.',
+      );
+    else
+      console.log(
+        'UI component check: no business pages under client/pages yet.',
+      );
+    if (!files.size) return 0;
+  }
   let findings = 0;
   let accepted = 0;
-  for (const file of files) {
+  for (const file of [...files.keys()].sort()) {
     const result = inspectSource(
       parser,
       readFileSync(file, 'utf8'),
       file,
-      root,
+      files.get(file),
     );
     for (const item of result.findings) {
       console.log(
@@ -1245,7 +1292,7 @@ export function main(args) {
     accepted += result.accepted.length;
   }
   console.log(
-    `Scanned ${files.length} source files; skipped ${skipped} paths; ${findings} findings; ${accepted} exceptions requiring review.`,
+    `Scanned ${files.size} source files; skipped ${skipped} paths; ${findings} findings; ${accepted} exceptions requiring review.`,
   );
   return findings ? 1 : 0;
 }
