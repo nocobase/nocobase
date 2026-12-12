@@ -23,6 +23,12 @@ function: Roles and permission inspection
     "permission": true
   },
   {
+    "key": "roles.directory-read",
+    "title": "An administrator grants a role read-only access to the user directory",
+    "expected": "View users is labeled Sensitive and can be selected without a high-risk confirmation. The saved role shows View users enabled with account management actions still off.",
+    "permission": true
+  },
+  {
     "key": "roles.assign",
     "title": "An administrator assigns a role to an identified user",
     "expected": "The role's assignment list shows the intended user.",

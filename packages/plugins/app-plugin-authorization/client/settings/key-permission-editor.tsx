@@ -359,6 +359,7 @@ function KeyPermissionTable({
             settings.pageTitles,
             { text, t: (key, values) => t(key, values) },
             settings.workspace,
+            'apiKey',
           )
         : undefined,
     [options.data, app, settings, t, text],

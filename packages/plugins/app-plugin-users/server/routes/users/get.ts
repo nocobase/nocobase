@@ -14,6 +14,7 @@ import {
   ManagedUserSchema,
   requireSignIn,
   requireUserPermission,
+  toDirectoryUser,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -24,7 +25,7 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
     const users = container.resolve(userManagementServiceToken);
     return new Hono().onError(handleUsersApiError).get(
       '/users/:userId',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       requireUserPermission('read'),
       describeRoute({
         tags: ['Users'],
@@ -40,10 +41,14 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
         },
       }),
       apiValidator('param', UserParams),
-      async (context) =>
-        context.json({
-          data: await users.get(context.req.valid('param').userId),
-        }),
+      async (context) => {
+        const user = await users.get(context.req.valid('param').userId);
+        return context.json({
+          data: context.get('authz').identity.keyScope
+            ? toDirectoryUser(user)
+            : user,
+        });
+      },
     );
   });
 

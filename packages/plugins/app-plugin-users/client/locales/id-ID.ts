@@ -231,7 +231,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   humanOnly: {
     manageAccounts:
-      'Hanya manusia yang dapat mengelola akun: kunci API tidak boleh.',
+      'Hanya pengguna yang masuk yang dapat mengubah akun. Kunci API memerlukan izin eksplisit untuk membaca direktori pengguna.',
   },
   page: {
     roles: 'Peran',

@@ -32,6 +32,8 @@ An application replaces a page with its own through `routeComponentOverrides` on
 
 A key that acts as its owner in full ("Same as me", `permissions: null` or the deprecated `scope: null`) is refused with 403 `SAME_AS_ME_DISABLED` unless the application sets `apiKeys.allowSameAsMe: true`, on new and upgraded installations alike. Keys that exist keep working and can be rotated either way. A service account's key is bounded by the account's own permissions and is not one of these. An application whose callers still create such keys, through `/api/apiKeys` or Better Auth's `/api-key/create`, turns the option on. Studio is one: its CLI and tests create such keys, so it adds `apiKeys.allowSameAsMe: true` to its configuration (PM-1766). That one line of configuration is the only change Studio needs for this release; everything else it uses works unchanged.
 
+Directory access is an explicit exception. Only a grant of `read` on `user:*` lets a key read the directory and individual profiles. The initial personal key selection, **Everything I can do**, and the read-only template leave it out. Keys without explicit permissions cannot read the directory. Account management remains limited to signed-in people.
+
 ## System keys
 
 Set `apiKeys.systemApiKeyRoutes: false` to omit the `/api/systemApiKeys` management endpoints. They are enabled by default. Personal key management, key rules, authentication of existing system keys and scheduled maintenance continue to work. To restore HTTP rotation or revocation for an existing system key, re-enable the routes.
@@ -199,7 +201,7 @@ What enforces a scope on each request:
 - A scoped key reaches no Better Auth account endpoint but `/get-session`: it cannot mint or list keys, change the profile, list sessions or sign out.
 - Record selections are enforced only by the plugin that owns the records, through `keyScope.objects(business)`. An empty selection reaches none of them: the key holds the group's actions, so the commands and routes that need them are offered, while every record the plugin checks is refused.
 
-A service account's key is treated as scoped even without a scope: `required()` refuses it unless the route opts in, it reaches no account endpoint, and its identity carries a `keyScope` that narrows nothing (`permissions: null`), so plugins can tell a key from a person. Disabling the account stops all its keys immediately.
+A service account's key is treated as scoped even without a scope: `required()` refuses it unless the route opts in, it reaches no account endpoint, and its identity carries a `keyScope` without explicit permissions (`permissions: null`), so plugins can tell a key from a person. Disabling the account stops all its keys immediately.
 
 `apiKeys.maxScopedKeyDays` in the application's configuration caps how long a scoped key lives; unset, "never expires" stays available. The editor proposes 90 days.
 

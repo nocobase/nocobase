@@ -108,14 +108,26 @@ export function permissionFilterFieldLabel(
 }
 
 /** User management is not in the server catalog; its actions are fixed by the Users pages. */
-const USER_ACTIONS: readonly { name: string; title: string }[] = [
-  { name: 'read', title: 'settings.readUsers' },
-  { name: 'create', title: 'settings.createUsers' },
-  { name: 'update', title: 'settings.updateUsers' },
-  { name: 'disable', title: 'settings.disable' },
-  { name: 'enable', title: 'settings.enable' },
-  { name: 'revoke-sessions', title: 'settings.revokeSessions' },
-  { name: 'assign-role', title: 'settings.assignRole' },
+const USER_ACTIONS: CatalogResource['actions'] = [
+  { name: 'read', title: { key: 'settings.readUsers' } },
+  { name: 'create', title: { key: 'settings.createUsers' } },
+  { name: 'update', title: { key: 'settings.updateUsers' } },
+  { name: 'disable', title: { key: 'settings.disable' } },
+  { name: 'enable', title: { key: 'settings.enable' } },
+  { name: 'revoke-sessions', title: { key: 'settings.revokeSessions' } },
+  { name: 'assign-role', title: { key: 'settings.assignRole' } },
+];
+
+// Show all account locks on keys without adding new grants to the role editor.
+const usersNamespace = '@nocobase/app-plugin-users';
+const KEY_USER_ACTIONS: CatalogResource['actions'] = [
+  ...USER_ACTIONS,
+  { name: 'invite', title: { key: 'invitations.invite', ns: usersNamespace } },
+  { name: 'delete', title: { key: 'management.delete', ns: usersNamespace } },
+  {
+    name: 'reset-password',
+    title: { key: 'management.resetPassword', ns: usersNamespace },
+  },
 ];
 
 /**
@@ -143,6 +155,7 @@ const ESCALATION: Readonly<
     assign: 'high',
   },
   'user:*': {
+    read: 'sensitive',
     'assign-role': 'high',
     'revoke-sessions': 'sensitive',
     disable: 'sensitive',
@@ -231,6 +244,7 @@ export function permissionWorkspace(
   titles: PagePermissionTitles,
   words: PermissionWorkspaceText,
   selection: PermissionWorkspaceSelection,
+  target: 'role' | 'apiKey' = 'role',
 ): PermissionWorkspace {
   const { text, t } = words;
   const catalog = new Map<string, CatalogResource>();
@@ -508,10 +522,9 @@ export function permissionWorkspace(
     const catalogResource = catalog.get(key);
     const available: CatalogResource['actions'] =
       resource.type === 'user'
-        ? USER_ACTIONS.map((action) => ({
-            name: action.name,
-            title: { key: action.title },
-          }))
+        ? target === 'apiKey'
+          ? KEY_USER_ACTIONS
+          : USER_ACTIONS
         : (catalogResource?.actions ?? []);
     if (!available.length) return undefined;
     const viewName =

@@ -33,8 +33,7 @@ import {
   createUserRoleScopeRegistry,
 } from '../services/users.js';
 
-const USER_ACTIONS = new Set([
-  'read',
+const ACCOUNT_MANAGEMENT_ACTIONS = [
   'invite',
   'create',
   'update',
@@ -44,7 +43,7 @@ const USER_ACTIONS = new Set([
   'assign-role',
   'reset-password',
   'revoke-sessions',
-]);
+];
 
 /** The cap `UserAdministrationService.list` applies to a page. */
 const ACCOUNT_PAGE_SIZE = 100;
@@ -223,14 +222,16 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       : undefined;
     // A record type: the id is a user, and `delete` exists only while a role
     // scope can clean a deleted user up.
-    // Managing accounts is a person's only: no API key, scoped or not, may take any of these actions.
     const humanOnly = {
       key: 'humanOnly.manageAccounts',
       ns: '@nocobase/app-plugin-users',
     };
     authorization.resourceTypes.add({
       type: 'user',
-      actions: [...USER_ACTIONS].map((name) => ({ name, humanOnly })),
+      actions: [
+        { name: 'read', risk: 'sensitive' },
+        ...ACCOUNT_MANAGEMENT_ACTIONS.map((name) => ({ name, humanOnly })),
+      ],
       authorize: grantBacked({
         also: async (request) =>
           request.action !== 'delete' ||

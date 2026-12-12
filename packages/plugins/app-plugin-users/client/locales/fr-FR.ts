@@ -237,7 +237,7 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   humanOnly: {
     manageAccounts:
-      "Seule une personne gère les comptes : aucune clé d'API ne le peut.",
+      'Seules les personnes connectées peuvent modifier les comptes. Une clé API nécessite une autorisation explicite pour consulter l’annuaire des utilisateurs.',
   },
   page: {
     roles: 'Rôles',

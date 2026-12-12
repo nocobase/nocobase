@@ -239,7 +239,7 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   humanOnly: {
     manageAccounts:
-      'Konten verwaltet nur ein Mensch: Kein API-Schlüssel darf das.',
+      'Nur angemeldete Personen können Konten ändern. API-Schlüssel können das Benutzerverzeichnis nur mit ausdrücklicher Berechtigung lesen.',
   },
   page: {
     roles: 'Rollen',
