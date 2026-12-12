@@ -204,7 +204,6 @@ export {
   NavigationGuardContext,
   overlayEntryDepth,
   overlayEntryState,
-  type OverlayBaseState,
   useNavigationGuard,
   type NavigationAttempt,
   type NavigationGuard,

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   parsePath,
+  type Path,
   type To,
   UNSAFE_LocationContext,
   UNSAFE_NavigationContext,
@@ -44,7 +45,7 @@ function historyIndex(navigator: Navigator): number | undefined {
  *
  * A move that only changes the overlay depth at the current URL (`isOverlayEntryChange`) passes without asking the
  * guards, whether pushed, replaced, or reached by Back, Forward or `go(-n)`: it opens or closes an overlay and leaves the
- * page in place. Any change to the URL or to the page's own state is still asked.
+ * page in place. Any change to the URL, or a move to another entry at the same URL, is still asked.
  */
 export function NavigationGuardProvider({
   children,
@@ -123,6 +124,17 @@ export function NavigationGuardProvider({
     },
     [navigation.basename],
   );
+  // A pushed or replaced entry has no key yet, even when `to` is a location object that still holds the current one.
+  const overlayEntry = useCallback(
+    ({ pathname, search, hash }: Partial<Path>, state: unknown): boolean =>
+      isOverlayEntryChange(acceptedLocationRef.current, {
+        pathname,
+        search,
+        hash,
+        state,
+      }),
+    [],
+  );
   const guardedNavigator = useMemo<Navigator>(
     () => ({
       ...navigator,
@@ -132,13 +144,7 @@ export function NavigationGuardProvider({
           approvedRef.current = { index: historyIndex(navigator), delta: 1 };
           navigator.push(...args);
         };
-        if (
-          isOverlayEntryChange(acceptedLocationRef.current, {
-            ...destination,
-            state: args[1] as unknown,
-          })
-        )
-          proceed();
+        if (overlayEntry(destination, args[1])) proceed();
         else requestNavigation({ action: 'push', destination }, proceed);
       },
       replace: (...args) => {
@@ -147,17 +153,11 @@ export function NavigationGuardProvider({
           approvedRef.current = { index: historyIndex(navigator), delta: 0 };
           navigator.replace(...args);
         };
-        if (
-          isOverlayEntryChange(acceptedLocationRef.current, {
-            ...destination,
-            state: args[1] as unknown,
-          })
-        )
-          proceed();
+        if (overlayEntry(destination, args[1])) proceed();
         else requestNavigation({ action: 'replace', destination }, proceed);
       },
     }),
-    [requestNavigation, navigator, target],
+    [requestNavigation, navigator, target, overlayEntry],
   );
   const scopedNavigation = useMemo(
     () => ({ ...navigation, navigator: guardedNavigator }),
