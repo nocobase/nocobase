@@ -61,7 +61,4 @@ export { notificationApiError } from '../http-errors.js';
 export { NotificationPreferenceError } from '../manager.js';
 
 /** Limits a route per signed-in user; `notification.rateLimits` overrides the defaults. */
-export {
-  notificationRateLimit,
-  rateLimitedResponse,
-} from '../rate-limit.js';
+export { notificationRateLimit, rateLimitedResponse } from '../rate-limit.js';

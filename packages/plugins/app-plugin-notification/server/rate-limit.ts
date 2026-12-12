@@ -1,6 +1,6 @@
 import type { AuthEnv } from '@nocobase/app-plugin-authentication';
 import { apiErrorResponse } from '@nocobase/app-server/router';
-import type { Context, MiddlewareHandler } from 'hono';
+import type { MiddlewareHandler } from 'hono';
 
 import { notificationApiError } from './http-errors.js';
 import type {
@@ -79,7 +79,7 @@ export function notificationRateLimit(
       Math.ceil((window.resetAt - time) / 1000),
     );
     context.header('Retry-After', String(retryAfterSeconds));
-    throw notificationApiError(context as unknown as Context, {
+    throw notificationApiError(context, {
       status: 'RESOURCE_EXHAUSTED',
       reason: 'RATE_LIMITED',
       key: 'errors.rateLimited',

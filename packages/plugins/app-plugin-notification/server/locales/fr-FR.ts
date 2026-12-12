@@ -19,9 +19,12 @@ const frFR: NotificationServerResource = {
     preferenceUnknown: 'Cette notification n’a pas ce canal.',
     preferenceRequired:
       'Cette notification est toujours envoyée sur ce canal ; elle ne peut pas être désactivée.',
-    channelUnavailable: 'Le canal « {{name}} » est désactivé ou n\'a pas pu démarrer. Vérifiez sa configuration dans config.yml et le journal du serveur.',
-    deliveryChannelUnavailable: 'Le canal de cette livraison est désactivé ou n\'a pas pu démarrer : elle ne peut pas être relancée pour le moment.',
-    rateLimited: 'Trop de requêtes. Réessayez dans {{retryAfterSeconds}} secondes.',
+    channelUnavailable:
+      "Le canal « {{name}} » est désactivé ou n'a pas pu démarrer. Vérifiez sa configuration dans config.yml et le journal du serveur.",
+    deliveryChannelUnavailable:
+      "Le canal de cette livraison est désactivé ou n'a pas pu démarrer : elle ne peut pas être relancée pour le moment.",
+    rateLimited:
+      'Trop de requêtes. Réessayez dans {{retryAfterSeconds}} secondes.',
   },
   test: {
     title: 'Notification de test',

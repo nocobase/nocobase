@@ -18,9 +18,12 @@ const enUS = {
     preferenceUnknown: 'This notification has no such channel.',
     preferenceRequired:
       'This notification is always sent on this channel; it cannot be turned off.',
-    channelUnavailable: 'The "{{name}}" channel is disabled or could not start. Check its configuration in config.yml and the server log.',
-    deliveryChannelUnavailable: 'This delivery\'s channel is disabled or could not start, so it cannot be retried now.',
-    rateLimited: 'Too many requests. Try again in {{retryAfterSeconds}} seconds.',
+    channelUnavailable:
+      'The "{{name}}" channel is disabled or could not start. Check its configuration in config.yml and the server log.',
+    deliveryChannelUnavailable:
+      "This delivery's channel is disabled or could not start, so it cannot be retried now.",
+    rateLimited:
+      'Too many requests. Try again in {{retryAfterSeconds}} seconds.',
   },
   test: {
     title: 'Test notification',

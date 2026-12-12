@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 import {
   notificationRequestFingerprint,
@@ -37,6 +39,45 @@ describe('notification idempotency', () => {
       }),
     );
   });
+  it('tells sends apart by kind and by the instant of a date', () => {
+    const send = (kind: string | undefined, at: string) => ({
+      idempotencyKey: 'approval:42',
+      ...(kind === undefined ? {} : { kind }),
+      messages: { inbox: { title: 'Due', at: new Date(at) } },
+    });
+    const base = notificationRequestFingerprint(
+      send(undefined, '2026-12-01T00:00:00.000Z'),
+    );
+
+    expect(
+      notificationRequestFingerprint(
+        send(undefined, '2026-12-02T00:00:00.000Z'),
+      ),
+    ).not.toBe(base);
+    expect(
+      notificationRequestFingerprint(
+        send('approval.requested', '2026-12-01T00:00:00.000Z'),
+      ),
+    ).not.toBe(base);
+    // Without a kind or a date, the fingerprint is the one earlier releases stored.
+    expect(
+      notificationRequestFingerprint({
+        idempotencyKey: 'approval:42',
+        messages: { hook: { text: 'Hello' } },
+      }),
+    ).toBe(
+      'v2:' +
+        createHash('sha256')
+          .update(
+            JSON.stringify({
+              messages: { hook: { text: 'Hello' } },
+              source: { type: 'application' },
+            }),
+          )
+          .digest('hex'),
+    );
+  });
+
   it('requires a trimmed key with a bounded length', () => {
     expect(() =>
       validateNotificationIdempotencyKey('order:42:user:7'),

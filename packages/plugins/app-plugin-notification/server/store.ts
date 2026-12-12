@@ -1039,7 +1039,6 @@ function batches(ids: readonly string[]): string[][] {
   return result;
 }
 
-
 export function createDatabaseNotificationStore(
   database: DatabaseManager,
 ): NotificationStore {

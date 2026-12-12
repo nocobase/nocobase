@@ -23,7 +23,13 @@ export function createNotificationRouter({
   return new Hono()
     .route(
       '/',
-      notificationsListLogsRoute('/logs', logs, authenticate, authorize, access),
+      notificationsListLogsRoute(
+        '/logs',
+        logs,
+        authenticate,
+        authorize,
+        access,
+      ),
     )
     .route(
       '/',

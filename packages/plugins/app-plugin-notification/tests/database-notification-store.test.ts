@@ -1,6 +1,8 @@
 import type { DatabaseManager } from '@nocobase/db';
 import { type TestDatabase } from '@nocobase/app-testing/server';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { NotificationLogs } from '../server/logs.js';
 
 import {
   DatabaseNotificationStore,
@@ -39,6 +41,90 @@ describe('DatabaseNotificationStore', () => {
       outcome: 'existing',
       bundle: { log: { skipped, status: 'completed' }, deliveries: [] },
     });
+  });
+
+  it('stores the error of a failed delivery as text with credentials, URLs and addresses removed', async () => {
+    const bundle = createBundle();
+    const secret =
+      'SMTP login failed for alice@example.com: password=hunter2 at smtp://mailer:hunter2@smtp.example.com:587/?token=abc ';
+    await store.create({
+      ...bundle,
+      deliveries: [
+        {
+          ...bundle.deliveries[0],
+          status: 'failed',
+          // An object, as the manager records a recipient it could not reach; SQLite refuses to bind one.
+          lastError: {
+            code: 'RECIPIENT_UNSUPPORTED',
+            message: secret.repeat(40),
+          },
+        },
+      ],
+    });
+
+    const stored = await store.getDelivery('delivery-1');
+    const message = stored?.lastError?.message ?? '';
+    expect(stored?.lastError?.code).toBe('RECIPIENT_UNSUPPORTED');
+    expect(message.length).toBeLessThanOrEqual(1_000);
+    expect(message).toContain('al***@example.com');
+    expect(message).toContain('password=[redacted]');
+    expect(message).toContain('smtp://smtp.example.com:587/[redacted]');
+    expect(message).not.toMatch(/hunter2|alice@|token=abc/u);
+  });
+
+  it('lists log details with the same number of queries for any page size', async () => {
+    for (const index of [1, 2, 3]) {
+      const createdAt = `2026-08-24T00:00:0${index}.000Z`;
+      const deliveries = ['a', 'b'].map(
+        (suffix): NotificationDeliveryRecord => ({
+          ...createBundle().deliveries[0],
+          id: `delivery-${index}-${suffix}`,
+          notificationId: `notification-${index}`,
+          recipientKey: `user${index}${suffix}@example.com`,
+          createdAt,
+          updatedAt: createdAt,
+        }),
+      );
+      await store.create({
+        log: {
+          ...createBundle().log,
+          id: `notification-${index}`,
+          createdAt,
+          updatedAt: createdAt,
+        },
+        deliveries,
+      });
+    }
+    const perItem = [
+      vi.spyOn(store, 'listDeliveries'),
+      vi.spyOn(store, 'listAttempts'),
+      vi.spyOn(store, 'listRetryAudits'),
+    ];
+    const deliveriesOf = vi.spyOn(store, 'listDeliveriesOf');
+    const attemptsOf = vi.spyOn(store, 'listAttemptsOf');
+    const auditsOf = vi.spyOn(store, 'listRetryAuditsOf');
+
+    const details = await new NotificationLogs(store).listDetails(10);
+
+    expect(details.map(({ log }) => log.id)).toEqual([
+      'notification-3',
+      'notification-2',
+      'notification-1',
+    ]);
+    expect(
+      details.map(({ deliveries }) =>
+        deliveries.map(({ delivery }) => delivery.recipientKey).sort(),
+      ),
+    ).toEqual([
+      ['us***@example.com', 'us***@example.com'],
+      ['us***@example.com', 'us***@example.com'],
+      ['us***@example.com', 'us***@example.com'],
+    ]);
+    for (const spy of perItem) expect(spy).not.toHaveBeenCalled();
+    // The page's logs read their deliveries once, and the details read deliveries, attempts and audits once each.
+    expect(deliveriesOf).toHaveBeenCalledTimes(2);
+    expect(attemptsOf).toHaveBeenCalledTimes(1);
+    expect(auditsOf).toHaveBeenCalledTimes(1);
   });
 
   it('persists a delivery lifecycle and rejects stale state transitions', async () => {

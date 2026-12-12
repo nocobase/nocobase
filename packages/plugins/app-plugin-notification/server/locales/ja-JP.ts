@@ -18,9 +18,12 @@ const jaJP: NotificationServerResource = {
     preferenceUnknown: 'この通知にはそのチャネルがありません。',
     preferenceRequired:
       'この通知は常にこのチャネルで送信され、オフにできません。',
-    channelUnavailable: '「{{name}}」チャネルは無効か、起動できませんでした。config.yml の設定とサーバーログを確認してください。',
-    deliveryChannelUnavailable: 'この配信のチャネルは無効か起動できないため、今は再試行できません。',
-    rateLimited: 'リクエストが多すぎます。{{retryAfterSeconds}} 秒後にもう一度お試しください。',
+    channelUnavailable:
+      '「{{name}}」チャネルは無効か、起動できませんでした。config.yml の設定とサーバーログを確認してください。',
+    deliveryChannelUnavailable:
+      'この配信のチャネルは無効か起動できないため、今は再試行できません。',
+    rateLimited:
+      'リクエストが多すぎます。{{retryAfterSeconds}} 秒後にもう一度お試しください。',
   },
   test: {
     title: 'テスト通知',

@@ -30,7 +30,11 @@ import {
   notificationRuntimeToken,
   type NotificationRuntime,
 } from '../server/runtime.js';
-import { NOTIFICATION_NAMESPACE } from '../server/types.js';
+import {
+  NOTIFICATION_NAMESPACE,
+  type NotificationConfigInput,
+} from '../server/types.js';
+import { NotificationTransportUnavailableError } from '../server/manager.js';
 const apiRoutes = {
   async createRouter(
     app: Parameters<(typeof routes)[number]['createRouter']>[0],
@@ -118,6 +122,86 @@ describe('@nocobase/app-plugin-notification routes', () => {
   });
 });
 
+describe('sensitive routes', () => {
+  const post = (router: Hono, path: string, body: unknown = {}) =>
+    router.request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('limits test sends per user and answers 429 with Retry-After', async () => {
+    const testChannel = vi.fn(async () => ({
+      notificationId: 'n-1',
+      status: 'completed',
+    }));
+    const { router } = await createRouter({
+      rateLimits: { channelTest: { max: 2, windowMs: 60_000 } },
+      runtime: { testChannel } as never,
+    });
+
+    for (let index = 0; index < 2; index += 1)
+      expect(
+        (await post(router, '/notifications/channels/inbox/test')).status,
+      ).toBe(200);
+    const limited = await post(router, '/notifications/channels/inbox/test');
+
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+    await expect(limited.json()).resolves.toMatchObject({
+      error: { status: 'RESOURCE_EXHAUSTED', reason: 'RATE_LIMITED' },
+    });
+    expect(testChannel).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers 400 when the channel to test cannot start', async () => {
+    const { router } = await createRouter({
+      runtime: {
+        testChannel: vi.fn(async () => {
+          throw new NotificationTransportUnavailableError('SMTP host missing');
+        }),
+      } as never,
+    });
+
+    const response = await post(router, '/notifications/channels/inbox/test');
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { reason: 'NOTIFICATION_TRANSPORT_UNAVAILABLE' },
+    });
+  });
+
+  it('answers 409 when the channel of the delivery cannot start, and records who retried', async () => {
+    const retryDelivery = vi.fn(async () => {
+      throw new NotificationTransportUnavailableError('Channel is disabled');
+    });
+    const { router } = await createRouter({
+      runtime: {
+        retryDelivery,
+        logs: {
+          getDelivery: vi.fn(async () => ({ delivery: { id: 'delivery-1' } })),
+        },
+      } as never,
+    });
+
+    const response = await post(
+      router,
+      '/notifications/deliveries/delivery-1/retry',
+      { reason: 'SMTP fixed' },
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { reason: 'NOTIFICATION_TRANSPORT_UNAVAILABLE' },
+    });
+    expect(retryDelivery).toHaveBeenCalledWith({
+      deliveryId: 'delivery-1',
+      reason: 'SMTP fixed',
+      requestedBy: 'user-1',
+    });
+  });
+});
+
 describe('API document', () => {
   it('declares every route with a unique operation', async () => {
     const { contribution } = await createRouter();
@@ -191,6 +275,8 @@ describe('API document', () => {
 interface RouterOptions {
   readonly allowed?: boolean;
   readonly authenticated?: boolean;
+  readonly rateLimits?: NotificationConfigInput['rateLimits'];
+  readonly runtime?: Partial<NotificationRuntime>;
 }
 
 async function createRouter(options: RouterOptions = {}): Promise<{
@@ -236,6 +322,7 @@ async function createRouter(options: RouterOptions = {}): Promise<{
   container.instance(notificationRuntimeToken, {
     logs: { get: vi.fn(), listDetails: vi.fn(async () => []) },
     preferencesFor,
+    ...options.runtime,
   } as unknown as NotificationRuntime);
 
   const contribution = await apiRoutes.createRouter({
@@ -244,6 +331,7 @@ async function createRouter(options: RouterOptions = {}): Promise<{
     config: {
       get: () => ({
         channels: {},
+        ...(options.rateLimits ? { rateLimits: options.rateLimits } : {}),
       }),
     },
     paths: {} as never,

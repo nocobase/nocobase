@@ -3,6 +3,10 @@ import { ApiError } from '@nocobase/app-server/router';
 import { NOTIFICATION_ERROR_DOMAIN } from '../http-errors.js';
 import type { NotificationLogCursor } from '../store.js';
 
+/** An ISO 8601 instant with a time zone, as the store writes `createdAt`; `Date.parse` alone accepts far more. */
+const ISO_INSTANT =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/u;
+
 /** An opaque cursor: the creation time and id of the last item of a page, newest first. */
 export function encodePageToken(item: NotificationLogCursor): string {
   return Buffer.from(
@@ -23,9 +27,15 @@ export function parsePageToken(value: string): NotificationLogCursor {
       typeof parsed.createdAt === 'string' &&
       typeof parsed.id === 'string' &&
       parsed.id.length > 0 &&
+      parsed.id.length <= 191 &&
+      ISO_INSTANT.test(parsed.createdAt) &&
       Number.isFinite(Date.parse(parsed.createdAt))
     )
-      return { createdAt: parsed.createdAt, id: parsed.id };
+      // The database compares the instant as it is written, so it is passed on in one form every dialect reads.
+      return {
+        createdAt: new Date(parsed.createdAt).toISOString(),
+        id: parsed.id,
+      };
   } catch {
     // Reported below as an invalid token.
   }

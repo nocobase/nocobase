@@ -221,10 +221,7 @@ export { deliveryParams } from '../routes/settings-schemas.js';
 export { NotificationDeliveryRetryError } from '../manager.js';
 
 /** Limits a route per signed-in user; `notification.rateLimits` overrides the defaults. */
-export {
-  notificationRateLimit,
-  rateLimitedResponse,
-} from '../rate-limit.js';
+export { notificationRateLimit, rateLimitedResponse } from '../rate-limit.js';
 
 /** Reusable NotificationTransportUnavailableError for this plugin's API routes. */
 export { NotificationTransportUnavailableError } from '../manager.js';

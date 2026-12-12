@@ -145,21 +145,31 @@ describe('notification router', () => {
       },
     });
 
-    const badToken = await router.request('/logs?pageToken=not-a-token');
-    expect(badToken.status).toBe(400);
-    await expect(badToken.json()).resolves.toMatchObject({
-      error: { reason: 'INVALID_PAGE_TOKEN', domain: 'notifications' },
-    });
+    // Not a token, or one whose time `Date.parse` reads but a database may not, such as a bare year.
+    for (const token of [
+      'not-a-token',
+      Buffer.from(JSON.stringify({ createdAt: '2026', id: 'x' })).toString(
+        'base64url',
+      ),
+      Buffer.from(
+        JSON.stringify({ createdAt: 'Tue, 01 Dec 2026 00:00:00 GMT', id: 'x' }),
+      ).toString('base64url'),
+    ]) {
+      const badToken = await router.request(`/logs?pageToken=${token}`);
+      expect(badToken.status).toBe(400);
+      await expect(badToken.json()).resolves.toMatchObject({
+        error: { reason: 'INVALID_PAGE_TOKEN', domain: 'notifications' },
+      });
+    }
   });
 });
 
 type RouterOptions = Parameters<typeof createNotificationRouter>[0];
 
 /** Middleware that signs in a fixed user and grants or denies the log. */
-function signedIn(allowed = true): Pick<
-  RouterOptions,
-  'authenticate' | 'authorize'
-> {
+function signedIn(
+  allowed = true,
+): Pick<RouterOptions, 'authenticate' | 'authorize'> {
   return {
     authenticate: async (context, next) => {
       context.set('auth', { user: { id: 'admin' } } as never);

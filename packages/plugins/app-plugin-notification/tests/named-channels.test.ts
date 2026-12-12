@@ -300,6 +300,80 @@ it('does not start persistence or job resources with an empty Channel map', asyn
   }
 });
 
+/** A delivery an earlier run left waiting on channel `system`. */
+async function seedPending(store: FakeNotificationStore): Promise<string> {
+  const now = await store.now();
+  await store.create({
+    log: {
+      id: 'left-over',
+      sourceType: 'test',
+      messageSnapshot: {},
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    },
+    deliveries: [
+      {
+        id: 'left-over-delivery',
+        notificationId: 'left-over',
+        channelName: 'system',
+        channelType: 'fake',
+        recipientSnapshot: { address: 'a@example.com' },
+        messageSnapshot: { to: 'a@example.com', text: 'Hello' },
+        providerType: 'fake',
+        attemptCount: 0,
+        status: 'pending',
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  });
+  return 'left-over-delivery';
+}
+
+it('settles deliveries left waiting when every channel is disabled', async () => {
+  const store = new FakeNotificationStore();
+  const deliveryId = await seedPending(store);
+  const h = harness(
+    { channels: { system: { type: 'fake', enabled: false } } },
+    store,
+  );
+  try {
+    await h.manager.start();
+
+    expect(await store.getDelivery(deliveryId)).toMatchObject({
+      status: 'failed',
+      lastError: { code: 'PROVIDER_UNAVAILABLE' },
+    });
+    expect(h.sent).not.toHaveBeenCalled();
+  } finally {
+    await h.close();
+  }
+});
+
+it('does not queue a delivery again on every pass while its job waits', async () => {
+  const store = new FakeNotificationStore();
+  await seedPending(store);
+  const h = harness({ channels: { system: { type: 'fake' } } }, store);
+  // A queue that holds the job, like a busy worker pool.
+  const addJob = vi.spyOn(h.executor, 'addJob').mockResolvedValue({
+    jobId: '1',
+    jobName: 'notification.delivery',
+    enqueuedAt: new Date(),
+  });
+  const reconcile = (): Promise<void> =>
+    (h.manager as unknown as { reconcile(): Promise<void> }).reconcile();
+  try {
+    await h.manager.start();
+    await reconcile();
+    await reconcile();
+
+    expect(addJob).toHaveBeenCalledTimes(1);
+  } finally {
+    await h.close();
+  }
+});
+
 it('closes already-created Channels when a later Channel fails startup', async () => {
   const h = harness({
     channels: {

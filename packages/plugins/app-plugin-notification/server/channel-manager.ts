@@ -523,7 +523,9 @@ export class ChannelManager {
               { event: 'notification.delivery.lease_lost', deliveryId },
               'Notification Delivery lease was lost; this worker stops delivering it.',
             );
-            controller.abort(new Error('Notification Delivery lease was lost.'));
+            controller.abort(
+              new Error('Notification Delivery lease was lost.'),
+            );
           },
           (error: unknown) => {
             this.options.logger.warn(
