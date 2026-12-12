@@ -193,7 +193,6 @@ export const RolesResourcesActions = connect((props) => {
                               };
                               if (checked) {
                                 item.fields = [];
-                                if (action.name === 'create') item.fieldsConfigured = true;
                               } else {
                                 item.fields = collectionFields?.map?.((item) => item.name);
                               }
@@ -220,7 +219,6 @@ export const RolesResourcesActions = connect((props) => {
                               fields.push(field.name);
                             }
                             item.fields = fields;
-                            if (action.name === 'create' && !fields.length) item.fieldsConfigured = true;
                             actionMap[action.name] = item;
                             onChange(Object.values(actionMap));
                           }}

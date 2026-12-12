@@ -61,13 +61,15 @@ describe('union role: full permissions', async () => {
   });
 
   it.each(['rolesResourcesActions', 'dataSourcesRolesResourcesActions'])(
-    'preserves legacy defaults and remembers clearing the last Create field in %s',
+    'reloads Create permissions after clearing and reselecting fields in %s',
     async (name) => {
       const resource = await db.getRepository(name.replace(/Actions$/, '')).create({
         values: { name: 'notices', roleName: role1.name, usingActionsConfig: true },
       });
       const repo = db.getRepository(name);
-      const action = await repo.create({ values: { name: 'create', rolesResourceId: resource.get('id') } });
+      const action = await repo.create({
+        values: { name: 'create', rolesResourceId: resource.get('id'), fields: ['title', 'body'] },
+      });
       const filterByTk = action.get('id');
       const role = app.acl.getRole(role1.name);
       const loadParams = async () => {
@@ -75,15 +77,15 @@ describe('union role: full permissions', async () => {
         await saved.writeToACL({ acl: app.acl, role, resourceName: 'notices' });
         return role.getActionParams('notices:create');
       };
-      expect(await loadParams()).toEqual({});
-      await repo.update({ filterByTk, values: { fields: ['title'] }, hooks: false });
-      expect(await loadParams()).toEqual({ whitelist: ['title'] });
+      expect(await loadParams()).toEqual({ whitelist: ['body', 'title'] });
       await repo.update({ filterByTk, values: { fields: [] } });
       expect(await loadParams()).toEqual({ whitelist: [] });
+      await repo.update({ filterByTk, values: { fields: ['title'] } });
+      expect(await loadParams()).toEqual({ whitelist: ['title'] });
     },
   );
 
-  it('should combine an empty Create selection with a second role with writable fields', async () => {
+  it('should only allow the fields granted by the other role when one Create selection is empty', async () => {
     const collection = app.collection({
       name: 'notices',
       fields: [

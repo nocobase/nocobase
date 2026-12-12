@@ -32,10 +32,6 @@ export default defineCollection({
       defaultValue: [],
     },
     {
-      type: 'boolean',
-      name: 'fieldsConfigured',
-    },
-    {
       type: 'belongsTo',
       name: 'scope',
       target: 'rolesResourcesScopes',
