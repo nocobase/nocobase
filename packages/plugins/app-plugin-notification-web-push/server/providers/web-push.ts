@@ -89,6 +89,16 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
         base: this.app.config.get<string>('app.publicBasePath') ?? '/',
         channel: () => this.channel(),
         testLimiter: this.testLimiter(),
+        readiness: () => {
+          const config = this.app.config.get<PushConfig>('push');
+          return {
+            configured:
+              !!config?.privateKey &&
+              resolver.resolve(secretsServiceToken).ready,
+            placeholderContact:
+              !!config?.contact && isPlaceholderContact(config.contact),
+          };
+        },
         transport: (subscription, payload, signal, options) => {
           const config = this.app.config.get<PushConfig>('push');
           if (!config?.privateKey) throw new PushError('unavailable');

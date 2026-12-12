@@ -3,7 +3,11 @@ import { expect, it, vi } from 'vitest';
 import { WebPushChannel } from '../../server/channel.js';
 import { webPushServiceToken } from '../../server/tokens.js';
 
-function channel(ready = true, base = '/') {
+function channel(
+  ready = true,
+  base = '/',
+  readiness = { configured: true, placeholderContact: false },
+) {
   const forUsers = vi.fn(async (userIds: readonly string[]) =>
     [
       { id: 'phone', userId: 'alice' },
@@ -11,7 +15,11 @@ function channel(ready = true, base = '/') {
       { id: 'tablet', userId: 'carol' },
     ].filter((row) => userIds.includes(row.userId)),
   );
-  const service = { subscriptions: { ready, forUsers }, base };
+  const service = {
+    subscriptions: { ready, forUsers },
+    base,
+    readiness: () => readiness,
+  };
   const context = {
     container: {
       resolve: (token: unknown) => {
@@ -116,4 +124,26 @@ it('files each push delivery under its device id', () => {
   const { push } = channel();
   expect(push.recipientKey({ id: 'phone', userId: 'alice' })).toBe('phone');
   expect(push.recipientKey({ id: 'laptop', userId: 'alice' })).toBe('laptop');
+});
+
+it('turns the channel test off until a VAPID key is set and warns about a placeholder contact', () => {
+  const unconfigured = channel(true, '/', {
+    configured: false,
+    placeholderContact: true,
+  }).push.diagnose();
+  expect(unconfigured).toEqual([
+    {
+      message: expect.objectContaining({ key: 'issues.unconfigured' }),
+      blocksTest: true,
+    },
+  ]);
+  expect(
+    channel(true, '/', {
+      configured: true,
+      placeholderContact: true,
+    }).push.diagnose(),
+  ).toEqual([
+    { message: expect.objectContaining({ key: 'issues.placeholderContact' }) },
+  ]);
+  expect(channel().push.diagnose()).toEqual([]);
 });

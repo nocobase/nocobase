@@ -2,6 +2,7 @@ import type {
   ChannelConfigSummaryItem,
   ChannelContext,
   ChannelInstance,
+  ChannelIssue,
   ChannelPreparationInput,
   ChannelSendInput,
   ChannelSendResult,
@@ -40,6 +41,35 @@ export class WebPushChannel implements ChannelInstance<
   private readonly service: WebPushService;
   constructor(context: ChannelContext) {
     this.service = context.container.resolve(webPushServiceToken);
+  }
+  /** A missing VAPID key turns the test off; a placeholder contact only warns. */
+  diagnose(): readonly ChannelIssue[] {
+    const { configured, placeholderContact } = this.service.readiness();
+    const text = (key: string, defaultValue: string) => ({
+      ns: WebPushChannel.contributor,
+      key,
+      defaultValue,
+    });
+    if (!configured)
+      return [
+        {
+          message: text(
+            'issues.unconfigured',
+            'No VAPID private key is set, so nothing is pushed. Set WEB_PUSH_PRIVATE_KEY (push.privateKey) to a persistent key and restart.',
+          ),
+          blocksTest: true,
+        },
+      ];
+    return placeholderContact
+      ? [
+          {
+            message: text(
+              'issues.placeholderContact',
+              'The push contact still names example.com. Set WEB_PUSH_CONTACT (push.contact) to a mailto: address or https:// URL you monitor.',
+            ),
+          },
+        ]
+      : [];
   }
   /** Each user's enabled devices; a user without one is skipped. */
   async resolveUsers(

@@ -79,6 +79,12 @@ export interface WebPushDependencies {
   i18n?: I18nRuntime;
   /** Shares the device test cooldown across application instances; in-process memory without it. */
   testLimiter?: PushTestLimiter;
+  /** Whether pushes can be signed, and whether the contact is still the template placeholder. */
+  readiness?: () => PushReadiness;
+}
+export interface PushReadiness {
+  readonly configured: boolean;
+  readonly placeholderContact: boolean;
 }
 /** One device test per person per cooldown. */
 export interface PushTestLimiter {
@@ -216,6 +222,8 @@ export interface WebPushService {
   readonly subscriptions: Subscriptions;
   /** The application's public base path, which every click URL stays inside. */
   readonly base: string;
+  /** What an administrator still has to configure, for the channel's diagnosis. */
+  readiness(): PushReadiness;
   validateMessage(input: unknown): WebPushMessage;
   beforeSend(name: string, hook: BeforePush): () => void;
   afterSubscribe(name: string, hook: AfterSubscribe): () => void;
@@ -256,6 +264,8 @@ export function createWebPushService(
   return {
     subscriptions: deps.subscriptions,
     base: deps.base,
+    readiness: () =>
+      deps.readiness?.() ?? { configured: true, placeholderContact: false },
     validateMessage(input: unknown): WebPushMessage {
       const message = PushMessage.parse(input);
       return { ...message, ...pushPayload(message, deps.base) };
