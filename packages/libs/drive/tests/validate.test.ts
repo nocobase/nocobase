@@ -2,10 +2,10 @@ import type { S3Driver } from 'flydrive/drivers/s3';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  createDriveManager,
   DriveDiskConfigError,
   parseDriveDiskConfig,
-} from '../src/index.js';
+} from '@nocobase/drive/validate';
+import { createDriveManager } from '../src/index.js';
 
 describe('parseDriveDiskConfig', () => {
   it('keeps serializable configuration parsing separate from factories', () => {
