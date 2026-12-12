@@ -100,19 +100,31 @@ export function storageRouteState(app: AppPluginApplication): {
   const check = (disk: DiskDescription): Promise<CheckResult> => {
     const current = running.get(disk.name);
     if (current) return current;
+    let cleanup: Promise<void> | undefined;
     const started = runCheck({
       disk,
       // Resolved only for a complete disk, so an incomplete one answers CONFIG_INCOMPLETE even when Drive cannot be
       // created.
       drive: { use: (name) => selectStorageDisk(app, name) },
       log: (message, failure) => warnFile(app, message, { ...failure }),
-    })
-      .then((result) => {
-        checks.set(disk.name, result);
-        return result;
-      })
-      .finally(() => running.delete(disk.name));
+      track: (pending) => {
+        cleanup = pending;
+      },
+    }).then((result) => {
+      checks.set(disk.name, result);
+      return result;
+    });
     running.set(disk.name, started);
+    // The disk stays busy until a write that outlived its timeout has finished and been cleaned up: a check asked for
+    // meanwhile answers with this result instead of writing next to a write that is still landing.
+    void started
+      .then(
+        () => cleanup,
+        () => cleanup,
+      )
+      .finally(() => {
+        if (running.get(disk.name) === started) running.delete(disk.name);
+      });
     return started;
   };
 

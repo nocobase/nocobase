@@ -104,6 +104,11 @@ export function createOssDriver(config: OssDriveDiskConfig): DriverContract {
   return new OssDriver(config);
 }
 
+/** Whether a driver is the native OSS driver, whose signed URLs honor `contentDisposition`. */
+export function isOssDriver(driver: unknown): boolean {
+  return driver instanceof OssDriver;
+}
+
 class OssDriver implements DriverContract {
   #config: OssDriveDiskConfig;
   #provider?: ReturnType<typeof createAliyunEcsRamRoleProvider>;

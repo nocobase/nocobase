@@ -41,6 +41,7 @@ import {
   uploadOneBodySchema,
   uploadOneResultSchema,
 } from './schemas.js';
+import { guardMultipart, multipartBoundary } from './multipart-guard.js';
 import { serverFileRepositoryManagerToken } from './token.js';
 import { fileTooLarge } from './upload-limits.js';
 
@@ -360,21 +361,64 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
                   'Expected multipart/form-data.',
                   415,
                 );
-              let body: Awaited<ReturnType<typeof c.req.parseBody>>;
-              try {
-                body = await c.req.parseBody({ all: true });
-              } catch (cause) {
-                throw uploadError(
+              const limit = fileLimit.get(c);
+              const one = action === 'uploadOne';
+              const tooMany = (): ApiError =>
+                one
+                  ? uploadError(
+                      'INVALID_ARGUMENT',
+                      'INVALID_FILE',
+                      'Exactly one File is required.',
+                    )
+                  : uploadError(
+                      'INVALID_ARGUMENT',
+                      'TOO_MANY_FILES',
+                      `An upload may carry at most ${maxFiles} files.`,
+                    );
+              const invalid = (cause?: unknown): ApiError =>
+                uploadError(
                   'INVALID_ARGUMENT',
                   'INVALID_MULTIPART',
                   'Invalid multipart body.',
                   undefined,
                   cause,
                 );
+              const boundary = multipartBoundary(
+                c.req.header('content-type') ?? '',
+              );
+              if (!boundary || !c.req.raw.body) throw invalid();
+              // Every file part, in any field, is counted and measured while the body streams in, so a body that
+              // breaks a limit is refused as a whole before it has been read and held.
+              const guard = guardMultipart(c.req.raw.body, boundary, {
+                maxFiles,
+                maxFileBytes: limit?.bytes ?? Number.MAX_SAFE_INTEGER,
+              });
+              let form: FormData;
+              try {
+                form = await new Request(c.req.url, {
+                  method: 'POST',
+                  headers: c.req.raw.headers,
+                  body: guard.stream,
+                  duplex: 'half',
+                } as RequestInit).formData();
+              } catch (cause) {
+                const violation = guard.violation();
+                if (violation === 'TOO_MANY_FILES') throw tooMany();
+                if (violation === 'FILE_TOO_LARGE' && limit)
+                  throw limit.tooLarge();
+                throw invalid(cause);
               }
-              const value = body.file;
-              const limit = fileLimit.get(c);
-              if (action === 'uploadOne') {
+              // Files belong in the `file` field; one sent under another name is refused rather than dropped.
+              for (const [name, entry] of form.entries())
+                if (name !== 'file' && entry instanceof File)
+                  throw uploadError(
+                    'INVALID_ARGUMENT',
+                    one ? 'INVALID_FILE' : 'INVALID_FILES',
+                    'Send every file as the `file` field.',
+                  );
+              const fields = form.getAll('file');
+              const value: unknown = fields.length > 1 ? fields : fields[0];
+              if (one) {
                 if (!(value instanceof File))
                   throw uploadError(
                     'INVALID_ARGUMENT',
@@ -414,15 +458,12 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
                   'TOO_MANY_FILES',
                   `An upload may carry at most ${maxFiles} files.`,
                 );
-              if (
-                limit &&
-                (uploads as File[]).some((file) => file.size > limit.bytes)
-              )
+              if (limit && uploads.some((file) => file.size > limit.bytes))
                 throw limit.tooLarge();
               return c.json(
                 {
                   data: decorate(
-                    await writable.uploadMany({ files: uploads as File[] }),
+                    await writable.uploadMany({ files: uploads }),
                     getUrl,
                     true,
                   ),
@@ -459,9 +500,17 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
             return c.notFound();
           const disk = app.container.resolve(driveManagerToken).use(entry.disk);
           c.header('Cache-Control', 'private, no-store');
-          if (entry.accessMode === 'redirect') {
-            // The storage answers a missing object itself, so it is not asked twice.
-            const url = await files.getStorageUrl(record);
+          const remote = files.isRemoteDisk(entry.disk);
+          // Redirect mode hands the download to the storage only when the storage itself answers as an attachment:
+          // a signed S3 or OSS URL that requests it. A local disk, a custom driver or a public URL could render an
+          // uploaded page on its own origin, so those are streamed below with the same headers as stream mode.
+          const url =
+            entry.accessMode === 'redirect'
+              ? await files.getDownloadUrl(record)
+              : null;
+          if (url !== null) {
+            // A missing object is this route's 404, not a redirect to the storage's error page.
+            if (!(await disk.exists(record.key))) return c.notFound();
             const publicBasePath = app.publicBasePath ?? '';
             // Check the final target after the host rewrites root-relative redirects.
             const location = new URL(
@@ -482,7 +531,20 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
               );
             return c.redirect(url, 302);
           }
-          if (!(await disk.exists(record.key))) return c.notFound();
+          let stream: Readable;
+          if (remote) {
+            // Object storage reports a missing object when the stream is opened, so it is asked once, not twice.
+            try {
+              stream = await disk.getStream(record.key);
+            } catch (error) {
+              if (isMissingObject(error)) return c.notFound();
+              throw error;
+            }
+          } else {
+            // A local stream only fails once it is read, after the response has started; checking first is a stat.
+            if (!(await disk.exists(record.key))) return c.notFound();
+            stream = await disk.getStream(record.key);
+          }
           c.header('Content-Type', validMime(record.mimeType));
           c.header('Content-Length', String(record.size));
           c.header('X-Content-Type-Options', 'nosniff');
@@ -491,11 +553,7 @@ export function defineFileRepositoryApiRoutes<P = unknown>(
             'Content-Disposition',
             attachmentDisposition(record.filename),
           );
-          return c.body(
-            Readable.toWeb(
-              await disk.getStream(record.key),
-            ) as ReadableStream<Uint8Array>,
-          );
+          return c.body(Readable.toWeb(stream) as ReadableStream<Uint8Array>);
         });
       }
       return router;
@@ -557,6 +615,23 @@ function describeUpload(
       ),
     },
   });
+}
+
+/** Whether a storage error, or one it wraps, says the object does not exist (S3 `NoSuchKey`, OSS 404, `ENOENT`). */
+function isMissingObject(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== 'object' || depth > 4) return false;
+  const value = error as Record<string, unknown>;
+  const metadata = value.$metadata as { httpStatusCode?: unknown } | undefined;
+  if (
+    value.code === 'ENOENT' ||
+    value.code === 'NoSuchKey' ||
+    value.name === 'NoSuchKey' ||
+    value.name === 'NotFound' ||
+    value.status === 404 ||
+    metadata?.httpStatusCode === 404
+  )
+    return true;
+  return isMissingObject(value.cause, depth + 1);
 }
 
 /** The largest file an upload accepts, and the error a larger one answers. */

@@ -108,7 +108,7 @@ export default defineServerPlugin({
 | `storagePrefix` | `objects`                       | Static object directory in the disk; `''` selects its root      |
 | `disk`          | Required                        | A configured upload disk                                        |
 | `accessPath`    | `/uploads/<name>`               | A path from the application root, not under `/api`              |
-| `accessMode`    | `stream`                        | `stream` or `redirect`, with no automatic fallback              |
+| `accessMode`    | `stream`                        | `stream` or `redirect`; redirect streams what it cannot sign    |
 | `actions`       | Required                        | Only the actions listed explicitly are exposed                  |
 
 `accessPath` starts with `/`, has no trailing slash, and each segment consists of letters, digits, underscores, and hyphens. A single declaration rejects duplicate or nested access paths; across different route contributions the application assigns the paths.
@@ -140,10 +140,10 @@ Every route under `/api` appears in the running application's API document: sign
 
 The content entry point looks up the record by UUID, checks the extension, and serves the file only when the record's `disk` is the exposure's disk and its `key` is exactly the one an upload composes, `<storagePrefix>/<uuid>.<ext>` (`<uuid>.<ext>` at the root). Any other record, such as one a broad create or update Policy let a caller point at `config-store.yml`, answers 404. Changing the upload disk or `storagePrefix` does not move existing files, so their content URLs answer 404 until the objects are moved and their records updated. See [storage directories](../README.md#storage-directories) for prefix normalization, validation and a shared-bucket business example.
 
-- `stream`: the Server returns the full file stream with its type, size, and download filename, using `Content-Disposition: attachment`. Suitable for a local disk or a disk that cannot generate storage URLs.
-- `redirect`: a 302 redirect to the storage URL. Public files use the Disk's `getUrl()`, private files use a signed URL valid for 5 minutes that requests `Content-Disposition: attachment`; a disk without that support reports `STORAGE_URL_UNAVAILABLE`. Every upload also stores `attachment` with the object, so a public URL downloads the file rather than rendering it on the storage origin.
+- `stream`: the Server returns the full file stream with its type, size, and download filename, using `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`. On S3 or OSS the object is opened once and a missing object answers 404; on a local disk its existence is checked first.
+- `redirect`: on an S3 or OSS disk, a 302 redirect to a signed URL valid for 5 minutes that asks the storage to answer with `Content-Disposition: attachment` under the record's filename, whatever the object's ACL or stored metadata. Everything else, a local disk, a custom driver or a disk whose files are public, is streamed exactly as in `stream` mode: a public URL or a disk's own signed URL cannot guarantee that the storage answers as an attachment, and an uploaded page would then run on the storage's origin. Every upload also stores `attachment` with the object; objects uploaded before that, or by another writer, rely on the signed URL's header, so set the header at the storage or CDN for anything it serves publicly.
 
-Both responses use `Cache-Control: private, no-store`; a missing record or object returns 404. When the host is mounted at `/main`, the actual entry points are `/main/api/attachments/uploadOne` and `/main/uploads/attachments/...`, and the `contentUrl` returned over HTTP already includes that prefix.
+Both responses use `Cache-Control: private, no-store`; a missing record or object returns 404, also in redirect mode. When the host is mounted at `/main`, the actual entry points are `/main/api/attachments/uploadOne` and `/main/uploads/attachments/...`, and the `contentUrl` returned over HTTP already includes that prefix.
 
 ## 2. Use the Service on the Server
 

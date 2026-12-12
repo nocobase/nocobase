@@ -5,7 +5,7 @@ import { S3Driver } from 'flydrive/drivers/s3';
 import type { S3DriverOptions } from 'flydrive/drivers/s3/types';
 import type { DriverContract } from 'flydrive/types';
 
-import { createOssDriver } from './oss.js';
+import { createOssDriver, isOssDriver } from './oss.js';
 import type {
   AppDriveConfig,
   AppDriveDiskDefinition,
@@ -50,6 +50,15 @@ export function createDriveManager(
       return limits[disk];
     },
   });
+}
+
+/**
+ * Whether a driver's signed URLs carry the `contentDisposition` they are asked for (S3's `ResponseContentDisposition`,
+ * OSS's `response-content-disposition`), so the storage itself answers with that header. A local disk, a public URL
+ * or a custom driver gives no such guarantee.
+ */
+export function signedUrlsForceDisposition(driver: unknown): boolean {
+  return driver instanceof S3Driver || isOssDriver(driver);
 }
 
 export function assertDefaultDisk(config: AppDriveConfig): void {

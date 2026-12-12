@@ -13,6 +13,7 @@ import {
   type ScopedRepository,
 } from '@nocobase/db';
 import type { driveManagerToken } from '@nocobase/app-server/drive';
+import { signedUrlsForceDisposition } from '@nocobase/drive';
 import type { ServiceToken } from '@nocobase/service-provider';
 import type {
   FileRecord,
@@ -52,11 +53,25 @@ export interface FileOperations {
   uploadOne(input: UploadOneInput): Promise<UploadOneResult>;
   uploadMany(input: UploadManyInput): Promise<UploadManyResult>;
   getUrl(record: Pick<FileRecord, 'id' | 'ext'>): string;
-  /** A record carrying its `filename` gets a signed URL that downloads the file under that name. */
+  /**
+   * A public URL for a public object, else a five-minute signed URL that asks the storage to download the file under
+   * its `filename` (the key's last segment when the record carries none). Only S3 and OSS honor that request; a public
+   * URL serves whatever headers the object was stored with.
+   */
   getStorageUrl(
     record: Pick<FileRecord, 'disk' | 'key'> &
       Partial<Pick<FileRecord, 'filename'>>,
   ): Promise<string>;
+  /**
+   * A five-minute signed URL whose response the storage itself sends as `Content-Disposition: attachment`, or `null`
+   * when the record's disk cannot guarantee that, such as a local disk, a custom driver or a public URL. The content
+   * route redirects only to such a URL and streams everything else itself.
+   */
+  getDownloadUrl(
+    record: Pick<FileRecord, 'disk' | 'key' | 'filename'>,
+  ): Promise<string | null>;
+  /** Whether a disk is object storage (S3 or OSS), where opening a missing object fails at once and costs a request. */
+  isRemoteDisk(disk: string): boolean;
 }
 export type ServerFileRepository = Repository<FileRecord> & FileOperations;
 
@@ -599,36 +614,24 @@ export class ServerFileRepositoryManager {
       getUrl,
       getStorageUrl: async (record) => {
         const disk = this.drive.use(record.disk);
-        try {
-          const url =
-            (await disk.getVisibility(record.key)) === 'public'
-              ? await disk.getUrl(record.key)
-              : await disk.getSignedUrl(record.key, {
-                  expiresIn: '5 mins',
-                  // Objects stored before their disposition was, or by another writer, download all the same.
-                  ...('filename' in record &&
-                  typeof record.filename === 'string'
-                    ? {
-                        contentDisposition: attachmentDisposition(
-                          record.filename,
-                        ),
-                      }
-                    : {}),
-                });
-          if (
-            !url ||
-            (!url.startsWith('/') && !/^https?:\/\//i.test(url)) ||
-            url.startsWith('//')
-          )
-            throw new Error('Unsupported storage URL.');
-          return url;
-        } catch (cause) {
-          throw new FileRepositoryError(
-            'STORAGE_URL_UNAVAILABLE',
-            'The file disk cannot generate a storage URL.',
-            { cause },
-          );
-        }
+        return storageUrl(async () =>
+          (await disk.getVisibility(record.key)) === 'public'
+            ? disk.getUrl(record.key)
+            : disk.getSignedUrl(record.key, signedDownload(record)),
+        );
+      },
+      getDownloadUrl: async (record) => {
+        const disk = this.drive.use(record.disk);
+        if (!signedUrlsForceDisposition(disk.driver)) return null;
+        // A signed request works whatever the object's ACL, so no visibility lookup is needed, and objects stored
+        // before their disposition was, or by another writer, still download.
+        return storageUrl(() =>
+          disk.getSignedUrl(record.key, signedDownload(record)),
+        );
+      },
+      isRemoteDisk: (name) => {
+        const driver = this.drive.use(name).driver;
+        return signedUrlsForceDisposition(driver);
       },
       uploadOne: async ({ file }) => {
         await validateCollection();
@@ -813,6 +816,40 @@ export function sanitizeFilename(name: string): string {
 /** `attachment` with the RFC 5987 encoded filename, the same header every download of a stored file carries. */
 export function attachmentDisposition(filename: string): string {
   return `attachment; filename*=UTF-8''${encodeURIComponent(sanitizeFilename(filename)).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+}
+
+/** The signed URL options that make the storage answer as an attachment under the record's name. */
+function signedDownload(
+  record: Pick<FileRecord, 'key'> & Partial<Pick<FileRecord, 'filename'>>,
+): { expiresIn: string; contentDisposition: string } {
+  return {
+    expiresIn: '5 mins',
+    contentDisposition: attachmentDisposition(
+      typeof record.filename === 'string' && record.filename
+        ? record.filename
+        : (record.key.split('/').pop() ?? 'file'),
+    ),
+  };
+}
+
+/** A storage URL the content route may redirect to: absolute HTTP(S) or root-relative, never protocol-relative. */
+async function storageUrl(create: () => Promise<string>): Promise<string> {
+  try {
+    const url = await create();
+    if (
+      !url ||
+      (!url.startsWith('/') && !/^https?:\/\//i.test(url)) ||
+      url.startsWith('//')
+    )
+      throw new Error('Unsupported storage URL.');
+    return url;
+  } catch (cause) {
+    throw new FileRepositoryError(
+      'STORAGE_URL_UNAVAILABLE',
+      'The file disk cannot generate a storage URL.',
+      { cause },
+    );
+  }
 }
 
 export function validMime(value: string): string {

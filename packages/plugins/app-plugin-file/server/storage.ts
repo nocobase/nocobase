@@ -245,7 +245,7 @@ function describeDisk(
     problems,
     sources: {
       driver: sourceOf('driver'),
-      location: sourceOf('location', 'bucket', 'region', 'endpoint'),
+      location: sourceOf('location', 'bucket', 'region', 'endpoint', 'domain'),
       visibility: sourceOf('visibility'),
       maxFileSizeMb: sourceOf('maxFileSizeMb'),
       urls:
@@ -275,6 +275,12 @@ export interface RunCheckInput {
   readonly now?: () => Date;
   /** How long each step may take; defaults to {@link CHECK_STEP_TIMEOUT_MS}. */
   readonly timeoutMs?: number;
+  /**
+   * Receives the cleanup that follows a step which timed out but is still running: once every such operation has
+   * settled, the temporary file is deleted again, since a late write would otherwise leave it behind. Hold further
+   * checks of the disk until it settles.
+   */
+  readonly track?: (cleanup: Promise<void>) => void;
 }
 
 /**
@@ -310,12 +316,16 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
   // A storage SDK may wait minutes for an unreachable endpoint (OSS defaults to ten); a step that takes longer than
   // this fails instead of holding the request open.
   const timeoutMs = input.timeoutMs ?? CHECK_STEP_TIMEOUT_MS;
+  // The SDKs cannot cancel a request, so an operation that timed out keeps running; each is tracked to its end.
+  const late: Promise<unknown>[] = [];
   const limited = <T>(operation: () => Promise<T>): Promise<T> => {
     let timer: NodeJS.Timeout | undefined;
+    const running = operation();
     return Promise.race([
-      operation(),
+      running,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
+          late.push(running);
           const error = new Error(`The step took longer than ${timeoutMs} ms.`);
           error.name = 'TimeoutError';
           reject(error);
@@ -386,6 +396,26 @@ export async function runCheck(input: RunCheckInput): Promise<CheckResult> {
     step('delete', 'passed');
   } catch (error) {
     step('delete', 'failed', key, 'DELETE_FAILED', error);
+  }
+  if (late.length) {
+    // A write that finishes after its timeout recreates the file the delete above removed; delete it once more when
+    // every late operation has settled. A failure is logged with its key, which the operator can remove by hand.
+    const cleanup = Promise.allSettled(late).then(async () => {
+      try {
+        await driver.delete(key);
+      } catch (error) {
+        input.log?.(
+          `File storage check of disk "${disk.name}" could not remove ${key} after a late write: DELETE_FAILED (${errorNameOf(error) ?? 'unknown error'}).`,
+          {
+            disk: disk.name,
+            step: 'delete',
+            reason: 'DELETE_FAILED',
+            errorName: errorNameOf(error),
+          },
+        );
+      }
+    });
+    input.track?.(cleanup);
   }
   return finish();
 }

@@ -28,7 +28,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ServerFileRepositoryManager } from '../server/repository.js';
 import { defineFileRepositoryApiRoutes } from '../server/routes.js';
 import storageRoutes from '../server/routes/index.js';
-import { describeDisks, runCheck } from '../server/storage.js';
+import { storageRouteState } from '../server/route-kit.js';
+import {
+  CHECK_STEP_TIMEOUT_MS,
+  describeDisks,
+  runCheck,
+} from '../server/storage.js';
 import { serverFileRepositoryManagerToken } from '../server/token.js';
 import { FileUsageRegistry } from '../server/usages.js';
 
@@ -400,6 +405,28 @@ describe('describeDisks', () => {
       },
     ]);
     expect(disks[1].location.endpointHost).toBe('files.example.com');
+    // The OSS domain is part of the location: configuring it alone makes the location configured.
+    const [domainOnly] = describeDisks({
+      drive: {
+        default: 'oss',
+        disks: {
+          oss: {
+            driver: 'oss',
+            bucket: 'assets',
+            region: 'oss-cn-hangzhou',
+            domain: 'https://files.example.com',
+            credentials: { provider: 'aliyun-ecs-ram-role' },
+            visibility: 'private',
+          },
+        },
+      },
+      provenance: (key) => ({
+        source: key === 'drive.disks.oss.domain' ? 'store' : 'defaults',
+      }),
+      rootDir: '/srv/apps/acme',
+      loaded: ['oss'],
+    });
+    expect(domainOnly.sources.location).toBe('config');
   });
 });
 
@@ -846,6 +873,86 @@ describe('runCheck', () => {
       errorName: 'TimeoutError',
     });
     expect(deleted).toEqual([result.steps[0].detail]);
+  });
+
+  it('removes the file again once a write that outlived its timeout lands', async () => {
+    const files = new Map<string, string>();
+    let finishWrite!: () => void;
+    let cleanup: Promise<void> | undefined;
+    const result = await runCheck({
+      disk: localDisk(),
+      drive: scriptedDrive({
+        put: (key: string, content: string) =>
+          new Promise<void>((resolve) => {
+            finishWrite = () => {
+              files.set(key, content);
+              resolve();
+            };
+          }),
+        delete: async (key: string) => {
+          files.delete(key);
+        },
+      }),
+      timeoutMs: 20,
+      track: (pending) => {
+        cleanup = pending;
+      },
+    });
+    expect(result.steps[0]).toMatchObject({ errorName: 'TimeoutError' });
+    expect(result.steps[3]).toMatchObject({ status: 'passed' });
+    // The slow write lands after the check answered and its delete ran.
+    finishWrite();
+    expect(files.size).toBe(1);
+    expect(cleanup).toBeDefined();
+    await cleanup;
+    expect(files.size).toBe(0);
+  });
+
+  it('keeps a disk busy until a late write has been cleaned up, so a second check cannot write beside it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    cleanup.push(async () => vi.useRealTimers());
+    const files = new Map<string, string>();
+    const pendingWrites: (() => void)[] = [];
+    const put = vi.fn(
+      (key: string, content: string) =>
+        new Promise<void>((resolve) => {
+          pendingWrites.push(() => {
+            files.set(key, content);
+            resolve();
+          });
+        }),
+    );
+    const container = new ServiceContainer();
+    container.instance(
+      driveManagerToken,
+      scriptedDrive({
+        put,
+        get: async (key: string) => files.get(key),
+        delete: async (key: string) => {
+          files.delete(key);
+        },
+      }),
+    );
+    const { check } = storageRouteState({
+      container,
+      config: { get: () => undefined },
+      paths: { rootDir: '/tmp' },
+    } as unknown as AppPluginApplication);
+    const first = check(localDisk());
+    await vi.advanceTimersByTimeAsync(CHECK_STEP_TIMEOUT_MS);
+    const result = await first;
+    expect(result.steps[0]).toMatchObject({ errorName: 'TimeoutError' });
+    // While the write is still running, another check joins the finished one instead of writing again.
+    expect(await check(localDisk())).toBe(result);
+    expect(put).toHaveBeenCalledTimes(1);
+    pendingWrites[0]();
+    await vi.waitFor(() => expect(files.size).toBe(0));
+    await vi.advanceTimersByTimeAsync(0);
+    const next = check(localDisk());
+    expect(put).toHaveBeenCalledTimes(2);
+    pendingWrites[1]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await next).ok).toBe(true);
   });
 
   it('reports DELETE_FAILED when the cleanup after a partial write fails too', async () => {

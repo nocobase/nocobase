@@ -22,6 +22,11 @@ function: File upload and storage
     "expected": "The upload is refused with a message naming the size limit, and no attachment is added to the record."
   },
   {
+    "key": "files.batch-over-limit",
+    "title": "A user uploads more files at once than the storage allows",
+    "expected": "The whole batch is refused with a message naming the file limit, and none of its files is added to the record."
+  },
+  {
     "key": "files.remove",
     "title": "A user removes an attachment from a record",
     "expected": "The file is no longer listed on that record after refresh.",
