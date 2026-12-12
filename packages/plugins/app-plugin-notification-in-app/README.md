@@ -41,7 +41,7 @@ The write methods take no body and need no token of their own. A write authentic
 
 `GET /api/notificationInApp/messages/unreadCount?byCategory=true` also answers `categories: [{ category, count }]`, the unread messages per category; messages without a category have no `category` key. The inbox page takes each category's name from `GET /api/notifications/preferences`.
 
-Durable inbox mutations publish a user-scoped realtime invalidation event. Clients use that event as a refetch signal and continue to treat the HTTP API as the authoritative inbox state.
+Durable inbox mutations publish a user-scoped realtime `inbox.changed` event that carries the recipient's new unread count (`unreadCount`) when the server could count it. Clients set the badge from that count without a request and refetch only the lists; an event without it is a refetch signal for every inbox query. The HTTP API stays the authoritative inbox state.
 
 Every operation runs behind the authentication plugin's `auth.required()` and takes the user only from its Better Auth session, never from the NocoBase session, so signing out ends inbox access at once. Reads and writes are constrained to that user; another user's message is reported as not found. Failures use the application's standard error body with domain `notificationInApp`; clients branch on `reason`:
 
@@ -66,7 +66,7 @@ Every operation runs behind the authentication plugin's `auth.required()` and ta
 | `useInboxUnreadByCategory()`         | The unread count of each category                                                                                                                     |
 | `useInboxUnreadCount()`              | The unread count                                                                                                                                      |
 | `useInboxActions()`                  | `{ mark(id, action), readAll(), pending }`: updates the cached list and count at once, restores them if the server refuses, refetches settled         |
-| `useInboxRefresh(extraTopics?)`      | Invalidates `inboxKeys.all` on the plugin's realtime signal, on reconnection and on window focus, and on each of `extraTopics`                        |
+| `useInboxRefresh(extraTopics?)`      | Sets the unread count an event carries and refreshes the lists; refreshes `inboxKeys.all` on other events, on reconnection and on `extraTopics`       |
 
 ```tsx
 import {

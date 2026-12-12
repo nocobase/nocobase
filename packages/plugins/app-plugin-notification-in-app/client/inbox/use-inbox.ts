@@ -13,13 +13,13 @@ import {
   useService,
 } from '@nocobase/app-client';
 import {
-  hashKey,
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type InfiniteData,
+  type Query,
   type QueryClient,
   type QueryKey,
   type UseInfiniteQueryResult,
@@ -90,11 +90,19 @@ export function useInboxItems(
 /** How many of the viewer's messages are unread. */
 export function useInboxUnreadCount(): UseQueryResult<number> {
   const client = useApiClient();
+  const queryClient = useQueryClient();
   const ready = useInboxReadiness();
   return useQuery({
     enabled: ready,
     queryKey: inboxKeys.unread,
-    queryFn: ({ signal }) => fetchUnreadCount(client, signal),
+    queryFn: async ({ signal }) => {
+      const before = pushedCounts.get(queryClient);
+      const count = await fetchUnreadCount(client, signal);
+      // A count pushed while this read was in flight is newer than the answer; keep the pushed one.
+      return pushedCounts.get(queryClient) === before
+        ? count
+        : (queryClient.getQueryData<number>(inboxKeys.unread) ?? count);
+    },
     retry: false,
     staleTime: 30_000,
   });
@@ -251,7 +259,14 @@ export function useInboxReadiness(
   ]);
 }
 
-const unreadHash = hashKey(inboxKeys.unread);
+/** Marks each unread count pushed into a client, so a read that started before the push cannot overwrite it. */
+const pushedCounts = new WeakMap<QueryClient, object>();
+
+/** The inbox queries a pushed unread count leaves to refresh: the lists and the counts per category. */
+function isListQuery(query: Query): boolean {
+  const part = query.queryKey[2];
+  return part === inboxKeys.items[2] || part === inboxKeys.unreadByCategory[2];
+}
 
 const refreshOwners = new WeakMap<
   QueryClient,
@@ -260,10 +275,11 @@ const refreshOwners = new WeakMap<
 
 /**
  * Keeps the inbox queries current from realtime events: a message arrives, is read or deleted, or the realtime
- * connection reopens. An event carrying the unread count sets the count without reading it. Focusing the window
- * reads nothing; only while the connection is unavailable does a page becoming visible read stale queries again.
- * `extraTopics` are further realtime topics whose events refresh it too, such as an application's own topic for
- * what it adds to each message.
+ * connection reopens. An event carrying the unread count sets the count without reading it and refreshes only the
+ * lists and the counts per category, which costs nothing while none is open. Focusing the window reads nothing; only
+ * while the connection is unavailable does a page becoming visible read stale queries again. `extraTopics` are
+ * further realtime topics whose events refresh it too, such as an application's own topic for what it adds to each
+ * message.
  */
 export function useInboxRefresh(extraTopics: readonly string[] = []): void {
   const realtime = useService(realtimeClientToken);
@@ -281,25 +297,38 @@ export function useInboxRefresh(extraTopics: readonly string[] = []): void {
     }
     let shared = owners.get(topics);
     if (!shared) {
-      const scheduled = createRealtimeRefresh((signal) =>
-        refreshRealtimeQueries(
-          queryClient,
-          { queryKey: inboxKeys.all },
-          signal,
-        ),
-      );
-      // An event carrying the unread count updates the badge directly; only the other inbox queries are refreshed,
-      // which costs nothing while no list is open.
-      const others = createRealtimeRefresh((signal) =>
-        refreshRealtimeQueries(
-          queryClient,
-          {
-            queryKey: inboxKeys.all,
-            predicate: (query) => query.queryHash !== unreadHash,
-          },
-          signal,
-        ),
-      );
+      // One scheduler, so a batch of events and a reconnection read each query once. A read is narrowed to the lists
+      // only when every request since the last one came from an event that carried the unread count; anything else,
+      // such as coming back online or a retry after a failed read, reads everything.
+      let next: 'lists' | 'all' | undefined;
+      const scheduled = createRealtimeRefresh(async (signal) => {
+        const lists = next === 'lists';
+        next = undefined;
+        try {
+          await refreshRealtimeQueries(
+            queryClient,
+            lists
+              ? { queryKey: inboxKeys.all, predicate: isListQuery }
+              : { queryKey: inboxKeys.all },
+            signal,
+          );
+        } catch (error) {
+          next = lists ? (next ?? 'lists') : 'all';
+          throw error;
+        }
+      });
+      const requestAll = (): void => {
+        next = 'all';
+        scheduled.request();
+      };
+      const requestLists = (): void => {
+        next ??= 'lists';
+        scheduled.request();
+      };
+      // The scheduler reads once by itself when the browser comes back online; that read must include the count.
+      const wakeOnline = (): void => {
+        next = 'all';
+      };
       // Without a working connection no event arrives, so a visible page reads stale queries again.
       let fallback = false;
       const wakeFallback = (): void => {
@@ -313,6 +342,7 @@ export function useInboxRefresh(extraTopics: readonly string[] = []): void {
       const barrier = watchReadiness(realtime, topics.split('\n'), {
         onRecovery: () => {
           fallback = false;
+          next = 'all';
           scheduled.retry();
         },
         onPending: () => {
@@ -323,7 +353,7 @@ export function useInboxRefresh(extraTopics: readonly string[] = []): void {
         },
         onEvent: (topic, event) => {
           if (topic !== IN_APP_NOTIFICATION_REALTIME_TOPIC) {
-            scheduled.request();
+            requestAll();
             return;
           }
           const payload = event.payload as Partial<
@@ -332,25 +362,27 @@ export function useInboxRefresh(extraTopics: readonly string[] = []): void {
           if (payload?.kind !== 'inbox.changed') return;
           const count = payload.unreadCount;
           if (typeof count !== 'number' || !Number.isFinite(count)) {
-            scheduled.request();
+            requestAll();
             return;
           }
+          pushedCounts.set(queryClient, {});
           queryClient.setQueryData<number>(
             inboxKeys.unread,
             Math.max(0, count),
           );
-          others.request();
+          requestLists();
         },
       });
 
       document.addEventListener('visibilitychange', wakeFallback);
+      window.addEventListener('online', wakeOnline);
       shared = {
         count: 0,
         close: () => {
           barrier.close();
           document.removeEventListener('visibilitychange', wakeFallback);
+          window.removeEventListener('online', wakeOnline);
           scheduled.close();
-          others.close();
         },
       };
       owners.set(topics, shared);
