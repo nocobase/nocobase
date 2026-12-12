@@ -346,7 +346,7 @@ describe('the transport', () => {
     expect(clients.calls[0]).toContain('"servername":"dc1.example.test"');
   });
 
-  it('presents the client certificate on LDAPS and StartTLS alike, and names how a server refuses it', async () => {
+  it('presents the client certificate on LDAPS and StartTLS alike, and names how a server refuses it without giving up failover', async () => {
     const certificate = {
       cert: '-----BEGIN CERTIFICATE-----\nclient\n',
       key: '-----BEGIN PRIVATE KEY-----\nclient\n',
@@ -373,8 +373,57 @@ describe('the transport', () => {
       JSON.parse(startTls.calls[0]!.replace(/^startTLS /u, '')),
     ).toMatchObject(certificate);
 
-    // A server demanding a certificate closes the connection in the handshake, or, with TLS 1.3, before the first
-    // answer; told apart by whether one was presented.
+    // A definite certificate alert fails at once, read from the original error, whether StartTLS or the first bind
+    // (LDAPS) meets it; another alert is an ordinary TLS failure.
+    const alert = (code: string) => () =>
+      Promise.reject(Object.assign(new Error('alert'), { code }));
+    for (const [url, answers, presented, expected] of [
+      [
+        'ldap://dc1.example.test',
+        { startTLS: alert('ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED') },
+        undefined,
+        { stage: 'tls', code: 'CLIENT_CERT_REQUIRED' },
+      ],
+      [
+        'ldaps://dc1.example.test',
+        { bind: alert('ERR_SSL_TLSV1_ALERT_UNKNOWN_CA') },
+        certificate,
+        { stage: 'tls', code: 'CLIENT_CERT_REJECTED' },
+      ],
+      [
+        'ldap://dc1.example.test',
+        { startTLS: alert('ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION') },
+        certificate,
+        { stage: 'tls', code: 'STARTTLS_FAILED' },
+      ],
+    ] as const) {
+      const clients = scriptedClients(
+        'startTLS' in answers ? { startTLS: answers.startTLS } : {},
+      );
+      const createClient = (options: ClientOptions): Client => {
+        const client = clients.createClient(options);
+        return 'bind' in answers
+          ? Object.assign(client, { bind: answers.bind })
+          : client;
+      };
+      expect(
+        await failure(
+          directory(
+            {
+              url: [url, url.replace('dc1', 'dc2')],
+              startTls: url.startsWith('ldap:'),
+              ...SERVICE,
+            },
+            { createClient, clientCertificate: () => presented },
+          ).authenticate('alice', 'alice-password'),
+        ),
+      ).toMatchObject(expected);
+      expect(clients.options).toHaveLength(1);
+    }
+
+    // A connection closed in the handshake, or with TLS 1.3 before the first answer, is how a server demanding a
+    // certificate may end it, and how a network failure ends it too: the next server is tried, and only when every
+    // one fails is the certificate named as a possible cause.
     const handshake = () =>
       Promise.reject(
         Object.assign(
@@ -390,34 +439,51 @@ describe('the transport', () => {
           'Connection closed before message response was received. Message type: BindRequest (0x60)',
         ),
       );
-    for (const [answers, presented, code] of [
-      [{ startTLS: handshake }, undefined, 'CLIENT_CERT_REQUIRED'],
-      [{ startTLS: handshake }, certificate, 'CLIENT_CERT_REJECTED'],
-      [{ bind: closed }, certificate, 'CLIENT_CERT_REJECTED'],
-    ] as const) {
-      const clients = scriptedClients({ startTLS: answers.startTLS });
-      const createClient = (options: ClientOptions): Client => {
-        const client = clients.createClient(options);
-        return 'bind' in answers
-          ? Object.assign(client, { bind: answers.bind })
-          : client;
-      };
-      const error = await failure(
-        directory(
+    for (const presented of [undefined, certificate]) {
+      for (const failing of [{ startTLS: handshake }, { bind: closed }]) {
+        // The first server fails that way, the second answers.
+        const clients = scriptedClients();
+        let opened = 0;
+        const createClient = (options: ClientOptions): Client => {
+          const client = clients.createClient(options);
+          opened += 1;
+          return opened === 1 ? Object.assign(client, failing) : client;
+        };
+        const user = await directory(
           {
             url: ['ldap://dc1.example.test', 'ldap://dc2.example.test'],
             startTls: true,
             ...SERVICE,
           },
-          {
-            createClient,
-            clientCertificate: () => presented,
-          },
-        ).authenticate('alice', 'alice-password'),
-      );
-      expect(error).toMatchObject({ stage: 'tls', code });
-      // The other servers demand the same certificate: no failover.
-      expect(clients.options).toHaveLength(1);
+          { createClient, clientCertificate: () => presented },
+        ).authenticate('alice', 'alice-password');
+        expect(user.dn).toBe(ALICE.dn);
+        expect(clients.options.map((option) => option.url)).toEqual([
+          'ldap://dc1.example.test',
+          'ldap://dc2.example.test',
+        ]);
+        // Every server fails that way.
+        const all = scriptedClients();
+        const error = await failure(
+          directory(
+            {
+              url: ['ldap://dc1.example.test', 'ldap://dc2.example.test'],
+              startTls: true,
+              ...SERVICE,
+            },
+            {
+              createClient: (options) =>
+                Object.assign(all.createClient(options), failing),
+              clientCertificate: () => presented,
+            },
+          ).authenticate('alice', 'alice-password'),
+        );
+        expect(all.options).toHaveLength(2);
+        expect(error).toMatchObject({
+          stage: 'tls',
+          code: presented ? 'CLIENT_CERT_REJECTED' : 'CLIENT_CERT_REQUIRED',
+        });
+      }
     }
 
     // A file that cannot be read is a configuration problem, found before connecting.

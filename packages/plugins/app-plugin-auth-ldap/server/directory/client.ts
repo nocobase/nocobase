@@ -340,6 +340,8 @@ interface Connection {
   readonly client: Client;
   readonly endpoint: LdapEndpoint;
   readonly deadline: number;
+  /** Whether TLS presents a client certificate on this connection. */
+  readonly presented: boolean;
   /** Set by the first close, which every later one awaits. */
   closing?: Promise<void>;
 }
@@ -729,6 +731,9 @@ export class LdapDirectory {
     if (endpoints.length === 0)
       throw new DirectoryUnavailableError('config', 'NO_SERVER');
     let lastError: unknown;
+    // What the last server's failure may say about the client certificate, when it ended the way a server demanding one
+    // ends a connection; only a hint, since an ordinary network failure looks the same.
+    let certificateHint: DirectoryCode | undefined;
     let triedEncrypted = false;
     for (const [index, endpoint] of endpoints.entries()) {
       const encrypted = endpoint.secure || this.settings.startTls;
@@ -749,7 +754,8 @@ export class LdapDirectory {
         // Only for LDAPS: a client given tlsOptions speaks TLS even on an ldap:// URL.
         ...(endpoint.secure && tlsOptions ? { tlsOptions } : {}),
       });
-      const connection: Connection = { client, endpoint, deadline };
+      const presented = Boolean(tlsOptions?.cert);
+      const connection: Connection = { client, endpoint, deadline, presented };
       try {
         if (this.settings.startTls && !endpoint.secure) {
           try {
@@ -757,6 +763,8 @@ export class LdapDirectory {
               client.startTLS(tlsOptions),
             );
           } catch (error) {
+            const alert = certificateAlert(error, presented);
+            if (alert) throw alert;
             if (isTransportError(error)) throw error;
             throw error instanceof DirectoryUnavailableError
               ? error
@@ -768,10 +776,12 @@ export class LdapDirectory {
         return connection;
       } catch (error) {
         await this.close(connection);
-        const refusal = encrypted
-          ? clientCertificateRefusal(error, Boolean(tlsOptions?.cert))
-          : undefined;
-        if (refusal) throw refusal;
+        if (
+          error instanceof DirectoryUnavailableError &&
+          (error.code === 'CLIENT_CERT_REQUIRED' ||
+            error.code === 'CLIENT_CERT_REJECTED')
+        )
+          throw error;
         if (
           error instanceof DirectoryUnavailableError &&
           error.stage === 'bind'
@@ -787,8 +797,16 @@ export class LdapDirectory {
         )
           throw unavailableOrRefused(error);
         lastError = error;
+        certificateHint =
+          encrypted && possibleCertificateRefusal(error)
+            ? presented
+              ? 'CLIENT_CERT_REJECTED'
+              : 'CLIENT_CERT_REQUIRED'
+            : undefined;
       }
     }
+    if (certificateHint)
+      throw new DirectoryUnavailableError('tls', certificateHint);
     throw unavailable('connect', lastError, 'LDAP_RESULT');
   }
 
@@ -803,6 +821,8 @@ export class LdapDirectory {
         ),
       );
     } catch (error) {
+      const alert = certificateAlert(error, connection.presented);
+      if (alert) throw alert;
       if (isTransportError(error) || error instanceof DirectoryUnavailableError)
         throw error;
       if (error instanceof ResultCodeError && error.code === 49)
@@ -823,6 +843,8 @@ export class LdapDirectory {
         connection.client.bind(dn, password),
       );
     } catch (error) {
+      const alert = certificateAlert(error, connection.presented);
+      if (alert) throw alert;
       if (isTransportError(error) || error instanceof DirectoryUnavailableError)
         throw error;
       if (
@@ -1104,26 +1126,44 @@ function rangedKeys(entry: Entry, attribute: string): string[] {
 }
 
 /**
- * How a server that demands a client certificate refuses a connection: a TLS alert from the server, the connection
- * closed during the handshake, or, with TLS 1.3, where the client finishes its side of the handshake first, closed
- * before the first answer. Told apart as "none presented" and "the one presented refused"; `undefined` for anything
- * else. A server that cannot be reached at all fails before TLS and is not one of these.
+ * The TLS alerts by which a server says it wants a client certificate, or does not accept the one presented. Other
+ * alerts (a protocol version, a cipher) say nothing about the client certificate.
  */
-function clientCertificateRefusal(
+const CERTIFICATE_ALERTS = new Set([
+  'ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED',
+  'ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE',
+  'ERR_SSL_SSLV3_ALERT_UNSUPPORTED_CERTIFICATE',
+  'ERR_SSL_SSLV3_ALERT_CERTIFICATE_REVOKED',
+  'ERR_SSL_SSLV3_ALERT_CERTIFICATE_EXPIRED',
+  'ERR_SSL_SSLV3_ALERT_CERTIFICATE_UNKNOWN',
+  'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA',
+]);
+
+/**
+ * A server's definite refusal of the client certificate: a certificate alert, read from the original error before
+ * anything turns it into a generic TLS failure. It fails the connection at once, since every server of a directory
+ * demands the same certificate.
+ */
+function certificateAlert(
   error: unknown,
   presented: boolean,
 ): DirectoryUnavailableError | undefined {
-  const code = errorCode(error) ?? '';
-  const message = errorMessage(error);
-  const refused =
-    /^ERR_SSL_.*_ALERT_/u.test(code) ||
-    /before secure TLS connection was established|Connection closed before message response/iu.test(
-      message,
-    );
-  if (!refused) return undefined;
+  if (!CERTIFICATE_ALERTS.has(errorCode(error) ?? '')) return undefined;
   return new DirectoryUnavailableError(
     'tls',
     presented ? 'CLIENT_CERT_REJECTED' : 'CLIENT_CERT_REQUIRED',
+  );
+}
+
+/**
+ * Whether a connection ended the way a server demanding a client certificate may end it without an alert the client
+ * sees: closed during the handshake, or, with TLS 1.3, where the client finishes its side first, before the first
+ * answer. An ordinary network failure looks the same, so it moves on to the next server like one, and only names the
+ * certificate as a possible cause once every server has failed.
+ */
+function possibleCertificateRefusal(error: unknown): boolean {
+  return /before secure TLS connection was established|Connection closed before message response/iu.test(
+    errorMessage(error),
   );
 }
 
