@@ -1,7 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import { createServer } from 'node:net';
-import { Readable } from 'node:stream';
 import { expect, it, vi } from 'vitest';
 import {
   isPlaceholderContact,

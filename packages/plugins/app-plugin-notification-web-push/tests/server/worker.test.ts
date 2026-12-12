@@ -5,7 +5,8 @@ import { expect, it, vi } from 'vitest';
 
 async function worker(
   storage?: ReturnType<typeof memoryIndexedDB>,
-  options: PushWorkerOptions = { title: 'Application' },
+  options: PushWorkerOptions & { api?: string } = { title: 'Application' },
+  fetch: typeof globalThis.fetch = vi.fn(),
 ) {
   const handlers = new Map<string, (event: unknown) => void>();
   const existing = {
@@ -19,9 +20,17 @@ async function worker(
     matchAll: vi.fn(async () => [existing]),
     openWindow: vi.fn(),
   };
+  const subscription = { unsubscribe: vi.fn(async () => true) };
   const registration = {
     scope: 'https://app.example.test/nested/app/',
     showNotification: vi.fn(async () => undefined),
+    getNotifications: vi.fn(async () => []),
+    pushManager: {
+      getSubscription: vi.fn(async () => subscription),
+      subscribe: vi.fn(async (_options: object) => ({
+        toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/new' }),
+      })),
+    },
   };
   const navigator = {
     setAppBadge: vi.fn(async (_count: number) => undefined),
@@ -30,6 +39,7 @@ async function worker(
   const self = {
     navigator,
     registration,
+    location: { origin: 'https://app.example.test' },
     clients,
     addEventListener: (name: string, handler: (event: unknown) => void) =>
       handlers.set(name, handler),
@@ -44,6 +54,8 @@ async function worker(
   vm.runInNewContext(workerSource(options), {
     self,
     URL,
+    atob,
+    fetch,
     indexedDB: storage ?? indexedDB,
   });
   const dispatch = async (kind: string, extra: object) => {
@@ -56,7 +68,14 @@ async function worker(
     });
     await complete;
   };
-  return { dispatch, existing, clients, registration, navigator };
+  return {
+    dispatch,
+    existing,
+    clients,
+    registration,
+    navigator,
+    subscription,
+  };
 }
 
 it('always displays an incoming push, including with a visible window, as WebKit requires', async () => {
@@ -242,4 +261,90 @@ it('asks open windows to set the badge again after a push sets it', async () => 
     },
   });
   expect(f.existing.postMessage).toHaveBeenCalledOnce();
+});
+
+it('opens the application home for a malformed click URL instead of failing the click', async () => {
+  const { dispatch, existing } = await worker();
+  await dispatch('notificationclick', {
+    notification: { close: vi.fn(), data: { url: 'http://[' } },
+  });
+  expect(existing.navigate).toHaveBeenCalledWith(
+    'https://app.example.test/nested/app/',
+  );
+});
+
+it('saves a subscription the browser renewed for the person who turned push on, and tells open pages', async () => {
+  const storage = memoryIndexedDB();
+  const fetch = vi.fn(
+    async () =>
+      new Response(JSON.stringify({ data: { id: 'renewed-device' } }), {
+        status: 200,
+      }),
+  );
+  const { dispatch, registration, existing } = await worker(
+    storage,
+    { title: 'Application', api: '/nested/app/api' },
+    fetch,
+  );
+  // Without stored device details, a renewal waits until the person turns push on again.
+  await dispatch('pushsubscriptionchange', {});
+  expect(fetch).not.toHaveBeenCalled();
+  const opening = storage.open('nocobase:push-device:/nested/app/') as {
+    result: {
+      transaction(name: string): {
+        objectStore(): { put(value: object): unknown };
+      };
+    };
+    onupgradeneeded?: () => void;
+    onsuccess?: () => void;
+  };
+  await new Promise<void>((resolve) => {
+    opening.onupgradeneeded = () =>
+      (
+        opening.result as unknown as {
+          createObjectStore(name: string): void;
+        }
+      ).createObjectStore('device');
+    opening.onsuccess = () => {
+      opening.result.transaction('device').objectStore().put({
+        id: 'current',
+        userId: 'alice',
+        name: 'Work laptop',
+        locale: 'en-US',
+        key: 'AQAB',
+      });
+      resolve();
+    };
+  });
+  await dispatch('pushsubscriptionchange', {});
+  const [request] = registration.pushManager.subscribe.mock.calls[0]! as [
+    { userVisibleOnly: boolean; applicationServerKey: Uint8Array },
+  ];
+  expect(request.userVisibleOnly).toBe(true);
+  // The stored key is base64url without padding.
+  expect([...request.applicationServerKey]).toEqual([1, 0, 1]);
+  const [url, init] = fetch.mock.calls[0]! as unknown as [URL, RequestInit];
+  expect(url.href).toBe(
+    'https://app.example.test/nested/app/api/webPush/subscriptions',
+  );
+  expect(init).toMatchObject({ method: 'POST', credentials: 'same-origin' });
+  expect(JSON.parse(init.body as string)).toEqual({
+    name: 'Work laptop',
+    locale: 'en-US',
+    subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/new' },
+  });
+  expect(existing.postMessage).toHaveBeenCalledWith({
+    kind: 'webPush.device',
+    base: '/nested/app/',
+    userId: 'alice',
+    id: 'renewed-device',
+  });
+});
+
+it('clears the icon badge and the account’s stored state at sign-out', async () => {
+  const storage = memoryIndexedDB();
+  const { dispatch, navigator, subscription } = await worker(storage);
+  await dispatch('message', { data: { kind: 'webPush.logout' } });
+  expect(subscription.unsubscribe).toHaveBeenCalledOnce();
+  expect(navigator.clearAppBadge).toHaveBeenCalledOnce();
 });

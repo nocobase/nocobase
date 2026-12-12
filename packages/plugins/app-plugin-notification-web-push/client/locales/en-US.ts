@@ -39,6 +39,8 @@ const messages = {
     'The push service is limiting requests. Try again later.',
   'push.testGateway':
     'The push service could not accept the test notification. Try again later.',
+  'push.deviceLimit':
+    'You have reached the maximum number of devices. Remove a device you no longer use, then try again.',
   'push.failed': 'Unable to update push notifications. Please try again.',
   'push.loadingFailed': 'Unable to load devices. Please try again.',
   'push.retry': 'Retry',

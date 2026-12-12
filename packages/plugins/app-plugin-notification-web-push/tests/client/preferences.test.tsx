@@ -77,7 +77,11 @@ async function show({
   };
   vi.stubGlobal('Notification', notification);
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(CHROME_MAC);
-  const subscription = { toJSON: () => ({ endpoint: 'https://push.test/1' }) };
+  const subscription = {
+    // The browser's subscription was made for the server's current key, `AQAB`.
+    options: { applicationServerKey: new Uint8Array([1, 0, 1]).buffer },
+    toJSON: () => ({ endpoint: 'https://push.test/1' }),
+  };
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: {

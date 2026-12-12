@@ -35,8 +35,9 @@ import {
   defaultDeviceName,
   permissionChanged,
   registerWorker,
-  rememberDevice,
+  subscribeDevice,
   unsubscribeDevice,
+  workerReady,
   type PushDevice,
 } from '../browser.js';
 import { usePush, type PushBlocker } from './use-push.js';
@@ -55,6 +56,7 @@ const errorMessages = new Map([
   ['PUSH_GATEWAY_AUTH', 'push.testGatewayAuth'],
   ['PUSH_GATEWAY_LIMITED', 'push.testGatewayLimited'],
   ['PUSH_GATEWAY', 'push.testGateway'],
+  ['PUSH_DEVICE_LIMIT_REACHED', 'push.deviceLimit'],
 ]);
 
 /** What each device row is doing, so one row's work never locks another. */
@@ -158,28 +160,15 @@ export function PushPreferences(): ReactElement {
       permissionChanged();
       if (permission !== 'granted') return;
       const registration = await registerWorker(base);
-      await navigator.serviceWorker.ready;
-      const publicKey = Uint8Array.from(
-        atob(key.data!.replace(/-/gu, '+').replace(/_/gu, '/')),
-        (char) => char.charCodeAt(0),
-      );
-      const subscription =
-        (await registration.pushManager.getSubscription()) ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: publicKey,
-        }));
+      await workerReady();
       fallback = 'push.failed';
-      const result = await api.request<{ data: PushDevice }>({
-        method: 'POST',
-        path: `webPush/subscriptions`,
-        json: {
-          name: name.trim() || placeholder,
-          locale,
-          subscription: subscription.toJSON(),
-        },
+      await subscribeDevice(api, registration, {
+        base,
+        userId,
+        publicKey: key.data!,
+        name: name.trim() || placeholder,
+        locale,
       });
-      rememberDevice(base, userId, result.data.id);
       await devices.refetch();
       setName('');
       toaster.show({ type: 'success', title: t('push.subscribed') });
@@ -345,7 +334,7 @@ export function PushPreferences(): ReactElement {
                             async () => {
                               await api.request({
                                 method: 'POST',
-                                path: `webPush/subscriptions/${device.id}/test`,
+                                path: `webPush/subscriptions/${encodeURIComponent(device.id)}/test`,
                               });
                             },
                             'push.testSent',
@@ -377,7 +366,7 @@ export function PushPreferences(): ReactElement {
                             async () => {
                               await api.request({
                                 method: 'PATCH',
-                                path: `webPush/subscriptions/${device.id}`,
+                                path: `webPush/subscriptions/${encodeURIComponent(device.id)}`,
                                 json: { enabled },
                               });
                               window.dispatchEvent(
@@ -447,7 +436,7 @@ export function PushPreferences(): ReactElement {
                     else
                       await api.request({
                         method: 'DELETE',
-                        path: `webPush/subscriptions/${device.id}`,
+                        path: `webPush/subscriptions/${encodeURIComponent(device.id)}`,
                       });
                   },
                   'push.removed',

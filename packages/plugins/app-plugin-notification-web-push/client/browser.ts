@@ -1,4 +1,4 @@
-import type { ApiClient } from '@nocobase/app-client';
+import { ApiClientError, type ApiClient } from '@nocobase/app-client';
 
 export interface PushDevice {
   id: string;
@@ -33,12 +33,36 @@ export function rememberDevice(
   window.dispatchEvent(new Event('nocobase:push-device'));
 }
 const listening = new WeakSet<ServiceWorkerContainer>();
-/** Opens a clicked notification's target in a window the worker could not navigate itself. */
-function listenForNavigation(container: ServiceWorkerContainer): void {
-  if (listening.has(container)) return;
+/**
+ * Follows the push worker's messages for as long as the page is open: opens a clicked notification's target in a
+ * window the worker could not navigate itself, and remembers the device the worker re-registered after the browser
+ * renewed its subscription. Mounted when the plugin starts, so a click works before the person opens the settings.
+ */
+export function listenForNavigation(
+  container: ServiceWorkerContainer | undefined = typeof navigator ===
+  'undefined'
+    ? undefined
+    : navigator.serviceWorker,
+): void {
+  if (!container || listening.has(container)) return;
   listening.add(container);
   container.addEventListener('message', (event) => {
-    const data = event.data as { kind?: unknown; url?: unknown } | null;
+    const data = event.data as {
+      kind?: unknown;
+      url?: unknown;
+      base?: unknown;
+      userId?: unknown;
+      id?: unknown;
+    } | null;
+    if (
+      data?.kind === 'webPush.device' &&
+      typeof data.base === 'string' &&
+      typeof data.userId === 'string' &&
+      typeof data.id === 'string'
+    ) {
+      rememberDevice(data.base, data.userId, data.id);
+      return;
+    }
     if (data?.kind !== 'webPush.navigate' || typeof data.url !== 'string')
       return;
     const url = new URL(data.url, window.location.href);
@@ -55,29 +79,231 @@ export function registerWorker(
     updateViaCache: 'none',
   });
 }
+
+/** The VAPID public key's bytes; base64url drops the padding `atob` needs. */
+export function decodeKey(key: string): Uint8Array<ArrayBuffer> {
+  const base64 = key.replace(/-/gu, '+').replace(/_/gu, '/');
+  return Uint8Array.from(
+    atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')),
+    (char) => char.charCodeAt(0),
+  );
+}
+
+/** Waits for the worker to activate, or fails rather than leaving the subscribe button spinning. */
+export function workerReady(
+  timeout = 10_000,
+): Promise<ServiceWorkerRegistration> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('The push worker did not start in time.')),
+      timeout,
+    );
+    navigator.serviceWorker.ready.then(
+      (registration) => {
+        clearTimeout(timer);
+        resolve(registration);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
+function sameKey(
+  current: ArrayBuffer | null | undefined,
+  key: Uint8Array,
+): boolean {
+  if (!current) return false;
+  const bytes = new Uint8Array(current);
+  return (
+    bytes.length === key.length && bytes.every((byte, i) => byte === key[i])
+  );
+}
+
+/**
+ * This browser's push subscription for the server's current key. A subscription made for an earlier key, after the
+ * server's VAPID key changed, is replaced, since the push service would refuse pushes signed with the new one.
+ */
+export async function subscribeBrowser(
+  registration: ServiceWorkerRegistration,
+  publicKey: string,
+  { renew = false }: { renew?: boolean } = {},
+): Promise<PushSubscription> {
+  const key = decodeKey(publicKey);
+  const existing = await registration.pushManager.getSubscription();
+  if (existing && !renew && sameKey(existing.options.applicationServerKey, key))
+    return existing;
+  await existing?.unsubscribe();
+  return registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: key,
+  });
+}
+
+/** What the worker needs to re-register this browser when the browser renews its subscription on its own. */
+interface StoredDevice {
+  readonly userId: string;
+  readonly name: string;
+  readonly locale: string;
+  readonly key: string;
+}
+function deviceStore(
+  base: string,
+  run: (store: IDBObjectStore) => void,
+): Promise<void> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve();
+  return new Promise((resolve) => {
+    const opening = indexedDB.open(`nocobase:push-device:${pushBase(base)}`, 1);
+    opening.onupgradeneeded = () =>
+      opening.result.createObjectStore('device', { keyPath: 'id' });
+    opening.onerror = () => resolve();
+    opening.onsuccess = () => {
+      const db = opening.result;
+      const tx = db.transaction('device', 'readwrite');
+      run(tx.objectStore('device'));
+      tx.oncomplete =
+        tx.onerror =
+        tx.onabort =
+          () => {
+            db.close();
+            resolve();
+          };
+    };
+  });
+}
+/** Keeps the signed-in person's device details for the worker; `null` forgets them at sign-out. */
+export async function storeDevice(
+  base: string,
+  device: StoredDevice | null,
+): Promise<void> {
+  await deviceStore(base, (store) => {
+    if (device) store.put({ id: 'current', ...device });
+    else store.delete('current');
+  });
+}
+
+/**
+ * Subscribes this browser for the signed-in person and saves it on the server. When the browser's subscription
+ * belongs to another account that used this browser before (`PUSH_OWNED`), it subscribes the browser afresh, which
+ * gives it a new endpoint the person owns.
+ */
+export async function subscribeDevice(
+  api: Pick<ApiClient, 'request'>,
+  registration: ServiceWorkerRegistration,
+  input: {
+    base: string;
+    userId: string;
+    publicKey: string;
+    name: string;
+    locale: string;
+  },
+): Promise<PushDevice> {
+  const save = async (subscription: PushSubscription) =>
+    (
+      await api.request<{ data: PushDevice }>({
+        method: 'POST',
+        path: 'webPush/subscriptions',
+        json: {
+          name: input.name,
+          locale: input.locale,
+          subscription: subscription.toJSON(),
+        },
+      })
+    ).data;
+  let device: PushDevice;
+  try {
+    device = await save(await subscribeBrowser(registration, input.publicKey));
+  } catch (error) {
+    if (!(error instanceof ApiClientError && error.reason === 'PUSH_OWNED'))
+      throw error;
+    device = await save(
+      await subscribeBrowser(registration, input.publicKey, { renew: true }),
+    );
+  }
+  rememberDevice(input.base, input.userId, device.id);
+  await storeDevice(input.base, {
+    userId: input.userId,
+    name: input.name,
+    locale: input.locale,
+    key: input.publicKey,
+  });
+  return device;
+}
+
+/**
+ * Removes this browser's device: deletes it on the server, then always unsubscribes the browser, closes its
+ * notifications, clears the icon badge and forgets the device, even when the server request fails. A device the
+ * server no longer has (`404`/`410`) counts as removed; any other server failure is rethrown after the local cleanup,
+ * so a caller signing out can ignore it.
+ */
 export async function unsubscribeDevice(
   api: Pick<ApiClient, 'request'>,
   base: string,
   userId: string,
 ): Promise<void> {
   const id = currentDevice(base, userId);
+  let failure: Error | undefined;
   if (id)
-    await api.request({
-      method: 'DELETE',
-      path: `webPush/subscriptions/${encodeURIComponent(id)}`,
-    });
-  if ('serviceWorker' in navigator) {
-    const registration = await navigator.serviceWorker.getRegistration(
-      pushBase(base),
-    );
-    await (await registration?.pushManager?.getSubscription())?.unsubscribe();
-    registration?.active?.postMessage({
-      kind: 'webPush.logout',
-    });
-    for (const notification of (await registration?.getNotifications?.()) ?? [])
-      notification.close();
+    try {
+      await api.request({
+        method: 'DELETE',
+        path: `webPush/subscriptions/${encodeURIComponent(id)}`,
+      });
+    } catch (error) {
+      if (!(
+        error instanceof ApiClientError &&
+        (error.status === 404 || error.status === 410)
+      ))
+        failure = error instanceof Error ? error : new Error(String(error));
+    }
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration(
+        pushBase(base),
+      );
+      await (await registration?.pushManager?.getSubscription())?.unsubscribe();
+      registration?.active?.postMessage({
+        kind: 'webPush.logout',
+      });
+      for (const notification of (await registration?.getNotifications?.()) ??
+        [])
+        notification.close();
+    }
+    await storeDevice(base, null);
+    await clearBadge(base);
+  } finally {
+    rememberDevice(base, userId, null);
   }
-  rememberDevice(base, userId, null);
+  if (failure) throw failure;
+}
+
+/** Clears the icon badge and forgets its newest revision, so the next account's counts are not held back. */
+async function clearBadge(base: string): Promise<void> {
+  if (typeof indexedDB !== 'undefined')
+    await new Promise<void>((resolve) => {
+      const opening = indexedDB.open(
+        `nocobase:push-badge-v2:${pushBase(base)}`,
+        1,
+      );
+      opening.onupgradeneeded = () =>
+        opening.result.createObjectStore('state', { keyPath: 'id' });
+      opening.onerror = () => resolve();
+      opening.onsuccess = () => {
+        const db = opening.result;
+        const tx = db.transaction('state', 'readwrite');
+        tx.objectStore('state').delete('badge');
+        tx.oncomplete =
+          tx.onerror =
+          tx.onabort =
+            () => {
+              db.close();
+              resolve();
+            };
+      };
+    });
+  await setAppBadge(base, 0);
 }
 
 /**

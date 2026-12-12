@@ -43,6 +43,8 @@ const koKR: LocaleResource<typeof enUS> = {
     '푸시 서비스가 요청을 제한하고 있습니다. 나중에 다시 시도해 주세요.',
   'push.testGateway':
     '푸시 서비스가 테스트 알림을 수락하지 못했습니다. 나중에 다시 시도해 주세요.',
+  'push.deviceLimit':
+    '등록할 수 있는 기기 수를 초과했습니다. 더 이상 사용하지 않는 기기를 제거한 후 다시 시도하세요.',
   'push.failed': '푸시 알림을 업데이트할 수 없습니다. 다시 시도하세요.',
   'push.loadingFailed': '기기를 불러올 수 없습니다. 다시 시도하세요.',
   'push.retry': '다시 시도',

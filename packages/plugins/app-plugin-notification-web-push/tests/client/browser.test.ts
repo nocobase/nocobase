@@ -1,5 +1,8 @@
+import { ApiClientError } from '@nocobase/app-client';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  decodeKey,
+  subscribeDevice,
   deviceKey,
   pushBase,
   registerWorker,
@@ -116,3 +119,123 @@ it('names a device after its browser and system from the user agent', () => {
   ).toBe('Safari · iPad');
   expect(defaultDeviceName('', 0)).toBe('Browser');
 });
+
+it('decodes unpadded base64url VAPID keys', () => {
+  expect([...decodeKey('AQAB')]).toEqual([1, 0, 1]);
+  expect([...decodeKey('-_8')]).toEqual([251, 255]);
+});
+
+function browserPush(key: number[]) {
+  const existing = {
+    options: { applicationServerKey: new Uint8Array(key).buffer },
+    unsubscribe: vi.fn(async () => true),
+    toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/old' }),
+  };
+  const fresh = {
+    options: { applicationServerKey: new Uint8Array([1, 0, 1]).buffer },
+    unsubscribe: vi.fn(async () => true),
+    toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/new' }),
+  };
+  const pushManager = {
+    getSubscription: vi.fn(async () => existing),
+    subscribe: vi.fn(async () => {
+      pushManager.getSubscription.mockResolvedValue(fresh);
+      return fresh;
+    }),
+  };
+  return {
+    existing,
+    pushManager,
+    registration: { pushManager } as unknown as ServiceWorkerRegistration,
+  };
+}
+const input = {
+  base: '/app/',
+  userId: 'alice',
+  publicKey: 'AQAB',
+  name: 'Laptop',
+  locale: 'en-US',
+};
+const endpoints = (request: ReturnType<typeof vi.fn>) =>
+  request.mock.calls.map(
+    ([call]) =>
+      (call as { json: { subscription: { endpoint: string } } }).json
+        .subscription.endpoint,
+  );
+
+it('keeps a subscription made for the current key and replaces one made for a rotated key', async () => {
+  const current = browserPush([1, 0, 1]);
+  const request = vi.fn(async () => ({ data: { id: 'device' } }));
+  await subscribeDevice({ request } as never, current.registration, input);
+  expect(current.pushManager.subscribe).not.toHaveBeenCalled();
+  expect(currentDevice('/app/', 'alice')).toBe('device');
+
+  const rotated = browserPush([9, 9, 9]);
+  request.mockClear();
+  await subscribeDevice({ request } as never, rotated.registration, input);
+  expect(rotated.existing.unsubscribe).toHaveBeenCalledOnce();
+  expect(endpoints(request)).toEqual([
+    'https://fcm.googleapis.com/fcm/send/new',
+  ]);
+});
+
+it('subscribes a browser afresh when its subscription belongs to the previous account', async () => {
+  const shared = browserPush([1, 0, 1]);
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(
+      new ApiClientError('Owned.', {
+        status: 403,
+        reason: 'PUSH_OWNED',
+        method: 'POST',
+        url: '/api/webPush/subscriptions',
+      }),
+    )
+    .mockResolvedValue({ data: { id: 'bob-device' } });
+  await subscribeDevice({ request } as never, shared.registration, {
+    ...input,
+    userId: 'bob',
+  });
+  expect(shared.existing.unsubscribe).toHaveBeenCalledOnce();
+  expect(endpoints(request)).toEqual([
+    'https://fcm.googleapis.com/fcm/send/old',
+    'https://fcm.googleapis.com/fcm/send/new',
+  ]);
+  expect(currentDevice('/app/', 'bob')).toBe('bob-device');
+});
+
+it.each([
+  [404, false],
+  [410, false],
+  [500, true],
+])(
+  'always unsubscribes the browser at sign-out when the server answers %s',
+  async (status, rethrown) => {
+    rememberDevice('/app/', 'alice', 'device/1');
+    const unsubscribe = vi.fn(async () => true);
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        getRegistration: async () => ({
+          pushManager: { getSubscription: async () => ({ unsubscribe }) },
+          getNotifications: async () => [],
+        }),
+      },
+    });
+    const request = vi.fn(async () => {
+      throw new ApiClientError('Failed.', {
+        status,
+        method: 'DELETE',
+        url: '/api/webPush/subscriptions/device%2F1',
+      });
+    });
+    const done = unsubscribeDevice({ request } as never, '/app/', 'alice');
+    if (rethrown) await expect(done).rejects.toMatchObject({ status });
+    else await done;
+    expect(request).toHaveBeenCalledWith({
+      method: 'DELETE',
+      path: 'webPush/subscriptions/device%2F1',
+    });
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(currentDevice('/app/', 'alice')).toBeNull();
+  },
+);

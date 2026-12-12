@@ -14,11 +14,17 @@ export interface PushWorkerOptions {
    */
   badge?: string;
 }
-export function workerSource(input: PushWorkerOptions = {}): string {
+export function workerSource(
+  input: PushWorkerOptions & {
+    /** The application's API root, such as `/main/api`, which renewed subscriptions are saved to. */
+    api?: string;
+  } = {},
+): string {
   const options = {
     title: input.title ?? 'Notification',
     icon: input.icon,
     badge: input.badge,
+    api: input.api,
   };
   return (
     `const options = ${JSON.stringify(options)};\n` +
@@ -33,10 +39,48 @@ self.addEventListener('activate', (event) =>
 
 function target(path) {
   const scope = new URL(self.registration.scope);
-  const url = new URL(path || scope.href, scope);
-  return url.origin === scope.origin && url.pathname.startsWith(scope.pathname)
-    ? url.href
-    : scope.href;
+  try {
+    const url = new URL(path || scope.href, scope);
+    return url.origin === scope.origin && url.pathname.startsWith(scope.pathname)
+      ? url.href
+      : scope.href;
+  } catch {
+    // A malformed URL opens the application home instead of breaking the click.
+    return scope.href;
+  }
+}
+
+/** Runs \`run\` on one object store of this scope's database, resolving with its request's result. */
+function store(name, table, run) {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const base = new URL(self.registration.scope).pathname;
+    const opening = indexedDB.open(\`\${name}:\${base}\`, 1);
+    opening.onupgradeneeded = () =>
+      opening.result.createObjectStore(table, { keyPath: 'id' });
+    opening.onerror = () => resolve(undefined);
+    opening.onsuccess = () => {
+      const db = opening.result;
+      const tx = db.transaction(table, 'readwrite');
+      const request = run(tx.objectStore(table));
+      tx.oncomplete = () => {
+        db.close();
+        resolve(request?.result);
+      };
+      tx.onerror = tx.onabort = () => {
+        db.close();
+        resolve(undefined);
+      };
+    };
+  });
+}
+
+function decodeKey(key) {
+  const base64 = key.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(
+    atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')),
+    (char) => char.charCodeAt(0),
+  );
 }
 
 function record(data) {
@@ -166,6 +210,54 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
+/**
+ * The browser renewed or dropped the subscription on its own. Subscribe again with the key the page used and save
+ * it for the person who turned push on here, signed in with this browser's session; the old endpoint expires.
+ */
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      const device = await store('nocobase:push-device', 'device', (devices) =>
+        devices.get('current'),
+      );
+      if (!device || !options.api) return;
+      const subscription =
+        event.newSubscription ??
+        (await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeKey(device.key),
+        }));
+      const response = await fetch(
+        new URL(\`\${options.api.replace(/\\/+$/, '')}/webPush/subscriptions\`, self.location.origin),
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            name: device.name,
+            locale: device.locale,
+            subscription: subscription.toJSON(),
+          }),
+        },
+      );
+      if (!response.ok) return;
+      const saved = (await response.json())?.data;
+      if (typeof saved?.id !== 'string') return;
+      // An open page updates which device is this browser.
+      for (const client of await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      }))
+        client.postMessage({
+          kind: 'webPush.device',
+          base: self.registration.scope.replace(self.location.origin, ''),
+          userId: device.userId,
+          id: saved.id,
+        });
+    })().catch(() => undefined),
+  );
+});
+
 self.addEventListener('message', (event) => {
   if (event.data?.kind === 'webPush.logout')
     event.waitUntil(
@@ -175,6 +267,10 @@ self.addEventListener('message', (event) => {
         )?.unsubscribe();
         for (const notification of await self.registration.getNotifications())
           notification.close();
+        // The next account starts without this one's icon count, badge revision or device details.
+        await self.navigator?.clearAppBadge?.()?.catch(() => undefined);
+        await store('nocobase:push-badge-v2', 'state', (state) => state.delete('badge'));
+        await store('nocobase:push-device', 'device', (devices) => devices.delete('current'));
       })(),
     );
 });
@@ -184,12 +280,13 @@ self.addEventListener('message', (event) => {
 export function createWorkerRoutes(
   options: PushWorkerOptions = {},
 ): AppRouteContribution<AppPluginApplication> {
-  return defineRootRoutes<AppPluginApplication>(() => {
+  return defineRootRoutes<AppPluginApplication>((app) => {
     const router = new Hono();
+    const api = app.config.get<string>('app.publicApiUrl');
     router.get('/push-worker.js', (context) => {
       context.header('Content-Type', 'application/javascript; charset=utf-8');
       context.header('Cache-Control', 'no-cache');
-      return context.body(workerSource(options));
+      return context.body(workerSource({ ...options, api }));
     });
     return router;
   });
