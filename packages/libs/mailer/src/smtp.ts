@@ -2,7 +2,11 @@ import { mailErrorCode as providerErrorCode } from './error.js';
 import { connect, type Socket } from 'node:net';
 import { connect as connectTls } from 'node:tls';
 import nodemailer from 'nodemailer';
-import { MailExecutions } from './execution.js';
+import {
+  MailExecutions,
+  runMailExecution,
+  type MailExecutionLimits,
+} from './execution.js';
 import { validateSmtpProviderConfig } from './config.js';
 import type {
   EmailMessage,
@@ -12,16 +16,24 @@ import type {
   SmtpProviderConfig,
 } from './types.js';
 
-export function createSmtpTransport(config: SmtpProviderConfig): MailTransport {
+/**
+ * Each submission opens its own connection and closes it when it ends: cancelling one stalled submission destroys
+ * only its socket, which a connection shared between submissions could not do.
+ */
+export function createSmtpTransport(
+  config: SmtpProviderConfig,
+  limits?: MailExecutionLimits,
+): MailTransport {
   validateSmtpProviderConfig(config);
-  const executions = new MailExecutions();
+  const executions = MailExecutions.forTransport(limits);
   let closing: Promise<void> | undefined;
   return {
     async send(
       message: EmailMessage,
       options: MailSendOptions = {},
     ): Promise<MailResult> {
-      const execution = executions.submit(
+      return runMailExecution(
+        executions,
         async (deadline): Promise<MailResult> => {
           const signal = options.signal
             ? AbortSignal.any([deadline, options.signal])
@@ -98,13 +110,16 @@ export function createSmtpTransport(config: SmtpProviderConfig): MailTransport {
             return { status: 'accepted', providerMessageId: info.messageId };
           } catch (error) {
             const transportFailure = classifySmtpTransportFailure(error);
+            const code = providerErrorCode(error);
+            const responseCode = smtpResponseCode(error);
             const detail = {
               category:
                 transportFailure === 'submission_unknown' &&
-                providerErrorCode(error) === 'ETIMEDOUT'
+                code === 'ETIMEDOUT'
                   ? ('timeout' as const)
                   : smtpErrorCategory(error),
-              code: providerErrorCode(error),
+              code: code ?? (signal.aborted ? 'MAIL_ABORTED' : undefined),
+              ...(responseCode === undefined ? {} : { responseCode }),
               message: 'SMTP delivery failed.',
             };
             if (transportFailure === 'submission_unknown' || signal.aborted)
@@ -120,17 +135,9 @@ export function createSmtpTransport(config: SmtpProviderConfig): MailTransport {
             transporter.close();
           }
         },
+        options.signal,
+        () => closing !== undefined,
       );
-      return execution
-        ? execution.completion
-        : {
-            status: 'failed',
-            disposition: 'never',
-            error: {
-              category: 'rate_limit',
-              message: 'Mail submission capacity unavailable.',
-            },
-          };
     },
     close() {
       closing ??= (async () => {
@@ -184,7 +191,9 @@ function smtpErrorCategory(
     code === 'ENOTFOUND' ||
     code === 'EAI_AGAIN' ||
     code === 'ESOCKET' ||
-    code === 'ECONNECTION'
+    code === 'ECONNECTION' ||
+    code === 'ETLS' ||
+    code === 'EDNS'
   )
     return 'network';
   return 'provider';

@@ -34,6 +34,8 @@ export type MailResult =
       readonly status: 'failed';
       readonly error: MailError;
       readonly disposition: 'never' | 'same_provider';
+      /** How long the provider asked to wait before trying again. */
+      readonly retryAfterMs?: number;
     }
   | { readonly status: 'submission_unknown'; readonly error: MailError };
 
@@ -48,6 +50,8 @@ export interface MailError {
     | 'rate_limit'
     | 'timeout';
   readonly code?: string;
+  /** The SMTP reply code of a refusal, such as 550, kept for diagnosis. */
+  readonly responseCode?: number;
   readonly message: string;
 }
 export interface MailTransport {

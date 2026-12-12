@@ -4,7 +4,11 @@ import {
   type Response as ResendResponse,
   type ErrorResponse,
 } from 'resend';
-import { MailExecutions } from './execution.js';
+import {
+  MailExecutions,
+  runMailExecution,
+  type MailExecutionLimits,
+} from './execution.js';
 import { validateResendProviderConfig } from './config.js';
 import type {
   EmailMessage,
@@ -15,23 +19,22 @@ import type {
   ResendProviderConfig,
 } from './types.js';
 
-/** The SDK's default error handler prints provider bodies in development. */
+/**
+ * The SDK's default error handler prints provider bodies in development, follows redirects and turns an error answer
+ * that is not JSON, such as a proxy's 502 page, into an unknown submission.
+ */
 class PrivateResend extends Resend {
   public override async fetchRequest<T>(
     path: string,
     options?: RequestInit,
   ): Promise<ResendResponse<T>> {
+    let response: globalThis.Response;
     try {
-      const response = await fetch(`${this.baseUrl}${path}`, options);
-      if (!response.ok) {
-        const error = (await response.json()) as ErrorResponse;
-        return {
-          data: null,
-          error: { ...error, statusCode: response.status },
-          headers: null,
-        };
-      }
-      return { data: (await response.json()) as T, error: null, headers: null };
+      // A redirect would resend the API key and the message to another address.
+      response = await fetch(`${this.baseUrl}${path}`, {
+        ...options,
+        redirect: 'manual',
+      });
     } catch {
       return {
         data: null,
@@ -43,22 +46,65 @@ class PrivateResend extends Resend {
         headers: null,
       };
     }
+    const headers = Object.fromEntries(response.headers.entries());
+    if (!response.ok) {
+      // The body is not kept: an error answer can quote the message.
+      const body = await readJson(response);
+      const name: unknown =
+        body && typeof body === 'object'
+          ? Reflect.get(body, 'name')
+          : undefined;
+      return {
+        data: null,
+        error: {
+          name:
+            typeof name === 'string' && RESEND_ERROR_CODES.has(name)
+              ? (name as ErrorResponse['name'])
+              : 'application_error',
+          statusCode: response.status,
+          message: 'Resend request failed.',
+        },
+        headers,
+      };
+    }
+    const body = await readJson(response);
+    if (body === undefined)
+      return {
+        data: null,
+        error: {
+          name: 'application_error',
+          statusCode: null,
+          message: 'Resend request failed.',
+        },
+        headers,
+      };
+    return { data: body as T, error: null, headers };
+  }
+}
+
+async function readJson(response: globalThis.Response): Promise<unknown> {
+  try {
+    return JSON.parse(await response.text()) as unknown;
+  } catch {
+    return undefined;
   }
 }
 
 export function createResendTransport(
   config: ResendProviderConfig,
+  limits?: MailExecutionLimits,
 ): MailTransport {
   validateResendProviderConfig(config);
   const client = new PrivateResend(config.apiKey);
-  const executions = new MailExecutions();
+  const executions = MailExecutions.forTransport(limits);
   let closing: Promise<void> | undefined;
   return {
     async send(
       message: EmailMessage,
       options: MailSendOptions = {},
     ): Promise<MailResult> {
-      const execution = executions.submit(
+      return runMailExecution(
+        executions,
         async (deadline): Promise<MailResult> => {
           const requestOptions = {
             idempotencyKey: options.idempotencyKey,
@@ -67,36 +113,38 @@ export function createResendTransport(
               : deadline,
           };
           try {
+            const envelope = {
+              from: message.from ?? config.from,
+              to: typeof message.to === 'string' ? message.to : [...message.to],
+              subject: message.subject,
+              replyTo: message.replyTo ?? config.replyTo,
+            };
+            // An HTML-only message has no text part rather than an empty one.
             const result = await client.emails.send(
-              {
-                from: message.from ?? config.from,
-                to:
-                  typeof message.to === 'string' ? message.to : [...message.to],
-                subject: message.subject,
-                text: message.text ?? '',
-                html: message.html,
-                replyTo: message.replyTo ?? config.replyTo,
-              },
+              message.html !== undefined && !message.text
+                ? { ...envelope, html: message.html }
+                : {
+                    ...envelope,
+                    text: message.text ?? '',
+                    ...(message.html === undefined
+                      ? {}
+                      : { html: message.html }),
+                  },
               requestOptions,
             );
             if (!result.error)
               return { status: 'accepted', providerMessageId: result.data.id };
-            return resendFailure(result.error);
+            return resendFailure(
+              result.error,
+              parseRetryAfter(result.headers?.['retry-after']),
+            );
           } catch (error) {
             return thrownFailure(error);
           }
         },
+        options.signal,
+        () => closing !== undefined,
       );
-      return execution
-        ? execution.completion
-        : {
-            status: 'failed',
-            disposition: 'never',
-            error: {
-              category: 'rate_limit',
-              message: 'Mail submission capacity unavailable.',
-            },
-          };
     },
     close() {
       closing ??= (async () => {
@@ -122,7 +170,10 @@ export function createResendTransport(
   };
 }
 
-function resendFailure(error: ErrorResponse): MailResult {
+function resendFailure(
+  error: ErrorResponse,
+  retryAfterMs: number | undefined,
+): MailResult {
   if (error.name === 'application_error' && error.statusCode === null) {
     return {
       status: 'submission_unknown',
@@ -134,18 +185,39 @@ function resendFailure(error: ErrorResponse): MailResult {
     };
   }
   const category = resendErrorCategory(error);
+  const disposition = resendDisposition(error);
   return {
     status: 'failed',
-    disposition: resendDisposition(error),
+    disposition,
     error: {
       code: safeErrorCode(error.name),
       category,
       message: 'Resend request failed.',
     },
+    ...(disposition === 'same_provider' && retryAfterMs !== undefined
+      ? { retryAfterMs }
+      : {}),
   };
 }
 
+/** `Retry-After` in seconds or as an HTTP date. */
+function parseRetryAfter(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined;
+}
+
 function resendErrorCategory(error: ErrorResponse): MailError['category'] {
+  // An answer without a Resend error body, such as a proxy's page, is classified by its status.
+  if (error.name === 'application_error' && error.statusCode !== null) {
+    if (error.statusCode === 401 || error.statusCode === 403)
+      return 'authentication';
+    if (error.statusCode === 429) return 'rate_limit';
+    if (error.statusCode >= 300 && error.statusCode < 400)
+      return 'configuration';
+  }
   if (
     error.name === 'rate_limit_exceeded' ||
     error.name === 'monthly_quota_exceeded' ||

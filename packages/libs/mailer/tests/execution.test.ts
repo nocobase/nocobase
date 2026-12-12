@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MailExecutions } from '../src/execution.js';
+import { MailCapacityError, MailExecutions } from '../src/execution.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -80,4 +80,65 @@ it('waits for original work after stop without releasing its slot', async () => 
   completion.resolve();
   await Promise.all([execution.completion, waiting]);
   expect(executions.inFlight).toBe(0);
+});
+
+describe('mail execution queue', () => {
+  it('starts queued work when a slot frees and refuses work beyond the queue', async () => {
+    const executions = new MailExecutions(1, 1_000, { size: 1 });
+    const first = Promise.withResolvers<string>();
+    const running = executions.submit(() => first.promise)!;
+    const started = vi.fn(async () => 'second');
+    const queued = executions.submit(started)!;
+    expect(executions.submit(async () => 'third')).toBeUndefined();
+    await Promise.resolve();
+    expect(started).not.toHaveBeenCalled();
+    expect(executions.queued).toBe(1);
+    first.resolve('first');
+    await expect(running.completion).resolves.toBe('first');
+    await expect(queued.completion).resolves.toBe('second');
+    expect(executions.inFlight).toBe(0);
+    executions.stop();
+  });
+
+  it('expires a queued wait without starting it while uncooperative work keeps its slot', async () => {
+    vi.useFakeTimers();
+    const executions = new MailExecutions(1, 20, { size: 4, timeoutMs: 50 });
+    const release = Promise.withResolvers<void>();
+    executions.submit(() => release.promise);
+    const started = vi.fn(async () => undefined);
+    const queued = executions.submit(started)!;
+    const outcome = queued.completion.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(51);
+    expect(await outcome).toMatchObject({ code: 'MAIL_QUEUE_TIMEOUT' });
+    expect(started).not.toHaveBeenCalled();
+    expect(executions.inFlight).toBe(1);
+    expect(executions.queued).toBe(0);
+    release.resolve();
+    await executions.wait();
+    executions.stop();
+  });
+
+  it('drops a queued submission when its caller gives up or the transport stops', async () => {
+    const executions = new MailExecutions(1, 1_000, { size: 4 });
+    const release = Promise.withResolvers<void>();
+    executions.submit(() => release.promise);
+    const cancel = new AbortController();
+    const started = vi.fn(async () => undefined);
+    const abandoned = executions.submit(started, { signal: cancel.signal })!;
+    const waiting = executions.submit(started)!;
+    cancel.abort();
+    await expect(abandoned.completion).rejects.toBeInstanceOf(
+      MailCapacityError,
+    );
+    await expect(abandoned.completion).rejects.toMatchObject({
+      code: 'MAIL_QUEUE_ABORTED',
+    });
+    executions.stop();
+    await expect(waiting.completion).rejects.toMatchObject({
+      code: 'MAIL_TRANSPORT_CLOSED',
+    });
+    release.resolve();
+    await executions.wait();
+    expect(started).not.toHaveBeenCalled();
+  });
 });

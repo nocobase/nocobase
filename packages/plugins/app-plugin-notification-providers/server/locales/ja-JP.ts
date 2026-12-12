@@ -5,7 +5,7 @@ import type enUS from './en-US.js';
 const jaJP: LocaleResource<typeof enUS> = {
   providers: {
     smtp: 'SMTP',
-    resend: '再送信',
+    resend: 'Resend',
     feishuWebhook: 'Feishu グループボット',
     dingtalkWebhook: 'DingTalk グループボット',
     sms: 'SMS',

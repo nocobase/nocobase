@@ -152,7 +152,7 @@ it('does not retry an SMTP provider refusal', async () => {
     ).toMatchObject({
       status: 'failed',
       disposition: 'never',
-      error: { category: 'recipient' },
+      error: { category: 'recipient', code: 'EENVELOPE', responseCode: 550 },
     });
     expect(smtp.messages).toHaveLength(0);
     expect(smtp.connections()).toBe(1);
@@ -185,4 +185,26 @@ it('cancels a stalled SMTP submission on close and never resubmits it', async ()
     ).status,
   ).toBe('failed');
   expect(smtp.connections()).toBe(1);
+});
+
+it('delivers more than four concurrent submissions by queueing them', async () => {
+  const smtp = await receiver();
+  const transport = createSmtpTransport(config(smtp.port));
+  try {
+    const results = await Promise.all(
+      Array.from({ length: 9 }, (_, i) =>
+        transport.send({
+          to: 'recipient@example.test',
+          subject: `Message ${i}`,
+          text: 'Synthetic',
+        }),
+      ),
+    );
+    expect(results.map((result) => result.status)).toEqual(
+      Array.from({ length: 9 }, () => 'accepted'),
+    );
+    expect(smtp.messages).toHaveLength(9);
+  } finally {
+    await transport.close();
+  }
 });
