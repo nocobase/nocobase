@@ -1,9 +1,9 @@
 import { sensitiveParameterName } from '@nocobase/secrets';
 
 export interface AuditRedactRules {
-  /** Exact field names matched at any depth. */
+  /** Field names matched at any depth, ignoring case. */
   readonly fields?: readonly string[];
-  /** Exact dotted paths relative to the object being redacted. */
+  /** Dotted paths relative to the object being redacted, ignoring case. */
   readonly paths?: readonly string[];
 }
 
@@ -43,17 +43,72 @@ export function copyAuditRedactRules(
   });
 }
 
+/** Combine rules from several levels; every listed field and path stays redacted. */
+export function mergeAuditRedactRules(
+  ...levels: readonly (AuditRedactRules | undefined)[]
+): AuditRedactRules | undefined {
+  const present = levels.filter((rules) => rules !== undefined);
+  if (present.length <= 1) return present[0];
+  const union = (values: readonly (readonly string[] | undefined)[]) => {
+    const merged = [...new Set(values.flatMap((value) => value ?? []))];
+    return merged.length ? merged : undefined;
+  };
+  return {
+    fields: union(present.map(({ fields }) => fields)),
+    paths: union(present.map(({ paths }) => paths)),
+  };
+}
+
 const rawLimit = 256 * 1024;
 const snapshotLimit = 16 * 1024;
 // A JSON stream may never finish. Collection must not hold the HTTP response open indefinitely.
 const snapshotReadTimeout = 1000;
 const masked = '******';
 const arrayIndexSegment = /^(?:0|[1-9]\d*)(?:\.|$)/u;
-const truncated = Object.freeze({ truncated: true });
+/** A dedicated marker, so a business object's own `truncated` field is never mistaken for it. */
+const truncated = Object.freeze({ $auditTruncated: true });
+// A business status, such as an order's state, is kept; OAuth's `state` parameter is a one-time CSRF value.
+const auditedBusinessNames = new Set(['state']);
+// A token of the bearer scheme, which always carries digits, unlike a word in prose.
+const bearerToken = /\bbearer\s+(?=[\w.~+/-]*\d)[\w.~+/-]{16,}/iu;
+const basicCredentials = /\bbasic\s+([A-Za-z0-9+/]{4,}={0,2})(?![\w+/=])/giu;
+const jsonWebToken = /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/u;
+const urlPattern = /\bhttps?:\/\/[^\s"'`<>()[\]{}]+/giu;
+const webhookSegment = /\/(hooks?|webhooks?)\/[^/?#]+/giu;
+
+function redactUrl(url: string): string {
+  const withoutUser = url.replace(/^(https?:\/\/)[^/?#]*@/iu, '$1');
+  const path = withoutUser.replace(webhookSegment, '/$1/[redacted]');
+  const query = path.search(/[?#]/u);
+  return query < 0 ? path : `${path.slice(0, query)}?[redacted]`;
+}
+
+/** The basic scheme's value is Base64 of `user:password`; a word after "Basic" in prose does not decode to one. */
+function hasBasicCredentials(value: string): boolean {
+  for (const [, encoded] of value.matchAll(basicCredentials))
+    if (Buffer.from(encoded, 'base64').toString('latin1').includes(':'))
+      return true;
+  return false;
+}
+
+/**
+ * Mask credentials only in formats that leave no doubt about their extent: a whole value carrying an authorization
+ * scheme or a JSON Web Token, and the user information, query, fragment and webhook token of each URL.
+ */
+export function redactAuditString(value: string): string {
+  if (
+    bearerToken.test(value) ||
+    jsonWebToken.test(value) ||
+    hasBasicCredentials(value)
+  )
+    return masked;
+  return value.replace(urlPattern, redactUrl);
+}
 
 /** Capture a bounded JSON copy without consuming or changing the handler's body. */
 export async function readAuditBody(
   message: Request | Response,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   if (
     !message.body ||
@@ -79,6 +134,13 @@ export async function readAuditBody(
       cancel();
     }, snapshotReadTimeout);
     timer.unref();
+    // The caller stops waiting for a body nobody else is reading.
+    let abandoned = false;
+    const abandon = () => {
+      abandoned = true;
+      cancel();
+    };
+    signal?.addEventListener('abort', abandon, { once: true });
     try {
       for (;;) {
         const { value, done } = await reader.read();
@@ -87,6 +149,7 @@ export async function readAuditBody(
         if (size > rawLimit) return truncated;
         chunks.push(value);
       }
+      if (abandoned) return undefined;
       if (timedOut) return truncated;
       const parsed: unknown = JSON.parse(
         Buffer.concat(chunks).toString('utf8'),
@@ -95,6 +158,7 @@ export async function readAuditBody(
     } finally {
       // A tee's cancel promise waits for the other branch. The route still owns that branch.
       clearTimeout(timer);
+      signal?.removeEventListener('abort', abandon);
       cancel();
     }
   } catch {
@@ -119,8 +183,8 @@ export function auditSnapshot(
   rules?: AuditRedactRules,
 ): unknown {
   if (value === undefined) return undefined;
-  const fields = new Set(rules?.fields);
-  const paths = rules?.paths ?? [];
+  const fields = new Set(rules?.fields?.map((field) => field.toLowerCase()));
+  const paths = rules?.paths?.map((path) => path.toLowerCase()) ?? [];
   let budget = snapshotLimit;
   const seen = new Set<object>();
   const visit = (
@@ -133,7 +197,10 @@ export function auditSnapshot(
       if (typeof node === 'function' || typeof node === 'symbol')
         return undefined;
       if (typeof node === 'bigint') node = String(node);
-      if (typeof node === 'string') budget -= node.length;
+      if (typeof node === 'string') {
+        node = redactAuditString(node);
+        budget -= (node as string).length;
+      }
       return node;
     }
     if (seen.has(node)) return truncated;
@@ -171,12 +238,14 @@ export function auditSnapshot(
       )) {
         budget -= name.length + 1;
         if (budget <= 0) break;
+        const lower = name.toLowerCase();
         result[name] =
-          sensitiveParameterName.test(name) ||
-          fields.has(name) ||
-          paths.includes(name)
+          (sensitiveParameterName.test(name) &&
+            !auditedBusinessNames.has(lower)) ||
+          fields.has(lower) ||
+          paths.includes(lower)
             ? masked
-            : visit(entry, pathsBelow(paths, name), depth + 1);
+            : visit(entry, pathsBelow(paths, lower), depth + 1);
       }
       return result;
     } finally {
@@ -186,9 +255,9 @@ export function auditSnapshot(
   try {
     const copy = visit(value, paths, 0);
     const json = JSON.stringify(copy);
-    return budget <= 0 || (json && Buffer.byteLength(json) > snapshotLimit)
-      ? truncated
-      : copy;
+    const size = json ? Buffer.byteLength(json) : 0;
+    if (budget > 0 && size <= snapshotLimit) return copy;
+    return size > snapshotLimit ? { ...truncated, size } : truncated;
   } catch {
     return truncated;
   }

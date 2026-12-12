@@ -461,8 +461,8 @@ it('bounds raw and serialized body snapshots while preserving the response', asy
     );
     expect(await response.json()).toMatchObject({ length: 260 * 1024 });
     expect(events[0]).toMatchObject({
-      request: { truncated: true },
-      response: { truncated: true },
+      request: { $auditTruncated: true },
+      response: { $auditTruncated: true },
     });
   } finally {
     await app.shutdown();

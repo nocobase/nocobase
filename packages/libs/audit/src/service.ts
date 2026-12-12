@@ -48,16 +48,40 @@ export interface AuditService {
 export const auditServiceToken: ServiceToken<AuditService> =
   createServiceToken<AuditService>('@nocobase/audit');
 
-type Report = (message: string, destination?: string) => void;
+/** Facts about a delivery problem; never the event or a credential. */
+export interface AuditReportDetails {
+  readonly level?: 'error' | 'warn';
+  /** The failure's machine-readable code, such as `EACCES`. */
+  readonly code?: string;
+  /** Events dropped since the previous warning. */
+  readonly dropped?: number;
+}
+
+type Report = (
+  message: string,
+  destination?: string,
+  details?: AuditReportDetails,
+) => void;
 
 interface Destination {
   readonly name: string;
   readonly transport: AuditTransport;
   readonly pending: Map<AbortController, Promise<void>>;
+  dropped: number;
+  droppedReportedAt?: number;
 }
 
 const deliveryTimeout = 1_000;
 const maxPendingPerDestination = 64;
+const overflowReportInterval = 60_000;
+
+function errorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const code: unknown = Reflect.get(error, 'code');
+  if (typeof code === 'string' || typeof code === 'number') return String(code);
+  const name: unknown = Reflect.get(error, 'name');
+  return typeof name === 'string' && name !== 'Error' ? name : undefined;
+}
 
 export class AuditCoordinator implements AuditService {
   private readonly fileDriver = createFileAuditDriver();
@@ -124,7 +148,12 @@ export class AuditCoordinator implements AuditService {
           });
           if (!transport || typeof transport.write !== 'function')
             throw new Error();
-          this.destinations.push({ name, transport, pending: new Map() });
+          this.destinations.push({
+            name,
+            transport,
+            pending: new Map(),
+            dropped: 0,
+          });
         } catch {
           throw new Error(
             `Invalid configuration for audit destination "${name}" (driver "${driver}").`,
@@ -174,7 +203,21 @@ export class AuditCoordinator implements AuditService {
   ): Promise<void> {
     const { transport, pending, name } = destination;
     if (pending.size >= maxPendingPerDestination) {
-      this.report('Audit destination has too many pending writes.', name);
+      destination.dropped += 1;
+      const now = Date.now();
+      // One warning per interval, carrying the count, so a stalled destination cannot flood the log.
+      if (
+        destination.droppedReportedAt === undefined ||
+        now - destination.droppedReportedAt >= overflowReportInterval
+      ) {
+        this.report(
+          'Audit destination has too many pending writes; events were dropped.',
+          name,
+          { level: 'warn', dropped: destination.dropped },
+        );
+        destination.droppedReportedAt = now;
+        destination.dropped = 0;
+      }
       return;
     }
     const controller = new AbortController();
@@ -182,9 +225,11 @@ export class AuditCoordinator implements AuditService {
       .then(() =>
         transport.write(structuredClone(event), { signal: controller.signal }),
       )
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!controller.signal.aborted)
-          this.report('Could not write audit event.', name);
+          this.report('Could not write audit event.', name, {
+            code: errorCode(error),
+          });
       })
       .finally(() => pending.delete(controller));
     pending.set(controller, write);

@@ -602,10 +602,10 @@ it('bounds pending file writes and closes the stream after accepted writes settl
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const overflow = Promise.withResolvers<void>();
-  const report = vi.spyOn(console, 'error').mockImplementation((message) => {
+  const report = vi.spyOn(console, 'warn').mockImplementation((message) => {
     if (
       message ===
-      'Audit destination has too many pending writes. Destination: file.'
+      'Audit destination has too many pending writes; events were dropped. Destination: file. Dropped: 1.'
     )
       overflow.resolve();
   });

@@ -6,6 +6,10 @@ const deDE: AuditLocaleResource = {
       createOne: 'Datensatz erstellen',
       updateOne: 'Datensatz aktualisieren',
       deleteOne: 'Datensatz löschen',
+      config: {
+        update: 'Konfiguration aktualisieren',
+        restart: 'Neu starten, um die Konfiguration anzuwenden',
+      },
     },
   },
 };

@@ -9,6 +9,7 @@ import {
   inspectSecret,
   isSealedSecret,
   parseSecretKeysEnv,
+  sensitiveParameterName,
   validateSecretKeys,
 } from '../src/index.js';
 
@@ -141,5 +142,39 @@ describe('keys', () => {
       { version: 1, key: keyOne },
     ]);
     expect(parseSecretKeysEnv('x:abc')[0]!.version).toBeNaN();
+  });
+});
+
+describe('sensitiveParameterName', () => {
+  it('matches credential names without matching business fields', () => {
+    for (const name of [
+      'code',
+      'State',
+      'authCode',
+      'verification_code',
+      'oauthState',
+      'privateKey',
+      'passphrase',
+      'pin',
+      'card_pin',
+      'cvv',
+      'CVC',
+      'ssn',
+      'jwt',
+      'accessToken',
+      'apiKey',
+    ])
+      expect(sensitiveParameterName.test(name), name).toBe(true);
+    for (const name of [
+      'statusCode',
+      'countryCode',
+      'orderCode',
+      'postalCode',
+      'statement',
+      'stateName',
+      'opinion',
+      'shipping',
+    ])
+      expect(sensitiveParameterName.test(name), name).toBe(false);
   });
 });

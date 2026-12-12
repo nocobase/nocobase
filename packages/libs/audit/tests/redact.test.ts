@@ -16,7 +16,7 @@ it('stops waiting for a slow response snapshot and leaves the original stream in
   try {
     const snapshot = readAuditBody(response);
     await vi.advanceTimersByTimeAsync(1000);
-    await expect(snapshot).resolves.toEqual({ truncated: true });
+    await expect(snapshot).resolves.toEqual({ $auditTruncated: true });
     source?.enqueue(new TextEncoder().encode('{"data":"arrived"}'));
     source?.close();
     await expect(response.json()).resolves.toEqual({ data: 'arrived' });
