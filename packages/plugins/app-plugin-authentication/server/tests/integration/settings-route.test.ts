@@ -300,6 +300,7 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       id: 'test-method',
       title: { key: 'test.title', ns: 'test', defaultValue: 'Test method' },
       signInEntry: true,
+      entryTitle: { key: 'test.entry', ns: 'test', defaultValue: 'Test' },
       describe: () => ({
         status: 'enabled',
         configPath: 'auth.plugins',
@@ -321,6 +322,7 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       status: 'enabled',
       origin: { path: 'auth.plugins' },
       signInEntry: true,
+      entryTitle: { key: 'test.entry', ns: 'test', defaultValue: 'Test' },
       entryLabel: {
         label: 'Contoso AD',
         labels: { 'zh-CN': 'Contoso 域账号' },

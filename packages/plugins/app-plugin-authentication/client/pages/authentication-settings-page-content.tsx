@@ -118,7 +118,8 @@ export function MethodsTab({
     declared.signInMethods,
   );
   const entryName = (method: AuthenticationSignInMethod): string =>
-    signInEntryName(method.entryLabel, locale) ?? methodText(t, method.title);
+    signInEntryName(method.entryLabel, locale) ??
+    methodText(t, method.entryTitle ?? method.title);
   return (
     <>
       <Panel>
@@ -223,7 +224,7 @@ export function MethodsTab({
             <Entry
               key={method.id}
               on={false}
-              note={t('settings.signInPage.notRendered')}
+              note={`${t('settings.signInPage.notRendered')} · signInMethods: ${method.id}`}
             >
               {entryName(method)}
             </Entry>

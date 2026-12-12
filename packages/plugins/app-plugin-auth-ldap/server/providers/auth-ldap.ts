@@ -138,6 +138,12 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
           },
           config: 'ldap(runtime)',
           signInEntry: true,
+          // The tab's name while ldap.label and ldap.labels give none, as useLdapSignInMethod() shows it.
+          entryTitle: {
+            key: 'login.label',
+            ns: NAMESPACE,
+            defaultValue: 'LDAP',
+          },
           detailsPath: LDAP_SETTINGS_PATH,
           // Read each time the settings page asks, so a reloaded configuration shows at once. On only while the
           // endpoint is really installed in auth.plugins and ldap.enabled is set. The tab is named by ldap.label and

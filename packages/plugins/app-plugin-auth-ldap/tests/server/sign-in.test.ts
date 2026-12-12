@@ -339,6 +339,17 @@ describe('signing in with a directory account', () => {
       status: 'enabled',
       configPath: 'ldap.enabled',
     });
+    // Without a configured name, the settings page names the entry as the tab does.
+    expect(
+      testApp.application.container
+        .resolve(signInMethodsToken)
+        .list()
+        .find((method) => method.id === 'ldap')?.entryTitle,
+    ).toEqual({
+      key: 'login.label',
+      ns: '@nocobase/app-plugin-auth-ldap',
+      defaultValue: 'LDAP',
+    });
     await withLdapConfig(
       testApp,
       {

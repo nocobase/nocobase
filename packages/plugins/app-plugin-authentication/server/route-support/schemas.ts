@@ -77,6 +77,7 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
             labels: z.record(z.string(), z.string()).optional(),
           })
           .optional(),
+        entryTitle: TextSchema.optional(),
         detailsPath: z.string().optional(),
         providers: z.array(z.string()),
         guide: z.enum(['sso', 'social', 'twoFactor', 'passkey']).optional(),

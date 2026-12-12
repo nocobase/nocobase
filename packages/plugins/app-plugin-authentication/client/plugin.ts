@@ -27,8 +27,9 @@ export interface AuthenticationClientOptions {
    */
   readonly signInButtons?: readonly string[];
   /**
-   * The sign-in methods other plugins add whose entry the application's sign-in page renders, by method id as System
-   * settings › Authentication lists them, such as `['ldap']` for the LDAP tab of `useLdapSignInMethod()`. Once
+   * The sign-in methods other plugins add whose entry the application's sign-in page renders, by the `id` each plugin
+   * registers its method under with `signInMethodsToken.add()`, such as `['ldap']` for the LDAP tab of
+   * `useLdapSignInMethod()`; the Authentication page shows that id beside an entry it marks as not shown. Once
    * declared, the Authentication page lists only these as sign-in page entries and marks any other enabled method
    * with a sign-in entry as not shown; `[]` declares that the page renders none. Left out, every enabled method with a
    * sign-in entry counts as shown.

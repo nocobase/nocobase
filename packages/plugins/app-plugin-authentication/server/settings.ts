@@ -211,6 +211,7 @@ export async function collectAuthenticationSettings(
         ...(state.configPath ? { origin: originOf(state.configPath) } : {}),
         signInEntry: method.signInEntry ?? false,
         ...(state.entryLabel ? { entryLabel: state.entryLabel } : {}),
+        ...(method.entryTitle ? { entryTitle: method.entryTitle } : {}),
         ...(method.detailsPath ? { detailsPath: method.detailsPath } : {}),
         providers: [],
       };

@@ -341,9 +341,35 @@ describe('what the sign-in page shows', () => {
           />,
         );
         expect(entries().slice(3)).toEqual([
-          'Contoso AD (enabled, but your sign-in page doesn’t show it)',
-          'Platform single sign-on (enabled, but your sign-in page doesn’t show it)',
+          'Contoso AD (enabled, but your sign-in page doesn’t show it · signInMethods: ldap)',
+          'Platform single sign-on (enabled, but your sign-in page doesn’t show it · signInMethods: platform-sso)',
         ]);
+      });
+    });
+
+    it('names the entry as the sign-in page does while the application configures no name', () => {
+      i18n.resource = enUS;
+      withDeclaration(['ldap'], () => {
+        const { entryLabel: _configured, ...unnamed } = ldap;
+        show(
+          <MethodsTab
+            settings={{
+              ...settings,
+              methods: [
+                {
+                  ...unnamed,
+                  entryTitle: {
+                    key: 'login.label',
+                    ns: '@nocobase/app-plugin-auth-ldap',
+                    defaultValue: 'LDAP',
+                  },
+                },
+                method('sso', 'sso', []),
+              ],
+            }}
+          />,
+        );
+        expect(entries().slice(3)).toEqual(['LDAP']);
       });
     });
 

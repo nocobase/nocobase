@@ -29,6 +29,11 @@ export interface SignInMethodDefinition {
    * lists it as shown, and as enabled but not shown while the application declares other methods only.
    */
   readonly signInEntry?: boolean;
+  /**
+   * The name of the method's entry on the sign-in page while the application configures none (`entryLabel`), as the
+   * sign-in page shows it, such as LDAP's translated "LDAP"; the settings page uses `title` without it.
+   */
+  readonly entryTitle?: SignInMethodText;
   /** An application path where the method is managed, such as `/me/api-keys`. */
   readonly detailsPath?: string;
   describe(): SignInMethodState;

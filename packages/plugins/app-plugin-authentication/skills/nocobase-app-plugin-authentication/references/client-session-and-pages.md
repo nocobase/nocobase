@@ -132,7 +132,16 @@ The login page renders its form through `AuthMethods`. Add a method to `methods`
 />
 ```
 
-A provider has `id`, `label`, and either `onClick` or `href`, plus optional `icon` and `disabled`; from three providers on the buttons become a row of icons. Name what the page renders in `client/plugins.ts`, where the application registers the plugin, so that System settings › Authentication reports the sign-in page as it is: `authentication({ signInButtons: ['github'], signInMethods: ['ldap'] })`, providers by provider id and the methods other plugins add by method id. Keep the sign-in call itself in an application module such as `client/auth/<provider>/`, and have the button call it; see [adding sign-in methods](adding-sign-in-methods.md).
+A provider has `id`, `label`, and either `onClick` or `href`, plus optional `icon` and `disabled`; from three providers on the buttons become a row of icons. Name what the page renders in `client/plugins.ts`, where the application registers the plugin, so that System settings › Authentication reports the sign-in page as it is:
+
+```ts
+authentication({
+  signInButtons: ['github'], // provider ids, as in auth.socialProviders or genericOAuth()
+  signInMethods: ['ldap', 'platform-sso'], // the ids other plugins register their methods under
+});
+```
+
+A method's id is the `id` its plugin passes to `signInMethodsToken.add()`, such as `ldap`; the settings page names it beside an entry it marks as not shown. Keep both lists in step with the page: add an id when you add its tab or button, alongside those already declared, and remove it with them. Once `signInMethods` is declared, every enabled method with a sign-in entry that it does not name is reported as not shown, so before declaring it for the first time in an existing application, list every plugin method its sign-in page already renders. Keep the sign-in call itself in an application module such as `client/auth/<provider>/`, and have the button call it; see [adding sign-in methods](adding-sign-in-methods.md).
 
 ### Writing a custom form
 
