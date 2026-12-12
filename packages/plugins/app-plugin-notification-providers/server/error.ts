@@ -44,14 +44,17 @@ const CREDENTIAL_START = new RegExp(
   'gi',
 );
 const SCHEME = /^(?:Bearer|Basic|Token)\s+/i;
-/** Where an unquoted value ends. */
-const UNQUOTED_END = /[\s,;&)\]}]/;
+/** What may follow a closing quote or end an unquoted value at the end of a word, so the next text is not the value's. */
+const VALUE_END = /^(?:$|[\s,;)\]}])/;
+/** Characters a token carries. Any other character inside an unquoted value leaves its end unknown. */
+const TOKEN_TEXT = /^[A-Za-z0-9._~+/=:%-]+$/;
 const REDACTED = '[redacted]';
 
 /**
- * Replaces every credential value in full. A quoted value runs to its matching unescaped quote, whatever it contains;
- * an unquoted value runs to whitespace or punctuation. When the end cannot be told, such as an unclosed quote or a
- * quote inside an unquoted value, everything from the value to the end of the message is hidden instead.
+ * Replaces every credential value in full, and keeps the text after it only when the value's end is certain: a quoted
+ * value closed by an unescaped quote that a separator follows, or an unquoted value of token characters ended by
+ * whitespace. Anything else, such as `password=first&second`, an unclosed quote or text right after a closing quote,
+ * hides everything from the value to the end of the message; what came before it, such as an error code, stays.
  */
 function redactCredentialValues(text: string): string {
   let output = '';
@@ -72,19 +75,22 @@ function redactCredentialValues(text: string): string {
       let end = start + 1;
       while (end < text.length && text[end] !== quote)
         end += text[end] === '\\' ? 2 : 1;
-      if (end >= text.length) return `${output}${REDACTED}`;
+      if (end >= text.length || !VALUE_END.test(text.slice(end + 1)))
+        return `${output}${REDACTED}`;
       output += `${quote}${REDACTED}${quote}`;
       position = end + 1;
     } else {
       let end = start;
-      while (end < text.length && !UNQUOTED_END.test(text[end])) end += 1;
-      if (end === start) {
+      while (end < text.length && !/\s/.test(text[end])) end += 1;
+      // A comma or semicolon closing the word separates it from what follows.
+      const value = text.slice(start, end).replace(/[,;]$/, '');
+      if (!value) {
         position = start;
         continue;
       }
-      if (/["'\\]/.test(text.slice(start, end))) return `${output}${REDACTED}`;
+      if (!TOKEN_TEXT.test(value)) return `${output}${REDACTED}`;
       output += REDACTED;
-      position = end;
+      position = start + value.length;
     }
     CREDENTIAL_START.lastIndex = position;
   }
@@ -118,9 +124,12 @@ export function sanitizeProviderErrorMessage(
           typeof value === 'bigint'
         ? String(value)
         : '';
-  const sanitized = redactCredentialValues(message.replace(/[\r\n\t]+/g, ' '))
+  // URLs come first, so a query such as `?access_token=…&sign=…` is hidden whole rather than ending a value unclearly.
+  const urls = message
+    .replace(/[\r\n\t]+/g, ' ')
+    // With or without a scheme: `//open.feishu.cn/open-apis/bot/v2/hook/<token>` names a host just the same.
     .replace(
-      /(https?:\/\/[^\s/?#]+)(\/[^\s?#]*)?([?#]\S*)?/gi,
+      /((?:\b[a-z][a-z0-9+.-]*:)?\/\/[^\s/?#]+)(\/[^\s?#]*)?([?#]\S*)?/gi,
       (_url, origin: string, path: string | undefined, rest?: string) =>
         `${origin}${redactUrlPath(path ?? '')}${rest ? '?[redacted]' : ''}`,
     )
@@ -129,7 +138,8 @@ export function sanitizeProviderErrorMessage(
       /(^|[\s"'(=:])(\/(?!\/)[^\s?#"')]+)/g,
       (_match, before: string, path: string) =>
         `${before}${redactUrlPath(path)}`,
-    )
+    );
+  const sanitized = redactCredentialValues(urls)
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted-email]')
     .replace(/\s{2,}/g, ' ')
     .trim();

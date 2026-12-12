@@ -410,6 +410,21 @@ describe('IM webhook Markdown and limits', () => {
       'code=19021 secret=[redacted]',
     ],
     ['code=19021 password=ab"c d', 'code=19021 password=[redacted]'],
+    ['code=401 password=first&second', 'code=401 password=[redacted]'],
+    ['code=401 token=first)second tail', 'code=401 token=[redacted]'],
+    ['code=401 password="first"second tail', 'code=401 password=[redacted]'],
+    [
+      'code=401 token=first, retry later',
+      'code=401 token=[redacted], retry later',
+    ],
+    [
+      'POST //open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
+      'POST //open.feishu.cn/open-apis/bot/v2/hook/[redacted] returned 400',
+    ],
+    [
+      'POST https://oapi.dingtalk.com/robot/send?access_token=abc123&timestamp=1&sign=xyz returned 400',
+      'POST https://oapi.dingtalk.com/robot/send?[redacted] returned 400',
+    ],
   ])('redacts credentials outside a full URL: %s', (input, expected) => {
     expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe(expected);
   });
