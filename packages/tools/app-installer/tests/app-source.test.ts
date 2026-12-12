@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { create } from 'tar';
+import { createSync } from 'tar';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { parseAppSpec } from '../src/lib/app-source.ts';
 import { CommandFailedError } from '../src/lib/run-command.ts';
@@ -59,11 +59,10 @@ function npmWorld() {
           scripts: { build: 'nocobase build' },
         }),
       );
-      create(
+      createSync(
         {
           cwd: path.dirname(pkg),
           file: path.join(cwd, 'app.tgz'),
-          sync: true,
           gzip: true,
         },
         ['package'],

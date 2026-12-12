@@ -8,7 +8,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
-import { create } from 'tar';
+import { createSync } from 'tar';
 import { runInstaller } from '../src/cli.ts';
 import type { Suggestion } from '../src/lib/errors.ts';
 import {
@@ -127,10 +127,7 @@ export function makeArchive(file: string, options: ArchiveOptions): string {
       }),
     );
     mkdirSync(path.dirname(file), { recursive: true });
-    create({ cwd: tree, file, gzip: true, sync: true }, [
-      'config.example.yml',
-      'dist',
-    ]);
+    createSync({ cwd: tree, file, gzip: true }, ['config.example.yml', 'dist']);
     return file;
   } finally {
     rmSync(tree, { recursive: true, force: true });

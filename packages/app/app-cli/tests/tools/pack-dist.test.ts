@@ -12,7 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
-import { list, extract } from 'tar';
+import { listSync, extractSync } from 'tar';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // Run in place rather than copied: the script imports `tar`, which resolves from this package's own node_modules.
@@ -50,10 +50,9 @@ function pack(root: string, preload?: string) {
 
 function archiveEntries(archivePath: string): string[] {
   const entries: string[] = [];
-  list({
+  listSync({
     file: archivePath,
-    sync: true,
-    onReadEntry: (entry) => {
+    onEntry: (entry) => {
       entries.push(entry.path);
     },
   });
@@ -209,7 +208,7 @@ console.log(JSON.stringify({
       expect(entries).toContain(name);
     }
     const destination = createRoot();
-    extract({ file: archive, cwd: destination, sync: true, strict: true });
+    extractSync({ file: archive, cwd: destination, strict: true });
     const configPath = path.join(destination, 'config.yml');
     writeFileSync(configPath, 'deployment settings');
     const run = spawnSync(
@@ -245,12 +244,14 @@ console.log(JSON.stringify({
     const preload = path.join(root, 'fail-read.mjs');
     writeFileSync(
       preload,
-      `import fs from 'node:fs';
-const open = fs.openSync;
-fs.openSync = function(file, ...args) {
+      `import fs from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
+const open = fs.open;
+fs.open = function(file, ...args) {
   if (String(file).endsWith('keep.js')) throw new Error('fixture read failure');
   return open.call(this, file, ...args);
-};`,
+};
+syncBuiltinESMExports();`,
     );
     const result = pack(root, preload);
     expect(result.status).not.toBe(0);

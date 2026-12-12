@@ -142,15 +142,13 @@ export async function inspectArchive(
   let manifests = 0;
   await list({
     file,
-    onReadEntry(entry) {
+    async onEntry(entry) {
       bytes += entry.size;
       if (entry.path.replace(/^\.\//u, '') === 'dist/package.json') {
         manifests += 1;
         if (entry.size > 1024 * 1024)
           throw new Error('Archive manifest is too large');
-        entry.on('data', (chunk: Buffer) => {
-          text += chunk.toString();
-        });
+        text = Buffer.from(await entry.bytes()).toString('utf8');
       }
     },
   });
