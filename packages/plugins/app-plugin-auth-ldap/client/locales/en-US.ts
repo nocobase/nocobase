@@ -238,6 +238,8 @@ const enUS = {
       'The entry {{dn}} does not exist or cannot be read without the user’s password, so the lookup and the groups were not tested.',
     GROUPS_MAPPING_AMBIGUOUS:
       'The mapping by name {{group}} matches more than one of the user’s groups, so the user’s sign-in is refused. Map those groups by full DN.',
+    STRONGER_AUTH_REQUIRED:
+      'The directory refuses a simple bind on this connection (strongerAuthRequired): use ldaps:// or startTls; a domain controller that requires LDAP signing refuses it over unencrypted LDAP.',
   },
 };
 

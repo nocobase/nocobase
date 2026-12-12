@@ -58,6 +58,8 @@ export const DIRECTORY_MESSAGES = {
   SERVICE_BIND_REFUSED:
     'The directory refused the service account (bindDn / bindPassword).',
   BIND_FAILED: 'The bind failed with LDAP result {{result}}.',
+  STRONGER_AUTH_REQUIRED:
+    'The directory refuses a simple bind on this connection (strongerAuthRequired): use ldaps:// or startTls; a domain controller that requires LDAP signing refuses it over unencrypted LDAP.',
   SEARCH_BASE_MISSING: 'The user search base does not exist.',
   SEARCH_FAILED: 'The search failed with LDAP result {{result}}.',
   GROUPS_FAILED:
@@ -169,6 +171,9 @@ export interface DirectoryUser {
 /** The longest name and password a sign-in forwards to the directory. */
 export const MAX_USERNAME_LENGTH = 256;
 export const MAX_PASSWORD_LENGTH = 1024;
+
+/** strongerAuthRequired: the server refuses a simple bind on an unprotected connection, or requires signing. */
+const STRONGER_AUTH = 8;
 
 /** LDAP result codes by which a directory refuses to show an entry to the identity that asks. */
 const ACCESS_DENIED_RESULTS = new Set([
@@ -770,6 +775,8 @@ export class LdapDirectory {
         throw error;
       if (error instanceof ResultCodeError && error.code === 49)
         throw new DirectoryUnavailableError('bind', 'SERVICE_BIND_REFUSED');
+      if (error instanceof ResultCodeError && error.code === STRONGER_AUTH)
+        throw new DirectoryUnavailableError('bind', 'STRONGER_AUTH_REQUIRED');
       throw unavailable('bind', error, 'BIND_FAILED');
     }
   }
@@ -797,6 +804,8 @@ export class LdapDirectory {
           reason ?? `LDAP result ${error.code}`,
         );
       }
+      if (error instanceof ResultCodeError && error.code === STRONGER_AUTH)
+        throw new DirectoryUnavailableError('bind', 'STRONGER_AUTH_REQUIRED');
       throw unavailable('bind', error, 'BIND_FAILED');
     }
   }

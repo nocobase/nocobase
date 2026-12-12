@@ -247,6 +247,8 @@ const frFR: AuthLdapResource = {
       'L’entrée {{dn}} n’existe pas ou ne peut pas être lue sans le mot de passe de l’utilisateur : la recherche et les groupes n’ont pas été testés.',
     GROUPS_MAPPING_AMBIGUOUS:
       'La correspondance par nom {{group}} désigne plusieurs groupes de l’utilisateur : sa connexion est refusée. Associez ces groupes par leur DN complet.',
+    STRONGER_AUTH_REQUIRED:
+      'L’annuaire refuse un bind simple sur cette connexion (strongerAuthRequired) : utilisez ldaps:// ou startTls ; un contrôleur de domaine qui exige la signature LDAP le refuse sur LDAP non chiffré.',
   },
 };
 

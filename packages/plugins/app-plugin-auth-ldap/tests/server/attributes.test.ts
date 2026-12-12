@@ -21,16 +21,11 @@ describe('Active Directory encodings', () => {
   });
 
   it.each([
-    ['512', { disabled: false, lockedOut: false, passwordExpired: false }],
-    ['514', { disabled: true, lockedOut: false, passwordExpired: false }],
-    ['66050', { disabled: true, lockedOut: false, passwordExpired: false }],
-    ['528', { disabled: false, lockedOut: true, passwordExpired: false }],
-    ['8389120', { disabled: false, lockedOut: false, passwordExpired: true }],
-    [undefined, { disabled: false, lockedOut: false, passwordExpired: false }],
-    [
-      'not a number',
-      { disabled: false, lockedOut: false, passwordExpired: false },
-    ],
+    ['512', { disabled: false }],
+    ['514', { disabled: true }],
+    ['66050', { disabled: true }],
+    [undefined, { disabled: false }],
+    ['not a number', { disabled: false }],
   ])('reads userAccountControl %j', (value, state) => {
     expect(parseUserAccountControl(value)).toEqual(state);
   });

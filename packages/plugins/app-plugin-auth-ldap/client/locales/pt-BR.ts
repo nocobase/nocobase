@@ -243,6 +243,8 @@ const ptBR: AuthLdapResource = {
       'A entrada {{dn}} não existe ou não pode ser lida sem a senha do usuário; a busca e os grupos não foram testados.',
     GROUPS_MAPPING_AMBIGUOUS:
       'O mapeamento por nome {{group}} corresponde a mais de um grupo do usuário, então o login dele é recusado. Mapeie esses grupos pelo DN completo.',
+    STRONGER_AUTH_REQUIRED:
+      'O diretório recusa um bind simples nesta conexão (strongerAuthRequired): use ldaps:// ou startTls; um controlador de domínio que exige assinatura LDAP o recusa sobre LDAP sem criptografia.',
   },
 };
 

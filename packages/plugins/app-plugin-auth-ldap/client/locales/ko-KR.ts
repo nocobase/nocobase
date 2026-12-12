@@ -241,6 +241,8 @@ const koKR: AuthLdapResource = {
       '항목 {{dn}}이(가) 없거나 사용자 비밀번호 없이는 읽을 수 없어 조회와 그룹은 테스트하지 않았습니다.',
     GROUPS_MAPPING_AMBIGUOUS:
       '이름 기준 매핑 {{group}}이(가) 사용자의 그룹 둘 이상과 일치하므로 이 사용자의 로그인은 거부됩니다. 해당 그룹은 전체 DN으로 매핑하세요.',
+    STRONGER_AUTH_REQUIRED:
+      '디렉터리가 이 연결에서 단순 바인드를 거부했습니다(strongerAuthRequired). ldaps:// 또는 startTls를 사용하세요. LDAP 서명을 요구하는 도메인 컨트롤러는 암호화되지 않은 LDAP에서의 단순 바인드를 거부합니다.',
   },
 };
 

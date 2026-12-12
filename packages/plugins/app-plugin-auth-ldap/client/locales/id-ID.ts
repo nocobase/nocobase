@@ -242,6 +242,8 @@ const idID: AuthLdapResource = {
       'Entri {{dn}} tidak ada atau tidak dapat dibaca tanpa kata sandi pengguna, sehingga pencarian dan grup tidak diuji.',
     GROUPS_MAPPING_AMBIGUOUS:
       'Pemetaan berdasarkan nama {{group}} cocok dengan lebih dari satu grup pengguna, sehingga proses masuk pengguna ditolak. Petakan grup tersebut dengan DN lengkap.',
+    STRONGER_AUTH_REQUIRED:
+      'Direktori menolak simple bind pada koneksi ini (strongerAuthRequired): gunakan ldaps:// atau startTls; pengendali domain yang mewajibkan penandatanganan LDAP menolaknya melalui LDAP tanpa enkripsi.',
   },
 };
 

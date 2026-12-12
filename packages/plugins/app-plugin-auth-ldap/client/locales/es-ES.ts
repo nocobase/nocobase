@@ -246,6 +246,8 @@ const esES: AuthLdapResource = {
       'La entrada {{dn}} no existe o no se puede leer sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
     GROUPS_MAPPING_AMBIGUOUS:
       'La asignación por nombre {{group}} coincide con más de un grupo del usuario, así que se rechaza su inicio de sesión. Asigne esos grupos por su DN completo.',
+    STRONGER_AUTH_REQUIRED:
+      'El directorio rechaza un bind simple en esta conexión (strongerAuthRequired): use ldaps:// o startTls; un controlador de dominio que exige la firma LDAP lo rechaza sobre LDAP sin cifrar.',
   },
 };
 

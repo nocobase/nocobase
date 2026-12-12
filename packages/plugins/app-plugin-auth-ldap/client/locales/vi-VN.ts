@@ -243,6 +243,8 @@ const viVN: AuthLdapResource = {
       'Mục {{dn}} không tồn tại hoặc không thể đọc khi không có mật khẩu của người dùng, nên việc tra cứu và các nhóm chưa được kiểm tra.',
     GROUPS_MAPPING_AMBIGUOUS:
       'Ánh xạ theo tên {{group}} khớp với nhiều hơn một nhóm của người dùng, nên lần đăng nhập của người dùng bị từ chối. Hãy ánh xạ các nhóm đó bằng DN đầy đủ.',
+    STRONGER_AUTH_REQUIRED:
+      'Thư mục từ chối simple bind trên kết nối này (strongerAuthRequired): hãy dùng ldaps:// hoặc startTls; bộ điều khiển miền yêu cầu ký LDAP sẽ từ chối nó qua LDAP không mã hóa.',
   },
 };
 

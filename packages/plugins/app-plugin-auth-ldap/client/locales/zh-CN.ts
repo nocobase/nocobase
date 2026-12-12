@@ -226,6 +226,8 @@ const zhCN: AuthLdapResource = {
       '条目 {{dn}} 不存在，或没有该用户的密码无法读取，因此未测试用户查找和用户组。',
     GROUPS_MAPPING_AMBIGUOUS:
       '按名称的映射 {{group}} 匹配了该用户的多个用户组，因此该用户的登录会被拒绝。请改用完整 DN 映射这些用户组。',
+    STRONGER_AUTH_REQUIRED:
+      '目录拒绝在此连接上进行简单绑定（strongerAuthRequired）：请使用 ldaps:// 或 startTls；要求 LDAP 签名的域控制器会拒绝未加密 LDAP 上的简单绑定。',
   },
 };
 

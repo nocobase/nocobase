@@ -226,6 +226,8 @@ const zhTW: AuthLdapResource = {
       '項目 {{dn}} 不存在，或沒有該使用者的密碼無法讀取，因此未測試使用者查找和群組。',
     GROUPS_MAPPING_AMBIGUOUS:
       '依名稱的對應 {{group}} 符合該使用者的多個群組，因此該使用者的登入會被拒絕。請改用完整 DN 對應這些群組。',
+    STRONGER_AUTH_REQUIRED:
+      '目錄拒絕在此連線上進行簡單繫結（strongerAuthRequired）：請使用 ldaps:// 或 startTls；要求 LDAP 簽署的網域控制站會拒絕未加密 LDAP 上的簡單繫結。',
   },
 };
 

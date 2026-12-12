@@ -5,6 +5,7 @@ import {
   InsufficientAccessError,
   InvalidCredentialsError,
   NoSuchObjectError,
+  StrongAuthRequiredError,
   UnwillingToPerformError,
   type Client,
   type ClientOptions,
@@ -856,5 +857,31 @@ describe('signing in', () => {
       params: { result: 51 },
     });
     expect((error as Error).message).not.toContain('busy');
+  });
+
+  it('names a directory that refuses simple binds on the connection (strongerAuthRequired), for the service account and a direct bind', async () => {
+    const strong = (options: ClientOptions): Client =>
+      Object.assign(scriptedClients().createClient(options), {
+        bind: () =>
+          Promise.reject(
+            new StrongAuthRequiredError('00002028: requires integrity'),
+          ),
+      });
+    for (const config of [
+      SERVICE,
+      { userDnTemplate: 'CN={{username}},OU=Staff,DC=example,DC=test' },
+    ]) {
+      const error = await failure(
+        directory(
+          { url: 'ldap://dc.example.test', ...config },
+          { createClient: strong },
+        ).authenticate('alice', 'alice-password'),
+      );
+      expect(error).toBeInstanceOf(DirectoryUnavailableError);
+      expect(error).toMatchObject({
+        stage: 'bind',
+        code: 'STRONGER_AUTH_REQUIRED',
+      });
+    }
   });
 });
