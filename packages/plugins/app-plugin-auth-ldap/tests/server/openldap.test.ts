@@ -73,6 +73,7 @@ describe.skipIf(!env)('OpenLDAP', () => {
 
   afterAll(async () => {
     await testApp?.close();
+    await ldap?.remove();
   });
 
   it('signs in by uid with StartTLS and links the user by entryUUID', async () => {

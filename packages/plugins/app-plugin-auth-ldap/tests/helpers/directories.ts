@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { Attribute, Change, Client } from 'ldapts';
+import { Attribute, Change, Client, NoSuchObjectError } from 'ldapts';
 
 export interface ActiveDirectoryEnvironment {
   readonly ldapUrl: string;
@@ -24,20 +24,66 @@ export interface OpenLdapEnvironment {
   readonly caFile: string;
 }
 
-/** The Active Directory domain controller: the Samba AD DC `pnpm test:integration` started, or one it was pointed at. */
+/** The variables an Active Directory run needs; the suite is skipped only when none of them is set. */
+const AD_VARIABLES = [
+  'LDAP_TEST_AD_LDAPS_URL',
+  'LDAP_TEST_AD_LDAP_URL',
+  'LDAP_TEST_AD_BASE_DN',
+  'LDAP_TEST_AD_ADMIN_DN',
+  'LDAP_TEST_AD_ADMIN_PASSWORD',
+  'LDAP_TEST_AD_UPN_SUFFIX',
+  'LDAP_TEST_CA_FILE',
+] as const;
+
+/**
+ * The Active Directory domain controller: the Samba AD DC `pnpm test:integration` started, or one it was pointed at.
+ * `undefined` without any `LDAP_TEST_AD_*` variable, so `pnpm test` skips the suite; a partial or unsafe set of them
+ * throws rather than skipping or sending the administrator's password over an unprotected connection.
+ */
 export function activeDirectoryEnvironment():
   ActiveDirectoryEnvironment | undefined {
   const env = process.env;
-  if (!env.LDAP_TEST_AD_LDAPS_URL || !env.LDAP_TEST_CA_FILE) return undefined;
+  if (!Object.keys(env).some((name) => name.startsWith('LDAP_TEST_AD_')))
+    return undefined;
+  const missing = AD_VARIABLES.filter((name) => !env[name]);
+  if (missing.length)
+    throw new Error(`The Active Directory suite needs ${missing.join(', ')}.`);
+  assertLdapUrl(
+    env.LDAP_TEST_AD_LDAPS_URL!,
+    'ldaps:',
+    'LDAP_TEST_AD_LDAPS_URL',
+  );
+  assertLdapUrl(env.LDAP_TEST_AD_LDAP_URL!, 'ldap:', 'LDAP_TEST_AD_LDAP_URL');
   return {
-    ldapUrl: env.LDAP_TEST_AD_LDAP_URL ?? '',
-    ldapsUrl: env.LDAP_TEST_AD_LDAPS_URL,
-    baseDn: env.LDAP_TEST_AD_BASE_DN ?? '',
-    adminDn: env.LDAP_TEST_AD_ADMIN_DN ?? '',
-    adminPassword: env.LDAP_TEST_AD_ADMIN_PASSWORD ?? '',
-    upnSuffix: env.LDAP_TEST_AD_UPN_SUFFIX ?? '',
-    caFile: env.LDAP_TEST_CA_FILE,
+    ldapUrl: env.LDAP_TEST_AD_LDAP_URL!,
+    ldapsUrl: env.LDAP_TEST_AD_LDAPS_URL!,
+    baseDn: env.LDAP_TEST_AD_BASE_DN!,
+    adminDn: env.LDAP_TEST_AD_ADMIN_DN!,
+    adminPassword: env.LDAP_TEST_AD_ADMIN_PASSWORD!,
+    upnSuffix: env.LDAP_TEST_AD_UPN_SUFFIX!,
+    caFile: env.LDAP_TEST_CA_FILE!,
   };
+}
+
+/** Refuses a test server URL of another scheme, or one that carries credentials, a path, a query or a fragment. */
+function assertLdapUrl(value: string, protocol: string, name: string): void {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`${name} is not a URL.`);
+  }
+  if (
+    url.protocol !== protocol ||
+    url.username ||
+    url.password ||
+    (url.pathname && url.pathname !== '/') ||
+    url.search ||
+    url.hash
+  )
+    throw new Error(
+      `${name} must be a ${protocol}// URL made of a host and an optional port.`,
+    );
 }
 
 /** The OpenLDAP server, when `pnpm test:integration` started one. */
@@ -56,6 +102,30 @@ export function openLdapEnvironment(): OpenLdapEnvironment | undefined {
 /** A short random suffix; sAMAccountName allows only 20 characters. */
 export const runId = (): string => randomBytes(3).toString('hex');
 
+/**
+ * A password of its own for every test account, random and independent of the run id and the account's names, with
+ * the upper case, lower case, digit and symbol Windows password complexity asks for.
+ */
+export const testPassword = (): string =>
+  `Pw-${randomBytes(18).toString('base64url')}-9a!Xq`;
+
+/** Whether a run keeps the entries it created, for inspection: `LDAP_TEST_KEEP_ENTRIES=1`. */
+const keepEntries = (): boolean => process.env.LDAP_TEST_KEEP_ENTRIES === '1';
+
+/** Deletes `base` and everything below it, deepest entries first. */
+async function removeSubtree(client: Client, base: string): Promise<void> {
+  const { searchEntries } = await client.search(base, {
+    scope: 'sub',
+    filter: '(objectClass=*)',
+    attributes: ['1.1'],
+  });
+  const depth = (dn: string): number => dn.split(/(?<!\\),/u).length;
+  for (const { dn } of [...searchEntries].sort(
+    (left, right) => depth(right.dn) - depth(left.dn),
+  ))
+    await client.del(dn);
+}
+
 async function withAdmin<T>(
   url: string,
   ca: string,
@@ -64,6 +134,11 @@ async function withAdmin<T>(
   startTls: boolean,
   work: (client: Client) => Promise<T>,
 ): Promise<T> {
+  // The administrator's password never crosses an unprotected connection, whatever the configuration says.
+  if (!url.startsWith('ldaps://') && !startTls)
+    throw new Error(
+      'Test fixtures bind as the administrator over ldaps:// or StartTLS only.',
+    );
   const tlsOptions = { ca: readFileSync(ca, 'utf8') };
   const client = new Client({
     url,
@@ -105,6 +180,8 @@ export interface AdFixture {
     readonly staff: string;
     readonly engineers: string;
   };
+  /** Deletes the run's organizational unit and everything in it, unless `LDAP_TEST_KEEP_ENTRIES=1`. */
+  remove(): Promise<void>;
   /** Changes an attribute of an entry as the administrator. */
   replace(dn: string, attribute: string, value: string): Promise<void>;
   /** The entry's objectGUID, read as the administrator. */
@@ -138,8 +215,7 @@ export async function seedActiveDirectory(
       sAMAccountName,
       upn: `${sAMAccountName}@${env.upnSuffix}`,
       dn: `CN=${name} ${run},${ou}`,
-      // Without the account or display name in it: Windows AD's default password complexity refuses those.
-      password: `Pw-${run}-${name.charCodeAt(0)}x${name.length}9a!Xq`,
+      password: testPassword(),
       displayName: `${name[0]!.toUpperCase()}${name.slice(1)} Tester`,
       ...(extra.mail ? { mail: extra.mail } : {}),
       disabled: extra.disabled === true,
@@ -157,6 +233,16 @@ export async function seedActiveDirectory(
     staff: `CN=NB Staff ${run},${ou}`,
     engineers: `CN=NB Engineers ${run},${ou}`,
   };
+  const remove = async (): Promise<void> => {
+    if (keepEntries()) return;
+    await admin((client) => removeSubtree(client, ou)).catch(
+      (error: unknown) => {
+        // Nothing was created yet.
+        if (!(error instanceof NoSuchObjectError)) throw error;
+      },
+    );
+  };
+  // A run that fails halfway leaves no enabled account behind.
   await admin(async (client) => {
     await client.add(ou, {
       objectClass: ['top', 'organizationalUnit'],
@@ -197,10 +283,14 @@ export async function seedActiveDirectory(
     await group(groups.admins, 'nbadmins', [people.alice.dn]);
     await group(groups.engineers, 'nbeng', [people.dave.dn]);
     await group(groups.staff, 'nbstaff', [groups.engineers]);
+  }).catch(async (error: unknown) => {
+    await remove().catch(() => undefined);
+    throw error;
   });
   const { svc, alice, bob, carol, dave } = people;
   return {
     ou,
+    remove,
     serviceAccount: { dn: svc.dn, password: svc.password },
     alice,
     bob,
@@ -245,6 +335,8 @@ export interface OpenLdapFixture {
   readonly smith: LdapUser;
   readonly developers: string;
   replace(dn: string, attribute: string, value: string): Promise<void>;
+  /** Deletes the run's organizational unit and everything in it, unless `LDAP_TEST_KEEP_ENTRIES=1`. */
+  remove(): Promise<void>;
 }
 
 /** Creates, below `ou=nocobase-<run>`: people alice and "smith, john", and the group developers with alice. */
@@ -260,17 +352,25 @@ export async function seedOpenLdap(
   const alice: LdapUser = {
     uid: `alice${run}`,
     dn: `uid=alice${run},${people}`,
-    password: `alice-${run}-password`,
+    password: testPassword(),
     cn: 'Alice Liddell',
     mail: `alice.${run}@example.test`,
   };
   const smith: LdapUser = {
     uid: `smith, john ${run}`,
     dn: `uid=smith\\, john ${run},${people}`,
-    password: `smith-${run}-password`,
+    password: testPassword(),
     cn: 'John Smith',
   };
   const developers = `cn=developers,${groupsBase}`;
+  const remove = async (): Promise<void> => {
+    if (keepEntries()) return;
+    await admin((client) => removeSubtree(client, root)).catch(
+      (error: unknown) => {
+        if (!(error instanceof NoSuchObjectError)) throw error;
+      },
+    );
+  };
   await admin(async (client) => {
     await client.add(root, {
       objectClass: ['organizationalUnit'],
@@ -298,8 +398,12 @@ export async function seedOpenLdap(
       cn: 'developers',
       member: [alice.dn],
     });
+  }).catch(async (error: unknown) => {
+    await remove().catch(() => undefined);
+    throw error;
   });
   return {
+    remove,
     people,
     groupsBase,
     alice,

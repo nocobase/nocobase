@@ -112,6 +112,8 @@ describe.skipIf(!env)('Active Directory', () => {
     for (const server of servers.splice(0))
       await new Promise<void>((resolve) => server.close(() => resolve()));
     await testApp?.close();
+    // Also after a failed test: an external domain controller keeps no account of the run.
+    await ad?.remove();
   });
 
   it('signs in by sAMAccountName over LDAPS, links the user by objectGUID and starts a session', async () => {
@@ -316,6 +318,12 @@ describe.skipIf(!env)('Active Directory', () => {
   // Server 2025 domains), refuse a simple bind over unencrypted LDAP; Windows Server 2019/2022 accept it by default.
   // LDAP_TEST_AD_PLAIN_BIND=accepted runs the suite against such a server.
   const plainBindAccepted = process.env.LDAP_TEST_AD_PLAIN_BIND === 'accepted';
+  if (
+    !['accepted', 'refused', undefined].includes(
+      process.env.LDAP_TEST_AD_PLAIN_BIND,
+    )
+  )
+    throw new Error('LDAP_TEST_AD_PLAIN_BIND must be accepted or refused.');
 
   it('refuses unencrypted LDAP unless allowed, and reports whether the directory refuses a simple bind over it', async () => {
     await expect(

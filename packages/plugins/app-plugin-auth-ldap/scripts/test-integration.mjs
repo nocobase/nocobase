@@ -5,10 +5,12 @@
 // narrows the run to that suite.
 //
 // With LDAP_TEST_AD_LDAPS_URL (and the other LDAP_TEST_AD_* variables and LDAP_TEST_CA_FILE) already set, no container
-// starts: only the Active Directory suite runs, against the domain controller they name.
+// starts: only the Active Directory suite runs, against the domain controller they name, after the variables are
+// checked: all of them set, an ldaps:// and an ldap:// URL without credentials, a readable CA file. Use a disposable
+// test domain and an administrator restricted to it; the run removes what it creates unless LDAP_TEST_KEEP_ENTRIES=1.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,15 +101,82 @@ async function runSuites(list, environment) {
   return code;
 }
 
+/** The problems of an external domain controller's variables; empty when the run may start. */
+async function externalProblems(env) {
+  const problems = [];
+  for (const name of [
+    'LDAP_TEST_AD_LDAPS_URL',
+    'LDAP_TEST_AD_LDAP_URL',
+    'LDAP_TEST_AD_BASE_DN',
+    'LDAP_TEST_AD_ADMIN_DN',
+    'LDAP_TEST_AD_ADMIN_PASSWORD',
+    'LDAP_TEST_AD_UPN_SUFFIX',
+    'LDAP_TEST_CA_FILE',
+  ])
+    if (!env[name]) problems.push(`${name} is not set.`);
+  for (const [name, protocol] of [
+    ['LDAP_TEST_AD_LDAPS_URL', 'ldaps:'],
+    ['LDAP_TEST_AD_LDAP_URL', 'ldap:'],
+  ]) {
+    if (!env[name]) continue;
+    let url;
+    try {
+      url = new URL(env[name]);
+    } catch {
+      problems.push(`${name} is not a URL.`);
+      continue;
+    }
+    if (
+      url.protocol !== protocol ||
+      url.username ||
+      url.password ||
+      (url.pathname && url.pathname !== '/') ||
+      url.search ||
+      url.hash
+    )
+      problems.push(
+        `${name} must be a ${protocol}// URL made of a host and an optional port.`,
+      );
+  }
+  if (env.LDAP_TEST_CA_FILE)
+    await access(env.LDAP_TEST_CA_FILE).catch(() =>
+      problems.push('LDAP_TEST_CA_FILE cannot be read.'),
+    );
+  if (
+    env.LDAP_TEST_AD_PLAIN_BIND !== undefined &&
+    !['accepted', 'refused'].includes(env.LDAP_TEST_AD_PLAIN_BIND)
+  )
+    problems.push('LDAP_TEST_AD_PLAIN_BIND must be accepted or refused.');
+  return problems;
+}
+
 let exitCode = 0;
-if (process.env.LDAP_TEST_AD_LDAPS_URL) {
+if (suites.length === 0) {
   console.error(
-    `[auth-ldap] Using the domain controller at ${process.env.LDAP_TEST_AD_LDAPS_URL}; no container starts.`,
+    `[auth-ldap] No integration suite matches ${requested.join(', ')}.`,
   );
-  exitCode = await runSuites(
-    suites.filter((suite) => suite.endsWith('active-directory.test.ts')),
-    process.env,
+  exitCode = 1;
+} else if (process.env.LDAP_TEST_AD_LDAPS_URL) {
+  const problems = await externalProblems(process.env);
+  const unsupported = suites.filter(
+    (suite) => !suite.endsWith('active-directory.test.ts'),
   );
+  if (requested.length && unsupported.length)
+    problems.push(
+      `Against an external domain controller only active-directory.test.ts runs, not ${unsupported.join(', ')}.`,
+    );
+  if (problems.length) {
+    for (const problem of problems) console.error(`[auth-ldap] ${problem}`);
+    exitCode = 1;
+  } else {
+    console.error(
+      `[auth-ldap] Using the domain controller at ${process.env.LDAP_TEST_AD_LDAPS_URL}; no container starts.`,
+    );
+    exitCode = await runSuites(
+      ['tests/server/active-directory.test.ts'],
+      process.env,
+    );
+  }
 } else
   try {
     console.error(`[auth-ldap] Starting the directory servers (${project}).`);
