@@ -230,7 +230,7 @@ const idID: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Pengguna melakukan bind langsung dengan templat DN; masukkan nama pengguna untuk membaca entri yang dirujuknya.',
     DN_TEMPLATE_UNREADABLE:
-      'Entri {{dn}} tidak dapat dibaca tanpa kata sandi pengguna, sehingga pencarian dan grup tidak diuji.',
+      'Entri {{dn}} tidak ada atau tidak dapat dibaca tanpa kata sandi pengguna, sehingga pencarian dan grup tidak diuji.',
   },
 };
 

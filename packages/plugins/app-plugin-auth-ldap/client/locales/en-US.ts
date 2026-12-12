@@ -226,7 +226,7 @@ const enUS = {
     DN_TEMPLATE_NOT_TESTED:
       'Users bind directly by DN template; enter a user name to read the entry it names.',
     DN_TEMPLATE_UNREADABLE:
-      'The entry {{dn}} could not be read without the user’s password, so the lookup and the groups were not tested.',
+      'The entry {{dn}} does not exist or cannot be read without the user’s password, so the lookup and the groups were not tested.',
   },
 };
 

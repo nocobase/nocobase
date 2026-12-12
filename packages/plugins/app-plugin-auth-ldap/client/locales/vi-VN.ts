@@ -231,7 +231,7 @@ const viVN: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Người dùng liên kết trực tiếp theo mẫu DN; nhập tên người dùng để đọc mục tương ứng.',
     DN_TEMPLATE_UNREADABLE:
-      'Không thể đọc mục {{dn}} khi không có mật khẩu của người dùng, nên việc tra cứu và các nhóm chưa được kiểm tra.',
+      'Mục {{dn}} không tồn tại hoặc không thể đọc khi không có mật khẩu của người dùng, nên việc tra cứu và các nhóm chưa được kiểm tra.',
   },
 };
 

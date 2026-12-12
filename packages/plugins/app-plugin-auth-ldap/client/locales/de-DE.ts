@@ -235,7 +235,7 @@ const deDE: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Benutzer binden direkt über die DN-Vorlage; geben Sie einen Benutzernamen ein, um den benannten Eintrag zu lesen.',
     DN_TEMPLATE_UNREADABLE:
-      'Der Eintrag {{dn}} konnte ohne das Passwort des Benutzers nicht gelesen werden; Suche und Gruppen wurden nicht getestet.',
+      'Der Eintrag {{dn}} existiert nicht oder kann ohne das Passwort des Benutzers nicht gelesen werden; Suche und Gruppen wurden nicht getestet.',
   },
 };
 

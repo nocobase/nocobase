@@ -234,7 +234,7 @@ const esES: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Los usuarios se vinculan directamente con la plantilla de DN; introduce un nombre de usuario para leer la entrada que indica.',
     DN_TEMPLATE_UNREADABLE:
-      'No se pudo leer la entrada {{dn}} sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
+      'La entrada {{dn}} no existe o no se puede leer sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
   },
 };
 

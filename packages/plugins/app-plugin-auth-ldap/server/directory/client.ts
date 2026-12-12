@@ -91,7 +91,7 @@ export const DIRECTORY_MESSAGES = {
   DN_TEMPLATE_NOT_TESTED:
     'Users bind directly by DN template; enter a user name to read the entry it names.',
   DN_TEMPLATE_UNREADABLE:
-    'The entry {{dn}} could not be read without the user’s password, so the lookup and the groups were not tested.',
+    'The entry {{dn}} does not exist or cannot be read without the user’s password, so the lookup and the groups were not tested.',
   SEARCH_BASE_READABLE: 'The user search base can be read.',
   USER_FOUND: 'Found {{dn}}.',
   GROUPS_NOT_READ: 'Groups are not read.',
@@ -167,6 +167,11 @@ export interface DirectoryUser {
 /** The longest name and password a sign-in forwards to the directory. */
 export const MAX_USERNAME_LENGTH = 256;
 export const MAX_PASSWORD_LENGTH = 1024;
+
+/** LDAP result codes by which a directory refuses to show an entry to the identity that asks. */
+const ACCESS_DENIED_RESULTS = new Set([
+  50, // insufficientAccessRights
+]);
 
 /** LDAP result codes a user bind answers for something about the account: refused like a wrong password. */
 const ACCOUNT_BIND_RESULTS = new Set([
@@ -469,7 +474,9 @@ export class LdapDirectory {
         stages.push(stageOf('search', 'skipped', 'NO_SEARCH_BASE'));
         return { ok: true, url, stages };
       }
-      if (base) {
+      // A direct bind never searches the user search base; a group search that falls back to it is tested with the
+      // groups.
+      if (base && !template) {
         try {
           await this.within(connection, 'search', () =>
             connection.client.search(base, {
@@ -502,7 +509,7 @@ export class LdapDirectory {
           // The entry sign-in would bind as, read with the identity the test has; without the user's password it
           // may not be readable, and then the lookup is reported as not tested rather than as passed.
           const dn = renderDn(template, { username: login });
-          const found = await this.readEntry(connection, dn);
+          const found = await this.readEntry(connection, dn, true);
           if (!found) {
             stages.push(
               stageOf('search', 'skipped', 'DN_TEMPLATE_UNREADABLE', { dn }),
@@ -854,9 +861,14 @@ export class LdapDirectory {
     return entry;
   }
 
+  /**
+   * Reads one entry, or `undefined` when it does not exist; with `hidden`, also when the directory refuses to show it to
+   * the identity that asks, which cannot tell an absent entry from a hidden one.
+   */
   private async readEntry(
     connection: Connection,
     dn: string,
+    hidden = false,
   ): Promise<Entry | undefined> {
     try {
       const { searchEntries } = await this.within(connection, 'search', () =>
@@ -870,6 +882,12 @@ export class LdapDirectory {
       return searchEntries[0];
     } catch (error) {
       if (error instanceof NoSuchObjectError) return undefined;
+      if (
+        hidden &&
+        error instanceof ResultCodeError &&
+        ACCESS_DENIED_RESULTS.has(error.code)
+      )
+        return undefined;
       throw unavailable('search', error, 'SEARCH_FAILED');
     }
   }

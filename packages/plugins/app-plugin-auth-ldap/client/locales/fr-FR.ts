@@ -235,7 +235,7 @@ const frFR: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Les utilisateurs se lient directement par le modèle de DN ; saisissez un nom d’utilisateur pour lire l’entrée qu’il désigne.',
     DN_TEMPLATE_UNREADABLE:
-      'L’entrée {{dn}} n’a pas pu être lue sans le mot de passe de l’utilisateur : la recherche et les groupes n’ont pas été testés.',
+      'L’entrée {{dn}} n’existe pas ou ne peut pas être lue sans le mot de passe de l’utilisateur : la recherche et les groupes n’ont pas été testés.',
   },
 };
 

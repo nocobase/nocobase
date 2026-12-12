@@ -231,7 +231,7 @@ const ptBR: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Os usuários fazem bind direto pelo modelo de DN; informe um nome de usuário para ler a entrada correspondente.',
     DN_TEMPLATE_UNREADABLE:
-      'Não foi possível ler a entrada {{dn}} sem a senha do usuário; a busca e os grupos não foram testados.',
+      'A entrada {{dn}} não existe ou não pode ser lida sem a senha do usuário; a busca e os grupos não foram testados.',
   },
 };
 

@@ -214,7 +214,7 @@ const zhTW: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       '使用者直接依 DN 範本繫結；輸入使用者名稱以讀取其對應的項目。',
     DN_TEMPLATE_UNREADABLE:
-      '沒有該使用者的密碼無法讀取項目 {{dn}}，因此未測試使用者查找和群組。',
+      '項目 {{dn}} 不存在，或沒有該使用者的密碼無法讀取，因此未測試使用者查找和群組。',
   },
 };
 

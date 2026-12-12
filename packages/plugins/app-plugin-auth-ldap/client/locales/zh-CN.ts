@@ -214,7 +214,7 @@ const zhCN: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       '用户直接按 DN 模板绑定；输入用户名以读取其对应的条目。',
     DN_TEMPLATE_UNREADABLE:
-      '没有该用户的密码无法读取条目 {{dn}}，因此未测试用户查找和用户组。',
+      '条目 {{dn}} 不存在，或没有该用户的密码无法读取，因此未测试用户查找和用户组。',
   },
 };
 
