@@ -1,0 +1,783 @@
+import { createServer, type Server, type Socket } from 'node:net';
+
+import {
+  BusyError,
+  InvalidCredentialsError,
+  UnwillingToPerformError,
+  type Client,
+  type ClientOptions,
+} from 'ldapts';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  DirectoryRefusedError,
+  DirectoryUnavailableError,
+  LdapDirectory,
+  resolveLdapSettings,
+  type DirectoryOptions,
+  type LdapConfig,
+} from '../../server/index.js';
+
+const servers: Server[] = [];
+const sockets: Socket[] = [];
+
+afterEach(async () => {
+  for (const socket of sockets.splice(0)) socket.destroy();
+  await Promise.all(
+    servers
+      .splice(0)
+      .map(
+        (server) =>
+          new Promise<void>((resolve) => server.close(() => resolve())),
+      ),
+  );
+});
+
+/** A local port that accepts connections and never answers, like a firewall that drops LDAP traffic. */
+async function silentServer(): Promise<number> {
+  const server = createServer((socket) => sockets.push(socket));
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return (server.address() as { port: number }).port;
+}
+
+/** A local port nothing listens on. */
+async function closedPort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as { port: number };
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
+
+/** A directory on local test ports, which speak plain LDAP, so the transport tests opt in to it. */
+function directory(
+  config: LdapConfig,
+  options: DirectoryOptions = {},
+): LdapDirectory {
+  return new LdapDirectory(
+    resolveLdapSettings({
+      enabled: true,
+      allowInsecureTransport: true,
+      userSearch: { base: 'DC=example,DC=test' },
+      connectTimeout: 300,
+      timeout: 300,
+      ...config,
+    }),
+    options,
+  );
+}
+
+const ALICE = {
+  dn: 'CN=Alice,OU=Staff,DC=example,DC=test',
+  objectGUID: Buffer.from('ae4f1df8ec7dd011a76500a0c91e6bf6', 'hex'),
+  sAMAccountName: 'alice',
+  userAccountControl: '512',
+};
+
+/**
+ * A scripted `ldapts` client: records every call, accepts the service account and alice's password, finds alice, and
+ * answers anything else as `answers` says.
+ */
+function scriptedClients(
+  answers: {
+    readonly startTLS?: () => Promise<void>;
+    readonly userBind?: (password: string) => Promise<void>;
+    readonly groups?: readonly string[];
+    /** Continuation references the group search returns. */
+    readonly references?: readonly string[];
+    /** Answers the group search instead of `groups`. */
+    readonly groupSearch?: () => Promise<unknown>;
+    /** The user entry the user search finds. */
+    readonly entry?: Record<string, unknown>;
+    /** Answers a base search of the user entry asking for more attribute values. */
+    readonly rangeSearch?: (
+      attributes: readonly string[],
+    ) => Record<string, unknown> | undefined;
+    /** Continuation references every range search returns. */
+    readonly rangeReferences?: readonly string[];
+    readonly unbind?: () => Promise<void>;
+  } = {},
+): {
+  calls: string[];
+  options: ClientOptions[];
+  createClient: (options: ClientOptions) => Client;
+} {
+  const calls: string[] = [];
+  const options: ClientOptions[] = [];
+  return {
+    calls,
+    options,
+    createClient: (clientOptions) => {
+      options.push(clientOptions);
+      return {
+        startTLS: async (tls: unknown) => {
+          calls.push(`startTLS ${JSON.stringify(tls)}`);
+          await answers.startTLS?.();
+        },
+        bind: async (dn: string, password: string) => {
+          calls.push(`bind ${dn}`);
+          if (dn === ALICE.dn) {
+            if (answers.userBind) return answers.userBind(password);
+            if (password !== 'alice-password')
+              throw new InvalidCredentialsError(
+                '80090308: LdapErr: DSID-0C09044E, comment: AcceptSecurityContext error, data 52e, v4563',
+              );
+          }
+        },
+        search: async (
+          base: string,
+          search: { filter: string; attributes?: readonly string[] },
+        ) => {
+          calls.push(`search ${search.filter}`);
+          if (search.filter.includes('member'))
+            return answers.groupSearch
+              ? answers.groupSearch()
+              : {
+                  searchEntries: (answers.groups ?? []).map((dn) => ({ dn })),
+                  searchReferences: [...(answers.references ?? [])],
+                };
+          if (
+            answers.rangeSearch &&
+            search.attributes?.some((name) => name.includes(';range='))
+          ) {
+            const found = answers.rangeSearch(search.attributes);
+            return {
+              searchEntries: found ? [found] : [],
+              searchReferences: [...(answers.rangeReferences ?? [])],
+            };
+          }
+          return {
+            searchEntries: [answers.entry ?? ALICE],
+            searchReferences: [],
+          };
+        },
+        unbind: async () => {
+          calls.push('unbind');
+          await answers.unbind?.();
+        },
+      } as unknown as Client;
+    },
+  };
+}
+
+const SERVICE = {
+  bindDn: 'CN=svc,DC=example,DC=test',
+  bindPassword: 'svc-secret',
+};
+
+async function failure(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected a failure.');
+}
+
+describe('the directory connection', () => {
+  it('refuses an empty password before it connects', async () => {
+    const error = await failure(
+      directory({ url: `ldap://127.0.0.1:${await closedPort()}` }).authenticate(
+        'alice',
+        '',
+      ),
+    );
+    expect(error).toBeInstanceOf(DirectoryRefusedError);
+    expect(error).toMatchObject({ reason: 'empty-password' });
+  });
+
+  it.each(['', '   ', 'a\u0001b', 'x'.repeat(257)])(
+    'refuses the user name %j before it connects',
+    async (username) => {
+      const error = await failure(
+        directory({
+          url: `ldap://127.0.0.1:${await closedPort()}`,
+        }).authenticate(username, 'secret'),
+      );
+      expect(error).toMatchObject({ reason: 'invalid-username' });
+    },
+  );
+
+  it('reports a server that refuses the connection, after trying every URL', async () => {
+    const [first, second] = [await closedPort(), await closedPort()];
+    const error = await failure(
+      directory({
+        url: [`ldap://127.0.0.1:${first}`, `ldap://127.0.0.1:${second}`],
+        bindDn: 'CN=svc,DC=example,DC=test',
+        bindPassword: 'svc-secret',
+      }).authenticate('alice', 'secret'),
+    );
+    expect(error).toBeInstanceOf(DirectoryUnavailableError);
+    expect(error).toMatchObject({
+      stage: 'connect',
+      code: 'CONNECTION_REFUSED',
+      message: 'The server refused the connection.',
+    });
+    expect(String((error as Error).message)).not.toContain('svc-secret');
+  });
+
+  it('gives up on a server that does not answer within the timeout', async () => {
+    const error = await failure(
+      directory({
+        url: `ldap://127.0.0.1:${await silentServer()}`,
+      }).authenticate('alice', 'secret'),
+    );
+    expect(error).toMatchObject({ stage: 'connect', code: 'TIMEOUT' });
+  });
+
+  it('reports an unreadable CA file as a configuration problem', async () => {
+    const error = await failure(
+      directory({
+        url: `ldaps://127.0.0.1:${await closedPort()}`,
+        tls: { ca: '/no/such/ca.pem' },
+      }).authenticate('alice', 'secret'),
+    );
+    expect(error).toMatchObject({ stage: 'config', code: 'CA_UNREADABLE' });
+  });
+
+  it('stops the connection test at the first failing step', async () => {
+    const port = await closedPort();
+    expect(
+      await directory({ url: `ldap://127.0.0.1:${port}` }).probe('alice'),
+    ).toEqual({
+      ok: false,
+      stages: [
+        {
+          stage: 'dns',
+          status: 'ok',
+          code: 'RESOLVED',
+          params: {},
+          message: 'Resolved.',
+        },
+        {
+          stage: 'connect',
+          status: 'failed',
+          code: 'CONNECTION_REFUSED',
+          params: {},
+          message: 'The server refused the connection.',
+        },
+        {
+          stage: 'bind',
+          status: 'skipped',
+          code: 'NOT_REACHED',
+          params: {},
+          message: 'Not reached.',
+        },
+        {
+          stage: 'search',
+          status: 'skipped',
+          code: 'NOT_REACHED',
+          params: {},
+          message: 'Not reached.',
+        },
+      ],
+    });
+  });
+
+  it('bounds the host name lookups of the connection test', async () => {
+    const started = Date.now();
+    const probe = await directory(
+      { url: 'ldaps://never-answers.example.test', connectTimeout: 200 },
+      { lookupHost: () => new Promise(() => undefined) },
+    ).probe();
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(probe.stages[0]).toMatchObject({
+      stage: 'dns',
+      status: 'failed',
+      code: 'HOST_NOT_FOUND',
+    });
+  });
+});
+
+describe('the transport', () => {
+  it('refuses an unencrypted server without allowInsecureTransport before it connects', async () => {
+    const clients = scriptedClients();
+    const error = await failure(
+      directory(
+        {
+          url: 'ldap://dc.example.test',
+          allowInsecureTransport: false,
+          ...SERVICE,
+        },
+        { createClient: clients.createClient },
+      ).authenticate('alice', 'alice-password'),
+    );
+    expect(error).toMatchObject({
+      stage: 'config',
+      code: 'INSECURE_TRANSPORT',
+    });
+    expect(clients.calls).toEqual([]);
+  });
+
+  it('checks the certificate against the URL’s host on StartTLS, and binds nothing when StartTLS fails', async () => {
+    const clients = scriptedClients({
+      startTLS: () =>
+        Promise.reject(
+          Object.assign(
+            new Error("Hostname/IP does not match certificate's altnames"),
+            {
+              code: 'ERR_TLS_CERT_ALTNAME_INVALID',
+            },
+          ),
+        ),
+    });
+    const error = await failure(
+      directory(
+        {
+          url: ['ldap://dc1.example.test', 'ldap://dc2.example.test'],
+          startTls: true,
+          allowInsecureTransport: false,
+          ...SERVICE,
+        },
+        { createClient: clients.createClient },
+      ).authenticate('alice', 'alice-password'),
+    );
+    expect(error).toMatchObject({ stage: 'tls', code: 'STARTTLS_FAILED' });
+    // Neither a bind nor the next server: a failed StartTLS never turns into a weaker or another connection.
+    expect(clients.calls.filter((call) => call.startsWith('bind'))).toEqual([]);
+    expect(clients.options.map((option) => option.url)).toEqual([
+      'ldap://dc1.example.test',
+    ]);
+    expect(clients.calls[0]).toContain('"host":"dc1.example.test"');
+    expect(clients.calls[0]).toContain('"servername":"dc1.example.test"');
+  });
+
+  it('starts no operation once the deadline has passed', async () => {
+    let now = 1_000_000;
+    const clients = scriptedClients({
+      userBind: async () => {
+        // The bind itself takes the rest of the budget.
+        now += 5_000;
+      },
+    });
+    const error = await failure(
+      directory(
+        {
+          url: 'ldaps://dc.example.test',
+          deadline: 2_000,
+          groups: { nested: true },
+          ...SERVICE,
+        },
+        { createClient: clients.createClient, now: () => now },
+      ).authenticate('alice', 'alice-password'),
+    );
+    expect(error).toMatchObject({ code: 'DEADLINE_EXCEEDED' });
+    // Neither the service account's second bind nor the group search started.
+    expect(
+      clients.calls.filter((call) => call.startsWith('bind')),
+    ).toHaveLength(2);
+    expect(clients.calls.some((call) => call.includes('member:'))).toBe(false);
+  });
+
+  it('bounds the cleanup of a connection whose unbind never finishes', async () => {
+    const clients = scriptedClients({
+      userBind: () => new Promise(() => undefined),
+      unbind: () => new Promise(() => undefined),
+    });
+    const started = Date.now();
+    const error = await failure(
+      directory(
+        {
+          url: 'ldaps://dc.example.test',
+          deadline: 1_000,
+          timeout: 60_000,
+          ...SERVICE,
+        },
+        { createClient: clients.createClient, closeTimeout: 200 },
+      ).authenticate('alice', 'alice-password'),
+    );
+    expect(error).toMatchObject({ code: 'DEADLINE_EXCEEDED' });
+    expect(Date.now() - started).toBeLessThan(2_500);
+    // Closed once, however many paths asked for it.
+    expect(clients.calls.filter((call) => call === 'unbind')).toHaveLength(1);
+  });
+
+  it('gives up when the deadline passes, however many operations remain', async () => {
+    const clients = scriptedClients({
+      userBind: () => new Promise(() => undefined),
+    });
+    const started = Date.now();
+    const error = await failure(
+      directory(
+        {
+          url: 'ldaps://dc.example.test',
+          deadline: 1_000,
+          timeout: 60_000,
+          ...SERVICE,
+        },
+        { createClient: clients.createClient },
+      ).authenticate('alice', 'alice-password'),
+    );
+    expect(error).toMatchObject({ code: 'DEADLINE_EXCEEDED' });
+    expect(Date.now() - started).toBeLessThan(3_000);
+  });
+});
+
+describe('signing in', () => {
+  it('reads groups only after the password is proven, as the service account, without following references', async () => {
+    const clients = scriptedClients({
+      groups: ['CN=Staff,DC=example,DC=test'],
+    });
+    const ldap = directory(
+      { url: 'ldaps://dc.example.test', groups: { nested: true }, ...SERVICE },
+      { createClient: clients.createClient },
+    );
+    expect(await failure(ldap.authenticate('alice', 'wrong'))).toMatchObject({
+      reason: 'invalid-credentials',
+      detail: 'invalid credentials',
+    });
+    expect(clients.calls.some((call) => call.includes('member:'))).toBe(false);
+
+    clients.calls.length = 0;
+    const user = await ldap.authenticate('CORP\\alice', 'alice-password');
+    expect(user).toMatchObject({
+      dn: ALICE.dn,
+      id: 'f81d4fae-7dec-11d0-a765-00a0c91e6bf6',
+      username: 'alice',
+      login: 'alice',
+      groups: ['CN=Staff,DC=example,DC=test'],
+    });
+    expect(clients.calls.map((call) => call.split(' ')[0])).toEqual([
+      'bind',
+      'search',
+      'bind',
+      'bind',
+      'search',
+      'unbind',
+    ]);
+    expect(clients.calls[2]).toBe(`bind ${ALICE.dn}`);
+    expect(clients.calls[3]).toBe(`bind ${SERVICE.bindDn}`);
+  });
+
+  it('reads a group search with the username the directory returned, never the name that was typed', async () => {
+    const clients = scriptedClients({
+      groups: ['cn=staff,ou=groups,dc=example,dc=test'],
+    });
+    const ldap = directory(
+      {
+        url: 'ldaps://dc.example.test',
+        groups: {
+          mode: 'search',
+          searchFilter: '(&(objectClass=posixGroup)(memberUid={{username}}))',
+        },
+        ...SERVICE,
+      },
+      { createClient: clients.createClient, lookupHost: async () => undefined },
+    );
+    // Signed in by an alias: the user principal name.
+    const user = await ldap.authenticate(
+      'alice@example.test',
+      'alice-password',
+    );
+    expect(user).toMatchObject({
+      login: 'alice@example.test',
+      username: 'alice',
+    });
+    expect(clients.calls).toContain(
+      'search (&(objectClass=posixGroup)(memberUid=alice))',
+    );
+    expect(clients.calls.join('\n')).not.toContain(
+      'memberUid=alice@example.test',
+    );
+    expect(await ldap.probe('alice@example.test')).toMatchObject({
+      ok: true,
+      stages: expect.arrayContaining([
+        expect.objectContaining({ stage: 'groups', code: 'GROUPS_COUNTED' }),
+      ]),
+    });
+    expect(
+      clients.calls.filter((call) => call.includes('memberUid=alice@')),
+    ).toEqual([]);
+
+    const nameless = scriptedClients({
+      entry: { ...ALICE, sAMAccountName: undefined },
+    });
+    const withoutName = directory(
+      {
+        url: 'ldaps://dc.example.test',
+        groups: {
+          mode: 'search',
+          searchFilter: '(&(objectClass=posixGroup)(memberUid={{username}}))',
+        },
+        ...SERVICE,
+      },
+      {
+        createClient: nameless.createClient,
+        lookupHost: async () => undefined,
+      },
+    );
+    expect(
+      await failure(
+        withoutName.authenticate('alice@example.test', 'alice-password'),
+      ),
+    ).toMatchObject({
+      stage: 'groups',
+      code: 'GROUPS_USERNAME_MISSING',
+      params: { attribute: 'sAMAccountName' },
+    });
+    expect(nameless.calls.some((call) => call.includes('memberUid'))).toBe(
+      false,
+    );
+    expect(await withoutName.probe('alice@example.test')).toMatchObject({
+      ok: false,
+      stages: expect.arrayContaining([
+        expect.objectContaining({
+          stage: 'groups',
+          code: 'GROUPS_USERNAME_MISSING',
+        }),
+      ]),
+    });
+  });
+
+  it('refuses incomplete membership: a group search with continuation references, a range it cannot finish, or a page that fails', async () => {
+    const referred = scriptedClients({
+      groups: ['CN=Staff,DC=example,DC=test'],
+      references: ['ldap://elsewhere.example.test/DC=other'],
+    });
+    expect(
+      await failure(
+        directory(
+          {
+            url: 'ldaps://dc.example.test',
+            groups: { nested: true },
+            ...SERVICE,
+          },
+          { createClient: referred.createClient },
+        ).authenticate('alice', 'alice-password'),
+      ),
+    ).toMatchObject({ stage: 'groups', code: 'GROUPS_INCOMPLETE' });
+
+    const failing = scriptedClients({
+      groupSearch: () => Promise.reject(new BusyError('second page failed')),
+    });
+    expect(
+      await failure(
+        directory(
+          {
+            url: 'ldaps://dc.example.test',
+            groups: { nested: true },
+            ...SERVICE,
+          },
+          { createClient: failing.createClient },
+        ).authenticate('alice', 'alice-password'),
+      ),
+    ).toMatchObject({
+      stage: 'groups',
+      code: 'GROUPS_FAILED',
+      params: { result: 51 },
+    });
+
+    const ranged = {
+      ...ALICE,
+      'memberOf;range=0-1': [
+        'CN=G0,DC=example,DC=test',
+        'CN=G1,DC=example,DC=test',
+      ],
+    };
+    const complete = scriptedClients({
+      entry: ranged,
+      rangeSearch: (attributes) =>
+        attributes[0] === 'memberOf;range=2-*'
+          ? { dn: ALICE.dn, 'memberOf;range=2-*': ['CN=G2,DC=example,DC=test'] }
+          : undefined,
+    });
+    expect(
+      (
+        await directory(
+          { url: 'ldaps://dc.example.test', ...SERVICE },
+          { createClient: complete.createClient },
+        ).authenticate('alice', 'alice-password')
+      ).groups,
+    ).toEqual([
+      'CN=G0,DC=example,DC=test',
+      'CN=G1,DC=example,DC=test',
+      'CN=G2,DC=example,DC=test',
+    ]);
+    const unfinished = scriptedClients({
+      entry: ranged,
+      rangeSearch: () => undefined,
+    });
+    expect(
+      await failure(
+        directory(
+          { url: 'ldaps://dc.example.test', ...SERVICE },
+          { createClient: unfinished.createClient },
+        ).authenticate('alice', 'alice-password'),
+      ),
+    ).toMatchObject({ stage: 'groups', code: 'GROUPS_INCOMPLETE' });
+  });
+
+  it.each<
+    [
+      string,
+      Record<string, unknown>,
+      (
+        | ((
+            attributes: readonly string[],
+          ) => Record<string, unknown> | undefined)
+        | undefined
+      ),
+      readonly string[],
+    ]
+  >([
+    [
+      'a first range that does not start at 0',
+      { 'memberOf;range=1-*': ['CN=G1,DC=example,DC=test'] },
+      undefined,
+      [],
+    ],
+    [
+      'a gap between ranges',
+      {
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({
+        dn: ALICE.dn,
+        'memberOf;range=3-*': ['CN=G3,DC=example,DC=test'],
+      }),
+      [],
+    ],
+    [
+      'overlapping ranges',
+      {
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({
+        dn: ALICE.dn,
+        'memberOf;range=1-*': ['CN=G1,DC=example,DC=test'],
+      }),
+      [],
+    ],
+    [
+      'a range holding fewer values than it names',
+      {
+        'memberOf;range=0-2': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({ dn: ALICE.dn, 'memberOf;range=3-*': [] }),
+      [],
+    ],
+    [
+      'a range response with continuation references',
+      {
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({ dn: ALICE.dn, 'memberOf;range=2-*': [] }),
+      ['ldap://elsewhere.example.test/DC=other'],
+    ],
+  ])(
+    'refuses %s as incomplete membership',
+    async (_case, attributes, rangeSearch, rangeReferences) => {
+      const clients = scriptedClients({
+        entry: { ...ALICE, ...attributes },
+        ...(rangeSearch ? { rangeSearch } : { rangeSearch: () => undefined }),
+        rangeReferences,
+      });
+      expect(
+        await failure(
+          directory(
+            { url: 'ldaps://dc.example.test', ...SERVICE },
+            { createClient: clients.createClient },
+          ).authenticate('alice', 'alice-password'),
+        ),
+      ).toMatchObject({ stage: 'groups', code: 'GROUPS_INCOMPLETE' });
+    },
+  );
+
+  it('tests the DN a direct bind would use, and says when it cannot read it', async () => {
+    const template = {
+      url: 'ldaps://dc.example.test',
+      userDnTemplate: 'CN={{username}},OU=Staff,DC=example,DC=test',
+      userSearch: { base: '' },
+    };
+    const readable = scriptedClients();
+    const probe = (
+      createClient: (options: ClientOptions) => Client,
+      username?: string,
+    ) =>
+      directory(template, {
+        createClient,
+        lookupHost: async () => undefined,
+      }).probe(username);
+    expect(await probe(readable.createClient)).toMatchObject({
+      ok: true,
+      stages: expect.arrayContaining([
+        expect.objectContaining({
+          stage: 'search',
+          status: 'skipped',
+          code: 'DN_TEMPLATE_NOT_TESTED',
+        }),
+      ]),
+    });
+    expect(await probe(readable.createClient, 'Alice')).toMatchObject({
+      ok: true,
+      stages: expect.arrayContaining([
+        expect.objectContaining({
+          stage: 'search',
+          status: 'ok',
+          code: 'USER_FOUND',
+        }),
+      ]),
+    });
+    expect(readable.calls).toContain('search (objectClass=*)');
+    // Anonymous reads restricted: the entry does not come back.
+    const restricted = scriptedClients({ entry: undefined as never });
+    const hidden = (options: ClientOptions): Client => {
+      const client = restricted.createClient(options);
+      return Object.assign(client, {
+        search: async () => ({ searchEntries: [], searchReferences: [] }),
+      });
+    };
+    const result = await probe(hidden, 'Alice');
+    expect(
+      result.stages.find((stage) => stage.stage === 'search'),
+    ).toMatchObject({
+      status: 'skipped',
+      code: 'DN_TEMPLATE_UNREADABLE',
+      params: { dn: 'CN=Alice,OU=Staff,DC=example,DC=test' },
+    });
+    expect(result.stages.some((stage) => stage.stage === 'groups')).toBe(false);
+  });
+
+  it('refuses account-specific bind answers like a wrong password, and reports other answers as unavailable', async () => {
+    const refusing = scriptedClients({
+      userBind: () =>
+        Promise.reject(new UnwillingToPerformError('account state')),
+    });
+    expect(
+      await failure(
+        directory(
+          { url: 'ldaps://dc.example.test', ...SERVICE },
+          { createClient: refusing.createClient },
+        ).authenticate('alice', 'alice-password'),
+      ),
+    ).toBeInstanceOf(DirectoryRefusedError);
+    const busy = scriptedClients({
+      userBind: () => Promise.reject(new BusyError('busy')),
+    });
+    const error = await failure(
+      directory(
+        { url: 'ldaps://dc.example.test', ...SERVICE },
+        { createClient: busy.createClient },
+      ).authenticate('alice', 'alice-password'),
+    );
+    expect(error).toMatchObject({
+      stage: 'bind',
+      code: 'BIND_FAILED',
+      params: { result: 51 },
+    });
+    expect((error as Error).message).not.toContain('busy');
+  });
+});

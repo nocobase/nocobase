@@ -1,0 +1,680 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { statSync } from 'node:fs';
+import path from 'node:path';
+
+import { lockUserForAdministration } from '@nocobase/app-plugin-authentication';
+import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
+import type { DatabaseConnection } from '@nocobase/db';
+import { runWithAdapter } from '@better-auth/core/context';
+import type { AuthContext } from 'better-auth';
+import { APIError } from 'better-auth/api';
+
+import type {
+  LdapConnectionTestResult,
+  LdapSettingsView,
+} from '../shared/types.js';
+import {
+  countLdapPlugins,
+  ldapConfigIssues,
+  readCertificateAuthority,
+  resolveLdapSettings,
+  type LdapConfig,
+  type LdapConfigContext,
+  type LdapConfigIssue,
+  ldapConfigIssue,
+  type LdapSettings,
+} from './config.js';
+import {
+  LdapDirectory,
+  type DirectoryProbe,
+  type DirectoryUser,
+} from './directory/client.js';
+import { dnKey, leadingRdnValue } from './directory/dn.js';
+import { displayLdapUrl } from './directory/url.js';
+import { silentLogger, type LdapLogger } from './logger.js';
+import {
+  ldapError,
+  type LdapSignInDecision,
+  type LdapUserHooks,
+  type LocalUser,
+} from './users.js';
+
+/** Told before anything is written for a sign-in; a throw refuses it and leaves the database as it was. */
+export type LdapBeforeSignInListener = (
+  decision: LdapSignInDecision,
+) => void | Promise<void>;
+
+/** What a completed LDAP sign-in tells the application. */
+export interface LdapSignInEvent {
+  readonly providerId: string;
+  readonly user: LocalUser;
+  readonly created: boolean;
+  readonly linked: boolean;
+  readonly directoryUser: DirectoryUser;
+}
+
+/** Told after an LDAP sign-in created its session. It cannot refuse the sign-in; a throw is logged. */
+export type LdapSignInListener = (
+  event: LdapSignInEvent,
+) => void | Promise<void>;
+
+/** The directory operations the service uses; the real `LdapDirectory` unless a test substitutes one. */
+export interface LdapDirectoryAccess {
+  authenticate(username: string, password: string): Promise<DirectoryUser>;
+  probe(username?: string): Promise<DirectoryProbe>;
+}
+
+export interface AuthLdapServiceOptions {
+  /** The `ldap` configuration section, read each time it is needed so a reloaded configuration applies. */
+  readonly config: () => LdapConfig | undefined;
+  /** The Better Auth plugins the application configures in `auth.plugins`; an omitted list is none. */
+  readonly authPlugins?: () => readonly unknown[] | undefined;
+  /** Whether the authentication service really serves the `ldap()` endpoint, read from its effective plugins. */
+  readonly endpointServed?: () => boolean;
+  /** The application's authorization, when the authorization plugin is installed. */
+  readonly authorization?: () => AppAuthorization | undefined;
+  readonly logger?: LdapLogger;
+  readonly directory?: (
+    settings: LdapSettings,
+    certificateAuthority: () => string | undefined,
+  ) => LdapDirectoryAccess;
+  /**
+   * How sign-in writes to existing users in one transaction: the transaction, and Better Auth's context bound to it.
+   * Without it, those writes are refused.
+   */
+  readonly writes?: {
+    transaction<T>(
+      work: (connection: DatabaseConnection) => Promise<T>,
+    ): Promise<T>;
+    contextFor(connection: DatabaseConnection): Promise<AuthContext>;
+  };
+  /** Connection tests one person may run per minute. */
+  readonly connectionTestsPerMinute?: number;
+}
+
+/** A permission set mapping that names a group by name and matches more than one of the user's groups. */
+export class AmbiguousGroupMappingError extends Error {
+  public constructor(public readonly group: string) {
+    super('A group mapping by name matches more than one group.');
+    this.name = 'AmbiguousGroupMappingError';
+  }
+}
+
+/** Too many connection tests by one person; retry after `retryAfter` seconds. */
+export class ConnectionTestLimitError extends Error {
+  public constructor(public readonly retryAfter: number) {
+    super('Too many connection tests. Try again later.');
+    this.name = 'ConnectionTestLimitError';
+  }
+}
+
+interface PendingCreation {
+  readonly directoryUser: DirectoryUser;
+  readonly settings: LdapSettings;
+}
+
+/**
+ * LDAP sign-in as other server code sees it: the effective settings, the connection test, and the two sign-in
+ * events: `onBeforeSignIn()`, which may refuse a sign-in before anything is written, and `onSignIn()`, which reports
+ * a completed one.
+ */
+export class AuthLdapService {
+  public readonly logger: LdapLogger;
+  private readonly beforeListeners = new Set<LdapBeforeSignInListener>();
+  private readonly listeners = new Set<LdapSignInListener>();
+  private readonly creations = new AsyncLocalStorage<PendingCreation>();
+  private readonly tests = new Map<string, number[]>();
+  private certificate?: {
+    readonly source: string;
+    readonly revision: string;
+    readonly pem: string;
+  };
+  private readonly directoryFor: (
+    settings: LdapSettings,
+    certificateAuthority: () => string | undefined,
+  ) => LdapDirectoryAccess;
+
+  public constructor(private readonly options: AuthLdapServiceOptions) {
+    this.logger = options.logger ?? silentLogger;
+    this.directoryFor =
+      options.directory ??
+      ((settings, certificateAuthority) =>
+        new LdapDirectory(settings, { certificateAuthority }));
+  }
+
+  public settings(): LdapSettings {
+    return resolveLdapSettings(this.options.config() ?? {});
+  }
+
+  /**
+   * Whether the sign-in endpoint is served: the authentication service's effective plugin with the id `ldap` is one
+   * `ldap()` made, and `auth.plugins` holds no other plugin with that id.
+   */
+  public endpointInstalled(): boolean {
+    const count = countLdapPlugins(this.options.authPlugins?.() ?? []);
+    return (
+      count.withId === 1 &&
+      count.installed === 1 &&
+      (this.options.endpointServed?.() ?? true)
+    );
+  }
+
+  /** What validation knows about the application: the installed endpoint and whether permission sets can be assigned. */
+  public configContext(): LdapConfigContext {
+    return {
+      authPlugins: this.options.authPlugins?.() ?? [],
+      authorizationAvailable: Boolean(this.options.authorization?.()),
+    };
+  }
+
+  /** Drops what was cached for the previous configuration, such as the CA certificates read from a file. */
+  public configurationChanged(): void {
+    this.certificate = undefined;
+  }
+
+  /** The settings without the bind password, with sanitized server URLs and the configuration problems to fix. */
+  public async view(): Promise<LdapSettingsView> {
+    const config = this.options.config() ?? {};
+    const settings = resolveLdapSettings(config);
+    const permissionSets = await this.describePermissionSets(settings);
+    return {
+      permissionSets,
+      enabled: settings.enabled,
+      endpointInstalled: this.endpointInstalled(),
+      label: settings.label ?? null,
+      labels: settings.labels ?? null,
+      directoryType: settings.directoryType,
+      providerId: settings.providerId,
+      urls: settings.urls.map(displayLdapUrl),
+      startTls: settings.startTls,
+      allowInsecureTransport: settings.allowInsecureTransport,
+      tls: {
+        caConfigured: Boolean(settings.tls.ca),
+        rejectUnauthorized: settings.tls.rejectUnauthorized,
+        serverName: settings.tls.serverName ?? null,
+      },
+      connectTimeout: settings.connectTimeout,
+      timeout: settings.timeout,
+      deadline: settings.deadline,
+      bindDn: settings.bindDn ?? null,
+      bindPasswordConfigured: Boolean(settings.bindPassword),
+      userSearch: { ...settings.userSearch },
+      userDnTemplate: settings.userDnTemplate ?? null,
+      attributes: {
+        ...settings.attributes,
+        phone: settings.attributes.phone ?? null,
+      },
+      users: {
+        autoCreate: settings.users.autoCreate,
+        linkExistingBy: [...settings.users.linkExistingBy],
+        syncName: settings.users.syncName,
+        syncEmail: settings.users.syncEmail,
+        defaultPermissionSets: [...settings.users.defaultPermissionSets],
+      },
+      groups: {
+        mode: settings.groups.mode,
+        attribute: settings.groups.attribute,
+        nested: settings.groups.nested,
+        searchBase: settings.groups.searchBase ?? null,
+        searchFilter: settings.groups.searchFilter,
+        matchByName: settings.groups.matchByName,
+        mappings: settings.groups.mappings.map((mapping) => ({
+          group: mapping.group,
+          permissionSets: [...mapping.permissionSets],
+        })),
+      },
+      issues: [
+        ...ldapConfigIssues(config, this.configContext()),
+        ...missingPermissionSetIssues(settings, permissionSets),
+      ].map(({ level, path, code, params, message }) => ({
+        level,
+        path,
+        code,
+        params: { ...params },
+        message,
+      })),
+    };
+  }
+
+  /**
+   * Counts a connection test by `actor`, refusing more than the allowed number a minute: each test binds the service
+   * account and searches the directory.
+   */
+  public admitConnectionTest(actor: string, now: number = Date.now()): void {
+    const limit = this.options.connectionTestsPerMinute ?? 6;
+    const recent = (this.tests.get(actor) ?? []).filter(
+      (time) => time > now - 60_000,
+    );
+    if (recent.length >= limit)
+      throw new ConnectionTestLimitError(
+        Math.max(1, Math.ceil((recent[0] + 60_000 - now) / 1000)),
+      );
+    recent.push(now);
+    this.tests.set(actor, recent);
+    if (this.tests.size > 1000)
+      for (const [key, times] of this.tests)
+        if (times.every((time) => time <= now - 60_000)) this.tests.delete(key);
+  }
+
+  /** Checks the connection, TLS, the service account and the search base, and finds `username` when given one. */
+  public async testConnection(
+    username?: string,
+  ): Promise<LdapConnectionTestResult> {
+    const config = this.options.config() ?? {};
+    const errors = ldapConfigIssues(
+      { ...config, enabled: true },
+      { authorizationAvailable: this.configContext().authorizationAvailable },
+    ).filter((issue) => issue.level === 'error');
+    if (errors.length)
+      return {
+        ok: false,
+        url: null,
+        stages: errors.map(({ path, code, params, message }) => ({
+          stage: 'config' as const,
+          status: 'failed' as const,
+          code,
+          params: { ...params, path },
+          message: `ldap.${path} ${message}`,
+        })),
+        groups: null,
+      };
+    const settings = resolveLdapSettings({ ...config, enabled: true });
+    const probe = await this.directoryFor(settings, () =>
+      this.certificateAuthority(settings),
+    ).probe(username);
+    const missing = missingPermissionSetIssues(
+      settings,
+      await this.describePermissionSets(settings),
+    );
+    let groups: LdapConnectionTestResult['groups'] = null;
+    if (probe.groups) {
+      groups = probe.groups.map((dn) => {
+        let permissionSets: string[];
+        try {
+          permissionSets = groupPermissionSets(
+            settings.groups.mappings,
+            [dn],
+            settings.groups.matchByName,
+          );
+        } catch {
+          permissionSets = [];
+        }
+        return { dn, permissionSets };
+      });
+    }
+    return {
+      ok: probe.ok && missing.length === 0,
+      url: probe.url ?? null,
+      stages: [
+        ...probe.stages.map((stage) => ({
+          ...stage,
+          params: { ...stage.params },
+        })),
+        ...missing.map(({ path, code, params, message }) => ({
+          stage: 'config' as const,
+          status: 'failed' as const,
+          code,
+          params: { ...params, path },
+          message: `ldap.${path} ${message}`,
+        })),
+      ],
+      groups,
+    };
+  }
+
+  public authenticate(
+    settings: LdapSettings,
+    username: string,
+    password: string,
+  ): Promise<DirectoryUser> {
+    return this.directoryFor(settings, () =>
+      this.certificateAuthority(settings),
+    ).authenticate(username, password);
+  }
+
+  /**
+   * Adds a check that runs before an LDAP sign-in writes anything: after the directory accepted the password and the
+   * local user is known, before linking, creating, permission sets or the profile. A throw refuses the sign-in with
+   * `403 LDAP_SIGN_IN_REFUSED`. Returns a function that removes the check.
+   */
+  public onBeforeSignIn(listener: LdapBeforeSignInListener): () => void {
+    this.beforeListeners.add(listener);
+    return () => {
+      this.beforeListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Adds a listener told about every completed LDAP sign-in, after its session exists, with the user, whether this
+   * sign-in created or linked it, and the directory user with their groups. It cannot refuse the sign-in (use
+   * `onBeforeSignIn()`); a throw is logged. Returns a function that removes the listener.
+   */
+  public onSignIn(listener: LdapSignInListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /** Tells the `onSignIn()` listeners about a completed sign-in. */
+  public async signedIn(event: LdapSignInEvent): Promise<void> {
+    for (const listener of this.listeners) {
+      try {
+        await listener(event);
+      } catch {
+        this.logger.error(
+          { userId: event.user.id },
+          'An LDAP onSignIn() listener failed after the sign-in.',
+        );
+      }
+    }
+  }
+
+  /** What resolving the NocoBase user of a sign-in asks of the application. */
+  public userHooks(settings: LdapSettings): LdapUserHooks {
+    return {
+      beforeWrite: async (decision) => {
+        for (const listener of this.beforeListeners) {
+          try {
+            await listener(decision);
+          } catch (error) {
+            if (error instanceof APIError) throw error;
+            this.logger.info(
+              { action: decision.action, userId: decision.user?.id ?? null },
+              'An onBeforeSignIn() check refused the LDAP sign-in.',
+            );
+            throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+          }
+        }
+        await this.checkPermissionSets(settings, decision);
+      },
+      atomically: (work) =>
+        this.inTransaction(async (connection, context) => {
+          const authorization = this.authorizationFor(settings);
+          return work({
+            internalAdapter: context.internalAdapter,
+            adapter: context.adapter,
+            // The authentication plugin's row lock: FOR UPDATE, or the database's write lock on SQLite.
+            lockUser: (userId) => lockUserForAdministration(connection, userId),
+            syncPermissionSets: async (userId, directoryUser) => {
+              if (!authorization) return;
+              await this.replaceGroupSets(
+                authorization.permissionSets.withTransaction(connection),
+                settings,
+                userId,
+                directoryUser,
+              );
+            },
+          });
+        }),
+      creating: (directoryUser, work) =>
+        this.creations.run({ directoryUser, settings }, () =>
+          this.inTransaction((_connection, context) =>
+            work({ internalAdapter: context.internalAdapter }),
+          ),
+        ),
+    };
+  }
+
+  /**
+   * Runs `work` in one database transaction with Better Auth's context bound to it. The endpoint runs with the main
+   * adapter as Better Auth's current one, so the work runs with the transaction's instead.
+   */
+  private inTransaction<T>(
+    work: (connection: DatabaseConnection, context: AuthContext) => Promise<T>,
+  ): Promise<T> {
+    const writes = this.options.writes;
+    if (!writes)
+      return Promise.reject(
+        new Error(
+          'LDAP sign-in needs the database and authentication services to write users.',
+        ),
+      );
+    return writes.transaction(async (connection) => {
+      const context = await writes.contextFor(connection);
+      return runWithAdapter(context.adapter, () => work(connection, context));
+    });
+  }
+
+  /**
+   * Gives a user an LDAP sign-in is creating its default and group permission sets, in the transaction that inserts
+   * the user, so that a failure leaves no user behind. The provider registers it as a user initializer.
+   */
+  public async initializeCreatedUser(
+    user: Record<string, unknown>,
+    transaction: Parameters<
+      AppAuthorization['permissionSets']['withTransaction']
+    >[0],
+  ): Promise<void> {
+    const pending = this.creations.getStore();
+    if (!pending) return;
+    const authorization = this.authorizationFor(pending.settings);
+    if (!authorization) return;
+    const sets = authorization.permissionSets.withTransaction(transaction);
+    const subject = { type: 'user', id: String(user.id) };
+    for (const permissionSet of pending.settings.users.defaultPermissionSets)
+      await sets.assign({ subject, permissionSet });
+    await this.replaceGroupSets(
+      sets,
+      pending.settings,
+      String(user.id),
+      pending.directoryUser,
+    );
+  }
+
+  private authorizationFor(
+    settings: LdapSettings,
+  ): AppAuthorization | undefined {
+    const configured =
+      settings.users.defaultPermissionSets.length > 0 ||
+      settings.groups.mappings.length > 0;
+    return configured ? this.options.authorization?.() : undefined;
+  }
+
+  /**
+   * Refuses, before anything is written, a sign-in whose permission sets cannot be applied: the authorization plugin is
+   * missing, a set does not exist, or a mapping by name matches more than one of the user's groups.
+   */
+  private async checkPermissionSets(
+    settings: LdapSettings,
+    decision: LdapSignInDecision,
+  ): Promise<void> {
+    const managed = managedPermissionSets(settings);
+    const defaults =
+      decision.action === 'create' ? settings.users.defaultPermissionSets : [];
+    if (managed.length === 0 && defaults.length === 0) return;
+    const authorization = this.options.authorization?.();
+    if (!authorization) {
+      this.logger.error(
+        {},
+        'LDAP sign-in refused: permission sets are configured, but the authorization plugin is not installed.',
+      );
+      throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+    }
+    try {
+      groupPermissionSets(
+        settings.groups.mappings,
+        decision.directoryUser.groups,
+        settings.groups.matchByName,
+      );
+    } catch (error) {
+      if (!(error instanceof AmbiguousGroupMappingError)) throw error;
+      this.logger.error(
+        { group: error.group },
+        'LDAP sign-in refused: a group mapping by name matches more than one of the user’s groups.',
+      );
+      throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+    }
+    // Only the sets this sign-in would give matter: a mapping that names an unknown set refuses its group's members,
+    // not everybody.
+    const wanted = groupPermissionSets(
+      settings.groups.mappings,
+      decision.directoryUser.groups,
+      settings.groups.matchByName,
+    );
+    const missing: string[] = [];
+    for (const key of new Set([...wanted, ...defaults]))
+      if (!(await authorization.permissionSets.get(key))) missing.push(key);
+    if (missing.length) {
+      this.logger.error(
+        { permissionSets: missing },
+        'LDAP sign-in refused: permission sets the user would get do not exist.',
+      );
+      throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+    }
+  }
+
+  /** Gives a user exactly the mapped permission sets of their groups; sets no mapping names are left alone. */
+  private async replaceGroupSets(
+    sets: AppAuthorization['permissionSets'],
+    settings: LdapSettings,
+    userId: string,
+    directoryUser: DirectoryUser,
+  ): Promise<void> {
+    const managed = managedPermissionSets(settings);
+    if (managed.length === 0) return;
+    // The whole configured scope and every set the user's groups give, unfiltered: the authorization service refuses a
+    // requested set that no longer exists, which rolls the sign-in's transaction back. A managed set that does not
+    // exist is only part of the scope, so it refuses nobody who would not get it.
+    try {
+      await sets.replaceSubjectAssignments({
+        subject: { type: 'user', id: userId },
+        managedPermissionSets: managed,
+        permissionSets: groupPermissionSets(
+          settings.groups.mappings,
+          directoryUser.groups,
+          settings.groups.matchByName,
+        ),
+      });
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        error.name !== 'PermissionSetNotFoundError'
+      )
+        throw error;
+      this.logger.error(
+        { userId },
+        'LDAP sign-in refused: a permission set the user would get was deleted during the sign-in.',
+      );
+      throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+    }
+  }
+
+  /** Every permission set the configuration names, with its title and whether it exists. */
+  private async describePermissionSets(
+    settings: LdapSettings,
+  ): Promise<LdapSettingsView['permissionSets']> {
+    const keys = [
+      ...new Set([
+        ...settings.users.defaultPermissionSets,
+        ...managedPermissionSets(settings),
+      ]),
+    ];
+    const authorization = this.options.authorization?.();
+    const described: LdapSettingsView['permissionSets'][number][] = [];
+    for (const key of keys) {
+      const found = authorization
+        ? await authorization.permissionSets.get(key)
+        : undefined;
+      described.push({
+        key,
+        title: found?.title ?? null,
+        exists: Boolean(found),
+      });
+    }
+    return described;
+  }
+
+  /**
+   * The configured CA certificates. A file is read again when its size or modification time changes, so replacing it
+   * at the same path takes effect without a configuration change.
+   */
+  private certificateAuthority(settings: LdapSettings): string | undefined {
+    const source = settings.tls.ca;
+    if (!source) return undefined;
+    let revision = 'inline';
+    if (!source.includes('-----BEGIN')) {
+      const stat = statSync(path.resolve(source));
+      revision = `${stat.size}:${stat.mtimeMs}`;
+    }
+    if (
+      this.certificate?.source !== source ||
+      this.certificate.revision !== revision
+    )
+      this.certificate = {
+        source,
+        revision,
+        pem: readCertificateAuthority(source)!,
+      };
+    return this.certificate.pem;
+  }
+}
+
+/** Every permission set a group mapping names: the sets sign-in manages. */
+export function managedPermissionSets(settings: LdapSettings): string[] {
+  return [
+    ...new Set(
+      settings.groups.mappings.flatMap((mapping) => mapping.permissionSets),
+    ),
+  ];
+}
+
+/**
+ * The permission sets the mappings give a member of `groups`. A mapping names a group by its full DN, compared as a
+ * DN; with `matchByName` it may name one by the value of its first RDN, and then must not match two of the user's
+ * groups (`AmbiguousGroupMappingError`).
+ */
+export function groupPermissionSets(
+  mappings: LdapSettings['groups']['mappings'],
+  groups: readonly string[],
+  matchByName = false,
+): string[] {
+  const keys = new Set(
+    groups.map(dnKey).filter((key): key is string => key !== undefined),
+  );
+  const sets = new Set<string>();
+  for (const mapping of mappings) {
+    let matches = false;
+    if (mapping.group.includes('=')) {
+      const key = dnKey(mapping.group);
+      matches = key !== undefined && keys.has(key);
+    } else if (matchByName) {
+      const wanted = mapping.group.trim().normalize('NFC').toLowerCase();
+      const named = new Set(
+        groups
+          .filter(
+            (dn) =>
+              leadingRdnValue(dn)?.normalize('NFC').toLowerCase() === wanted,
+          )
+          .map((dn) => dnKey(dn)),
+      );
+      if (named.size > 1) throw new AmbiguousGroupMappingError(mapping.group);
+      matches = named.size === 1;
+    }
+    if (matches) for (const key of mapping.permissionSets) sets.add(key);
+  }
+  return [...sets];
+}
+
+/** The configuration issues of permission sets the settings name but that do not exist, by the setting naming them. */
+function missingPermissionSetIssues(
+  settings: LdapSettings,
+  sets: LdapSettingsView['permissionSets'],
+): LdapConfigIssue[] {
+  const missing = new Set(
+    sets.filter((set) => !set.exists).map((set) => set.key),
+  );
+  const issues: LdapConfigIssue[] = [];
+  const report = (path: string, keys: readonly string[]) => {
+    const unknown = [...new Set(keys)].filter((key) => missing.has(key));
+    if (unknown.length)
+      issues.push(
+        ldapConfigIssue('error', path, 'PERMISSION_SET_MISSING', {
+          keys: unknown.join(', '),
+        }),
+      );
+  };
+  report('users.defaultPermissionSets', settings.users.defaultPermissionSets);
+  report('groups.mappings', managedPermissionSets(settings));
+  return issues;
+}

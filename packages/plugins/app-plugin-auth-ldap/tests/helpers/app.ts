@@ -1,0 +1,274 @@
+// A minimal application with the authentication, authorization, users and LDAP plugins, laid out the way a generated
+// one is, with `ldap(runtime)` in its `auth.plugins` as an application composes it. Its database configuration names
+// no connection of its own, so every database it opens is one a test provisioned; `configure` runs before the
+// application starts, to bind a substitute directory. Audit events go to `auditEvents`.
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import authentication, {
+  defineAuthConfig,
+  type AuthConfig,
+} from '@nocobase/app-plugin-authentication/server';
+import authorization from '@nocobase/app-plugin-authorization/server';
+import users from '@nocobase/app-plugin-users/server';
+import type { Application } from '@nocobase/app-server/application';
+import { CachingProvider } from '@nocobase/app-server/caching';
+import type { TestApp } from '@nocobase/app-testing/server';
+import { auditServiceToken, type AuditEvent } from '@nocobase/audit';
+import { AuditProvider } from '@nocobase/audit/runtime';
+import {
+  AppConfig,
+  defaultAppConfigs,
+  defineAppConfig,
+  type AppIdentityConfig,
+} from '@nocobase/app-server/config';
+import {
+  DatabaseProvider,
+  defineAppDatabaseConfig,
+} from '@nocobase/app-server/database';
+import { I18nProvider, i18nHttpMiddleware } from '@nocobase/app-server/i18n';
+import { IdGeneratorProvider } from '@nocobase/app-server/id-generator';
+import {
+  defineStandaloneServer,
+  type StandaloneServer,
+  type StandaloneServerOptions,
+} from '@nocobase/app-server/node';
+import { defineServerPlugins } from '@nocobase/app-server/plugins';
+import {
+  createAppFromRuntime,
+  defineAppRuntime,
+  resolveAppRuntime,
+  startApplicationInScope,
+  type AppRuntimeDefinition,
+  type AppScope,
+} from '@nocobase/app-server/runtime';
+import {
+  joinBasePath,
+  normalizeBasePath,
+  resolveAppNameFromBasePath,
+} from '@nocobase/app-server/support';
+
+import authLdap, {
+  defineLdapConfig,
+  ldap,
+  type LdapConfig,
+  type LdapPluginRuntime,
+} from '../../server/index.js';
+
+/** Every audit event the test applications recorded, oldest first. */
+export const auditEvents: AuditEvent[] = [];
+
+/** How a test application composes LDAP sign-in; the default is what the README tells an application to do. */
+export interface LdapTestAppOptions {
+  /** The Better Auth plugins in `auth.plugins`, or `undefined` to leave the list out; `[ldap(runtime)]` by default. */
+  readonly authPlugins?: (runtime: LdapPluginRuntime) => unknown[] | undefined;
+  /** A Better Auth session hook that refuses to create the sessions of the users it answers `true` for. */
+  readonly refuseSession?: (userId: string) => boolean | Promise<boolean>;
+  /** A Better Auth account hook that declines, without throwing, the accounts of the providers it answers `true` for. */
+  readonly refuseAccount?: (providerId: string) => boolean;
+  /**
+   * Leaves `app.publicOrigin` out, as the default template does in development: Better Auth then derives its base
+   * URL from each request and gives every request its own context.
+   */
+  readonly withoutPublicOrigin?: boolean;
+  /** Leaves the LDAP server plugin out: only `auth.plugins` may then hold an `ldap(runtime)`. */
+  readonly withoutLdapServerPlugin?: boolean;
+  /** Lists the LDAP server plugin before the authentication plugin. */
+  readonly ldapFirst?: boolean;
+}
+
+const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
+  defineAppRuntime({
+    createAppConfig: (context) => {
+      const config = new AppConfig();
+      const configPath =
+        context.configPath ?? context.environment.APP_CONFIG_FILE;
+      if (configPath) config.loadFile(context.paths.root(configPath));
+      return config;
+    },
+    defaultConfigs: defaultAppConfigs({
+      ldap: defineLdapConfig(),
+      caching: defineAppConfig({
+        defaults: {
+          default: 'memory',
+          providers: { memory: { driver: 'memory' } },
+        },
+      }),
+      snowflake: defineAppConfig({ defaults: { workerId: 0 } }),
+      auth: defineAuthConfig({
+        defaults: (runtime) => ({
+          secret: 'auth-ldap-test-secret-of-at-least-32-characters',
+          ...(options.authPlugins
+            ? (() => {
+                const plugins = options.authPlugins(runtime);
+                return plugins
+                  ? { plugins: plugins as AuthConfig['plugins'] }
+                  : {};
+              })()
+            : { plugins: [ldap(runtime)] }),
+          databaseHooks: {
+            ...(options.refuseSession
+              ? {
+                  session: {
+                    create: {
+                      before: async (session: { userId: string }) =>
+                        !(await options.refuseSession!(session.userId)) &&
+                        undefined,
+                    },
+                  },
+                }
+              : {}),
+            ...(options.refuseAccount
+              ? {
+                  account: {
+                    create: {
+                      before: async (account: { providerId: string }) =>
+                        !options.refuseAccount!(account.providerId) &&
+                        undefined,
+                    },
+                  },
+                }
+              : {}),
+          },
+          emailAndPassword: { enabled: true },
+          session: { storeSessionInDatabase: true },
+        }),
+      }),
+      audit: defineAppConfig({
+        defaults: {
+          enabled: true,
+          autoDetect: true,
+          transports: { capture: { driver: 'memory' } },
+        },
+      }),
+      users: defineAppConfig({ defaults: { permissionSets: true } }),
+      app: defineAppConfig({
+        defaults: ({ routing }): AppIdentityConfig => {
+          const publicBasePath = normalizeBasePath(
+            routing.publicBasePath || '/main',
+          );
+          return {
+            ...(options.withoutPublicOrigin
+              ? {}
+              : { publicOrigin: 'http://localhost' }),
+            name:
+              routing.name ||
+              resolveAppNameFromBasePath(publicBasePath, 'main'),
+            publicBasePath,
+            internalBasePath: routing.internalBasePath,
+            publicApiUrl: joinBasePath(publicBasePath, '/api'),
+          };
+        },
+      }),
+      database: defineAppDatabaseConfig(() => ({
+        default: 'main',
+        connections: {},
+      })),
+    }),
+    plugins: defineServerPlugins(
+      options.withoutLdapServerPlugin
+        ? [authentication, authorization, users]
+        : options.ldapFirst
+          ? [authLdap, authentication, authorization, users]
+          : [authentication, authorization, users, authLdap],
+    ),
+    serviceProviders: [],
+    routes: [],
+    locales: {
+      'en-US': async () => ({ default: {} }),
+    },
+  });
+
+function createApp(runtime: Awaited<ReturnType<typeof resolveAppRuntime>>) {
+  const app = createAppFromRuntime(runtime);
+  app.addServiceProvider(DatabaseProvider);
+  app.addServiceProvider(I18nProvider);
+  app.addServiceProvider(CachingProvider);
+  app.addServiceProvider(IdGeneratorProvider);
+  app.addServiceProvider(AuditProvider);
+  app.container.resolve(auditServiceToken).registerDriver({
+    name: 'memory',
+    createTransport: () => ({
+      write(event) {
+        auditEvents.push(event);
+      },
+    }),
+  });
+  app.addHttpMiddleware(i18nHttpMiddleware);
+  app.addRuntimeContributions(runtime);
+  return app;
+}
+
+/** A server factory for `createTestApp({ createServer })`; `configure` runs on the application before it starts. */
+export function createLdapTestServer(
+  configure?: (app: Application) => void,
+  options: LdapTestAppOptions = {},
+): (options?: StandaloneServerOptions) => Promise<StandaloneServer> {
+  const appRuntime = runtimeFor(options);
+  return defineStandaloneServer({
+    rootDir: path.resolve(import.meta.dirname, '../fixtures/app'),
+    appRuntime,
+    async createServer(scope: AppScope): Promise<Application> {
+      const runtime = await resolveAppRuntime(appRuntime, scope);
+      const app = createApp(runtime);
+      configure?.(app);
+      return startApplicationInScope(scope, app);
+    },
+  }).create;
+}
+
+/** The origin test requests are addressed to; it matches `app.publicOrigin`, which Better Auth trusts. */
+export const ORIGIN = 'http://localhost';
+
+/** `POST /api/auth/sign-in/ldap` with the headers a browser sends. */
+export function ldapSignIn(
+  app: { request(path: string, init?: RequestInit): Promise<Response> },
+  body: Record<string, unknown>,
+): Promise<Response> {
+  return app.request('/auth/sign-in/ldap', {
+    method: 'POST',
+    headers: { origin: ORIGIN, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+/** The `cookie` header that carries the session a response set. */
+export function sessionCookie(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((header) => header.split(';')[0])
+    .join('; ');
+}
+
+/**
+ * Writes `ldap` into the test application's configuration file and reloads it, the way an administrator changes a
+ * running application; `undefined` removes the section from the file, leaving the code defaults.
+ */
+export async function setLdapConfig(
+  testApp: Pick<TestApp, 'config' | 'application'>,
+  ldap: LdapConfig | undefined,
+): Promise<void> {
+  const file = testApp.config.path;
+  const values = JSON.parse(await readFile(file, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  if (ldap === undefined) delete values.ldap;
+  else values.ldap = ldap;
+  await writeFile(file, JSON.stringify(values, null, 2));
+  await testApp.application.config.reload();
+}
+
+/** Runs `work` with `change` merged over the code defaults of `ldap`, and removes it afterwards. */
+export async function withLdapConfig(
+  testApp: Pick<TestApp, 'config' | 'application'>,
+  change: LdapConfig,
+  work: () => Promise<void>,
+): Promise<void> {
+  await setLdapConfig(testApp, change);
+  try {
+    await work();
+  } finally {
+    await setLdapConfig(testApp, undefined);
+  }
+}

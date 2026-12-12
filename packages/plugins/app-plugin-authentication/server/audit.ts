@@ -15,6 +15,8 @@ const operations: ReadonlyMap<
 > = new Map([
   ['/sign-in/email', ['signIn', true, 'signInWithEmail']],
   ['/sign-in/username', ['signIn', true, 'signInWithUsername']],
+  // `@nocobase/app-plugin-auth-ldap`'s endpoint, recorded like every other sign-in attempt.
+  ['/sign-in/ldap', ['signIn', true]],
   ['/sign-up/email', ['signUp', true]],
   ['/sign-out', ['signOut']],
   ['/change-password', ['changePassword']],

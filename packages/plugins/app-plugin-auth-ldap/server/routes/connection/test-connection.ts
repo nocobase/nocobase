@@ -1,0 +1,67 @@
+import {
+  AUTH_LDAP_TAGS,
+  authenticationToken,
+  authLdapServiceToken,
+  CONNECTION_TEST_AUDIT,
+  handleAuthLdapRouteError,
+  LDAP_DIRECTORY_SETTINGS,
+  LDAP_TEST_CONNECTION_ACTION,
+  LdapConnectionTestInputSchema,
+  LdapConnectionTestResultSchema,
+  limitConnectionTests,
+  requireConnectionTest,
+} from '@nocobase/app-plugin-auth-ldap/server/route-kit';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { describeAudit } from '@nocobase/audit';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  cliRoute,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono } from 'hono';
+
+const authLdapTestConnection: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes(({ container }) => {
+    const auth = container.resolve(authenticationToken);
+    return new Hono().onError(handleAuthLdapRouteError).post(
+      '/authLdap/connection/test',
+      auth.required(),
+      requireConnectionTest(container),
+      limitConnectionTests(container),
+      describeAudit(CONNECTION_TEST_AUDIT),
+      describeRoute({
+        ...cliRoute(false),
+        operationId: 'authLdapTestConnection',
+        summary: 'Test the connection to the LDAP directory',
+        description: `Resolves the host names, connects with the configured TLS, binds the service account, reads the user search base and, when \`username\` is given, finds that user and counts their groups. Stops at the first step that fails and reports each step as a code. Signs nobody in and never returns the bind password. Requires the \`settings:${LDAP_DIRECTORY_SETTINGS}\` \`${LDAP_TEST_CONNECTION_ACTION}\` permission; a person may run six tests a minute on each application instance (\`429\` beyond), and each is recorded in the audit log without the user name or the result.`,
+        tags: AUTH_LDAP_TAGS,
+        responses: {
+          200: dataResponse(
+            LdapConnectionTestResultSchema,
+            'Each step of the test, in order.',
+          ),
+          ...apiErrorResponses,
+          429: apiErrorResponse(
+            429,
+            'More connection tests than the per-minute limit of this application instance.',
+          ),
+        },
+      }),
+      apiValidator('json', LdapConnectionTestInputSchema),
+      async (context) => {
+        const { username } = context.req.valid('json');
+        return context.json({
+          data: await container
+            .resolve(authLdapServiceToken)
+            .testConnection(username || undefined),
+        });
+      },
+    );
+  });
+
+export default authLdapTestConnection;

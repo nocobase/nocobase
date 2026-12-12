@@ -1,0 +1,256 @@
+# @nocobase/app-plugin-auth-ldap
+
+Sign in to a NocoBase application with an LDAP directory or Microsoft Active Directory account. The directory checks the password; NocoBase links the directory user to a NocoBase user by a stable identifier, creates the user on first sign-in when allowed, keeps the name and email current, and can give permission sets by directory group. The session is an ordinary Better Auth session, so everything that works for password sign-in (protected routes, sign-out, disabled accounts, the sign-in rate limit) works the same way.
+
+The plugin is not preinstalled. Nothing changes in an application until it is registered and `ldap.enabled` is turned on.
+
+## How it works
+
+1. The sign-in page posts the user name and password to `POST /api/auth/sign-in/ldap`.
+2. The plugin connects to the first configured server that answers, over LDAPS or StartTLS, and binds as the service account. A server that refuses the connection or does not answer moves on to the next one; a TLS failure or an LDAP answer does not, and an unencrypted server is never tried after an encrypted one.
+3. It searches the user search base with the user filter, in which the typed name is escaped (RFC 4515). Exactly one entry must match.
+4. It binds as the user's own DN with the typed password, which proves it. An empty password is refused before anything is sent, because many servers treat it as an anonymous bind that succeeds. Only then does it refuse an Active Directory account whose `userAccountControl` has `ACCOUNTDISABLE`, and read the user's groups, as the service account again.
+5. It finds the NocoBase user linked to the directory identifier (`account.providerId = ldap`, `account.accountId = objectGUID`), or one to link or create as configured, and decides everything that could refuse the sign-in before writing anything: the local user's state (deleted, disabled, a service account), conflicting matches, the application's `onBeforeSignIn()` checks and whether the permission sets to assign exist. A sign-in refused there changes nothing.
+6. It writes in one database transaction: for an existing user it locks the user's row, checks the user's state and links again under the lock, matches it again with `users.linkExistingBy` before a new link (a user who no longer matches, or a matcher that now names someone else, refuses the sign-in), links the user when needed, replaces the permission sets of their groups and updates the profile; a new user is inserted with its link and its permission sets, and an account hook that declines the link refuses the sign-in without leaving the user behind. Any failure inside rolls all of it back and answers an error. After the commit, Better Auth creates the session and sets its cookie, and `onSignIn()` listeners hear about the completed sign-in. Should the authentication plugin's session hooks refuse the session at that point (an account disabled in the meantime, for example), the sign-in answers that refusal without a cookie, and the user, link, permission sets and profile it committed stay as they are.
+
+Every refusal by the directory (unknown user, wrong or empty password, disabled account, more than one match) answers the same `401 INVALID_USERNAME_OR_PASSWORD`; the reason is written to the `auth-ldap` server log only. Groups are read only after the password is proven, so an account-dependent group lookup failure reaches nobody without the password. A directory that cannot be used answers `503 LDAP_UNAVAILABLE`, and the log names the step and an error code. The response sets the session cookie and returns the user; it never carries the session token, and it is marked `Cache-Control: no-store`. The bind password and the user's password are never logged or returned. Log lines hold the typed user name (control characters replaced, cut to 128 characters; a user principal name such as `alice@corp.example.com` is an email-shaped name), directory identifiers, user ids and error codes, never a server's diagnostic text or an exception message; they follow the application's logging configuration and retention. The response time still depends on what the directory does for a name (an unknown name skips the user bind), so keep Better Auth's rate limit on.
+
+Each sign-in and connection test has an overall deadline (`deadline`, 20 seconds by default) across every server, bind and page of a group search: no directory operation starts after it, and one still running when it passes is abandoned. Closing the connection afterwards gets up to one more second before its socket is destroyed, and the connection test's host name lookups are given at most the connection timeout but are not cancelled in the background. Referrals are never followed: a referral answer fails the operation. A user search ignores continuation references, so a user only another server holds is not found. Group membership must be complete or the sign-in fails with `503 LDAP_UNAVAILABLE` and changes nothing: a group search that returns continuation references, or a ranged membership attribute (Active Directory's `memberOf;range=…`) whose ranges do not start at 0, leave a gap, overlap, hold another number of values than they name, come with continuation references or do not end with `*`, counts as incomplete. When Active Directory returns references to its application partitions, set `groups.searchBase` to the container that holds the groups. LDAP checks happen at sign-in; disabling an account in the directory does not end the sessions it already has.
+
+## Add it to an application
+
+Register the plugin, which adds it to `server/plugins.ts` and `client/plugins.ts`:
+
+```bash
+pnpm nocobase plugin register auth-ldap
+```
+
+Declare its configuration section in `server/config/index.ts`, beside the other sections:
+
+```ts
+import { defineLdapConfig } from '@nocobase/app-plugin-auth-ldap/server';
+
+const ldap = defineLdapConfig();
+// …
+defaultAppConfigs({ /* …, */ ldap });
+```
+
+Add the sign-in endpoint to `auth.plugins` in `server/config/auth.ts`, beside `apiKey()`. `ldap(runtime)` takes the runtime the configuration factory is given, through which it reaches this application's LDAP settings on every request, so turn `defaults` into a function when it is an object:
+
+```ts
+import { ldap } from '@nocobase/app-plugin-auth-ldap/server';
+
+const auth = defineAuthConfig({
+  defaults: (runtime) => ({
+    plugins: [
+      username({ displayUsername: false }),
+      apiKey(),
+      ldap(runtime) /* , … */,
+    ],
+    // …
+  }),
+});
+```
+
+Create `ldap(runtime)` in each application's own `server/config/auth.ts`, never once for several applications. An `ldap(runtime)` only ever serves the application whose runtime it was given: an application with the LDAP server plugin refuses to start, even with LDAP off, when `auth.plugins` holds one made without its runtime or for another application, and any other application that is handed one answers its LDAP sign-in with `404 LDAP_SIGN_IN_DISABLED` before anything reaches a directory or its database, logs why at startup, and keeps its other sign-in methods. With `ldap.enabled` on, the application refuses to start while `auth.plugins` holds no `ldap(runtime)` or more than one. Without `ldap(runtime)`, the endpoint does not exist and System settings › Authentication shows the method as not configured.
+
+Offer the method on the sign-in page. The page belongs to the application; in the application templates it is `client/pages/auth/login.tsx`, where another entry in `methods` reuses the password form:
+
+```tsx
+import {
+  useLdapLogin,
+  useLdapSignInMethod,
+} from '@nocobase/app-plugin-auth-ldap/client';
+
+const ldapMethod = useLdapSignInMethod();
+const ldapLogin = useLdapLogin();
+// …
+methods={[
+  { id: 'password', /* … */ },
+  ...(ldapMethod.available
+    ? [
+        {
+          id: 'ldap',
+          label: ldapMethod.label,
+          content: (
+            <PasswordLoginForm
+              error={ldapLogin.error?.message}
+              labels={{
+                // The password form's labels, with the directory's own name for the user name field.
+                /* …, */
+                identifier: ldapMethod.usernameLabel,
+              }}
+              onSubmit={({ identifier, password }) =>
+                ldapLogin.submit({ username: identifier, password })
+              }
+              submitting={ldapLogin.isPending}
+            />
+          ),
+        },
+      ]
+    : []),
+]}
+```
+
+`useLdapSignInMethod()` reads the public `ldap.enabled`, `ldap.label` and `ldap.labels` fields, so the tab appears only while the server accepts LDAP sign-in. It also returns `usernameLabel` ("Directory user name") and `usernamePlaceholder` (`name, name@domain or DOMAIN\name`), translated, for a form that shows a placeholder, because the field takes a directory name rather than a local user name or email. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.
+
+Name the method after the directory people know, such as `Contoso AD` or `OpenLDAP`, rather than leaving the generic "LDAP" (`LDAP 登录` in Chinese). `ldap.label` is one name for everybody; `ldap.labels` gives one name per locale, from `en-US`, `zh-CN`, `zh-TW`, `ja-JP`, `es-ES`, `pt-BR`, `fr-FR`, `de-DE`, `vi-VN`, `id-ID`, `ko-KR` and `ru-RU`. The sign-in page shows the `labels` name for the person's locale, else one for the same language in another region (not between Simplified and Traditional Chinese), else `label`, else the `en-US` name, else the translated "LDAP"; blank names count as absent. (Configuration publishes only single values to the browser, so the per-locale names have a key of their own.)
+
+```yaml
+ldap:
+  label: Contoso AD # one name for everybody
+  labels: # or one per locale
+    en-US: Contoso AD
+    zh-CN: Contoso AD 登录
+```
+
+Do not give an LDAP tab the name of a cloud sign-in such as "Google" or "Microsoft": people expect those to be buttons that redirect to the provider, while this tab takes their directory password on the page itself. To sign people in with Google Workspace or Microsoft Entra ID accounts, use OpenID Connect through Better Auth's `genericOAuth()` instead.
+
+System settings › Accounts › Authentication then lists "LDAP / Active Directory" as enabled while `ldap(runtime)` is installed and `ldap.enabled` is on. Its details page shows the effective settings (servers as scheme, host and port only, never the bind password) to whoever may read the `authentication.settings` settings item. The connection test on that page needs a separate permission, `authLdap.directory` `testConnection` (System settings › Roles and permissions), because it binds the service account and searches the directory; it is hidden without it, limited to six tests a minute per person on each application instance (`429` beyond), and recorded in the audit log without the user name looked up or the result. Both routes and the page can be ejected (`authLdapGetSettings`, `authLdapTestConnection`, `ldapSettings`).
+
+## Connect to Active Directory
+
+```yaml
+# config.yml
+ldap:
+  enabled: true
+  label: Contoso AD
+  url:
+    - ldaps://dc1.corp.example.com
+    - ldaps://dc2.corp.example.com
+  tls:
+    ca: /etc/nocobase/corp-root-ca.pem
+  bindDn: CN=svc-nocobase,OU=Service Accounts,DC=corp,DC=example,DC=com
+  userSearch:
+    base: OU=Staff,DC=corp,DC=example,DC=com
+```
+
+```bash
+LDAP_BIND_PASSWORD=…   # the service account's password; keep it out of config.yml
+```
+
+- **Ports.** LDAPS is 636; LDAP with StartTLS is 389 (`url: ldap://…` and `startTls: true`). The plugin refuses a plain `ldap://` server without StartTLS, because the user's password would cross the network in clear text; `allowInsecureTransport: true` accepts it for a test directory only (Active Directory refuses such a bind by default anyway). The global catalog (3268/3269) works too, but returns only partial attributes.
+- **URLs.** Each URL is a scheme, a host and an optional port. A URL with a user name, a password, a path, a query or a fragment is refused, and the settings page shows servers rebuilt from those parts only.
+- **Certificates.** `tls.ca` is the PEM text or file of the CA that issued the domain controllers' certificates; the system CAs are used without it. The file is read again whenever its size or modification time changes, so a CA replaced at the same path applies without a restart. The URL's host must match the certificate, for LDAPS and StartTLS alike; set `tls.serverName` when the URL names the server another way, such as by IP. `tls.rejectUnauthorized: false` turns the check off and, like plain LDAP, needs `allowInsecureTransport`.
+- **Service account.** An ordinary domain user with no special rights is enough: authenticated users may read users, their `memberOf` and the group objects by default. Give it a password that does not expire. Leaving `bindDn` out searches anonymously, which Active Directory does not allow by default.
+- **User names.** The default filter `(&(objectCategory=person)(objectClass=user)(|(sAMAccountName={{username}})(userPrincipalName={{username}})))` accepts `alice`, `alice@corp.example.com`, and `CORP\alice`, whose domain part is dropped. To admit only members of one group, add `(memberOf:1.2.840.113556.1.4.1941:=CN=NocoBase Users,OU=Groups,DC=corp,DC=example,DC=com)` inside the outer `(&…)`.
+- **Identity.** Users are linked by `objectGUID`, which survives renames and moves between organizational units. `attributes.id` takes `objectGUID` or `entryUUID` only; other attributes, the DN (which changes on a rename and may later name another entry) and binary ones such as `objectSid` among them, are refused. Do not change `attributes.id` or `providerId` after the first sign-in: existing links would no longer match. Give another directory its own `providerId`.
+
+## Connect to OpenLDAP
+
+```yaml
+ldap:
+  enabled: true
+  directoryType: openldap
+  url: ldap://ldap.example.org
+  startTls: true
+  tls:
+    ca: /etc/nocobase/ldap-ca.pem
+  bindDn: cn=nocobase,ou=services,dc=example,dc=org
+  userSearch:
+    base: ou=people,dc=example,dc=org
+  groups:
+    searchBase: ou=groups,dc=example,dc=org
+```
+
+With `directoryType: openldap` the defaults become `(&(objectClass=inetOrgPerson)(uid={{username}}))`, `entryUUID` as the identifier, `uid`, `mail` and `cn`, and groups found by searching `(&(objectClass=groupOfNames)(member={{dn}}))`. A group search filter of your own is authorization policy the administrator writes: the plugin requires it to use `{{dn}}` or `{{username}}`, but it cannot check that the filter really restricts the result to the user's groups. Prefer a filter on the member's DN, `{{dn}}`. `{{username}}` is the user name attribute the directory returned for the entry that proved the password (`attributes.username`), never the name that was typed; when the entry has no such value, the sign-in fails rather than search with something else. A directory without a service account can bind the user directly with `userDnTemplate: uid={{username}},ou=people,dc=example,dc=org`, in which the typed name is escaped for a DN (RFC 4514); users must then be able to read their own entry, and their groups unless `groups.mode` is `none`.
+
+## Settings
+
+Every setting lives in the `ldap` section of the configuration. The environment variables in the second column set the most common ones; `pnpm nocobase config env` lists them.
+
+| Setting                                         | Environment                          | Default                                  | What it does                                                                                                          |
+| ----------------------------------------------- | ------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                                       | `LDAP_ENABLED`                       | `false`                                  | Turns LDAP sign-in on; the endpoint answers `404 LDAP_SIGN_IN_DISABLED` while it is off                               |
+| `label`, `labels`                               |                                      | the translated "LDAP"                    | The method's name on the sign-in page: one for everybody, or one per locale (see above)                               |
+| `directoryType`                                 | `LDAP_DIRECTORY_TYPE`                | `activeDirectory`                        | `activeDirectory` or `openldap`; picks the defaults of everything below                                               |
+| `url`                                           | `LDAP_URL` (comma-separated)         |                                          | One or more `ldap://` or `ldaps://` URLs, tried in order while a server cannot be reached                             |
+| `startTls`                                      | `LDAP_START_TLS`                     | `false`                                  | Upgrades `ldap://` connections with StartTLS before anything is sent                                                  |
+| `allowInsecureTransport`                        | `LDAP_ALLOW_INSECURE_TRANSPORT`      | `false`                                  | Accepts plain `ldap://` without StartTLS and unchecked certificates; only for a test directory                        |
+| `tls.ca`                                        | `LDAP_TLS_CA`                        | system CAs                               | PEM text or file of the CA certificates to trust                                                                      |
+| `tls.rejectUnauthorized`                        | `LDAP_TLS_REJECT_UNAUTHORIZED`       | `true`                                   | Refuses certificates the CAs do not vouch for; `false` needs `allowInsecureTransport`                                 |
+| `tls.serverName`                                |                                      | the URL's host                           | The name to check the certificate against                                                                             |
+| `connectTimeout`, `timeout`                     | `LDAP_CONNECT_TIMEOUT`, …            | `5000`, `10000`                          | Milliseconds for the connection to one server, and for each LDAP operation                                            |
+| `deadline`                                      |                                      | `20000`                                  | Milliseconds the directory work of one sign-in or connection test may take                                            |
+| `bindDn`, `bindPassword`                        | `LDAP_BIND_DN`, `LDAP_BIND_PASSWORD` | anonymous                                | The service account that searches for users; the password is a secret and never returned                              |
+| `userSearch.base`                               | `LDAP_USER_SEARCH_BASE`              |                                          | Where the user search starts                                                                                          |
+| `userSearch.filter`                             | `LDAP_USER_SEARCH_FILTER`            | per directory type                       | Finds one user; `{{username}}` is the typed name, escaped                                                             |
+| `userSearch.scope`                              |                                      | `sub`                                    | `sub` (the whole subtree) or `one` (direct children)                                                                  |
+| `userDnTemplate`                                |                                      |                                          | Binds the user directly instead of searching first                                                                    |
+| `attributes.id`                                 |                                      | `objectGUID` / `entryUUID`               | The stable identifier users are linked by: `objectGUID` or `entryUUID`                                                |
+| `attributes.username`, `email`, `name`, `phone` |                                      | per directory type                       | Read from the entry; NocoBase users have no phone field, so `phone` only reaches sign-in listeners                    |
+| `users.autoCreate`                              | `LDAP_AUTO_CREATE_USERS`             | `true`                                   | Creates a NocoBase user on first sign-in; off, only linked or matched users sign in (`403 LDAP_USER_NOT_PROVISIONED`) |
+| `users.linkExistingBy`                          |                                      | `[]`                                     | Links an existing NocoBase user with the same `username` and/or `email` on first sign-in                              |
+| `users.syncName`                                |                                      | `true`                                   | Copies the name from the directory at every sign-in                                                                   |
+| `users.syncEmail`                               |                                      | `false`                                  | Copies the email from the directory at every sign-in, replacing the account's recovery address                        |
+| `users.defaultPermissionSets`                   |                                      | `[]`                                     | Permission sets new users get besides the application's default                                                       |
+| `groups.mode`                                   |                                      | `memberOf` / `search`                    | Reads groups from an attribute, by searching, or not at all (`none`)                                                  |
+| `groups.attribute`                              |                                      | `memberOf`                               | The attribute that lists a user's groups                                                                              |
+| `groups.nested`                                 |                                      | `false`                                  | Active Directory: includes the groups of groups, with `LDAP_MATCHING_RULE_IN_CHAIN`                                   |
+| `groups.searchBase`, `searchFilter`             |                                      | the user search base, per directory type | Where and how groups are searched; the filter must use `{{dn}}` (the user's DN) or `{{username}}` (its returned name) |
+| `groups.mappings`                               |                                      | `[]`                                     | `{ group, permissionSets }` entries; `group` is the group's full DN, compared as a DN                                 |
+| `groups.matchByName`                            |                                      | `false`                                  | Lets a mapping name a group by name, such as `NocoBase Admins`, matching that name in every organizational unit       |
+| `providerId`                                    |                                      | `ldap`                                   | The `account.providerId` of the links                                                                                 |
+
+`pnpm nocobase config check` reports a configuration that cannot work, such as a filter without `{{username}}`, a missing search base, a bind DN without a password, an unencrypted server or a URL with credentials in it, and warns about `allowInsecureTransport` and mappings by name. The running application also refuses to start when permission sets are configured but the authorization plugin is not registered, or when `ldap.enabled` is on and its authentication service serves no `ldap(runtime)` endpoint, including when `auth.plugins` is left out, holds another plugin with the id `ldap`, or holds an `ldap(runtime)` made without this application's runtime or for another application; a reload that turns LDAP on without the endpoint is refused. The settings apply on a configuration reload without a restart; the environment variables are read at startup.
+
+## Users and permission sets
+
+A directory user is linked to exactly one NocoBase user by the directory identifier. On first sign-in the plugin links the user an administrator allowed it to match (`users.linkExistingBy`), or creates one with the directory's name and email and, when it fits the NocoBase username rules, its user name. A directory user without an email gets a placeholder under the reserved `.invalid` domain, which never receives mail. Creating a user whose email belongs to an unlinked NocoBase user is refused with `403 LDAP_ACCOUNT_CONFLICT`: link the two by allowing `linkExistingBy: [email]`, or change one of the emails. Two first sign-ins at the same time create one user.
+
+Matching by email or user name hands the existing account to whoever controls that attribute in the directory; enable it only for a directory you trust, whose emails are verified. Matching by `username` uses the user name attribute the directory returns, never the name that was typed. When several matchers are configured and name different users, the sign-in is refused. A matched account keeps its own email (its recovery address) unless `users.syncEmail` is on. A NocoBase user is linked to at most one entry of a directory: linking runs under a lock on the user's row, so of two directory users matching the same NocoBase user at the same time exactly one is linked and the other is refused without a session.
+
+A NocoBase user an administrator disabled or deleted, or a service account, cannot sign in with LDAP (`403 ACCOUNT_DISABLED`, `403 SERVICE_ACCOUNT_NO_LOGIN`), whatever the directory answers, and their profile and permission sets stay as they are.
+
+With `groups.mappings`, every sign-in gives the user exactly the permission sets of their mapped groups. Permission sets no mapping names, such as those an administrator assigns by hand, are never touched. A mapping names a group by its full DN, compared as RFC 4514 DNs: escapes, spacing around separators and the order within a multi-valued RDN do not matter, attribute types compare without case, and values compare without case for `cn`, `ou`, `o`, `dc`, `l`, `st`, `c` and `uid` and exactly otherwise; a DN the plugin cannot parse, including the old quoted form, matches nothing. A group with the same name in another organizational unit grants nothing; with `groups.matchByName`, a mapping may give a name instead, and a sign-in whose groups hold two groups of that name is refused. A sign-in whose permission sets cannot be applied (one does not exist, for example) is refused before anything is written. The permission sets must exist; create them in System settings › Permissions. When a mapping is removed, the permission set it named is no longer managed: users keep it until an administrator removes it. The default permission sets of `users.defaultPermissionSets` are given in the same transaction that creates the user. A mapping or default that names a permission set which does not exist is shown as an error on the details page and fails the connection test; it refuses only the sign-ins of users who would get that set (new users, for a default), not everybody, and it is no longer managed until the set is created.
+
+## Listening to sign-ins
+
+Anything beyond users and permission sets belongs to the application, which listens from a service provider:
+
+```ts
+import { authLdapServiceToken } from '@nocobase/app-plugin-auth-ldap/server';
+
+const ldap = app.container.resolve(authLdapServiceToken);
+// Before anything is written: throw to refuse the sign-in (403 LDAP_SIGN_IN_REFUSED); nothing changes.
+const stopCheck = ldap.onBeforeSignIn(
+  async ({ action, user, directoryUser }) => {
+    // action: 'signIn' (linked user), 'link' (existing user about to be linked) or 'create'; user is null for 'create'
+  },
+);
+// After the session exists: cannot refuse; a throw is logged.
+const stop = ldap.onSignIn(async ({ user, created, linked, directoryUser }) => {
+  // directoryUser: dn, id, username, login, email, name, phone, groups (DNs)
+});
+```
+
+The same service answers what the details page shows: `await ldap.view()` returns the effective settings without the bind password, the configured permission sets with whether each exists, and the problems to fix; `await ldap.testConnection(username)` runs the connection test and, with a user name, lists the user's groups and the permission sets each would give.
+
+Full directory synchronization (creating and disabling users who never sign in) is not part of this plugin.
+
+## Troubleshooting
+
+Run the connection test on the LDAP details page, with a user name to also find that user and count their groups. It reports each step, translated, and stops at the first one that fails. With `userDnTemplate`, the test reads the entry the template names for the user name, with the service account or anonymously; when that identity may not read it, the step says the lookup and the groups were not tested rather than passing. With a user name, the result lists the user's groups and the permission sets each would give, so mappings can be checked before people sign in. The test needs the separate `testConnection` permission; without it the page says so in place of the test.
+
+| Step            | Failure                                                                                                                | What to check                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Configuration   | `ldap.… must …`                                                                                                        | The setting it names                                                                                  |
+| Host name       | The host name could not be resolved                                                                                    | DNS from the application server, not from your workstation                                            |
+| Connection      | Refused, or did not answer in time                                                                                     | The port (636 or 389), firewalls between the application and the server, `connectTimeout`, `deadline` |
+| TLS             | The TLS handshake or StartTLS failed (shown only then; a successful LDAPS or StartTLS handshake is part of Connection) | `tls.ca` holds the issuing CA, and the URL's host (or `tls.serverName`) is in the certificate         |
+| Service account | The directory refused the service account                                                                              | `bindDn` is the full DN and `LDAP_BIND_PASSWORD` is current                                           |
+| Search          | The user search base does not exist / no or several matches                                                            | `userSearch.base`, and that the filter matches exactly one entry for the name                         |
+| Groups          | Reading the user's groups failed                                                                                       | The service account may read the groups under `groups.searchBase`                                     |
+
+A person who cannot sign in although the test passes: the server log (`auth-ldap`) names the reason, such as `disabled`, `invalid-credentials` with Active Directory's own reason (`password expired`, `account locked out`), or `ambiguous`.
+
+## Development
+
+```bash
+pnpm --filter @nocobase/app-plugin-auth-ldap lint
+pnpm --filter @nocobase/app-plugin-auth-ldap typecheck
+pnpm --filter @nocobase/app-plugin-auth-ldap test
+pnpm --filter @nocobase/app-plugin-auth-ldap build
+```
+
+`pnpm test` runs without Docker: the application-side tests use an in-memory directory, and the suites against real servers are skipped. `pnpm --filter @nocobase/app-plugin-auth-ldap test:integration` starts a Samba Active Directory domain controller (LDAPS and StartTLS, with a test CA) and OpenLDAP (StartTLS) from `docker-compose.yml`, runs `tests/server/active-directory.test.ts` and `tests/server/openldap.test.ts` one after the other with the servers' addresses in `LDAP_TEST_*` variables, and removes the containers and volumes afterwards. Name one suite to run only it (`… test:integration openldap.test.ts`), and set `KEEP_TEST_LDAP=1` to keep the servers for inspection. The containers join Docker's default bridge network, so the run creates no network of its own.

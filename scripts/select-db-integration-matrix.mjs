@@ -48,6 +48,20 @@ export const packageSuites = [
     filter: '@nocobase/app-server',
     tests: ['tests/idempotency.test.ts'],
   })),
+
+  ...['postgres', 'mysql'].map((dialect) => ({
+    // Two directory users linking one local user at once: the user row lock must let exactly one commit.
+    paths: [
+      'packages/plugins/app-plugin-auth-ldap/server/users.ts',
+      'packages/plugins/app-plugin-auth-ldap/server/service.ts',
+      'packages/plugins/app-plugin-auth-ldap/server/providers/auth-ldap.ts',
+      'packages/plugins/app-plugin-authentication/server/user-administration.ts',
+      'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
+    ],
+    dialect,
+    filter: '@nocobase/app-plugin-auth-ldap',
+    tests: ['tests/server/sign-in.test.ts'],
+  })),
   {
     // Claims, consent decisions and the sweeper must not lock or write per queued candidate; see the test's header.
     paths: [

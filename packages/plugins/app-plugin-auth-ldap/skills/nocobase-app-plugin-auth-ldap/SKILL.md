@@ -1,0 +1,56 @@
+---
+name: nocobase-app-plugin-auth-ldap
+description: >-
+  Add LDAP or Microsoft Active Directory sign-in to a NocoBase 3 application with
+  @nocobase/app-plugin-auth-ldap: register the plugin, declare its `ldap`
+  configuration section, offer the "directory account" method on the sign-in
+  page, map directory groups to permission sets, and react to LDAP sign-ins from
+  application code (域账号登录、AD 登录、LDAP 认证). Not for OAuth, OIDC or SAML
+  single sign-on (use the authentication Skill's sign-in methods), and not for
+  synchronizing a whole directory into the application, which this plugin does not do.
+metadata:
+  short-description: LDAP / Active Directory sign-in
+  domain-owner: '@nocobase/app-plugin-auth-ldap'
+---
+
+# LDAP / Active Directory sign-in
+
+The plugin's README (`node_modules/@nocobase/app-plugin-auth-ldap/README.md`) is the reference for every setting, the Active Directory and OpenLDAP examples and troubleshooting. This Skill is the order of work and what to verify.
+
+## Public surfaces
+
+Server, from `@nocobase/app-plugin-auth-ldap/server`:
+
+- The default export is the server plugin. It binds `authLdapServiceToken` and owns the settings, the connection-test permission and the permission sets of users LDAP creates.
+- `ldap(runtime)` is the Better Auth plugin the application adds to `auth.plugins` in `server/config/auth.ts`, beside `apiKey()`: `defineAuthConfig({ defaults: (runtime) => ({ plugins: [username(…), apiKey(), ldap(runtime), …] }) })`. It reaches the LDAP service of the application `runtime` belongs to on every request; installed in another application it answers `404 LDAP_SIGN_IN_DISABLED` there (and an application with the LDAP server plugin refuses to start with it). With `ldap.enabled` on, startup (and a reload that turns it on) refuses an application whose authentication service serves no single `ldap()`, including an omitted `auth.plugins`.
+- `defineLdapConfig(defaults?)` declares the `ldap` section with its environment variables (`LDAP_*`, `LDAP_BIND_PASSWORD` as a secret), validation and public fields (`enabled`, `label`). Its settings apply on a configuration reload.
+- `authLdapServiceToken` resolves `AuthLdapService`: `settings()`, `await view()` (the effective settings without the bind password, the configured permission sets with whether each exists, and the problems to fix), `await testConnection(username?)` (each step, and with a user name the user's groups and the permission sets each would give), `onBeforeSignIn(check)`, which runs before anything is written and may refuse the sign-in by throwing, and `onSignIn(listener)`, which reports completed sign-ins and cannot refuse them. Both listeners' registrations return a function that removes them.
+- `ldapDirectoryFactoryToken` substitutes the directory in tests; bind it before the application starts.
+
+HTTP: `POST /api/auth/sign-in/ldap` (`{ username, password, rememberMe? }`, Better Auth's rate limit for `/sign-in/*`; the response sets the session cookie and never carries the session token), `GET /api/authLdap/settings` behind the `authentication.settings` `read` permission, and `POST /api/authLdap/connection/test` behind its own `authLdap.directory` `testConnection` permission, a few tests a minute per person, audited. Both administrator routes are ejectable (`authLdapGetSettings`, `authLdapTestConnection`), and so is the page (`ldapSettings`).
+
+Client, from `@nocobase/app-plugin-auth-ldap/client`: the default export registers the read-only details page `/settings/authentication/ldap`, which hides the connection test without its permission; `useLdapSignInMethod()` returns `{ available, label, usernameLabel, usernamePlaceholder }` (use `usernameLabel` for the user name field: it takes `name`, `name@domain` or `DOMAIN\name`, not a local user name or email); `useLdapLogin()` returns `{ submit, isPending, error }` like the authentication plugin's `usePasswordLogin()`.
+
+## Workflow
+
+1. Ask for the directory before writing configuration: Active Directory or OpenLDAP, server host names, LDAPS (636) or StartTLS (389), the CA certificate, the service account's DN, the user search base, whether first sign-in may create users, and which groups give which permission sets. Never invent a CA, a DN or a password.
+2. `pnpm nocobase plugin register auth-ldap`, add `ldap: defineLdapConfig()` to `defaultAppConfigs` in `server/config/index.ts`, and add `ldap(runtime)` to `auth.plugins` in `server/config/auth.ts` (turn its `defaults` into a function of `runtime` when it is an object).
+3. Put non-secret settings in `config.yml` under `ldap`, including the tab's name: `label`, one name such as `Contoso AD` or `OpenLDAP`, and/or `labels`, one per locale (`{ en-US: Contoso AD, zh-CN: Contoso AD 登录 }`; shown for the person's locale, else the same language in another region except across Chinese scripts, else `label`, else `en-US`); without them the tab is the translated "LDAP". Never call it after a cloud sign-in such as Google or Microsoft, which people expect to redirect (use `genericOAuth()` OIDC for Google Workspace or Entra ID). Put the bind password in `LDAP_BIND_PASSWORD`. Use `ldaps://` or `startTls: true`; plain `ldap://` is refused unless `allowInsecureTransport` is on, which is only for a test directory. Keep `enabled: false` until the connection test passes. `pnpm nocobase config check` validates the section.
+4. Add the method to `client/pages/auth/login.tsx`: one more `methods` entry, shown only while `useLdapSignInMethod().available`, whose form submits `{ username, password }` to `useLdapLogin().submit` and shows `error.message`. Reuse the page's own password form rather than writing a new one; keep its labels in the application's locales.
+5. Prefer the default group lookups, or a group search filter on the member's DN (`{{dn}}`); a custom filter is authorization policy, and `{{username}}` in it is the directory's own user name attribute of the signed-in entry. For group mappings, create the permission sets first (the authorization plugin must be registered; a set that does not exist shows as an error on the details page, fails the connection test and refuses the sign-ins of users who would get it), then list `groups.mappings` entries by full group DN. Map by group name only after turning on `groups.matchByName`, knowing that a name matches that group in every organizational unit. Turn on `groups.nested` only for Active Directory.
+6. Anything else a sign-in should do goes in an application service provider's `boot()`: refusals in `onBeforeSignIn()`, follow-up work such as filling an organization model from `directoryUser.groups` in `onSignIn()`; release the listeners on shutdown.
+
+## Constraints
+
+- Users are linked by `account.providerId` (`ldap`) and the directory's stable identifier (`objectGUID` or `entryUUID`; no other attribute is accepted). Do not change `attributes.id` or `providerId` once people have signed in; a different directory takes a different `providerId`.
+- `users.linkExistingBy` hands an existing account to whoever controls that attribute in the directory. Enable it only when the product owner agrees, and never by default. It needs the username the directory returns (never the typed name), refuses matches that name different users, and leaves the existing account's email alone unless `users.syncEmail` is on.
+- Do not set `allowInsecureTransport` outside a test directory: the user's password crosses that connection.
+- Every refusal by the directory is the same `401 INVALID_USERNAME_OR_PASSWORD`. Do not add messages that tell whether a user exists; the `auth-ldap` server log has the reason.
+- The plugin does not synchronize the directory: users who never sign in are not created or disabled, and nothing runs on a schedule.
+
+## Verification
+
+- The connection test on System settings › Authentication › LDAP / Active Directory passes with a real user name, and its response holds no bind password.
+- A directory user signs in through the sign-in page; a second sign-in reuses the same NocoBase user; a wrong password, an unknown user and a disabled account get the same message.
+- With mappings, a member of a mapped group holds its permission set after signing in, and loses it after leaving the group and signing in again.
+- `pnpm --filter <app> test`, `lint`, `typecheck` and `build` pass. The plugin's own suites against real servers run with `pnpm --filter @nocobase/app-plugin-auth-ldap test:integration` in the source repository.
