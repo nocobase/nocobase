@@ -15,6 +15,8 @@ export interface LdapSettingsView {
   /** Whether the application's `auth.plugins` holds `ldap()`, so the sign-in endpoint is served. */
   readonly endpointInstalled: boolean;
   readonly label: string | null;
+  /** The method's name by locale. */
+  readonly labels: Readonly<Record<string, string>> | null;
   readonly directoryType: 'activeDirectory' | 'openldap';
   readonly providerId: string;
   /** The servers as scheme, host and port only; an invalid URL shows as a numbered placeholder, never as written. */

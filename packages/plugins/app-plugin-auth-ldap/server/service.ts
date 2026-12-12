@@ -182,6 +182,7 @@ export class AuthLdapService {
       enabled: settings.enabled,
       endpointInstalled: this.endpointInstalled(),
       label: settings.label ?? null,
+      labels: settings.labels ?? null,
       directoryType: settings.directoryType,
       providerId: settings.providerId,
       urls: settings.urls.map(displayLdapUrl),

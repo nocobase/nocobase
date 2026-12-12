@@ -7,7 +7,7 @@ const esES: AuthLdapResource = {
       'Nombre de usuario y contraseña del directorio, comprobados por el servidor LDAP',
   },
   login: {
-    label: 'Cuenta del directorio',
+    label: 'LDAP',
     usernameLabel: 'Nombre de usuario del directorio',
     usernamePlaceholder: 'nombre, nombre@dominio o DOMINIO\\nombre',
   },
@@ -180,6 +180,8 @@ const esES: AuthLdapResource = {
       'es true, pero auth.plugins contiene más de un ldap(runtime).',
     PERMISSION_SET_MISSING:
       'menciona conjuntos de permisos que no existen: {{keys}}. Se rechazan los inicios de sesión de los usuarios que los recibirían hasta que se creen.',
+    LABEL:
+      'debe asignar configuraciones regionales ({{locales}}) a texto no vacío.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'El servidor rechazó la conexión.',

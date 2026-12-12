@@ -16,6 +16,10 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
       description:
         'Whether the application’s `auth.plugins` holds this application’s `ldap(runtime)`, so `POST /api/auth/sign-in/ldap` is served.',
     }),
+    labels: z
+      .record(z.string(), z.string())
+      .nullable()
+      .meta({ description: 'The name of the method by locale.' }),
     label: z
       .string()
       .nullable()

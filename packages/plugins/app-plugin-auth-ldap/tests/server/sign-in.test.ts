@@ -326,6 +326,30 @@ describe('signing in with a directory account', () => {
     }
   });
 
+  test('publishes a per-locale method name to the browser', async ({
+    testApp,
+  }) => {
+    await withLdapConfig(
+      testApp,
+      {
+        label: 'Contoso',
+        labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
+      },
+      async () => {
+        const config = testApp.application.config as unknown as {
+          publicValues(): Record<string, unknown>;
+        };
+        expect(config.publicValues()).toMatchObject({
+          ldap: {
+            enabled: true,
+            label: 'Contoso',
+            labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
+          },
+        });
+      },
+    );
+  });
+
   test('answers 404 while LDAP sign-in is off, without asking the directory, and applies a reloaded configuration at once', async ({
     request,
     testApp,

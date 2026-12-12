@@ -7,7 +7,7 @@ const viVN: AuthLdapResource = {
       'Tên người dùng và mật khẩu trong thư mục, do máy chủ LDAP kiểm tra',
   },
   login: {
-    label: 'Tài khoản thư mục',
+    label: 'LDAP',
     usernameLabel: 'Tên người dùng thư mục',
     usernamePlaceholder: 'tên, tên@miền hoặc MIỀN\\tên',
   },
@@ -178,6 +178,7 @@ const viVN: AuthLdapResource = {
       'là true, nhưng auth.plugins có nhiều hơn một ldap(runtime).',
     PERMISSION_SET_MISSING:
       'tham chiếu các bộ quyền không tồn tại: {{keys}}. Đăng nhập của người dùng sẽ nhận chúng bị từ chối cho đến khi chúng được tạo.',
+    LABEL: 'phải ánh xạ ngôn ngữ ({{locales}}) sang văn bản không rỗng.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Máy chủ đã từ chối kết nối.',

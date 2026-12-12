@@ -6,7 +6,7 @@ const enUS = {
     description: 'Directory user name and password, checked by the LDAP server',
   },
   login: {
-    label: 'Directory account',
+    label: 'LDAP',
     usernameLabel: 'Directory user name',
     usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
   },
@@ -175,6 +175,7 @@ const enUS = {
       'is true, but auth.plugins holds more than one ldap(runtime).',
     PERMISSION_SET_MISSING:
       'names permission sets that do not exist: {{keys}}. Sign-ins of users who would get them are refused until they are created.',
+    LABEL: 'must map locales ({{locales}}) to non-empty text.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'The server refused the connection.',

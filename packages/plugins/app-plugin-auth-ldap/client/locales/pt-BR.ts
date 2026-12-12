@@ -7,7 +7,7 @@ const ptBR: AuthLdapResource = {
       'Nome de usuário e senha do diretório, verificados pelo servidor LDAP',
   },
   login: {
-    label: 'Conta do diretório',
+    label: 'LDAP',
     usernameLabel: 'Nome de usuário do diretório',
     usernamePlaceholder: 'nome, nome@domínio ou DOMÍNIO\\nome',
   },
@@ -178,6 +178,7 @@ const ptBR: AuthLdapResource = {
       'é true, mas auth.plugins contém mais de um ldap(runtime).',
     PERMISSION_SET_MISSING:
       'cita conjuntos de permissões que não existem: {{keys}}. Os logins dos usuários que os receberiam são recusados até que sejam criados.',
+    LABEL: 'deve mapear localidades ({{locales}}) para texto não vazio.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'O servidor recusou a conexão.',

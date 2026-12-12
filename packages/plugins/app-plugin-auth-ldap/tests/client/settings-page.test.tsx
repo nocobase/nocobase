@@ -28,6 +28,7 @@ const SETTINGS: LdapSettingsView = {
   enabled: true,
   endpointInstalled: true,
   label: null,
+  labels: null,
   directoryType: 'activeDirectory',
   providerId: 'ldap',
   urls: ['ldaps://dc1.example.com', 'ldaps://dc2.example.com'],

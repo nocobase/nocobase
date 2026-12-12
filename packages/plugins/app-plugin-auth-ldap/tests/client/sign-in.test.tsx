@@ -159,6 +159,7 @@ describe('the sign-in page method', () => {
 describe('whether the sign-in page offers the method', () => {
   async function method(
     values: Record<string, unknown>,
+    locale = 'en-US',
   ): Promise<ReturnType<typeof useLdapSignInMethod>> {
     const seen: ReturnType<typeof useLdapSignInMethod>[] = [];
     function Capture(): null {
@@ -176,6 +177,7 @@ describe('whether the sign-in page offers the method', () => {
     render(
       <I18nProvider
         runtime={await createTestI18nRuntime({
+          locale,
           namespaces: { [AUTH_LDAP_NAMESPACE]: enUS },
         })}
       >
@@ -192,7 +194,7 @@ describe('whether the sign-in page offers the method', () => {
       {},
       {
         available: false,
-        label: 'Directory account',
+        label: 'LDAP',
         usernameLabel: 'Directory user name',
         usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
       },
@@ -201,7 +203,7 @@ describe('whether the sign-in page offers the method', () => {
       { 'ldap.enabled': false },
       {
         available: false,
-        label: 'Directory account',
+        label: 'LDAP',
         usernameLabel: 'Directory user name',
         usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
       },
@@ -210,7 +212,7 @@ describe('whether the sign-in page offers the method', () => {
       { 'ldap.enabled': true },
       {
         available: true,
-        label: 'Directory account',
+        label: 'LDAP',
         usernameLabel: 'Directory user name',
         usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
       },
@@ -226,5 +228,70 @@ describe('whether the sign-in page offers the method', () => {
     ],
   ])('reads %j as %j', async (values, expected) => {
     expect(await method(values)).toEqual(expected);
+  });
+});
+
+describe('the name of the method', () => {
+  async function labelOf(
+    configured: { label?: string; labels?: Record<string, string> },
+    locale: string,
+  ): Promise<string> {
+    const seen: string[] = [];
+    function Capture(): null {
+      seen.push(useLdapSignInMethod().label);
+      return null;
+    }
+    const values: Record<string, unknown> = {
+      'ldap.enabled': true,
+      ...(configured.label === undefined
+        ? {}
+        : { 'ldap.label': configured.label }),
+      ...(configured.labels === undefined
+        ? {}
+        : { 'ldap.labels': configured.labels }),
+    };
+    const app = {
+      config: {
+        public: {
+          has: (path: string) => path in values,
+          get: (path: string) => values[path],
+        },
+      },
+    } as unknown as ClientApplication;
+    render(
+      <I18nProvider
+        runtime={await createTestI18nRuntime({
+          locale,
+          namespaces: { [AUTH_LDAP_NAMESPACE]: enUS },
+        })}
+      >
+        <ClientApplicationContext.Provider value={app}>
+          <Capture />
+        </ClientApplicationContext.Provider>
+      </I18nProvider>,
+    );
+    return seen[seen.length - 1]!;
+  }
+  const labels = { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' };
+
+  it.each([
+    ['one name for everybody', { label: 'Contoso AD' }, 'zh-CN', 'Contoso AD'],
+    ['the viewer’s locale', { labels }, 'zh-CN', 'Contoso AD 登录'],
+    [
+      'label before en-US for a locale labels lacks',
+      { label: 'OpenLDAP', labels },
+      'ja-JP',
+      'OpenLDAP',
+    ],
+    ['en-US for a locale labels lacks', { labels }, 'ja-JP', 'Contoso AD'],
+    [
+      'the first name without en-US',
+      { labels: { 'zh-CN': 'Contoso AD 登录' } },
+      'ja-JP',
+      'Contoso AD 登录',
+    ],
+    ['the translated default without any', {}, 'en-US', 'LDAP'],
+  ])('resolves %s', async (_case, configured, locale, expected) => {
+    expect(await labelOf(configured, locale)).toBe(expected);
   });
 });

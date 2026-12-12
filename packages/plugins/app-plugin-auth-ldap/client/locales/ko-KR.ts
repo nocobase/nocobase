@@ -6,7 +6,7 @@ const koKR: AuthLdapResource = {
     description: '디렉터리 사용자 이름과 비밀번호를 LDAP 서버가 확인합니다',
   },
   login: {
-    label: '디렉터리 계정',
+    label: 'LDAP 로그인',
     usernameLabel: '디렉터리 사용자 이름',
     usernamePlaceholder: '이름, 이름@도메인 또는 도메인\\이름',
   },
@@ -176,6 +176,7 @@ const koKR: AuthLdapResource = {
       'true이지만 auth.plugins에 ldap(runtime)가 둘 이상 있습니다.',
     PERMISSION_SET_MISSING:
       '존재하지 않는 권한 세트를 지정합니다: {{keys}}. 생성되기 전까지 이를 받게 될 사용자의 로그인은 거부됩니다.',
+    LABEL: '로캘({{locales}})을 비어 있지 않은 텍스트에 매핑해야 합니다.',
   },
   diagnostics: {
     CONNECTION_REFUSED: '서버가 연결을 거부했습니다.',

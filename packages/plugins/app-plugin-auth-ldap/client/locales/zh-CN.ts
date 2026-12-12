@@ -6,7 +6,7 @@ const zhCN: AuthLdapResource = {
     description: '由 LDAP 服务器校验的目录用户名和密码',
   },
   login: {
-    label: '域账号',
+    label: 'LDAP 登录',
     usernameLabel: '目录用户名',
     usernamePlaceholder: '用户名、用户名@域 或 域\\用户名',
   },
@@ -167,6 +167,7 @@ const zhCN: AuthLdapResource = {
     ENDPOINT_DUPLICATE: '为 true，但 auth.plugins 中有多个 ldap(runtime)。',
     PERMISSION_SET_MISSING:
       '引用了不存在的权限集：{{keys}}。在创建这些权限集之前，会获得它们的用户将无法登录。',
+    LABEL: '必须将语言（{{locales}}）映射到非空文本。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '服务器拒绝了连接。',

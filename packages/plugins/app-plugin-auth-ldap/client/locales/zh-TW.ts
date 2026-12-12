@@ -6,7 +6,7 @@ const zhTW: AuthLdapResource = {
     description: '由 LDAP 伺服器驗證的目錄使用者名稱和密碼',
   },
   login: {
-    label: '網域帳號',
+    label: 'LDAP 登入',
     usernameLabel: '目錄使用者名稱',
     usernamePlaceholder: '使用者名稱、使用者名稱@網域 或 網域\\使用者名稱',
   },
@@ -167,6 +167,7 @@ const zhTW: AuthLdapResource = {
     ENDPOINT_DUPLICATE: '為 true，但 auth.plugins 中有多個 ldap(runtime)。',
     PERMISSION_SET_MISSING:
       '引用了不存在的權限集：{{keys}}。在建立這些權限集之前，會取得它們的使用者將無法登入。',
+    LABEL: '必須將語言（{{locales}}）對應到非空文字。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '伺服器拒絕了連線。',

@@ -5,16 +5,22 @@ import {
   type AuthenticationActionError,
   type AuthenticationActionState,
 } from '@nocobase/app-plugin-authentication/client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useState } from 'react';
 
+import { ldapLabelFor } from '../shared/label.js';
 import enUS from './locales/en-US.js';
 import { AUTH_LDAP_NAMESPACE } from './namespace.js';
 
 declare module '@nocobase/app-client' {
   /** The `ldap` fields `defineLdapConfig` publishes; keep in step with `LDAP_PUBLIC_PATHS` on the server. */
   interface PublicAppConfig {
-    ldap: { enabled?: boolean; label?: string };
+    ldap: {
+      enabled?: boolean;
+      label?: string;
+      /** Published locale by locale, as `ldap.labels.<locale>`. */
+      labels?: Record<string, string>;
+    };
   }
 }
 
@@ -29,7 +35,10 @@ export interface LdapLoginInput {
 export interface LdapSignInMethod {
   /** Whether the server has LDAP sign-in on; the sign-in page shows the method only then. */
   readonly available: boolean;
-  /** The method's name on the sign-in page: the configured `ldap.label`, or a translated default. */
+  /**
+   * The method's name on the sign-in page: the `ldap.labels` name for the person's locale, else `ldap.label`, else the
+   * `en-US` name, else the first configured, else the translated "LDAP".
+   */
   readonly label: string;
   /** The label of the user name field: a directory user name rather than a local user name or email. */
   readonly usernameLabel: string;
@@ -44,7 +53,22 @@ export function useLdapSignInMethod(): LdapSignInMethod {
   const enabled = config.has('ldap.enabled')
     ? config.get('ldap.enabled')
     : undefined;
-  const label = config.has('ldap.label') ? config.get('ldap.label') : undefined;
+  const { locale } = useLocale();
+  // `ldap.labels` is published locale by locale; read it whole.
+  const loose = config as unknown as {
+    has(path: string): boolean;
+    get(path: string): unknown;
+  };
+  const labels: unknown = loose.has('ldap.labels')
+    ? loose.get('ldap.labels')
+    : undefined;
+  const label = ldapLabelFor(
+    config.has('ldap.label') ? config.get('ldap.label') : undefined,
+    typeof labels === 'object' && labels !== null
+      ? (labels as Record<string, string>)
+      : undefined,
+    locale,
+  );
   return {
     available: enabled === true,
     label:

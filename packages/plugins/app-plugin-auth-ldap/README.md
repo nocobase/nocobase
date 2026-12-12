@@ -92,7 +92,19 @@ methods={[
 ]}
 ```
 
-`useLdapSignInMethod()` reads the public `ldap.enabled` and `ldap.label` fields, so the tab appears only while the server accepts LDAP sign-in. It also returns `usernameLabel` ("Directory user name") and `usernamePlaceholder` (`name, name@domain or DOMAIN\name`), translated, for a form that shows a placeholder, because the field takes a directory name rather than a local user name or email. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.
+`useLdapSignInMethod()` reads the public `ldap.enabled`, `ldap.label` and `ldap.labels` fields, so the tab appears only while the server accepts LDAP sign-in. It also returns `usernameLabel` ("Directory user name") and `usernamePlaceholder` (`name, name@domain or DOMAIN\name`), translated, for a form that shows a placeholder, because the field takes a directory name rather than a local user name or email. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.
+
+Name the method after the directory people know, such as `Contoso AD` or `OpenLDAP`, rather than leaving the generic "LDAP" (`LDAP 登录` in Chinese). `ldap.label` is one name for everybody; `ldap.labels` gives one name per locale, from `en-US`, `zh-CN`, `zh-TW`, `ja-JP`, `es-ES`, `pt-BR`, `fr-FR`, `de-DE`, `vi-VN`, `id-ID`, `ko-KR` and `ru-RU`. The sign-in page shows the `labels` name for the person's locale, else `label`, else the `en-US` name, else the first configured. (Configuration publishes only single values to the browser, so the per-locale names have a key of their own.)
+
+```yaml
+ldap:
+  label: Contoso AD # one name for everybody
+  labels: # or one per locale
+    en-US: Contoso AD
+    zh-CN: Contoso AD 登录
+```
+
+Do not give an LDAP tab the name of a cloud sign-in such as "Google" or "Microsoft": people expect those to be buttons that redirect to the provider, while this tab takes their directory password on the page itself. To sign people in with Google Workspace or Microsoft Entra ID accounts, use OpenID Connect through Better Auth's `genericOAuth()` instead.
 
 System settings › Accounts › Authentication then lists "LDAP / Active Directory" as enabled while `ldap(runtime)` is installed and `ldap.enabled` is on. Its details page shows the effective settings (servers as scheme, host and port only, never the bind password) to whoever may read the `authentication.settings` settings item. The connection test on that page needs a separate permission, `authLdap.directory` `testConnection` (System settings › Roles and permissions), because it binds the service account and searches the directory; it is hidden without it, limited to six tests a minute per person on each application instance (`429` beyond), and recorded in the audit log without the user name looked up or the result. Both routes and the page can be ejected (`authLdapGetSettings`, `authLdapTestConnection`, `ldapSettings`).
 
@@ -102,7 +114,7 @@ System settings › Accounts › Authentication then lists "LDAP / Active Direct
 # config.yml
 ldap:
   enabled: true
-  label: Company account
+  label: Contoso AD
   url:
     - ldaps://dc1.corp.example.com
     - ldaps://dc2.corp.example.com
@@ -150,7 +162,7 @@ Every setting lives in the `ldap` section of the configuration. The environment 
 | Setting                                         | Environment                          | Default                                  | What it does                                                                                                          |
 | ----------------------------------------------- | ------------------------------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `enabled`                                       | `LDAP_ENABLED`                       | `false`                                  | Turns LDAP sign-in on; the endpoint answers `404 LDAP_SIGN_IN_DISABLED` while it is off                               |
-| `label`                                         |                                      | the translated "Directory account"       | The method's name on the sign-in page                                                                                 |
+| `label`, `labels`                               |                                      | the translated "LDAP"                    | The method's name on the sign-in page: one for everybody, or one per locale (see above)                               |
 | `directoryType`                                 | `LDAP_DIRECTORY_TYPE`                | `activeDirectory`                        | `activeDirectory` or `openldap`; picks the defaults of everything below                                               |
 | `url`                                           | `LDAP_URL` (comma-separated)         |                                          | One or more `ldap://` or `ldaps://` URLs, tried in order while a server cannot be reached                             |
 | `startTls`                                      | `LDAP_START_TLS`                     | `false`                                  | Upgrades `ldap://` connections with StartTLS before anything is sent                                                  |

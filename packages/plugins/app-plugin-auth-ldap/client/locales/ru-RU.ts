@@ -7,7 +7,7 @@ const ruRU: AuthLdapResource = {
       'Имя пользователя и пароль каталога, проверяются LDAP-сервером',
   },
   login: {
-    label: 'Учётная запись каталога',
+    label: 'LDAP',
     usernameLabel: 'Имя пользователя каталога',
     usernamePlaceholder: 'имя, имя@домен или ДОМЕН\\имя',
   },
@@ -177,6 +177,7 @@ const ruRU: AuthLdapResource = {
       'имеет значение true, но в auth.plugins больше одного ldap(runtime).',
     PERMISSION_SET_MISSING:
       'указывает несуществующие наборы разрешений: {{keys}}. Вход пользователей, которые получили бы их, отклоняется, пока они не созданы.',
+    LABEL: 'должно сопоставлять локали ({{locales}}) с непустым текстом.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Сервер отклонил подключение.',

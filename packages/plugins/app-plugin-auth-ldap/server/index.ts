@@ -3,9 +3,11 @@ export {
   DIRECTORY_DEFAULTS,
   LDAP_ENVIRONMENT,
   LDAP_ISSUE_MESSAGES,
+  LDAP_LABEL_LOCALES,
   LDAP_MATCHING_RULE_IN_CHAIN,
   LDAP_PUBLIC_PATHS,
   defineLdapConfig,
+  ldapLabelFor,
   ldapConfigIssues,
   resolveLdapSettings,
   validateLdapConfig,
@@ -17,6 +19,7 @@ export {
   type LdapGroupMode,
   type LdapIdentifierAttribute,
   type LdapIssueCode,
+  type LdapLabels,
   type LdapSettings,
 } from './config.js';
 export {

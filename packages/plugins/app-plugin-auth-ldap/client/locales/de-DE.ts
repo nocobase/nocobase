@@ -7,7 +7,7 @@ const deDE: AuthLdapResource = {
       'Benutzername und Passwort des Verzeichnisses, vom LDAP-Server geprüft',
   },
   login: {
-    label: 'Verzeichniskonto',
+    label: 'LDAP',
     usernameLabel: 'Verzeichnis-Benutzername',
     usernamePlaceholder: 'Name, Name@Domäne oder DOMÄNE\\Name',
   },
@@ -181,6 +181,7 @@ const deDE: AuthLdapResource = {
       'ist true, aber auth.plugins enthält mehr als ein ldap(runtime).',
     PERMISSION_SET_MISSING:
       'nennt Berechtigungssätze, die nicht existieren: {{keys}}. Anmeldungen von Benutzern, die sie erhalten würden, werden abgelehnt, bis sie angelegt sind.',
+    LABEL: 'muss Gebietsschemas ({{locales}}) nicht leerem Text zuordnen.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Der Server hat die Verbindung abgelehnt.',

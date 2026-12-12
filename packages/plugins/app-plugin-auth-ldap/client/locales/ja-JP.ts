@@ -6,7 +6,7 @@ const jaJP: AuthLdapResource = {
     description: 'LDAP サーバーが確認するディレクトリのユーザー名とパスワード',
   },
   login: {
-    label: 'ドメインアカウント',
+    label: 'LDAP ログイン',
     usernameLabel: 'ディレクトリのユーザー名',
     usernamePlaceholder:
       'ユーザー名、ユーザー名@ドメイン、ドメイン\\ユーザー名',
@@ -180,6 +180,8 @@ const jaJP: AuthLdapResource = {
       'true ですが、auth.plugins に ldap(runtime) が複数あります。',
     PERMISSION_SET_MISSING:
       '存在しない権限セットを参照しています: {{keys}}。作成されるまで、それらを付与されるユーザーのサインインは拒否されます。',
+    LABEL:
+      'ロケール（{{locales}}）を空でないテキストに対応付ける必要があります。',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'サーバーが接続を拒否しました。',

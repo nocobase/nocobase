@@ -12,6 +12,7 @@ import {
   type EnvironmentMapping,
 } from '@nocobase/app-server/config';
 
+export { ldapLabelFor } from '../shared/label.js';
 import { dnKey } from './directory/dn.js';
 import { unknownPlaceholders, usesPlaceholder } from './directory/escape.js';
 import { parseLdapUrl } from './directory/url.js';
@@ -39,8 +40,14 @@ export interface LdapGroupMapping {
 export interface LdapConfig {
   /** Turns LDAP sign-in on. Off by default; the sign-in endpoint answers `404` while it is off. */
   readonly enabled?: boolean;
-  /** The name of the method on the sign-in page, such as `Company account`. */
+  /** The name of the method on the sign-in page, named after the directory, such as `Contoso AD`. */
   readonly label?: string;
+  /**
+   * The name per locale, such as `{ 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' }`, for the locales in
+   * `LDAP_LABEL_LOCALES`. The sign-in page shows the name for the person's locale, else `label`, else the `en-US` name,
+   * else the first; a translated "LDAP" without any.
+   */
+  readonly labels?: Readonly<Record<string, string>>;
   readonly directoryType?: LdapDirectoryType;
   /** The `account.providerId` that links users to this directory. Change it only before the first sign-in. */
   readonly providerId?: string;
@@ -130,9 +137,29 @@ export interface LdapConfig {
 }
 
 /** Every setting with its default applied, as sign-in and the connection test read it. */
+/** A name, or names by locale (keys from `LDAP_LABEL_LOCALES`). */
+export type LdapLabels = Readonly<Record<string, string>>;
+
+/** The locales `labels` may name; each is published to the browser as `ldap.labels.<locale>`. */
+export const LDAP_LABEL_LOCALES: readonly string[] = [
+  'en-US',
+  'zh-CN',
+  'zh-TW',
+  'ja-JP',
+  'es-ES',
+  'pt-BR',
+  'fr-FR',
+  'de-DE',
+  'vi-VN',
+  'id-ID',
+  'ko-KR',
+  'ru-RU',
+];
+
 export interface LdapSettings {
   readonly enabled: boolean;
   readonly label?: string;
+  readonly labels?: LdapLabels;
   readonly directoryType: LdapDirectoryType;
   readonly providerId: string;
   readonly urls: readonly string[];
@@ -234,7 +261,12 @@ export const LDAP_PLUGIN_ID = 'ldap';
 export const MAX_SERVERS = 10;
 
 /** The `ldap` fields the browser may read: whether the sign-in page shows the method, and its name there. */
-export const LDAP_PUBLIC_PATHS: readonly string[] = ['enabled', 'label'];
+export const LDAP_PUBLIC_PATHS: readonly string[] = [
+  'enabled',
+  'label',
+  // The browser receives only single values, so each locale of `labels` is published on its own.
+  ...LDAP_LABEL_LOCALES.map((locale) => `labels.${locale}`),
+];
 
 /** The environment variables that set `ldap` fields. */
 export const LDAP_ENVIRONMENT: Readonly<Record<string, EnvironmentMapping>> = {
@@ -315,6 +347,46 @@ function asList(value: string | readonly string[] | undefined): string[] {
     .filter(Boolean);
 }
 
+function isLabelMap(
+  value: unknown,
+): value is Readonly<Record<string, unknown>> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype ||
+      Object.getPrototypeOf(value) === null)
+  );
+}
+
+function validLabels(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isLabelMap(value)) return false;
+  const entries = Object.entries(value);
+  return (
+    entries.length > 0 &&
+    entries.every(
+      ([locale, name]) =>
+        LDAP_LABEL_LOCALES.includes(locale) &&
+        typeof name === 'string' &&
+        name.trim() !== '',
+    )
+  );
+}
+
+function resolveLabels(value: unknown): LdapLabels | undefined {
+  if (!isLabelMap(value)) return undefined;
+  const names = Object.fromEntries(
+    Object.entries(value).flatMap(([locale, name]) => {
+      const trimmed = typeof name === 'string' ? text(name) : undefined;
+      return trimmed && LDAP_LABEL_LOCALES.includes(locale)
+        ? [[locale, trimmed]]
+        : [];
+    }),
+  );
+  return Object.keys(names).length ? names : undefined;
+}
+
 function text(value: string | undefined): string | undefined {
   const trimmed = typeof value === 'string' ? value.trim() : undefined;
   return trimmed ? trimmed : undefined;
@@ -335,6 +407,7 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
   const attributes = config.attributes ?? {};
   const groupMode = config.groups?.mode ?? defaults.groupMode;
   const label = text(config.label);
+  const labels = resolveLabels(config.labels);
   const ca = text(config.tls?.ca);
   const serverName = text(config.tls?.serverName);
   const bindDn = text(config.bindDn);
@@ -348,6 +421,7 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
   return {
     enabled: config.enabled === true,
     ...(label ? { label } : {}),
+    ...(labels ? { labels } : {}),
     directoryType,
     providerId: text(config.providerId) ?? DEFAULT_PROVIDER_ID,
     urls: asList(config.url),
@@ -446,6 +520,7 @@ export const LDAP_ISSUE_MESSAGES = {
   CA_UNREADABLE: 'is neither PEM text nor a readable file.',
   PERMISSION_SET_MISSING:
     'names permission sets that do not exist: {{keys}}. Sign-ins of users who would get them are refused until they are created.',
+  LABEL: 'must map locales ({{locales}}) to non-empty text.',
   AUTHORIZATION_MISSING:
     'needs the authorization plugin to assign permission sets; register it or remove the setting.',
   ENDPOINT_MISSING:
@@ -584,6 +659,9 @@ export function ldapConfigIssues(
     'ONE_OF',
     { values: 'activeDirectory, openldap' },
   );
+  error(validLabels(config.labels), 'labels', 'LABEL', {
+    locales: LDAP_LABEL_LOCALES.join(', '),
+  });
   for (const field of [
     'label',
     'providerId',

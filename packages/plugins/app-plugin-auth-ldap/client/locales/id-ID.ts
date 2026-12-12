@@ -7,7 +7,7 @@ const idID: AuthLdapResource = {
       'Nama pengguna dan kata sandi direktori, diperiksa oleh server LDAP',
   },
   login: {
-    label: 'Akun direktori',
+    label: 'LDAP',
     usernameLabel: 'Nama pengguna direktori',
     usernamePlaceholder: 'nama, nama@domain, atau DOMAIN\\nama',
   },
@@ -177,6 +177,7 @@ const idID: AuthLdapResource = {
       'bernilai true, tetapi auth.plugins berisi lebih dari satu ldap(runtime).',
     PERMISSION_SET_MISSING:
       'menyebut set izin yang tidak ada: {{keys}}. Masuk pengguna yang akan menerimanya ditolak hingga set tersebut dibuat.',
+    LABEL: 'harus memetakan lokal ({{locales}}) ke teks yang tidak kosong.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Server menolak koneksi.',

@@ -7,7 +7,7 @@ const frFR: AuthLdapResource = {
       'Nom d’utilisateur et mot de passe de l’annuaire, vérifiés par le serveur LDAP',
   },
   login: {
-    label: 'Compte de l’annuaire',
+    label: 'LDAP',
     usernameLabel: 'Nom d’utilisateur de l’annuaire',
     usernamePlaceholder: 'nom, nom@domaine ou DOMAINE\\nom',
   },
@@ -181,6 +181,8 @@ const frFR: AuthLdapResource = {
       'est true, mais auth.plugins contient plusieurs ldap(runtime).',
     PERMISSION_SET_MISSING:
       'cite des ensembles de permissions qui n’existent pas : {{keys}}. Les connexions des utilisateurs qui les recevraient sont refusées tant qu’ils ne sont pas créés.',
+    LABEL:
+      'doit associer des paramètres régionaux ({{locales}}) à un texte non vide.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Le serveur a refusé la connexion.',

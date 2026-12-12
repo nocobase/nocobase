@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AmbiguousGroupMappingError,
   AuthLdapService,
+  defineLdapConfig,
+  ldapLabelFor,
   groupPermissionSets,
   ldap,
   ldapConfigIssues,
@@ -497,5 +499,40 @@ describe('the connection test', () => {
       },
       { dn: 'CN=Staff,OU=Groups,DC=example,DC=com', permissionSets: [] },
     ]);
+  });
+});
+
+describe('the method name', () => {
+  it.each<[string, LdapConfig, boolean]>([
+    ['text', { label: 'Contoso AD' }, true],
+    [
+      'a locale map',
+      { labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' } },
+      true,
+    ],
+    ['an unknown locale', { labels: { 'xx-YY': 'Contoso' } }, false],
+    ['an empty map', { labels: {} }, false],
+    ['an empty name', { labels: { 'en-US': ' ' } }, false],
+    ['a map in label', { label: { 'en-US': 'Contoso' } as never }, false],
+  ])('accepts %s only when valid', (_case, change, valid) => {
+    expect(
+      ldapConfigIssues({ ...ENABLED, ...change }).some(
+        (issue) => issue.path === 'label' || issue.path === 'labels',
+      ),
+    ).toBe(!valid);
+  });
+
+  it('publishes each locale of labels to the browser, and resolves it with fallbacks', () => {
+    expect(defineLdapConfig().rules?.public).toEqual(
+      expect.arrayContaining(['label', 'labels.zh-CN', 'labels.en-US']),
+    );
+    const labels = { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' };
+    expect(ldapLabelFor(undefined, labels, 'zh-CN')).toBe('Contoso AD 登录');
+    expect(ldapLabelFor(undefined, labels, 'fr-FR')).toBe('Contoso AD');
+    expect(ldapLabelFor('OpenLDAP', labels, 'fr-FR')).toBe('OpenLDAP');
+    expect(ldapLabelFor(undefined, { 'ja-JP': 'Contoso AD' }, 'fr-FR')).toBe(
+      'Contoso AD',
+    );
+    expect(ldapLabelFor(undefined, undefined, 'zh-CN')).toBeUndefined();
   });
 });
