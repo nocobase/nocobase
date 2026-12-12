@@ -266,7 +266,7 @@ function sendInput(): NotificationProviderSendInput<PreparedEmailMessage> {
     notificationId: 'notification-1',
     deliveryId: 'delivery-1',
     attemptId: 'attempt-1',
-    deadline: '2026-08-26T00:01:00.000Z',
+    deadline: new Date(Date.now() + 60_000).toISOString(),
     signal: new AbortController().signal,
     message: {
       to: 'alice@example.com',

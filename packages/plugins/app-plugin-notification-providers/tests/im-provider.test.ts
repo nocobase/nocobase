@@ -394,6 +394,22 @@ describe('IM webhook Markdown and limits', () => {
       'AccessKeyId=[redacted] SecretId: [redacted] signature=[redacted]',
     ],
     ['upstream said Bearer abc.def.ghi', 'upstream said Bearer [redacted]'],
+    ['{"secret":"first second"}', '{"secret":"[redacted]"}'],
+    [`password="first'second" code=401`, 'password="[redacted]" code=401'],
+    [
+      '{"password":"a\\"b c","code":"E1"}',
+      '{"password":"[redacted]","code":"E1"}',
+    ],
+    [
+      'path:/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc',
+      'path:/open-apis/bot/v2/hook/[redacted]',
+    ],
+    // When the end of a value cannot be told, the rest of the message is hidden.
+    [
+      'code=19021 secret="unclosed value and more',
+      'code=19021 secret=[redacted]',
+    ],
+    ['code=19021 password=ab"c d', 'code=19021 password=[redacted]'],
   ])('redacts credentials outside a full URL: %s', (input, expected) => {
     expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe(expected);
   });

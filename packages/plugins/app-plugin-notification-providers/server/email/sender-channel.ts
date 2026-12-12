@@ -31,12 +31,15 @@ export function mailSendOptions(input: {
   readonly deadline?: string;
 }): MailSendOptions {
   const deadline = input.deadline ? Date.parse(input.deadline) : Number.NaN;
+  // With less time left than twice the margin, half of what is left keeps a free slot usable.
+  const margin = Math.min(
+    MAIL_START_MARGIN_MS,
+    Math.max(0, (deadline - Date.now()) / 2),
+  );
   return {
     idempotencyKey: input.deliveryId,
     signal: input.signal,
-    ...(Number.isFinite(deadline)
-      ? { startBy: deadline - MAIL_START_MARGIN_MS }
-      : {}),
+    ...(Number.isFinite(deadline) ? { startBy: deadline - margin } : {}),
   };
 }
 

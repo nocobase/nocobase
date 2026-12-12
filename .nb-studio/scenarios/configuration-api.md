@@ -11,8 +11,8 @@ function: Runtime configuration API and store commands
   },
   {
     "key": "configuration-api.channel-credentials",
-    "title": "An administrator reads the configuration of notification channels with custom names",
-    "expected": "For channels under any name, including one with a dot such as ops.cn, `GET /api/config`, `nocobase config get` and a store export show webhook URLs, signing secrets, mail passwords, API keys and SMS access keys only as [redacted], while each channel's type, service and signature stay readable."
+    "title": "An administrator reads and exports the configuration of notification channels with custom names",
+    "expected": "For channels under any name, including one with a dot such as ops.cn, no webhook URL, signing secret, mail password, API key or SMS access key appears in plain text: `GET /api/config` and `nocobase config get` show them as [redacted], and `nocobase config store export` carries them only sealed, or lists them as omitted when no secrets keys are available."
   },
   {
     "key": "configuration-api.permissions",

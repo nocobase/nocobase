@@ -698,6 +698,9 @@ importers:
       '@nocobase/app-client':
         specifier: workspace:*
         version: link:../app-client
+      '@nocobase/app-plugin-notification-providers':
+        specifier: workspace:*
+        version: link:../../plugins/app-plugin-notification-providers
       '@nocobase/create-plugin':
         specifier: workspace:*
         version: link:../../tools/create-plugin

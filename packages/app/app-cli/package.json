@@ -136,6 +136,7 @@
   },
   "devDependencies": {
     "@nocobase/app-client": "workspace:*",
+    "@nocobase/app-plugin-notification-providers": "workspace:*",
     "@nocobase/create-plugin": "workspace:*",
     "@nocobase/db-sqlite": "workspace:^",
     "@nocobase/db-testing": "workspace:*",
