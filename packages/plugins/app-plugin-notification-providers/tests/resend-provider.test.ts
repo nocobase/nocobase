@@ -4,7 +4,7 @@ import {
   type NotificationProviderContext,
   type NotificationProviderSendInput,
 } from '@nocobase/app-plugin-notification';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ResendChannel,
@@ -24,6 +24,46 @@ vi.mock('resend', () => ({
 describe.each(['legacy', 'class'] as const)('Resend %s', (mode) => {
   beforeEach(() => {
     resendMock.send.mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('returns a message still queued near the delivery deadline as retryable and never sends it later', async () => {
+    vi.useFakeTimers();
+    const releases: Array<() => void> = [];
+    resendMock.send.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          releases.push(() =>
+            resolve({
+              data: { id: 'resend-slow' },
+              error: null,
+              headers: null,
+            }),
+          ),
+        ),
+    );
+    const provider = await createProvider(mode);
+    const attempt = () => ({
+      ...sendInput(),
+      deadline: new Date(Date.now() + 20_000).toISOString(),
+    });
+    // Four slow sends hold every slot past the deadline of the fifth.
+    const slow = Array.from({ length: 4 }, () => provider.send(attempt()));
+    await vi.advanceTimersByTimeAsync(0);
+    const queued = provider.send(attempt());
+    await vi.advanceTimersByTimeAsync(19_000);
+    await expect(queued).resolves.toMatchObject({
+      status: 'failed',
+      disposition: 'same_provider',
+      error: { code: 'MAIL_QUEUE_TIMEOUT' },
+    });
+    releases.splice(0).forEach((release) => release());
+    await Promise.all(slow);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(resendMock.send).toHaveBeenCalledTimes(4);
+    await (provider as { close?: () => Promise<void> }).close?.();
   });
 
   it('returns the Provider message ID after Resend accepts the email', async () => {
@@ -158,7 +198,7 @@ function sendInput(): NotificationProviderSendInput<PreparedEmailMessage> {
     notificationId: 'notification-1',
     deliveryId: 'delivery-1',
     attemptId: 'attempt-1',
-    deadline: '2026-08-26T00:01:00.000Z',
+    deadline: new Date(Date.now() + 60_000).toISOString(),
     signal: new AbortController().signal,
     message: {
       to: 'alice@example.com',

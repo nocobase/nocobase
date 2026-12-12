@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 
 import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
 
-import { validateHttpUrl } from '../../http.js';
+import { endpointHost } from '../../http.js';
 import { secretItem, settingItem } from '../../summary.js';
 import { SmsProviderError, type SmsErrorCode } from '../errors.js';
 import { field, postToProvider, refusalCode, text } from '../http.js';
@@ -76,6 +76,9 @@ const ALIYUN_CODES: Readonly<Record<string, SmsErrorCode>> = {
   'isv.MONTH_LIMIT_CONTROL': 'SMS_RATE_LIMITED',
   'isv.MOBILE_COUNT_OVER_LIMIT': 'SMS_RATE_LIMITED',
   'isv.SMS_TEST_SIGN_TEMPLATE_LIMIT': 'SMS_RATE_LIMITED',
+  // A template for international messages cannot send to a mainland number, and the reverse.
+  'isv.DOMESTIC_NUMBER_NOT_SUPPORTED': 'SMS_REGION_NOT_ALLOWED',
+  'isv.INTERNATIONAL_NUMBER_NOT_SUPPORTED': 'SMS_REGION_NOT_ALLOWED',
   'isv.ACCOUNT_NOT_EXISTS': 'SMS_AUTH_FAILED',
   'isv.ACCOUNT_ABNORMAL': 'SMS_AUTH_FAILED',
   'isp.RAM_PERMISSION_DENY': 'SMS_AUTH_FAILED',
@@ -96,6 +99,13 @@ export function aliyunErrorCode(code: string): SmsErrorCode {
     )
   )
     return 'SMS_AUTH_FAILED';
+  // A country or region the account or template may not send to: an account setting, not an invalid number.
+  if (
+    /(COUNTRY|REGION|INTERNATIONAL|DOMESTIC).*NOT_(SUPPORT|ALLOW|OPEN)/i.test(
+      code,
+    )
+  )
+    return 'SMS_REGION_NOT_ALLOWED';
   if (/^Throttling/.test(code)) return 'SMS_RATE_LIMITED';
   if (/^(ServiceUnavailable|InternalError)/.test(code))
     return 'SMS_PROVIDER_UNAVAILABLE';
@@ -113,7 +123,11 @@ export function createAliyunSmsProvider(
 ): SmsProvider {
   const now = dependencies.now ?? (() => new Date());
   const nonce = dependencies.nonce ?? randomUUID;
-  const endpoint = options.endpoint ?? DEFAULT_ENDPOINT;
+  const endpoint = endpointHost(
+    options.endpoint ?? DEFAULT_ENDPOINT,
+    'aliyun.endpoint',
+    'aliyuncs.com',
+  );
   return {
     async send(input: SmsSendInput): Promise<SmsSendReceipt> {
       const parameters: Record<string, string> = {
@@ -183,13 +197,8 @@ export const aliyunSmsService: SmsProviderDefinition<AliyunSmsOptions> = {
     const record = options as Record<string, unknown>;
     requireText(record, 'accessKeyId', 'aliyun');
     requireText(record, 'accessKeySecret', 'aliyun');
-    if (record.endpoint !== undefined) {
-      if (typeof record.endpoint !== 'string')
-        throw new Error('aliyun.endpoint must be a host name.');
-      validateHttpUrl(`https://${record.endpoint}/`, {
-        allowedHosts: ['aliyuncs.com'],
-      });
-    }
+    if (record.endpoint !== undefined)
+      endpointHost(record.endpoint, 'aliyun.endpoint', 'aliyuncs.com');
   },
   summarize(options): readonly ChannelConfigSummaryItem[] {
     const record = options as Record<string, unknown>;

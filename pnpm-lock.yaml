@@ -3467,7 +3467,7 @@ importers:
   packages/libs/mailer:
     dependencies:
       nodemailer:
-        specifier: ^10.1.4
+        specifier: ^10.5.0
         version: 10.5.0
       resend:
         specifier: ^6.22.1
@@ -5808,6 +5808,9 @@ importers:
         specifier: workspace:^
         version: link:../../libs/service-provider
     devDependencies:
+      '@nocobase/app-cli':
+        specifier: workspace:*
+        version: link:../../app/app-cli
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing
@@ -5827,7 +5830,7 @@ importers:
         specifier: 'catalog:'
         version: 24.13.3
       nodemailer:
-        specifier: ^10.1.4
+        specifier: ^10.5.0
         version: 10.5.0
       oxlint:
         specifier: 'catalog:'
@@ -5841,6 +5844,9 @@ importers:
       resend:
         specifier: ^6.22.1
         version: 6.24.0
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.12
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

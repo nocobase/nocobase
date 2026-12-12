@@ -123,6 +123,8 @@ describe('Alibaba Cloud SMS', () => {
     ['InvalidAccessKeyId.NotFound', 'SMS_AUTH_FAILED'],
     ['SignatureDoesNotMatch', 'SMS_AUTH_FAILED'],
     ['isp.SYSTEM_ERROR', 'SMS_PROVIDER_UNAVAILABLE'],
+    ['isv.DOMESTIC_NUMBER_NOT_SUPPORTED', 'SMS_REGION_NOT_ALLOWED'],
+    ['isv.INTERNATIONAL_NUMBER_NOT_SUPPORTED', 'SMS_REGION_NOT_ALLOWED'],
     ['isv.SOMETHING_NEW', 'SMS_REJECTED'],
   ])('maps %s to %s', (code, expected) => {
     expect(aliyunErrorCode(code)).toBe(expected);
@@ -244,6 +246,78 @@ describe('Alibaba Cloud SMS', () => {
     );
     await expect(provider.send(send)).rejects.toMatchObject({
       code: 'SMS_PROVIDER_UNAVAILABLE',
+      outcome: 'unknown',
+    });
+  });
+
+  it.each(['CERT_HAS_EXPIRED', 'ERR_TLS_CERT_ALTNAME_INVALID'])(
+    'retries a TLS failure %s that ends the request before submission',
+    async (code) => {
+      stubFetch(
+        Object.assign(new TypeError('fetch failed'), {
+          cause: Object.assign(new Error('tls'), { code }),
+        }),
+      );
+      await expect(provider.send(send)).rejects.toMatchObject({
+        code: 'SMS_PROVIDER_UNAVAILABLE',
+        outcome: 'retryable',
+        providerCode: code,
+      });
+    },
+  );
+
+  it('reports a request cancelled while its answer is arriving as aborted', async () => {
+    const controller = new AbortController();
+    const body = new ReadableStream<Uint8Array>({
+      start(stream) {
+        stream.enqueue(new TextEncoder().encode('{"Code":'));
+      },
+      // fetch errors the body stream when its signal aborts.
+      pull(stream) {
+        controller.abort();
+        stream.error(new DOMException('aborted', 'AbortError'));
+      },
+    });
+    stubFetch(new Response(body, { status: 200 }));
+    const error = (await provider
+      .send({ ...send, signal: controller.signal })
+      .catch((e: unknown) => e)) as SmsProviderError;
+    expect(error).toMatchObject({ code: 'SMS_ABORTED', outcome: 'unknown' });
+  });
+
+  it.each([
+    new Response(null, {
+      status: 302,
+      headers: { location: 'https://x.test' },
+    }),
+    // A redirect carrying a success body is still not the provider's answer.
+    Response.json(
+      { Code: 'OK', BizId: 'biz-1' },
+      { status: 307, headers: { location: 'https://x.test' } },
+    ),
+  ])('treats a redirect as a wrong endpoint: %#', async (response) => {
+    stubFetch(response);
+    await expect(provider.send(send)).rejects.toMatchObject({
+      code: 'SMS_ENDPOINT_INVALID',
+      category: 'configuration',
+      outcome: 'permanent',
+    });
+  });
+
+  it('reports an aborted request as aborted, not as an unavailable provider', async () => {
+    const controller = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        controller.abort();
+        throw new DOMException('aborted', 'AbortError');
+      }),
+    );
+    await expect(
+      provider.send({ ...send, signal: controller.signal }),
+    ).rejects.toMatchObject({
+      code: 'SMS_ABORTED',
+      category: 'timeout',
       outcome: 'unknown',
     });
   });
@@ -481,6 +555,35 @@ describe('Tencent Cloud SMS', () => {
       expect(error).toMatchObject({ code, outcome });
     },
   );
+
+  it.each([
+    [{ '2': 'b', '1': 'a' }, ['a', 'b']],
+    [{ code: '246810', minutes: '5' }, ['246810', '5']],
+  ])(
+    'fills the template variables %j by position',
+    async (params, expected) => {
+      const fetch = stubFetch(
+        Response.json({
+          Response: { SendStatusSet: [{ Code: 'Ok' }], RequestId: 'req-1' },
+        }),
+      );
+      await provider.send({ ...send, params });
+      expect(
+        JSON.parse(String(fetch.mock.calls[0]![1]!.body)).TemplateParamSet,
+      ).toEqual(expected);
+    },
+  );
+
+  it.each([
+    { '1': 'a', code: 'b' },
+    { '1': 'a', '3': 'c' },
+  ])('refuses variables %j whose positions are ambiguous', async (params) => {
+    const fetch = stubFetch(Response.json({}));
+    await expect(provider.send({ ...send, params })).rejects.toMatchObject({
+      code: 'SMS_PARAMS_INVALID',
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
   it('writes the error message itself for an unknown refusal', async () => {
     stubFetch(

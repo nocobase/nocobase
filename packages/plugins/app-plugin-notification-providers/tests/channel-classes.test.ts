@@ -81,3 +81,15 @@ it('validates built-in class configuration before allocating transports', () => 
       registry.validate({ channels: { invalid: config } }),
     ).toThrow();
 });
+
+it('labels every built-in channel type and keeps the Resend brand name in every language', async () => {
+  const { EmailChannel } = await import('../server/email/index.js');
+  expect(EmailChannel.label).toMatchObject({ key: 'providers.email' });
+  const { default: locales } = await import('../server/locales/index.js');
+  for (const [locale, load] of Object.entries(locales)) {
+    const { default: resource } = (await load()) as {
+      default: { providers: { resend: string } };
+    };
+    expect([locale, resource.providers.resend]).toEqual([locale, 'Resend']);
+  }
+});

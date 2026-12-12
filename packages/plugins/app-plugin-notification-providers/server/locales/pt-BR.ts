@@ -4,8 +4,9 @@ import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   providers: {
+    email: 'E-mail',
     smtp: 'SMTP',
-    resend: 'Reenviar',
+    resend: 'Resend',
     feishuWebhook: 'Bot de grupo do Feishu',
     dingtalkWebhook: 'Bot de grupo do DingTalk',
     sms: 'SMS',

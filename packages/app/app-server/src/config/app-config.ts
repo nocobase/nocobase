@@ -564,7 +564,15 @@ export class AppConfig {
   public isSensitive(key: string, value?: unknown): boolean {
     const [section, ...parts] = key.split('.');
     const rules = this.sections.get(section) ?? noRules;
-    if (overlapsSecret(rules, parts.join('.')) || isSecretPath(key))
+    // A scalar has no descendants, so only a secret path itself or above it covers it. Asking whether a pattern could
+    // match below it would mark every leaf a globstar pattern such as `channels.*.**.secret` passes through.
+    const scalar =
+      value !== undefined && !Array.isArray(value) && !isConfigMapping(value);
+    const relative = parts.join('.');
+    if (
+      (scalar ? isSecret(rules, relative) : overlapsSecret(rules, relative)) ||
+      isSecretPath(key)
+    )
       return true;
     if (Array.isArray(value) || isConfigMapping(value))
       return Object.entries(value).some(([part, child]) =>

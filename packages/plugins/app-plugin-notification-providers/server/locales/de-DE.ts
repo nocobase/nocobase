@@ -4,8 +4,9 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   providers: {
+    email: 'E-Mail',
     smtp: 'SMTP',
-    resend: 'Erneut senden',
+    resend: 'Resend',
     feishuWebhook: 'Feishu-Gruppenbot',
     dingtalkWebhook: 'DingTalk-Gruppenbot',
     sms: 'SMS',

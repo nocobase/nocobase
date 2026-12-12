@@ -10,6 +10,11 @@ function: Runtime configuration API and store commands
     "expected": "`GET /api/config` lists every value with its source, deployment source name or environment variable, default value and status; secrets read [redacted] and read-only values give a reason."
   },
   {
+    "key": "configuration-api.channel-credentials",
+    "title": "An administrator reads and exports the configuration of notification channels with custom names",
+    "expected": "For channels under any name, including one with a dot such as ops.cn, no webhook URL, signing secret, mail password, API key or SMS access key appears in plain text: `GET /api/config` and `nocobase config get` show them as [redacted], and `nocobase config store export` carries them only sealed, or lists them as omitted when no secrets keys are available."
+  },
+  {
     "key": "configuration-api.permissions",
     "permission": true,
     "title": "Only people granted Application configuration can read or change it",

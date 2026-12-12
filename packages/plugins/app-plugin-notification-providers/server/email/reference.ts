@@ -5,7 +5,11 @@ import {
 export type { EmailChannelReferenceConfig } from './reference-config.js';
 import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
 import type { ChannelContext } from '@nocobase/app-plugin-notification';
-import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
+import type {
+  ChannelConfigSummaryItem,
+  NotificationI18nText,
+} from '@nocobase/app-plugin-notification';
+import { notificationProviderText } from '../i18n.js';
 import { PROVIDERS_CONTRIBUTOR, settingItem } from '../summary.js';
 import { MailSenderChannel, RESEND_CAPABILITIES } from './sender-channel.js';
 
@@ -13,6 +17,10 @@ import { MailSenderChannel, RESEND_CAPABILITIES } from './sender-channel.js';
 export class EmailChannel extends MailSenderChannel {
   static readonly type = 'email';
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
+  static readonly label: NotificationI18nText = notificationProviderText(
+    'providers.email',
+    'Email',
+  );
   /** The mailer it sends through; the mailer's own settings live under `mailers`. */
   static summarize(
     config: EmailChannelReferenceConfig,

@@ -2,6 +2,7 @@ import type { NotificationProvidersResource } from './en-US.js';
 
 const zhCN: NotificationProvidersResource = {
   providers: {
+    email: '邮件',
     smtp: 'SMTP',
     resend: 'Resend',
     feishuWebhook: '飞书群机器人',

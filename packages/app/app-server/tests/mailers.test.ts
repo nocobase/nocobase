@@ -273,7 +273,7 @@ it('observes a synchronous transport close failure and still waits for active se
   expect(settled).toBe(true);
 });
 
-it('passes cancellation and idempotency keys through unchanged', async () => {
+it('passes cancellation, idempotency keys and start-by times through unchanged', async () => {
   const { created } = fakeTransports();
   const sender = new MailSenderFactory({
     default: 'main',
@@ -283,10 +283,12 @@ it('passes cancellation and idempotency keys through unchanged', async () => {
   const pending = sender.send(message, {
     signal: controller.signal,
     idempotencyKey: 'synthetic-key',
+    startBy: 1_000,
   });
   expect(created[0].send).toHaveBeenCalledWith(message, {
     signal: controller.signal,
     idempotencyKey: 'synthetic-key',
+    startBy: 1_000,
   });
   created[0].finish({ status: 'accepted' });
   await pending;

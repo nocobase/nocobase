@@ -16,7 +16,7 @@ import {
 import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
 import { validateSmtpProviderConfig } from '@nocobase/mailer';
 import { notificationProviderText } from '../../i18n.js';
-import { MailSenderChannel } from '../sender-channel.js';
+import { MailSenderChannel, mailSendOptions } from '../sender-channel.js';
 
 import type { PreparedEmailMessage, SmtpProviderConfig } from '../types.js';
 
@@ -45,14 +45,10 @@ export function createSmtpProviderDefinition(): NotificationProviderDefinition<
       const sender = resolveMailSenderFactory().createFromConfig(inline);
       return {
         type: 'smtp',
-        async send({
-          message,
-          deliveryId,
-          signal,
-        }): Promise<ProviderSendResult> {
+        async send(input): Promise<ProviderSendResult> {
           return sender.send(
-            { ...message.content, to: message.to },
-            { idempotencyKey: deliveryId, signal },
+            { ...input.message.content, to: input.message.to },
+            mailSendOptions(input),
           );
         },
         close: () => sender.close(),

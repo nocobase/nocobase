@@ -131,6 +131,12 @@ export function formatImText(message: ImMessage): string {
     .join('\n');
 }
 
+/** The Markdown body of a message: its text, then its link. The title goes where each provider shows one. */
+export function formatImMarkdown(message: ImMessage): string {
+  const url = message.target?.url;
+  return url ? `${message.text}\n\n[${url}](${url})` : message.text;
+}
+
 declare module '@nocobase/app-plugin-notification' {
   interface NotificationChannelSchemas {
     'feishu-webhook': {

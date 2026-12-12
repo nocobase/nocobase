@@ -59,7 +59,7 @@ it.each(['accepted', 'failed', 'submission_unknown'] as const)(
       deliveryId: 'synthetic-delivery',
       notificationId: 'synthetic-notification',
       attemptId: 'synthetic-attempt',
-      deadline: new Date().toISOString(),
+      deadline: new Date(Date.now() + 60_000).toISOString(),
       signal: new AbortController().signal,
     });
     expect(result.status).toBe(status);
@@ -85,7 +85,7 @@ const sendInput = (deliveryId: string) => ({
   deliveryId,
   notificationId: 'synthetic-notification',
   attemptId: 'synthetic-attempt',
-  deadline: new Date().toISOString(),
+  deadline: new Date(Date.now() + 60_000).toISOString(),
   signal: new AbortController().signal,
 });
 

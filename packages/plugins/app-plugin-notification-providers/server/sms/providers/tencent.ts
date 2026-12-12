@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 
 import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
 
-import { validateHttpUrl } from '../../http.js';
+import { endpointHost } from '../../http.js';
 import { secretItem, settingItem } from '../../summary.js';
 import { SmsProviderError, type SmsErrorCode } from '../errors.js';
 import { field, postToProvider, refusalCode, text } from '../http.js';
@@ -94,6 +94,28 @@ export function tencentErrorCode(code: string): SmsErrorCode {
   return 'SMS_REJECTED';
 }
 
+/**
+ * The values of a template's variables in the order Tencent Cloud fills them: by position. Variables named by their
+ * position, `1`, `2` and so on as in the template's `{1}` and `{2}`, go to that position, whatever order they come in;
+ * other names keep the order the template's `params` mapping lists them in. Mixing the two would make the order depend
+ * on how JavaScript orders object keys, so it is refused.
+ */
+export function tencentTemplateParams(
+  params: Readonly<Record<string, string>>,
+): string[] {
+  const names = Object.keys(params);
+  const positional = names.filter((name) => /^[1-9]\d*$/.test(name));
+  if (positional.length === 0) return names.map((name) => params[name]);
+  if (
+    positional.length !== names.length ||
+    positional.some((name) => Number(name) > names.length)
+  )
+    throw new SmsProviderError('SMS_PARAMS_INVALID');
+  const values: string[] = [];
+  for (const name of positional) values[Number(name) - 1] = params[name];
+  return values;
+}
+
 export interface TencentDependencies {
   /** Seconds since the epoch. */
   readonly now?: () => number;
@@ -104,16 +126,19 @@ export function createTencentSmsProvider(
   dependencies: TencentDependencies = {},
 ): SmsProvider {
   const now = dependencies.now ?? (() => Math.floor(Date.now() / 1000));
-  const host = options.endpoint ?? DEFAULT_ENDPOINT;
+  const host = endpointHost(
+    options.endpoint ?? DEFAULT_ENDPOINT,
+    'tencent.endpoint',
+    'tencentcloudapi.com',
+  );
   return {
     async send(input: SmsSendInput): Promise<SmsSendReceipt> {
-      // Tencent Cloud fills a template's variables by position, so the mapped order is the template's order.
       const payload = JSON.stringify({
         PhoneNumberSet: [input.phone],
         SmsSdkAppId: String(options.sdkAppId),
         SignName: input.signName,
         TemplateId: input.templateId,
-        TemplateParamSet: Object.values(input.params),
+        TemplateParamSet: tencentTemplateParams(input.params),
       });
       const timestamp = now();
       const response = await postToProvider(`https://${host}/`, {
@@ -175,19 +200,23 @@ export const tencentSmsService: SmsProviderDefinition<TencentSmsOptions> = {
   label: 'Tencent Cloud SMS',
   validate(options) {
     const record = options as Record<string, unknown>;
-    for (const key of ['secretId', 'secretKey', 'sdkAppId'])
-      if (
-        (typeof record[key] !== 'string' && typeof record[key] !== 'number') ||
-        !String(record[key]).trim()
-      )
-        throw new Error(`tencent.${key} is required.`);
-    if (record.endpoint !== undefined) {
-      if (typeof record.endpoint !== 'string')
-        throw new Error('tencent.endpoint must be a host name.');
-      validateHttpUrl(`https://${record.endpoint}/`, {
-        allowedHosts: ['tencentcloudapi.com'],
-      });
-    }
+    // Credentials are text: a number in YAML loses leading zeros and precision before it is signed.
+    for (const key of ['secretId', 'secretKey'])
+      if (typeof record[key] !== 'string' || !record[key].trim())
+        throw new Error(`tencent.${key} is required and must be a string.`);
+    if (
+      (typeof record.sdkAppId !== 'string' &&
+        typeof record.sdkAppId !== 'number') ||
+      !String(record.sdkAppId).trim()
+    )
+      throw new Error('tencent.sdkAppId is required.');
+    if (
+      record.region !== undefined &&
+      (typeof record.region !== 'string' || !record.region.trim())
+    )
+      throw new Error('tencent.region must be a region name.');
+    if (record.endpoint !== undefined)
+      endpointHost(record.endpoint, 'tencent.endpoint', 'tencentcloudapi.com');
   },
   summarize(options): readonly ChannelConfigSummaryItem[] {
     const record = options as Record<string, unknown>;

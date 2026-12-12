@@ -4,7 +4,12 @@ import type {
   ProviderSendResult,
 } from '@nocobase/app-plugin-notification';
 
-import { providerErrorCode, sanitizeProviderErrorMessage } from './error.js';
+import { providerErrorCode } from './error.js';
+
+// Fixed texts, as in `sms/http.ts`: an underlying error or parse failure can quote the request URL or the provider's
+// answer, so none of its text is kept and the error code says what went wrong.
+const INVALID_RESPONSE_MESSAGE = 'Provider returned an invalid response.';
+const NETWORK_FAILURE_MESSAGE = 'Provider network request failed.';
 
 export async function postJson(
   url: string,
@@ -29,17 +34,14 @@ export async function postJson(
       if (!options.evaluateSuccess) return { status: 'accepted' };
       try {
         return await options.evaluateSuccess(response);
-      } catch (error) {
+      } catch {
         return {
           status: 'failed',
           disposition: 'never',
           error: {
             code: 'INVALID_PROVIDER_RESPONSE',
             category: 'provider',
-            message: sanitizeProviderErrorMessage(
-              error,
-              'Provider returned an invalid response.',
-            ),
+            message: INVALID_RESPONSE_MESSAGE,
           },
         };
       }
@@ -64,10 +66,7 @@ export async function postJson(
       };
     return { status: 'failed', error, disposition: 'never' };
   } catch (error) {
-    const message = sanitizeProviderErrorMessage(
-      error,
-      'Provider network request failed.',
-    );
+    const message = NETWORK_FAILURE_MESSAGE;
     if (input.signal.aborted)
       return {
         status: 'submission_unknown',
@@ -87,6 +86,60 @@ export async function postJson(
   }
 }
 
+/** The most of a provider's answer this package reads; a longer one is not a provider's API answer. */
+export const MAX_PROVIDER_RESPONSE_BYTES: number = 64 * 1024;
+
+/** Reads a provider's JSON answer, refusing one longer than `maxBytes` without reading the rest of it. */
+export async function readProviderJson(
+  response: Response,
+  maxBytes: number = MAX_PROVIDER_RESPONSE_BYTES,
+): Promise<unknown> {
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error('Provider response is too large.');
+  }
+  if (!response.body) return JSON.parse('') as unknown;
+  const reader: ReadableStreamDefaultReader<Uint8Array> =
+    response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('Provider response is too large.');
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+}
+
+const HOST_NAME =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
+
+/**
+ * A provider API host exactly as configured, checked before any URL is built from it: a host name under
+ * `allowedHost` and nothing else, because a port, path, query or dot segment would be normalized away by URL parsing
+ * while the raw value is still used to sign the request.
+ */
+export function endpointHost(
+  value: unknown,
+  field: string,
+  allowedHost: string,
+): string {
+  if (typeof value !== 'string' || !HOST_NAME.test(value))
+    throw new Error(
+      `${field} must be a host name only, without a scheme, port, path or query.`,
+    );
+  const host = value.toLowerCase();
+  if (host !== allowedHost && !host.endsWith(`.${allowedHost}`))
+    throw new Error(`Provider URL host "${host}" is not allowed.`);
+  return value;
+}
+
 export function validateHttpUrl(
   url: string,
   options: {
@@ -98,6 +151,8 @@ export function validateHttpUrl(
     throw new Error('Provider URL must use HTTPS.');
   if (parsed.username || parsed.password)
     throw new Error('Provider URL must not contain embedded credentials.');
+  if (parsed.port) throw new Error('Provider URL must not set a port.');
+  if (parsed.hash) throw new Error('Provider URL must not contain a fragment.');
   if (
     options.allowedHosts &&
     !options.allowedHosts.some(
@@ -109,6 +164,8 @@ export function validateHttpUrl(
 }
 
 function httpCategory(status: number): NotificationProviderErrorCategory {
+  // A webhook that redirects is not the provider's address: the configured URL is wrong.
+  if (status >= 300 && status < 400) return 'configuration';
   if (status === 401 || status === 403) return 'authentication';
   if (status === 404) return 'configuration';
   if (status === 429) return 'rate_limit';
@@ -138,7 +195,8 @@ const PRE_SUBMISSION_NETWORK_ERROR_CODES = new Set([
   'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
 ]);
 
-function isPreSubmissionNetworkError(code: string | undefined): boolean {
+/** A network or TLS failure before the request left this machine: nothing was submitted. */
+export function isPreSubmissionNetworkError(code: string | undefined): boolean {
   return Boolean(
     code &&
     (PRE_SUBMISSION_NETWORK_ERROR_CODES.has(code) ||
