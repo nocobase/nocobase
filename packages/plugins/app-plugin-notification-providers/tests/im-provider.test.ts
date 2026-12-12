@@ -382,40 +382,8 @@ describe('IM webhook Markdown and limits', () => {
       'POST /open-apis/bot/v2/hook/[redacted] returned 400',
     ],
     [
-      'request failed: Authorization: Bearer sk-live-abcdef123456',
-      'request failed: Authorization: [redacted]',
-    ],
-    [
-      '{"authorization":"Basic dXNlcjpwYXNz"}',
-      '{"authorization":"[redacted]"}',
-    ],
-    [
-      'AccessKeyId=LTAI5tExample123 SecretId: AKIDexample456 signature=abc',
-      'AccessKeyId=[redacted] SecretId: [redacted] signature=[redacted]',
-    ],
-    ['upstream said Bearer abc.def.ghi', 'upstream said Bearer [redacted]'],
-    ['{"secret":"first second"}', '{"secret":"[redacted]"}'],
-    [`password="first'second" code=401`, 'password="[redacted]" code=401'],
-    [
-      '{"password":"a\\"b c","code":"E1"}',
-      '{"password":"[redacted]","code":"E1"}',
-    ],
-    [
       'path:/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc',
       'path:/open-apis/bot/v2/hook/[redacted]',
-    ],
-    // When the end of a value cannot be told, the rest of the message is hidden.
-    [
-      'code=19021 secret="unclosed value and more',
-      'code=19021 secret=[redacted]',
-    ],
-    ['code=19021 password=ab"c d', 'code=19021 password=[redacted]'],
-    ['code=401 password=first&second', 'code=401 password=[redacted]'],
-    ['code=401 token=first)second tail', 'code=401 token=[redacted]'],
-    ['code=401 password="first"second tail', 'code=401 password=[redacted]'],
-    [
-      'code=401 token=first, retry later',
-      'code=401 token=[redacted], retry later',
     ],
     [
       'POST //open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
@@ -425,8 +393,49 @@ describe('IM webhook Markdown and limits', () => {
       'POST https://oapi.dingtalk.com/robot/send?access_token=abc123&timestamp=1&sign=xyz returned 400',
       'POST https://oapi.dingtalk.com/robot/send?[redacted] returned 400',
     ],
-  ])('redacts credentials outside a full URL: %s', (input, expected) => {
+    [
+      'sign match fail or timestamp is not within one hour',
+      'sign match fail or timestamp is not within one hour',
+    ],
+  ])('redacts webhook tokens in a request path: %s', (input, expected) => {
     expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe(expected);
+  });
+
+  // Where a credential ends cannot be told, so no text around it is kept: the result's error code remains.
+  it.each([
+    'code=401 password=first second',
+    'code=401 password=first&second',
+    'request failed: Authorization: Bearer sk-live-abcdef123456',
+    '{"authorization":"Basic dXNlcjpwYXNz"}',
+    'AccessKeyId=LTAI5tExample123 SecretId: AKIDexample456 signature=abc',
+    'upstream said Bearer abc.def.ghi',
+    '{"secret":"first second"}',
+    `password="first'second" code=401`,
+    '{"password":"a\\"b c","code":"E1"}',
+    'code=19021 secret="unclosed value and more',
+    'code=401 token=first)second tail',
+    'code=401 password="first"second tail',
+    'before POST //open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc api_key: k1 k2 after',
+  ])('drops a message carrying a credential whole: %s', (input) => {
+    expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe('fallback');
+  });
+
+  it('keeps only the error code of a Feishu rejection whose message carries a credential', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          code: 19021,
+          msg: 'before password=first second after',
+        }),
+      ),
+    );
+    const result = await (await feishu()).send(sendInput());
+    expect(result).toMatchObject({
+      status: 'failed',
+      error: { code: '19021', message: 'IM Provider rejected the message.' },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/first|second|before|after/u);
   });
 
   it('redacts webhook tokens in a URL path or query from error messages', () => {

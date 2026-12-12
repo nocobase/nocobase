@@ -38,64 +38,15 @@ const SECRET_KEYS = [
   'token',
 ].join('|');
 
-/** A credential key and its separator, or an authorization scheme, after which a credential value starts. */
-const CREDENTIAL_START = new RegExp(
-  `\\b(?:(?:${SECRET_KEYS})["']?\\s*[:=]\\s*|(?:Bearer|Basic)\\s+)`,
-  'gi',
-);
-const SCHEME = /^(?:Bearer|Basic|Token)\s+/i;
-/** What may follow a closing quote or end an unquoted value at the end of a word, so the next text is not the value's. */
-const VALUE_END = /^(?:$|[\s,;)\]}])/;
-/** Characters a token carries. Any other character inside an unquoted value leaves its end unknown. */
-const TOKEN_TEXT = /^[A-Za-z0-9._~+/=:%-]+$/;
-const REDACTED = '[redacted]';
-
 /**
- * Replaces every credential value in full, and keeps the text after it only when the value's end is certain: a quoted
- * value closed by an unescaped quote that a separator follows, or an unquoted value of token characters ended by
- * whitespace. Anything else, such as `password=first&second`, an unclosed quote or text right after a closing quote,
- * hides everything from the value to the end of the message; what came before it, such as an error code, stays.
+ * A credential key followed by its separator, in `key=value`, `key: value` and JSON forms, or an authorization scheme.
+ * A message that contains one is dropped whole: where a credential ends cannot be told reliably, so none of its text
+ * is kept, and the result's error code says what went wrong.
  */
-function redactCredentialValues(text: string): string {
-  let output = '';
-  let position = 0;
-  CREDENTIAL_START.lastIndex = 0;
-  for (
-    let match = CREDENTIAL_START.exec(text);
-    match;
-    match = CREDENTIAL_START.exec(text)
-  ) {
-    if (match.index < position) continue;
-    let start = match.index + match[0].length;
-    output += text.slice(position, start);
-    const scheme = SCHEME.exec(text.slice(start));
-    if (scheme) start += scheme[0].length;
-    const quote = text[start];
-    if (quote === '"' || quote === "'") {
-      let end = start + 1;
-      while (end < text.length && text[end] !== quote)
-        end += text[end] === '\\' ? 2 : 1;
-      if (end >= text.length || !VALUE_END.test(text.slice(end + 1)))
-        return `${output}${REDACTED}`;
-      output += `${quote}${REDACTED}${quote}`;
-      position = end + 1;
-    } else {
-      let end = start;
-      while (end < text.length && !/\s/.test(text[end])) end += 1;
-      // A comma or semicolon closing the word separates it from what follows.
-      const value = text.slice(start, end).replace(/[,;]$/, '');
-      if (!value) {
-        position = start;
-        continue;
-      }
-      if (!TOKEN_TEXT.test(value)) return `${output}${REDACTED}`;
-      output += REDACTED;
-      position = start + value.length;
-    }
-    CREDENTIAL_START.lastIndex = position;
-  }
-  return output + text.slice(position);
-}
+const SUSPICIOUS_CREDENTIAL = new RegExp(
+  `\\b(?:(?:${SECRET_KEYS})["']?\\s*[:=]|(?:Bearer|Basic)\\s+\\S)`,
+  'i',
+);
 
 /** A URL path without the segments that can carry a webhook token. */
 function redactUrlPath(path: string): string {
@@ -139,7 +90,9 @@ export function sanitizeProviderErrorMessage(
       (_match, before: string, path: string) =>
         `${before}${redactUrlPath(path)}`,
     );
-  const sanitized = redactCredentialValues(urls)
+  // Checked after URLs are redacted, so a token in a URL's query or path does not cost the rest of the message.
+  if (SUSPICIOUS_CREDENTIAL.test(urls)) return fallback;
+  const sanitized = urls
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted-email]')
     .replace(/\s{2,}/g, ' ')
     .trim();
