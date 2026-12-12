@@ -33,7 +33,7 @@ import { Collection } from './collection';
 import { SmartCursorBuilder } from './cursor-builder';
 import { Database } from './database';
 import mustHaveFilter from './decorators/must-have-filter-decorator';
-import injectTargetCollection from './decorators/target-collection-decorator';
+import injectTargetCollection, { resolveTargetCollection } from './decorators/target-collection-decorator';
 import { transactionWrapperBuilder } from './decorators/transaction-decorator';
 import { EagerLoadingTree } from './eager-loading/eager-loading-tree';
 import { ArrayFieldRepository } from './field-repository/array-field-repository';
@@ -540,8 +540,9 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
    * @param options
    */
   async find(options: FindOptions = {}) {
-    if (options?.targetCollection && options?.targetCollection !== this.collection.name) {
-      return await this.database.getCollection(options.targetCollection).repository.find(options);
+    const target = resolveTargetCollection(this.collection, options?.targetCollection);
+    if (target !== this.collection) {
+      return target.repository.find(options);
     }
 
     const model = this.collection.model;
@@ -753,12 +754,18 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
   @mustHaveFilter()
   @injectTargetCollection
   async update(options: UpdateOptions & { forceUpdate?: boolean }) {
+    const target = resolveTargetCollection(this.collection, options.targetCollection);
     if (Array.isArray(options.values)) {
       return this.updateMany({
         ...options,
         records: options.values,
       });
     }
+    // Build the query and apply field setters against the selected model.
+    if (target !== this.collection) {
+      return target.repository.update(options);
+    }
+
     const transaction = await this.getTransaction(options);
 
     const guard = UpdateGuard.fromOptions(this.model, { ...options, underscored: this.collection.options.underscored });
@@ -835,7 +842,7 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
   @transaction()
   async updateMany(options: UpdateManyOptions) {
     const transaction = await this.getTransaction(options);
-    const { records } = options;
+    const { records, ...updateOptions } = options;
     const instances = [];
 
     for (const values of records) {
@@ -843,7 +850,7 @@ export class Repository<TModelAttributes extends {} = any, TCreationAttributes e
       if (!filterByTk) {
         throw new Error('filterByTk invalid');
       }
-      const instance = await this.update({ values, filterByTk, transaction });
+      const instance = await this.update({ ...updateOptions, values, filterByTk, transaction });
       instances.push(instance);
     }
 
