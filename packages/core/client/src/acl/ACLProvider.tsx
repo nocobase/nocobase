@@ -364,16 +364,14 @@ export const useACLFieldWhitelist = () => {
       .concat(params?.fields || [])
       .concat(params?.appends || []);
   }, [params?.whitelist, params?.fields, params?.appends]);
-  const hasFieldRestrictions = whitelist.length > 0 || Array.isArray(params?.whitelist);
   return {
     whitelist,
-    hasFieldRestrictions,
     schemaInWhitelist: useCallback(
       (fieldSchema: Schema | any, isSkip?) => {
         if (isSkip) {
           return true;
         }
-        if (!hasFieldRestrictions) {
+        if (whitelist.length === 0) {
           return true;
         }
         if (!fieldSchema) {
@@ -386,7 +384,7 @@ export const useACLFieldWhitelist = () => {
         const [associationField] = fieldSchema['name'].split('.');
         return whitelist?.includes(associationField || key2 || key1);
       },
-      [whitelist, hasFieldRestrictions],
+      [whitelist],
     ),
   };
 };
@@ -395,10 +393,10 @@ export const ACLCollectionFieldProvider = (props) => {
   const fieldSchema = useFieldSchema();
   const field = useField<Field>();
   const { allowAll } = useACLRoleContext();
-  const { whitelist, hasFieldRestrictions } = useACLFieldWhitelist();
+  const { whitelist } = useACLFieldWhitelist();
   const [name] = (fieldSchema.name as string).split('.');
   const allowed =
-    !fieldSchema['x-acl-ignore'] && hasFieldRestrictions && fieldSchema?.['x-collection-field']
+    !fieldSchema['x-acl-ignore'] && whitelist.length > 0 && fieldSchema?.['x-collection-field']
       ? whitelist.includes(name)
       : true;
   useEffect(() => {

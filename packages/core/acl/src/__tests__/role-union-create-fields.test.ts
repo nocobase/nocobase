@@ -17,7 +17,6 @@ const allFields = Object.keys(values);
 const selections = [
   'inherit',
   'disabled',
-  [],
   ['title'],
   ['body'],
   ['title', 'body'],
@@ -84,16 +83,3 @@ describe.each(cases)('create field union / $id', ({ a, b, expected }) => {
     }
   });
 });
-
-it.each([
-  { roleFields: [], requestFields: ['title'] },
-  { roleFields: ['title'], requestFields: [] },
-])(
-  'should retain the empty intersection of role and action whitelists ($roleFields, $requestFields)',
-  async ({ roleFields, requestFields }) => {
-    const acl = new ACL();
-    acl.define({ role: 'A', actions: { 'notices:create': { fields: roleFields } } });
-    const result = await acl.resolveActionParams({ state }, { ...action, params: { whitelist: requestFields } });
-    expect(result.mergedParams.whitelist).toEqual([]);
-  },
-);

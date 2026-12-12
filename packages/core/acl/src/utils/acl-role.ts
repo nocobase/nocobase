@@ -81,7 +81,7 @@ function applyInheritedActions(roles: ACLRole[], resources: string[], actions: R
         actions[key] = {};
       } else if (own && !own.has(resource)) {
         const params = _.cloneDeep(predicate.own);
-        actions[key] = actions[key] ? mergeAclActionParams(actions[key], params, action) : params;
+        actions[key] = actions[key] ? mergeAclActionParams(actions[key], params) : params;
       }
     }
   }
@@ -116,7 +116,7 @@ function mergeRoleActions(sourceActions, newActions) {
   const result = {};
   [...new Set(Reflect.ownKeys(sourceActions).concat(Reflect.ownKeys(newActions)))].forEach((key) => {
     if (_.has(sourceActions, key) && _.has(newActions, key)) {
-      result[key] = mergeAclActionParams(sourceActions[key], newActions[key], String(key).split(':')[1]);
+      result[key] = mergeAclActionParams(sourceActions[key], newActions[key]);
       return;
     }
     result[key] = _.has(sourceActions, key) ? sourceActions[key] : newActions[key];
@@ -202,7 +202,7 @@ function mergeRoleResources(sourceResources, newResources) {
   return [...new Set(sourceResources.concat(newResources))];
 }
 
-export function mergeAclActionParams(sourceParams, targetParams, actionName?: string) {
+export function mergeAclActionParams(sourceParams, targetParams) {
   if (_.isEmpty(sourceParams) || _.isEmpty(targetParams)) {
     return {};
   }
@@ -229,20 +229,18 @@ export function mergeAclActionParams(sourceParams, targetParams, actionName?: st
       return { $or: _.uniqWith([...branches(x), ...branches(y)], _.isEqual) };
     },
     fields: andMerge,
-    whitelist: actionName === 'create' ? 'union' : andMerge,
+    whitelist: andMerge,
     appends: 'union',
   });
-  removeEmptyParams(mergedParams, actionName);
+  removeEmptyParams(mergedParams);
   return mergedParams;
 }
 
-export function removeEmptyParams(params, actionName?: string) {
+export function removeEmptyParams(params) {
   if (!_.isObject(params)) {
     return;
   }
   Object.keys(params).forEach((key) => {
-    // An explicit empty write whitelist permits the action with no writable fields.
-    if (actionName === 'create' && key === 'whitelist' && Array.isArray(params[key])) return;
     if (_.isEmpty(params[key])) {
       delete params[key];
     }

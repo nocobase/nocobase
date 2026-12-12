@@ -144,6 +144,18 @@ describe.each(['view', 'update', 'destroy', 'export'])('%s role union', (actionN
       expect(await serializedIds(acl, actionName)).toEqual(expected);
     });
 
+    if (actionName === 'view' || actionName === 'update') {
+      it('V2 form field permissions from roles:check', async () => {
+        const client = new ClientACL(undefined);
+        client.setData(mergeRole(acl.getRoles(state.currentRoles)));
+        const options = { resourceName, actionName, dataSourceKey: 'main' };
+        // Every individual grant includes title. Only an inherited general grant includes body as well.
+        const inheritsAllFields = [a, b].some((role) => role.table === 'global' && role.global !== 'none');
+        expect(await client.aclCheck({ ...options, fields: ['title'] })).toBe(expected.length > 0);
+        expect(await client.aclCheck({ ...options, fields: ['body'] })).toBe(inheritsAllFields);
+      });
+    }
+
     if (actionName === 'export') {
       it('V2 collection export action', async () => {
         const client = new ClientACL(undefined);

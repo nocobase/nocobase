@@ -74,12 +74,13 @@ describe('union role: full permissions', async () => {
       fields: [
         { type: 'string', name: 'title' },
         { type: 'string', name: 'body' },
+        { type: 'string', name: 'notes' },
       ],
     });
     await db.sync();
     const rootAgent = await app.agent().login(rootUser);
     for (const [role, fields] of [
-      [role1, []],
+      [role1, ['body']],
       [role2, ['title']],
     ] as const) {
       const response = await rootAgent.resource('roles.dataSourceResources', role.name).create({
@@ -92,11 +93,14 @@ describe('union role: full permissions', async () => {
       });
       expect(response.status).toBe(200);
     }
-    const { body, status } = await agent.resource('notices').create({ values: { title: 'Hello', body: 'Draft' } });
+    const { body, status } = await agent.resource('notices').create({
+      values: { title: 'Hello', body: 'Draft', notes: 'Private' },
+    });
     expect(status).toBe(200);
     const saved = await collection.repository.findOne({ filterByTk: body.data.id });
     expect(saved.get('title')).toBe('Hello');
-    expect(saved.get('body')).toBeNull();
+    expect(saved.get('body')).toBe('Draft');
+    expect(saved.get('notes')).toBeNull();
   });
 
   it('System -> Allows to configure interface: update snippets ui.*, expect: include ui.*', async () => {
