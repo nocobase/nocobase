@@ -215,6 +215,10 @@ const ptBR: AuthLdapResource = {
       'Não foi possível ler todos os grupos do usuário: o diretório retornou uma lista parcial ou fez referência a outro servidor.',
     GROUPS_USERNAME_MISSING:
       'O filtro de busca de grupos precisa do atributo {{attribute}} do usuário, que o diretório não retornou.',
+    DN_TEMPLATE_NOT_TESTED:
+      'Os usuários fazem bind direto pelo modelo de DN; informe um nome de usuário para ler a entrada correspondente.',
+    DN_TEMPLATE_UNREADABLE:
+      'Não foi possível ler a entrada {{dn}} sem a senha do usuário; a busca e os grupos não foram testados.',
   },
 };
 

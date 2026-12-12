@@ -211,6 +211,10 @@ const enUS = {
       'The user’s groups could not be read completely: the directory returned a partial list or referred to another server.',
     GROUPS_USERNAME_MISSING:
       'The group search filter needs the user’s {{attribute}} attribute, which the directory did not return.',
+    DN_TEMPLATE_NOT_TESTED:
+      'Users bind directly by DN template; enter a user name to read the entry it names.',
+    DN_TEMPLATE_UNREADABLE:
+      'The entry {{dn}} could not be read without the user’s password, so the lookup and the groups were not tested.',
   },
 };
 

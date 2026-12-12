@@ -200,6 +200,10 @@ const zhCN: AuthLdapResource = {
       '无法完整读取用户所属的组：目录只返回了部分列表，或引用了其他服务器。',
     GROUPS_USERNAME_MISSING:
       '组搜索过滤器需要用户的 {{attribute}} 属性，但目录没有返回该属性。',
+    DN_TEMPLATE_NOT_TESTED:
+      '用户直接按 DN 模板绑定；输入用户名以读取其对应的条目。',
+    DN_TEMPLATE_UNREADABLE:
+      '没有该用户的密码无法读取条目 {{dn}}，因此未测试用户查找和用户组。',
   },
 };
 

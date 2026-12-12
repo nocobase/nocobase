@@ -200,6 +200,10 @@ const zhTW: AuthLdapResource = {
       '無法完整讀取使用者所屬的群組：目錄只傳回了部分清單，或參照了其他伺服器。',
     GROUPS_USERNAME_MISSING:
       '群組搜尋篩選條件需要使用者的 {{attribute}} 屬性，但目錄沒有傳回該屬性。',
+    DN_TEMPLATE_NOT_TESTED:
+      '使用者直接依 DN 範本繫結；輸入使用者名稱以讀取其對應的項目。',
+    DN_TEMPLATE_UNREADABLE:
+      '沒有該使用者的密碼無法讀取項目 {{dn}}，因此未測試使用者查找和群組。',
   },
 };
 

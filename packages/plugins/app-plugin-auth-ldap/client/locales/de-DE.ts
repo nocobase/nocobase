@@ -220,6 +220,10 @@ const deDE: AuthLdapResource = {
       'Die Gruppen des Benutzers konnten nicht vollständig gelesen werden: Das Verzeichnis lieferte eine Teilliste oder verwies auf einen anderen Server.',
     GROUPS_USERNAME_MISSING:
       'Der Gruppensuchfilter benötigt das Attribut {{attribute}} des Benutzers, das das Verzeichnis nicht geliefert hat.',
+    DN_TEMPLATE_NOT_TESTED:
+      'Benutzer binden direkt über die DN-Vorlage; geben Sie einen Benutzernamen ein, um den benannten Eintrag zu lesen.',
+    DN_TEMPLATE_UNREADABLE:
+      'Der Eintrag {{dn}} konnte ohne das Passwort des Benutzers nicht gelesen werden; Suche und Gruppen wurden nicht getestet.',
   },
 };
 

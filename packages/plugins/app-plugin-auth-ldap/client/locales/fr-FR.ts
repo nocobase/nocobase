@@ -219,6 +219,10 @@ const frFR: AuthLdapResource = {
       'Les groupes de l’utilisateur n’ont pas pu être lus entièrement : l’annuaire a renvoyé une liste partielle ou une référence vers un autre serveur.',
     GROUPS_USERNAME_MISSING:
       'Le filtre de recherche des groupes a besoin de l’attribut {{attribute}} de l’utilisateur, que l’annuaire n’a pas renvoyé.',
+    DN_TEMPLATE_NOT_TESTED:
+      'Les utilisateurs se lient directement par le modèle de DN ; saisissez un nom d’utilisateur pour lire l’entrée qu’il désigne.',
+    DN_TEMPLATE_UNREADABLE:
+      'L’entrée {{dn}} n’a pas pu être lue sans le mot de passe de l’utilisateur : la recherche et les groupes n’ont pas été testés.',
   },
 };
 

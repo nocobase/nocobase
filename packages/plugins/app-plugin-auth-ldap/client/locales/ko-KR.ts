@@ -214,6 +214,10 @@ const koKR: AuthLdapResource = {
       '사용자의 그룹을 모두 읽지 못했습니다. 디렉터리가 일부 목록만 반환했거나 다른 서버를 참조했습니다.',
     GROUPS_USERNAME_MISSING:
       '그룹 검색 필터에 사용자의 {{attribute}} 속성이 필요하지만 디렉터리가 반환하지 않았습니다.',
+    DN_TEMPLATE_NOT_TESTED:
+      '사용자는 DN 템플릿으로 직접 바인딩합니다. 사용자 이름을 입력하면 해당 항목을 읽습니다.',
+    DN_TEMPLATE_UNREADABLE:
+      '사용자 비밀번호 없이는 항목 {{dn}}을(를) 읽을 수 없어 조회와 그룹은 테스트하지 않았습니다.',
   },
 };
 

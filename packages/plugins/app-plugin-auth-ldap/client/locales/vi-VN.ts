@@ -216,6 +216,10 @@ const viVN: AuthLdapResource = {
       'Không thể đọc đầy đủ các nhóm của người dùng: thư mục chỉ trả về một phần danh sách hoặc tham chiếu đến máy chủ khác.',
     GROUPS_USERNAME_MISSING:
       'Bộ lọc tìm kiếm nhóm cần thuộc tính {{attribute}} của người dùng, nhưng thư mục không trả về.',
+    DN_TEMPLATE_NOT_TESTED:
+      'Người dùng liên kết trực tiếp theo mẫu DN; nhập tên người dùng để đọc mục tương ứng.',
+    DN_TEMPLATE_UNREADABLE:
+      'Không thể đọc mục {{dn}} khi không có mật khẩu của người dùng, nên việc tra cứu và các nhóm chưa được kiểm tra.',
   },
 };
 

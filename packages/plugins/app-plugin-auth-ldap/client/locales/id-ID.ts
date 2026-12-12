@@ -216,6 +216,10 @@ const idID: AuthLdapResource = {
       'Grup pengguna tidak dapat dibaca sepenuhnya: direktori mengembalikan daftar sebagian atau merujuk ke server lain.',
     GROUPS_USERNAME_MISSING:
       'Filter pencarian grup memerlukan atribut {{attribute}} milik pengguna, yang tidak dikembalikan direktori.',
+    DN_TEMPLATE_NOT_TESTED:
+      'Pengguna melakukan bind langsung dengan templat DN; masukkan nama pengguna untuk membaca entri yang dirujuknya.',
+    DN_TEMPLATE_UNREADABLE:
+      'Entri {{dn}} tidak dapat dibaca tanpa kata sandi pengguna, sehingga pencarian dan grup tidak diuji.',
   },
 };
 

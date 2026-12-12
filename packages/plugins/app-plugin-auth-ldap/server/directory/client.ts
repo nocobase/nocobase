@@ -29,6 +29,7 @@ import {
 import {
   activeDirectoryBindReason,
   allText,
+  attributeValues,
   BINARY_ATTRIBUTES,
   firstText,
   parseUserAccountControl,
@@ -87,6 +88,10 @@ export const DIRECTORY_MESSAGES = {
   SERVICE_BOUND: 'The service account signed in.',
   ANONYMOUS_BOUND: 'Bound anonymously.',
   NO_SEARCH_BASE: 'No user search base: users bind directly by DN template.',
+  DN_TEMPLATE_NOT_TESTED:
+    'Users bind directly by DN template; enter a user name to read the entry it names.',
+  DN_TEMPLATE_UNREADABLE:
+    'The entry {{dn}} could not be read without the user’s password, so the lookup and the groups were not tested.',
   SEARCH_BASE_READABLE: 'The user search base can be read.',
   USER_FOUND: 'Found {{dn}}.',
   GROUPS_NOT_READ: 'Groups are not read.',
@@ -452,26 +457,36 @@ export class LdapDirectory {
         ),
       );
       const base = this.settings.userSearch.base;
-      if (!base) {
+      const template = this.settings.userDnTemplate;
+      if (template && !username?.trim()) {
+        // Sign-in binds as the rendered DN, which only a user name can name.
+        stages.push(stageOf('search', 'skipped', 'DN_TEMPLATE_NOT_TESTED'));
+        return { ok: true, url, stages };
+      }
+      if (!template && !base) {
         stages.push(stageOf('search', 'skipped', 'NO_SEARCH_BASE'));
         return { ok: true, url, stages };
       }
-      try {
-        await this.within(connection, 'search', () =>
-          connection.client.search(base, {
-            scope: 'base',
-            filter: '(objectClass=*)',
-            attributes: ['1.1'],
-            sizeLimit: 1,
-          }),
-        );
-      } catch (error) {
-        const failure =
-          error instanceof NoSuchObjectError
-            ? new DirectoryUnavailableError('search', 'SEARCH_BASE_MISSING')
-            : unavailable('search', error, 'SEARCH_FAILED');
-        stages.push(stageOf('search', 'failed', failure.code, failure.params));
-        return { ok: false, url, stages };
+      if (base) {
+        try {
+          await this.within(connection, 'search', () =>
+            connection.client.search(base, {
+              scope: 'base',
+              filter: '(objectClass=*)',
+              attributes: ['1.1'],
+              sizeLimit: 1,
+            }),
+          );
+        } catch (error) {
+          const failure =
+            error instanceof NoSuchObjectError
+              ? new DirectoryUnavailableError('search', 'SEARCH_BASE_MISSING')
+              : unavailable('search', error, 'SEARCH_FAILED');
+          stages.push(
+            stageOf('search', 'failed', failure.code, failure.params),
+          );
+          return { ok: false, url, stages };
+        }
       }
       if (!username?.trim()) {
         stages.push(stageOf('search', 'ok', 'SEARCH_BASE_READABLE'));
@@ -481,7 +496,19 @@ export class LdapDirectory {
       let canonical: string | undefined;
       try {
         const login = this.normalizeUsername(username);
-        entry = await this.findUser(connection, login);
+        if (template) {
+          // The entry sign-in would bind as, read with the identity the test has; without the user's password it
+          // may not be readable, and then the lookup is reported as not tested rather than as passed.
+          const dn = renderDn(template, { username: login });
+          const found = await this.readEntry(connection, dn);
+          if (!found) {
+            stages.push(
+              stageOf('search', 'skipped', 'DN_TEMPLATE_UNREADABLE', { dn }),
+            );
+            return { ok: true, url, stages };
+          }
+          entry = found;
+        } else entry = await this.findUser(connection, login);
         canonical = this.toUser(entry, login).username;
       } catch (error) {
         const { code, params } =
@@ -944,7 +971,11 @@ export class LdapDirectory {
     return result.searchEntries.map((group) => group.dn);
   }
 
-  /** Reads every range of a ranged membership attribute (Active Directory returns 1500 values at a time). */
+  /**
+   * Reads every range of a ranged membership attribute (Active Directory returns 1500 values at a time). The ranges
+   * must start at 0, follow each other without gap or overlap, hold exactly as many values as a numeric range names,
+   * and end with `*`; a response with continuation references, or anything else, means the membership is incomplete.
+   */
   private async rangedValues(
     connection: Connection,
     entry: Entry,
@@ -952,36 +983,56 @@ export class LdapDirectory {
   ): Promise<string[]> {
     const attribute = this.settings.groups.attribute;
     const prefix = `${attribute.toLowerCase()};range=`;
-    const values = allText(entry, key);
+    const incomplete = (): DirectoryUnavailableError =>
+      new DirectoryUnavailableError('groups', 'GROUPS_INCOMPLETE');
+    const values: string[] = [];
+    let source: Entry = entry;
     let current = key;
+    let expectedStart = 0;
     for (let page = 0; page < 100; page += 1) {
-      const end = /;range=\d+-(\d+|\*)$/iu.exec(current)?.[1];
-      if (end === undefined) break;
-      if (end === '*') return values;
-      const next = `${attribute};range=${Number(end) + 1}-*`;
-      let found: Entry | undefined;
+      const range = /;range=(\d+)-(\d+|\*)$/iu.exec(current);
+      if (!range) throw incomplete();
+      const start = Number(range[1]);
+      const end = range[2];
+      if (start !== expectedStart) throw incomplete();
+      const pageValues = attributeValues(source, current);
+      if (end !== '*') {
+        const last = Number(end);
+        if (last < start || pageValues.length !== last - start + 1)
+          throw incomplete();
+      }
+      values.push(
+        ...pageValues.map((value) =>
+          (typeof value === 'string' ? value : value.toString('utf8')).trim(),
+        ),
+      );
+      if (end === '*') return values.filter(Boolean);
+      expectedStart = Number(end) + 1;
+      const next = `${attribute};range=${expectedStart}-*`;
+      let result: { searchEntries: Entry[]; searchReferences: string[] };
       try {
-        const { searchEntries } = await this.within(connection, 'groups', () =>
+        result = await this.within(connection, 'groups', () =>
           connection.client.search(entry.dn, {
             scope: 'base',
             filter: '(objectClass=*)',
             attributes: [next],
           }),
         );
-        found = searchEntries[0];
       } catch (error) {
         throw unavailable('groups', error, 'GROUPS_FAILED');
       }
+      if (result.searchReferences.length > 0) throw incomplete();
+      const found = result.searchEntries[0];
       const nextKey =
         found &&
         Object.keys(found).find((name) =>
           name.toLowerCase().startsWith(prefix),
         );
-      if (!found || !nextKey) break;
-      values.push(...allText(found, nextKey));
+      if (!found || !nextKey) throw incomplete();
+      source = found;
       current = nextKey;
     }
-    throw new DirectoryUnavailableError('groups', 'GROUPS_INCOMPLETE');
+    throw incomplete();
   }
 }
 

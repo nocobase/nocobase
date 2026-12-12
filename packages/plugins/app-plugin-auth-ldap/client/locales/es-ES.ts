@@ -217,6 +217,10 @@ const esES: AuthLdapResource = {
       'No se pudieron leer todos los grupos del usuario: el directorio devolvió una lista parcial o remitió a otro servidor.',
     GROUPS_USERNAME_MISSING:
       'El filtro de búsqueda de grupos necesita el atributo {{attribute}} del usuario, que el directorio no devolvió.',
+    DN_TEMPLATE_NOT_TESTED:
+      'Los usuarios se vinculan directamente con la plantilla de DN; introduce un nombre de usuario para leer la entrada que indica.',
+    DN_TEMPLATE_UNREADABLE:
+      'No se pudo leer la entrada {{dn}} sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
   },
 };
 

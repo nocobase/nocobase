@@ -94,6 +94,8 @@ function scriptedClients(
     readonly rangeSearch?: (
       attributes: readonly string[],
     ) => Record<string, unknown> | undefined;
+    /** Continuation references every range search returns. */
+    readonly rangeReferences?: readonly string[];
     readonly unbind?: () => Promise<void>;
   } = {},
 ): {
@@ -142,7 +144,7 @@ function scriptedClients(
             const found = answers.rangeSearch(search.attributes);
             return {
               searchEntries: found ? [found] : [],
-              searchReferences: [],
+              searchReferences: [...(answers.rangeReferences ?? [])],
             };
           }
           return {
@@ -604,6 +606,149 @@ describe('signing in', () => {
         ).authenticate('alice', 'alice-password'),
       ),
     ).toMatchObject({ stage: 'groups', code: 'GROUPS_INCOMPLETE' });
+  });
+
+  it.each<
+    [
+      string,
+      Record<string, unknown>,
+      (
+        | ((
+            attributes: readonly string[],
+          ) => Record<string, unknown> | undefined)
+        | undefined
+      ),
+      readonly string[],
+    ]
+  >([
+    [
+      'a first range that does not start at 0',
+      { 'memberOf;range=1-*': ['CN=G1,DC=example,DC=test'] },
+      undefined,
+      [],
+    ],
+    [
+      'a gap between ranges',
+      {
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({
+        dn: ALICE.dn,
+        'memberOf;range=3-*': ['CN=G3,DC=example,DC=test'],
+      }),
+      [],
+    ],
+    [
+      'overlapping ranges',
+      {
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({
+        dn: ALICE.dn,
+        'memberOf;range=1-*': ['CN=G1,DC=example,DC=test'],
+      }),
+      [],
+    ],
+    [
+      'a range holding fewer values than it names',
+      {
+        'memberOf;range=0-2': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({ dn: ALICE.dn, 'memberOf;range=3-*': [] }),
+      [],
+    ],
+    [
+      'a range response with continuation references',
+      {
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({ dn: ALICE.dn, 'memberOf;range=2-*': [] }),
+      ['ldap://elsewhere.example.test/DC=other'],
+    ],
+  ])(
+    'refuses %s as incomplete membership',
+    async (_case, attributes, rangeSearch, rangeReferences) => {
+      const clients = scriptedClients({
+        entry: { ...ALICE, ...attributes },
+        ...(rangeSearch ? { rangeSearch } : { rangeSearch: () => undefined }),
+        rangeReferences,
+      });
+      expect(
+        await failure(
+          directory(
+            { url: 'ldaps://dc.example.test', ...SERVICE },
+            { createClient: clients.createClient },
+          ).authenticate('alice', 'alice-password'),
+        ),
+      ).toMatchObject({ stage: 'groups', code: 'GROUPS_INCOMPLETE' });
+    },
+  );
+
+  it('tests the DN a direct bind would use, and says when it cannot read it', async () => {
+    const template = {
+      url: 'ldaps://dc.example.test',
+      userDnTemplate: 'CN={{username}},OU=Staff,DC=example,DC=test',
+      userSearch: { base: '' },
+    };
+    const readable = scriptedClients();
+    const probe = (
+      createClient: (options: ClientOptions) => Client,
+      username?: string,
+    ) =>
+      directory(template, {
+        createClient,
+        lookupHost: async () => undefined,
+      }).probe(username);
+    expect(await probe(readable.createClient)).toMatchObject({
+      ok: true,
+      stages: expect.arrayContaining([
+        expect.objectContaining({
+          stage: 'search',
+          status: 'skipped',
+          code: 'DN_TEMPLATE_NOT_TESTED',
+        }),
+      ]),
+    });
+    expect(await probe(readable.createClient, 'Alice')).toMatchObject({
+      ok: true,
+      stages: expect.arrayContaining([
+        expect.objectContaining({
+          stage: 'search',
+          status: 'ok',
+          code: 'USER_FOUND',
+        }),
+      ]),
+    });
+    expect(readable.calls).toContain('search (objectClass=*)');
+    // Anonymous reads restricted: the entry does not come back.
+    const restricted = scriptedClients({ entry: undefined as never });
+    const hidden = (options: ClientOptions): Client => {
+      const client = restricted.createClient(options);
+      return Object.assign(client, {
+        search: async () => ({ searchEntries: [], searchReferences: [] }),
+      });
+    };
+    const result = await probe(hidden, 'Alice');
+    expect(
+      result.stages.find((stage) => stage.stage === 'search'),
+    ).toMatchObject({
+      status: 'skipped',
+      code: 'DN_TEMPLATE_UNREADABLE',
+      params: { dn: 'CN=Alice,OU=Staff,DC=example,DC=test' },
+    });
+    expect(result.stages.some((stage) => stage.stage === 'groups')).toBe(false);
   });
 
   it('refuses account-specific bind answers like a wrong password, and reports other answers as unavailable', async () => {
