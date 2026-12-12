@@ -861,6 +861,72 @@ describe('writing a sign-in', () => {
     });
   });
 
+  test('rolls the link or the new user back when a set the user would get disappears before it is assigned', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    await ensureSets(app, ['ldap_vanishing']);
+    const group = 'CN=Vanishing,OU=Groups,DC=example,DC=test';
+    const linking = person({ groups: [group] });
+    const creating = person({ groups: [group] });
+    const local = await app.container
+      .resolve(userAdministrationServiceToken)
+      .create({
+        username: linking.username,
+        email: `local.${linking.email}`,
+        name: 'Local Vanishing',
+        password: 'local-only-password-123',
+      });
+    const sets = app.container.resolve(authorizationToken).permissionSets;
+    const withTransaction = sets.withTransaction.bind(sets);
+    // After the preflight found it, the set is deleted in the sign-in's own transaction, right before replacement.
+    const spy = vi
+      .spyOn(sets, 'withTransaction')
+      .mockImplementation((transaction) => {
+        const bound = withTransaction(transaction);
+        return Object.assign(Object.create(bound) as typeof bound, {
+          replaceSubjectAssignments: async (
+            input: Parameters<typeof bound.replaceSubjectAssignments>[0],
+          ) => {
+            if (input.permissionSets.includes('ldap_vanishing'))
+              await bound.delete('ldap_vanishing');
+            return bound.replaceSubjectAssignments(input);
+          },
+        });
+      });
+    try {
+      await withLdapConfig(
+        testApp,
+        {
+          users: { linkExistingBy: ['username'] },
+          groups: { mappings: [{ group, permissionSets: ['ldap_vanishing'] }] },
+        },
+        async () => {
+          for (const entry of [linking, creating]) {
+            const response = await signInAs(request, entry);
+            expect(response.status).toBe(403);
+            expect(await response.json()).toMatchObject({
+              code: 'LDAP_SIGN_IN_REFUSED',
+            });
+            expect(response.headers.getSetCookie()).toEqual([]);
+          }
+        },
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await accountsOf(app, local.id)).toEqual([]);
+    expect(await setsOf(app, local.id)).toEqual(['member']);
+    expect(await userByEmail(app, creating.email!)).toBeUndefined();
+    // The deletion was part of the rolled-back transaction.
+    expect(
+      await app.container
+        .resolve(authorizationToken)
+        .permissionSets.get('ldap_vanishing'),
+    ).toBeDefined();
+  });
+
   test('creates no user, link, permission set or session when an account hook declines the first link', async () => {
     const entry = person();
     const testApp = await createTestApp({
@@ -1161,12 +1227,12 @@ describe('how the application composes ldap()', () => {
   test('refuses to start with LDAP enabled but no ldap(), or with two', async () => {
     await expect(
       createTestApp(options({ authPlugins: () => [] })),
-    ).rejects.toThrow(/auth\.plugins has no ldap\(\)/u);
+    ).rejects.toThrow(/auth\.plugins has no ldap\(runtime\)/u);
     await expect(
       createTestApp(
         options({ authPlugins: (runtime) => [ldap(runtime), ldap(runtime)] }),
       ),
-    ).rejects.toThrow(/more than one ldap\(\)/u);
+    ).rejects.toThrow(/more than one ldap\(runtime\)/u);
   });
 
   test('reports the method as not configured and serves no endpoint when the application leaves ldap() out', async () => {
@@ -1205,10 +1271,10 @@ describe('how the application composes ldap()', () => {
   test('refuses to start when auth.plugins is left out, or holds a plugin that only borrows the id', async () => {
     await expect(
       createTestApp(options({ authPlugins: () => undefined })),
-    ).rejects.toThrow(/auth\.plugins has no ldap\(\)/u);
+    ).rejects.toThrow(/auth\.plugins has no ldap\(runtime\)/u);
     await expect(
       createTestApp(options({ authPlugins: () => [{ id: 'ldap' }] })),
-    ).rejects.toThrow(/auth\.plugins has no ldap\(\)/u);
+    ).rejects.toThrow(/auth\.plugins has no ldap\(runtime\)/u);
   });
 
   test('refuses to turn LDAP on by a reload while the application serves no ldap()', async () => {
@@ -1223,7 +1289,7 @@ describe('how the application composes ldap()', () => {
     });
     try {
       await expect(setLdapConfig(testApp, { enabled: true })).rejects.toThrow(
-        /auth\.plugins has no ldap\(\)/u,
+        /auth\.plugins has no ldap\(runtime\)/u,
       );
       expect(
         testApp.application.container.resolve(authLdapServiceToken).settings()
@@ -1235,10 +1301,19 @@ describe('how the application composes ldap()', () => {
     }
   });
 
-  test('refuses an ldap() made without a runtime, or one made for another application', async () => {
+  test('refuses an ldap() made without a runtime, or one made for another application, even with LDAP off', async () => {
+    const disabled = (extra: LdapTestAppOptions) => ({
+      createServer: createLdapTestServer((app) => {
+        configureApp(app);
+        app.config.mergeDefaults({ ldap: { enabled: false } });
+      }, extra),
+    });
     await expect(
       createTestApp(options({ authPlugins: () => [ldap({})] })),
-    ).rejects.toThrow(/made for this application/u);
+    ).rejects.toThrow(/not made with this application’s runtime/u);
+    await expect(
+      createTestApp(disabled({ authPlugins: () => [ldap({})] })),
+    ).rejects.toThrow(/not made with this application’s runtime/u);
     let shared: ReturnType<typeof ldap> | undefined;
     const sharing = {
       authPlugins: (runtime: Parameters<typeof ldap>[0]) => [
@@ -1247,35 +1322,25 @@ describe('how the application composes ldap()', () => {
     };
     const first = await createTestApp(options(sharing));
     try {
-      expect((await signInAs(first.request, person())).status).toBe(200);
+      const entry = person();
+      expect((await signInAs(first.request, entry)).status).toBe(200);
+      expect(
+        (await first.application.container.resolve(authLdapServiceToken).view())
+          .endpointInstalled,
+      ).toBe(true);
+      const calls = directory.calls.length;
+      // Enabled or not, the second application does not start with the first one's endpoint, so it can neither
+      // answer an LDAP sign-in with the first one's service nor be switched on by a reload.
       await expect(createTestApp(options(sharing))).rejects.toThrow(
-        /made for this application/u,
+        /not made with this application’s runtime/u,
       );
-      // Not enabled, it starts, and its settings report the foreign endpoint as not installed.
-      const second = await createTestApp({
-        createServer: createLdapTestServer((app) => {
-          configureApp(app);
-          app.config.mergeDefaults({ ldap: { enabled: false } });
-        }, sharing),
-      });
-      try {
-        expect(
-          (
-            await second.application.container
-              .resolve(authLdapServiceToken)
-              .view()
-          ).endpointInstalled,
-        ).toBe(false);
-        expect(
-          (
-            await first.application.container
-              .resolve(authLdapServiceToken)
-              .view()
-          ).endpointInstalled,
-        ).toBe(true);
-      } finally {
-        await second.close();
-      }
+      await expect(createTestApp(disabled(sharing))).rejects.toThrow(
+        /not made with this application’s runtime/u,
+      );
+      expect(directory.calls.length).toBe(calls);
+      // Without an ldap() at all, LDAP may stay off.
+      const without = await createTestApp(disabled({ authPlugins: () => [] }));
+      await without.close();
     } finally {
       await first.close();
     }

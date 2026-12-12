@@ -530,20 +530,33 @@ export class AuthLdapService {
     userId: string,
     directoryUser: DirectoryUser,
   ): Promise<void> {
-    // A set that does not exist cannot be assigned, so it is left out of the managed ones.
-    const managed: string[] = [];
-    for (const key of managedPermissionSets(settings))
-      if (await sets.get(key)) managed.push(key);
+    const managed = managedPermissionSets(settings);
     if (managed.length === 0) return;
-    await sets.replaceSubjectAssignments({
-      subject: { type: 'user', id: userId },
-      managedPermissionSets: managed,
-      permissionSets: groupPermissionSets(
-        settings.groups.mappings,
-        directoryUser.groups,
-        settings.groups.matchByName,
-      ).filter((key) => managed.includes(key)),
-    });
+    // The whole configured scope and every set the user's groups give, unfiltered: the authorization service refuses a
+    // requested set that no longer exists, which rolls the sign-in's transaction back. A managed set that does not
+    // exist is only part of the scope, so it refuses nobody who would not get it.
+    try {
+      await sets.replaceSubjectAssignments({
+        subject: { type: 'user', id: userId },
+        managedPermissionSets: managed,
+        permissionSets: groupPermissionSets(
+          settings.groups.mappings,
+          directoryUser.groups,
+          settings.groups.matchByName,
+        ),
+      });
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        error.name !== 'PermissionSetNotFoundError'
+      )
+        throw error;
+      this.logger.error(
+        { userId },
+        'LDAP sign-in refused: a permission set the user would get was deleted during the sign-in.',
+      );
+      throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+    }
   }
 
   /** Every permission set the configuration names, with its title and whether it exists. */

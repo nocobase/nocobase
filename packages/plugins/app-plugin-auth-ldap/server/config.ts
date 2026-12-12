@@ -449,8 +449,9 @@ export const LDAP_ISSUE_MESSAGES = {
   AUTHORIZATION_MISSING:
     'needs the authorization plugin to assign permission sets; register it or remove the setting.',
   ENDPOINT_MISSING:
-    'is true, but auth.plugins has no ldap() plugin. Add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
-  ENDPOINT_DUPLICATE: 'is true, but auth.plugins holds more than one ldap().',
+    'is true, but auth.plugins has no ldap(runtime) plugin. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
+  ENDPOINT_DUPLICATE:
+    'is true, but auth.plugins holds more than one ldap(runtime).',
 } as const;
 
 /** What a configuration issue is about, as a stable code the settings page translates. */

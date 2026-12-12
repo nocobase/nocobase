@@ -14,7 +14,7 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
     enabled: z.boolean(),
     endpointInstalled: z.boolean().meta({
       description:
-        'Whether the application’s `auth.plugins` holds `ldap()`, so `POST /api/auth/sign-in/ldap` is served.',
+        'Whether the application’s `auth.plugins` holds this application’s `ldap(runtime)`, so `POST /api/auth/sign-in/ldap` is served.',
     }),
     label: z
       .string()

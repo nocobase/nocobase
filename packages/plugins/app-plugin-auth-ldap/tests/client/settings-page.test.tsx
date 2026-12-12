@@ -223,7 +223,7 @@ it('hides the connection test from people without its permission, and says when 
   });
   expect(
     await screen.findByText(
-      /add ldap\(\) from @nocobase\/app-plugin-auth-ldap\/server/u,
+      /add ldap\(runtime\) from @nocobase\/app-plugin-auth-ldap\/server/u,
     ),
   ).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();

@@ -136,7 +136,7 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
             defaultValue:
               'Directory user name and password, checked by the LDAP server',
           },
-          config: 'ldap()',
+          config: 'ldap(runtime)',
           signInEntry: true,
           detailsPath: LDAP_SETTINGS_PATH,
           // Read each time the settings page asks, so a reloaded configuration shows at once. On only while the
@@ -147,10 +147,19 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
               : { status: 'notConfigured' },
         }),
       );
+    // An ldap() made for another application, or without a runtime, would serve sign-ins with another application's
+    // service: refused even while LDAP is off. No ldap() at all is fine while it is off.
+    const configured = container.has(authenticationToken)
+      ? container.resolve(authenticationToken).plugin(LDAP_PLUGIN_ID)
+      : undefined;
+    if (configured && ldapPluginService(configured) !== service)
+      throw new Error(
+        'auth.plugins holds an ldap() that was not made with this application’s runtime. Create it in this application’s server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given, and never share one instance between applications.',
+      );
     // A configuration validator sees only auth.plugins; the authentication service knows what it really serves.
     if (service.settings().enabled && !service.endpointInstalled())
       throw new Error(
-        'ldap.enabled is true, but the authentication service serves no single ldap() endpoint made for this application. Add ldap(runtime) with this application’s configuration runtime, or add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
+        'ldap.enabled is true, but the authentication service serves no single ldap(runtime) endpoint made for this application. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
       );
     return Promise.resolve();
   }
