@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { Attribute, Change, Client, NoSuchObjectError } from 'ldapts';
+import { Attribute, Change, Client } from 'ldapts';
 
 export interface ActiveDirectoryEnvironment {
   readonly ldapUrl: string;
@@ -75,6 +75,7 @@ function assertLdapUrl(value: string, protocol: string, name: string): void {
   }
   if (
     url.protocol !== protocol ||
+    !url.hostname ||
     url.username ||
     url.password ||
     (url.pathname && url.pathname !== '/') ||
@@ -99,8 +100,11 @@ export function openLdapEnvironment(): OpenLdapEnvironment | undefined {
   };
 }
 
-/** A short random suffix; sAMAccountName allows only 20 characters. */
-export const runId = (): string => randomBytes(3).toString('hex');
+/** A run's own id, 96 random bits, naming the organizational unit it creates and owns. */
+export const runId = (): string => randomBytes(12).toString('hex');
+
+/** A short random suffix for account names, since sAMAccountName allows only 20 characters. */
+const accountSuffix = (): string => randomBytes(3).toString('hex');
 
 /**
  * A password of its own for every test account, random and independent of the run id and the account's names, with
@@ -180,6 +184,8 @@ export interface AdFixture {
     readonly staff: string;
     readonly engineers: string;
   };
+  /** The run's id, which names its organizational unit. */
+  readonly run: string;
   /** Deletes the run's organizational unit and everything in it, unless `LDAP_TEST_KEEP_ENTRIES=1`. */
   remove(): Promise<void>;
   /** Changes an attribute of an entry as the administrator. */
@@ -194,9 +200,10 @@ export interface AdFixture {
  */
 export async function seedActiveDirectory(
   env: ActiveDirectoryEnvironment,
+  { run = runId() }: { readonly run?: string } = {},
 ): Promise<AdFixture> {
-  const run = runId();
   const ou = `OU=nocobase-${run},${env.baseDn}`;
+  const suffix = accountSuffix();
   const admin = <T>(work: (client: Client) => Promise<T>) =>
     withAdmin(
       env.ldapsUrl,
@@ -210,7 +217,7 @@ export async function seedActiveDirectory(
     name: string,
     extra: { mail?: string; disabled?: boolean } = {},
   ): AdUser & { disabled: boolean } => {
-    const sAMAccountName = `${name}-${run}`;
+    const sAMAccountName = `${name}-${suffix}`;
     return {
       sAMAccountName,
       upn: `${sAMAccountName}@${env.upnSuffix}`,
@@ -233,14 +240,13 @@ export async function seedActiveDirectory(
     staff: `CN=NB Staff ${run},${ou}`,
     engineers: `CN=NB Engineers ${run},${ou}`,
   };
+  // Only an organizational unit this run created is ever removed: a run whose id meets an existing one fails
+  // without touching it.
+  let owned = false;
   const remove = async (): Promise<void> => {
-    if (keepEntries()) return;
-    await admin((client) => removeSubtree(client, ou)).catch(
-      (error: unknown) => {
-        // Nothing was created yet.
-        if (!(error instanceof NoSuchObjectError)) throw error;
-      },
-    );
+    if (!owned || keepEntries()) return;
+    await admin((client) => removeSubtree(client, ou));
+    owned = false;
   };
   // A run that fails halfway leaves no enabled account behind.
   await admin(async (client) => {
@@ -248,6 +254,7 @@ export async function seedActiveDirectory(
       objectClass: ['top', 'organizationalUnit'],
       ou: `nocobase-${run}`,
     });
+    owned = true;
     for (const person of Object.values(people)) {
       await client.add(person.dn, [
         new Attribute({
@@ -277,7 +284,7 @@ export async function seedActiveDirectory(
     const group = (dn: string, name: string, members: string[]) =>
       client.add(dn, {
         objectClass: ['top', 'group'],
-        sAMAccountName: `${name}-${run}`,
+        sAMAccountName: `${name}-${suffix}`,
         member: members,
       });
     await group(groups.admins, 'nbadmins', [people.alice.dn]);
@@ -289,6 +296,7 @@ export async function seedActiveDirectory(
   });
   const { svc, alice, bob, carol, dave } = people;
   return {
+    run,
     ou,
     remove,
     serviceAccount: { dn: svc.dn, password: svc.password },
@@ -335,6 +343,8 @@ export interface OpenLdapFixture {
   readonly smith: LdapUser;
   readonly developers: string;
   replace(dn: string, attribute: string, value: string): Promise<void>;
+  /** The run's id, which names its organizational unit. */
+  readonly run: string;
   /** Deletes the run's organizational unit and everything in it, unless `LDAP_TEST_KEEP_ENTRIES=1`. */
   remove(): Promise<void>;
 }
@@ -342,8 +352,8 @@ export interface OpenLdapFixture {
 /** Creates, below `ou=nocobase-<run>`: people alice and "smith, john", and the group developers with alice. */
 export async function seedOpenLdap(
   env: OpenLdapEnvironment,
+  { run = runId() }: { readonly run?: string } = {},
 ): Promise<OpenLdapFixture> {
-  const run = runId();
   const root = `ou=nocobase-${run},${env.baseDn}`;
   const people = `ou=people,${root}`;
   const groupsBase = `ou=groups,${root}`;
@@ -363,19 +373,18 @@ export async function seedOpenLdap(
     cn: 'John Smith',
   };
   const developers = `cn=developers,${groupsBase}`;
+  let owned = false;
   const remove = async (): Promise<void> => {
-    if (keepEntries()) return;
-    await admin((client) => removeSubtree(client, root)).catch(
-      (error: unknown) => {
-        if (!(error instanceof NoSuchObjectError)) throw error;
-      },
-    );
+    if (!owned || keepEntries()) return;
+    await admin((client) => removeSubtree(client, root));
+    owned = false;
   };
   await admin(async (client) => {
     await client.add(root, {
       objectClass: ['organizationalUnit'],
       ou: `nocobase-${run}`,
     });
+    owned = true;
     await client.add(people, {
       objectClass: ['organizationalUnit'],
       ou: 'people',
@@ -403,6 +412,7 @@ export async function seedOpenLdap(
     throw error;
   });
   return {
+    run,
     remove,
     people,
     groupsBase,

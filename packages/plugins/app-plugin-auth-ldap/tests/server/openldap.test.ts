@@ -72,8 +72,18 @@ describe.skipIf(!env)('OpenLDAP', () => {
   }, 120_000);
 
   afterAll(async () => {
-    await testApp?.close();
-    await ldap?.remove();
+    try {
+      await testApp?.close();
+    } finally {
+      await ldap?.remove();
+    }
+  });
+
+  it('never removes an organizational unit it did not create, when its run id meets an existing one', async () => {
+    await expect(seedOpenLdap(env!, { run: ldap.run })).rejects.toThrow();
+    expect((await signInAs(ldap.alice.uid, ldap.alice.password)).status).toBe(
+      200,
+    );
   });
 
   it('signs in by uid with StartTLS and links the user by entryUUID', async () => {

@@ -108,12 +108,23 @@ describe.skipIf(!env)('Active Directory', () => {
   }, 120_000);
 
   afterAll(async () => {
-    for (const socket of sockets.splice(0)) socket.destroy();
-    for (const server of servers.splice(0))
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    await testApp?.close();
-    // Also after a failed test: an external domain controller keeps no account of the run.
-    await ad?.remove();
+    try {
+      for (const socket of sockets.splice(0)) socket.destroy();
+      for (const server of servers.splice(0))
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      await testApp?.close();
+    } finally {
+      // Also after a failed test or shutdown: an external domain controller keeps no account of the run.
+      await ad?.remove();
+    }
+  });
+
+  it('never removes an organizational unit it did not create, when its run id meets an existing one', async () => {
+    await expect(seedActiveDirectory(env!, { run: ad.run })).rejects.toThrow();
+    // The existing run's entries are untouched.
+    expect(
+      (await signInAs(ad.alice.sAMAccountName, ad.alice.password)).status,
+    ).toBe(200);
   });
 
   it('signs in by sAMAccountName over LDAPS, links the user by objectGUID and starts a session', async () => {

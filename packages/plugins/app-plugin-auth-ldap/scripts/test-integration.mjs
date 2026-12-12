@@ -10,7 +10,8 @@
 // test domain and an administrator restricted to it; the run removes what it creates unless LDAP_TEST_KEEP_ENTRIES=1.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { access, mkdtemp, writeFile } from 'node:fs/promises';
+import { X509Certificate } from 'node:crypto';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -128,6 +129,7 @@ async function externalProblems(env) {
     }
     if (
       url.protocol !== protocol ||
+      !url.hostname ||
       url.username ||
       url.password ||
       (url.pathname && url.pathname !== '/') ||
@@ -139,9 +141,13 @@ async function externalProblems(env) {
       );
   }
   if (env.LDAP_TEST_CA_FILE)
-    await access(env.LDAP_TEST_CA_FILE).catch(() =>
-      problems.push('LDAP_TEST_CA_FILE cannot be read.'),
-    );
+    try {
+      new X509Certificate(await readFile(env.LDAP_TEST_CA_FILE));
+    } catch {
+      problems.push(
+        'LDAP_TEST_CA_FILE cannot be read as a PEM or DER certificate.',
+      );
+    }
   if (
     env.LDAP_TEST_AD_PLAIN_BIND !== undefined &&
     !['accepted', 'refused'].includes(env.LDAP_TEST_AD_PLAIN_BIND)
