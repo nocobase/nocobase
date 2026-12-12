@@ -47,6 +47,17 @@ export function isPushContact(value: string): boolean {
     return false;
   }
 }
+/** The contact with a mailbox's name masked (`mailto:o***@company.test`), or an URL's origin only. */
+export function maskContact(value: string): string {
+  if (value.startsWith('mailto:')) {
+    const at = value.lastIndexOf('@');
+    const name = value.slice('mailto:'.length, at);
+    return at > 0
+      ? `mailto:${name.slice(0, 1)}***${value.slice(at)}`
+      : 'mailto:***';
+  }
+  return URL.canParse(value) ? new URL(value).origin : '***';
+}
 /** The template default contact, which push services may use to reach the operator, still names `example.com`. */
 export function isPlaceholderContact(value: string): boolean {
   const host = value.startsWith('mailto:')

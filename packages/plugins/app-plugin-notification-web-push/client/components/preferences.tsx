@@ -14,7 +14,13 @@ import {
   SmartphoneIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useRef, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from 'react';
 
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
@@ -37,6 +43,7 @@ import {
   registerWorker,
   subscribeDevice,
   unsubscribeDevice,
+  verifyDevice,
   workerReady,
   type PushDevice,
 } from '../browser.js';
@@ -109,6 +116,30 @@ export function PushPreferences(): ReactElement {
   const [work, setWork] = useState<Readonly<Record<string, RowWork>>>({});
   const [remove, setRemove] = useState<PushDevice | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const thisDevice = devices.data?.find((device) => device.id === current);
+  // A browser already on may hold a subscription for an earlier server key, or none at all: renew it in place.
+  useEffect(() => {
+    if (!thisDevice || !key.data || blocker) return;
+    let cancelled = false;
+    void verifyDevice(api, {
+      base,
+      userId,
+      deviceId: thisDevice.id,
+      publicKey: key.data,
+      name: thisDevice.name,
+      locale,
+    })
+      .then((renewed) => {
+        if (renewed && !cancelled) void devices.refetch();
+      })
+      .catch(() => {
+        // The next visit checks again; the device list stays as it is.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Check once per device and key, not on every list refetch.
+  }, [thisDevice?.id, key.data, blocker, base, userId]);
   const setRow = (id: string, value: RowWork | null) =>
     setWork(({ [id]: _, ...rest }) =>
       value ? { ...rest, [id]: value } : rest,
@@ -165,6 +196,7 @@ export function PushPreferences(): ReactElement {
       await subscribeDevice(api, registration, {
         base,
         userId,
+        replaces: current,
         publicKey: key.data!,
         name: name.trim() || placeholder,
         locale,

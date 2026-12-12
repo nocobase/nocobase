@@ -1,3 +1,4 @@
+import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { cachingToken } from '@nocobase/app-server/caching';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -15,11 +16,14 @@ import {
 import {
   createSubscriptions,
   DEFAULT_MAX_PUSH_DEVICES,
+  memoryExclusive,
   PUSH_SECRET_PURPOSE,
+  type PerUserExclusive,
 } from '../subscriptions.js';
 import {
   createWebPushService,
   PUSH_TEST_COOLDOWN_MS,
+  type PushReadiness,
   type PushTestLimiter,
 } from '../service.js';
 import { webPushServiceToken } from '../tokens.js';
@@ -27,7 +31,12 @@ import { WebPushChannel } from '../channel.js';
 import { installLegacyMessageHandler } from '../compatibility.js';
 import { createPushTransport, type PushTransport } from '../transport.js';
 import { PushError } from '../subscriptions.js';
-import { isPlaceholderContact, type PushConfig } from '../config.js';
+import {
+  isPlaceholderContact,
+  maskContact,
+  parsePushProxy,
+  type PushConfig,
+} from '../config.js';
 
 const NAME = '@nocobase/app-plugin-notification-web-push';
 
@@ -58,6 +67,25 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
     );
   }
 
+  /**
+   * The application's lock service makes the device-limit check atomic per person across instances when it is shared
+   * (such as Redis); without the concurrency plugin the lock holds within this process.
+   */
+  private exclusive(): PerUserExclusive {
+    const local = memoryExclusive();
+    return async (userId, run) => {
+      if (!this.app.container.has(concurrencyServiceToken))
+        return local(userId, run);
+      const manager = await this.app.container
+        .resolve(concurrencyServiceToken)
+        .getManager();
+      const synchronous = await manager.createSynchronous(
+        `web-push:devices:${userId}`,
+      );
+      return synchronous.run(run);
+    };
+  }
+
   /** The application cache shares the cooldown between instances; without one it stays in this process. */
   private testLimiter(): PushTestLimiter | undefined {
     if (!this.app.container.has(cachingToken)) return undefined;
@@ -68,6 +96,30 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
       take: async (userId) =>
         (await counter.increment(userId, 1, PUSH_TEST_COOLDOWN_MS)) === 1,
       release: (userId) => counter.reset(userId),
+    };
+  }
+
+  /** What the push setup has and lacks, for the channel's summary and diagnosis; secrets stay out. */
+  private readiness(): PushReadiness {
+    const config = this.app.config.get<PushConfig>('push');
+    const { container } = this.app;
+    let proxy: string | undefined;
+    if (config?.proxyUrl)
+      try {
+        const url = parsePushProxy(config.proxyUrl);
+        proxy = `${url.protocol}//${url.host}`;
+      } catch {
+        proxy = undefined;
+      }
+    return {
+      privateKey: !!config?.privateKey,
+      keyStore:
+        container.has(secretsServiceToken) &&
+        container.resolve(secretsServiceToken).ready,
+      placeholderContact:
+        !!config?.contact && isPlaceholderContact(config.contact),
+      ...(config?.contact ? { contact: maskContact(config.contact) } : {}),
+      ...(proxy ? { proxy } : {}),
     };
   }
 
@@ -84,21 +136,13 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
           () =>
             this.app.config.get<number>('push.maxDevices') ??
             DEFAULT_MAX_PUSH_DEVICES,
+          this.exclusive(),
         ),
         notifications: () => resolver.resolve(notificationServiceToken),
         base: this.app.config.get<string>('app.publicBasePath') ?? '/',
         channel: () => this.channel(),
         testLimiter: this.testLimiter(),
-        readiness: () => {
-          const config = this.app.config.get<PushConfig>('push');
-          return {
-            configured:
-              !!config?.privateKey &&
-              resolver.resolve(secretsServiceToken).ready,
-            placeholderContact:
-              !!config?.contact && isPlaceholderContact(config.contact),
-          };
-        },
+        readiness: () => this.readiness(),
         transport: (subscription, payload, signal, options) => {
           const config = this.app.config.get<PushConfig>('push');
           if (!config?.privateKey) throw new PushError('unavailable');
@@ -124,7 +168,9 @@ export default class WebPushProvider extends ServiceProvider<AppPluginApplicatio
     installLegacyMessageHandler(registry, () =>
       container.resolve(webPushServiceToken),
     );
-    registry.registerChannelType(WebPushChannel);
+    registry.registerChannelType(
+      WebPushChannel.forApplication(() => this.readiness()),
+    );
   }
 
   public override async boot(): Promise<void> {

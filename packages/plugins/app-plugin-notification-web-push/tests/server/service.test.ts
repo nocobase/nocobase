@@ -8,7 +8,11 @@ import {
   pushTarget,
   type PreparedPush,
 } from '../../server/service.js';
-import { PushTransportError } from '../../server/subscriptions.js';
+import {
+  createSubscriptions,
+  memoryExclusive,
+  PushTransportError,
+} from '../../server/subscriptions.js';
 
 const input: PreparedPush = {
   device: { id: 'device', userId: 'alice' },
@@ -207,4 +211,52 @@ it('tests through the configured channel and keeps the cooldown only when the te
     channel: 'browserPush',
     message: expect.objectContaining({ url: '/main/' }),
   });
+});
+
+it('lets one of two new browsers take the last device place', async () => {
+  const rows: { id: string; userId: string; endpointHash: string }[] = [
+    { id: 'one', userId: 'alice', endpointHash: 'one' },
+  ];
+  // Every read yields, so without the lock both saves would count before either inserts.
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
+  const repository = {
+    findOne: async ({ filter }: { filter: { endpointHash: string } }) => {
+      await tick();
+      return rows.find((row) => row.endpointHash === filter.endpointHash);
+    },
+    count: async ({ filter }: { filter: { userId: string } }) => {
+      await tick();
+      return rows.filter((row) => row.userId === filter.userId).length;
+    },
+    createOne: async ({ values }: { values: (typeof rows)[number] }) => {
+      await tick();
+      rows.push(values);
+    },
+  };
+  const subscriptions = createSubscriptions(
+    () => ({ repository: () => repository }) as never,
+    { ready: true, seal: () => 'sealed', open: () => '{}' },
+    () => 2,
+    memoryExclusive(),
+  );
+  const input = (endpoint: string) => ({
+    name: 'Browser',
+    locale: 'en-US',
+    subscription: {
+      endpoint: `https://fcm.googleapis.com/fcm/send/${endpoint}`,
+      keys: { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) },
+    },
+  });
+  const results = await Promise.allSettled([
+    subscriptions.save('alice', input('a')),
+    subscriptions.save('alice', input('b')),
+  ]);
+  expect(rows).toHaveLength(2);
+  expect(results.map((result) => result.status).toSorted()).toEqual([
+    'fulfilled',
+    'rejected',
+  ]);
+  expect(
+    results.find((result) => result.status === 'rejected')?.reason,
+  ).toMatchObject({ code: 'device_limit_reached' });
 });

@@ -222,6 +222,73 @@ test('limits each person to the configured number of browsers and saves one endp
   );
 });
 
+test('renews a device in place for its own person only, keeping its ID, name and paused state', async ({
+  testApp,
+}) => {
+  const alice = await account(testApp, 'renew-alice');
+  const bob = await account(testApp, 'renew-bob');
+  const send = (
+    who: typeof alice,
+    method: string,
+    path: string,
+    body?: object,
+  ) =>
+    who.fetch(`/webPush${path}`, {
+      method,
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const device = (
+    await (
+      await send(alice, 'POST', '/subscriptions', subscription('renew-old'))
+    ).json()
+  ).data;
+  for (const name of ['renew-2', 'renew-3'])
+    await send(alice, 'POST', '/subscriptions', subscription(name));
+  await send(alice, 'PATCH', `/subscriptions/${device.id}`, { enabled: false });
+  // Another account signed in on the same browser cannot take Alice's device.
+  const foreign = await send(bob, 'POST', '/subscriptions', {
+    ...subscription('renew-new'),
+    replaces: device.id,
+  });
+  expect(foreign.status).toBe(404);
+  expect(await foreign.json()).toMatchObject({
+    error: { reason: 'PUSH_MISSING' },
+  });
+  expect(
+    (await (await send(bob, 'GET', '/subscriptions')).json()).meta.total,
+  ).toBe(0);
+  // Alice, at her device limit, renews the paused device in place.
+  const renewed = await send(alice, 'POST', '/subscriptions', {
+    ...subscription('renew-new'),
+    name: 'Other name',
+    replaces: device.id,
+  });
+  expect(renewed.status).toBe(200);
+  expect((await renewed.json()).data).toMatchObject({
+    id: device.id,
+    name: device.name,
+    enabled: false,
+  });
+  const listed = (await (await send(alice, 'GET', '/subscriptions')).json())
+    .data as { id: string }[];
+  expect(listed).toHaveLength(3);
+  expect(listed[0]!.id).toBe(device.id);
+  // A removed device cannot be renewed.
+  await send(alice, 'DELETE', `/subscriptions/${device.id}`);
+  expect(
+    (
+      await send(alice, 'POST', '/subscriptions', {
+        ...subscription('renew-newer'),
+        replaces: device.id,
+      })
+    ).status,
+  ).toBe(404);
+});
+
 test('retains a saved device when subscription initialization fails and reuses its identity on retry', async ({
   app,
   testApp,

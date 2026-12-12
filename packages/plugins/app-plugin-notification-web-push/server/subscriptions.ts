@@ -7,6 +7,11 @@ export const PUSH_SECRET_PURPOSE = 'web-push/subscription';
 export interface SubscriptionInputValue {
   name: string;
   locale: string;
+  /**
+   * The caller's device this subscription renews, such as after a VAPID key change or a browser renewal. The device
+   * keeps its ID, name and paused state and takes the new endpoint; a device that is gone or someone else's is refused.
+   */
+  replaces?: string;
   subscription: {
     endpoint: string;
     expirationTime?: number | null;
@@ -16,6 +21,7 @@ export interface SubscriptionInputValue {
 export const SubscriptionInput: z.ZodObject<{
   name: z.ZodString;
   locale: z.ZodString;
+  replaces: z.ZodOptional<z.ZodString>;
   subscription: z.ZodObject<{
     endpoint: z.ZodString;
     expirationTime: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
@@ -24,6 +30,7 @@ export const SubscriptionInput: z.ZodObject<{
 }> = z.strictObject({
   name: z.string().trim().min(1).max(100),
   locale: z.string().trim().min(1).max(100),
+  replaces: z.string().uuid().optional(),
   subscription: z.strictObject({
     endpoint: z.string().url().max(4096),
     expirationTime: z.number().nonnegative().nullable().optional(),
@@ -120,11 +127,32 @@ export interface Subscriptions {
   remove(userId: string, id: string): Promise<boolean>;
   open(row: SubscriptionRow): SubscriptionInputValue['subscription'];
 }
+/** Runs `run` while no other new-device save of the same person runs, in this or, with a shared lock, any instance. */
+export type PerUserExclusive = <T>(
+  userId: string,
+  run: () => Promise<T>,
+) => Promise<T>;
+/** A lock per person in this process's memory, for applications without a shared lock service. */
+export function memoryExclusive(): PerUserExclusive {
+  const tails = new Map<string, Promise<unknown>>();
+  return async (userId, run) => {
+    const previous = tails.get(userId) ?? Promise.resolve();
+    const current = previous.then(run, run);
+    const tail = current.catch(() => undefined);
+    tails.set(userId, tail);
+    try {
+      return await current;
+    } finally {
+      if (tails.get(userId) === tail) tails.delete(userId);
+    }
+  };
+}
 export function createSubscriptions(
   connection: () => DatabaseConnection,
   secrets: Pick<SecretsService, 'ready' | 'seal' | 'open'>,
   /** Read on each new device, so a configuration change applies without a restart. */
   maxDevices: () => number = () => DEFAULT_MAX_PUSH_DEVICES,
+  exclusive: PerUserExclusive = memoryExclusive(),
 ): Subscriptions {
   const rows = () =>
     connection().repository<SubscriptionRow>('webPushSubscriptions');
@@ -181,15 +209,17 @@ export function createSubscriptions(
         .update(subscription.endpoint)
         .digest('hex');
       const now = new Date().toISOString();
+      const sealed = (id: string) =>
+        secrets.seal(JSON.stringify(subscription), {
+          purpose: PUSH_SECRET_PURPOSE,
+          aad: [id, userId],
+        });
       const values = (id: string, enabled: boolean) => ({
         name: input.name,
         locale: input.locale,
         enabled,
         updatedAt: now,
-        subscriptionSealed: secrets.seal(JSON.stringify(subscription), {
-          purpose: PUSH_SECRET_PURPOSE,
-          aad: [id, userId],
-        }),
+        subscriptionSealed: sealed(id),
       });
       const renew = async (previous: SubscriptionRow): Promise<Device> => {
         if (previous.userId !== userId) throw new PushError('owned');
@@ -200,29 +230,69 @@ export function createSubscriptions(
         });
         return publicDevice({ ...previous, ...changed });
       };
+      if (input.replaces) {
+        const replaces = input.replaces;
+        // Only the caller's own device can be renewed; after an account switch the browser's old device is not theirs.
+        const target = await rows().findOne({
+          filter: { id: replaces, userId },
+        });
+        if (!target) throw new PushError('missing');
+        const move = async (): Promise<Device> => {
+          const holder = await rows().findOne({ filter: { endpointHash } });
+          if (holder && holder.id !== target.id) {
+            if (holder.userId !== userId) throw new PushError('owned');
+            // The endpoint already is another of the caller's devices: keep that one and drop the stale one.
+            await rows().deleteMany({ filter: { id: target.id, userId } });
+            return renew(holder);
+          }
+          const changed = {
+            endpointHash,
+            locale: input.locale,
+            updatedAt: now,
+            subscriptionSealed: sealed(target.id),
+          };
+          await rows().updateMany({
+            filter: { id: target.id, userId },
+            values: changed,
+          });
+          return publicDevice({ ...target, ...changed });
+        };
+        try {
+          return await move();
+        } catch (error) {
+          if (error instanceof PushError) throw error;
+          // A concurrent save took the endpoint first; settle against it.
+          return move();
+        }
+      }
       const previous = await rows().findOne({ filter: { endpointHash } });
       if (previous) return renew(previous);
-      // A new browser counts against the person's devices; removing one is theirs to choose, never silent.
-      if ((await rows().count({ filter: { userId } })) >= maxDevices())
-        throw new PushError('device_limit_reached');
-      const id = randomUUID();
-      const created = values(id, true);
-      try {
-        await rows().createOne({
-          values: { id, userId, endpointHash, createdAt: now, ...created },
+      // A new browser counts against the person's devices; removing one is theirs to choose, never silent. The count
+      // and the insert run under the person's lock, so two browsers cannot both take the last place.
+      return exclusive(userId, async () => {
+        const raced = await rows().findOne({ filter: { endpointHash } });
+        if (raced) return renew(raced);
+        if ((await rows().count({ filter: { userId } })) >= maxDevices())
+          throw new PushError('device_limit_reached');
+        const id = randomUUID();
+        const created = values(id, true);
+        try {
+          await rows().createOne({
+            values: { id, userId, endpointHash, createdAt: now, ...created },
+          });
+        } catch (error) {
+          // Another person's save of the same endpoint won the unique hash: settle against it.
+          const winner = await rows().findOne({ filter: { endpointHash } });
+          if (!winner) throw error;
+          return renew(winner);
+        }
+        return publicDevice({
+          id,
+          userId,
+          endpointHash,
+          createdAt: now,
+          ...created,
         });
-      } catch (error) {
-        // Two concurrent saves of one endpoint: the unique hash lets one insert win, the other renews it.
-        const winner = await rows().findOne({ filter: { endpointHash } });
-        if (!winner) throw error;
-        return renew(winner);
-      }
-      return publicDevice({
-        id,
-        userId,
-        endpointHash,
-        createdAt: now,
-        ...created,
       });
     },
     async update(

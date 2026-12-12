@@ -145,6 +145,8 @@ export async function subscribeBrowser(
 /** What the worker needs to re-register this browser when the browser renews its subscription on its own. */
 interface StoredDevice {
   readonly userId: string;
+  /** The server device this browser is; the worker renews this one in place, never another. */
+  readonly deviceId: string;
   readonly name: string;
   readonly locale: string;
   readonly key: string;
@@ -198,9 +200,16 @@ export async function subscribeDevice(
     publicKey: string;
     name: string;
     locale: string;
+    /** The person's device this browser already is, renewed in place to keep its ID and paused state. */
+    replaces?: string | null;
+    /** Subscribe the browser anew even when its subscription matches the key, such as when the browser lost it. */
+    renew?: boolean;
   },
 ): Promise<PushDevice> {
-  const save = async (subscription: PushSubscription) =>
+  const save = async (
+    subscription: PushSubscription,
+    replaces: string | null | undefined,
+  ) =>
     (
       await api.request<{ data: PushDevice }>({
         method: 'POST',
@@ -208,23 +217,35 @@ export async function subscribeDevice(
         json: {
           name: input.name,
           locale: input.locale,
+          ...(replaces ? { replaces } : {}),
           subscription: subscription.toJSON(),
         },
       })
     ).data;
+  const reason = (error: unknown) =>
+    error instanceof ApiClientError ? error.reason : undefined;
+  let subscription = await subscribeBrowser(registration, input.publicKey, {
+    renew: input.renew,
+  });
   let device: PushDevice;
   try {
-    device = await save(await subscribeBrowser(registration, input.publicKey));
+    device = await save(subscription, input.replaces);
   } catch (error) {
-    if (!(error instanceof ApiClientError && error.reason === 'PUSH_OWNED'))
-      throw error;
-    device = await save(
-      await subscribeBrowser(registration, input.publicKey, { renew: true }),
-    );
+    if (reason(error) === 'PUSH_MISSING' && input.replaces)
+      // The device was removed meanwhile: this browser becomes a new one.
+      device = await save(subscription, null);
+    else if (reason(error) === 'PUSH_OWNED') {
+      // Another account that used this browser owns its subscription: subscribe afresh for this person.
+      subscription = await subscribeBrowser(registration, input.publicKey, {
+        renew: true,
+      });
+      device = await save(subscription, null);
+    } else throw error;
   }
   rememberDevice(input.base, input.userId, device.id);
   await storeDevice(input.base, {
     userId: input.userId,
+    deviceId: device.id,
     name: input.name,
     locale: input.locale,
     key: input.publicKey,
@@ -233,23 +254,72 @@ export async function subscribeDevice(
 }
 
 /**
+ * Checks that this browser's push subscription still matches the server's key and exists, and renews the person's
+ * device in place when it does not, such as after the server's VAPID key changed. It never asks for permission:
+ * without it, or without a remembered device, it does nothing. Answers whether it renewed.
+ */
+export async function verifyDevice(
+  api: Pick<ApiClient, 'request'>,
+  input: {
+    base: string;
+    userId: string;
+    deviceId: string;
+    publicKey: string;
+    name: string;
+    locale: string;
+  },
+): Promise<boolean> {
+  if (
+    typeof Notification === 'undefined' ||
+    Notification.permission !== 'granted' ||
+    !('serviceWorker' in navigator)
+  )
+    return false;
+  const registration = await navigator.serviceWorker.getRegistration(
+    pushBase(input.base),
+  );
+  if (!registration) return false;
+  const existing = await registration.pushManager.getSubscription();
+  if (
+    existing &&
+    sameKey(existing.options.applicationServerKey, decodeKey(input.publicKey))
+  )
+    return false;
+  await subscribeDevice(api, registration, {
+    ...input,
+    replaces: input.deviceId,
+  });
+  return true;
+}
+
+/**
  * Removes this browser's device: deletes it on the server, then always unsubscribes the browser, closes its
  * notifications, clears the icon badge and forgets the device, even when the server request fails. A device the
- * server no longer has (`404`/`410`) counts as removed; any other server failure is rethrown after the local cleanup,
- * so a caller signing out can ignore it.
+ * server no longer has (`404`/`410`) counts as removed; any other server failure, or no answer within `timeout`, is
+ * rethrown after the local cleanup, so a caller signing out can ignore it. Each local step runs even if another fails.
  */
 export async function unsubscribeDevice(
   api: Pick<ApiClient, 'request'>,
   base: string,
   userId: string,
+  { timeout = 5_000 }: { timeout?: number } = {},
 ): Promise<void> {
   const id = currentDevice(base, userId);
   let failure: Error | undefined;
+  const settle = async (step: () => Promise<unknown>) => {
+    try {
+      await step();
+    } catch {
+      // Each cleanup step runs on its own: one failing must not leave the others undone.
+    }
+  };
   if (id)
     try {
+      // A server that never answers must not hold the sign-out.
       await api.request({
         method: 'DELETE',
         path: `webPush/subscriptions/${encodeURIComponent(id)}`,
+        signal: AbortSignal.timeout(timeout),
       });
     } catch (error) {
       if (!(
@@ -258,24 +328,25 @@ export async function unsubscribeDevice(
       ))
         failure = error instanceof Error ? error : new Error(String(error));
     }
-  try {
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const registration = await navigator.serviceWorker.getRegistration(
-        pushBase(base),
-      );
-      await (await registration?.pushManager?.getSubscription())?.unsubscribe();
-      registration?.active?.postMessage({
-        kind: 'webPush.logout',
-      });
-      for (const notification of (await registration?.getNotifications?.()) ??
-        [])
-        notification.close();
-    }
-    await storeDevice(base, null);
-    await clearBadge(base);
-  } finally {
-    rememberDevice(base, userId, null);
-  }
+  const registration =
+    typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+      ? await navigator.serviceWorker
+          .getRegistration(pushBase(base))
+          .catch(() => undefined)
+      : undefined;
+  await settle(async () =>
+    (await registration?.pushManager?.getSubscription())?.unsubscribe(),
+  );
+  await settle(async () =>
+    registration?.active?.postMessage({ kind: 'webPush.logout' }),
+  );
+  await settle(async () => {
+    for (const notification of (await registration?.getNotifications?.()) ?? [])
+      notification.close();
+  });
+  await settle(() => storeDevice(base, null));
+  await settle(() => clearBadge(base));
+  rememberDevice(base, userId, null);
   if (failure) throw failure;
 }
 

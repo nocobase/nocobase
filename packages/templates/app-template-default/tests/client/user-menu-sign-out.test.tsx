@@ -42,6 +42,9 @@ describe('account menu sign out', () => {
   });
   it('removes this browser’s push device first and still signs out when the server no longer has it', async () => {
     const requests: string[] = [];
+    let removal: number | undefined;
+    // A well-formed device ID the server does not have, so the removal answers 404.
+    const unknownDevice = '00000000-0000-4000-8000-000000000000';
     const view = await renderAuthenticatedClient(
       <AppThemeProvider>
         <UserMenu />
@@ -50,20 +53,25 @@ describe('account menu sign out', () => {
         beforeRequest(request) {
           requests.push(`${request.method} ${new URL(request.url).pathname}`);
         },
+        afterResponse(request, response) {
+          if (request.url.endsWith(`/webPush/subscriptions/${unknownDevice}`))
+            removal = response.status;
+        },
       },
     );
     rememberDevice(
       view.server.publicBasePath,
       view.session.user.id,
-      'forgotten-device',
+      unknownDevice,
     );
     await signOutFromMenu();
     await waitFor(() => expect(view.identity().session).toBeNull());
-    const removal = requests.findIndex((request) =>
-      request.endsWith('/webPush/subscriptions/forgotten-device'),
+    const removed = requests.findIndex((request) =>
+      request.endsWith(`/webPush/subscriptions/${unknownDevice}`),
     );
-    expect(requests[removal]).toMatch(/^DELETE /u);
-    expect(removal).toBeLessThan(
+    expect(requests[removed]).toMatch(/^DELETE /u);
+    expect(removal).toBe(404);
+    expect(removed).toBeLessThan(
       requests.findIndex((request) => request.endsWith('/sign-out')),
     );
     expect(view.toasts()).toHaveLength(0);

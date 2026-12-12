@@ -211,8 +211,10 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 /**
- * The browser renewed or dropped the subscription on its own. Subscribe again with the key the page used and save
- * it for the person who turned push on here, signed in with this browser's session; the old endpoint expires.
+ * The browser renewed or dropped the subscription on its own. Subscribe again with the key the page used and move the
+ * remembered device to the new endpoint, keeping its ID, name and paused state. The server accepts that only for the
+ * device's own person signed in with this browser's session: after an account switch, or once the device was
+ * removed, the renewal stops, the new subscription is dropped and the remembered details are forgotten.
  */
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
@@ -220,7 +222,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       const device = await store('nocobase:push-device', 'device', (devices) =>
         devices.get('current'),
       );
-      if (!device || !options.api) return;
+      if (!device?.deviceId || !options.api) return;
       const subscription =
         event.newSubscription ??
         (await self.registration.pushManager.subscribe({
@@ -236,10 +238,16 @@ self.addEventListener('pushsubscriptionchange', (event) => {
           body: JSON.stringify({
             name: device.name,
             locale: device.locale,
+            replaces: device.deviceId,
             subscription: subscription.toJSON(),
           }),
         },
       );
+      if ([401, 403, 404].includes(response.status)) {
+        await subscription.unsubscribe?.()?.catch?.(() => undefined);
+        await store('nocobase:push-device', 'device', (devices) => devices.delete('current'));
+        return;
+      }
       if (!response.ok) return;
       const saved = (await response.json())?.data;
       if (typeof saved?.id !== 'string') return;

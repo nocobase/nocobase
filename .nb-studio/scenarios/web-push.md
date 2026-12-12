@@ -69,6 +69,13 @@ function: Browser push notifications
     "requires": ["device"]
   },
   {
+    "key": "web-push.renewal",
+    "title": "A user whose browser is on returns after the server's push key changed or the browser renewed its subscription",
+    "expected": "The same device stays in the user's list with its name and paused or active state, keeps receiving the user's notifications, and never appears in another account's list.",
+    "permission": true,
+    "requires": ["device"]
+  },
+  {
     "key": "web-push.app-badge",
     "title": "A user with unread inbox messages looks at the installed app's icon",
     "expected": "The icon shows the unread count and updates when messages are read.",

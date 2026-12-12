@@ -7,6 +7,7 @@ import type {
   ChannelSendInput,
   ChannelSendResult,
   NotificationContent,
+  NotificationI18nText,
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification/server';
 import { webPushServiceToken } from './tokens.js';
@@ -17,6 +18,7 @@ import {
   PushMessage,
   pushTarget,
   type PreparedPush,
+  type PushReadiness,
   type WebPushService,
 } from './service.js';
 
@@ -26,50 +28,95 @@ export {
   registerWebPushChannel,
 } from './compatibility.js';
 
+const NAMESPACE = '@nocobase/app-plugin-notification-web-push';
+const text = (key: string, defaultValue: string): NotificationI18nText => ({
+  ns: NAMESPACE,
+  key,
+  defaultValue,
+});
+
+/** The settings page's lines for one application's push setup: what is set, never a key or a proxy credential. */
+export function pushSummary(
+  readiness: PushReadiness,
+): readonly ChannelConfigSummaryItem[] {
+  return [
+    {
+      label: text('summary.privateKey', 'VAPID private key'),
+      value: '••••••',
+      status: readiness.privateKey ? 'set' : 'unset',
+    },
+    {
+      label: text('summary.keyStore', 'Subscription encryption'),
+      value: '••••••',
+      status: readiness.keyStore ? 'set' : 'unset',
+    },
+    {
+      label: text('summary.contact', 'Contact'),
+      value: readiness.contact ?? '',
+      status: readiness.contact ? 'set' : 'unset',
+    },
+    {
+      label: text('summary.proxy', 'Proxy'),
+      value: readiness.proxy ?? '',
+      ...(readiness.proxy ? {} : { status: 'unset' as const }),
+    },
+  ];
+}
+
 export class WebPushChannel implements ChannelInstance<
   WebPushMessage,
   PreparedPush['device'],
   PreparedPush
 > {
   static readonly type = 'web-push';
-  static readonly contributor: string =
-    '@nocobase/app-plugin-notification-web-push';
-  /** Push needs no per-channel settings: its keys live in the plugin's secrets. */
+  static readonly contributor: string = NAMESPACE;
+  /** Without an application to read, there is nothing to summarize; `forApplication()` binds one. */
   static summarize(): readonly ChannelConfigSummaryItem[] {
     return [];
+  }
+  /** This channel type with a summary of one application's push setup, which the plugin registers. */
+  static forApplication(readiness: () => PushReadiness): typeof WebPushChannel {
+    return class ApplicationWebPushChannel extends WebPushChannel {
+      static override summarize(): readonly ChannelConfigSummaryItem[] {
+        return pushSummary(readiness());
+      }
+    };
   }
   private readonly service: WebPushService;
   constructor(context: ChannelContext) {
     this.service = context.container.resolve(webPushServiceToken);
   }
-  /** A missing VAPID key turns the test off; a placeholder contact only warns. */
+  /**
+   * A missing VAPID key or an unready secrets store turns the test off, each with its own fix; a placeholder contact
+   * only warns.
+   */
   diagnose(): readonly ChannelIssue[] {
-    const { configured, placeholderContact } = this.service.readiness();
-    const text = (key: string, defaultValue: string) => ({
-      ns: WebPushChannel.contributor,
-      key,
-      defaultValue,
-    });
-    if (!configured)
-      return [
-        {
-          message: text(
-            'issues.unconfigured',
-            'No VAPID private key is set, so nothing is pushed. Set WEB_PUSH_PRIVATE_KEY (push.privateKey) to a persistent key and restart.',
-          ),
-          blocksTest: true,
-        },
-      ];
-    return placeholderContact
-      ? [
-          {
-            message: text(
-              'issues.placeholderContact',
-              'The push contact still names example.com. Set WEB_PUSH_CONTACT (push.contact) to a mailto: address or https:// URL you monitor.',
-            ),
-          },
-        ]
-      : [];
+    const readiness = this.service.readiness();
+    const issues: ChannelIssue[] = [];
+    if (!readiness.privateKey)
+      issues.push({
+        message: text(
+          'issues.unconfigured',
+          'No VAPID private key is set, so nothing is pushed. Set WEB_PUSH_PRIVATE_KEY (push.privateKey) to a persistent key and restart.',
+        ),
+        blocksTest: true,
+      });
+    if (!readiness.keyStore)
+      issues.push({
+        message: text(
+          'issues.keyStore',
+          'The secrets store is not ready, so browser subscriptions cannot be saved or read. Set SECRETS_KEYS (secrets.keys) and restart.',
+        ),
+        blocksTest: true,
+      });
+    if (readiness.placeholderContact)
+      issues.push({
+        message: text(
+          'issues.placeholderContact',
+          'The push contact still names example.com. Set WEB_PUSH_CONTACT (push.contact) to a mailto: address or https:// URL you monitor.',
+        ),
+      });
+    return issues;
   }
   /** Each user's enabled devices; a user without one is skipped. */
   async resolveUsers(

@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { expect, it, vi } from 'vitest';
 import {
   isPlaceholderContact,
+  maskContact,
   isPushContact,
   parsePushProxy,
 } from '../../server/config.js';
@@ -303,4 +304,10 @@ it('requires a reachable contact and recognizes the placeholder one', () => {
   expect(isPlaceholderContact('mailto:admin@example.com')).toBe(true);
   expect(isPlaceholderContact('https://www.example.org/contact')).toBe(true);
   expect(isPlaceholderContact('mailto:ops@company.test')).toBe(false);
+  expect(maskContact('mailto:ops@company.test')).toBe(
+    'mailto:o***@company.test',
+  );
+  expect(maskContact('https://company.test/push?token=x')).toBe(
+    'https://company.test',
+  );
 });

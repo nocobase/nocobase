@@ -83,8 +83,16 @@ export interface WebPushDependencies {
   readiness?: () => PushReadiness;
 }
 export interface PushReadiness {
-  readonly configured: boolean;
+  /** `WEB_PUSH_PRIVATE_KEY` is set. */
+  readonly privateKey: boolean;
+  /** The secrets store that encrypts device subscriptions is ready. */
+  readonly keyStore: boolean;
+  /** The contact still names `example.com`. */
   readonly placeholderContact: boolean;
+  /** The contact with a mailbox's name masked, such as `mailto:o***@company.test`. */
+  readonly contact?: string;
+  /** The proxy's scheme and host, never its credentials. */
+  readonly proxy?: string;
 }
 /** One device test per person per cooldown. */
 export interface PushTestLimiter {
@@ -265,7 +273,11 @@ export function createWebPushService(
     subscriptions: deps.subscriptions,
     base: deps.base,
     readiness: () =>
-      deps.readiness?.() ?? { configured: true, placeholderContact: false },
+      deps.readiness?.() ?? {
+        privateKey: true,
+        keyStore: true,
+        placeholderContact: false,
+      },
     validateMessage(input: unknown): WebPushMessage {
       const message = PushMessage.parse(input);
       return { ...message, ...pushPayload(message, deps.base) };

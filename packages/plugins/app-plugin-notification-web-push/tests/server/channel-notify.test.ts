@@ -1,12 +1,13 @@
 import { expect, it, vi } from 'vitest';
 
-import { WebPushChannel } from '../../server/channel.js';
+import { pushSummary, WebPushChannel } from '../../server/channel.js';
+import type { PushReadiness } from '../../server/service.js';
 import { webPushServiceToken } from '../../server/tokens.js';
 
 function channel(
   ready = true,
   base = '/',
-  readiness = { configured: true, placeholderContact: false },
+  readiness: Partial<PushReadiness> = {},
 ) {
   const forUsers = vi.fn(async (userIds: readonly string[]) =>
     [
@@ -18,7 +19,12 @@ function channel(
   const service = {
     subscriptions: { ready, forUsers },
     base,
-    readiness: () => readiness,
+    readiness: (): PushReadiness => ({
+      privateKey: true,
+      keyStore: true,
+      placeholderContact: false,
+      ...readiness,
+    }),
   };
   const context = {
     container: {
@@ -126,24 +132,56 @@ it('files each push delivery under its device id', () => {
   expect(push.recipientKey({ id: 'laptop', userId: 'alice' })).toBe('laptop');
 });
 
-it('turns the channel test off until a VAPID key is set and warns about a placeholder contact', () => {
-  const unconfigured = channel(true, '/', {
-    configured: false,
-    placeholderContact: true,
-  }).push.diagnose();
-  expect(unconfigured).toEqual([
-    {
-      message: expect.objectContaining({ key: 'issues.unconfigured' }),
-      blocksTest: true,
-    },
+it('tells a missing key, an unready key store and a placeholder contact apart', () => {
+  const keys = (readiness: Partial<PushReadiness>) =>
+    channel(true, '/', readiness)
+      .push.diagnose()
+      .map((issue) => [
+        (issue.message as { key: string }).key,
+        issue.blocksTest === true,
+      ]);
+  expect(keys({ privateKey: false, placeholderContact: true })).toEqual([
+    ['issues.unconfigured', true],
+    ['issues.placeholderContact', false],
+  ]);
+  expect(keys({ keyStore: false })).toEqual([['issues.keyStore', true]]);
+  expect(keys({})).toEqual([]);
+});
+
+it('summarizes the push setup without exposing keys or proxy credentials', () => {
+  const lines = (readiness: PushReadiness) =>
+    pushSummary(readiness).map(({ label, value, status }) => [
+      (label as { key: string }).key,
+      value,
+      status,
+    ]);
+  expect(
+    lines({
+      privateKey: true,
+      keyStore: true,
+      placeholderContact: false,
+      contact: 'mailto:o***@company.test',
+      proxy: 'http://proxy.company.test:3128',
+    }),
+  ).toEqual([
+    ['summary.privateKey', '••••••', 'set'],
+    ['summary.keyStore', '••••••', 'set'],
+    ['summary.contact', 'mailto:o***@company.test', 'set'],
+    ['summary.proxy', 'http://proxy.company.test:3128', undefined],
   ]);
   expect(
-    channel(true, '/', {
-      configured: true,
-      placeholderContact: true,
-    }).push.diagnose(),
+    lines({ privateKey: false, keyStore: false, placeholderContact: false }),
   ).toEqual([
-    { message: expect.objectContaining({ key: 'issues.placeholderContact' }) },
+    ['summary.privateKey', '••••••', 'unset'],
+    ['summary.keyStore', '••••••', 'unset'],
+    ['summary.contact', '', 'unset'],
+    ['summary.proxy', '', 'unset'],
   ]);
-  expect(channel().push.diagnose()).toEqual([]);
+  const Bound = WebPushChannel.forApplication(() => ({
+    privateKey: true,
+    keyStore: true,
+    placeholderContact: false,
+  }));
+  expect(Bound.type).toBe('web-push');
+  expect(Bound.summarize()).toHaveLength(4);
 });

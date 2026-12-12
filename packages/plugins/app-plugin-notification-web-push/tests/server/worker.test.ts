@@ -3,6 +3,37 @@ import { memoryIndexedDB } from '../fixtures/memory-indexeddb.js';
 import vm from 'node:vm';
 import { expect, it, vi } from 'vitest';
 
+async function seedDevice(storage: ReturnType<typeof memoryIndexedDB>) {
+  const opening = storage.open('nocobase:push-device:/nested/app/') as {
+    result: {
+      transaction(name: string): {
+        objectStore(): { put(value: object): unknown };
+      };
+    };
+    onupgradeneeded?: () => void;
+    onsuccess?: () => void;
+  };
+  await new Promise<void>((resolve) => {
+    opening.onupgradeneeded = () =>
+      (
+        opening.result as unknown as {
+          createObjectStore(name: string): void;
+        }
+      ).createObjectStore('device');
+    opening.onsuccess = () => {
+      opening.result.transaction('device').objectStore().put({
+        id: 'current',
+        userId: 'alice',
+        deviceId: 'laptop',
+        name: 'Work laptop',
+        locale: 'en-US',
+        key: 'AQAB',
+      });
+      resolve();
+    };
+  });
+}
+
 async function worker(
   storage?: ReturnType<typeof memoryIndexedDB>,
   options: PushWorkerOptions & { api?: string } = { title: 'Application' },
@@ -21,15 +52,17 @@ async function worker(
     openWindow: vi.fn(),
   };
   const subscription = { unsubscribe: vi.fn(async () => true) };
+  const renewed = {
+    unsubscribe: vi.fn(async () => true),
+    toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/new' }),
+  };
   const registration = {
     scope: 'https://app.example.test/nested/app/',
     showNotification: vi.fn(async () => undefined),
     getNotifications: vi.fn(async () => []),
     pushManager: {
       getSubscription: vi.fn(async () => subscription),
-      subscribe: vi.fn(async (_options: object) => ({
-        toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/new' }),
-      })),
+      subscribe: vi.fn(async (_options: object) => renewed),
     },
   };
   const navigator = {
@@ -75,6 +108,7 @@ async function worker(
     registration,
     navigator,
     subscription,
+    renewed,
   };
 }
 
@@ -289,33 +323,7 @@ it('saves a subscription the browser renewed for the person who turned push on, 
   // Without stored device details, a renewal waits until the person turns push on again.
   await dispatch('pushsubscriptionchange', {});
   expect(fetch).not.toHaveBeenCalled();
-  const opening = storage.open('nocobase:push-device:/nested/app/') as {
-    result: {
-      transaction(name: string): {
-        objectStore(): { put(value: object): unknown };
-      };
-    };
-    onupgradeneeded?: () => void;
-    onsuccess?: () => void;
-  };
-  await new Promise<void>((resolve) => {
-    opening.onupgradeneeded = () =>
-      (
-        opening.result as unknown as {
-          createObjectStore(name: string): void;
-        }
-      ).createObjectStore('device');
-    opening.onsuccess = () => {
-      opening.result.transaction('device').objectStore().put({
-        id: 'current',
-        userId: 'alice',
-        name: 'Work laptop',
-        locale: 'en-US',
-        key: 'AQAB',
-      });
-      resolve();
-    };
-  });
+  await seedDevice(storage);
   await dispatch('pushsubscriptionchange', {});
   const [request] = registration.pushManager.subscribe.mock.calls[0]! as [
     { userVisibleOnly: boolean; applicationServerKey: Uint8Array },
@@ -331,6 +339,7 @@ it('saves a subscription the browser renewed for the person who turned push on, 
   expect(JSON.parse(init.body as string)).toEqual({
     name: 'Work laptop',
     locale: 'en-US',
+    replaces: 'laptop',
     subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/new' },
   });
   expect(existing.postMessage).toHaveBeenCalledWith({
@@ -348,3 +357,24 @@ it('clears the icon badge and the account’s stored state at sign-out', async (
   expect(subscription.unsubscribe).toHaveBeenCalledOnce();
   expect(navigator.clearAppBadge).toHaveBeenCalledOnce();
 });
+
+it.each([403, 404])(
+  'stops a renewal the server refuses with %s, such as after an account switch, and forgets the device',
+  async (status) => {
+    const storage = memoryIndexedDB();
+    const fetch = vi.fn(async () => new Response('{}', { status }));
+    const { dispatch, existing, renewed } = await worker(
+      storage,
+      { title: 'Application', api: '/nested/app/api' },
+      fetch,
+    );
+    await seedDevice(storage);
+    await dispatch('pushsubscriptionchange', {});
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(renewed.unsubscribe).toHaveBeenCalledOnce();
+    expect(existing.postMessage).not.toHaveBeenCalled();
+    // With the device forgotten, a later renewal does not try again.
+    await dispatch('pushsubscriptionchange', {});
+    expect(fetch).toHaveBeenCalledOnce();
+  },
+);

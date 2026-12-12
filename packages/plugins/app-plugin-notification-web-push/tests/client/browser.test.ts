@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import {
   decodeKey,
   subscribeDevice,
+  verifyDevice,
   deviceKey,
   pushBase,
   registerWorker,
@@ -55,6 +56,7 @@ it('uses the default device identity and logout protocol', async () => {
   expect(request).toHaveBeenCalledExactlyOnceWith({
     method: 'DELETE',
     path: 'webPush/subscriptions/persisted-server-device',
+    signal: expect.any(AbortSignal),
   });
   expect(unsubscribe).toHaveBeenCalledOnce();
   expect(postMessage).toHaveBeenCalledWith({ kind: 'webPush.logout' });
@@ -234,8 +236,94 @@ it.each([
     expect(request).toHaveBeenCalledWith({
       method: 'DELETE',
       path: 'webPush/subscriptions/device%2F1',
+      signal: expect.any(AbortSignal),
     });
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(currentDevice('/app/', 'alice')).toBeNull();
   },
 );
+
+it('signs out even when the server never answers and a cleanup step throws', async () => {
+  rememberDevice('/app/', 'alice', 'device');
+  const close = vi.fn();
+  vi.stubGlobal('navigator', {
+    serviceWorker: {
+      getRegistration: async () => ({
+        pushManager: {
+          getSubscription: async () => ({
+            unsubscribe: async () => {
+              throw new Error('Unsubscribing failed.');
+            },
+          }),
+        },
+        getNotifications: async () => [{ close }],
+      }),
+    },
+  });
+  // A request that only ends when its signal aborts, like a server that never answers.
+  const request = vi.fn(
+    ({ signal }: { signal: AbortSignal }) =>
+      new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason)),
+      ),
+  );
+  await expect(
+    unsubscribeDevice({ request } as never, '/app/', 'alice', { timeout: 20 }),
+  ).rejects.toThrow();
+  // The browser cleanup after the failed unsubscribe still ran.
+  expect(close).toHaveBeenCalledOnce();
+  expect(currentDevice('/app/', 'alice')).toBeNull();
+});
+
+it('renews a registered device in place when the server key changed, and leaves a current one alone', async () => {
+  vi.stubGlobal('Notification', { permission: 'granted' });
+  const rotated = browserPush([9, 9, 9]);
+  vi.stubGlobal('navigator', {
+    serviceWorker: { getRegistration: async () => rotated.registration },
+  });
+  const request = vi.fn(async () => ({ data: { id: 'device' } }));
+  const device = { ...input, deviceId: 'device' };
+  expect(await verifyDevice({ request } as never, device)).toBe(true);
+  expect(rotated.existing.unsubscribe).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      json: expect.objectContaining({
+        replaces: 'device',
+        subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/new' },
+      }),
+    }),
+  );
+
+  const current = browserPush([1, 0, 1]);
+  vi.stubGlobal('navigator', {
+    serviceWorker: { getRegistration: async () => current.registration },
+  });
+  request.mockClear();
+  expect(await verifyDevice({ request } as never, device)).toBe(false);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('subscribes as a new device when the remembered one was removed meanwhile', async () => {
+  const push = browserPush([1, 0, 1]);
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(
+      new ApiClientError('Missing.', {
+        status: 404,
+        reason: 'PUSH_MISSING',
+        method: 'POST',
+        url: '/api/webPush/subscriptions',
+      }),
+    )
+    .mockResolvedValue({ data: { id: 'fresh' } });
+  await subscribeDevice({ request } as never, push.registration, {
+    ...input,
+    replaces: 'removed',
+  });
+  expect(
+    request.mock.calls.map(
+      ([call]) => (call as { json: { replaces?: string } }).json.replaces,
+    ),
+  ).toEqual(['removed', undefined]);
+  expect(currentDevice('/app/', 'alice')).toBe('fresh');
+});

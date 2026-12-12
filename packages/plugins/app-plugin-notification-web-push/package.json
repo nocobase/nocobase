@@ -149,6 +149,7 @@
     "@nocobase/service-provider": "workspace:^",
     "react": "^19.0.0",
     "@nocobase/app-plugin-notification": "workspace:^",
+    "@nocobase/app-plugin-concurrency": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-i18n": "workspace:^",
     "@tanstack/react-query": "catalog:",
