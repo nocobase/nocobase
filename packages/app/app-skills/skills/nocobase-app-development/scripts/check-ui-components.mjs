@@ -641,7 +641,7 @@ export function inspectSource(parser, text, file, root) {
   // by id from outside it, so it is the field that must be outside the form.
   const controlled = new Map();
   const submits = new Set();
-  const submitHandlers = new Set();
+  const inferredSubmits = new Set();
   function insideForm(node) {
     for (let p = parentOf(node); p; p = parentOf(p)) {
       if (p.type !== 'JSXElement') continue;
@@ -678,33 +678,64 @@ export function inspectSource(parser, text, file, root) {
 
   // Inspect the handler or the calls it makes directly. Passing a save callback to a dialog,
   // opening a create page and confirming a deletion do not submit the current input.
-  function submitsOnClick(handler) {
-    if (!handler) return false;
-    function namedSubmit(target) {
-      const name = isMember(target) ? target.property.name : target?.name;
-      return /^(?:submit|save|finish|(?:on|handle)(?:Submit|Save|Finish))(?:$|[A-Z_])/.test(
-        name,
-      );
-    }
-    function invokesSubmit(expression) {
+  function clickTargets(handler) {
+    if (!handler) return [];
+    if (!isFunction(handler)) return [handler];
+    const expressions =
+      handler.body.type === 'BlockStatement'
+        ? handler.body.body.map((statement) =>
+            statement.type === 'ReturnStatement'
+              ? statement.argument
+              : statement.expression,
+          )
+        : [handler.body];
+    const targets = [];
+    for (let expression of expressions) {
       while (
         expression?.type === 'AwaitExpression' ||
         expression?.type === 'UnaryExpression'
       )
         expression = expression.argument;
-      return (
-        expression?.type === 'CallExpression' && namedSubmit(expression.callee)
-      );
+      if (expression?.type === 'CallExpression')
+        targets.push(expression.callee);
     }
-    if (!isFunction(handler)) return namedSubmit(handler);
-    if (handler.body.type !== 'BlockStatement')
-      return invokesSubmit(handler.body);
-    return handler.body.body.some((statement) =>
-      invokesSubmit(
-        statement.type === 'ReturnStatement'
-          ? statement.argument
-          : statement.expression,
-      ),
+    return targets;
+  }
+
+  function impliesSubmit(node) {
+    const targets = clickTargets(attribute(node, 'onClick')?.value?.expression);
+    const names = targets.map((target) =>
+      isMember(target) ? target.property.name : target.name,
+    );
+    if (
+      names.some((name) =>
+        /^(?:submit|save|finish|(?:on|handle)(?:Submit|Save|Finish))(?:$|[A-Z_])/.test(
+          name,
+        ),
+      )
+    )
+      return true;
+    if (names.some((name) => /^(?:open|confirm)(?:$|[A-Z_])/.test(name)))
+      return false;
+    if (
+      targets.some(
+        (target) =>
+          isMember(target) &&
+          target.object.name === 'mutation' &&
+          target.property.name === 'mutate',
+      )
+    )
+      return true;
+
+    // Match the full static caption. A partial label or a translation key cannot establish submission.
+    const caption = parentOf(node).children.map((child) =>
+      child.type === 'JSXText' ? child.value : literal(child),
+    );
+    return (
+      caption.every((part) => part !== undefined) &&
+      /^(?:Save|Submit|Finish|Create|提交|保存|完成|创建)$/.test(
+        caption.join('').trim(),
+      )
     );
   }
 
@@ -723,9 +754,12 @@ export function inspectSource(parser, text, file, root) {
         attribute(node, name),
       )
     ) {
-      // A list filter or instant toggle needs an explicit submit, not just a nearby save action.
+      // List filters, search queries and instant toggles need an explicit submit.
       const standalone =
         tag === 'Switch' ||
+        (attribute(node, 'value')?.value?.expression?.name === 'query' &&
+          attribute(node, 'onChange')?.value?.expression?.name ===
+            'setQuery') ||
         (tableComponents.has(component) &&
           /^(?:select|Select|NativeSelect)$/.test(tag));
       if (
@@ -736,8 +770,7 @@ export function inspectSource(parser, text, file, root) {
     }
     if (!button) return;
     if (type === 'submit' || tag === 'SubmitButton') submits.add(component);
-    else if (submitsOnClick(attribute(node, 'onClick')?.value?.expression))
-      submitHandlers.add(component);
+    else if (impliesSubmit(node)) inferredSubmits.add(component);
   }
 
   function visit(node) {
@@ -1429,9 +1462,16 @@ export function inspectSource(parser, text, file, root) {
         .map((child) => identifiers(child.expression))
         .join(' ');
       if (/\b(?:map|filter)\b/.test(values)) continue;
+      // Split identifiers only. Hint text and empty-state helpers describe the surrounding UI.
+      const words = values
+        .split(' ')
+        .filter((name) => !/Hint$|^emptyState$/.test(name))
+        .join(' ')
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
       const enumValue =
         /\b(?:status|state|type|priority|stage|level|category|severity|kind|phase|role|enum|badge|tone)\b/i.test(
-          values,
+          words,
         );
       const pill =
         tokens.includes('rounded-full') &&
@@ -1453,7 +1493,7 @@ export function inspectSource(parser, text, file, root) {
   for (const [component, { node: field, standalone }] of controlled) {
     if (
       submits.has(component) ||
-      (!standalone && submitHandlers.has(component))
+      (!standalone && inferredSubmits.has(component))
     )
       report(field, sourceText(field.name), formReplacement);
   }

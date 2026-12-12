@@ -1264,6 +1264,26 @@ test('distinguishes compact enum values from hint panels, translation keys and p
   );
 });
 
+test('checks camel-case enum words without reading strings, translation keys or hint names', () => {
+  const result = inspect(`const Page = () => <>
+    <span className="rounded-full bg-primary/10 px-2 text-xs text-primary">{order.orderStatus}</span>
+    <span className="bg-primary/10 text-xs text-primary">{statusLabel(note.paymentStatus)}</span>
+    <div className="bg-primary/10 text-sm text-primary">{note.paymentStatus}</div>
+    <span className="bg-primary/10 text-xs text-primary">{deliveryState}</span>
+    <span className="bg-primary/10 text-xs text-primary">{t('orders.orderStatus')}</span>
+    <span className="bg-primary/10 text-xs text-primary">{'paymentStatus'}</span>
+    <span className="bg-primary/10 text-xs text-primary">{emptyStateHint}{statusHint}</span>
+    <span className="bg-muted text-xs text-primary">{order.orderStatus}</span>
+    <div className="bg-primary/10 p-4 text-sm text-primary">{note.paymentStatus}</div>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [2, 3, 4, 5],
+  );
+  for (const item of result.findings)
+    assert.match(item.replacement, /StatusBadge/);
+});
+
 test('keeps list filters, instant settings and unrelated actions out of forms', () => {
   const result = inspect(`
     function Orders() {
@@ -1294,8 +1314,51 @@ test('keeps list filters, instant settings and unrelated actions out of forms', 
       <DataTable data={rows} columns={columns} />
       <Button onClick={saveView}>Save</Button>
     </>;
+    const DialogActions = () => <>
+      <Input value={title} onChange={setTitle} />
+      <Button onClick={() => openCreate()}>Create</Button>
+      <Button onClick={confirmDelete}>提交</Button>
+      <Button onClick={showOptions}>Save as</Button>
+      <Button onClick={showOptions}>创建副本</Button>
+      <Button onClick={showOptions}>{t('Create')}</Button>
+      <Button onClick={showOptions}>submit</Button>
+    </>;
   `);
   assert.deepEqual(result.findings, []);
+});
+
+test('pairs controlled inputs with exact submit captions and mutation calls', () => {
+  const actions = [
+    ...[
+      'Save',
+      'Submit',
+      'Finish',
+      'Create',
+      '提交',
+      '保存',
+      '完成',
+      '创建',
+    ].map((caption) => `<Button onClick={run}>${caption}</Button>`),
+    '<Button onClick={() => mutation.mutate({ title })}>Submit</Button>',
+    '<Button onClick={() => mutation.mutate({ title })}>{t("continue")}</Button>',
+    '<Button onClick={() => createContract(title)}>Create</Button>',
+    '<Button onClick={() => createContract(title)}>{"创建"}</Button>',
+    '<Button onClick={handleCreate}>Create</Button>',
+  ];
+  for (const action of actions) {
+    const result = inspect(`const Edit = () => <>
+      <Input value={title} onChange={setTitle} />${action}
+    </>`);
+    assert.deepEqual(
+      result.findings.map((item) => item.tag),
+      ['Input'],
+      action,
+    );
+    assert.match(
+      result.findings[0].replacement,
+      /FeedbackForm.*wizard\.tsx.*master-detail\.tsx/,
+    );
+  }
 });
 
 test('pairs controlled editors with explicit submits and directly invoked submit handlers', () => {
