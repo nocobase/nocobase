@@ -251,6 +251,7 @@ export class ACL extends EventEmitter {
 
   private getCanByRoles(options: CanArgs) {
     let canResult: CanResult | null = null;
+    const action = this.resolveActionAlias(options.action);
 
     for (const role of options.roles) {
       const result = this.getCanByRole({
@@ -259,9 +260,9 @@ export class ACL extends EventEmitter {
       });
       if (!canResult) {
         canResult = result;
-        canResult && removeEmptyParams(canResult.params);
+        canResult && removeEmptyParams(canResult.params, action);
       } else if (canResult && result) {
-        canResult.params = mergeAclActionParams(canResult.params, result.params);
+        canResult.params = mergeAclActionParams(canResult.params, result.params, action);
       }
     }
 
@@ -569,7 +570,7 @@ export class ACL extends EventEmitter {
       }),
     });
     const parsedParams = params.filter ? { ...params, filter: parsedFilter ?? params.filter } : params;
-    const mergedParams = mergeActionParams(rawParams, parsedParams);
+    const mergedParams = mergeActionParams(rawParams, parsedParams, this.resolveActionAlias(actionName));
 
     return {
       actionName,
@@ -629,7 +630,7 @@ function resolveResourceRepository(ctx: any, resourceName: string, useCurrentRep
   }
 }
 
-function mergeActionParams(rawParams: any, parsedParams: any) {
+function mergeActionParams(rawParams: any, parsedParams: any, actionName: string) {
   const mergedParams = lodash.cloneDeep(rawParams || {});
 
   if (parsedParams.appends && mergedParams.fields) {
@@ -666,6 +667,10 @@ function mergeActionParams(rawParams: any, parsedParams: any) {
 
   if (isEmptyFields) {
     mergedParams.fields = [];
+  }
+  const isEmptyList = (list: unknown) => Array.isArray(list) && list.length === 0;
+  if (actionName === 'create' && (isEmptyList(rawParams.whitelist) || isEmptyList(parsedParams.whitelist))) {
+    mergedParams.whitelist = [];
   }
 
   return mergedParams;

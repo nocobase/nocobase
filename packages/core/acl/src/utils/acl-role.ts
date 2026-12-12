@@ -118,7 +118,7 @@ function mergeRoleActions(sourceActions, newActions) {
   const result = {};
   [...new Set(Reflect.ownKeys(sourceActions).concat(Reflect.ownKeys(newActions)))].forEach((key) => {
     if (_.has(sourceActions, key) && _.has(newActions, key)) {
-      result[key] = mergeAclActionParams(sourceActions[key], newActions[key]);
+      result[key] = mergeAclActionParams(sourceActions[key], newActions[key], String(key).split(':').pop());
       return;
     }
     result[key] = _.has(sourceActions, key) ? sourceActions[key] : newActions[key];
@@ -204,7 +204,7 @@ function mergeRoleResources(sourceResources, newResources) {
   return [...new Set(sourceResources.concat(newResources))];
 }
 
-export function mergeAclActionParams(sourceParams, targetParams) {
+export function mergeAclActionParams(sourceParams, targetParams, actionName?: string) {
   if (_.isEmpty(sourceParams) || _.isEmpty(targetParams)) {
     return {};
   }
@@ -239,18 +239,20 @@ export function mergeAclActionParams(sourceParams, targetParams) {
       return { $or: _.uniqWith($or, _.isEqual) };
     },
     fields: andMerge,
-    whitelist: andMerge,
+    whitelist: actionName === 'create' ? 'union' : andMerge,
     appends: 'union',
   });
-  removeEmptyParams(mergedParams);
+  removeEmptyParams(mergedParams, actionName);
   return mergedParams;
 }
 
-export function removeEmptyParams(params) {
+export function removeEmptyParams(params, actionName?: string) {
   if (!_.isObject(params)) {
     return;
   }
   Object.keys(params).forEach((key) => {
+    // An explicit empty write whitelist permits the action with no writable fields.
+    if (actionName === 'create' && key === 'whitelist' && Array.isArray(params[key])) return;
     if (_.isEmpty(params[key])) {
       delete params[key];
     }

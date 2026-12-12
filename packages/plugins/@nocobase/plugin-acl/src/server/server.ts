@@ -295,6 +295,14 @@ export class PluginACLServer extends Plugin {
       await this.writeResourceToACL(model, options.transaction);
     });
 
+    for (const collection of ['rolesResourcesActions', 'dataSourcesRolesResourcesActions']) {
+      this.app.db.on(`${collection}.beforeSave`, (action: RoleResourceActionModel) => {
+        if (action.get('name') === 'create' && action.changed('fields')) {
+          action.set('fieldsConfigured', Array.isArray(action.get('fields')));
+        }
+      });
+    }
+
     this.app.db.on('rolesResourcesActions.afterUpdateWithAssociations', async (model, options) => {
       const { transaction } = options;
       const resource = await model.getResource({
