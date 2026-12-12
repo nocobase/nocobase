@@ -964,24 +964,57 @@ describe('server repository and Client API', () => {
 });
 
 describe('upload boundary and access modes', () => {
-  it('rejects oversized multipart before storage and accepts only File fields', async () => {
+  it('holds every file to an explicit maxSize and the body to maxFiles such files, before storage', async () => {
     const { client, router, drive } = await fixture({
-      actions: { uploadOne: { maxSize: 512 }, uploadMany: { maxSize: 700 } },
+      actions: {
+        uploadOne: { maxSize: 512 },
+        uploadMany: { maxSize: 700, maxFiles: 2 },
+      },
     });
     const put = vi.spyOn(drive.use('local'), 'putStream');
+    // maxSize replaces the disk's limit for each file.
     await expect(
       client.uploadOne({ file: file('large.txt', 'x'.repeat(1024)) }),
     ).rejects.toMatchObject({
       status: 413,
-      reason: 'BODY_TOO_LARGE',
+      reason: 'FILE_TOO_LARGE',
       domain: 'file',
+      payload: { error: { metadata: { maxSize: 512 } } },
     });
     await expect(
       client.uploadMany({
-        files: [file('a', 'x'.repeat(400)), file('b', 'x'.repeat(400))],
+        files: [file('a', 'x'.repeat(400)), file('b', 'x'.repeat(701))],
+      }),
+    ).rejects.toMatchObject({ status: 413, reason: 'FILE_TOO_LARGE' });
+    // The body may carry maxFiles files of that size plus their multipart envelope (16 KiB per file) and no more,
+    // refused before it is parsed.
+    await expect(
+      client.uploadOne({ file: file('huge.txt', 'x'.repeat(20 * 1024)) }),
+    ).rejects.toMatchObject({ status: 413, reason: 'BODY_TOO_LARGE' });
+    await expect(
+      client.uploadMany({
+        files: [file('huge.txt', 'x'.repeat(40 * 1024))],
       }),
     ).rejects.toMatchObject({ status: 413, reason: 'BODY_TOO_LARGE' });
+    await expect(
+      client.uploadMany({
+        files: [file('a', 'x'), file('b', 'x'), file('c', 'x')],
+      }),
+    ).rejects.toMatchObject({ status: 400, reason: 'TOO_MANY_FILES' });
     expect(put).not.toHaveBeenCalled();
+    // Two files of 400 bytes together exceed maxSize, but neither alone does.
+    expect(
+      (
+        await client.uploadMany({
+          files: [file('a', 'x'.repeat(400)), file('b', 'x'.repeat(400))],
+        })
+      ).createdCount,
+    ).toBe(2);
+    expect(
+      (await client.uploadOne({ file: file('ok.txt', 'x'.repeat(512)) })).record
+        .size,
+    ).toBe(512);
+    put.mockClear();
     const body = new FormData();
     body.append('file', file());
     body.append('file', file());
