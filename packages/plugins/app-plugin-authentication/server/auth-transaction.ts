@@ -53,7 +53,8 @@ export type AuthUserChanges = Partial<NewAuthUser>;
  * Database hooks that run before or during a write (`before` hooks, user initializers) run inside the transaction and
  * fail the operation when they throw. Hooks Better Auth runs after a commit (`after` database hooks, refreshing the
  * cached sessions of an updated user) wait for the caller's outermost commit and are dropped when it rolls back; their
- * failures are reported to the connection's transaction-callback handler, never to the caller. Effects a hook has
+ * failures are reported to the connection's transaction-callback handler, never to the caller, and do not stop the
+ * hooks after them. Effects a hook has
  * outside the database, such as a notification it sends from a `before` hook, are not rolled back.
  */
 export interface AuthTransaction {
@@ -69,9 +70,10 @@ export interface AuthTransaction {
   listAccounts(userId: string): Promise<AuthAccountRecord[]>;
   /**
    * Creates a user linked to a provider account, both or neither, in a savepoint of its own: `null` when an account
-   * hook declines the link, with the user rolled back. A user hook that declines the user, or any hook or user
+   * hook declines the link, with the user rolled back. A user hook that declines the user, or a `before` hook or user
    * initializer that throws, rejects the call after rolling the savepoint back; the caller's transaction goes on only if
-   * the caller catches that. Only the profile fields of `user` are written.
+   * the caller catches that. `after` hooks run once the caller's transaction commits, and a throw there rejects nothing.
+   * Only the profile fields of `user` are written.
    */
   createUserWithAccount(
     user: NewAuthUser,
@@ -234,16 +236,22 @@ export async function runAuthTransaction<T>(
             userId: account.userId,
           })) as AuthAccountRecord | null) ?? null,
       ),
-    updateUser: (userId, changes) =>
-      bound(async () => {
-        const queued = pending.length;
-        const updated = (await internalAdapter.updateUser<
-          Record<string, unknown>
-        >(userId, profileOf(changes))) as AuthUserRecord | null;
-        // A declined change still queues the refresh of the user's cached sessions, for no user.
-        if (!updated) pending.splice(queued);
-        return updated ?? null;
-      }),
+    updateUser: async (userId, changes) => {
+      // Its own queue: a declined change still queues the refresh of the user's cached sessions, for no user, which
+      // must not run; what other operations queue meanwhile is theirs.
+      const hooks: PendingHooks = [];
+      const updated = (await bound(
+        () =>
+          internalAdapter.updateUser<Record<string, unknown>>(
+            userId,
+            profileOf(changes),
+          ),
+        adapter,
+        hooks,
+      )) as AuthUserRecord | null;
+      if (updated) pending.push(...hooks);
+      return updated ?? null;
+    },
     lockUser: (userId) => lockUserForAdministration(connection, userId),
     betterAuth: (call) => bound(() => call(context)),
   };

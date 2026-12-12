@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import type { DatabaseConnection } from '@nocobase/db';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   authTransactionConnection,
   type AuthUserChanges,
@@ -401,6 +401,103 @@ describe('Auth.withTransaction', () => {
     expect(await sessionName()).toBe('Committed');
   });
 
+  it('keeps the session refresh of a successful update when an overlapping update is declined', async () => {
+    // The declined update starts first and is declined only once the other has finished.
+    const updated = Promise.withResolvers<void>();
+    const { auth, connection, router, signUp } = await setup({
+      databaseHooks: {
+        user: {
+          update: {
+            async before(user) {
+              if (user.name !== 'Declined') return;
+              await updated.promise;
+              return false;
+            },
+          },
+        },
+      },
+    });
+    const ada = await signUp();
+    const bob = await signUp({ email: 'bob@example.com', username: 'bob' });
+    const ids = Object.fromEntries(
+      (
+        await connection.query
+          .selectFrom('user')
+          .select(['id', 'email'])
+          .execute()
+      ).map((row) => [String(row.email), String(row.id)]),
+    );
+    const sessionName = async (cookie: string) =>
+      (
+        (await (
+          await router.request('/private', {
+            headers: { cookie: cookie.split(';')[0]! },
+          })
+        ).json()) as { auth: { user: { name: string } } }
+      ).auth.user.name;
+    await connection.transaction((transaction) =>
+      auth.withTransaction(transaction, async (tx) => {
+        const declined = tx.updateUser(ids['bob@example.com']!, {
+          name: 'Declined',
+        });
+        expect(
+          (await tx.updateUser(ids['alice@example.com']!, { name: 'Updated' }))
+            ?.name,
+        ).toBe('Updated');
+        updated.resolve();
+        expect(await declined).toBeNull();
+      }),
+    );
+    expect(await sessionName(ada.cookie)).toBe('Updated');
+    expect(await sessionName(bob.cookie)).toBe('Alice');
+  });
+
+  it('runs every after-commit hook once the transaction commits, a failing one rejecting nothing', async () => {
+    const after: string[] = [];
+    const { auth, connection } = await setup({
+      databaseHooks: {
+        user: {
+          create: {
+            async after(user) {
+              if (user.email === 'ada@example.com')
+                throw new Error('after hook failed');
+              after.push(user.email);
+            },
+          },
+        },
+      },
+    });
+    const failures: unknown[] = [];
+    const reported = (warning: Error) => failures.push(warning);
+    process.on('warning', reported);
+    try {
+      await connection.transaction((transaction) =>
+        auth.withTransaction(transaction, async (tx) => {
+          for (const name of ['ada', 'bob'])
+            assert(
+              await tx.createUserWithAccount(
+                { name, email: `${name}@example.com` },
+                { providerId: 'directory', accountId: name },
+              ),
+            );
+          expect(after).toEqual([]);
+        }),
+      );
+      // The failure goes to the connection's transaction-callback report, not to the caller.
+      await vi.waitFor(() =>
+        expect(failures).toContainEqual(
+          expect.objectContaining({ code: 'TRANSACTION_CALLBACK_FAILED' }),
+        ),
+      );
+    } finally {
+      process.off('warning', reported);
+    }
+    expect(after).toEqual(['bob@example.com']);
+    expect(await rows(connection)).toMatchObject({
+      users: [{ email: 'ada@example.com' }, { email: 'bob@example.com' }],
+    });
+  });
+
   it('creates neither the user nor its account when an account hook declines the link', async () => {
     const fixture = await setup({
       databaseHooks: {
@@ -557,8 +654,10 @@ describe('Auth.withTransaction', () => {
     const secondReady = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+    let first: Promise<void> | undefined;
+    let second: Promise<void> | undefined;
     try {
-      const first = connection.transaction((transaction) =>
+      first = connection.transaction((transaction) =>
         auth.withTransaction(transaction, async (tx) => {
           await tx.lockUser(id);
           events.push('first locked');
@@ -568,8 +667,9 @@ describe('Auth.withTransaction', () => {
           events.push('first done');
         }),
       );
-      await firstLocked.promise;
-      const second = connection.transaction((transaction) =>
+      // A first transaction that fails before its lock ends the wait instead of leaving it open.
+      await Promise.race([firstLocked.promise, first]);
+      second = connection.transaction((transaction) =>
         auth.withTransaction(transaction, async (tx) => {
           // An ordinary read first: on a server dialect it proves the transaction has a connection of its own.
           expect(await tx.findUserById(id)).not.toBeNull();
@@ -581,8 +681,8 @@ describe('Auth.withTransaction', () => {
           expect((await tx.findUserById(id))?.name).toBe('First');
         }),
       );
-      if (!serialized) await secondReady.promise;
-      // Time for the second transaction to take the lock if nothing held it.
+      if (!serialized) await Promise.race([secondReady.promise, second]);
+      // Ready and only waiting on the row lock: any time it then takes the lock would show here.
       await pause();
       expect(events).toEqual(
         serialized ? ['first locked'] : ['first locked', 'second ready'],
@@ -596,6 +696,7 @@ describe('Auth.withTransaction', () => {
       );
     } finally {
       release.resolve();
+      await Promise.allSettled([first, second]);
     }
   });
 });
