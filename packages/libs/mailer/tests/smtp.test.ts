@@ -1,11 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import {
   getCACertificates,
   setDefaultCACertificates,
   TLSSocket,
 } from 'node:tls';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSmtpTransport } from '../src/index.js';
 
@@ -260,17 +262,49 @@ it('retries a host name that does not resolve', async () => {
   }
 });
 
-/** Public test certificates for `127.0.0.1`, shared with the app-server proxy tests; see their README. */
-const tlsFixture = (name: string) =>
-  readFileSync(
-    fileURLToPath(
-      new URL(
-        `../../../app/app-server/tests/fixtures/proxy-tls/${name}.pem`,
-        import.meta.url,
-      ),
-    ),
-    'utf8',
-  );
+/**
+ * A self-signed certificate for `127.0.0.1`, made in a temporary directory for this file's TLS tests, so no key is kept
+ * in the repository.
+ */
+let tlsCredentials: { readonly key: string; readonly cert: string } | undefined;
+function tlsFixture(): { readonly key: string; readonly cert: string } {
+  if (tlsCredentials) return tlsCredentials;
+  const directory = mkdtempSync(path.join(tmpdir(), 'mailer-tls-'));
+  try {
+    const key = path.join(directory, 'key.pem');
+    const cert = path.join(directory, 'cert.pem');
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'ec',
+        '-pkeyopt',
+        'ec_paramgen_curve:prime256v1',
+        '-nodes',
+        '-keyout',
+        key,
+        '-out',
+        cert,
+        '-days',
+        '1',
+        '-subj',
+        '/CN=127.0.0.1',
+        '-addext',
+        'subjectAltName=IP:127.0.0.1',
+      ],
+      { stdio: 'ignore' },
+    );
+    tlsCredentials = {
+      key: readFileSync(key, 'utf8'),
+      cert: readFileSync(cert, 'utf8'),
+    };
+    return tlsCredentials;
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
 
 /**
  * An implicit TLS receiver. With `corruptReply`, it accepts the whole message and then sends its `250` reply as a TLS
@@ -285,8 +319,8 @@ async function tlsReceiver(corruptReply: boolean) {
     raw.on('error', () => undefined);
     const socket = new TLSSocket(raw, {
       isServer: true,
-      key: tlsFixture('server-key'),
-      cert: tlsFixture('server-cert'),
+      key: tlsFixture().key,
+      cert: tlsFixture().cert,
     });
     socket.on('error', () => undefined);
     socket.write('220 local.test ESMTP\r\n');
@@ -357,7 +391,7 @@ describe('SMTP over TLS', () => {
   });
 
   it('accepts a message over TLS', async () => {
-    setDefaultCACertificates([...trusted, tlsFixture('ca')]);
+    setDefaultCACertificates([...trusted, tlsFixture().cert]);
     const smtp = await tlsReceiver(false);
     const transport = createSmtpTransport({
       ...config(smtp.port),
@@ -374,7 +408,7 @@ describe('SMTP over TLS', () => {
   });
 
   it('never retries a message whose 250 reply arrives in a broken TLS record after the server took it', async () => {
-    setDefaultCACertificates([...trusted, tlsFixture('ca')]);
+    setDefaultCACertificates([...trusted, tlsFixture().cert]);
     const smtp = await tlsReceiver(true);
     const transport = createSmtpTransport({
       ...config(smtp.port),
