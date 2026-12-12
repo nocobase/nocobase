@@ -7,32 +7,35 @@ const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/navigation
 
 /** Each row's label, count and expand button edges, and whether the label is cut short. */
 async function rows(page: Page) {
-  return page.locator('[data-sidebar="menu-item"]').evaluateAll((items) =>
-    items.map((item) => {
-      const button = item.querySelector(
-        ':scope > [data-slot="sidebar-menu-button"]',
-      )!;
-      const label = button.querySelector(':scope > span:last-child')!;
-      const badge = item.querySelector(
-        ':scope > [data-slot="sidebar-menu-badge"]',
-      );
-      const action = item.querySelector(
-        ':scope > [data-slot="sidebar-menu-action"]',
-      );
-      const edges = (element: Element | null) => {
-        if (!element) return null;
-        const { left, right } = element.getBoundingClientRect();
-        return { left, right };
-      };
-      return {
-        name: button.getAttribute('aria-label') ?? label.textContent,
-        label: edges(label)!,
-        badge: edges(badge),
-        action: edges(action),
-        truncated: label.scrollWidth > label.clientWidth,
-      };
-    }),
-  );
+  return page
+    .getByRole('navigation', { name: 'Menu' })
+    .locator('[data-sidebar="menu-item"]')
+    .evaluateAll((items) =>
+      items.map((item) => {
+        const button = item.querySelector(
+          ':scope > [data-slot="sidebar-menu-button"]',
+        )!;
+        const label = button.querySelector(':scope > span:last-child')!;
+        const badge = item.querySelector(
+          ':scope > [data-slot="sidebar-menu-badge"]',
+        );
+        const action = item.querySelector(
+          ':scope > [data-slot="sidebar-menu-action"]',
+        );
+        const edges = (element: Element | null) => {
+          if (!element) return null;
+          const { left, right } = element.getBoundingClientRect();
+          return { left, right };
+        };
+        return {
+          name: button.getAttribute('aria-label') ?? label.textContent,
+          label: edges(label)!,
+          badge: edges(badge),
+          action: edges(action),
+          truncated: label.scrollWidth > label.clientWidth,
+        };
+      }),
+    );
 }
 
 test('keeps a long label clear of the count and the expand button', async ({
@@ -65,4 +68,28 @@ test('keeps a long label clear of the count and the expand button', async ({
   }
   expect(result.filter((row) => row.badge && row.action)).toHaveLength(1);
   expect(result.filter((row) => !row.badge && row.action)).toHaveLength(1);
+});
+
+test('keeps a long settings category name on one line beside its fold arrow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(fixture);
+  const category = page
+    .getByRole('navigation', { name: 'Settings' })
+    .getByRole('button', { name: /^Personal messages/ });
+  await expect(category).toBeVisible();
+  const result = await category.evaluate((button) => {
+    const label = button.querySelector(':scope > span')!;
+    const arrow = button.querySelector(':scope > svg:last-child')!;
+    return {
+      oneLine: label.getBoundingClientRect().height <= button.clientHeight,
+      truncated: label.scrollWidth > label.clientWidth,
+      labelRight: label.getBoundingClientRect().right,
+      arrowLeft: arrow.getBoundingClientRect().left,
+    };
+  });
+  expect(result.oneLine).toBe(true);
+  expect(result.truncated).toBe(true);
+  expect(result.labelRight).toBeLessThanOrEqual(result.arrowLeft);
 });

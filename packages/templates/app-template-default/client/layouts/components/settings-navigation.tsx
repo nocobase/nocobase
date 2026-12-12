@@ -274,7 +274,10 @@ function SubmenuCategory({
         className='font-medium data-disabled:cursor-default data-disabled:hover:bg-transparent'
       >
         {Icon ? <Icon /> : null}
-        <span>{label}</span>
+        {/* The primitive truncates only its last child, which here is the arrow: cut a long name short itself. */}
+        <span className='min-w-0 flex-1 truncate' title={label}>
+          {label}
+        </span>
         <ChevronRight
           aria-hidden
           className='ml-auto transition-transform in-data-panel-open:rotate-90'
