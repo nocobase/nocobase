@@ -2,18 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RealtimeClient, RealtimeListener } from '@nocobase/app-client';
 
 import { IN_APP_NOTIFICATION_REALTIME_TOPIC } from '../shared/realtime.js';
-import {
-  subscribeToInboxInvalidations,
-  type InboxFocusTarget,
-} from '../client/subscription.js';
+import { subscribeToInboxInvalidations } from '../client/subscription.js';
 
 describe('in-app notification Client subscription', () => {
   afterEach(() => vi.useRealTimers());
-  it('refreshes after connection recovery, valid events, and focus', async () => {
+  it('refreshes after connection recovery and valid events, but not on focus', async () => {
     vi.useFakeTimers();
     let eventListener: RealtimeListener<unknown> | undefined;
     let openListener: (() => void) | undefined;
-    let focusListener: EventListener | undefined;
     const unsubscribeEvent = vi.fn();
     const realtime: Pick<RealtimeClient, 'watch'> = {
       watch: vi.fn((topic, options) => {
@@ -28,10 +24,8 @@ describe('in-app notification Client subscription', () => {
         };
       }),
     };
-    const target: InboxFocusTarget = {
-      addEventListener: vi.fn((_type, listener) => {
-        focusListener = listener;
-      }),
+    const target = {
+      addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     };
     const refresh = vi.fn();
@@ -53,17 +47,14 @@ describe('in-app notification Client subscription', () => {
       publishedAt: '2026-09-02T00:00:01.000Z',
     });
     await vi.advanceTimersByTimeAsync(100);
-    focusListener?.(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
     await vi.advanceTimersByTimeAsync(100);
 
-    expect(refresh).toHaveBeenCalledTimes(3);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(target.addEventListener).not.toHaveBeenCalled();
 
     cleanup();
 
-    expect(target.removeEventListener).toHaveBeenCalledWith(
-      'focus',
-      focusListener,
-    );
     expect(unsubscribeEvent).toHaveBeenCalledOnce();
   });
 });

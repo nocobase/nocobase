@@ -7,4 +7,6 @@ export type InAppNotificationChange =
 export interface InAppNotificationRealtimeEvent {
   readonly kind: 'inbox.changed';
   readonly change: InAppNotificationChange;
+  /** The recipient's unread count after the change; absent when it could not be read, and from older producers. */
+  readonly unreadCount?: number;
 }
