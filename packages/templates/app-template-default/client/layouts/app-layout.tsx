@@ -2,6 +2,7 @@ import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
 import {
   Fragment,
   useMemo,
+  useState,
   type CSSProperties,
   type ReactElement,
 } from 'react';
@@ -33,7 +34,11 @@ import { NavigationMenu } from './components/navigation-menu.js';
 import { HeaderActions } from './components/header-actions.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
 import { SettingsBack } from './components/settings-back.js';
-import { SettingsNavigation } from './components/settings-navigation.js';
+import {
+  SettingsNavigation,
+  SettingsSearch,
+} from './components/settings-navigation.js';
+import { useSettingsFolds } from './components/settings-folds.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   buildPersonalSettingsNavigation,
@@ -71,7 +76,8 @@ export function AppLayout({
   const { t } = useTranslation();
   const { pathname } = useLocation();
   // `client.systemSettings.entry` and `client.app.watermark` from config.yml, rendered into the page.
-  const { systemSettings, brand } = useShellConfig();
+  // `client.layout.settingsMenuStyle` styles the system and personal settings menus alike.
+  const { systemSettings, brand, settingsMenuStyle } = useShellConfig();
   // The router already gathers settings pages under the Settings group; a layout given the registered routes does too.
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
   const { items, denied, loading } = useRouteNavigation(routes);
@@ -120,6 +126,20 @@ export function AppLayout({
       ) ?? false,
     [routes, pathname],
   );
+  // The System settings search lives above the menu, outside its scrolling; leaving System settings clears it.
+  const [settingsQuery, setSettingsQuery] = useState('');
+  const inSystemSettings = inSettings && !inPersonalSettings;
+  if (!inSystemSettings && settingsQuery) setSettingsQuery('');
+  // What the viewer folded, held here because the phone's sheet unmounts its menu each time it closes; each settings
+  // area keeps its own.
+  const systemFolds = useSettingsFolds(
+    inSystemSettings ? menuItems : [],
+    inSystemSettings ? selectedKey : undefined,
+  );
+  const personalFolds = useSettingsFolds(
+    inPersonalSettings ? menuItems : [],
+    inPersonalSettings ? selectedKey : undefined,
+  );
   const navigationLabel = inPersonalSettings
     ? t('settings.personal.navigation')
     : inSettings
@@ -137,6 +157,23 @@ export function AppLayout({
           <AppSidebarProvider>
             <AppSidebar
               label={navigationLabel}
+              primitiveRows={inSettings}
+              // Settings keep the way back and the search or the person's identity in view above their menu.
+              top={
+                inSettings ? (
+                  <>
+                    <SettingsBack />
+                    {inPersonalSettings ? (
+                      <PersonalSettingsIdentity />
+                    ) : (
+                      <SettingsSearch
+                        value={settingsQuery}
+                        onChange={setSettingsQuery}
+                      />
+                    )}
+                  </>
+                ) : undefined
+              }
               footer={
                 <>
                   {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
@@ -155,13 +192,16 @@ export function AppLayout({
                 </>
               }
             >
-              {inSettings ? <SettingsBack /> : null}
-              {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
-              {inSettings && !inPersonalSettings ? (
+              {inSettings ? (
                 <SettingsNavigation
+                  // Each settings area starts with its own folded categories.
+                  key={inPersonalSettings ? 'personal' : 'system'}
                   items={menuItems}
                   label={navigationLabel}
                   selectedKey={selectedKey}
+                  menuStyle={settingsMenuStyle}
+                  query={inSystemSettings ? settingsQuery : ''}
+                  folds={inPersonalSettings ? personalFolds : systemFolds}
                 />
               ) : (
                 <NavigationMenu
@@ -171,7 +211,15 @@ export function AppLayout({
                 />
               )}
             </AppSidebar>
-            <div className='flex min-w-0 flex-1 flex-col'>
+            {/* shadcn's SidebarInset with its classes on a div, so the page region below stays the only main landmark:
+              beside an `inset` sidebar it is a rounded card raised over the sidebar's ground, clipping the sticky
+              header and the asides to its corners; beside the other variants it is the plain column. The card takes
+              the theme's card color and gives it to everything inside as the background, so the header and the page
+              are as light as the card while the ground around it (AppSidebarProvider) takes the page background. */}
+            <div
+              data-slot='sidebar-inset'
+              className='relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
+            >
               <LayoutHeader className='sticky top-0 z-40 justify-between'>
                 <div className='flex min-w-0 items-center gap-3'>
                   <AppSidebarToggle />

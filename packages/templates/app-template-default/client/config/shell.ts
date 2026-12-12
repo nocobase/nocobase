@@ -26,6 +26,29 @@ export type SidebarFooterConfig =
 export const systemSettings: AppConfigFactory<SystemSettingsConfig> =
   defineAppConfig((_runtime) => ({ entry: 'sidebar', enabled: true }));
 
-export const layout: AppConfigFactory<{
+/**
+ * How the system and personal settings menus (pages and dialog alike) group their categories, after shadcn's sidebar
+ * blocks: `collapsible` headings that fold their entries (sidebar-02), static `grouped` headings (sidebar-01), or each
+ * category as a `submenu` entry with its icon over an indented list (sidebar-07).
+ */
+export type SettingsMenuStyle = 'collapsible' | 'grouped' | 'submenu';
+
+/**
+ * The sidebar's container, shadcn's `<Sidebar variant>`: against the page's edge (`sidebar`), a floating card
+ * (`floating`), or set into the sidebar's ground with the page as a raised card beside it (`inset`).
+ */
+export type SidebarVariant = 'sidebar' | 'floating' | 'inset';
+
+export interface LayoutConfig {
   readonly sidebarFooter: SidebarFooterConfig;
-}> = defineAppConfig((_runtime) => ({ sidebarFooter: 'default' }));
+  readonly settingsMenuStyle: SettingsMenuStyle;
+  readonly sidebarVariant: SidebarVariant;
+}
+
+export const layout: AppConfigFactory<LayoutConfig> = defineAppConfig(
+  (_runtime) => ({
+    sidebarFooter: 'default',
+    settingsMenuStyle: 'collapsible',
+    sidebarVariant: 'sidebar',
+  }),
+);

@@ -5,9 +5,11 @@ import {
 import { useContext, useMemo } from 'react';
 
 import type {
+  SettingsMenuStyle,
   SidebarFooterConfig,
   SidebarFooterText,
   SystemSettingsConfig,
+  SidebarVariant,
   SystemSettingsEntry,
 } from '../config/shell.js';
 
@@ -21,6 +23,8 @@ export interface ShellConfig {
   readonly brand: AppBranding;
   readonly systemSettings: SystemSettingsConfig;
   readonly sidebarFooter: SidebarFooterConfig;
+  readonly settingsMenuStyle: SettingsMenuStyle;
+  readonly sidebarVariant: SidebarVariant;
 }
 
 /** The resolved logo images: each variant names an image, after the fallbacks. */
@@ -52,12 +56,20 @@ export const DEFAULT_LOGO: AppLogo = Object.freeze({
 });
 
 const ENTRIES: readonly SystemSettingsEntry[] = ['sidebar', 'header', 'none'];
+const MENU_STYLES: readonly SettingsMenuStyle[] = [
+  'collapsible',
+  'grouped',
+  'submenu',
+];
+const VARIANTS: readonly SidebarVariant[] = ['sidebar', 'floating', 'inset'];
 
 export function readShellConfig(config: ConfigReader | undefined): ShellConfig {
   return {
     brand: readAppBranding(config),
     systemSettings: readSystemSettings(config),
     sidebarFooter: readSidebarFooter(config),
+    settingsMenuStyle: readSettingsMenuStyle(config),
+    sidebarVariant: readSidebarVariant(config),
   };
 }
 
@@ -134,6 +146,26 @@ export function readSidebarFooter(
     return text;
   }
   return 'default';
+}
+
+/** `client.layout.settingsMenuStyle`: how the settings menus group their categories, `collapsible` unless valid. */
+export function readSettingsMenuStyle(
+  config: ConfigReader | undefined,
+): SettingsMenuStyle {
+  const value = config?.get<unknown>('layout.settingsMenuStyle');
+  return MENU_STYLES.includes(value as SettingsMenuStyle)
+    ? (value as SettingsMenuStyle)
+    : 'collapsible';
+}
+
+/** `client.layout.sidebarVariant`: the sidebar's container, `sidebar` unless valid. */
+export function readSidebarVariant(
+  config: ConfigReader | undefined,
+): SidebarVariant {
+  const value = config?.get<unknown>('layout.sidebarVariant');
+  return VARIANTS.includes(value as SidebarVariant)
+    ? (value as SidebarVariant)
+    : 'sidebar';
 }
 
 /** The shell's settings; the defaults where no application is mounted, as in a focused component test. */

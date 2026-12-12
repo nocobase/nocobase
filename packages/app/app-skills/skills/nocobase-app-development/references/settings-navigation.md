@@ -1,6 +1,6 @@
 # System settings navigation
 
-Every administration surface of an application lives under `/settings`, behind one System settings entry, at the bottom of the sidebar unless `config.yml` places it elsewhere ([the entry's placement](#the-entrys-placement)); what each person configures for themselves lives under `/me` as [personal settings](#personal-settings). Opening it goes straight to the first page the viewer may open, in menu order, as `/me` does for personal settings; while the viewer is on any `/settings` page, the sidebar shows the settings menu instead of the business menu: Back first, a search box that filters the menu by an entry's or a category's name, then each category as a heading over its modules, with its entry count. A category folds under its heading; the one holding the current page starts open and the others folded, and a search opens every matching category. A module with several views shows them as tabs. Build every administration page into this structure without the user asking for it, and keep everyday business entries — the inbox, approval to-dos, a team's mailbox, a knowledge base people read — in the business navigation even when their names sound administrative.
+Every administration surface of an application lives under `/settings`, behind one System settings entry, at the bottom of the sidebar unless `config.yml` places it elsewhere ([the entry's placement](#the-entrys-placement)); what each person configures for themselves lives under `/me` as [personal settings](#personal-settings). Opening it goes straight to the first page the viewer may open, in menu order, as `/me` does for personal settings; while the viewer is on any `/settings` page, the sidebar shows the settings menu instead of the business menu: Back and a search box that filters the menu by an entry's or a category's name stay in view above it, set off by a separator, then each category groups its modules in the [menu style](#the-menus-style) the configuration chooses. Folding categories start open and keep what the viewer folded while they move between settings pages, a page opened from a folded category opens it, and a search opens every matching category until it is cleared. A module with several views shows them as tabs. Build every administration page into this structure without the user asking for it, and keep everyday business entries — the inbox, approval to-dos, a team's mailbox, a knowledge base people read — in the business navigation even when their names sound administrative.
 
 ## The entry's placement
 
@@ -18,6 +18,22 @@ client:
 - `enabled: false` leaves every System settings page out of the router, a plugin's included, so `/settings` and its pages lead home. Header actions linked to a settings page disappear with it.
 
 Do not move or hide the entry by editing `AppLayout`; set the configuration.
+
+## The menu's style
+
+`client.layout.settingsMenuStyle` in `config.yml` chooses how the System settings menu, the personal settings menu and the personal settings dialog group their categories, all three alike, after shadcn's sidebar blocks; an unknown value falls back to `collapsible`:
+
+```yaml
+client:
+  layout:
+    settingsMenuStyle: collapsible # collapsible (default) | grouped | submenu
+```
+
+- `collapsible` (sidebar-02): each category's name heads its modules and folds them, with the arrow at the heading's end and no count.
+- `grouped` (sidebar-01): each category's name is a static heading; every module is always shown.
+- `submenu` (sidebar-07): each category is an entry with its icon that folds the indented list of its modules.
+
+The menus keep the sidebar primitive's own row sizes, not the business menu's roomier rows. In the desktop icon mode the search and the headings hide: in `collapsible` and `grouped` the modules keep their icons with a separator between categories, and in `submenu` each category is its icon and opens its modules in a popover on hover or keyboard focus. Built-in categories carry icons from `@nocobase/app-client`; a category a plugin adds without `navigation.icon` gets a generic one, so give an added category an icon of its own. Choose the style in the configuration; do not fork `settings-navigation.tsx` for it.
 
 ## Declare settings pages with `defineSystemSettingsRoutes()`
 
@@ -100,7 +116,7 @@ Pages where each signed-in person configures their own account — their profile
 
 - The entry is the first item of the account (avatar) menu, opening `/me`, which leads to the first personal page; Language and Theme stay in that menu as shortcuts to the same preferences. Personal settings never appear in the business menu or the System settings menu.
 - Without an `authz` of its own, a personal page admits every signed-in person (`authz: 'skip'`, `auth: 'required'`) and stays out of page permissions. Its server reads and writes only the current person's data, taken from the session, never a user id from the request.
-- The categories are the built-in `account` and `integrations`; the templates ship Preferences (`personalAppearance`, `/me/preferences`). While on `/me/*`, the sidebar shows Back, the person's identity and the personal settings menu, and the trail reads Personal settings → page. Back returns to the business page the viewer left, also after moving between system and personal settings.
+- The categories are the built-in `account` and `integrations`; the templates ship Preferences (`personalAppearance`, `/me/preferences`). While on `/me/*`, the sidebar shows Back and the person's identity above the personal settings menu, which has no search, and the trail reads Personal settings → page. The personal settings dialog shows its title, the person's identity with their email and the same menu, in the same menu style. Back returns to the business page the viewer left, also after moving between system and personal settings.
 - A feature that has both an application-wide and a personal side, such as API keys, declares one page on each surface; routes of one surface cannot join a group of the other.
 
 ```ts

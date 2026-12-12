@@ -49,7 +49,7 @@ function: Personal settings
   {
     "key": "personal-settings.dialog",
     "title": "A user changes preferences in the personal settings dialog while the sidebar is collapsed",
-    "expected": "The dialog's menu shows its full labels without tooltips, the change applies at once, and on a phone the dialog scrolls as one column with the close button in view."
+    "expected": "The dialog shows the user's name and email above its menu, separated by a line; the menu shows its full labels without tooltips in the configured settings menu style, the change applies at once, and on a phone the dialog scrolls as one column with the close button in view."
   },
   {
     "key": "personal-settings.phone-back",

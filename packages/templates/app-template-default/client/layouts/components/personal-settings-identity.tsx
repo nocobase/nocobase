@@ -3,10 +3,24 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import { SidebarGroup, useSidebar } from '#components/ui/sidebar';
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from '#components/ui/sidebar';
 
-/** Who the personal settings belong to, under the way back; hidden while the sidebar shows icons only. */
-export function PersonalSettingsIdentity(): ReactElement | null {
+/**
+ * Who the personal settings belong to, as shadcn's `NavUser` shows a person: a large sidebar row with a rounded avatar,
+ * the name and a second line. It only names the account, so the row is not a control. Hidden while the sidebar shows
+ * icons only.
+ */
+export function PersonalSettingsIdentity({
+  detail = 'title',
+}: {
+  /** The second line: the area's title beside the page's menu, or the account's email in the dialog under that title. */
+  readonly detail?: 'title' | 'email';
+}): ReactElement | null {
   const { session } = useAuthentication();
   const { t } = useTranslation();
   const { isMobile, state } = useSidebar();
@@ -17,27 +31,41 @@ export function PersonalSettingsIdentity(): ReactElement | null {
     user?.email ||
     t('account.fallback', { defaultValue: 'Account' });
   const initials = getAvatarInitials(name, { cjk: Boolean(user?.name) });
+  const second =
+    detail === 'email'
+      ? user?.name && user.email
+        ? user.email
+        : undefined
+      : t('settings.personal.title');
   return (
-    <SidebarGroup className='py-0'>
-      <div className='flex min-w-0 items-center gap-3 rounded-lg border border-sidebar-border bg-background/60 p-2.5'>
-        {user?.image ? (
-          <img
-            src={user.image}
-            alt=''
-            className='size-9 shrink-0 rounded-full object-cover'
-          />
-        ) : (
-          <span className='grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground'>
-            {initials}
+    <SidebarMenu data-slot='personal-settings-identity'>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          render={<div />}
+          size='lg'
+          className='cursor-default hover:bg-transparent hover:text-sidebar-foreground active:bg-transparent active:text-sidebar-foreground'
+        >
+          {user?.image ? (
+            <img
+              src={user.image}
+              alt=''
+              className='size-8 shrink-0 rounded-lg object-cover'
+            />
+          ) : (
+            <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar-accent text-xs font-medium text-sidebar-accent-foreground'>
+              {initials}
+            </span>
+          )}
+          <span className='grid min-w-0 flex-1 text-left text-sm leading-tight'>
+            <span className='truncate font-medium'>{name}</span>
+            {second ? (
+              <span className='truncate text-xs text-muted-foreground'>
+                {second}
+              </span>
+            ) : null}
           </span>
-        )}
-        <div className='min-w-0'>
-          <p className='truncate text-sm font-medium'>{name}</p>
-          <p className='truncate text-xs text-muted-foreground'>
-            {t('settings.personal.title')}
-          </p>
-        </div>
-      </div>
-    </SidebarGroup>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }

@@ -8,10 +8,16 @@ import { useMemo } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
-import { SidebarExpandedScope } from '#components/ui/sidebar';
+import {
+  SidebarExpandedScope,
+  SidebarHeader,
+  SidebarSeparator,
+} from '#components/ui/sidebar';
+import { useShellConfig } from '#lib/shell-config';
 import PersonalSettingsHomePage from '../pages/me/personal-settings-home.js';
 import { PersonalSettingsDialogScope } from './personal-settings-dialog-scope.js';
-import { NavigationMenu } from '../layouts/components/navigation-menu.js';
+import { PersonalSettingsIdentity } from '../layouts/components/personal-settings-identity.js';
+import { SettingsNavigation } from '../layouts/components/settings-navigation.js';
 import {
   useRouteAccess,
   useRouteTree,
@@ -49,6 +55,8 @@ function DialogBody({ title }: { readonly title: string }) {
   const routes = useRouteTree();
   const access = useRouteAccess();
   const { pathname } = useLocation();
+  // The same menu style as the personal settings pages' sidebar.
+  const { settingsMenuStyle } = useShellConfig();
   const items = useMemo(
     () =>
       access.loading
@@ -67,16 +75,22 @@ function DialogBody({ title }: { readonly title: string }) {
           {/* On phones the body scrolls as one column, navigation then page, under the close button; from `sm` the
             navigation and the page scroll on their own, side by side. */}
           <div className='flex min-h-0 flex-1 flex-col overflow-y-auto sm:flex-row sm:overflow-hidden'>
-            <div className='app-navigation shrink-0 border-b p-2 sm:w-56 sm:overflow-y-auto sm:border-e sm:border-b-0'>
-              {/* The end padding keeps the title clear of the close button in the dialog's corner. */}
-              <DialogTitle className='px-2 pt-2 pe-10 pb-2 sm:pt-3 sm:pe-2'>
-                {title}
-              </DialogTitle>
+            <div className='shrink-0 border-b sm:w-60 sm:overflow-y-auto sm:border-e sm:border-b-0'>
               {/* The dialog's menu stays expanded whatever the application sidebar's state. */}
               <SidebarExpandedScope>
-                <NavigationMenu
+                <SidebarHeader>
+                  {/* The end padding keeps the title clear of the close button in the dialog's corner. */}
+                  <DialogTitle className='px-2 pt-2 pe-10 sm:pt-3 sm:pe-2'>
+                    {title}
+                  </DialogTitle>
+                  <PersonalSettingsIdentity detail='email' />
+                </SidebarHeader>
+                {/* The primitive's full width plus its side margins would overflow the column; keep equal margins. */}
+                <SidebarSeparator className='data-horizontal:w-auto' />
+                <SettingsNavigation
                   items={items}
                   label={title}
+                  menuStyle={settingsMenuStyle}
                   selectedKey={selectedNavigationId(
                     routes,
                     pathname,

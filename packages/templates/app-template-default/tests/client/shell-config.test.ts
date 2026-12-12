@@ -20,8 +20,28 @@ describe('shell configuration', () => {
       },
       systemSettings: { entry: 'sidebar', enabled: true },
       sidebarFooter: 'default',
+      settingsMenuStyle: 'collapsible',
+      sidebarVariant: 'sidebar',
     });
   });
+
+  it.each(['collapsible', 'grouped', 'submenu'] as const)(
+    'reads the settings menu style %s',
+    (style) => {
+      expect(read({ layout: { settingsMenuStyle: style } })).toMatchObject({
+        settingsMenuStyle: style,
+      });
+    },
+  );
+
+  it.each(['sidebar', 'floating', 'inset'] as const)(
+    'reads the sidebar variant %s',
+    (variant) => {
+      expect(read({ layout: { sidebarVariant: variant } })).toMatchObject({
+        sidebarVariant: variant,
+      });
+    },
+  );
 
   it('falls back through the logo variants', () => {
     expect(read({ app: { logo: '/assets/acme.svg' } }).brand.logo).toEqual({
@@ -69,7 +89,11 @@ describe('shell configuration', () => {
         logo: 'javascript:alert(1)',
       },
       systemSettings: { entry: 'top', enabled: 'no' },
-      layout: { sidebarFooter: { subtitle: 'No title' } },
+      layout: {
+        sidebarFooter: { subtitle: 'No title' },
+        settingsMenuStyle: 'tree',
+        sidebarVariant: true,
+      },
     });
     expect(config.brand).toMatchObject({
       title: 'NocoBase',
@@ -78,6 +102,8 @@ describe('shell configuration', () => {
     });
     expect(config.systemSettings).toEqual({ entry: 'sidebar', enabled: true });
     expect(config.sidebarFooter).toBe('default');
+    expect(config.settingsMenuStyle).toBe('collapsible');
+    expect(config.sidebarVariant).toBe('sidebar');
   });
 
   it('reads the entry, the switch and the footer', () => {

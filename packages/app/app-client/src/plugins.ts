@@ -1,5 +1,17 @@
 import type { LocalesContribution } from '@nocobase/i18n';
 import type { ServiceProviderLifecycle } from '@nocobase/service-provider';
+import {
+  Bell,
+  Bot,
+  Database,
+  Ellipsis,
+  FolderCog,
+  Plug,
+  Settings2,
+  ShieldCheck,
+  UserRound,
+  Workflow,
+} from 'lucide-react';
 import type { ComponentType } from 'react';
 
 import type { ClientApplication } from './application.js';
@@ -131,27 +143,33 @@ const FALLBACK_SETTINGS_CATEGORY = {
   personalSettings: 'account',
 } as const;
 
-/** Built-in categories in menu order; orders are 100 apart so a plugin category fits between two. */
+/**
+ * Built-in categories in menu order, with their icons; orders are 100 apart so a plugin category fits between two. The
+ * icons stand for a category where the settings menu draws it as an entry, such as in its icon-only form.
+ */
 const BUILT_IN_SETTINGS_CATEGORIES: Readonly<
   Record<
     'systemSettings' | 'personalSettings',
-    readonly (readonly [string, number])[]
+    readonly (readonly [string, number, AppClientRouteIcon])[]
   >
 > = Object.freeze({
   systemSettings: Object.freeze([
-    [SYSTEM_SETTINGS_CATEGORIES.account, 100],
-    [SYSTEM_SETTINGS_CATEGORIES.automation, 200],
-    [SYSTEM_SETTINGS_CATEGORIES.messages, 300],
-    [SYSTEM_SETTINGS_CATEGORIES.ai, 400],
-    [SYSTEM_SETTINGS_CATEGORIES.data, 500],
-    [SYSTEM_SETTINGS_CATEGORIES.system, 600],
-    [SYSTEM_SETTINGS_CATEGORIES.other, 900],
+    [SYSTEM_SETTINGS_CATEGORIES.account, 100, ShieldCheck],
+    [SYSTEM_SETTINGS_CATEGORIES.automation, 200, Workflow],
+    [SYSTEM_SETTINGS_CATEGORIES.messages, 300, Bell],
+    [SYSTEM_SETTINGS_CATEGORIES.ai, 400, Bot],
+    [SYSTEM_SETTINGS_CATEGORIES.data, 500, Database],
+    [SYSTEM_SETTINGS_CATEGORIES.system, 600, Settings2],
+    [SYSTEM_SETTINGS_CATEGORIES.other, 900, Ellipsis],
   ] as const),
   personalSettings: Object.freeze([
-    [PERSONAL_SETTINGS_CATEGORIES.account, 100],
-    [PERSONAL_SETTINGS_CATEGORIES.integrations, 200],
+    [PERSONAL_SETTINGS_CATEGORIES.account, 100, UserRound],
+    [PERSONAL_SETTINGS_CATEGORIES.integrations, 200, Plug],
   ] as const),
 });
+
+/** The icon of a settings category that declares none. */
+const SETTINGS_CATEGORY_ICON: AppClientRouteIcon = FolderCog;
 
 interface SettingsSurfaceSpec {
   readonly path: string;
@@ -1037,13 +1055,14 @@ function assembleRoutes(
   // namespace, which ships their default wording.
   for (const surface of ['systemSettings', 'personalSettings'] as const) {
     if (!inputs.some((input) => input.surface === surface)) continue;
-    for (const [id, order] of BUILT_IN_SETTINGS_CATEGORIES[surface]) {
+    for (const [id, order, icon] of BUILT_IN_SETTINGS_CATEGORIES[surface]) {
       const node: RouteNode = {
         definition: Object.freeze({
           name: `${surface}.${id}`,
           navigation: Object.freeze({
             title: `${SETTINGS_SURFACES[surface].titlePrefix}${id}`,
             order,
+            icon,
           }),
           children: Object.freeze([]),
           category: true,
@@ -1151,6 +1170,15 @@ function assembleRoutes(
           node.definition = Object.freeze({
             ...definition,
             name: `${settings}.${node.category}`,
+            // Every category has an icon, so a menu drawing categories as entries never shows a bare label.
+            ...(definition.navigation
+              ? {
+                  navigation: Object.freeze({
+                    ...definition.navigation,
+                    icon: definition.navigation.icon ?? SETTINGS_CATEGORY_ICON,
+                  }),
+                }
+              : {}),
           });
         }
         groups.set(id, node);

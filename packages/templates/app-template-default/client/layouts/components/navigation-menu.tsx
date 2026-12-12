@@ -483,7 +483,7 @@ function BadgeCount({
 }
 
 /** An entry inside a sub-menu: a link, or a collapsible sub-menu of its own. */
-function NavigationSubItem({
+export function NavigationSubItem({
   item,
   selectedKey,
   onNavigate,

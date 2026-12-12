@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { PanelLeft, X } from 'lucide-react';
 import {
   useEffect,
@@ -21,9 +22,11 @@ import {
   SidebarHeader,
   SidebarProvider,
   SidebarRail,
+  SidebarSeparator,
   useSidebar,
 } from '#components/ui/sidebar';
 import { TooltipProvider } from '#components/ui/tooltip';
+import { useShellConfig } from '#lib/shell-config';
 
 import { useSidebarPreference } from '../use-sidebar-preference.js';
 import { AppBrand } from './app-brand.js';
@@ -47,7 +50,9 @@ export function AppSidebarProvider({
     <SidebarProvider
       open={!collapsed}
       onOpenChange={(open) => setCollapsed(!open)}
-      className='h-svh bg-background'
+      // Both themes paint the sidebar with the card color. Beside the desktop `inset` variant the sidebar is the ground
+      // the page's card is raised over, so it takes the page background there, and its selection tint follows it.
+      className='h-svh bg-background md:has-data-[variant=inset]:[--sidebar-primary:color-mix(in_srgb,var(--primary)_8%,var(--background))] md:has-data-[variant=inset]:[--sidebar:var(--background)]'
       // shadcn's 16rem in spacing units, so a density preset that changes the unit scales the sidebar together with
       // the items inside it (the provider's documented width override).
       style={
@@ -80,22 +85,32 @@ function useSuppressSidebarShortcut(): void {
 }
 
 /**
- * The sidebar: the brand, the given navigation and an optional footer. On a desktop it is shadcn's `Sidebar` in icon
- * mode; on a phone it is a Sheet rendered here with the same slots, because the primitive's own mobile sheet carries
- * an untranslated title.
+ * The sidebar: the brand, what stays above the menu, the given navigation and an optional footer. On a desktop it is
+ * shadcn's `Sidebar` in icon mode, in the container `client.layout.sidebarVariant` names; on a phone it is a Sheet
+ * rendered here with the same slots, because the primitive's own mobile sheet carries an untranslated title.
  */
 export function AppSidebar({
   children,
+  top,
   footer,
   label,
+  primitiveRows = false,
 }: {
   readonly children: ReactNode;
+  /**
+   * Keeps the sidebar primitive's own row sizes in the navigation, as the settings menus do, instead of the application
+   * menu's roomier rows (`.app-navigation` in `styles.css`).
+   */
+  readonly primitiveRows?: boolean;
+  /** Rows kept in view above the scrolling navigation, such as the settings' way back and search, set off by a line. */
+  readonly top?: ReactNode;
   readonly footer?: ReactNode;
   /** The accessible name of the sidebar, and the title of the phone's sheet. */
   readonly label: string;
 }): ReactElement {
   const { t } = useTranslation();
   const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
+  const { sidebarVariant } = useShellConfig();
   // A sheet left open on a phone must not reappear when the window narrows again after widening.
   useEffect(() => {
     if (!isMobile && openMobile) setOpenMobile(false);
@@ -122,8 +137,20 @@ export function AppSidebar({
   const content = (
     <>
       {header}
+      {top ? (
+        <>
+          <SidebarHeader className='shrink-0'>{top}</SidebarHeader>
+          {/* The primitive's full width plus its side margins would overflow the sidebar; keep equal margins instead. */}
+          <SidebarSeparator className='data-horizontal:w-auto' />
+        </>
+      ) : null}
       {/* The primitive hides the icon mode's overflow; a long menu still scrolls there. */}
-      <SidebarContent className='app-navigation group-data-[collapsible=icon]:overflow-y-auto'>
+      <SidebarContent
+        className={cn(
+          !primitiveRows && 'app-navigation',
+          'group-data-[collapsible=icon]:overflow-y-auto',
+        )}
+      >
         {children}
       </SidebarContent>
       {footer}
@@ -163,7 +190,12 @@ export function AppSidebar({
     );
 
   return (
-    <Sidebar collapsible='icon' role='complementary' aria-label={label}>
+    <Sidebar
+      collapsible='icon'
+      variant={sidebarVariant}
+      role='complementary'
+      aria-label={label}
+    >
       {content}
       {/* The primitive's edge handle; its built-in label is untranslated, and the props given here replace it. */}
       <SidebarRail aria-label={railLabel} title={railLabel} />

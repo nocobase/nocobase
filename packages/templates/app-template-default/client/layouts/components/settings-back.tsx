@@ -4,8 +4,6 @@ import type { ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import {
-  SidebarGroup,
-  SidebarGroupContent,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -18,7 +16,7 @@ import {
   readSettingsReturn,
 } from '../../routing/settings-shell.js';
 
-/** The first entry of the system and personal settings navigations: back to where the viewer came from. */
+/** The first row above the system and personal settings menus: back to where the viewer came from. */
 export function SettingsBack(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
@@ -31,27 +29,23 @@ export function SettingsBack(): ReactElement {
       ? readSettingsReturn()
       : '/';
   return (
-    <SidebarGroup>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              render={
-                <Link
-                  to={to}
-                  onClick={() => {
-                    if (isMobile) setOpenMobile(false);
-                  }}
-                />
-              }
-              tooltip={{ children: label, role: 'tooltip', sideOffset: 8 }}
-            >
-              <ArrowLeft />
-              <span>{label}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          render={
+            <Link
+              to={to}
+              onClick={() => {
+                if (isMobile) setOpenMobile(false);
+              }}
+            />
+          }
+          tooltip={{ children: label, role: 'tooltip', sideOffset: 8 }}
+        >
+          <ArrowLeft />
+          <span>{label}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }
