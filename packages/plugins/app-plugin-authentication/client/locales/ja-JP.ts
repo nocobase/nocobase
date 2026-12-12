@@ -162,6 +162,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       providers: '{{names}} でサインイン',
       noProviders: '外部サービスのサインインボタン',
       noButton: '設定済み、サインインページにボタンなし',
+      notRendered: '有効ですが、サインインページに表示されていません',
       hidden: '表示しない',
     },
     registration: {

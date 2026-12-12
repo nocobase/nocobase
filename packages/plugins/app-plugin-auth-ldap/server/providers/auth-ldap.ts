@@ -140,11 +140,26 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
           signInEntry: true,
           detailsPath: LDAP_SETTINGS_PATH,
           // Read each time the settings page asks, so a reloaded configuration shows at once. On only while the
-          // endpoint is really installed in auth.plugins and ldap.enabled is set.
-          describe: () =>
-            service.endpointInstalled() && service.settings().enabled
-              ? { status: 'enabled', configPath: 'ldap.enabled' }
-              : { status: 'notConfigured' },
+          // endpoint is really installed in auth.plugins and ldap.enabled is set. The tab is named by ldap.label and
+          // ldap.labels, which the settings page shows for the sign-in page entry.
+          describe: () => {
+            const settings = service.settings();
+            if (!(service.endpointInstalled() && settings.enabled))
+              return { status: 'notConfigured' };
+            const { label, labels } = settings;
+            return {
+              status: 'enabled',
+              configPath: 'ldap.enabled',
+              ...(label || labels
+                ? {
+                    entryLabel: {
+                      ...(label ? { label } : {}),
+                      ...(labels ? { labels } : {}),
+                    },
+                  }
+                : {}),
+            };
+          },
         }),
       );
     // An ldap() made for another application, or without a runtime, would serve sign-ins with another application's

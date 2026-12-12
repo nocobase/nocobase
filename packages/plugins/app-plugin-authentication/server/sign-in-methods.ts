@@ -1,10 +1,15 @@
-import type { SignInMethodText } from '../shared/settings.js';
+import type { SignInEntryLabel, SignInMethodText } from '../shared/settings.js';
 
 /** What a sign-in method reports about itself, read each time the settings page asks. */
 export interface SignInMethodState {
   readonly status: 'enabled' | 'notConfigured';
   /** The configuration path that turns it on, such as `auth.plugins`; the page shows where its value comes from. */
   readonly configPath?: string;
+  /**
+   * The name the application configured for the method's entry on the sign-in page, such as LDAP's `ldap.label`; the
+   * settings page lists the entry under it instead of the method's title.
+   */
+  readonly entryLabel?: SignInEntryLabel;
 }
 
 /**
@@ -18,7 +23,11 @@ export interface SignInMethodDefinition {
   readonly description?: SignInMethodText;
   /** The configuration that turns it on, as code or a configuration path, such as `apiKey()`. */
   readonly config?: string;
-  /** Whether the method adds an entry to the sign-in page. */
+  /**
+   * Whether the method has an entry on the sign-in page, such as a tab or a button. The application's sign-in page
+   * renders it, and declares so with `authentication({ signInMethods: [id] })` on the client; the settings page then
+   * lists it as shown, and as enabled but not shown while the application declares other methods only.
+   */
   readonly signInEntry?: boolean;
   /** An application path where the method is managed, such as `/me/api-keys`. */
   readonly detailsPath?: string;

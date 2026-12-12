@@ -165,6 +165,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       providers: 'Войти через {{names}}',
       noProviders: 'Кнопки входа через сторонние сервисы',
       noButton: 'настроено, кнопки на странице входа нет',
+      notRendered: 'включено, но ваша страница входа его не показывает',
       hidden: 'не показывается',
     },
     registration: {

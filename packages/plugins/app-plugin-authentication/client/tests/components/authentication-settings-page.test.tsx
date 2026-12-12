@@ -20,6 +20,13 @@ const permission = vi.hoisted(() => ({
   check: undefined as undefined | (() => Promise<boolean>),
 }));
 const copied = vi.hoisted(() => ({ text: [] as string[] }));
+const declared = vi.hoisted(() => ({
+  settings: { signInButtons: ['acme-sso'] } as {
+    signInButtons: readonly string[];
+    signInMethods?: readonly string[];
+  },
+  locale: 'en-US',
+}));
 
 /** The plugin's resources with interpolation and `_other` plurals, as its `t` resolves them. */
 function translate(key: string, values: Record<string, unknown> = {}): string {
@@ -40,7 +47,7 @@ function translate(key: string, values: Record<string, unknown> = {}): string {
 
 vi.mock('@nocobase/i18n/client', () => ({
   useTranslation: () => ({ t: translate }),
-  useLocale: () => ({ locale: 'en-US' }),
+  useLocale: () => ({ locale: declared.locale }),
 }));
 vi.mock('@nocobase/app-client', () => {
   const services = {
@@ -49,7 +56,7 @@ vi.mock('@nocobase/app-client', () => {
       permission.check !== undefined,
     resolve: (token: unknown) =>
       token === authenticationClientSettingsToken
-        ? { signInButtons: ['acme-sso'] }
+        ? declared.settings
         : permission.check,
   };
   return {
@@ -275,6 +282,86 @@ describe('what the sign-in page shows', () => {
       'Sign in with acme-sso',
       'Sign in with github (configured, no button on the sign-in page)',
     ]);
+  });
+
+  describe('when the application declares the methods its sign-in page renders', () => {
+    const ldap: AuthenticationSignInMethod = {
+      id: 'ldap',
+      title: {
+        key: 'method.title',
+        ns: '@nocobase/app-plugin-auth-ldap',
+        defaultValue: 'LDAP / Active Directory',
+      },
+      status: 'enabled',
+      signInEntry: true,
+      entryLabel: {
+        label: 'Contoso AD',
+        labels: { 'zh-CN': 'Contoso 域账号' },
+      },
+      providers: [],
+    };
+    const withDeclaration = (
+      signInMethods: readonly string[],
+      run: () => void,
+    ) => {
+      const previous = declared.settings;
+      declared.settings = { signInButtons: ['acme-sso'], signInMethods };
+      try {
+        run();
+      } finally {
+        declared.settings = previous;
+        declared.locale = 'en-US';
+      }
+    };
+
+    it('lists a declared method under the name the application configured', () => {
+      i18n.resource = enUS;
+      withDeclaration(['ldap'], () => {
+        show(
+          <MethodsTab
+            settings={{
+              ...settings,
+              methods: [ldap, method('sso', 'sso', [])],
+            }}
+          />,
+        );
+        expect(entries().slice(3)).toEqual(['Contoso AD']);
+      });
+    });
+
+    it('marks an enabled method the sign-in page does not render', () => {
+      i18n.resource = enUS;
+      withDeclaration([], () => {
+        show(
+          <MethodsTab
+            settings={{
+              ...settings,
+              methods: [ldap, platform, method('sso', 'sso', [])],
+            }}
+          />,
+        );
+        expect(entries().slice(3)).toEqual([
+          'Contoso AD (enabled, but your sign-in page doesn’t show it)',
+          'Platform single sign-on (enabled, but your sign-in page doesn’t show it)',
+        ]);
+      });
+    });
+
+    it('names the entry in the reader’s language', () => {
+      i18n.resource = zhCN;
+      withDeclaration(['ldap'], () => {
+        declared.locale = 'zh-CN';
+        show(
+          <MethodsTab
+            settings={{
+              ...settings,
+              methods: [ldap, method('sso', 'sso', [])],
+            }}
+          />,
+        );
+        expect(entries().slice(3)).toEqual(['Contoso 域账号']);
+      });
+    });
   });
 
   it('says third-party sign-in is not shown when nothing adds an entry', () => {

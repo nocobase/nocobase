@@ -39,9 +39,13 @@ export class AuthenticationServiceProvider extends ServiceProvider<ClientApplica
     });
     const options = (this.context?.options ?? {}) as {
       readonly signInButtons?: readonly string[];
+      readonly signInMethods?: readonly string[];
     };
     this.app.container.singleton(authenticationClientSettingsToken, () => ({
       signInButtons: options.signInButtons ?? [],
+      ...(options.signInMethods
+        ? { signInMethods: options.signInMethods }
+        : {}),
     }));
     this.app.container.singleton(
       authenticationClientToken,

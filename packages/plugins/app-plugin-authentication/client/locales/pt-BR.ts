@@ -164,6 +164,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       providers: 'Entrar com {{names}}',
       noProviders: 'Botões de login de terceiros',
       noButton: 'configurado, sem botão na página de login',
+      notRendered: 'ativado, mas sua página de login não o exibe',
       hidden: 'não exibido',
     },
     registration: {

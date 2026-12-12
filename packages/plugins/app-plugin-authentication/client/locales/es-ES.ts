@@ -164,6 +164,7 @@ const esES: LocaleResource<typeof enUS> = {
       providers: 'Iniciar sesión con {{names}}',
       noProviders: 'Botones de inicio de sesión de terceros',
       noButton: 'configurado, sin botón en la página de inicio de sesión',
+      notRendered: 'activado, pero tu página de inicio de sesión no lo muestra',
       hidden: 'no se muestra',
     },
     registration: {

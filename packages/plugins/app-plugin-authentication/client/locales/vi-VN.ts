@@ -159,6 +159,7 @@ const viVN: LocaleResource<typeof enUS> = {
       providers: 'Đăng nhập bằng {{names}}',
       noProviders: 'Nút đăng nhập bằng bên thứ ba',
       noButton: 'đã cấu hình, không có nút trên trang đăng nhập',
+      notRendered: 'đã bật, nhưng trang đăng nhập của bạn không hiển thị',
       hidden: 'không hiển thị',
     },
     registration: {
