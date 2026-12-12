@@ -12,7 +12,9 @@ import {
   type EnvironmentMapping,
 } from '@nocobase/app-server/config';
 
-import { unknownPlaceholders } from './directory/escape.js';
+import { dnKey } from './directory/dn.js';
+import { unknownPlaceholders, usesPlaceholder } from './directory/escape.js';
+import { parseLdapUrl } from './directory/url.js';
 
 /** The kind of directory, which picks the defaults for every setting left out. */
 export type LdapDirectoryType = 'activeDirectory' | 'openldap';
@@ -20,9 +22,12 @@ export type LdapDirectoryType = 'activeDirectory' | 'openldap';
 /** Where a user's groups come from. */
 export type LdapGroupMode = 'memberOf' | 'search' | 'none';
 
+/** The stable identifiers a directory user can be linked by. */
+export type LdapIdentifierAttribute = 'objectGUID' | 'entryUUID' | 'dn';
+
 /** One group and the permission sets its members hold. */
 export interface LdapGroupMapping {
-  /** The group's DN, or its name (the value of its first RDN, such as `CN=Sales,...` → `Sales`). */
+  /** The group's full DN; its name (the value of its first RDN) only with `groups.matchByName`. */
   readonly group: string;
   readonly permissionSets: readonly string[];
 }
@@ -39,22 +44,29 @@ export interface LdapConfig {
   readonly directoryType?: LdapDirectoryType;
   /** The `account.providerId` that links users to this directory. Change it only before the first sign-in. */
   readonly providerId?: string;
-  /** One or more `ldap://` or `ldaps://` URLs, tried in order until one connects. */
+  /** One or more `ldap://` or `ldaps://` URLs, each a host and an optional port, tried in order while one cannot be reached. */
   readonly url?: string | readonly string[];
-  /** Upgrades an `ldap://` connection with StartTLS before anything is sent. */
+  /** Upgrades every `ldap://` connection with StartTLS before anything is sent. */
   readonly startTls?: boolean;
+  /**
+   * Accepts unencrypted `ldap://` servers and `tls.rejectUnauthorized: false`, which let passwords cross the network in
+   * clear text or reach an unverified server. Off by default; meant only for a test directory.
+   */
+  readonly allowInsecureTransport?: boolean;
   readonly tls?: {
     /** PEM text of the CA certificates to trust, or the path of a PEM file. The system CAs are used without it. */
     readonly ca?: string;
-    /** Refuses a server certificate the CAs do not vouch for. Turn it off only to diagnose. */
+    /** Refuses a server certificate the CAs do not vouch for. Turning it off needs `allowInsecureTransport`. */
     readonly rejectUnauthorized?: boolean;
     /** The host name to check the certificate against when the URL names the server another way, such as by IP. */
     readonly serverName?: string;
   };
-  /** Milliseconds to wait for the TCP and TLS connection. */
+  /** Milliseconds to wait for the TCP and TLS connection to one server. */
   readonly connectTimeout?: number;
   /** Milliseconds to wait for each LDAP operation. */
   readonly timeout?: number;
+  /** Milliseconds one sign-in or connection test may take in all, across every server and search. */
+  readonly deadline?: number;
   /** The service account that searches for users. Leave out to search anonymously. */
   readonly bindDn?: string;
   readonly bindPassword?: string;
@@ -71,7 +83,7 @@ export interface LdapConfig {
    */
   readonly userDnTemplate?: string;
   readonly attributes?: {
-    /** The stable identifier users are linked by: `objectGUID`, `entryUUID`, or `dn`. */
+    /** The stable identifier users are linked by: `objectGUID`, `entryUUID`, or `dn` (which changes on renames). */
     readonly id?: string;
     readonly username?: string;
     readonly email?: string;
@@ -87,8 +99,10 @@ export interface LdapConfig {
      * default: whoever controls that attribute in the directory takes over the local account.
      */
     readonly linkExistingBy?: readonly ('username' | 'email')[];
-    /** Copies the mapped name and email onto the NocoBase user at every sign-in. */
-    readonly updateOnSignIn?: boolean;
+    /** Copies the directory's name onto the NocoBase user at every sign-in. */
+    readonly syncName?: boolean;
+    /** Copies the directory's email onto the NocoBase user at every sign-in, replacing its recovery address. */
+    readonly syncEmail?: boolean;
     /** Permission sets given to users created by LDAP sign-in, besides the application's default. */
     readonly defaultPermissionSets?: readonly string[];
   };
@@ -100,8 +114,13 @@ export interface LdapConfig {
     readonly nested?: boolean;
     /** Where groups are searched in `search` mode, or for nested groups; the user search base by default. */
     readonly searchBase?: string;
-    /** The filter for a user's groups in `search` mode; `{{dn}}` is the user's DN, `{{username}}` the typed name. */
+    /** The filter for a user's groups in `search` mode; it must use `{{dn}}` or `{{username}}`. */
     readonly searchFilter?: string;
+    /**
+     * Lets a mapping name a group by the value of its first RDN instead of its full DN. Every group of that name, in
+     * any organizational unit, then matches. Off by default.
+     */
+    readonly matchByName?: boolean;
     /**
      * Permission sets each group's members hold. At every sign-in a user gets exactly the sets of their groups among
      * those listed here; sets not listed here are left alone.
@@ -118,6 +137,7 @@ export interface LdapSettings {
   readonly providerId: string;
   readonly urls: readonly string[];
   readonly startTls: boolean;
+  readonly allowInsecureTransport: boolean;
   readonly tls: {
     readonly ca?: string;
     readonly rejectUnauthorized: boolean;
@@ -125,6 +145,7 @@ export interface LdapSettings {
   };
   readonly connectTimeout: number;
   readonly timeout: number;
+  readonly deadline: number;
   readonly bindDn?: string;
   readonly bindPassword?: string;
   readonly userSearch: {
@@ -134,7 +155,7 @@ export interface LdapSettings {
   };
   readonly userDnTemplate?: string;
   readonly attributes: {
-    readonly id: string;
+    readonly id: LdapIdentifierAttribute;
     readonly username: string;
     readonly email: string;
     readonly name: string;
@@ -143,7 +164,8 @@ export interface LdapSettings {
   readonly users: {
     readonly autoCreate: boolean;
     readonly linkExistingBy: readonly ('username' | 'email')[];
-    readonly updateOnSignIn: boolean;
+    readonly syncName: boolean;
+    readonly syncEmail: boolean;
     readonly defaultPermissionSets: readonly string[];
   };
   readonly groups: {
@@ -152,6 +174,7 @@ export interface LdapSettings {
     readonly nested: boolean;
     readonly searchBase?: string;
     readonly searchFilter: string;
+    readonly matchByName: boolean;
     readonly mappings: readonly LdapGroupMapping[];
   };
 }
@@ -202,7 +225,13 @@ export const DIRECTORY_DEFAULTS: Readonly<
 export const DEFAULT_CONNECT_TIMEOUT = 5_000;
 /** The default operation timeout, in milliseconds. */
 export const DEFAULT_TIMEOUT = 10_000;
+/** The default budget of one sign-in or connection test, in milliseconds. */
+export const DEFAULT_DEADLINE = 20_000;
 export const DEFAULT_PROVIDER_ID = 'ldap';
+/** The id of the Better Auth plugin `ldap()` makes; an application's `auth.plugins` holds at most one. */
+export const LDAP_PLUGIN_ID = 'ldap';
+/** The most servers one configuration may list. */
+export const MAX_SERVERS = 10;
 
 /** The `ldap` fields the browser may read: whether the sign-in page shows the method, and its name there. */
 export const LDAP_PUBLIC_PATHS: readonly string[] = ['enabled', 'label'];
@@ -226,13 +255,18 @@ export const LDAP_ENVIRONMENT: Readonly<Record<string, EnvironmentMapping>> = {
     description: 'Upgrade ldap:// connections with StartTLS.',
     required: false,
   }),
+  LDAP_ALLOW_INSECURE_TRANSPORT: envBoolean('allowInsecureTransport', {
+    description:
+      'Accept unencrypted ldap:// servers and unverified certificates. Only for a test directory.',
+    required: false,
+  }),
   LDAP_TLS_CA: envString('tls.ca', {
     description: 'PEM CA certificates, or the path of a PEM file, to trust.',
     required: false,
   }),
   LDAP_TLS_REJECT_UNAUTHORIZED: envBoolean('tls.rejectUnauthorized', {
     description:
-      'Refuse untrusted server certificates (default true). Set false only to diagnose.',
+      'Refuse untrusted server certificates (default true). Turning it off needs LDAP_ALLOW_INSECURE_TRANSPORT.',
     required: false,
   }),
   LDAP_CONNECT_TIMEOUT: envInteger('connectTimeout', {
@@ -267,9 +301,14 @@ export const LDAP_ENVIRONMENT: Readonly<Record<string, EnvironmentMapping>> = {
   }),
 };
 
-const URL_PATTERN = /^ldaps?:\/\/[^\s/?#]+(?::\d{1,5})?\/?$/iu;
 const PROVIDER_ID = /^[a-z][a-z0-9-]{0,63}$/u;
 const ATTRIBUTE = /^(?:[A-Za-z][A-Za-z0-9-]*|\d+(?:\.\d+)+)$/u;
+const IDENTIFIERS: Readonly<Record<string, LdapIdentifierAttribute>> = {
+  objectguid: 'objectGUID',
+  entryuuid: 'entryUUID',
+  dn: 'dn',
+  distinguishedname: 'dn',
+};
 
 function asList(value: string | readonly string[] | undefined): string[] {
   if (value === undefined) return [];
@@ -279,8 +318,15 @@ function asList(value: string | readonly string[] | undefined): string[] {
 }
 
 function text(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
+  const trimmed = typeof value === 'string' ? value.trim() : undefined;
   return trimmed ? trimmed : undefined;
+}
+
+/** The supported identifier an `attributes.id` value names, or `undefined` for an unsupported one. */
+export function identifierAttribute(
+  value: string,
+): LdapIdentifierAttribute | undefined {
+  return IDENTIFIERS[value.trim().toLowerCase()];
 }
 
 /** Applies the defaults of the directory type to every setting left out. Does not validate. */
@@ -300,6 +346,7 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
       ? defaults.attributes.phone
       : text(attributes.phone);
   const searchBase = text(config.groups?.searchBase);
+  const id = text(attributes.id);
   return {
     enabled: config.enabled === true,
     ...(label ? { label } : {}),
@@ -307,6 +354,7 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
     providerId: text(config.providerId) ?? DEFAULT_PROVIDER_ID,
     urls: asList(config.url),
     startTls: config.startTls === true,
+    allowInsecureTransport: config.allowInsecureTransport === true,
     tls: {
       ...(ca ? { ca } : {}),
       rejectUnauthorized: config.tls?.rejectUnauthorized !== false,
@@ -314,6 +362,7 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
     },
     connectTimeout: config.connectTimeout ?? DEFAULT_CONNECT_TIMEOUT,
     timeout: config.timeout ?? DEFAULT_TIMEOUT,
+    deadline: config.deadline ?? DEFAULT_DEADLINE,
     ...(bindDn ? { bindDn } : {}),
     ...(config.bindPassword ? { bindPassword: config.bindPassword } : {}),
     userSearch: {
@@ -323,7 +372,8 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
     },
     ...(userDnTemplate ? { userDnTemplate } : {}),
     attributes: {
-      id: text(attributes.id) ?? defaults.attributes.id,
+      // An unsupported identifier is a configuration error; the default stands in until it is fixed.
+      id: (id && identifierAttribute(id)) || defaults.attributes.id,
       username: text(attributes.username) ?? defaults.attributes.username,
       email: text(attributes.email) ?? defaults.attributes.email,
       name: text(attributes.name) ?? defaults.attributes.name,
@@ -332,7 +382,8 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
     users: {
       autoCreate: config.users?.autoCreate !== false,
       linkExistingBy: [...new Set(config.users?.linkExistingBy ?? [])],
-      updateOnSignIn: config.users?.updateOnSignIn !== false,
+      syncName: config.users?.syncName !== false,
+      syncEmail: config.users?.syncEmail === true,
       defaultPermissionSets: [
         ...new Set(config.users?.defaultPermissionSets ?? []),
       ],
@@ -343,6 +394,7 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
       nested: config.groups?.nested === true,
       ...(searchBase ? { searchBase } : {}),
       searchFilter: text(config.groups?.searchFilter) ?? defaults.groupFilter,
+      matchByName: config.groups?.matchByName === true,
       mappings: (config.groups?.mappings ?? []).map((mapping) => ({
         group: mapping.group.trim(),
         permissionSets: [...new Set(mapping.permissionSets)],
@@ -351,31 +403,139 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
   };
 }
 
-/** The problems with a configuration, as `[path, message]` pairs relative to the section. Empty when it is usable. */
+/** The English text of every configuration issue, by code; the settings page shows a translation of the same text. */
+export const LDAP_ISSUE_MESSAGES = {
+  BOOLEAN: 'must be true or false.',
+  TEXT: 'must be text.',
+  ONE_OF: 'must be one of: {{values}}.',
+  PROVIDER_ID:
+    'must start with a lower-case letter and hold only lower-case letters, digits and hyphens (at most 64).',
+  NUMBER_RANGE: 'must be a whole number from {{min}} to {{max}}.',
+  URL_LIST: 'must be a URL or a list of URLs.',
+  URL_INVALID:
+    'server {{index}} is not an ldap:// or ldaps:// URL made of a host and an optional port; it must hold no user name, password, path, query or fragment.',
+  URL_TOO_MANY: 'lists more than {{max}} servers.',
+  URL_INSECURE:
+    'server {{index}} is unencrypted ldap:// without startTls, so passwords would cross the network in clear text. Use ldaps:// or startTls, or set allowInsecureTransport for a test directory.',
+  STARTTLS_WITH_LDAPS:
+    'applies to ldap:// URLs only; an ldaps:// URL is already encrypted.',
+  CERTIFICATE_UNCHECKED:
+    'is false, so anyone between the application and the directory can read passwords. Configure tls.ca instead, or set allowInsecureTransport for a test directory.',
+  INSECURE_ALLOWED:
+    'is on: passwords may cross the network unencrypted or reach an unverified server. Use it only with a test directory.',
+  PLACEHOLDER_UNKNOWN:
+    'uses the placeholder {{name}}; only {{allowed}} can be used.',
+  PLACEHOLDER_MISSING:
+    'must use {{placeholders}}, or every sign-in matches the same entries.',
+  FILTER_SHAPE: 'must be one parenthesized LDAP filter.',
+  ATTRIBUTE_NAME: 'must be an attribute name.',
+  IDENTIFIER_UNSUPPORTED:
+    'must be objectGUID, entryUUID or dn; other attributes, binary ones such as objectSid among them, are not supported identifiers.',
+  IDENTIFIER_MUTABLE:
+    'is dn: a DN changes when the entry is renamed or moved, and may later name another entry. Prefer objectGUID or entryUUID.',
+  LINK_ATTRIBUTES: 'must be a list of username and email.',
+  PERMISSION_SETS: 'must be a list of permission set keys.',
+  MAPPINGS: 'must be a list of { group, permissionSets }.',
+  MAPPING_NOT_DN:
+    'entry {{index}} names a group by name; write the group’s full DN, or turn on groups.matchByName.',
+  MAPPING_INVALID_DN: 'entry {{index}} is not a valid DN.',
+  MATCH_BY_NAME:
+    'is on: a mapping by name matches every group of that name, in any organizational unit. Prefer full DNs.',
+  REQUIRED: 'is required while LDAP is enabled.',
+  SEARCH_BASE_REQUIRED:
+    'is required while LDAP is enabled, unless userDnTemplate is set.',
+  BIND_PASSWORD_REQUIRED: 'is required with bindDn; set LDAP_BIND_PASSWORD.',
+  NESTED_NEEDS_AD:
+    'needs Active Directory; other directories have no transitive membership rule.',
+  CA_UNREADABLE: 'is neither PEM text nor a readable file.',
+  AUTHORIZATION_MISSING:
+    'needs the authorization plugin to assign permission sets; register it or remove the setting.',
+  ENDPOINT_MISSING:
+    'is true, but auth.plugins has no ldap() plugin. Add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
+  ENDPOINT_DUPLICATE: 'is true, but auth.plugins holds more than one ldap().',
+} as const;
+
+/** What a configuration issue is about, as a stable code the settings page translates. */
+export type LdapIssueCode = keyof typeof LDAP_ISSUE_MESSAGES;
+
+/** One problem with the `ldap` section. Never quotes a configured value, which may hold a credential. */
+export interface LdapConfigIssue {
+  readonly level: 'error' | 'warning';
+  /** The setting, relative to the `ldap` section. */
+  readonly path: string;
+  readonly code: LdapIssueCode;
+  readonly params: Readonly<Record<string, string | number>>;
+  /** The English text, with the parameters filled in. */
+  readonly message: string;
+}
+
+/** What validation can know about the application beyond the `ldap` section. */
+export interface LdapConfigContext {
+  /** The Better Auth plugins in `auth.plugins`, when the authentication section is known. */
+  readonly authPlugins?: readonly unknown[];
+  /** Whether the authorization plugin is there to assign permission sets, when known. */
+  readonly authorizationAvailable?: boolean;
+}
+
+function issue(
+  level: LdapConfigIssue['level'],
+  path: string,
+  code: LdapIssueCode,
+  params: Readonly<Record<string, string | number>> = {},
+): LdapConfigIssue {
+  const message = LDAP_ISSUE_MESSAGES[code].replace(
+    /\{\{(\w+)\}\}/gu,
+    (_match, name: string) => String(params[name] ?? ''),
+  );
+  return { level, path, code, params, message };
+}
+
+/** The `ldap()` plugins in a list of Better Auth plugins. */
+export function countLdapPlugins(plugins: readonly unknown[]): number {
+  return plugins.filter(
+    (plugin) =>
+      typeof plugin === 'object' &&
+      plugin !== null &&
+      Reflect.get(plugin, 'id') === LDAP_PLUGIN_ID,
+  ).length;
+}
+
+/** The problems with a configuration, errors first. No error means it is usable. */
 export function ldapConfigIssues(
   config: LdapConfig,
-): readonly (readonly [string, string])[] {
-  const issues: [string, string][] = [];
-  const check = (condition: boolean, path: string, message: string): void => {
-    if (!condition) issues.push([path, message]);
+  context: LdapConfigContext = {},
+): readonly LdapConfigIssue[] {
+  const issues: LdapConfigIssue[] = [];
+  const error = (
+    condition: boolean,
+    path: string,
+    code: LdapIssueCode,
+    params?: Readonly<Record<string, string | number>>,
+  ): void => {
+    if (!condition) issues.push(issue('error', path, code, params));
   };
   const isBoolean = (value: unknown): boolean =>
     value === undefined || typeof value === 'boolean';
   const isText = (value: unknown): boolean =>
     value === undefined || typeof value === 'string';
-  for (const field of ['enabled', 'startTls'] as const)
-    check(isBoolean(config[field]), field, 'must be true or false.');
-  check(
+  for (const field of [
+    'enabled',
+    'startTls',
+    'allowInsecureTransport',
+  ] as const)
+    error(isBoolean(config[field]), field, 'BOOLEAN');
+  error(
     isBoolean(config.tls?.rejectUnauthorized),
     'tls.rejectUnauthorized',
-    'must be true or false.',
+    'BOOLEAN',
   );
-  check(
+  error(
     config.directoryType === undefined ||
       config.directoryType === 'activeDirectory' ||
       config.directoryType === 'openldap',
     'directoryType',
-    'must be activeDirectory or openldap.',
+    'ONE_OF',
+    { values: 'activeDirectory, openldap' },
   );
   for (const field of [
     'label',
@@ -384,53 +544,63 @@ export function ldapConfigIssues(
     'bindPassword',
     'userDnTemplate',
   ] as const)
-    check(isText(config[field]), field, 'must be a string.');
+    error(isText(config[field]), field, 'TEXT');
+  for (const field of ['ca', 'serverName'] as const)
+    error(isText(config.tls?.[field]), `tls.${field}`, 'TEXT');
   if (typeof config.providerId === 'string')
-    check(
+    error(
       PROVIDER_ID.test(config.providerId.trim()),
       'providerId',
-      'must start with a lower-case letter and hold only lower-case letters, digits and hyphens (at most 64).',
+      'PROVIDER_ID',
     );
-  for (const field of ['connectTimeout', 'timeout'] as const) {
+  const ranges = {
+    connectTimeout: [100, 120_000],
+    timeout: [100, 120_000],
+    deadline: [1_000, 300_000],
+  } as const;
+  for (const [field, [min, max]] of Object.entries(ranges) as [
+    keyof typeof ranges,
+    readonly [number, number],
+  ][]) {
     const value = config[field];
-    check(
+    error(
       value === undefined ||
-        (Number.isInteger(value) && value >= 100 && value <= 120_000),
+        (Number.isInteger(value) && value >= min && value <= max),
       field,
-      'must be a whole number of milliseconds from 100 to 120000.',
+      'NUMBER_RANGE',
+      { min, max },
     );
   }
   const urlValue: unknown = config.url;
-  check(
+  const urlShape =
     urlValue === undefined ||
-      typeof urlValue === 'string' ||
-      (Array.isArray(urlValue) &&
-        urlValue.every((item) => typeof item === 'string')),
-    'url',
-    'must be a URL or a list of URLs.',
+    typeof urlValue === 'string' ||
+    (Array.isArray(urlValue) &&
+      urlValue.every((item) => typeof item === 'string'));
+  error(urlShape, 'url', 'URL_LIST');
+  const urls = urlShape ? asList(urlValue) : [];
+  error(urls.length <= MAX_SERVERS, 'url', 'URL_TOO_MANY', {
+    max: MAX_SERVERS,
+  });
+  const endpoints = urls.map((url) => parseLdapUrl(url));
+  endpoints.forEach((parsed, index) =>
+    error('endpoint' in parsed, 'url', 'URL_INVALID', { index: index + 1 }),
   );
-  const urls =
-    typeof urlValue === 'string' || Array.isArray(urlValue)
-      ? asList(urlValue as string | string[])
-      : [];
-  for (const url of urls)
-    check(
-      URL_PATTERN.test(url),
-      'url',
-      `${JSON.stringify(url)} is not an ldap:// or ldaps:// URL with a host and an optional port.`,
-    );
   if (config.startTls === true)
-    check(
-      urls.every((url) => url.toLowerCase().startsWith('ldap://')),
+    error(
+      endpoints.every(
+        (parsed) => !('endpoint' in parsed) || !parsed.endpoint.secure,
+      ),
       'startTls',
-      'applies to ldap:// URLs only; an ldaps:// URL is already encrypted.',
+      'STARTTLS_WITH_LDAPS',
     );
-  check(
+  error(
     config.userSearch?.scope === undefined ||
       config.userSearch.scope === 'sub' ||
       config.userSearch.scope === 'one',
     'userSearch.scope',
-    'must be sub or one.',
+    'ONE_OF',
+    { values: 'sub, one' },
   );
   // A blank template is the same as leaving it out.
   if (
@@ -439,140 +609,200 @@ export function ldapConfigIssues(
   ) {
     const filter = config.userSearch.filter;
     for (const name of unknownPlaceholders(filter, 'userFilter'))
-      issues.push([
-        'userSearch.filter',
-        `uses {{${name}}}; only {{username}} is available.`,
-      ]);
-    check(
-      /\{\{\s*username\s*\}\}/u.test(filter),
+      issues.push(
+        issue('error', 'userSearch.filter', 'PLACEHOLDER_UNKNOWN', {
+          name,
+          allowed: '{{username}}',
+        }),
+      );
+    error(
+      usesPlaceholder(filter, ['username']),
       'userSearch.filter',
-      'must contain {{username}}, or every sign-in matches the same entries.',
+      'PLACEHOLDER_MISSING',
+      { placeholders: '{{username}}' },
     );
-    check(
-      balancedFilter(filter),
-      'userSearch.filter',
-      'must be one parenthesized LDAP filter.',
-    );
+    error(balancedFilter(filter), 'userSearch.filter', 'FILTER_SHAPE');
   }
   if (
     typeof config.userDnTemplate === 'string' &&
     config.userDnTemplate.trim()
   ) {
     for (const name of unknownPlaceholders(config.userDnTemplate, 'userDn'))
-      issues.push([
-        'userDnTemplate',
-        `uses {{${name}}}; only {{username}} is available.`,
-      ]);
-    check(
-      /\{\{\s*username\s*\}\}/u.test(config.userDnTemplate),
+      issues.push(
+        issue('error', 'userDnTemplate', 'PLACEHOLDER_UNKNOWN', {
+          name,
+          allowed: '{{username}}',
+        }),
+      );
+    error(
+      usesPlaceholder(config.userDnTemplate, ['username']),
       'userDnTemplate',
-      'must contain {{username}}.',
+      'PLACEHOLDER_MISSING',
+      { placeholders: '{{username}}' },
     );
   }
   if (
     typeof config.groups?.searchFilter === 'string' &&
     config.groups.searchFilter.trim()
-  )
-    for (const name of unknownPlaceholders(
-      config.groups.searchFilter,
-      'groupFilter',
-    ))
-      issues.push([
-        'groups.searchFilter',
-        `uses {{${name}}}; only {{dn}} and {{username}} are available.`,
-      ]);
-  check(
+  ) {
+    const filter = config.groups.searchFilter;
+    for (const name of unknownPlaceholders(filter, 'groupFilter'))
+      issues.push(
+        issue('error', 'groups.searchFilter', 'PLACEHOLDER_UNKNOWN', {
+          name,
+          allowed: '{{dn}}, {{username}}',
+        }),
+      );
+    // A filter without the user in it returns the same groups for everybody, and grants their permission sets.
+    error(
+      usesPlaceholder(filter, ['dn', 'username']),
+      'groups.searchFilter',
+      'PLACEHOLDER_MISSING',
+      { placeholders: '{{dn}} or {{username}}' },
+    );
+    error(balancedFilter(filter), 'groups.searchFilter', 'FILTER_SHAPE');
+  }
+  error(
     config.groups?.mode === undefined ||
       ['memberOf', 'search', 'none'].includes(config.groups.mode),
     'groups.mode',
-    'must be memberOf, search or none.',
+    'ONE_OF',
+    { values: 'memberOf, search, none' },
   );
-  for (const [field, value] of Object.entries(config.attributes ?? {}))
-    check(
+  for (const [field, value] of Object.entries(config.attributes ?? {})) {
+    const valid =
       value === undefined ||
-        (typeof value === 'string' &&
-          (value.trim() === '' || ATTRIBUTE.test(value.trim()))),
-      `attributes.${field}`,
-      'must be an attribute name.',
-    );
+      (typeof value === 'string' &&
+        (value.trim() === '' || ATTRIBUTE.test(value.trim())));
+    error(valid, `attributes.${field}`, 'ATTRIBUTE_NAME');
+    if (field === 'id' && valid && typeof value === 'string' && value.trim())
+      error(
+        identifierAttribute(value) !== undefined,
+        'attributes.id',
+        'IDENTIFIER_UNSUPPORTED',
+      );
+  }
   const linkExistingBy: unknown = config.users?.linkExistingBy;
-  check(
+  error(
     linkExistingBy === undefined ||
       (Array.isArray(linkExistingBy) &&
         linkExistingBy.every(
           (item) => item === 'username' || item === 'email',
         )),
     'users.linkExistingBy',
-    'must be a list of username and email.',
+    'LINK_ATTRIBUTES',
   );
-  check(
-    isBoolean(config.users?.autoCreate),
-    'users.autoCreate',
-    'must be true or false.',
-  );
-  check(
-    isBoolean(config.users?.updateOnSignIn),
-    'users.updateOnSignIn',
-    'must be true or false.',
-  );
-  check(
-    isBoolean(config.groups?.nested),
-    'groups.nested',
-    'must be true or false.',
-  );
+  for (const field of ['autoCreate', 'syncName', 'syncEmail'] as const)
+    error(isBoolean(config.users?.[field]), `users.${field}`, 'BOOLEAN');
+  for (const field of ['nested', 'matchByName'] as const)
+    error(isBoolean(config.groups?.[field]), `groups.${field}`, 'BOOLEAN');
   const sets: unknown = config.users?.defaultPermissionSets;
-  check(
+  error(
     sets === undefined ||
       (Array.isArray(sets) &&
         sets.every((item) => typeof item === 'string' && item.trim())),
     'users.defaultPermissionSets',
-    'must be a list of permission set keys.',
+    'PERMISSION_SETS',
   );
   const mappings: unknown = config.groups?.mappings;
-  check(
+  const mappingsValid =
     mappings === undefined ||
-      (Array.isArray(mappings) &&
-        mappings.every(
-          (mapping: unknown) =>
-            typeof mapping === 'object' &&
-            mapping !== null &&
-            typeof Reflect.get(mapping, 'group') === 'string' &&
-            String(Reflect.get(mapping, 'group')).trim() !== '' &&
-            Array.isArray(Reflect.get(mapping, 'permissionSets')) &&
-            (Reflect.get(mapping, 'permissionSets') as unknown[]).every(
-              (key) => typeof key === 'string' && key.trim(),
-            ),
-        )),
-    'groups.mappings',
-    'must be a list of { group, permissionSets }.',
-  );
-  if (issues.length || config.enabled !== true) return issues;
+    (Array.isArray(mappings) &&
+      mappings.every(
+        (mapping: unknown) =>
+          typeof mapping === 'object' &&
+          mapping !== null &&
+          typeof Reflect.get(mapping, 'group') === 'string' &&
+          String(Reflect.get(mapping, 'group')).trim() !== '' &&
+          Array.isArray(Reflect.get(mapping, 'permissionSets')) &&
+          (Reflect.get(mapping, 'permissionSets') as unknown[]).every(
+            (key) => typeof key === 'string' && key.trim(),
+          ),
+      ));
+  error(mappingsValid, 'groups.mappings', 'MAPPINGS');
+  if (mappingsValid && Array.isArray(mappings))
+    (mappings as readonly LdapGroupMapping[]).forEach((mapping, index) => {
+      const group = mapping.group.trim();
+      if (group.includes('='))
+        error(
+          dnKey(group) !== undefined,
+          'groups.mappings',
+          'MAPPING_INVALID_DN',
+          { index: index + 1 },
+        );
+      else
+        error(
+          config.groups?.matchByName === true,
+          'groups.mappings',
+          'MAPPING_NOT_DN',
+          { index: index + 1 },
+        );
+    });
+  if (
+    issues.some((entry) => entry.level === 'error') ||
+    config.enabled !== true
+  )
+    return issues;
 
-  // Only an enabled directory needs a server and somewhere to find users.
+  // Only an enabled directory needs a server, somewhere to find users, a secure transport and its endpoint.
   const settings = resolveLdapSettings(config);
-  check(settings.urls.length > 0, 'url', 'is required while LDAP is enabled.');
-  check(
+  error(settings.urls.length > 0, 'url', 'REQUIRED');
+  error(
     Boolean(settings.userDnTemplate) || Boolean(settings.userSearch.base),
     'userSearch.base',
-    'is required while LDAP is enabled, unless userDnTemplate is set.',
+    'SEARCH_BASE_REQUIRED',
   );
-  check(
+  error(
     !settings.bindDn || Boolean(settings.bindPassword),
     'bindPassword',
-    'is required with bindDn; set LDAP_BIND_PASSWORD.',
+    'BIND_PASSWORD_REQUIRED',
   );
+  if (!settings.allowInsecureTransport) {
+    endpoints.forEach((parsed, index) =>
+      error(
+        !('endpoint' in parsed) || parsed.endpoint.secure || settings.startTls,
+        'url',
+        'URL_INSECURE',
+        { index: index + 1 },
+      ),
+    );
+    error(
+      settings.tls.rejectUnauthorized,
+      'tls.rejectUnauthorized',
+      'CERTIFICATE_UNCHECKED',
+    );
+  }
   if (settings.groups.nested)
-    check(
+    error(
       settings.directoryType === 'activeDirectory',
       'groups.nested',
-      'needs Active Directory; other directories have no transitive membership rule.',
+      'NESTED_NEEDS_AD',
     );
   if (settings.tls.ca && !settings.tls.ca.includes('-----BEGIN'))
-    check(
-      readableFile(settings.tls.ca),
-      'tls.ca',
-      'is neither PEM text nor a readable file.',
+    error(readableFile(settings.tls.ca), 'tls.ca', 'CA_UNREADABLE');
+  if (context.authorizationAvailable === false) {
+    error(
+      settings.users.defaultPermissionSets.length === 0,
+      'users.defaultPermissionSets',
+      'AUTHORIZATION_MISSING',
     );
+    error(
+      settings.groups.mappings.length === 0,
+      'groups.mappings',
+      'AUTHORIZATION_MISSING',
+    );
+  }
+  if (context.authPlugins) {
+    const count = countLdapPlugins(context.authPlugins);
+    error(count > 0, 'enabled', 'ENDPOINT_MISSING');
+    error(count <= 1, 'enabled', 'ENDPOINT_DUPLICATE');
+  }
+  if (settings.allowInsecureTransport)
+    issues.push(issue('warning', 'allowInsecureTransport', 'INSECURE_ALLOWED'));
+  if (settings.attributes.id === 'dn')
+    issues.push(issue('warning', 'attributes.id', 'IDENTIFIER_MUTABLE'));
+  if (settings.groups.matchByName && settings.groups.mappings.length)
+    issues.push(issue('warning', 'groups.matchByName', 'MATCH_BY_NAME'));
   return issues;
 }
 
@@ -612,32 +842,37 @@ export function readCertificateAuthority(
   return readFileSync(path.resolve(value), 'utf8');
 }
 
-/** The rules the `ldap` section is held to. */
+/** Reports the issues of a configuration to a validation context. */
+export function reportLdapConfigIssues(
+  config: LdapConfig | undefined,
+  context: Parameters<ConfigValidator<LdapConfig>>[1],
+  known: LdapConfigContext = {},
+): void {
+  for (const entry of ldapConfigIssues(config ?? {}, known)) {
+    if (entry.level === 'error') context.error(entry.path, entry.message);
+    else context.warning(entry.path, entry.message);
+  }
+}
+
+/** The rules the `ldap` section is held to; reads `auth.plugins` to check that the sign-in endpoint is installed. */
 export const validateLdapConfig: ConfigValidator<LdapConfig> = (
   config,
   context,
 ) => {
-  for (const [field, message] of ldapConfigIssues(config ?? {}))
-    context.error(field, message);
-  if (config?.tls?.rejectUnauthorized === false && config.enabled === true)
-    context.warning(
-      'tls.rejectUnauthorized',
-      'is false: the server certificate is not checked, so anyone between the application and the directory can read passwords. Configure tls.ca instead.',
-    );
-  if (
-    config?.enabled === true &&
-    asList(config.url).some((url) => url.toLowerCase().startsWith('ldap://')) &&
-    config.startTls !== true
-  )
-    context.warning(
-      'url',
-      'is an unencrypted ldap:// URL without startTls: passwords cross the network in clear text. Use ldaps:// or startTls.',
-    );
+  const auth: unknown = context.get?.('auth');
+  const plugins: unknown =
+    typeof auth === 'object' && auth !== null
+      ? Reflect.get(auth, 'plugins')
+      : undefined;
+  reportLdapConfigIssues(config, context, {
+    ...(Array.isArray(plugins) ? { authPlugins: plugins as unknown[] } : {}),
+  });
 };
 
 /**
  * Declares the `ldap` configuration section with its environment variables, validation and public fields. Register it
- * in the application's `server/config/index.ts` beside the other sections, as `ldap: defineLdapConfig()`.
+ * in the application's `server/config/index.ts` beside the other sections, as `ldap: defineLdapConfig()`. Its settings
+ * apply on a configuration reload without a restart: sign-in reads them on every request.
  */
 export function defineLdapConfig(
   defaults: LdapConfig = {},
@@ -647,5 +882,7 @@ export function defineLdapConfig(
     validate: validateLdapConfig,
     public: [...LDAP_PUBLIC_PATHS],
     env: LDAP_ENVIRONMENT,
+    apply: 'live',
+    secret: ['bindPassword'],
   });
 }

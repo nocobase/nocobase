@@ -8,8 +8,16 @@ export {
   type LdapSignInMethod,
 } from './sign-in.js';
 export { LDAP_SETTINGS_ROUTE_ID } from './routes.js';
+export {
+  LDAP_CONNECTION_TEST_PERMISSION,
+  useIssueText,
+  useLdapSettings,
+  useStageText,
+} from './settings-hooks.js';
 export { AUTH_LDAP_NAMESPACE } from './namespace.js';
 export type {
   LdapConnectionTestResult,
+  LdapConnectionTestStage,
+  LdapSettingsIssue,
   LdapSettingsView,
 } from '../shared/types.js';

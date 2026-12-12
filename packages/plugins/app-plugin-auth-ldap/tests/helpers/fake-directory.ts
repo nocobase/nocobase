@@ -4,10 +4,15 @@ import {
   type DirectoryProbe,
   type DirectoryUser,
   type LdapDirectoryAccess,
+  type LdapDirectoryFactory,
   type LdapSettings,
 } from '../../server/index.js';
 
-export interface FakeEntry extends DirectoryUser {
+export interface FakeEntry extends Omit<DirectoryUser, 'login' | 'username'> {
+  /** The name a person types; the directory's username attribute unless `directoryUsername` says otherwise. */
+  readonly username: string;
+  /** What the username attribute holds, or `null` when the entry has none. */
+  readonly directoryUsername?: string | null;
   readonly password: string;
   readonly disabled?: boolean;
 }
@@ -19,8 +24,11 @@ export interface FakeEntry extends DirectoryUser {
 export class FakeDirectory {
   public readonly entries: Map<string, FakeEntry> = new Map();
   public down = false;
+  /** An error every sign-in throws instead of answering, such as a raw transport error. */
+  public failWith?: Error;
   /** The settings each call was made with, newest last. */
   public readonly calls: LdapSettings[] = [];
+  private gate?: { size: number; waiting: (() => void)[] };
 
   public add(entry: FakeEntry): this {
     this.entries.set(entry.username.toLowerCase(), entry);
@@ -33,22 +41,52 @@ export class FakeDirectory {
     this.entries.set(username.toLowerCase(), { ...entry, ...change });
   }
 
-  public factory = (settings: LdapSettings): LdapDirectoryAccess => ({
+  /** Holds the next `size` sign-ins until all of them have reached the directory, then answers them together. */
+  public holdTogether(size: number): void {
+    this.gate = { size, waiting: [] };
+  }
+
+  private async passGate(): Promise<void> {
+    const gate = this.gate;
+    if (!gate) return;
+    await new Promise<void>((resolve) => {
+      gate.waiting.push(resolve);
+      if (gate.waiting.length === gate.size) {
+        this.gate = undefined;
+        for (const release of gate.waiting) release();
+      }
+    });
+  }
+
+  public factory: LdapDirectoryFactory = (
+    settings: LdapSettings,
+  ): LdapDirectoryAccess => ({
     authenticate: async (username, password) => {
       this.calls.push(settings);
       if (this.down)
-        throw new DirectoryUnavailableError(
-          'connect',
-          'The server refused the connection.',
-        );
+        throw new DirectoryUnavailableError('connect', 'CONNECTION_REFUSED');
+      if (this.failWith) throw this.failWith;
       if (!password) throw new DirectoryRefusedError('empty-password');
       const entry = this.entries.get(username.trim().toLowerCase());
       if (!entry) throw new DirectoryRefusedError('not-found');
       if (entry.disabled) throw new DirectoryRefusedError('disabled');
       if (entry.password !== password)
         throw new DirectoryRefusedError('invalid-credentials');
-      const { password: _password, disabled: _disabled, ...user } = entry;
-      return user;
+      await this.passGate();
+      const {
+        password: _password,
+        disabled: _disabled,
+        directoryUsername,
+        username: name,
+        ...user
+      } = entry;
+      const returned =
+        directoryUsername === null ? undefined : (directoryUsername ?? name);
+      return {
+        ...user,
+        login: username.trim(),
+        ...(returned ? { username: returned } : {}),
+      };
     },
     probe: async (): Promise<DirectoryProbe> => {
       this.calls.push(settings);
@@ -59,6 +97,8 @@ export class FakeDirectory {
               {
                 stage: 'connect',
                 status: 'failed',
+                code: 'CONNECTION_REFUSED',
+                params: {},
                 message: 'The server refused the connection.',
               },
             ],
@@ -66,7 +106,22 @@ export class FakeDirectory {
         : {
             ok: true,
             url: settings.urls[0],
-            stages: [{ stage: 'connect', status: 'ok', message: 'Connected.' }],
+            stages: [
+              {
+                stage: 'connect',
+                status: 'ok',
+                code: 'CONNECTED',
+                params: { url: settings.urls[0] ?? '' },
+                message: `Connected to ${settings.urls[0]}.`,
+              },
+              {
+                stage: 'search',
+                status: 'ok',
+                code: 'USER_FOUND',
+                params: { dn: 'CN=Secret Person,OU=Staff,DC=example,DC=test' },
+                message: 'Found CN=Secret Person,OU=Staff,DC=example,DC=test.',
+              },
+            ],
           };
     },
   });

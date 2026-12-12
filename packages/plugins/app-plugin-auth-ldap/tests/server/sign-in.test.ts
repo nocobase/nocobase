@@ -1,47 +1,61 @@
+import path from 'node:path';
+
 import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
-import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
+import {
+  signInMethodsToken,
+  userAdministrationServiceToken,
+} from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
   generateApiDocument,
+  inspectApiRoutes,
+  type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
-import { createAppTest, createTestApp } from '@nocobase/app-testing/server';
-import { databaseManagerToken } from '@nocobase/db';
-import { afterEach, describe, expect } from 'vitest';
-
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
 import {
+  createAppTest,
+  createTestApp,
+  type TestApp,
+} from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
+import { afterEach, describe, expect, vi } from 'vitest';
+
+import metadata from '../../package.json' with { type: 'json' };
+import authLdap, {
   authLdapServiceToken,
+  ldap,
   ldapDirectoryFactoryToken,
+  LDAP_DIRECTORY_SETTINGS,
+  LDAP_TEST_CONNECTION_ACTION,
   type LdapConfig,
 } from '../../server/index.js';
 import {
+  auditEvents,
   createLdapTestServer,
   ldapSignIn,
   ORIGIN,
   sessionCookie,
+  setLdapConfig,
+  withLdapConfig,
+  type LdapTestAppOptions,
 } from '../helpers/app.js';
 import { FakeDirectory, type FakeEntry } from '../helpers/fake-directory.js';
 
 const SECRET = 'service-account-secret-never-returned';
 
-/** Every setting a test changes, at the value the others expect. */
+/** The code defaults every test starts from; a test changes them through the configuration file and a reload. */
 const BASE: LdapConfig = {
   enabled: true,
-  url: ['ldaps://dc1.example.test', 'ldaps://dc2.example.test'],
+  url: ['ldaps://DC1.example.test', 'ldaps://dc2.example.test:636/'],
   bindDn: 'CN=svc-nocobase,CN=Users,DC=example,DC=test',
   bindPassword: SECRET,
   userSearch: { base: 'DC=example,DC=test' },
-  users: {
-    autoCreate: true,
-    linkExistingBy: [],
-    updateOnSignIn: true,
-    defaultPermissionSets: [],
-  },
-  groups: { mappings: [] },
 };
 
 const directory = new FakeDirectory();
@@ -65,110 +79,176 @@ function person(change: Partial<FakeEntry> = {}): FakeEntry {
   return entry;
 }
 
+const configureApp = (
+  app: Parameters<NonNullable<Parameters<typeof createLdapTestServer>[0]>>[0],
+): void => {
+  app.container.instance(ldapDirectoryFactoryToken, directory.factory);
+  app.config.mergeDefaults({ ldap: BASE as Record<string, never> });
+};
+
 const test = createAppTest({
-  createServer: createLdapTestServer((app) => {
-    app.container.instance(ldapDirectoryFactoryToken, directory.factory);
-    app.config.mergeDefaults({ ldap: BASE });
-  }),
+  createServer: createLdapTestServer(configureApp),
 });
 
-type App = Parameters<typeof findUndeclaredApiRoutes>[0];
+type App = TestApp['application'];
 
-function configure(app: App, change: LdapConfig): void {
-  app.config.mergeDefaults({ ldap: change as Record<string, never> });
+const signInAs = (
+  request: TestApp['request'],
+  entry: Pick<FakeEntry, 'username' | 'password'>,
+  extra: Record<string, unknown> = {},
+) =>
+  ldapSignIn(
+    { request },
+    { username: entry.username, password: entry.password, ...extra },
+  );
+
+const userOf = async (response: Response) =>
+  (
+    (await response.json()) as {
+      user: { id: string; name: string; email: string };
+    }
+  ).user;
+
+const accountsOf = (app: App, userId: string) =>
+  app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('account')
+    .select(['providerId', 'accountId'])
+    .where('userId', '=', userId)
+    .where('providerId', '=', 'ldap')
+    .execute();
+
+const userByEmail = (app: App, email: string) =>
+  app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('user')
+    .select(['id', 'name', 'email'])
+    .where('email', '=', email)
+    .executeTakeFirst();
+
+const setsOf = async (app: App, userId: string) =>
+  (
+    await app.container
+      .resolve(authorizationToken)
+      .permissionSets.listAssignments()
+  )
+    .filter(
+      (assignment) =>
+        assignment.subject.type === 'user' && assignment.subject.id === userId,
+    )
+    .map((assignment) => assignment.permissionSet)
+    .sort();
+
+async function ensureSets(app: App, keys: readonly string[]): Promise<void> {
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  for (const key of keys)
+    if (!(await sets.get(key))) await sets.create({ key, grants: [] });
 }
 
 afterEach(() => {
   directory.down = false;
+  directory.failWith = undefined;
 });
 
 describe('signing in with a directory account', () => {
-  test('creates the user on first sign-in, links it by the directory identifier and starts a Better Auth session', async ({
+  test('creates the user, links it by the directory identifier and sets the session cookie without returning its token', async ({
     app,
     request,
   }) => {
     const entry = person();
-    const response = await ldapSignIn(
-      { request },
-      { username: entry.username, password: entry.password },
-    );
+    const response = await signInAs(request, entry);
     expect(response.status).toBe(200);
-    const body = (await response.json()) as {
-      user: { id: string; email: string; name: string; username: string };
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const text = await response.text();
+    const body = JSON.parse(text) as Record<string, unknown> & {
+      user: { id: string };
     };
+    expect(body).not.toHaveProperty('token');
     expect(body.user).toMatchObject({
       email: entry.email,
       name: entry.name,
       username: entry.username,
     });
-    const session = await request('/auth/get-session', {
-      headers: { cookie: sessionCookie(response) },
-    });
-    expect(await session.json()).toMatchObject({
-      user: { id: body.user.id },
-    });
-    const accounts = await app.container
-      .resolve(databaseManagerToken)
-      .connection()
-      .query.selectFrom('account')
-      .select(['providerId', 'accountId', 'password'])
-      .where('userId', '=', body.user.id)
-      .execute();
-    expect(accounts).toEqual([
-      { providerId: 'ldap', accountId: entry.id, password: null },
+    const cookie = sessionCookie(response);
+    const token = decodeURIComponent(
+      cookie
+        .split('; ')
+        .find((part) => part.includes('session_token='))!
+        .split('=')[1]!,
+    ).split('.')[0]!;
+    expect(token.length).toBeGreaterThan(10);
+    expect(text).not.toContain(token);
+    expect(text).not.toContain(entry.password);
+
+    const session = await request('/auth/get-session', { headers: { cookie } });
+    expect(await session.json()).toMatchObject({ user: { id: body.user.id } });
+    expect(await accountsOf(app, body.user.id)).toEqual([
+      { providerId: 'ldap', accountId: entry.id },
     ]);
+
+    const signOut = await request('/auth/sign-out', {
+      method: 'POST',
+      headers: { cookie, origin: ORIGIN },
+    });
+    expect(signOut.status).toBe(200);
+    const after = await request('/auth/get-session', { headers: { cookie } });
+    expect(await after.json()).toBeNull();
   });
 
-  test('reuses the linked user and copies the directory name and email at the next sign-in', async ({
+  test('keeps the session cookie for the browser session only when rememberMe is false', async ({
     request,
   }) => {
     const entry = person();
-    const first = (await (
-      await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      )
-    ).json()) as { user: { id: string } };
+    const sessionCookieOf = (response: Response) =>
+      response.headers
+        .getSetCookie()
+        .find((header) => header.includes('session_token='))!;
+    const remembered = await signInAs(request, entry);
+    expect(sessionCookieOf(remembered)).toMatch(/Max-Age=\d+/iu);
+    const forgotten = await signInAs(request, entry, { rememberMe: false });
+    expect(forgotten.status).toBe(200);
+    expect(sessionCookieOf(forgotten)).not.toMatch(/Max-Age/iu);
+  });
+
+  test('updates the name at the next sign-in, and the email only with users.syncEmail', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    const entry = person();
+    const first = await userOf(await signInAs(request, entry));
     directory.update(entry.username, {
       name: 'Renamed Person',
       email: `renamed.${entry.email}`,
     });
-    const second = await ldapSignIn(
-      { request },
-      { username: entry.username.toUpperCase(), password: entry.password },
-    );
-    expect(second.status).toBe(200);
-    expect(await second.json()).toMatchObject({
-      user: {
-        id: first.user.id,
-        name: 'Renamed Person',
-        email: `renamed.${entry.email}`,
-      },
+    expect(
+      await userOf(
+        await ldapSignIn(
+          { request },
+          { username: entry.username.toUpperCase(), password: entry.password },
+        ),
+      ),
+    ).toMatchObject({
+      id: first.id,
+      name: 'Renamed Person',
+      email: entry.email,
     });
-  });
-
-  test('keeps the stored profile when updateOnSignIn is off', async ({
-    app,
-    request,
-  }) => {
-    const entry = person();
-    await ldapSignIn(
-      { request },
-      { username: entry.username, password: entry.password },
-    );
-    directory.update(entry.username, { name: 'Not Copied' });
-    configure(app, { users: { updateOnSignIn: false } });
-    try {
-      const response = await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      );
-      expect(await response.json()).toMatchObject({
-        user: { name: entry.name },
+    await withLdapConfig(testApp, { users: { syncEmail: true } }, async () => {
+      expect(await userOf(await signInAs(request, entry))).toMatchObject({
+        email: `renamed.${entry.email}`,
       });
-    } finally {
-      configure(app, BASE);
-    }
+    });
+    directory.update(entry.username, { name: 'Not Copied' });
+    await withLdapConfig(testApp, { users: { syncName: false } }, async () => {
+      expect(await userOf(await signInAs(request, entry))).toMatchObject({
+        name: 'Renamed Person',
+      });
+    });
+    expect((await userByEmail(app, `renamed.${entry.email}`))?.id).toBe(
+      first.id,
+    );
   });
 
   test('gives every refusal by the directory the same answer and no session: wrong or empty password, unknown or disabled user', async ({
@@ -196,74 +276,153 @@ describe('signing in with a directory account', () => {
   }) => {
     const entry = person();
     directory.down = true;
-    const response = await ldapSignIn(
-      { request },
-      { username: entry.username, password: entry.password },
-    );
+    const response = await signInAs(request, entry);
     expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({
-      code: 'LDAP_UNAVAILABLE',
-    });
+    expect(await response.json()).toMatchObject({ code: 'LDAP_UNAVAILABLE' });
   });
 
-  test('answers 404 while LDAP sign-in is off, without asking the directory', async ({
+  test('puts neither an exception message nor a crafted user name into the response or the log', async ({
     app,
     request,
   }) => {
-    const entry = person();
-    configure(app, { enabled: false });
-    const calls = directory.calls.length;
+    const logger = app.container.resolve(authLdapServiceToken).logger;
+    const logged = [
+      vi.spyOn(logger, 'info'),
+      vi.spyOn(logger, 'warn'),
+      vi.spyOn(logger, 'error'),
+    ];
     try {
+      directory.failWith = new Error(
+        'connect ldaps://admin:Leaked-Url-Password@dc1 failed: Leaked-Diagnostic',
+      );
+      const crafted = `line\u2028${'x'.repeat(200)}\nforged log line`;
       const response = await ldapSignIn(
         { request },
-        { username: entry.username, password: entry.password },
+        { username: crafted, password: 'Typed-Password-1' },
       );
+      expect(response.status).toBe(503);
+      const text = await response.text();
+      const lines = JSON.stringify(logged.map((spy) => spy.mock.calls));
+      for (const leaked of [
+        'Leaked-Url-Password',
+        'Leaked-Diagnostic',
+        'Typed-Password-1',
+        'forged log line',
+      ]) {
+        expect(text).not.toContain(leaked);
+        expect(lines).not.toContain(leaked);
+      }
+      expect(lines).toContain('"code":"UNKNOWN"');
+      // Control characters replaced, and cut to 128 characters.
+      expect(lines).toContain(`"username":"line?${'x'.repeat(123)}…"`);
+    } finally {
+      for (const spy of logged) spy.mockRestore();
+    }
+  });
+
+  test('answers 404 while LDAP sign-in is off, without asking the directory, and applies a reloaded configuration at once', async ({
+    request,
+    testApp,
+  }) => {
+    const entry = person();
+    const calls = directory.calls.length;
+    await withLdapConfig(testApp, { enabled: false }, async () => {
+      const response = await signInAs(request, entry);
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({
         code: 'LDAP_SIGN_IN_DISABLED',
       });
       expect(directory.calls.length).toBe(calls);
-    } finally {
-      configure(app, BASE);
-    }
+    });
+    expect((await signInAs(request, entry)).status).toBe(200);
   });
 
-  test('refuses a directory user without a linked user while autoCreate is off, and links an existing user by username when allowed', async ({
+  test('refuses a directory user without a linked user while autoCreate is off, and links an existing user by the username the directory returns', async ({
     app,
     request,
+    testApp,
   }) => {
     const entry = person();
-    configure(app, { users: { autoCreate: false } });
-    try {
-      const refused = await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      );
-      expect(refused.status).toBe(403);
-      expect(await refused.json()).toMatchObject({
-        code: 'LDAP_USER_NOT_PROVISIONED',
-      });
-
-      const local = await app.container
-        .resolve(userAdministrationServiceToken)
-        .create({
-          username: entry.username,
-          email: `local.${entry.email}`,
-          name: 'Local Name',
-          password: 'local-only-password-123',
+    const typedOnly = person({ directoryUsername: null });
+    const users = app.container.resolve(userAdministrationServiceToken);
+    const local = await users.create({
+      username: entry.username,
+      email: `local.${entry.email}`,
+      name: 'Local Name',
+      password: 'local-only-password-123',
+    });
+    const localTyped = await users.create({
+      username: typedOnly.username,
+      email: `local.${typedOnly.email}`,
+      name: 'Local Typed',
+      password: 'local-only-password-123',
+    });
+    await withLdapConfig(
+      testApp,
+      { users: { autoCreate: false } },
+      async () => {
+        const refused = await signInAs(request, entry);
+        expect(refused.status).toBe(403);
+        expect(await refused.json()).toMatchObject({
+          code: 'LDAP_USER_NOT_PROVISIONED',
         });
-      configure(app, { users: { linkExistingBy: ['username'] } });
-      const linked = await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      );
-      expect(linked.status).toBe(200);
-      expect(await linked.json()).toMatchObject({
-        user: { id: local.id, name: entry.name },
-      });
-    } finally {
-      configure(app, BASE);
-    }
+      },
+    );
+    await withLdapConfig(
+      testApp,
+      { users: { autoCreate: false, linkExistingBy: ['username'] } },
+      async () => {
+        const linked = await signInAs(request, entry);
+        expect(linked.status).toBe(200);
+        expect(await userOf(linked)).toMatchObject({
+          id: local.id,
+          name: entry.name,
+          // An existing account keeps its own recovery email.
+          email: `local.${entry.email}`,
+        });
+        // The typed name is not evidence: without a username from the directory nothing is linked.
+        const typed = await signInAs(request, typedOnly);
+        expect(typed.status).toBe(403);
+        expect(await accountsOf(app, localTyped.id)).toEqual([]);
+      },
+    );
+  });
+
+  test('refuses to link when the configured matchers name different users, and changes nothing', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    const entry = person();
+    const users = app.container.resolve(userAdministrationServiceToken);
+    const byName = await users.create({
+      username: entry.username,
+      email: `other.${entry.email}`,
+      name: 'By Name',
+      password: 'local-only-password-123',
+    });
+    const byEmail = await users.create({
+      username: `mail${sequence}`,
+      email: entry.email!,
+      name: 'By Email',
+      password: 'local-only-password-123',
+    });
+    await withLdapConfig(
+      testApp,
+      { users: { linkExistingBy: ['username', 'email'] } },
+      async () => {
+        const response = await signInAs(request, entry);
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: 'LDAP_ACCOUNT_CONFLICT',
+        });
+      },
+    );
+    expect(await accountsOf(app, byName.id)).toEqual([]);
+    expect(await accountsOf(app, byEmail.id)).toEqual([]);
+    expect(await userByEmail(app, entry.email!)).toMatchObject({
+      name: 'By Email',
+    });
   });
 
   test('refuses to create a user whose email belongs to an unlinked local user', async ({
@@ -277,10 +436,7 @@ describe('signing in with a directory account', () => {
       name: 'Local Owner',
       password: 'local-only-password-123',
     });
-    const response = await ldapSignIn(
-      { request },
-      { username: entry.username, password: entry.password },
-    );
+    const response = await signInAs(request, entry);
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
       code: 'LDAP_ACCOUNT_CONFLICT',
@@ -291,10 +447,7 @@ describe('signing in with a directory account', () => {
     request,
   }) => {
     const entry = person({ email: undefined, username: 'J.Doe-Sales' });
-    const response = await ldapSignIn(
-      { request },
-      { username: entry.username, password: entry.password },
-    );
+    const response = await signInAs(request, entry);
     expect(response.status).toBe(200);
     const { user } = (await response.json()) as {
       user: { email: string; username: string | null };
@@ -304,28 +457,65 @@ describe('signing in with a directory account', () => {
     expect(user.username).toBeNull();
   });
 
-  test('refuses a user disabled in NocoBase even though the directory accepts the password', async ({
+  test('refuses a user disabled in NocoBase before changing their profile or permission sets', async ({
     app,
     request,
+    testApp,
   }) => {
+    await ensureSets(app, ['ldap_disabled_group']);
+    const group = 'CN=Disabled Check,OU=Groups,DC=example,DC=test';
     const entry = person();
-    const first = (await (
-      await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      )
-    ).json()) as { user: { id: string } };
+    const first = await userOf(await signInAs(request, entry));
     await app.container
       .resolve(userAdministrationServiceToken)
-      .disable(first.user.id);
-    const response = await ldapSignIn(
-      { request },
-      { username: entry.username, password: entry.password },
-    );
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({
-      code: 'ACCOUNT_DISABLED',
+      .disable(first.id);
+    directory.update(entry.username, {
+      name: 'Changed While Disabled',
+      groups: [group],
     });
+    await withLdapConfig(
+      testApp,
+      {
+        groups: {
+          mappings: [{ group, permissionSets: ['ldap_disabled_group'] }],
+        },
+      },
+      async () => {
+        const response = await signInAs(request, entry);
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: 'ACCOUNT_DISABLED',
+        });
+      },
+    );
+    expect(await userByEmail(app, entry.email!)).toMatchObject({
+      name: entry.name,
+    });
+    expect(await setsOf(app, first.id)).toEqual(['member']);
+  });
+
+  test('refuses to link a disabled local user and links nothing', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    const entry = person();
+    const users = app.container.resolve(userAdministrationServiceToken);
+    const local = await users.create({
+      username: entry.username,
+      email: `local.${entry.email}`,
+      name: 'Local Disabled',
+      password: 'local-only-password-123',
+    });
+    await users.disable(local.id);
+    await withLdapConfig(
+      testApp,
+      { users: { linkExistingBy: ['username'] } },
+      async () => {
+        expect((await signInAs(request, entry)).status).toBe(403);
+      },
+    );
+    expect(await accountsOf(app, local.id)).toEqual([]);
   });
 
   test('creates one user when the first two sign-ins of a directory user arrive together', async ({
@@ -333,151 +523,180 @@ describe('signing in with a directory account', () => {
     request,
   }) => {
     const entry = person();
+    directory.holdTogether(2);
     const responses = await Promise.all(
-      [0, 1].map(() =>
-        ldapSignIn(
-          { request },
-          { username: entry.username, password: entry.password },
-        ),
-      ),
-    );
-    const ids = await Promise.all(
-      responses.map(
-        async (response) =>
-          ((await response.json()) as { user?: { id: string } }).user?.id,
-      ),
+      [0, 1].map(() => signInAs(request, entry)),
     );
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
-    expect(ids[0]).toBeDefined();
+    const ids = await Promise.all(
+      responses.map(async (response) => (await userOf(response)).id),
+    );
     expect(ids[1]).toBe(ids[0]);
-    const links = await app.container
-      .resolve(databaseManagerToken)
-      .connection()
-      .query.selectFrom('account')
-      .select('userId')
-      .where('providerId', '=', 'ldap')
-      .where('accountId', '=', entry.id)
-      .execute();
-    expect(links).toHaveLength(1);
+    expect(await accountsOf(app, ids[0]!)).toHaveLength(1);
+  });
+
+  test('never leaves two directory users linked to one local user when they link it at the same time', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    const shared = `shared${sequence}@example.test`;
+    const first = person({ email: shared });
+    const second = person({ email: shared });
+    const local = await app.container
+      .resolve(userAdministrationServiceToken)
+      .create({
+        username: `shared${sequence}`,
+        email: shared,
+        name: 'Shared Local',
+        password: 'local-only-password-123',
+      });
+    await withLdapConfig(
+      testApp,
+      { users: { linkExistingBy: ['email'] } },
+      async () => {
+        directory.holdTogether(2);
+        const responses = await Promise.all([
+          signInAs(request, first),
+          signInAs(request, second),
+        ]);
+        const statuses = responses.map((response) => response.status);
+        const links = await accountsOf(app, local.id);
+        expect(links.length).toBeLessThanOrEqual(1);
+        expect(statuses.filter((status) => status === 200)).toHaveLength(
+          links.length,
+        );
+        expect(statuses.filter((status) => status === 403)).toHaveLength(
+          2 - links.length,
+        );
+        // Whoever is linked (or, when both withdrew, whoever signs in next) keeps signing in; the other stays refused.
+        const winner = links[0]?.accountId === second.id ? second : first;
+        const loser = winner === first ? second : first;
+        expect((await signInAs(request, winner)).status).toBe(200);
+        expect((await signInAs(request, loser)).status).toBe(403);
+        expect(await accountsOf(app, local.id)).toHaveLength(1);
+      },
+    );
   });
 });
 
-describe('permission sets and the sign-in event', () => {
-  test('gives new users the default sets and every user exactly the sets of their mapped groups', async ({
+describe('permission sets and the sign-in events', () => {
+  test('gives new users the default sets and every user exactly the sets of their groups, matched as DNs', async ({
     app,
     request,
+    testApp,
   }) => {
+    await ensureSets(app, ['ldap_staff', 'ldap_admins', 'kept_by_hand']);
     const authz = app.container.resolve(authorizationToken);
-    for (const key of ['ldap_staff', 'ldap_admins', 'kept_by_hand'])
-      await authz.permissionSets.create({ key, grants: [] });
-    configure(app, {
-      users: { defaultPermissionSets: ['ldap_staff'] },
-      groups: {
-        mappings: [
-          {
-            group: 'CN=NocoBase Admins,OU=Groups,DC=example,DC=test',
-            permissionSets: ['ldap_admins'],
-          },
-        ],
+    await withLdapConfig(
+      testApp,
+      {
+        users: { defaultPermissionSets: ['ldap_staff'] },
+        groups: {
+          mappings: [
+            {
+              group: 'CN=NocoBase Admins,OU=Groups,DC=example,DC=test',
+              permissionSets: ['ldap_admins'],
+            },
+          ],
+        },
       },
-    });
-    try {
-      const entry = person({
-        groups: ['cn=nocobase admins, ou=Groups, dc=example, dc=test'],
-      });
-      const setsOf = async (id: string) =>
-        (await authz.permissionSets.listAssignments())
-          .filter(
-            (assignment) =>
-              assignment.subject.type === 'user' &&
-              assignment.subject.id === id,
-          )
-          .map((assignment) => assignment.permissionSet)
-          .sort();
-      const first = (await (
-        await ldapSignIn(
-          { request },
-          { username: entry.username, password: entry.password },
-        )
-      ).json()) as { user: { id: string } };
-      expect(await setsOf(first.user.id)).toEqual([
-        'ldap_admins',
-        'ldap_staff',
-        'member',
-      ]);
+      async () => {
+        const entry = person({
+          groups: ['cn=nocobase admins, ou=Groups,dc=EXAMPLE, dc=test'],
+        });
+        // The same name in another organizational unit grants nothing.
+        const lookalike = person({
+          groups: ['CN=NocoBase Admins,OU=Contractors,DC=example,DC=test'],
+        });
+        const first = await userOf(await signInAs(request, entry));
+        expect(await setsOf(app, first.id)).toEqual([
+          'ldap_admins',
+          'ldap_staff',
+          'member',
+        ]);
+        const other = await userOf(await signInAs(request, lookalike));
+        expect(await setsOf(app, other.id)).toEqual(['ldap_staff', 'member']);
 
-      await authz.permissionSets.assign({
-        subject: { type: 'user', id: first.user.id },
-        permissionSet: 'kept_by_hand',
-      });
-      directory.update(entry.username, { groups: [] });
-      await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      );
-      expect(await setsOf(first.user.id)).toEqual([
-        'kept_by_hand',
-        'ldap_staff',
-        'member',
-      ]);
-    } finally {
-      configure(app, BASE);
-    }
+        await authz.permissionSets.assign({
+          subject: { type: 'user', id: first.id },
+          permissionSet: 'kept_by_hand',
+        });
+        directory.update(entry.username, { groups: [] });
+        await signInAs(request, entry);
+        expect(await setsOf(app, first.id)).toEqual([
+          'kept_by_hand',
+          'ldap_staff',
+          'member',
+        ]);
+      },
+    );
   });
 
-  test('refuses the sign-in rather than keep permission sets it cannot apply', async ({
+  test('refuses a sign-in whose permission sets cannot be applied before creating anybody', async ({
     app,
     request,
+    testApp,
   }) => {
-    configure(app, {
-      groups: {
-        mappings: [{ group: 'Ghosts', permissionSets: ['no_such_set'] }],
+    const entry = person({ groups: ['CN=Ghosts,DC=example,DC=test'] });
+    await withLdapConfig(
+      testApp,
+      {
+        groups: {
+          mappings: [
+            {
+              group: 'CN=Ghosts,DC=example,DC=test',
+              permissionSets: ['no_such_set'],
+            },
+          ],
+        },
       },
-    });
-    try {
-      const entry = person({ groups: ['CN=Ghosts,DC=example,DC=test'] });
-      const response = await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      );
-      expect(response.status).toBe(403);
-      expect(await response.json()).toMatchObject({
-        code: 'LDAP_SIGN_IN_REFUSED',
-      });
-      expect(response.headers.getSetCookie()).toEqual([]);
-    } finally {
-      configure(app, BASE);
-    }
+      async () => {
+        const response = await signInAs(request, entry);
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: 'LDAP_SIGN_IN_REFUSED',
+        });
+        expect(response.headers.getSetCookie()).toEqual([]);
+      },
+    );
+    expect(await userByEmail(app, entry.email!)).toBeUndefined();
   });
 
-  test('maps a group by name as well as by DN', async ({ app, request }) => {
-    const authz = app.container.resolve(authorizationToken);
-    await authz.permissionSets.create({ key: 'ldap_sales', grants: [] });
-    configure(app, {
-      groups: {
-        mappings: [{ group: 'Sales', permissionSets: ['ldap_sales'] }],
+  test('maps groups by name only with groups.matchByName, and refuses a name that matches two of the user’s groups', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    await ensureSets(app, ['ldap_sales']);
+    const mappings = [{ group: 'Sales', permissionSets: ['ldap_sales'] }];
+    await expect(
+      setLdapConfig(testApp, { groups: { mappings } }),
+    ).rejects.toThrow(/groups\.matchByName/u);
+    await setLdapConfig(testApp, undefined);
+    await withLdapConfig(
+      testApp,
+      { groups: { matchByName: true, mappings } },
+      async () => {
+        const entry = person({
+          groups: ['CN=Sales,OU=Groups,DC=example,DC=test'],
+        });
+        const user = await userOf(await signInAs(request, entry));
+        expect(await setsOf(app, user.id)).toContain('ldap_sales');
+        const twice = person({
+          groups: [
+            'CN=Sales,OU=Groups,DC=example,DC=test',
+            'CN=Sales,OU=Partners,DC=example,DC=test',
+          ],
+        });
+        const refused = await signInAs(request, twice);
+        expect(refused.status).toBe(403);
+        expect(await userByEmail(app, twice.email!)).toBeUndefined();
       },
-    });
-    try {
-      const entry = person({
-        groups: ['CN=Sales,OU=Groups,DC=example,DC=test'],
-      });
-      const { user } = (await (
-        await ldapSignIn(
-          { request },
-          { username: entry.username, password: entry.password },
-        )
-      ).json()) as { user: { id: string } };
-      const sets = (await authz.permissionSets.listAssignments())
-        .filter((assignment) => assignment.subject.id === user.id)
-        .map((assignment) => assignment.permissionSet);
-      expect(sets).toContain('ldap_sales');
-    } finally {
-      configure(app, BASE);
-    }
+    );
   });
 
-  test('tells listeners about the directory user and its groups, and a throwing listener refuses the sign-in', async ({
+  test('lets the application refuse a sign-in before anything is written, and tells it about completed ones', async ({
     app,
     request,
   }) => {
@@ -485,48 +704,152 @@ describe('permission sets and the sign-in event', () => {
     const entry = person({
       groups: ['CN=Plant A,OU=Groups,DC=example,DC=test'],
     });
+    const decisions: unknown[] = [];
     const events: unknown[] = [];
-    const stop = service.onSignIn((event) => {
+    let refuse = false;
+    const stopBefore = service.onBeforeSignIn((decision) => {
+      decisions.push({
+        action: decision.action,
+        user: decision.user?.id ?? null,
+      });
+      if (refuse) throw new Error('Not in a plant this application serves.');
+    });
+    const stopAfter = service.onSignIn((event) => {
       events.push({
         created: event.created,
         groups: event.directoryUser.groups,
         userId: event.user.id,
       });
     });
-    let refuse = service.onSignIn(() => undefined);
+    const failing = service.onSignIn(() => {
+      throw new Error('A listener that fails after the sign-in.');
+    });
     try {
-      const response = await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      );
-      const { user } = (await response.json()) as { user: { id: string } };
-      expect(events).toEqual([
-        { created: true, groups: entry.groups, userId: user.id },
-      ]);
-
-      refuse();
-      refuse = service.onSignIn(() => {
-        throw new Error('Not in a plant this application serves.');
-      });
-      const refused = await ldapSignIn(
-        { request },
-        { username: entry.username, password: entry.password },
-      );
+      refuse = true;
+      const refused = await signInAs(request, entry);
       expect(refused.status).toBe(403);
       expect(await refused.json()).toMatchObject({
         code: 'LDAP_SIGN_IN_REFUSED',
       });
       expect(refused.headers.getSetCookie()).toEqual([]);
+      expect(await userByEmail(app, entry.email!)).toBeUndefined();
+      expect(events).toEqual([]);
+
+      refuse = false;
+      const response = await signInAs(request, entry);
+      expect(response.status).toBe(200);
+      const user = await userOf(response);
+      expect(decisions).toEqual([
+        { action: 'create', user: null },
+        { action: 'create', user: null },
+      ]);
+      expect(events).toEqual([
+        { created: true, groups: entry.groups, userId: user.id },
+      ]);
+
+      directory.update(entry.username, { name: 'Refused Rename' });
+      refuse = true;
+      expect((await signInAs(request, entry)).status).toBe(403);
+      expect(await userByEmail(app, entry.email!)).toMatchObject({
+        name: entry.name,
+      });
     } finally {
-      stop();
-      refuse();
+      stopBefore();
+      stopAfter();
+      failing();
+    }
+  });
+});
+
+describe('how the application composes ldap()', () => {
+  const options = (extra: LdapTestAppOptions) => ({
+    createServer: createLdapTestServer(configureApp, extra),
+  });
+
+  test('refuses to start with LDAP enabled but no ldap(), or with two', async () => {
+    await expect(
+      createTestApp(options({ authPlugins: () => [] })),
+    ).rejects.toThrow(/auth\.plugins has no ldap\(\)/u);
+    await expect(
+      createTestApp(
+        options({ authPlugins: (runtime) => [ldap(runtime), ldap(runtime)] }),
+      ),
+    ).rejects.toThrow(/more than one ldap\(\)/u);
+  });
+
+  test('reports the method as not configured and serves no endpoint when the application leaves ldap() out', async () => {
+    const testApp = await createTestApp({
+      createServer: createLdapTestServer(
+        (app) => {
+          configureApp(app);
+          app.config.mergeDefaults({ ldap: { enabled: false } });
+        },
+        { authPlugins: () => [] },
+      ),
+    });
+    try {
+      const entry = person();
+      expect((await signInAs(testApp.request, entry)).status).toBe(404);
+      const methods = testApp.application.container
+        .resolve(signInMethodsToken)
+        .list();
+      expect(
+        methods.find((method) => method.id === 'ldap')?.describe(),
+      ).toEqual({
+        status: 'notConfigured',
+      });
+      expect(
+        testApp.application.container.resolve(authLdapServiceToken).view()
+          .endpointInstalled,
+      ).toBe(false);
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  test('works whichever order the server plugins are listed in', async () => {
+    const testApp = await createTestApp(options({ ldapFirst: true }));
+    try {
+      expect((await signInAs(testApp.request, person())).status).toBe(200);
+    } finally {
+      await testApp.close();
     }
   });
 });
 
 describe('the administrator routes', () => {
-  test('declares every route for the API document, including the Better Auth sign-in endpoint', async ({
+  test('publishes one independently guarded endpoint for each ejectable operation', async ({
     app,
+  }) => {
+    expect(
+      await validateEjectableManifest(
+        path.resolve(import.meta.dirname, '../..'),
+      ),
+    ).toEqual([]);
+    for (const [operationId, file] of Object.entries(
+      metadata.nocobase.ejectable.server,
+    )) {
+      const { default: contribution } = (await import(`../../${file}`)) as {
+        default: AppApiRouteContribution<AppPluginApplication>;
+      };
+      expect(authLdap.routes).toContain(contribution);
+      const router = await contribution.createRouter(
+        app as AppPluginApplication,
+      );
+      const declarations = inspectApiRoutes(router, '');
+      expect(declarations).toEqual([expect.objectContaining({ operationId })]);
+      const { method, path: routePath } = declarations[0]!;
+      const response = await router.request(routePath, { method });
+      expect({ operationId, status: response.status }).toEqual({
+        operationId,
+        status: 401,
+      });
+    }
+  });
+
+  test('declares every route for the API document, and the sign-in endpoint as a public POST', async ({
+    app,
+    testApp,
   }) => {
     expect(findUndeclaredApiRoutes(app)).toEqual([]);
     const document = await generateApiDocument(app, {
@@ -538,10 +861,27 @@ describe('the administrator routes', () => {
     });
     expect(
       document.paths?.['/api/authLdap/connection/test']?.post,
-    ).toMatchObject({ operationId: 'authLdapTestConnection' });
+    ).toMatchObject({
+      operationId: 'authLdapTestConnection',
+    });
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    const swagger = (await (await admin.fetch('/swagger')).json()) as {
+      paths: Record<
+        string,
+        Record<string, { security?: unknown[]; requestBody?: unknown }>
+      >;
+    };
+    const [signInPath] = Object.keys(swagger.paths).filter((key) =>
+      key.endsWith('/api/auth/sign-in/ldap'),
+    );
+    expect(Object.keys(swagger.paths[signInPath!]!)).toEqual(['post']);
+    expect(swagger.paths[signInPath!]!.post).toMatchObject({
+      security: [],
+      requestBody: expect.anything(),
+    });
   });
 
-  test('shows the settings and runs the connection test for an administrator, never with the bind password', async ({
+  test('shows the settings with sanitized servers and runs the connection test, never with the bind password', async ({
     testApp,
   }) => {
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
@@ -552,13 +892,10 @@ describe('the administrator routes', () => {
     expect(JSON.parse(text)).toMatchObject({
       data: {
         enabled: true,
-        directoryType: 'activeDirectory',
+        endpointInstalled: true,
+        urls: ['ldaps://dc1.example.test', 'ldaps://dc2.example.test:636'],
         bindDn: BASE.bindDn,
         bindPasswordConfigured: true,
-        userSearch: {
-          filter:
-            '(&(objectCategory=person)(objectClass=user)(|(sAMAccountName={{username}})(userPrincipalName={{username}})))',
-        },
         attributes: { id: 'objectGUID', username: 'sAMAccountName' },
         issues: [],
       },
@@ -571,9 +908,17 @@ describe('the administrator routes', () => {
     });
     const result = await tested.text();
     expect(tested.status).toBe(200);
+    expect(tested.headers.get('cache-control') ?? '').not.toContain('public');
     expect(result).not.toContain(SECRET);
     expect(JSON.parse(result)).toMatchObject({
-      data: { ok: true, url: 'ldaps://dc1.example.test' },
+      data: {
+        ok: true,
+        url: 'ldaps://DC1.example.test',
+        stages: [
+          { stage: 'connect', status: 'ok', code: 'CONNECTED' },
+          expect.anything(),
+        ],
+      },
     });
   });
 
@@ -591,58 +936,149 @@ describe('the administrator routes', () => {
     });
   });
 
-  test('refuses the routes to anonymous callers and to people without the settings permission', async ({
+  test('refuses the routes to anonymous callers and to people without the permissions; reading the settings does not allow a test', async ({
+    app,
     request,
   }) => {
     expect((await request('/authLdap/settings')).status).toBe(401);
-    const entry = person();
-    const member = await ldapSignIn(
-      { request },
-      { username: entry.username, password: entry.password },
-    );
-    const cookie = sessionCookie(member);
+    const cookie = sessionCookie(await signInAs(request, person()));
+    const testConnection = (headers: Record<string, string>) =>
+      request('/authLdap/connection/test', {
+        method: 'POST',
+        headers: {
+          ...headers,
+          origin: ORIGIN,
+          'content-type': 'application/json',
+        },
+        body: '{}',
+      });
     expect(
       (await request('/authLdap/settings', { headers: { cookie } })).status,
     ).toBe(403);
+    expect((await testConnection({ cookie })).status).toBe(403);
+
+    const reader = person();
+    const readerResponse = await signInAs(request, reader);
+    const readerId = (await userOf(readerResponse.clone())).id;
+    const authz = app.container.resolve(authorizationToken);
+    if (!(await authz.permissionSets.get('ldap_settings_readers')))
+      await authz.permissionSets.create({
+        key: 'ldap_settings_readers',
+        grants: [authz.settings.grant('authentication.settings', ['read'])],
+      });
+    await authz.permissionSets.assign({
+      subject: { type: 'user', id: readerId },
+      permissionSet: 'ldap_settings_readers',
+    });
+    const readerCookie = sessionCookie(readerResponse);
     expect(
       (
-        await request('/authLdap/connection/test', {
-          method: 'POST',
-          headers: {
-            cookie,
-            origin: ORIGIN,
-            'content-type': 'application/json',
-          },
-          body: '{}',
+        await request('/authLdap/settings', {
+          headers: { cookie: readerCookie },
         })
       ).status,
-    ).toBe(403);
+    ).toBe(200);
+    expect((await testConnection({ cookie: readerCookie })).status).toBe(403);
+  });
+
+  test('limits connection tests per person and records them in the audit log without the user name or the result', async ({
+    app,
+    request,
+  }) => {
+    const tester = person();
+    const response = await signInAs(request, tester);
+    const testerId = (await userOf(response.clone())).id;
+    const authz = app.container.resolve(authorizationToken);
+    await authz.permissionSets.create({
+      key: `ldap_testers_${sequence}`,
+      grants: [
+        authz.settings.grant(LDAP_DIRECTORY_SETTINGS, [
+          LDAP_TEST_CONNECTION_ACTION,
+        ]),
+      ],
+    });
+    await authz.permissionSets.assign({
+      subject: { type: 'user', id: testerId },
+      permissionSet: `ldap_testers_${sequence}`,
+    });
+    const cookie = sessionCookie(response);
+    const before = auditEvents.length;
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 7; attempt += 1)
+      statuses.push(
+        (
+          await request('/authLdap/connection/test', {
+            method: 'POST',
+            headers: {
+              cookie,
+              origin: ORIGIN,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ username: 'looked-up-name' }),
+          })
+        ).status,
+      );
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 200, 429]);
+    await vi.waitFor(() =>
+      expect(
+        auditEvents
+          .slice(before)
+          .filter((event) => event.action === 'authLdap:testConnection'),
+      ).toHaveLength(7),
+    );
+    const recorded = JSON.stringify(auditEvents.slice(before));
+    expect(recorded).not.toContain('looked-up-name');
+    expect(recorded).not.toContain('Secret Person');
+    expect(recorded).not.toContain(SECRET);
+  });
+
+  test('records successful and refused LDAP sign-ins in the audit log without the password', async ({
+    request,
+  }) => {
+    const entry = person();
+    const before = auditEvents.length;
+    expect((await signInAs(request, entry)).status).toBe(200);
+    expect(
+      (await signInAs(request, { ...entry, password: 'Wrong-Password-1' }))
+        .status,
+    ).toBe(401);
+    await vi.waitFor(() =>
+      expect(
+        auditEvents
+          .slice(before)
+          .filter((event) => event.action === 'auth:signIn'),
+      ).toHaveLength(2),
+    );
+    const events = auditEvents
+      .slice(before)
+      .filter((event) => event.action === 'auth:signIn');
+    expect(events.map((event) => event.outcome)).toEqual([
+      'success',
+      'failure',
+    ]);
+    const recorded = JSON.stringify(events);
+    expect(recorded).not.toContain(entry.password);
+    expect(recorded).not.toContain('Wrong-Password-1');
   });
 });
 
 describe('rate limiting', () => {
   test('limits LDAP sign-in attempts like password sign-in', async () => {
     const app = await createTestApp({
-      createServer: createLdapTestServer((application) => {
-        application.container.instance(
-          ldapDirectoryFactoryToken,
-          directory.factory,
-        );
-        application.config.mergeDefaults({ ldap: BASE });
-      }),
+      createServer: createLdapTestServer(configureApp),
       config: { auth: { rateLimit: { enabled: true, storage: 'memory' } } },
     });
     try {
-      const attempt = (path: string, body: unknown) =>
-        app.request(path, {
+      const attempt = (route: string, body: unknown) =>
+        app.request(route, {
           method: 'POST',
           headers: { origin: ORIGIN, 'content-type': 'application/json' },
           body: JSON.stringify(body),
         });
-      const statuses = async (path: string, body: unknown) => {
+      const statuses = async (route: string, body: unknown) => {
         const result: number[] = [];
         for (let index = 0; index < 4; index += 1)
-          result.push((await attempt(path, body)).status);
+          result.push((await attempt(route, body)).status);
         return result;
       };
       // Better Auth allows three sign-in attempts per ten seconds for every /sign-in/* path.

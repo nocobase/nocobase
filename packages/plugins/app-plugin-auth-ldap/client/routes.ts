@@ -10,7 +10,8 @@ export const LDAP_SETTINGS_ROUTE_ID: string =
 
 /**
  * The read-only LDAP page, linked from the LDAP row of the Authentication page, for whoever may read the
- * `authentication.settings` settings item; both of its routes check the same permission.
+ * `authentication.settings` settings item, like its settings route. Its connection test needs the separate
+ * `authLdap.directory` `testConnection` permission and is hidden without it.
  */
 const routes: readonly AppClientRouteContribution[] = [
   defineSystemSettingsRoutes([

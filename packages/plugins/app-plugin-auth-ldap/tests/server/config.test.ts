@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  AmbiguousGroupMappingError,
   groupPermissionSets,
   ldapConfigIssues,
+  parseLdapUrl,
   resolveLdapSettings,
   validateLdapConfig,
   type LdapConfig,
+  type LdapConfigContext,
 } from '../../server/index.js';
 
 const ENABLED: LdapConfig = {
@@ -37,13 +40,21 @@ describe('settings with defaults', () => {
         name: 'displayName',
         phone: 'telephoneNumber',
       },
+      allowInsecureTransport: false,
+      deadline: 20000,
       users: {
         autoCreate: true,
         linkExistingBy: [],
-        updateOnSignIn: true,
+        syncName: true,
+        syncEmail: false,
         defaultPermissionSets: [],
       },
-      groups: { mode: 'memberOf', attribute: 'memberOf', nested: false },
+      groups: {
+        mode: 'memberOf',
+        attribute: 'memberOf',
+        nested: false,
+        matchByName: false,
+      },
     });
   });
 
@@ -81,19 +92,70 @@ describe('configuration problems', () => {
     expect(ldapConfigIssues({ enabled: false })).toEqual([]);
   });
 
-  it.each<[string, LdapConfig, string]>([
-    ['a missing server', { ...ENABLED, url: undefined }, 'url'],
-    ['an http URL', { ...ENABLED, url: 'https://dc.example.com' }, 'url'],
-    ['a URL with a path', { ...ENABLED, url: 'ldap://dc/dc=x' }, 'url'],
+  it.each<[string, LdapConfig, string, string]>([
+    ['a missing server', { ...ENABLED, url: undefined }, 'url', 'REQUIRED'],
+    [
+      'an http URL',
+      { ...ENABLED, url: 'https://dc.example.com' },
+      'url',
+      'URL_INVALID',
+    ],
+    [
+      'a URL with a path',
+      { ...ENABLED, url: 'ldap://dc/dc=x' },
+      'url',
+      'URL_INVALID',
+    ],
+    [
+      'a URL with a query',
+      { ...ENABLED, url: 'ldaps://dc?x' },
+      'url',
+      'URL_INVALID',
+    ],
+    [
+      'a URL with a fragment',
+      { ...ENABLED, url: 'ldaps://dc#x' },
+      'url',
+      'URL_INVALID',
+    ],
+    [
+      'a URL with a bad port',
+      { ...ENABLED, url: 'ldaps://dc:70000' },
+      'url',
+      'URL_INVALID',
+    ],
+    [
+      'too many servers',
+      {
+        ...ENABLED,
+        url: Array.from({ length: 11 }, (_, index) => `ldaps://dc${index}`),
+      },
+      'url',
+      'URL_TOO_MANY',
+    ],
+    [
+      'an unencrypted server',
+      { ...ENABLED, url: ['ldaps://dc1', 'ldap://dc2'] },
+      'url',
+      'URL_INSECURE',
+    ],
+    [
+      'an unchecked certificate',
+      { ...ENABLED, tls: { rejectUnauthorized: false } },
+      'tls.rejectUnauthorized',
+      'CERTIFICATE_UNCHECKED',
+    ],
     [
       'a missing search base',
       { ...ENABLED, userSearch: {} },
       'userSearch.base',
+      'SEARCH_BASE_REQUIRED',
     ],
     [
       'a bind DN without a password',
       { ...ENABLED, bindDn: 'CN=svc,DC=example,DC=com' },
       'bindPassword',
+      'BIND_PASSWORD_REQUIRED',
     ],
     [
       'a filter without {{username}}',
@@ -102,6 +164,7 @@ describe('configuration problems', () => {
         userSearch: { base: 'DC=x', filter: '(objectClass=user)' },
       },
       'userSearch.filter',
+      'PLACEHOLDER_MISSING',
     ],
     [
       'a filter with an unknown placeholder',
@@ -113,70 +176,167 @@ describe('configuration problems', () => {
         },
       },
       'userSearch.filter',
+      'PLACEHOLDER_UNKNOWN',
     ],
     [
       'an unbalanced filter',
       { ...ENABLED, userSearch: { base: 'DC=x', filter: '(uid={{username}}' } },
       'userSearch.filter',
+      'FILTER_SHAPE',
     ],
-    ['StartTLS on an ldaps URL', { ...ENABLED, startTls: true }, 'startTls'],
+    [
+      'a group filter that does not depend on the user',
+      {
+        ...ENABLED,
+        groups: { mode: 'search', searchFilter: '(objectClass=group)' },
+      },
+      'groups.searchFilter',
+      'PLACEHOLDER_MISSING',
+    ],
+    [
+      'StartTLS on an ldaps URL',
+      { ...ENABLED, startTls: true },
+      'startTls',
+      'STARTTLS_WITH_LDAPS',
+    ],
     [
       'nested groups on OpenLDAP',
       { ...ENABLED, directoryType: 'openldap', groups: { nested: true } },
       'groups.nested',
+      'NESTED_NEEDS_AD',
     ],
-    ['a timeout out of range', { ...ENABLED, timeout: 10 }, 'timeout'],
+    [
+      'a timeout out of range',
+      { ...ENABLED, timeout: 10 },
+      'timeout',
+      'NUMBER_RANGE',
+    ],
+    [
+      'a deadline out of range',
+      { ...ENABLED, deadline: 500 },
+      'deadline',
+      'NUMBER_RANGE',
+    ],
     [
       'an invalid provider id',
       { ...ENABLED, providerId: 'LDAP Main' },
       'providerId',
+      'PROVIDER_ID',
     ],
     [
       'an unknown way to link users',
       { ...ENABLED, users: { linkExistingBy: ['phone' as 'email'] } },
       'users.linkExistingBy',
+      'LINK_ATTRIBUTES',
     ],
     [
       'a mapping without permission sets',
-      { ...ENABLED, groups: { mappings: [{ group: 'Sales' } as never] } },
+      {
+        ...ENABLED,
+        groups: { mappings: [{ group: 'CN=Sales,DC=x' } as never] },
+      },
       'groups.mappings',
+      'MAPPINGS',
+    ],
+    [
+      'a mapping by name without groups.matchByName',
+      {
+        ...ENABLED,
+        groups: { mappings: [{ group: 'Sales', permissionSets: ['s'] }] },
+      },
+      'groups.mappings',
+      'MAPPING_NOT_DN',
+    ],
+    [
+      'a mapping that is not a DN',
+      {
+        ...ENABLED,
+        groups: { mappings: [{ group: 'CN=Sales,', permissionSets: ['s'] }] },
+      },
+      'groups.mappings',
+      'MAPPING_INVALID_DN',
     ],
     [
       'an unreadable CA file',
       { ...ENABLED, tls: { ca: '/no/such/ca.pem' } },
       'tls.ca',
+      'CA_UNREADABLE',
     ],
     [
       'an attribute name with spaces',
       { ...ENABLED, attributes: { email: 'e mail' } },
       'attributes.email',
+      'ATTRIBUTE_NAME',
+    ],
+    [
+      'a binary identifier',
+      { ...ENABLED, attributes: { id: 'objectSid' } },
+      'attributes.id',
+      'IDENTIFIER_UNSUPPORTED',
     ],
     [
       'a DN template without {{username}}',
       { ...ENABLED, userDnTemplate: 'uid=x,dc=example' },
       'userDnTemplate',
+      'PLACEHOLDER_MISSING',
     ],
-  ])('reports %s', (_case, config, path) => {
-    expect(ldapConfigIssues(config).map(([field]) => field)).toContain(path);
+  ])('reports %s', (_case, config, path, code) => {
+    expect(
+      ldapConfigIssues(config)
+        .filter((issue) => issue.level === 'error')
+        .map((issue) => [issue.path, issue.code]),
+    ).toContainEqual([path, code]);
   });
 
-  it('warns about clear-text passwords and unchecked certificates', () => {
+  it('never repeats a credential written into a URL', () => {
+    const issues = ldapConfigIssues({
+      ...ENABLED,
+      url: 'ldaps://admin:Secret-In-Url@dc.example.com',
+    });
+    expect(issues.map((issue) => issue.code)).toEqual(['URL_INVALID']);
+    expect(JSON.stringify(issues)).not.toContain('Secret-In-Url');
+  });
+
+  it('needs the authorization plugin for permission sets, and exactly one ldap() in auth.plugins', () => {
+    const codes = (config: LdapConfig, context: LdapConfigContext) =>
+      ldapConfigIssues(config, context).map((issue) => issue.code);
+    expect(
+      codes(
+        { ...ENABLED, users: { defaultPermissionSets: ['staff'] } },
+        { authorizationAvailable: false },
+      ),
+    ).toEqual(['AUTHORIZATION_MISSING']);
+    expect(codes(ENABLED, { authPlugins: [{ id: 'username' }] })).toEqual([
+      'ENDPOINT_MISSING',
+    ]);
+    expect(
+      codes(ENABLED, { authPlugins: [{ id: 'ldap' }, { id: 'ldap' }] }),
+    ).toEqual(['ENDPOINT_DUPLICATE']);
+    expect(codes(ENABLED, { authPlugins: [{ id: 'ldap' }] })).toEqual([]);
+  });
+
+  it('accepts clear text and unchecked certificates only with allowInsecureTransport, and warns about them, a DN identifier and name mappings', () => {
+    const error = vi.fn();
     const warning = vi.fn();
     validateLdapConfig(
       {
         ...ENABLED,
         url: 'ldap://dc.example.com',
+        allowInsecureTransport: true,
         tls: { rejectUnauthorized: false },
+        attributes: { id: 'dn' },
+        groups: {
+          matchByName: true,
+          mappings: [{ group: 'Sales', permissionSets: ['s'] }],
+        },
       },
-      {
-        error: vi.fn(),
-        warning,
-        isUserProvided: () => true,
-      },
+      { error, warning, isUserProvided: () => true },
     );
+    expect(error).not.toHaveBeenCalled();
     expect(warning.mock.calls.map(([path]) => path as string).sort()).toEqual([
-      'tls.rejectUnauthorized',
-      'url',
+      'allowInsecureTransport',
+      'attributes.id',
+      'groups.matchByName',
     ]);
   });
 });
@@ -193,16 +353,55 @@ describe('group mappings', () => {
 
   it.each([
     [['cn=admins, ou=groups, dc=example, dc=com'], ['admin']],
+    [['CN=Admins,OU=Other,DC=example,DC=com'], []],
+    [['CN=Sales,OU=Elsewhere,DC=example,DC=com'], []],
+    [[], []],
+  ])('matches only full DNs by default: %j gives %j', (groups, sets) => {
+    expect(groupPermissionSets(mappings, groups).sort()).toEqual(
+      [...sets].sort(),
+    );
+  });
+
+  it.each([
     [['CN=Sales,OU=Elsewhere,DC=example,DC=com'], ['sales', 'crm']],
     [
       ['CN=Plant\\20A,DC=example,DC=com', 'CN=Sales,DC=x'],
       ['sales', 'crm'],
     ],
-    [['CN=Admins,OU=Other,DC=example,DC=com'], []],
-    [[], []],
-  ])('gives the groups %j the sets %j', (groups, sets) => {
-    expect(groupPermissionSets(mappings, groups).sort()).toEqual(
+  ])('matches names with matchByName: %j gives %j', (groups, sets) => {
+    expect(groupPermissionSets(mappings, groups, true).sort()).toEqual(
       [...sets].sort(),
     );
+  });
+
+  it('refuses a name that matches two of the user’s groups', () => {
+    expect(() =>
+      groupPermissionSets(
+        mappings,
+        ['CN=Sales,OU=A,DC=example,DC=com', 'CN=Sales,OU=B,DC=example,DC=com'],
+        true,
+      ),
+    ).toThrow(AmbiguousGroupMappingError);
+  });
+});
+
+describe('server URLs', () => {
+  it.each([
+    ['ldaps://DC1.Example.com', 'ldaps://dc1.example.com'],
+    ['ldap://dc1:389/', 'ldap://dc1:389'],
+    ['LDAPS://[::1]:636', 'ldaps://[::1]:636'],
+  ])('rebuilds %j as %j', (url, sanitized) => {
+    expect(parseLdapUrl(url)).toMatchObject({ endpoint: { url: sanitized } });
+  });
+
+  it.each([
+    ['ldaps://user:pw@dc', 'userinfo'],
+    ['ldaps://dc/ou=x', 'path'],
+    ['ldaps://dc?x', 'query'],
+    ['ldaps://dc#x', 'fragment'],
+    ['ldaps://dc:0', 'port'],
+    ['https://dc', 'scheme'],
+  ])('refuses %j (%s)', (url, problem) => {
+    expect(parseLdapUrl(url)).toEqual({ problem });
   });
 });

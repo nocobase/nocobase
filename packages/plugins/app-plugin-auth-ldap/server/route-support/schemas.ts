@@ -5,9 +5,17 @@ import type {
   LdapSettingsView,
 } from '../../shared/types.js';
 
+const ParamsSchema = z
+  .record(z.string(), z.union([z.string(), z.number()]))
+  .meta({ description: 'Safe values the translated text is filled with.' });
+
 export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
   .object({
     enabled: z.boolean(),
+    endpointInstalled: z.boolean().meta({
+      description:
+        'Whether the application’s `auth.plugins` holds `ldap()`, so `POST /api/auth/sign-in/ldap` is served.',
+    }),
     label: z
       .string()
       .nullable()
@@ -17,8 +25,12 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
       description:
         'The `account.providerId` that links users to the directory.',
     }),
-    urls: z.array(z.string()),
+    urls: z.array(z.string()).meta({
+      description:
+        'The servers as scheme, host and port; an invalid URL shows as a numbered placeholder.',
+    }),
     startTls: z.boolean(),
+    allowInsecureTransport: z.boolean(),
     tls: z.object({
       caConfigured: z.boolean(),
       rejectUnauthorized: z.boolean(),
@@ -26,6 +38,7 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
     }),
     connectTimeout: z.number().int(),
     timeout: z.number().int(),
+    deadline: z.number().int(),
     bindDn: z.string().nullable(),
     bindPasswordConfigured: z.boolean().meta({
       description: 'Whether a bind password is set; it is never returned.',
@@ -37,7 +50,7 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
     }),
     userDnTemplate: z.string().nullable(),
     attributes: z.object({
-      id: z.string(),
+      id: z.enum(['objectGUID', 'entryUUID', 'dn']),
       username: z.string(),
       email: z.string(),
       name: z.string(),
@@ -46,7 +59,8 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
     users: z.object({
       autoCreate: z.boolean(),
       linkExistingBy: z.array(z.enum(['username', 'email'])),
-      updateOnSignIn: z.boolean(),
+      syncName: z.boolean(),
+      syncEmail: z.boolean(),
       defaultPermissionSets: z.array(z.string()),
     }),
     groups: z.object({
@@ -55,11 +69,20 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
       nested: z.boolean(),
       searchBase: z.string().nullable(),
       searchFilter: z.string(),
+      matchByName: z.boolean(),
       mappings: z.array(
         z.object({ group: z.string(), permissionSets: z.array(z.string()) }),
       ),
     }),
-    issues: z.array(z.object({ path: z.string(), message: z.string() })),
+    issues: z.array(
+      z.object({
+        level: z.enum(['error', 'warning']),
+        path: z.string(),
+        code: z.string(),
+        params: ParamsSchema,
+        message: z.string(),
+      }),
+    ),
   })
   .meta({
     ref: 'AuthLdapSettings',
@@ -81,14 +104,15 @@ export const LdapConnectionTestResultSchema: z.ZodType<LdapConnectionTestResult>
   z
     .object({
       ok: z.boolean(),
-      url: z
-        .string()
-        .nullable()
-        .meta({ description: 'The server URL the test reached.' }),
+      url: z.string().nullable().meta({
+        description: 'The sanitized URL of the server the test reached.',
+      }),
       stages: z.array(
         z.object({
           stage: z.enum(TEST_STAGES),
           status: z.enum(['ok', 'failed', 'skipped']),
+          code: z.string(),
+          params: ParamsSchema,
           message: z.string(),
         }),
       ),

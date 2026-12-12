@@ -1,7 +1,12 @@
 /**
- * The directory side of LDAP sign-in: connect (with StartTLS or LDAPS when configured), find the user with the
- * service account, then prove the password by binding as the user's own DN. Nothing here knows about NocoBase users or
- * sessions, and no password ever reaches an error or a log line.
+ * The directory side of LDAP sign-in: connect over LDAPS or StartTLS, find the user with the service account, prove the
+ * password by binding as the user's own DN, and only then read the user's groups. Nothing here knows about NocoBase
+ * users or sessions. Errors carry a code from a fixed list and never a password, a server's diagnostic text or an
+ * exception message.
+ *
+ * Referrals are never followed: a referral result fails the operation, and search continuation references are left
+ * out, so a group the server only refers to grants nothing. Each sign-in or test has an overall deadline across every
+ * server it tries and every page of a group search.
  */
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -9,7 +14,6 @@ import type { ConnectionOptions } from 'node:tls';
 
 import {
   Client,
-  InvalidCredentialsError,
   NoSuchObjectError,
   ResultCodeError,
   SizeLimitExceededError,
@@ -32,19 +36,84 @@ import {
   type RawEntry,
 } from './attributes.js';
 import { renderDn, renderFilter } from './escape.js';
+import { parseLdapUrl, type LdapEndpoint } from './url.js';
 
 /** The step of talking to the directory that failed, for logs and the connection test. */
 export type DirectoryStage =
   'config' | 'dns' | 'connect' | 'tls' | 'bind' | 'search' | 'groups';
 
+/** Every outcome the directory side reports, by code, with its English text; the settings page translates the codes. */
+export const DIRECTORY_MESSAGES = {
+  // Failures.
+  CONNECTION_REFUSED: 'The server refused the connection.',
+  HOST_NOT_FOUND: 'The host name could not be resolved.',
+  HOST_UNREACHABLE: 'The host cannot be reached.',
+  CONNECTION_CLOSED: 'The server closed the connection.',
+  TIMEOUT: 'The server did not answer in time.',
+  TLS_FAILED:
+    'The TLS handshake failed: the server certificate is not trusted or does not match the host name.',
+  STARTTLS_FAILED:
+    'StartTLS failed: the server refused it, or its certificate is not trusted or does not match the host name.',
+  SERVICE_BIND_REFUSED:
+    'The directory refused the service account (bindDn / bindPassword).',
+  BIND_FAILED: 'The bind failed with LDAP result {{result}}.',
+  SEARCH_BASE_MISSING: 'The user search base does not exist.',
+  SEARCH_FAILED: 'The search failed with LDAP result {{result}}.',
+  GROUPS_FAILED:
+    'Reading the user’s groups failed with LDAP result {{result}}.',
+  CA_UNREADABLE: 'The CA certificate file cannot be read.',
+  INSECURE_TRANSPORT:
+    'Server {{index}} is unencrypted and allowInsecureTransport is off.',
+  NO_SERVER: 'No usable server URL is configured.',
+  DEADLINE_EXCEEDED: 'The directory did not finish within the deadline.',
+  LDAP_RESULT: 'The server answered LDAP result {{result}}.',
+  UNKNOWN: 'The directory could not be used.',
+  USER_NOT_FOUND: 'No user matches the filter.',
+  USER_AMBIGUOUS:
+    'More than one user matches the filter; make it match one entry.',
+  USER_DISABLED: 'The user is disabled in the directory.',
+  USER_NO_IDENTIFIER: 'The user has no usable {{attribute}} identifier.',
+  USER_REFUSED: 'The user cannot sign in.',
+  NOT_REACHED: 'Not reached.',
+  // Successes.
+  RESOLVED: 'Resolved.',
+  PARTLY_RESOLVED: 'Resolved; not resolved: {{hosts}}.',
+  CONNECTED: 'Connected to {{url}}.',
+  CONNECTED_STARTTLS: 'Connected to {{url}} and started TLS.',
+  SERVICE_BOUND: 'The service account signed in.',
+  ANONYMOUS_BOUND: 'Bound anonymously.',
+  NO_SEARCH_BASE: 'No user search base: users bind directly by DN template.',
+  SEARCH_BASE_READABLE: 'The user search base can be read.',
+  USER_FOUND: 'Found {{dn}}.',
+  GROUPS_NOT_READ: 'Groups are not read.',
+  GROUPS_COUNTED: '{{count}} group(s).',
+} as const;
+
+/** An outcome of the directory side, as a stable code. */
+export type DirectoryCode = keyof typeof DIRECTORY_MESSAGES;
+
+/** Safe values a code's text is filled with: counts, LDAP result codes, sanitized URLs, host names and DNs. */
+export type DirectoryParams = Readonly<Record<string, string | number>>;
+
+/** The English text of a code. */
+export function directoryMessage(
+  code: DirectoryCode,
+  params: DirectoryParams = {},
+): string {
+  return DIRECTORY_MESSAGES[code].replace(
+    /\{\{(\w+)\}\}/gu,
+    (_match, name: string) => String(params[name] ?? ''),
+  );
+}
+
 /** The directory could not be used: unreachable, TLS refused, the service account refused, or a search failed. */
 export class DirectoryUnavailableError extends Error {
   public constructor(
     public readonly stage: DirectoryStage,
-    message: string,
-    options?: { cause?: unknown },
+    public readonly code: DirectoryCode,
+    public readonly params: DirectoryParams = {},
   ) {
-    super(message, options);
+    super(directoryMessage(code, params));
     this.name = 'DirectoryUnavailableError';
   }
 }
@@ -59,7 +128,7 @@ export type DirectoryRefusal =
   | 'invalid-credentials'
   | 'missing-identifier';
 
-/** The directory refused this sign-in. The message is generic; `reason` and `detail` go to the server log. */
+/** The directory refused this sign-in. `reason` and `detail` (a fixed phrase, never server text) go to the log. */
 export class DirectoryRefusedError extends Error {
   public constructor(
     public readonly reason: DirectoryRefusal,
@@ -75,8 +144,10 @@ export interface DirectoryUser {
   readonly dn: string;
   /** The stable identifier the user is linked by (`attributes.id`), normalized. */
   readonly id: string;
-  /** The value of `attributes.username`, as the directory spells it. */
-  readonly username: string;
+  /** The value of `attributes.username` as the directory returned it; absent when the entry has none. */
+  readonly username?: string;
+  /** The name the person typed, trimmed (and without the `DOMAIN\` part for Active Directory). */
+  readonly login: string;
   readonly email?: string;
   readonly name?: string;
   readonly phone?: string;
@@ -88,22 +159,30 @@ export interface DirectoryUser {
 export const MAX_USERNAME_LENGTH = 256;
 export const MAX_PASSWORD_LENGTH = 1024;
 
+/** LDAP result codes a user bind answers for something about the account: refused like a wrong password. */
+const ACCOUNT_BIND_RESULTS = new Set([
+  19, // constraintViolation: password policy (OpenLDAP ppolicy)
+  48, // inappropriateAuthentication
+  49, // invalidCredentials, with Active Directory's own reason in its diagnostic
+  53, // unwillingToPerform: account or password state
+]);
+
 /** Creates the `ldapts` client for one URL; tests substitute it. */
 export type DirectoryClientFactory = (options: ClientOptions) => Client;
 
 const defaultClientFactory: DirectoryClientFactory = (options) =>
   new Client(options);
 
-const TRANSPORT_CODES = new Set([
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'ETIMEDOUT',
-  'EPIPE',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-]);
+const TRANSPORT_CODES: Readonly<Record<string, DirectoryCode>> = {
+  ECONNREFUSED: 'CONNECTION_REFUSED',
+  ECONNRESET: 'CONNECTION_CLOSED',
+  EPIPE: 'CONNECTION_CLOSED',
+  EHOSTUNREACH: 'HOST_UNREACHABLE',
+  ENETUNREACH: 'HOST_UNREACHABLE',
+  ETIMEDOUT: 'TIMEOUT',
+  ENOTFOUND: 'HOST_NOT_FOUND',
+  EAI_AGAIN: 'HOST_NOT_FOUND',
+};
 
 function errorCode(error: unknown): string | undefined {
   const code: unknown =
@@ -113,259 +192,309 @@ function errorCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '';
+}
+
 function isTlsError(error: unknown): boolean {
-  const code = errorCode(error) ?? '';
-  const message = error instanceof Error ? error.message : '';
   return (
-    /^(ERR_TLS|ERR_SSL|CERT_|UNABLE_TO_|DEPTH_ZERO|SELF_SIGNED|ERR_OSSL)/u.test(
-      code,
+    /^(ERR_TLS|ERR_SSL|CERT_|UNABLE_TO_|DEPTH_ZERO|SELF_SIGNED|ERR_OSSL|HOSTNAME_MISMATCH)/u.test(
+      errorCode(error) ?? '',
     ) ||
-    /certificate|self[- ]signed|SSL routines|wrong version number/iu.test(
-      message,
+    /certificate|self[- ]signed|SSL routines|wrong version number|Hostname\/IP does not match/iu.test(
+      errorMessage(error),
     )
   );
 }
 
-/** A short, secret-free description of a transport or LDAP error, for logs and the connection test. */
-export function describeDirectoryError(error: unknown): string {
-  if (error instanceof DirectoryUnavailableError) return error.message;
-  const code = errorCode(error);
-  if (code === 'ECONNREFUSED') return 'The server refused the connection.';
-  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN')
-    return 'The host name could not be resolved.';
-  if (code === 'EHOSTUNREACH' || code === 'ENETUNREACH')
-    return 'The host cannot be reached.';
-  if (code === 'ECONNRESET' || code === 'EPIPE')
-    return 'The server closed the connection.';
-  if (isTlsError(error))
-    return `The TLS handshake failed${code ? ` (${code})` : ''}: the server certificate is not trusted or does not match the host name.`;
-  const message = error instanceof Error ? error.message : String(error);
-  if (code === 'ETIMEDOUT' || /time(d)? ?out/iu.test(message))
-    return 'The server did not answer in time.';
-  if (error instanceof ResultCodeError)
-    return `The server answered ${error.name} (LDAP result ${error.code}).`;
-  return message.slice(0, 200);
+function isTimeout(error: unknown): boolean {
+  return /time(d)? ?out/iu.test(errorMessage(error));
 }
 
-function transportStage(error: unknown): DirectoryStage {
-  return isTlsError(error) ? 'tls' : 'connect';
-}
-
-/** Whether a failure means "try the next server": the connection itself failed, not an LDAP answer. */
+/** Whether a failure means "try the next server": the connection itself failed, not an LDAP answer or TLS. */
 function isTransportError(error: unknown): boolean {
-  if (error instanceof ResultCodeError) return false;
+  if (error instanceof ResultCodeError || isTlsError(error)) return false;
   const code = errorCode(error);
-  if (code && TRANSPORT_CODES.has(code)) return true;
-  if (isTlsError(error)) return true;
-  const message = error instanceof Error ? error.message : '';
+  if (code && code in TRANSPORT_CODES) return true;
   return /Connection timeout|Socket connection not established|Socket error|Connection closed|timed out/iu.test(
-    message,
+    errorMessage(error),
+  );
+}
+
+/** The code that describes an error, from a fixed list: never the error's own message. */
+export function describeDirectoryError(error: unknown): {
+  readonly code: DirectoryCode;
+  readonly params: DirectoryParams;
+} {
+  if (error instanceof DirectoryUnavailableError)
+    return { code: error.code, params: error.params };
+  if (error instanceof DirectoryRefusedError)
+    return { code: 'USER_REFUSED', params: {} };
+  const code = errorCode(error);
+  if (code && code in TRANSPORT_CODES)
+    return { code: TRANSPORT_CODES[code], params: {} };
+  if (isTlsError(error)) return { code: 'TLS_FAILED', params: {} };
+  if (isTimeout(error)) return { code: 'TIMEOUT', params: {} };
+  if (error instanceof ResultCodeError)
+    return { code: 'LDAP_RESULT', params: { result: error.code } };
+  return { code: 'UNKNOWN', params: {} };
+}
+
+function unavailable(
+  stage: DirectoryStage,
+  error: unknown,
+  resultCode: DirectoryCode,
+): DirectoryUnavailableError {
+  if (error instanceof DirectoryUnavailableError) return error;
+  if (error instanceof ResultCodeError)
+    return new DirectoryUnavailableError(stage, resultCode, {
+      result: error.code,
+    });
+  const { code, params } = describeDirectoryError(error);
+  return new DirectoryUnavailableError(
+    code === 'TLS_FAILED' ? 'tls' : stage,
+    code,
+    params,
   );
 }
 
 export interface DirectoryOptions {
   readonly createClient?: DirectoryClientFactory;
+  /** The CA certificates to trust, read once per configuration; the default reads `tls.ca` on every connection. */
+  readonly certificateAuthority?: () => string | undefined;
+  /** Resolves a host name for the connection test; tests substitute it. */
+  readonly lookupHost?: (host: string) => Promise<unknown>;
 }
 
 /** One stage of a connection test. */
 export interface DirectoryProbeStage {
   readonly stage: DirectoryStage;
   readonly status: 'ok' | 'failed' | 'skipped';
+  readonly code: DirectoryCode;
+  readonly params: DirectoryParams;
+  /** The English text of `code`. */
   readonly message: string;
 }
 
 export interface DirectoryProbe {
   readonly ok: boolean;
-  /** The URL the test reached, when it reached one. */
+  /** The sanitized URL of the server the test reached, when it reached one. */
   readonly url?: string;
   readonly stages: readonly DirectoryProbeStage[];
+}
+
+function stageOf(
+  stage: DirectoryStage,
+  status: DirectoryProbeStage['status'],
+  code: DirectoryCode,
+  params: DirectoryParams = {},
+): DirectoryProbeStage {
+  return {
+    stage,
+    status,
+    code,
+    params,
+    message: directoryMessage(code, params),
+  };
+}
+
+/** An open, bound connection and the deadline every operation on it runs against. */
+interface Connection {
+  readonly client: Client;
+  readonly endpoint: LdapEndpoint;
+  readonly deadline: number;
 }
 
 /** The directory configured in `settings`. Each call opens its own connection and closes it before returning. */
 export class LdapDirectory {
   private readonly createClient: DirectoryClientFactory;
+  private readonly certificateAuthority: () => string | undefined;
+  private readonly lookupHost: (host: string) => Promise<unknown>;
 
   public constructor(
     private readonly settings: LdapSettings,
     options: DirectoryOptions = {},
   ) {
     this.createClient = options.createClient ?? defaultClientFactory;
+    this.certificateAuthority =
+      options.certificateAuthority ??
+      (() => readCertificateAuthority(this.settings.tls.ca));
+    this.lookupHost = options.lookupHost ?? ((host) => lookup(host));
   }
 
   /**
-   * Proves `password` for `username` and returns the directory user. Throws `DirectoryRefusedError` for anything the
-   * person did wrong or may not do, and `DirectoryUnavailableError` when the directory cannot be used.
+   * Proves `password` for `username` and returns the directory user with their groups. Throws `DirectoryRefusedError`
+   * for anything the person did wrong or may not do, and `DirectoryUnavailableError` when the directory cannot be used.
+   * Groups are read only after the password is proven.
    */
   public async authenticate(
     username: string,
     password: string,
   ): Promise<DirectoryUser> {
-    const name = this.normalizeUsername(username);
+    const login = this.normalizeUsername(username);
     // An empty password is an "unauthenticated bind" (RFC 4513 §5.1.2) that many servers accept as anonymous success.
     if (password.length === 0)
       throw new DirectoryRefusedError('empty-password');
     if (password.length > MAX_PASSWORD_LENGTH || password.includes('\0'))
       throw new DirectoryRefusedError('invalid-credentials', 'password shape');
+    const deadline = Date.now() + this.settings.deadline;
 
     if (this.settings.userDnTemplate) {
-      const dn = renderDn(this.settings.userDnTemplate, { username: name });
-      const { client } = await this.open(dn, password, true);
+      const dn = renderDn(this.settings.userDnTemplate, { username: login });
+      const connection = await this.open(deadline, { dn, password });
       try {
-        const entry = await this.readEntry(client, dn);
-        if (!entry) throw new DirectoryRefusedError('not-found', dn);
-        return await this.toUser(client, entry, name);
+        const entry = await this.readEntry(connection, dn);
+        if (!entry) throw new DirectoryRefusedError('not-found');
+        const user = this.toUser(entry, login);
+        return {
+          ...user,
+          groups: await this.groupsOf(connection, entry, login),
+        };
       } finally {
-        await close(client);
+        await close(connection.client);
       }
     }
 
-    const { client } = await this.open(
-      this.settings.bindDn ?? '',
-      this.settings.bindPassword ?? '',
-      false,
-    );
+    const connection = await this.open(deadline);
     try {
-      const entry = await this.findUser(client, name);
-      const user = await this.toUser(client, entry, name);
-      await this.bindAsUser(client, entry.dn, password);
-      return user;
+      const entry = await this.findUser(connection, login);
+      await this.bindAsUser(connection, entry.dn, password);
+      const user = this.toUser(entry, login);
+      if (this.groupsNeedSearch()) await this.bindService(connection);
+      return { ...user, groups: await this.groupsOf(connection, entry, login) };
     } finally {
-      await close(client);
+      await close(connection.client);
     }
   }
 
   /**
-   * Checks each step an administrator can get wrong, in order, and stops at the first that fails: the host name, the
-   * connection and TLS, the service account's bind, reading the search base, and finding `username` when one is given.
-   * Never signs anybody in and never reports the bind password.
+   * Checks each step an administrator can get wrong, in order, and stops at the first that fails: the host names, the
+   * connection and TLS, the service account's bind, reading the search base, and finding `username` with its groups
+   * when one is given. Never signs anybody in and never reports the bind password.
    */
   public async probe(username?: string): Promise<DirectoryProbe> {
     const stages: DirectoryProbeStage[] = [];
     const skip = (from: DirectoryStage[]): void => {
       for (const stage of from)
-        stages.push({ stage, status: 'skipped', message: 'Not reached.' });
+        stages.push(stageOf(stage, 'skipped', 'NOT_REACHED'));
     };
-    if (this.settings.urls.length === 0) {
-      stages.push({
-        stage: 'config',
-        status: 'failed',
-        message: 'No server URL is configured.',
-      });
+    const deadline = Date.now() + this.settings.deadline;
+    const endpoints = this.endpoints();
+    if (endpoints.length === 0) {
+      stages.push(stageOf('config', 'failed', 'NO_SERVER'));
       return { ok: false, stages };
     }
-    const resolved = await this.resolveHosts();
+    const resolved = await this.resolveHosts(endpoints, deadline);
     stages.push(resolved);
     if (resolved.status === 'failed') {
       skip(['connect', 'bind', 'search']);
       return { ok: false, stages };
     }
-    let opened: { client: Client; url: string };
+    let connection: Connection;
     try {
-      opened = await this.open(
-        this.settings.bindDn ?? '',
-        this.settings.bindPassword ?? '',
-        false,
-      );
+      connection = await this.open(deadline);
     } catch (error) {
-      const stage =
-        error instanceof DirectoryUnavailableError ? error.stage : 'connect';
-      const message = describeDirectoryError(error);
+      const { stage, code, params } = unavailable(
+        'connect',
+        error,
+        'LDAP_RESULT',
+      );
       if (stage === 'bind') {
-        stages.push({
-          stage: 'connect',
-          status: 'ok',
-          message: 'Connected.',
-        });
-        stages.push({ stage: 'bind', status: 'failed', message });
+        stages.push(
+          stageOf('connect', 'ok', 'CONNECTED', {
+            url: String(params.url ?? ''),
+          }),
+        );
+        stages.push(stageOf('bind', 'failed', code, params));
         skip(['search']);
       } else {
-        stages.push({ stage, status: 'failed', message });
+        stages.push(stageOf(stage, 'failed', code, params));
         skip(['bind', 'search']);
       }
       return { ok: false, stages };
     }
-    const { client, url } = opened;
+    const url = connection.endpoint.url;
     try {
-      stages.push({
-        stage: 'connect',
-        status: 'ok',
-        message: `Connected to ${url}${this.settings.startTls ? ' and started TLS' : ''}.`,
-      });
-      stages.push({
-        stage: 'bind',
-        status: 'ok',
-        message: this.settings.bindDn
-          ? 'The service account signed in.'
-          : 'Bound anonymously.',
-      });
+      stages.push(
+        stageOf(
+          'connect',
+          'ok',
+          this.settings.startTls && !connection.endpoint.secure
+            ? 'CONNECTED_STARTTLS'
+            : 'CONNECTED',
+          { url },
+        ),
+      );
+      stages.push(
+        stageOf(
+          'bind',
+          'ok',
+          this.settings.bindDn ? 'SERVICE_BOUND' : 'ANONYMOUS_BOUND',
+        ),
+      );
       const base = this.settings.userSearch.base;
       if (!base) {
-        stages.push({
-          stage: 'search',
-          status: 'skipped',
-          message: 'No user search base: users bind directly by DN template.',
-        });
+        stages.push(stageOf('search', 'skipped', 'NO_SEARCH_BASE'));
         return { ok: true, url, stages };
       }
       try {
-        await client.search(base, {
-          scope: 'base',
-          filter: '(objectClass=*)',
-          attributes: ['1.1'],
-          sizeLimit: 1,
-        });
+        await this.within(
+          connection,
+          'search',
+          connection.client.search(base, {
+            scope: 'base',
+            filter: '(objectClass=*)',
+            attributes: ['1.1'],
+            sizeLimit: 1,
+          }),
+        );
       } catch (error) {
-        stages.push({
-          stage: 'search',
-          status: 'failed',
-          message:
-            error instanceof NoSuchObjectError
-              ? 'The user search base does not exist.'
-              : `The user search base cannot be read: ${describeDirectoryError(error)}`,
-        });
+        const failure =
+          error instanceof NoSuchObjectError
+            ? new DirectoryUnavailableError('search', 'SEARCH_BASE_MISSING')
+            : unavailable('search', error, 'SEARCH_FAILED');
+        stages.push(stageOf('search', 'failed', failure.code, failure.params));
         return { ok: false, url, stages };
       }
       if (!username?.trim()) {
-        stages.push({
-          stage: 'search',
-          status: 'ok',
-          message: 'The user search base can be read.',
-        });
+        stages.push(stageOf('search', 'ok', 'SEARCH_BASE_READABLE'));
+        return { ok: true, url, stages };
+      }
+      let entry: Entry;
+      try {
+        const login = this.normalizeUsername(username);
+        entry = await this.findUser(connection, login);
+        this.toUser(entry, login);
+      } catch (error) {
+        const { code, params } =
+          error instanceof DirectoryRefusedError
+            ? refusalCode(error, this.settings.attributes.id)
+            : describeDirectoryError(error);
+        stages.push(stageOf('search', 'failed', code, params));
+        return { ok: false, url, stages };
+      }
+      stages.push(stageOf('search', 'ok', 'USER_FOUND', { dn: entry.dn }));
+      if (this.settings.groups.mode === 'none') {
+        stages.push(stageOf('groups', 'ok', 'GROUPS_NOT_READ'));
         return { ok: true, url, stages };
       }
       try {
-        const entry = await this.findUser(
-          client,
+        const groups = await this.groupsOf(
+          connection,
+          entry,
           this.normalizeUsername(username),
         );
-        const user = await this.toUser(client, entry, username.trim());
-        stages.push({
-          stage: 'search',
-          status: 'ok',
-          message: `Found ${entry.dn}.`,
-        });
-        stages.push({
-          stage: 'groups',
-          status: 'ok',
-          message:
-            this.settings.groups.mode === 'none'
-              ? 'Groups are not read.'
-              : `${user.groups.length} group(s).`,
-        });
+        stages.push(
+          stageOf('groups', 'ok', 'GROUPS_COUNTED', { count: groups.length }),
+        );
         return { ok: true, url, stages };
       } catch (error) {
-        stages.push({
-          stage: 'search',
-          status: 'failed',
-          message:
-            error instanceof DirectoryRefusedError
-              ? refusalMessage(error)
-              : describeDirectoryError(error),
-        });
+        const { code, params } = describeDirectoryError(error);
+        stages.push(stageOf('groups', 'failed', code, params));
         return { ok: false, url, stages };
       }
     } finally {
-      await close(client);
+      await close(connection.client);
     }
   }
 
@@ -385,147 +514,227 @@ export class LdapDirectory {
     return name;
   }
 
-  private async resolveHosts(): Promise<DirectoryProbeStage> {
-    const failures: string[] = [];
-    for (const url of this.settings.urls) {
-      const host = new URL(url).hostname.replace(/^\[|\]$/gu, '');
-      if (isIP(host)) continue;
-      try {
-        await lookup(host);
-      } catch {
-        failures.push(host);
-      }
-    }
-    return failures.length === this.settings.urls.length
-      ? {
-          stage: 'dns',
-          status: 'failed',
-          message: `The host name could not be resolved: ${failures.join(', ')}.`,
-        }
-      : {
-          stage: 'dns',
-          status: 'ok',
-          message: failures.length
-            ? `Resolved; not resolved: ${failures.join(', ')}.`
-            : 'Resolved.',
-        };
+  /** The configured servers that parse; validation reports the others. */
+  private endpoints(): LdapEndpoint[] {
+    return this.settings.urls.flatMap((url) => {
+      const parsed = parseLdapUrl(url);
+      return 'endpoint' in parsed ? [parsed.endpoint] : [];
+    });
   }
 
-  private tlsOptions(): ConnectionOptions {
-    const ca = readCertificateAuthority(this.settings.tls.ca);
+  /** Looks the host names up at once, each bounded by the connection timeout and all by the deadline. */
+  private async resolveHosts(
+    endpoints: readonly LdapEndpoint[],
+    deadline: number,
+  ): Promise<DirectoryProbeStage> {
+    const hosts = [
+      ...new Set(
+        endpoints
+          .map((endpoint) => endpoint.hostname)
+          .filter((host) => !isIP(host)),
+      ),
+    ];
+    const limit = Math.max(
+      1,
+      Math.min(this.settings.connectTimeout, deadline - Date.now()),
+    );
+    const results = await Promise.all(
+      hosts.map(async (host) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            this.lookupHost(host),
+            new Promise((_resolve, reject) => {
+              timer = setTimeout(() => reject(new Error('timed out')), limit);
+            }),
+          ]);
+          return undefined;
+        } catch {
+          return host;
+        } finally {
+          clearTimeout(timer);
+        }
+      }),
+    );
+    const failures = results.filter((host): host is string => Boolean(host));
+    const unresolvable = endpoints.filter((endpoint) =>
+      failures.includes(endpoint.hostname),
+    );
+    if (unresolvable.length === endpoints.length)
+      return stageOf('dns', 'failed', 'HOST_NOT_FOUND');
+    return failures.length
+      ? stageOf('dns', 'ok', 'PARTLY_RESOLVED', { hosts: failures.join(', ') })
+      : stageOf('dns', 'ok', 'RESOLVED');
+  }
+
+  private tlsOptions(endpoint: LdapEndpoint): ConnectionOptions {
+    let ca: string | undefined;
+    try {
+      ca = this.certificateAuthority();
+    } catch {
+      throw new DirectoryUnavailableError('config', 'CA_UNREADABLE');
+    }
+    const serverName = this.settings.tls.serverName;
     return {
       rejectUnauthorized: this.settings.tls.rejectUnauthorized,
       ...(ca ? { ca } : {}),
-      ...(this.settings.tls.serverName
-        ? { servername: this.settings.tls.serverName }
-        : {}),
+      // StartTLS upgrades an existing socket, where Node checks the certificate against `servername`, else `host`.
+      host: serverName ?? endpoint.hostname,
+      ...(serverName
+        ? { servername: serverName }
+        : isIP(endpoint.hostname)
+          ? {}
+          : { servername: endpoint.hostname }),
       minVersion: 'TLSv1.2',
     };
   }
 
+  /** Runs one operation within the deadline; when it runs out, the connection is closed and the stage is failed. */
+  private async within<T>(
+    connection: Pick<Connection, 'client' | 'deadline'>,
+    stage: DirectoryStage,
+    work: Promise<T>,
+  ): Promise<T> {
+    work.catch(() => undefined);
+    const left = connection.deadline - Date.now();
+    if (left <= 0) {
+      await close(connection.client);
+      throw new DirectoryUnavailableError(stage, 'DEADLINE_EXCEEDED');
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        work,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            void close(connection.client);
+            reject(new DirectoryUnavailableError(stage, 'DEADLINE_EXCEEDED'));
+          }, left);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /**
-   * Connects to the first URL that answers and binds there: as the service account (or anonymously) when `asUser` is
-   * false, or as the signing-in user. Only a connection failure moves on to the next URL; an LDAP answer does not.
+   * Connects to the first server that answers and binds there: as the service account (or anonymously), or as the
+   * signing-in user when `user` is given. Only a failed connection moves on to the next server; a TLS failure or an LDAP
+   * answer does not. Every server must be encrypted unless `allowInsecureTransport` is on, and once an encrypted server
+   * has been tried, no unencrypted one is, so failing over never weakens the transport.
    */
   private async open(
-    dn: string,
-    password: string,
-    asUser: boolean,
-  ): Promise<{ client: Client; url: string }> {
+    deadline: number,
+    user?: { readonly dn: string; readonly password: string },
+  ): Promise<Connection> {
+    const endpoints = this.endpoints();
+    if (endpoints.length === 0)
+      throw new DirectoryUnavailableError('config', 'NO_SERVER');
     let lastError: unknown;
-    let tlsOptions: ConnectionOptions;
-    try {
-      tlsOptions = this.tlsOptions();
-    } catch (error) {
-      throw new DirectoryUnavailableError(
-        'config',
-        'The CA certificate file cannot be read.',
-        { cause: error },
-      );
-    }
-    for (const url of this.settings.urls) {
-      const secure = url.toLowerCase().startsWith('ldaps://');
+    let triedEncrypted = false;
+    for (const [index, endpoint] of endpoints.entries()) {
+      const encrypted = endpoint.secure || this.settings.startTls;
+      if (!encrypted && !this.settings.allowInsecureTransport)
+        throw new DirectoryUnavailableError('config', 'INSECURE_TRANSPORT', {
+          index: index + 1,
+        });
+      if (!encrypted && triedEncrypted) continue;
+      triedEncrypted ||= encrypted;
+      const tlsOptions = encrypted ? this.tlsOptions(endpoint) : undefined;
       const client = this.createClient({
-        url,
+        url: endpoint.url,
         timeout: this.settings.timeout,
-        connectTimeout: this.settings.connectTimeout,
-        // Only with TLS: a client given tlsOptions speaks TLS even on an ldap:// URL.
-        ...(secure ? { tlsOptions } : {}),
+        connectTimeout: Math.max(
+          1,
+          Math.min(this.settings.connectTimeout, deadline - Date.now()),
+        ),
+        // Only for LDAPS: a client given tlsOptions speaks TLS even on an ldap:// URL.
+        ...(endpoint.secure && tlsOptions ? { tlsOptions } : {}),
       });
+      const connection: Connection = { client, endpoint, deadline };
       try {
-        if (this.settings.startTls && !secure) {
+        if (this.settings.startTls && !endpoint.secure) {
           try {
-            await client.startTLS(tlsOptions);
+            await this.within(connection, 'tls', client.startTLS(tlsOptions));
           } catch (error) {
-            if (isTransportError(error) && !isTlsError(error)) throw error;
-            throw new DirectoryUnavailableError(
-              'tls',
-              `StartTLS failed: ${describeDirectoryError(error)}`,
-              { cause: error },
-            );
+            if (isTransportError(error)) throw error;
+            throw error instanceof DirectoryUnavailableError
+              ? error
+              : new DirectoryUnavailableError('tls', 'STARTTLS_FAILED');
           }
         }
-        if (asUser) await this.bindAsUser(client, dn, password);
-        else await this.bindService(client, dn, password);
-        return { client, url };
+        if (user) await this.bindAsUser(connection, user.dn, user.password);
+        else await this.bindService(connection);
+        return connection;
       } catch (error) {
         await close(client);
+        if (
+          error instanceof DirectoryUnavailableError &&
+          error.stage === 'bind'
+        )
+          throw new DirectoryUnavailableError('bind', error.code, {
+            ...error.params,
+            url: endpoint.url,
+          });
         if (
           error instanceof DirectoryUnavailableError ||
           error instanceof DirectoryRefusedError ||
           !isTransportError(error)
         )
-          throw error;
+          throw unavailableOrRefused(error);
         lastError = error;
       }
     }
-    throw new DirectoryUnavailableError(
-      transportStage(lastError),
-      describeDirectoryError(lastError),
-      { cause: lastError },
-    );
+    throw unavailable('connect', lastError, 'LDAP_RESULT');
   }
 
-  private async bindService(
-    client: Client,
-    dn: string,
-    password: string,
-  ): Promise<void> {
+  /** Binds as the service account, or anonymously without one. */
+  private async bindService(connection: Connection): Promise<void> {
+    const dn = this.settings.bindDn ?? '';
     try {
-      await client.bind(dn, dn ? password : '');
-    } catch (error) {
-      if (isTransportError(error)) throw error;
-      throw new DirectoryUnavailableError(
+      await this.within(
+        connection,
         'bind',
-        error instanceof InvalidCredentialsError
-          ? 'The directory refused the service account (bindDn / bindPassword).'
-          : `The service account bind failed: ${describeDirectoryError(error)}`,
-        { cause: error },
+        connection.client.bind(
+          dn,
+          dn ? (this.settings.bindPassword ?? '') : '',
+        ),
       );
+    } catch (error) {
+      if (isTransportError(error) || error instanceof DirectoryUnavailableError)
+        throw error;
+      if (error instanceof ResultCodeError && error.code === 49)
+        throw new DirectoryUnavailableError('bind', 'SERVICE_BIND_REFUSED');
+      throw unavailable('bind', error, 'BIND_FAILED');
     }
   }
 
   private async bindAsUser(
-    client: Client,
+    connection: Connection,
     dn: string,
     password: string,
   ): Promise<void> {
     try {
-      await client.bind(dn, password);
+      await this.within(
+        connection,
+        'bind',
+        connection.client.bind(dn, password),
+      );
     } catch (error) {
-      if (isTransportError(error)) throw error;
-      if (error instanceof InvalidCredentialsError) {
+      if (isTransportError(error) || error instanceof DirectoryUnavailableError)
+        throw error;
+      if (
+        error instanceof ResultCodeError &&
+        ACCOUNT_BIND_RESULTS.has(error.code)
+      ) {
+        // Only Active Directory's fixed reason phrase is kept, never the server's text.
         const reason = activeDirectoryBindReason(error.message);
         throw new DirectoryRefusedError(
           reason === 'account disabled' ? 'disabled' : 'invalid-credentials',
-          reason,
+          reason ?? `LDAP result ${error.code}`,
         );
       }
-      throw new DirectoryUnavailableError(
-        'bind',
-        `The user bind failed: ${describeDirectoryError(error)}`,
-        { cause: error },
-      );
+      throw unavailable('bind', error, 'BIND_FAILED');
     }
   }
 
@@ -557,37 +766,32 @@ export class LdapDirectory {
     );
   }
 
-  private async findUser(client: Client, username: string): Promise<Entry> {
+  private async findUser(
+    connection: Connection,
+    username: string,
+  ): Promise<Entry> {
     const filter = renderFilter(this.settings.userSearch.filter, { username });
     let entries: Entry[];
     try {
-      ({ searchEntries: entries } = await client.search(
-        this.settings.userSearch.base,
-        {
+      // Continuation references are not followed: a user the server only refers to is not found.
+      ({ searchEntries: entries } = await this.within(
+        connection,
+        'search',
+        connection.client.search(this.settings.userSearch.base, {
           scope: this.settings.userSearch.scope,
           filter,
           // Two are enough to tell "exactly one" from "more than one".
           sizeLimit: 2,
           attributes: this.requestedAttributes(),
           explicitBufferAttributes: this.binaryAttributes(),
-        },
+        }),
       ));
     } catch (error) {
       if (error instanceof SizeLimitExceededError)
-        throw new DirectoryRefusedError('ambiguous', filter);
-      if (isTransportError(error))
-        throw new DirectoryUnavailableError(
-          transportStage(error),
-          describeDirectoryError(error),
-          { cause: error },
-        );
-      throw new DirectoryUnavailableError(
-        'search',
-        error instanceof NoSuchObjectError
-          ? 'The user search base does not exist.'
-          : `The user search failed: ${describeDirectoryError(error)}`,
-        { cause: error },
-      );
+        throw new DirectoryRefusedError('ambiguous');
+      if (error instanceof NoSuchObjectError)
+        throw new DirectoryUnavailableError('search', 'SEARCH_BASE_MISSING');
+      throw unavailable('search', error, 'SEARCH_FAILED');
     }
     const [entry, other] = entries;
     if (!entry) throw new DirectoryRefusedError('not-found');
@@ -596,32 +800,29 @@ export class LdapDirectory {
   }
 
   private async readEntry(
-    client: Client,
+    connection: Connection,
     dn: string,
   ): Promise<Entry | undefined> {
     try {
-      const { searchEntries } = await client.search(dn, {
-        scope: 'base',
-        filter: '(objectClass=*)',
-        attributes: this.requestedAttributes(),
-        explicitBufferAttributes: this.binaryAttributes(),
-      });
+      const { searchEntries } = await this.within(
+        connection,
+        'search',
+        connection.client.search(dn, {
+          scope: 'base',
+          filter: '(objectClass=*)',
+          attributes: this.requestedAttributes(),
+          explicitBufferAttributes: this.binaryAttributes(),
+        }),
+      );
       return searchEntries[0];
     } catch (error) {
       if (error instanceof NoSuchObjectError) return undefined;
-      throw new DirectoryUnavailableError(
-        'search',
-        `Reading the user entry failed: ${describeDirectoryError(error)}`,
-        { cause: error },
-      );
+      throw unavailable('search', error, 'SEARCH_FAILED');
     }
   }
 
-  private async toUser(
-    client: Client,
-    entry: Entry,
-    typed: string,
-  ): Promise<DirectoryUser> {
+  /** The directory user an entry describes; refuses an Active Directory account that is disabled or has no identifier. */
+  private toUser(entry: Entry, login: string): Omit<DirectoryUser, 'groups'> {
     const raw = entry as unknown as RawEntry;
     const { attributes } = this.settings;
     if (this.settings.directoryType === 'activeDirectory') {
@@ -633,33 +834,38 @@ export class LdapDirectory {
     }
     const id = stableIdentifier(raw, attributes.id);
     if (!id)
-      throw new DirectoryRefusedError(
-        'missing-identifier',
-        `${entry.dn} has no ${attributes.id}`,
-      );
+      throw new DirectoryRefusedError('missing-identifier', attributes.id);
+    const username = firstText(raw, attributes.username);
     const email = firstText(raw, attributes.email);
     const name = firstText(raw, attributes.name);
     const phone = firstText(raw, attributes.phone);
     return {
       dn: entry.dn,
       id,
-      username: firstText(raw, attributes.username) ?? typed,
+      login,
+      ...(username ? { username } : {}),
       ...(email ? { email } : {}),
       ...(name ? { name } : {}),
       ...(phone ? { phone } : {}),
-      groups: await this.groupsOf(client, raw, typed),
     };
   }
 
+  private groupsNeedSearch(): boolean {
+    const { groups } = this.settings;
+    return (
+      groups.mode === 'search' || (groups.mode === 'memberOf' && groups.nested)
+    );
+  }
+
   private async groupsOf(
-    client: Client,
-    entry: RawEntry,
+    connection: Connection,
+    entry: Entry,
     username: string,
   ): Promise<string[]> {
     const { groups } = this.settings;
+    const raw = entry as unknown as RawEntry;
     if (groups.mode === 'none') return [];
-    if (groups.mode === 'memberOf' && !groups.nested)
-      return allText(entry, groups.attribute);
+    if (!this.groupsNeedSearch()) return allText(raw, groups.attribute);
     const filter = groups.nested
       ? renderFilter(
           `(&(objectClass=group)(member:${LDAP_MATCHING_RULE_IN_CHAIN}:={{dn}}))`,
@@ -667,33 +873,42 @@ export class LdapDirectory {
         )
       : renderFilter(groups.searchFilter, { dn: entry.dn, username });
     try {
-      const { searchEntries } = await client.search(
-        groups.searchBase ?? this.settings.userSearch.base,
-        { scope: 'sub', filter, attributes: ['1.1'], paged: true },
+      // Continuation references are left out: a group on another server grants nothing.
+      const { searchEntries } = await this.within(
+        connection,
+        'groups',
+        connection.client.search(
+          groups.searchBase ?? this.settings.userSearch.base,
+          { scope: 'sub', filter, attributes: ['1.1'], paged: true },
+        ),
       );
       return searchEntries.map((group) => group.dn);
     } catch (error) {
-      throw new DirectoryUnavailableError(
-        'groups',
-        `Reading the user's groups failed: ${describeDirectoryError(error)}`,
-        { cause: error },
-      );
+      throw unavailable('groups', error, 'GROUPS_FAILED');
     }
   }
 }
 
-function refusalMessage(error: DirectoryRefusedError): string {
+function unavailableOrRefused(error: unknown): Error {
+  if (error instanceof DirectoryRefusedError) return error;
+  return unavailable('connect', error, 'LDAP_RESULT');
+}
+
+function refusalCode(
+  error: DirectoryRefusedError,
+  attribute: string,
+): { readonly code: DirectoryCode; readonly params: DirectoryParams } {
   switch (error.reason) {
     case 'not-found':
-      return 'No user matches the filter.';
+      return { code: 'USER_NOT_FOUND', params: {} };
     case 'ambiguous':
-      return 'More than one user matches the filter; make it match one entry.';
+      return { code: 'USER_AMBIGUOUS', params: {} };
     case 'disabled':
-      return 'The user is disabled in the directory.';
+      return { code: 'USER_DISABLED', params: {} };
     case 'missing-identifier':
-      return `The user has no identifier attribute (${error.detail ?? ''}).`;
+      return { code: 'USER_NO_IDENTIFIER', params: { attribute } };
     default:
-      return 'The user cannot sign in.';
+      return { code: 'USER_REFUSED', params: {} };
   }
 }
 

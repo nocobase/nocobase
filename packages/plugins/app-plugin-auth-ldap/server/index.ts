@@ -2,6 +2,7 @@ export { default } from './plugin.js';
 export {
   DIRECTORY_DEFAULTS,
   LDAP_ENVIRONMENT,
+  LDAP_ISSUE_MESSAGES,
   LDAP_MATCHING_RULE_IN_CHAIN,
   LDAP_PUBLIC_PATHS,
   defineLdapConfig,
@@ -9,42 +10,66 @@ export {
   resolveLdapSettings,
   validateLdapConfig,
   type LdapConfig,
+  type LdapConfigContext,
+  type LdapConfigIssue,
   type LdapDirectoryType,
   type LdapGroupMapping,
   type LdapGroupMode,
+  type LdapIdentifierAttribute,
+  type LdapIssueCode,
   type LdapSettings,
 } from './config.js';
 export {
   LDAP_PLUGIN_ID,
   LDAP_SIGN_IN_PATH,
-  type LdapSignInEvent,
+  ldap,
+  type LdapPluginRuntime,
 } from './better-auth.js';
 export {
+  DIRECTORY_MESSAGES,
   DirectoryRefusedError,
   DirectoryUnavailableError,
   LdapDirectory,
+  describeDirectoryError,
+  type DirectoryCode,
+  type DirectoryOptions,
   type DirectoryProbe,
+  type DirectoryProbeStage,
   type DirectoryRefusal,
   type DirectoryStage,
   type DirectoryUser,
 } from './directory/client.js';
+export { dnKey, parseDn, sameDn, type ParsedDn } from './directory/dn.js';
 export {
   escapeDnValue,
   escapeFilterValue,
-  normalizeDn,
   renderDn,
   renderFilter,
 } from './directory/escape.js';
+export { parseLdapUrl, type LdapEndpoint } from './directory/url.js';
 export {
+  AmbiguousGroupMappingError,
   AuthLdapService,
   groupPermissionSets,
   type AuthLdapServiceOptions,
+  type LdapBeforeSignInListener,
   type LdapDirectoryAccess,
+  type LdapSignInEvent,
   type LdapSignInListener,
 } from './service.js';
-export { LDAP_ERROR_CODES } from './users.js';
-export { authLdapServiceToken, ldapDirectoryFactoryToken } from './tokens.js';
+export {
+  LDAP_DIRECTORY_SETTINGS,
+  LDAP_TEST_CONNECTION_ACTION,
+} from './settings.js';
+export { LDAP_ERROR_CODES, type LdapSignInDecision } from './users.js';
+export {
+  authLdapServiceToken,
+  ldapDirectoryFactoryToken,
+  type LdapDirectoryFactory,
+} from './tokens.js';
 export type {
   LdapConnectionTestResult,
+  LdapConnectionTestStage,
+  LdapSettingsIssue,
   LdapSettingsView,
 } from '../shared/types.js';

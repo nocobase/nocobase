@@ -4151,6 +4151,9 @@ importers:
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server
+      '@nocobase/audit':
+        specifier: workspace:^
+        version: link:../../libs/audit
       '@nocobase/i18n':
         specifier: workspace:^
         version: link:../../libs/i18n

@@ -1,7 +1,7 @@
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import authLdap, {
   AUTH_LDAP_NAMESPACE,
@@ -10,16 +10,33 @@ import authLdap, {
 } from '../../client/index.js';
 import LdapSettingsPage from '../../client/pages/ldap-settings-page.js';
 
+const permission = vi.hoisted(() => ({ canTest: true }));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: permission.canTest,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
+
+beforeEach(() => {
+  permission.canTest = true;
+});
+
 const SETTINGS: LdapSettingsView = {
   enabled: true,
+  endpointInstalled: true,
   label: null,
   directoryType: 'activeDirectory',
   providerId: 'ldap',
   urls: ['ldaps://dc1.example.com', 'ldaps://dc2.example.com'],
   startTls: false,
+  allowInsecureTransport: false,
   tls: { caConfigured: true, rejectUnauthorized: true, serverName: null },
   connectTimeout: 5000,
   timeout: 10000,
+  deadline: 20000,
   bindDn: 'CN=svc,CN=Users,DC=example,DC=com',
   bindPasswordConfigured: true,
   userSearch: {
@@ -38,7 +55,8 @@ const SETTINGS: LdapSettingsView = {
   users: {
     autoCreate: true,
     linkExistingBy: [],
-    updateOnSignIn: true,
+    syncName: true,
+    syncEmail: false,
     defaultPermissionSets: ['staff'],
   },
   groups: {
@@ -47,28 +65,57 @@ const SETTINGS: LdapSettingsView = {
     nested: true,
     searchBase: null,
     searchFilter: '(&(objectClass=group)(member={{dn}}))',
-    mappings: [{ group: 'NocoBase Admins', permissionSets: ['admin'] }],
+    matchByName: false,
+    mappings: [
+      {
+        group: 'CN=NocoBase Admins,OU=Groups,DC=example,DC=com',
+        permissionSets: ['admin'],
+      },
+    ],
   },
-  issues: [{ path: 'url', message: 'is an unencrypted ldap:// URL.' }],
+  issues: [
+    {
+      level: 'error',
+      path: 'url',
+      code: 'URL_INSECURE',
+      params: { index: 2 },
+      message: 'server 2 is unencrypted.',
+    },
+  ],
 };
 
 const RESULT: LdapConnectionTestResult = {
   ok: false,
   url: 'ldaps://dc1.example.com',
   stages: [
-    { stage: 'dns', status: 'ok', message: 'Resolved.' },
+    {
+      stage: 'dns',
+      status: 'ok',
+      code: 'RESOLVED',
+      params: {},
+      message: 'Resolved.',
+    },
     {
       stage: 'connect',
       status: 'ok',
+      code: 'CONNECTED',
+      params: { url: 'ldaps://dc1.example.com' },
       message: 'Connected to ldaps://dc1.example.com.',
     },
     {
       stage: 'bind',
       status: 'failed',
-      message:
-        'The directory refused the service account (bindDn / bindPassword).',
+      code: 'SERVICE_BIND_REFUSED',
+      params: {},
+      message: 'untranslated fallback',
     },
-    { stage: 'search', status: 'skipped', message: 'Not reached.' },
+    {
+      stage: 'search',
+      status: 'skipped',
+      code: 'NOT_REACHED',
+      params: {},
+      message: 'Not reached.',
+    },
   ],
 };
 
@@ -95,7 +142,9 @@ it('shows the effective settings and runs the connection test', async () => {
     screen.getByText('Verified against the configured CA'),
   ).toBeInTheDocument();
   expect(screen.getByText(/password set/u)).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('ldap.url');
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'ldap.url server 2 is unencrypted ldap:// without startTls',
+  );
 
   await userEvent.type(
     screen.getByLabelText('User name (optional)'),
@@ -105,10 +154,14 @@ it('shows the effective settings and runs the connection test', async () => {
   expect(await screen.findByText('The test failed.')).toBeInTheDocument();
   const steps = within(screen.getByText('The test failed.').parentElement!);
   expect(steps.getByText('Service account')).toBeInTheDocument();
+  // Each step is translated from its code, not shown as the server's English text.
   expect(
     steps.getByText(
       'The directory refused the service account (bindDn / bindPassword).',
     ),
+  ).toBeInTheDocument();
+  expect(
+    steps.getByText('Connected to ldaps://dc1.example.com.'),
   ).toBeInTheDocument();
   expect(api).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -135,4 +188,21 @@ it('offers a retry when the settings cannot be read', async () => {
   fail = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('Off')).toBeInTheDocument();
+});
+
+it('hides the connection test from people without its permission, and says when ldap() is missing', async () => {
+  permission.canTest = false;
+  await renderWithApp(<LdapSettingsPage />, {
+    plugins: [authLdap()],
+    namespace: AUTH_LDAP_NAMESPACE,
+    fetch: answerApi(() => ({
+      data: { ...SETTINGS, endpointInstalled: false, issues: [] },
+    })),
+  });
+  expect(
+    await screen.findByText(
+      /add ldap\(\) from @nocobase\/app-plugin-auth-ldap\/server/u,
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();
 });

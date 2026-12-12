@@ -84,40 +84,12 @@ function render(
   });
 }
 
-/**
- * A DN in one spelling, so that two spellings of the same group compare equal: attribute types and values lower-cased,
- * spaces around `,` `=` and `+` removed. It is a comparison key, not a DN to send back to a server.
- */
-export function normalizeDn(dn: string): string {
-  return dn
-    .trim()
-    .replace(/\s*([,=+])\s*/gu, '$1')
-    .toLowerCase();
-}
-
-/** The value of a DN's first RDN, such as `Sales` for `CN=Sales,OU=Groups,DC=example,DC=com`, unescaped. */
-export function firstRdnValue(dn: string): string {
-  let value = '';
-  let started = false;
-  for (let index = 0; index < dn.length; index += 1) {
-    const character = dn[index];
-    if (character === '\\' && index + 1 < dn.length) {
-      const next = dn.slice(index + 1, index + 3);
-      if (/^[0-9a-f]{2}$/iu.test(next)) {
-        value += String.fromCharCode(Number.parseInt(next, 16));
-        index += 2;
-      } else {
-        value += dn[index + 1];
-        index += 1;
-      }
-      continue;
-    }
-    if (!started) {
-      if (character === '=') started = true;
-      continue;
-    }
-    if (character === ',' || character === '+') break;
-    value += character;
-  }
-  return value.trim();
+/** Whether a template uses at least one of `names` as a placeholder. */
+export function usesPlaceholder(
+  template: string,
+  names: readonly string[],
+): boolean {
+  return [...template.matchAll(PLACEHOLDER)].some((match) =>
+    names.includes(match[1] ?? ''),
+  );
 }

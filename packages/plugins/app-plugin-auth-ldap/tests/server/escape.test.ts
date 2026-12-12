@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  dnKey,
   escapeDnValue,
   escapeFilterValue,
-  normalizeDn,
+  parseDn,
   renderDn,
   renderFilter,
+  sameDn,
 } from '../../server/index.js';
-import {
-  firstRdnValue,
-  unknownPlaceholders,
-} from '../../server/directory/escape.js';
+import { leadingRdnValue } from '../../server/directory/dn.js';
+import { unknownPlaceholders } from '../../server/directory/escape.js';
 
 describe('filter escaping (RFC 4515)', () => {
   it.each([
@@ -79,19 +79,52 @@ describe('DN escaping (RFC 4514)', () => {
   });
 });
 
-describe('DN comparison', () => {
-  it('compares spellings of the same DN equal', () => {
-    expect(normalizeDn(' CN=Sales , OU=Groups,DC=Example,DC=com ')).toBe(
-      normalizeDn('cn=sales,ou=groups,dc=example,dc=com'),
-    );
+describe('DN parsing and comparison (RFC 4514)', () => {
+  it.each([
+    [
+      ' CN=Sales , OU=Groups,DC=Example,DC=com ',
+      'cn=sales,ou=groups,dc=example,dc=com',
+    ],
+    ['CN=Plant\\20A,DC=example', 'cn=Plant A,dc=example'],
+    ['CN=Smith\\, John,DC=example', 'CN=Smith\\2C John,DC=example'],
+    ['CN=a+UID=b,DC=example', 'uid=B+cn=A,dc=example'],
+    ['CN=Caf\\C3\\A9,DC=example', 'CN=Café,DC=example'],
+    ['CN="Smith, John",DC=example', 'CN=Smith\\, John,DC=example'],
+    ['2.5.4.3=Sales,DC=example', '2.5.4.3=sales,dc=example'],
+  ])('compares %j and %j as the same DN', (left, right) => {
+    expect(sameDn(left, right)).toBe(true);
+  });
+
+  it.each([
+    // An escaped comma is part of the value, not a separator.
+    ['CN=Smith\\, John,DC=example', 'CN=Smith,CN=John,DC=example'],
+    ['CN=Sales,OU=Groups,DC=example', 'CN=Sales,OU=Partners,DC=example'],
+    ['CN=a+UID=b,DC=example', 'CN=a,UID=b,DC=example'],
+    ['CN=Sales,DC=example', 'CN=Sales'],
+  ])('tells %j and %j apart', (left, right) => {
+    expect(sameDn(left, right)).toBe(false);
+  });
+
+  it.each([
+    'Sales',
+    'CN=Sales,',
+    '=Sales',
+    'CN=a\\',
+    'CN=a\\zz',
+    'C N=x',
+    'CN=a"b',
+  ])('refuses %j as a DN', (text) => {
+    expect(parseDn(text)).toBeUndefined();
+    expect(dnKey(text)).toBeUndefined();
+    expect(sameDn(text, text)).toBe(false);
   });
 
   it.each([
     ['CN=Sales,OU=Groups,DC=example,DC=com', 'Sales'],
     ['CN=Smith\\, John,OU=Staff,DC=example,DC=com', 'Smith, John'],
     ['cn=Plant\\20A,dc=example', 'Plant A'],
-    ['CN=a+UID=b,DC=example', 'a'],
-  ])('reads the first RDN value of %j', (dn, value) => {
-    expect(firstRdnValue(dn)).toBe(value);
+    ['CN=a+UID=b,DC=example', undefined],
+  ])('reads the leading RDN value of %j', (dn, value) => {
+    expect(leadingRdnValue(dn)).toBe(value);
   });
 });

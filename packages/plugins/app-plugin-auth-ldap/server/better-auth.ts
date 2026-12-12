@@ -4,15 +4,18 @@
  *
  *   POST /api/auth/sign-in/ldap   { username, password, rememberMe? }
  *
- * The plugin provider builds one per application and adds it to the application's `auth.plugins`; it reads the
- * settings and the directory through the runtime it is given, never through module state.
+ * The application adds it to `auth.plugins` with `ldap(runtime)`, beside `apiKey()` and the other Better Auth plugins
+ * it composes. The endpoint reaches the LDAP service of that application through the runtime the configuration factory
+ * is given, on every request, so there is no module state shared between applications in one process; the server
+ * plugin's provider owns the service, its settings and its lifecycle.
  */
+import type { ServiceContainer } from '@nocobase/service-provider';
 import type { AuthContext, BetterAuthPlugin, User } from 'better-auth';
 import { APIError, createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { z } from 'zod';
 
-import type { LdapSettings } from './config.js';
+import { LDAP_PLUGIN_ID } from './config.js';
 import {
   DirectoryRefusedError,
   DirectoryUnavailableError,
@@ -21,38 +24,23 @@ import {
   describeDirectoryError,
   type DirectoryUser,
 } from './directory/client.js';
-import type { LdapLogger } from './logger.js';
-import {
-  LDAP_ERROR_CODES,
-  ldapError,
-  resolveLdapUser,
-  type ResolvedLdapUser,
-} from './users.js';
+import { logText } from './logger.js';
+import type { AuthLdapService } from './service.js';
+import { authLdapServiceToken } from './tokens.js';
+import { LDAP_ERROR_CODES, ldapError, resolveLdapUser } from './users.js';
 
-export const LDAP_PLUGIN_ID = 'ldap';
+export { LDAP_PLUGIN_ID };
 export const LDAP_SIGN_IN_PATH = '/sign-in/ldap';
 
-/** What a sign-in hands to the application before the session is created. */
-export interface LdapSignInEvent {
-  readonly providerId: string;
-  readonly user: ResolvedLdapUser['user'];
-  readonly created: boolean;
-  readonly linked: boolean;
-  readonly directoryUser: DirectoryUser;
-}
-
-/** What the endpoint needs from the application. */
-export interface LdapSignInRuntime {
-  /** The current settings; read on every sign-in. */
-  settings(): LdapSettings;
-  authenticate(
-    settings: LdapSettings,
-    username: string,
-    password: string,
-  ): Promise<DirectoryUser>;
-  /** Runs after the user is resolved and before the session exists. A throw refuses the sign-in. */
-  beforeSession(event: LdapSignInEvent): Promise<void>;
-  readonly logger: LdapLogger;
+/**
+ * What `ldap()` needs from the application: the runtime its configuration factories are given
+ * (`defineAuthConfig({ defaults: (runtime) => … })`). The application is attached to it when it is created, before the
+ * first request.
+ */
+export interface LdapPluginRuntime {
+  readonly app?: {
+    readonly container: Pick<ServiceContainer, 'has' | 'resolve'>;
+  };
 }
 
 const bodySchema = z.object({
@@ -83,10 +71,23 @@ function userOutput(
   };
 }
 
-export function createLdapAuthPlugin(
-  runtime: LdapSignInRuntime,
-): BetterAuthPlugin {
-  const { logger } = runtime;
+/**
+ * The LDAP sign-in endpoint, for the application's `auth.plugins` in `server/config/auth.ts`:
+ *
+ * ```ts
+ * defineAuthConfig({ defaults: (runtime) => ({ plugins: [username(), apiKey(), ldap(runtime)] }) })
+ * ```
+ *
+ * It answers according to the `ldap` configuration section of the application `runtime` belongs to, and `404` while
+ * `ldap.enabled` is off or the plugin's server part is not registered.
+ */
+export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
+  const serviceOf = (): AuthLdapService | undefined => {
+    const container = runtime.app?.container;
+    return container?.has(authLdapServiceToken)
+      ? container.resolve(authLdapServiceToken)
+      : undefined;
+  };
   return {
     id: LDAP_PLUGIN_ID,
     endpoints: {
@@ -94,23 +95,27 @@ export function createLdapAuthPlugin(
         LDAP_SIGN_IN_PATH,
         {
           method: 'POST',
+          requireRequest: true,
           body: bodySchema,
           metadata: {
+            noStore: true,
             openapi: {
               summary: 'Sign in with a directory account',
               description:
-                'Signs in with an LDAP or Active Directory user name and password: the service account finds the user, then the password is checked by binding as that user. Answers 401 INVALID_USERNAME_OR_PASSWORD for every refusal by the directory, 503 LDAP_UNAVAILABLE when the directory cannot be used and 404 LDAP_SIGN_IN_DISABLED while LDAP sign-in is off.',
+                'Signs in with an LDAP or Active Directory user name and password: the service account finds the user, then the password is checked by binding as that user. Sets the session cookie and returns the user; the session token is never returned. Answers 401 INVALID_USERNAME_OR_PASSWORD for every refusal by the directory, 503 LDAP_UNAVAILABLE when the directory cannot be used and 404 LDAP_SIGN_IN_DISABLED while LDAP sign-in is off.',
             },
           },
         },
         async (ctx) => {
-          const settings = runtime.settings();
-          if (!settings.enabled)
+          const service = serviceOf();
+          const settings = service?.settings();
+          if (!service || !settings?.enabled)
             throw ldapError('NOT_FOUND', 'LDAP_SIGN_IN_DISABLED');
+          const { logger } = service;
           const username = ctx.body.username.trim();
           let directoryUser: DirectoryUser;
           try {
-            directoryUser = await runtime.authenticate(
+            directoryUser = await service.authenticate(
               settings,
               username,
               ctx.body.password,
@@ -118,19 +123,24 @@ export function createLdapAuthPlugin(
           } catch (error) {
             if (error instanceof DirectoryRefusedError) {
               logger.info(
-                { username, reason: error.reason, detail: error.detail },
+                {
+                  username: logText(username),
+                  reason: error.reason,
+                  detail: logText(error.detail),
+                },
                 'LDAP sign-in refused by the directory.',
               );
               throw invalidCredentials();
             }
+            const { code } = describeDirectoryError(error);
             logger.error(
               {
-                username,
+                username: logText(username),
                 stage:
                   error instanceof DirectoryUnavailableError
                     ? error.stage
                     : 'unknown',
-                reason: describeDirectoryError(error),
+                code,
               },
               'LDAP sign-in could not use the directory.',
             );
@@ -138,24 +148,21 @@ export function createLdapAuthPlugin(
           }
 
           const context = ctx.context as unknown as AuthContext;
-          const resolved = await resolveLdapUser(
-            context,
-            settings,
-            directoryUser,
-            logger,
-          );
+          let resolved;
           try {
-            await runtime.beforeSession({
-              providerId: settings.providerId,
+            resolved = await resolveLdapUser(
+              context,
+              settings,
               directoryUser,
-              ...resolved,
-            });
+              logger,
+              service.userHooks(settings),
+            );
           } catch (error) {
             if (error instanceof APIError) throw error;
             logger.error(
               {
-                userId: resolved.user.id,
-                reason: error instanceof Error ? error.message : String(error),
+                accountId: logText(directoryUser.id),
+                error: error instanceof Error ? error.name : typeof error,
               },
               'LDAP sign-in refused after the directory accepted it.',
             );
@@ -181,9 +188,14 @@ export function createLdapAuthPlugin(
             { userId: resolved.user.id, created: resolved.created },
             'LDAP sign-in succeeded.',
           );
+          await service.signedIn({
+            providerId: settings.providerId,
+            directoryUser,
+            ...resolved,
+          });
+          // The session travels in the cookie only; the body never carries its token.
           return ctx.json({
             redirect: false,
-            token: session.token,
             user: userOutput(resolved.user),
           });
         },

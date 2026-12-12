@@ -19,6 +19,8 @@ import {
   ldapSignIn,
   ORIGIN,
   sessionCookie,
+  setLdapConfig,
+  withLdapConfig,
 } from '../helpers/app.js';
 import {
   activeDirectoryEnvironment,
@@ -36,19 +38,8 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
   const servers: Server[] = [];
   const sockets: Socket[] = [];
 
-  const configure = (change: LdapConfig): void =>
-    app.config.mergeDefaults({ ldap: change as Record<string, never> });
-  const withConfig = async (
-    change: LdapConfig,
-    work: () => Promise<void>,
-  ): Promise<void> => {
-    configure(change);
-    try {
-      await work();
-    } finally {
-      configure(base);
-    }
-  };
+  const withConfig = (change: LdapConfig, work: () => Promise<void>) =>
+    withLdapConfig(testApp, change, work);
   const signInAs = (username: string, password: string) =>
     ldapSignIn(testApp, { username, password });
   const userOf = async (response: Response) =>
@@ -92,7 +83,7 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
       users: {
         autoCreate: true,
         linkExistingBy: [],
-        updateOnSignIn: true,
+        syncName: true,
         defaultPermissionSets: [],
       },
       groups: {
@@ -191,7 +182,7 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
     expect(response.headers.getSetCookie()).toEqual([]);
   });
 
-  it('updates the name and email from the directory at the next sign-in', async () => {
+  it('updates the name from the directory at the next sign-in', async () => {
     const before = await userOf(
       await signInAs(ad.dave.sAMAccountName, ad.dave.password),
     );
@@ -283,7 +274,10 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
       });
     });
     await withConfig(
-      { tls: { ca: '', rejectUnauthorized: false } },
+      {
+        tls: { ca: '', rejectUnauthorized: false },
+        allowInsecureTransport: true,
+      },
       async () => {
         expect(
           (await signInAs(ad.alice.sAMAccountName, ad.alice.password)).status,
@@ -297,29 +291,48 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
     });
   });
 
-  it('signs in with StartTLS on port 389', async () => {
+  it('signs in with StartTLS on port 389, checking the certificate against the host name', async () => {
     await withConfig({ url: env!.ldapUrl, startTls: true }, async () => {
       expect(
         (await signInAs(ad.alice.sAMAccountName, ad.alice.password)).status,
       ).toBe(200);
     });
+    await withConfig(
+      {
+        url: env!.ldapUrl,
+        startTls: true,
+        tls: { serverName: 'dc1.other.test' },
+      },
+      async () => {
+        expect(
+          (await signInAs(ad.alice.sAMAccountName, ad.alice.password)).status,
+        ).toBe(503);
+      },
+    );
   });
 
-  it('reports that Active Directory refuses a simple bind over unencrypted LDAP', async () => {
-    await withConfig({ url: env!.ldapUrl, startTls: false }, async () => {
-      expect(
-        (await signInAs(ad.alice.sAMAccountName, ad.alice.password)).status,
-      ).toBe(503);
-      const { text } = await testConnection();
-      expect(JSON.parse(text)).toMatchObject({
-        data: {
-          ok: false,
-          stages: expect.arrayContaining([
-            expect.objectContaining({ stage: 'bind', status: 'failed' }),
-          ]),
-        },
-      });
-    });
+  it('refuses unencrypted LDAP unless allowed, and reports that Active Directory refuses a simple bind over it anyway', async () => {
+    await expect(
+      setLdapConfig(testApp, { url: env!.ldapUrl, startTls: false }),
+    ).rejects.toThrow(/allowInsecureTransport/u);
+    await setLdapConfig(testApp, undefined);
+    await withConfig(
+      { url: env!.ldapUrl, startTls: false, allowInsecureTransport: true },
+      async () => {
+        expect(
+          (await signInAs(ad.alice.sAMAccountName, ad.alice.password)).status,
+        ).toBe(503);
+        const { text } = await testConnection();
+        expect(JSON.parse(text)).toMatchObject({
+          data: {
+            ok: false,
+            stages: expect.arrayContaining([
+              expect.objectContaining({ stage: 'bind', status: 'failed' }),
+            ]),
+          },
+        });
+      },
+    );
   });
 
   it('moves on to the next server when one refuses the connection, and gives up on a silent one', async () => {
@@ -383,12 +396,11 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
         data: {
           ok: false,
           stages: expect.arrayContaining([
-            {
+            expect.objectContaining({
               stage: 'bind',
               status: 'failed',
-              message:
-                'The directory refused the service account (bindDn / bindPassword).',
-            },
+              code: 'SERVICE_BIND_REFUSED',
+            }),
           ]),
         },
       });
@@ -400,11 +412,11 @@ describe.skipIf(!env)('Active Directory (Samba AD DC)', () => {
           data: {
             ok: false,
             stages: expect.arrayContaining([
-              {
+              expect.objectContaining({
                 stage: 'search',
                 status: 'failed',
-                message: 'The user search base does not exist.',
-              },
+                code: 'SEARCH_BASE_MISSING',
+              }),
             ]),
           },
         });

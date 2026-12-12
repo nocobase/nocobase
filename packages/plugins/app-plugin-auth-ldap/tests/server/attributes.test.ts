@@ -72,8 +72,16 @@ describe('entry attributes', () => {
     ['objectGUID', 'f81d4fae-7dec-11d0-a765-00a0c91e6bf6'],
     ['entryUUID', 'd2d6a6f2-3f5a-4c7a-9e1b-3b8c5d0e2f11'],
     ['dn', 'cn=alice,ou=staff,dc=example,dc=com'],
-    ['employeeNumber', undefined],
-  ])('reads the stable identifier %s', (attribute, id) => {
+  ] as const)('reads the stable identifier %s', (attribute, id) => {
     expect(stableIdentifier(entry, attribute)).toBe(id);
+  });
+
+  it('refuses identifiers that are not what their kind promises', () => {
+    expect(
+      stableIdentifier({ ...entry, objectGUID: Buffer.alloc(8) }, 'objectGUID'),
+    ).toBeUndefined();
+    expect(
+      stableIdentifier({ ...entry, entryUUID: 'not-a-uuid' }, 'entryUUID'),
+    ).toBeUndefined();
   });
 });

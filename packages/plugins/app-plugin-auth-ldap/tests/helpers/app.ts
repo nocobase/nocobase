@@ -1,15 +1,21 @@
 // A minimal application with the authentication, authorization, users and LDAP plugins, laid out the way a generated
-// one is. Its database configuration names no connection of its own, so every database it opens is one a test
-// provisioned; `configure` runs before the application starts, to bind a substitute directory.
+// one is, with `ldap(runtime)` in its `auth.plugins` as an application composes it. Its database configuration names
+// no connection of its own, so every database it opens is one a test provisioned; `configure` runs before the
+// application starts, to bind a substitute directory. Audit events go to `auditEvents`.
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import authentication, {
   defineAuthConfig,
+  type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
 import authorization from '@nocobase/app-plugin-authorization/server';
 import users from '@nocobase/app-plugin-users/server';
 import type { Application } from '@nocobase/app-server/application';
 import { CachingProvider } from '@nocobase/app-server/caching';
+import type { TestApp } from '@nocobase/app-testing/server';
+import { auditServiceToken, type AuditEvent } from '@nocobase/audit';
+import { AuditProvider } from '@nocobase/audit/runtime';
 import {
   AppConfig,
   defaultAppConfigs,
@@ -42,65 +48,92 @@ import {
   resolveAppNameFromBasePath,
 } from '@nocobase/app-server/support';
 
-import authLdap, { defineLdapConfig } from '../../server/index.js';
+import authLdap, {
+  defineLdapConfig,
+  ldap,
+  type LdapConfig,
+  type LdapPluginRuntime,
+} from '../../server/index.js';
 
-const appRuntime: AppRuntimeDefinition = defineAppRuntime({
-  createAppConfig: (context) => {
-    const config = new AppConfig();
-    const configPath =
-      context.configPath ?? context.environment.APP_CONFIG_FILE;
-    if (configPath) config.loadFile(context.paths.root(configPath));
-    return config;
-  },
-  defaultConfigs: defaultAppConfigs({
-    ldap: defineLdapConfig(),
-    caching: defineAppConfig({
-      defaults: {
-        default: 'memory',
-        providers: { memory: { driver: 'memory' } },
-      },
+/** Every audit event the test applications recorded, oldest first. */
+export const auditEvents: AuditEvent[] = [];
+
+/** How a test application composes LDAP sign-in; the default is what the README tells an application to do. */
+export interface LdapTestAppOptions {
+  /** The Better Auth plugins in `auth.plugins`; `[ldap(runtime)]` by default. */
+  readonly authPlugins?: (runtime: LdapPluginRuntime) => unknown[];
+  /** Lists the LDAP server plugin before the authentication plugin. */
+  readonly ldapFirst?: boolean;
+}
+
+const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
+  defineAppRuntime({
+    createAppConfig: (context) => {
+      const config = new AppConfig();
+      const configPath =
+        context.configPath ?? context.environment.APP_CONFIG_FILE;
+      if (configPath) config.loadFile(context.paths.root(configPath));
+      return config;
+    },
+    defaultConfigs: defaultAppConfigs({
+      ldap: defineLdapConfig(),
+      caching: defineAppConfig({
+        defaults: {
+          default: 'memory',
+          providers: { memory: { driver: 'memory' } },
+        },
+      }),
+      snowflake: defineAppConfig({ defaults: { workerId: 0 } }),
+      auth: defineAuthConfig({
+        defaults: (runtime) => ({
+          secret: 'auth-ldap-test-secret-of-at-least-32-characters',
+          plugins: (options.authPlugins?.(runtime) ?? [
+            ldap(runtime),
+          ]) as AuthConfig['plugins'],
+          emailAndPassword: { enabled: true },
+          session: { storeSessionInDatabase: true },
+        }),
+      }),
+      audit: defineAppConfig({
+        defaults: {
+          enabled: true,
+          autoDetect: true,
+          transports: { capture: { driver: 'memory' } },
+        },
+      }),
+      users: defineAppConfig({ defaults: { permissionSets: true } }),
+      app: defineAppConfig({
+        defaults: ({ routing }): AppIdentityConfig => {
+          const publicBasePath = normalizeBasePath(
+            routing.publicBasePath || '/main',
+          );
+          return {
+            publicOrigin: 'http://localhost',
+            name:
+              routing.name ||
+              resolveAppNameFromBasePath(publicBasePath, 'main'),
+            publicBasePath,
+            internalBasePath: routing.internalBasePath,
+            publicApiUrl: joinBasePath(publicBasePath, '/api'),
+          };
+        },
+      }),
+      database: defineAppDatabaseConfig(() => ({
+        default: 'main',
+        connections: {},
+      })),
     }),
-    snowflake: defineAppConfig({ defaults: { workerId: 0 } }),
-    auth: defineAuthConfig({
-      defaults: {
-        secret: 'auth-ldap-test-secret-of-at-least-32-characters',
-        emailAndPassword: { enabled: true },
-        session: { storeSessionInDatabase: true },
-      },
-    }),
-    users: defineAppConfig({ defaults: { permissionSets: true } }),
-    app: defineAppConfig({
-      defaults: ({ routing }): AppIdentityConfig => {
-        const publicBasePath = normalizeBasePath(
-          routing.publicBasePath || '/main',
-        );
-        return {
-          publicOrigin: 'http://localhost',
-          name:
-            routing.name || resolveAppNameFromBasePath(publicBasePath, 'main'),
-          publicBasePath,
-          internalBasePath: routing.internalBasePath,
-          publicApiUrl: joinBasePath(publicBasePath, '/api'),
-        };
-      },
-    }),
-    database: defineAppDatabaseConfig(() => ({
-      default: 'main',
-      connections: {},
-    })),
-  }),
-  plugins: defineServerPlugins([
-    authentication,
-    authorization,
-    users,
-    authLdap,
-  ]),
-  serviceProviders: [],
-  routes: [],
-  locales: {
-    'en-US': async () => ({ default: {} }),
-  },
-});
+    plugins: defineServerPlugins(
+      options.ldapFirst
+        ? [authLdap, authentication, authorization, users]
+        : [authentication, authorization, users, authLdap],
+    ),
+    serviceProviders: [],
+    routes: [],
+    locales: {
+      'en-US': async () => ({ default: {} }),
+    },
+  });
 
 function createApp(runtime: Awaited<ReturnType<typeof resolveAppRuntime>>) {
   const app = createAppFromRuntime(runtime);
@@ -108,6 +141,15 @@ function createApp(runtime: Awaited<ReturnType<typeof resolveAppRuntime>>) {
   app.addServiceProvider(I18nProvider);
   app.addServiceProvider(CachingProvider);
   app.addServiceProvider(IdGeneratorProvider);
+  app.addServiceProvider(AuditProvider);
+  app.container.resolve(auditServiceToken).registerDriver({
+    name: 'memory',
+    createTransport: () => ({
+      write(event) {
+        auditEvents.push(event);
+      },
+    }),
+  });
   app.addHttpMiddleware(i18nHttpMiddleware);
   app.addRuntimeContributions(runtime);
   return app;
@@ -116,7 +158,9 @@ function createApp(runtime: Awaited<ReturnType<typeof resolveAppRuntime>>) {
 /** A server factory for `createTestApp({ createServer })`; `configure` runs on the application before it starts. */
 export function createLdapTestServer(
   configure?: (app: Application) => void,
+  options: LdapTestAppOptions = {},
 ): (options?: StandaloneServerOptions) => Promise<StandaloneServer> {
+  const appRuntime = runtimeFor(options);
   return defineStandaloneServer({
     rootDir: path.resolve(import.meta.dirname, '../fixtures/app'),
     appRuntime,
@@ -150,4 +194,37 @@ export function sessionCookie(response: Response): string {
     .getSetCookie()
     .map((header) => header.split(';')[0])
     .join('; ');
+}
+
+/**
+ * Writes `ldap` into the test application's configuration file and reloads it, the way an administrator changes a
+ * running application; `undefined` removes the section from the file, leaving the code defaults.
+ */
+export async function setLdapConfig(
+  testApp: Pick<TestApp, 'config' | 'application'>,
+  ldap: LdapConfig | undefined,
+): Promise<void> {
+  const file = testApp.config.path;
+  const values = JSON.parse(await readFile(file, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  if (ldap === undefined) delete values.ldap;
+  else values.ldap = ldap;
+  await writeFile(file, JSON.stringify(values, null, 2));
+  await testApp.application.config.reload();
+}
+
+/** Runs `work` with `change` merged over the code defaults of `ldap`, and removes it afterwards. */
+export async function withLdapConfig(
+  testApp: Pick<TestApp, 'config' | 'application'>,
+  change: LdapConfig,
+  work: () => Promise<void>,
+): Promise<void> {
+  await setLdapConfig(testApp, change);
+  try {
+    await work();
+  } finally {
+    await setLdapConfig(testApp, undefined);
+  }
 }

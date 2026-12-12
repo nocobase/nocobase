@@ -1,7 +1,12 @@
 /**
  * Turns a directory user into a NocoBase user: the user already linked to the directory identifier, an existing user
  * the configuration allows matching, or a new one. Runs inside the sign-in endpoint, on Better Auth's own adapters, so
- * every write goes through the authentication plugin's hooks and its transaction.
+ * every write goes through the authentication plugin's hooks.
+ *
+ * Everything that can refuse the sign-in is decided before anything is written: the local user's state (deleted,
+ * disabled, a service account), conflicting matches, the application's `beforeSignIn` checks and the permission sets to
+ * assign. A refused sign-in therefore changes nothing. The writes that follow are a new link (verified afterwards, so
+ * two directory identities never stay linked to one user), the permission sets, then the profile.
  */
 import { createHash } from 'node:crypto';
 
@@ -10,14 +15,39 @@ import { APIError } from 'better-auth/api';
 
 import type { LdapSettings } from './config.js';
 import type { DirectoryUser } from './directory/client.js';
-import type { LdapLogger } from './logger.js';
+import { logText, type LdapLogger } from './logger.js';
+
+export type LocalUser = User & Record<string, unknown>;
 
 export interface ResolvedLdapUser {
-  readonly user: User & Record<string, unknown>;
+  readonly user: LocalUser;
   /** Created by this sign-in. */
   readonly created: boolean;
   /** Linked to the directory by this sign-in: created, or matched to an existing user. */
   readonly linked: boolean;
+}
+
+/** What a sign-in is about to do, before anything is written. */
+export interface LdapSignInDecision {
+  readonly providerId: string;
+  readonly directoryUser: DirectoryUser;
+  /** `signIn` an already linked user, `link` an existing user to the directory, or `create` a new user. */
+  readonly action: 'signIn' | 'link' | 'create';
+  /** The local user, unless one is about to be created. */
+  readonly user: LocalUser | null;
+}
+
+/** What resolving a user asks of the application around its writes. */
+export interface LdapUserHooks {
+  /** Runs before anything is written; a throw refuses the sign-in. */
+  beforeWrite(decision: LdapSignInDecision): Promise<void>;
+  /** Gives an existing user exactly the permission sets of their groups. */
+  syncPermissionSets(
+    userId: string,
+    directoryUser: DirectoryUser,
+  ): Promise<void>;
+  /** Runs the creation of a user, so that its permission sets are assigned in the same transaction. */
+  creating<T>(directoryUser: DirectoryUser, work: () => Promise<T>): Promise<T>;
 }
 
 /** The username rules of Better Auth's username plugin with NocoBase's defaults. */
@@ -58,12 +88,18 @@ export function ldapError(
   return APIError.from(status, LDAP_ERROR_CODES[code]);
 }
 
-/** The username a new user gets: the directory's, lower-cased, when it fits NocoBase's username rules. */
+const accountDisabled = (): APIError =>
+  APIError.from('FORBIDDEN', {
+    code: 'ACCOUNT_DISABLED',
+    message: 'This account is disabled.',
+  });
+
+/** The username a new user gets: the directory's own, lower-cased, when it fits NocoBase's username rules. */
 export function usernameCandidate(
   directoryUser: DirectoryUser,
 ): string | undefined {
-  const candidate = directoryUser.username.trim().toLowerCase();
-  return USERNAME.test(candidate) ? candidate : undefined;
+  const candidate = directoryUser.username?.trim().toLowerCase();
+  return candidate && USERNAME.test(candidate) ? candidate : undefined;
 }
 
 /**
@@ -75,7 +111,7 @@ export function placeholderEmail(
   directoryUser: DirectoryUser,
 ): string {
   const local =
-    directoryUser.username
+    (directoryUser.username ?? directoryUser.login)
       .toLowerCase()
       .replace(/[^a-z0-9._-]+/gu, '-')
       .replace(/^[-.]+|[-.]+$/gu, '')
@@ -87,20 +123,21 @@ export function placeholderEmail(
   return `${local}.${digest}@${providerId}.invalid`;
 }
 
-function isServiceAccount(user: unknown): boolean {
-  return (
-    typeof user === 'object' &&
-    user !== null &&
-    Reflect.get(user, 'kind') === 'service'
-  );
-}
+const field = (user: unknown, name: string): unknown =>
+  typeof user === 'object' && user !== null
+    ? Reflect.get(user, name)
+    : undefined;
 
-function isDeleted(user: unknown): boolean {
-  return (
-    typeof user === 'object' &&
-    user !== null &&
-    Reflect.get(user, 'deletedAt') != null
-  );
+/** Refuses a local user who may not sign in: deleted, disabled, or a service account. */
+function requireUsable(user: LocalUser): void {
+  if (field(user, 'deletedAt') != null || field(user, 'disabledAt') != null)
+    throw accountDisabled();
+  if (field(user, 'kind') === 'service')
+    throw APIError.from('FORBIDDEN', {
+      code: 'SERVICE_ACCOUNT_NO_LOGIN',
+      message:
+        'A service account cannot sign in; it acts only through API keys.',
+    });
 }
 
 export async function resolveLdapUser(
@@ -108,73 +145,114 @@ export async function resolveLdapUser(
   settings: LdapSettings,
   directoryUser: DirectoryUser,
   log: LdapLogger,
+  hooks: LdapUserHooks,
 ): Promise<ResolvedLdapUser> {
   const internal = context.internalAdapter;
   const key = { providerId: settings.providerId, accountId: directoryUser.id };
   const email = directoryUser.email?.toLowerCase();
-  const name = directoryUser.name ?? directoryUser.username;
+  const name =
+    directoryUser.name ?? directoryUser.username ?? directoryUser.login;
+  const logged = {
+    providerId: settings.providerId,
+    accountId: logText(directoryUser.id),
+  };
 
-  const linkedUser = async (): Promise<
-    (User & Record<string, unknown>) | undefined
-  > => {
+  const linkedUser = async (): Promise<LocalUser | undefined> => {
     const account = await internal.findAccountByKey(key);
     if (!account) return undefined;
     const user = await internal.findUserById(account.userId);
-    if (!user || isDeleted(user)) {
+    if (!user) {
       log.warn(
-        { providerId: settings.providerId, accountId: directoryUser.id },
+        logged,
         'LDAP sign-in refused: the linked user no longer exists.',
       );
-      throw APIError.from('FORBIDDEN', {
-        code: 'ACCOUNT_DISABLED',
-        message: 'This account is disabled.',
-      });
+      throw accountDisabled();
     }
     return user;
   };
 
-  const existing = await linkedUser();
-  if (existing) {
-    refuseServiceAccount(existing);
+  const signInLinked = async (user: LocalUser): Promise<ResolvedLdapUser> => {
+    requireUsable(user);
+    await hooks.beforeWrite({
+      providerId: settings.providerId,
+      directoryUser,
+      action: 'signIn',
+      user,
+    });
+    await hooks.syncPermissionSets(user.id, directoryUser);
     return {
-      user: settings.users.updateOnSignIn
-        ? await updateProfile(context, existing, { name, email }, log)
-        : existing,
+      user: await updateProfile(context, settings, user, { name, email }, log),
       created: false,
       linked: false,
     };
-  }
+  };
 
-  const matched = await matchExistingUser(context, settings, directoryUser);
+  const existing = await linkedUser();
+  if (existing) return signInLinked(existing);
+
+  const matched = await matchExistingUser(
+    context,
+    settings,
+    directoryUser,
+    log,
+  );
   if (matched) {
-    refuseServiceAccount(matched);
-    const otherLink = (await internal.findAccounts(matched.id)).find(
-      (account) =>
-        account.providerId === settings.providerId &&
-        account.accountId !== directoryUser.id,
-    );
-    if (otherLink) {
+    requireUsable(matched);
+    if (
+      await linkedElsewhere(context, settings, matched.id, directoryUser.id)
+    ) {
       log.warn(
-        { userId: matched.id, dn: directoryUser.dn },
+        { ...logged, userId: matched.id },
         'LDAP sign-in refused: the matching user is already linked to another directory entry.',
       );
       throw ldapError('FORBIDDEN', 'LDAP_ACCOUNT_CONFLICT');
     }
+    await hooks.beforeWrite({
+      providerId: settings.providerId,
+      directoryUser,
+      action: 'link',
+      user: matched,
+    });
+    let account: { readonly id: string } | undefined;
     try {
-      await internal.linkAccount({ ...key, userId: matched.id });
+      account = await internal.linkAccount({ ...key, userId: matched.id });
     } catch (error) {
-      // Two first sign-ins at once: the loser reads the winner's link.
+      // The same directory user signing in twice at once: the loser reads the winner's link.
       const winner = await linkedUser();
       if (winner?.id !== matched.id) throw error;
     }
+    if (account) {
+      // Two different directory users linking the same local user at once both pass the check above. Each verifies
+      // after its own write and withdraws when it is not alone, so at most one link survives.
+      if (
+        await linkedElsewhere(context, settings, matched.id, directoryUser.id)
+      ) {
+        await internal.deleteAccount(account.id);
+        log.warn(
+          { ...logged, userId: matched.id },
+          'LDAP sign-in refused: another directory entry linked the same user at the same time.',
+        );
+        throw ldapError('FORBIDDEN', 'LDAP_ACCOUNT_CONFLICT');
+      }
+      try {
+        await hooks.syncPermissionSets(matched.id, directoryUser);
+      } catch (error) {
+        await internal.deleteAccount(account.id).catch(() => undefined);
+        throw error;
+      }
+    } else await hooks.syncPermissionSets(matched.id, directoryUser);
     log.info(
-      { userId: matched.id, dn: directoryUser.dn },
+      { ...logged, userId: matched.id },
       'LDAP sign-in linked an existing user.',
     );
     return {
-      user: settings.users.updateOnSignIn
-        ? await updateProfile(context, matched, { name, email }, log)
-        : matched,
+      user: await updateProfile(
+        context,
+        settings,
+        matched,
+        { name, email },
+        log,
+      ),
       created: false,
       linked: true,
     };
@@ -182,19 +260,28 @@ export async function resolveLdapUser(
 
   if (!settings.users.autoCreate) {
     log.info(
-      { dn: directoryUser.dn },
+      logged,
       'LDAP sign-in refused: the directory user has no linked user and users.autoCreate is off.',
     );
     throw ldapError('FORBIDDEN', 'LDAP_USER_NOT_PROVISIONED');
   }
 
   if (email && (await internal.findUserByEmail(email))) {
+    // A concurrent first sign-in of the same directory user may have created that user meanwhile.
+    const winner = await linkedUser();
+    if (winner) return signInLinked(winner);
     log.warn(
-      { dn: directoryUser.dn, email },
+      logged,
       'LDAP sign-in refused: a user with the same email exists and is not linked. Link it by allowing users.linkExistingBy: [email], or change one of the emails.',
     );
     throw ldapError('FORBIDDEN', 'LDAP_ACCOUNT_CONFLICT');
   }
+  await hooks.beforeWrite({
+    providerId: settings.providerId,
+    directoryUser,
+    action: 'create',
+    user: null,
+  });
   const username = usernameCandidate(directoryUser);
   const usernameFree =
     username !== undefined &&
@@ -203,73 +290,95 @@ export async function resolveLdapUser(
       where: [{ field: 'username', value: username }],
     }));
   try {
-    const { user } = await internal.createOAuthUser(
-      {
-        email: email ?? placeholderEmail(settings.providerId, directoryUser),
-        emailVerified: false,
-        name,
-        ...(usernameFree ? { username } : {}),
-      },
-      key,
+    const { user } = await hooks.creating(directoryUser, () =>
+      internal.createOAuthUser(
+        {
+          email: email ?? placeholderEmail(settings.providerId, directoryUser),
+          emailVerified: false,
+          name,
+          ...(usernameFree ? { username } : {}),
+        },
+        key,
+      ),
     );
-    log.info(
-      { userId: user.id, dn: directoryUser.dn },
-      'LDAP sign-in created a user.',
-    );
-    return {
-      user,
-      created: true,
-      linked: true,
-    };
+    log.info({ ...logged, userId: user.id }, 'LDAP sign-in created a user.');
+    return { user: user, created: true, linked: true };
   } catch (error) {
     // Two first sign-ins at once: the unique email or account index refuses the loser, which reads the winner's user.
     const winner = await linkedUser();
-    if (winner) return { user: winner, created: false, linked: false };
+    if (winner) return signInLinked(winner);
     throw error;
   }
 }
 
-function refuseServiceAccount(user: unknown): void {
-  if (isServiceAccount(user))
-    throw APIError.from('FORBIDDEN', {
-      code: 'SERVICE_ACCOUNT_NO_LOGIN',
-      message:
-        'A service account cannot sign in; it acts only through API keys.',
-    });
+/** Whether a local user is linked to a directory entry other than `accountId` under the same provider. */
+async function linkedElsewhere(
+  context: AuthContext,
+  settings: LdapSettings,
+  userId: string,
+  accountId: string,
+): Promise<boolean> {
+  return (await context.internalAdapter.findAccounts(userId)).some(
+    (account) =>
+      account.providerId === settings.providerId &&
+      account.accountId !== accountId,
+  );
 }
 
+/**
+ * The existing user every configured matcher agrees on. A username match needs the username the directory returned,
+ * never the name that was typed; an email match needs the directory's email. Matchers naming different users refuse
+ * the sign-in.
+ */
 async function matchExistingUser(
   context: AuthContext,
   settings: LdapSettings,
   directoryUser: DirectoryUser,
-): Promise<(User & Record<string, unknown>) | undefined> {
+  log: LdapLogger,
+): Promise<LocalUser | undefined> {
+  const found = new Map<string, LocalUser>();
   for (const attribute of settings.users.linkExistingBy) {
+    let user: LocalUser | undefined;
     if (attribute === 'username') {
-      const username = directoryUser.username.trim().toLowerCase();
+      const username = directoryUser.username?.trim().toLowerCase();
       if (!username) continue;
-      const user = await context.adapter.findOne<
-        User & Record<string, unknown>
-      >({ model: 'user', where: [{ field: 'username', value: username }] });
-      if (user && !isDeleted(user)) return user;
+      user =
+        (await context.adapter.findOne<LocalUser>({
+          model: 'user',
+          where: [{ field: 'username', value: username }],
+        })) ?? undefined;
     } else {
       const email = directoryUser.email?.toLowerCase();
       if (!email) continue;
-      const found = await context.internalAdapter.findUserByEmail(email);
-      if (found && !isDeleted(found.user)) return found.user;
+      user = (await context.internalAdapter.findUserByEmail(email))?.user;
     }
+    if (user && field(user, 'deletedAt') == null) found.set(user.id, user);
   }
-  return undefined;
+  if (found.size > 1) {
+    log.warn(
+      { providerId: settings.providerId, userIds: [...found.keys()] },
+      'LDAP sign-in refused: users.linkExistingBy matched different users.',
+    );
+    throw ldapError('FORBIDDEN', 'LDAP_ACCOUNT_CONFLICT');
+  }
+  return found.values().next().value;
 }
 
 async function updateProfile(
   context: AuthContext,
-  user: User & Record<string, unknown>,
+  settings: LdapSettings,
+  user: LocalUser,
   profile: { name: string; email: string | undefined },
   log: LdapLogger,
-): Promise<User & Record<string, unknown>> {
+): Promise<LocalUser> {
   const changes: Record<string, unknown> = {};
-  if (profile.name && profile.name !== user.name) changes.name = profile.name;
-  if (profile.email && profile.email !== user.email.toLowerCase()) {
+  if (settings.users.syncName && profile.name && profile.name !== user.name)
+    changes.name = profile.name;
+  if (
+    settings.users.syncEmail &&
+    profile.email &&
+    profile.email !== user.email.toLowerCase()
+  ) {
     const owner = await context.internalAdapter.findUserByEmail(profile.email);
     if (owner && owner.user.id !== user.id)
       log.warn(

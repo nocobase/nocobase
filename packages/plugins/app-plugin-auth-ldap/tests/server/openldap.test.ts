@@ -11,7 +11,12 @@ import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { LdapConfig } from '../../server/index.js';
-import { createLdapTestServer, ldapSignIn, ORIGIN } from '../helpers/app.js';
+import {
+  createLdapTestServer,
+  ldapSignIn,
+  ORIGIN,
+  withLdapConfig,
+} from '../helpers/app.js';
 import {
   openLdapEnvironment,
   seedOpenLdap,
@@ -26,17 +31,8 @@ describe.skipIf(!env)('OpenLDAP', () => {
   let ldap: OpenLdapFixture;
   let base: LdapConfig;
 
-  const withConfig = async (
-    change: LdapConfig,
-    work: () => Promise<void>,
-  ): Promise<void> => {
-    app.config.mergeDefaults({ ldap: change as Record<string, never> });
-    try {
-      await work();
-    } finally {
-      app.config.mergeDefaults({ ldap: base as Record<string, never> });
-    }
-  };
+  const withConfig = (change: LdapConfig, work: () => Promise<void>) =>
+    withLdapConfig(testApp, change, work);
   const signInAs = (username: string, password: string) =>
     ldapSignIn(testApp, { username, password });
   const userOf = async (response: Response) =>
@@ -119,7 +115,13 @@ describe.skipIf(!env)('OpenLDAP', () => {
     await withConfig(
       {
         groups: {
-          mappings: [{ group: 'developers', permissionSets: ['developers'] }],
+          mappings: [
+            // Written another way than the server spells it: compared as a DN.
+            {
+              group: ldap.developers.toUpperCase().replace(/,/gu, ', '),
+              permissionSets: ['developers'],
+            },
+          ],
         },
       },
       async () => {
@@ -172,11 +174,21 @@ describe.skipIf(!env)('OpenLDAP', () => {
     );
   });
 
-  it('refuses a certificate the configured CA does not vouch for', async () => {
+  it('refuses a certificate the configured CA does not vouch for, or one for another host name, on StartTLS', async () => {
     await withConfig({ tls: { ca: '' } }, async () => {
       const response = await signInAs(ldap.alice.uid, ldap.alice.password);
       expect(response.status).toBe(503);
     });
+    await withConfig(
+      { tls: { serverName: 'wrong.example.test' } },
+      async () => {
+        const response = await signInAs(ldap.alice.uid, ldap.alice.password);
+        expect(response.status).toBe(503);
+        expect(await response.json()).toMatchObject({
+          code: 'LDAP_UNAVAILABLE',
+        });
+      },
+    );
   });
 
   it('reports each step of the connection test without the bind password', async () => {

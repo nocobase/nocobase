@@ -1,4 +1,6 @@
 /** Reading values out of a directory entry, and the Active Directory encodings that need decoding. */
+import type { LdapIdentifierAttribute } from '../config.js';
+import { dnKey } from './dn.js';
 
 export type AttributeValue = string | Buffer | readonly (string | Buffer)[];
 
@@ -78,24 +80,28 @@ export function formatObjectGuid(bytes: Buffer): string {
 }
 
 /** Attributes whose values are binary, so they are requested as buffers. */
-export const BINARY_ATTRIBUTES: readonly string[] = ['objectGUID', 'objectSid'];
+export const BINARY_ATTRIBUTES: readonly string[] = ['objectGUID'];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 /**
- * The stable identifier of an entry: an `objectGUID` formatted as a GUID, any other attribute's first value, or the
- * normalized DN for `dn`. `undefined` when the entry has no such value.
+ * The stable identifier of an entry, in one spelling per supported kind: an `objectGUID` formatted as a GUID, an
+ * `entryUUID` lower-cased, or for `dn` the DN's comparison key. `undefined` when the entry has no usable value, such as
+ * an `objectGUID` that is not 16 bytes or an `entryUUID` that is not a UUID.
  */
 export function stableIdentifier(
   entry: RawEntry,
-  attribute: string,
+  attribute: LdapIdentifierAttribute,
 ): string | undefined {
-  if (attribute.toLowerCase() === 'objectguid') {
-    const [value] = attributeValues(entry, attribute);
-    if (value === undefined) return undefined;
-    if (Buffer.isBuffer(value)) return formatObjectGuid(value);
-    return value.trim().toLowerCase() || undefined;
-  }
-  if (attribute.toLowerCase() === 'dn') return entry.dn.trim().toLowerCase();
-  return firstText(entry, attribute)?.toLowerCase();
+  if (attribute === 'dn') return dnKey(entry.dn);
+  const [value] = attributeValues(entry, attribute);
+  if (value === undefined) return undefined;
+  if (attribute === 'objectGUID' && Buffer.isBuffer(value))
+    return value.length === 16 ? formatObjectGuid(value) : undefined;
+  const text = (typeof value === 'string' ? value : value.toString('utf8'))
+    .trim()
+    .toLowerCase();
+  return UUID.test(text) ? text : undefined;
 }
 
 /** The `userAccountControl` flags sign-in decisions read (MS-ADTS 2.2.16). */

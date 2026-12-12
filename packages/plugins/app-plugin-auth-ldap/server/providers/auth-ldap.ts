@@ -1,4 +1,5 @@
 import {
+  authenticationToken,
   signInMethodsToken,
   type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
@@ -7,10 +8,10 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { createLdapAuthPlugin, LDAP_PLUGIN_ID } from '../better-auth.js';
-import type { LdapConfig } from '../config.js';
+import { ldapConfigIssues, type LdapConfig } from '../config.js';
 import type { LdapLogger } from '../logger.js';
 import { AuthLdapService } from '../service.js';
+import { registerLdapSettings } from '../settings.js';
 import { authLdapServiceToken, ldapDirectoryFactoryToken } from '../tokens.js';
 
 /** The `ldap` configuration section. */
@@ -22,9 +23,10 @@ export const LDAP_SETTINGS_PATH = '/settings/authentication/ldap';
 const NAMESPACE = '@nocobase/app-plugin-auth-ldap';
 
 /**
- * Binds the LDAP service and adds the LDAP Better Auth plugin to this application's `auth.plugins`, before the
- * authentication plugin creates Better Auth on first use; the endpoint then answers according to the `ldap` section.
- * At boot it lists LDAP on System settings › Authentication.
+ * Binds the LDAP service of this application and owns its lifecycle: the settings, the connection-test permission, the
+ * permission sets of users an LDAP sign-in creates, and the row on System settings › Authentication. The sign-in
+ * endpoint itself is the `ldap()` Better Auth plugin the application adds to `auth.plugins`; it reaches this service
+ * through the application's container.
  */
 export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = NAMESPACE;
@@ -37,6 +39,7 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
       (resolver) =>
         new AuthLdapService({
           config: () => config.get<LdapConfig>(LDAP_CONFIG_SECTION),
+          authPlugins: () => config.get<AuthConfig>('auth')?.plugins,
           authorization: () =>
             resolver.has(authorizationToken)
               ? resolver.resolve(authorizationToken)
@@ -47,57 +50,69 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
             : {}),
         }),
     );
-    const auth = config.get<AuthConfig>('auth');
-    if (!auth) return;
-    const plugins = auth.plugins ?? [];
-    if (plugins.some((plugin) => plugin.id === LDAP_PLUGIN_ID))
-      throw new Error(
-        `A Better Auth plugin with the id "${LDAP_PLUGIN_ID}" is already in auth.plugins. @nocobase/app-plugin-auth-ldap adds its own; remove the other one.`,
-      );
-    // The service is resolved on the first sign-in, so the plugin reads the settings of this application only.
-    const service = (): AuthLdapService =>
-      container.resolve(authLdapServiceToken);
-    const plugin = createLdapAuthPlugin({
-      settings: () => service().settings(),
-      authenticate: (settings, username, password) =>
-        service().authenticate(settings, username, password),
-      beforeSession: (event) => service().beforeSession(event),
-      logger: {
-        info: (details, message) => service().logger.info(details, message),
-        warn: (details, message) => service().logger.warn(details, message),
-        error: (details, message) => service().logger.error(details, message),
-      },
-    });
-    config.mergeDefaults({ auth: { plugins: [...plugins, plugin] } });
   }
 
   public override boot(): Promise<void> {
-    const { container } = this.app;
-    if (!container.has(signInMethodsToken)) return Promise.resolve();
+    const { container, config } = this.app;
+    const service = container.resolve(authLdapServiceToken);
+    // Permission sets need the authorization plugin, which only the running application knows about; a
+    // configuration that assigns them without it cannot work, so the application does not start.
+    const missing = ldapConfigIssues(
+      config.get<LdapConfig>(LDAP_CONFIG_SECTION) ?? {},
+      {
+        authorizationAvailable: container.has(authorizationToken),
+      },
+    ).filter((issue) => issue.code === 'AUTHORIZATION_MISSING');
+    if (missing.length)
+      throw new Error(
+        missing.map((issue) => `ldap.${issue.path} ${issue.message}`).join(' '),
+      );
     this.releases.push(
-      container.resolve(signInMethodsToken).add({
-        id: LDAP_PLUGIN_ID,
-        title: {
-          key: 'method.title',
-          ns: NAMESPACE,
-          defaultValue: 'LDAP / Active Directory',
-        },
-        description: {
-          key: 'method.description',
-          ns: NAMESPACE,
-          defaultValue:
-            'Directory user name and password, checked by the LDAP server',
-        },
-        config: 'ldap',
-        signInEntry: true,
-        detailsPath: LDAP_SETTINGS_PATH,
-        // Read each time the settings page asks, so a reloaded configuration shows at once.
-        describe: () =>
-          container.resolve(authLdapServiceToken).settings().enabled
-            ? { status: 'enabled', configPath: 'ldap.enabled' }
-            : { status: 'notConfigured' },
-      }),
+      config.subscribe(LDAP_CONFIG_SECTION, () =>
+        service.configurationChanged(),
+      ),
     );
+    if (container.has(authorizationToken))
+      registerLdapSettings(container.resolve(authorizationToken));
+    if (container.has(authenticationToken))
+      this.releases.push(
+        container
+          .resolve(authenticationToken)
+          .addUserInitializer((user, transaction) =>
+            service.initializeCreatedUser(user, transaction),
+          ),
+      );
+    if (container.has(signInMethodsToken))
+      this.releases.push(
+        container.resolve(signInMethodsToken).add({
+          id: 'ldap',
+          title: {
+            key: 'method.title',
+            ns: NAMESPACE,
+            defaultValue: 'LDAP / Active Directory',
+          },
+          description: {
+            key: 'method.description',
+            ns: NAMESPACE,
+            defaultValue:
+              'Directory user name and password, checked by the LDAP server',
+          },
+          config: 'ldap()',
+          signInEntry: true,
+          detailsPath: LDAP_SETTINGS_PATH,
+          // Read each time the settings page asks, so a reloaded configuration shows at once. On only while the
+          // endpoint is really installed in auth.plugins and ldap.enabled is set.
+          describe: () =>
+            service.endpointInstalled() && service.settings().enabled
+              ? { status: 'enabled', configPath: 'ldap.enabled' }
+              : { status: 'notConfigured' },
+        }),
+      );
+    if (service.settings().enabled && !service.endpointInstalled())
+      service.logger.warn(
+        {},
+        'ldap.enabled is on, but auth.plugins has no single ldap(); LDAP sign-in answers nothing until it is added.',
+      );
     return Promise.resolve();
   }
 
