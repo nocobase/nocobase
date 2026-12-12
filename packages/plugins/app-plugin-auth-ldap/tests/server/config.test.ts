@@ -458,3 +458,44 @@ describe('the CA certificates', () => {
     ]);
   });
 });
+
+describe('the connection test', () => {
+  it('lists the user’s groups with the permission sets each would give', async () => {
+    const service = new AuthLdapService({
+      config: () => ({
+        ...ENABLED,
+        groups: {
+          mappings: [
+            {
+              group: 'CN=Admins,OU=Groups,DC=example,DC=com',
+              permissionSets: ['admin'],
+            },
+          ],
+        },
+      }),
+      authorization: () =>
+        ({
+          permissionSets: { get: async (key: string) => ({ key, grants: [] }) },
+        }) as never,
+      directory: () => ({
+        authenticate: () => Promise.reject(new Error('not signing in')),
+        probe: async () => ({
+          ok: true,
+          url: 'ldaps://dc.example.com',
+          stages: [],
+          groups: [
+            'cn=admins,ou=groups,dc=example,dc=com',
+            'CN=Staff,OU=Groups,DC=example,DC=com',
+          ],
+        }),
+      }),
+    });
+    expect((await service.testConnection('alice')).groups).toEqual([
+      {
+        dn: 'cn=admins,ou=groups,dc=example,dc=com',
+        permissionSets: ['admin'],
+      },
+      { dn: 'CN=Staff,OU=Groups,DC=example,DC=com', permissionSets: [] },
+    ]);
+  });
+});

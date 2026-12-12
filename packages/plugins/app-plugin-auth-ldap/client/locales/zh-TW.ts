@@ -7,6 +7,8 @@ const zhTW: AuthLdapResource = {
   },
   login: {
     label: '網域帳號',
+    usernameLabel: '目錄使用者名稱',
+    usernamePlaceholder: '使用者名稱、使用者名稱@網域 或 網域\\使用者名稱',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未啟用目錄帳號登入。',
@@ -77,6 +79,7 @@ const zhTW: AuthLdapResource = {
       nested: '巢狀群組',
       matchByName: '依名稱比對群組',
       mappings: '群組對應',
+      missingSet: '（不存在）',
     },
     test: {
       title: '測試連線',
@@ -102,6 +105,10 @@ const zhTW: AuthLdapResource = {
         failed: '失敗',
         skipped: '略過',
       },
+      noPermission:
+        '測試連線需要 LDAP 目錄的「測試連線」權限，你的角色沒有該權限。',
+      groupsTitle: '該使用者所屬的群組及其授予的權限集',
+      noSets: '無權限集',
     },
   },
   permissions: {
@@ -157,6 +164,8 @@ const zhTW: AuthLdapResource = {
     ENDPOINT_MISSING:
       '為 true，但 auth.plugins 中沒有 ldap() 外掛。請在 server/config/auth.ts 的 auth.plugins 中加入來自 @nocobase/app-plugin-auth-ldap/server 的 ldap()。',
     ENDPOINT_DUPLICATE: '為 true，但 auth.plugins 中有多個 ldap()。',
+    PERMISSION_SET_MISSING:
+      '引用了不存在的權限集：{{keys}}。在建立這些權限集之前，會取得它們的使用者將無法登入。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '伺服器拒絕了連線。',

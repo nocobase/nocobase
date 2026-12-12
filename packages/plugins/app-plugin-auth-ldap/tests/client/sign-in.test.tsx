@@ -188,15 +188,41 @@ describe('whether the sign-in page offers the method', () => {
   }
 
   it.each([
-    [{}, { available: false, label: 'Directory account' }],
+    [
+      {},
+      {
+        available: false,
+        label: 'Directory account',
+        usernameLabel: 'Directory user name',
+        usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
+      },
+    ],
     [
       { 'ldap.enabled': false },
-      { available: false, label: 'Directory account' },
+      {
+        available: false,
+        label: 'Directory account',
+        usernameLabel: 'Directory user name',
+        usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
+      },
     ],
-    [{ 'ldap.enabled': true }, { available: true, label: 'Directory account' }],
+    [
+      { 'ldap.enabled': true },
+      {
+        available: true,
+        label: 'Directory account',
+        usernameLabel: 'Directory user name',
+        usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
+      },
+    ],
     [
       { 'ldap.enabled': true, 'ldap.label': 'Company account' },
-      { available: true, label: 'Company account' },
+      {
+        available: true,
+        label: 'Company account',
+        usernameLabel: 'Directory user name',
+        usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
+      },
     ],
   ])('reads %j as %j', async (values, expected) => {
     expect(await method(values)).toEqual(expected);

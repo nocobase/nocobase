@@ -65,6 +65,13 @@ export interface LdapSettingsView {
       readonly permissionSets: readonly string[];
     }[];
   };
+  /** Every permission set the configuration names, with its title when the authorization plugin knows it. */
+  readonly permissionSets: readonly {
+    readonly key: string;
+    readonly title:
+      string | { readonly key: string; readonly ns: string } | null;
+    readonly exists: boolean;
+  }[];
   /** Configuration problems to fix, errors and warnings. */
   readonly issues: readonly LdapSettingsIssue[];
 }
@@ -90,4 +97,11 @@ export interface LdapConnectionTestResult {
   /** The sanitized URL of the server the test reached, when it reached one. */
   readonly url: string | null;
   readonly stages: readonly LdapConnectionTestStage[];
+  /** With a user name: the user's groups and the permission sets each would give; `null` when they were not read. */
+  readonly groups:
+    | readonly {
+        readonly dn: string;
+        readonly permissionSets: readonly string[];
+      }[]
+    | null;
 }

@@ -652,12 +652,14 @@ describe('permission sets and the sign-in events', () => {
     );
   });
 
-  test('refuses a sign-in whose permission sets cannot be applied before creating anybody', async ({
+  test('refuses only the members of a group mapped to a missing permission set, and reports the set', async ({
     app,
     request,
     testApp,
   }) => {
+    await ensureSets(app, ['ldap_present']);
     const entry = person({ groups: ['CN=Ghosts,DC=example,DC=test'] });
+    const bystander = person({ groups: ['CN=Present,DC=example,DC=test'] });
     await withLdapConfig(
       testApp,
       {
@@ -666,6 +668,10 @@ describe('permission sets and the sign-in events', () => {
             {
               group: 'CN=Ghosts,DC=example,DC=test',
               permissionSets: ['no_such_set'],
+            },
+            {
+              group: 'CN=Present,DC=example,DC=test',
+              permissionSets: ['ldap_present'],
             },
           ],
         },
@@ -677,6 +683,33 @@ describe('permission sets and the sign-in events', () => {
           code: 'LDAP_SIGN_IN_REFUSED',
         });
         expect(response.headers.getSetCookie()).toEqual([]);
+        // Somebody whose groups name no missing set still signs in, and gets the set that exists.
+        const other = await userOf(await signInAs(request, bystander));
+        expect(await setsOf(app, other.id)).toEqual(['ldap_present', 'member']);
+
+        const view = await app.container.resolve(authLdapServiceToken).view();
+        expect(view.permissionSets).toContainEqual({
+          key: 'no_such_set',
+          title: null,
+          exists: false,
+        });
+        expect(view.issues).toContainEqual(
+          expect.objectContaining({
+            level: 'error',
+            path: 'groups.mappings',
+            code: 'PERMISSION_SET_MISSING',
+            params: { keys: 'no_such_set' },
+          }),
+        );
+        const tested = await app.container
+          .resolve(authLdapServiceToken)
+          .testConnection();
+        expect(tested.ok).toBe(false);
+        expect(tested.stages.at(-1)).toMatchObject({
+          stage: 'config',
+          status: 'failed',
+          code: 'PERMISSION_SET_MISSING',
+        });
       },
     );
     expect(await userByEmail(app, entry.email!)).toBeUndefined();
@@ -1158,8 +1191,11 @@ describe('how the application composes ldap()', () => {
         status: 'notConfigured',
       });
       expect(
-        testApp.application.container.resolve(authLdapServiceToken).view()
-          .endpointInstalled,
+        (
+          await testApp.application.container
+            .resolve(authLdapServiceToken)
+            .view()
+        ).endpointInstalled,
       ).toBe(false);
     } finally {
       await testApp.close();
@@ -1224,12 +1260,18 @@ describe('how the application composes ldap()', () => {
       });
       try {
         expect(
-          second.application.container.resolve(authLdapServiceToken).view()
-            .endpointInstalled,
+          (
+            await second.application.container
+              .resolve(authLdapServiceToken)
+              .view()
+          ).endpointInstalled,
         ).toBe(false);
         expect(
-          first.application.container.resolve(authLdapServiceToken).view()
-            .endpointInstalled,
+          (
+            await first.application.container
+              .resolve(authLdapServiceToken)
+              .view()
+          ).endpointInstalled,
         ).toBe(true);
       } finally {
         await second.close();

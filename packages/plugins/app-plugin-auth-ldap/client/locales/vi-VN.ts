@@ -8,6 +8,8 @@ const viVN: AuthLdapResource = {
   },
   login: {
     label: 'Tài khoản thư mục',
+    usernameLabel: 'Tên người dùng thư mục',
+    usernamePlaceholder: 'tên, tên@miền hoặc MIỀN\\tên',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Chưa bật đăng nhập bằng tài khoản thư mục.',
@@ -81,6 +83,7 @@ const viVN: AuthLdapResource = {
       nested: 'Nhóm lồng nhau',
       matchByName: 'Khớp nhóm theo tên',
       mappings: 'Ánh xạ nhóm',
+      missingSet: '(không tồn tại)',
     },
     test: {
       title: 'Kiểm tra kết nối',
@@ -106,6 +109,10 @@ const viVN: AuthLdapResource = {
         failed: 'Thất bại',
         skipped: 'Bỏ qua',
       },
+      noPermission:
+        'Kiểm tra kết nối cần quyền “Kiểm tra kết nối” của thư mục LDAP, vai trò của bạn không có quyền này.',
+      groupsTitle: 'Các nhóm của người dùng và các bộ quyền chúng cấp',
+      noSets: 'không có bộ quyền',
     },
   },
   permissions: {
@@ -167,6 +174,8 @@ const viVN: AuthLdapResource = {
     ENDPOINT_MISSING:
       'là true, nhưng auth.plugins không có plugin ldap(). Hãy thêm ldap() từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
     ENDPOINT_DUPLICATE: 'là true, nhưng auth.plugins có nhiều hơn một ldap().',
+    PERMISSION_SET_MISSING:
+      'tham chiếu các bộ quyền không tồn tại: {{keys}}. Đăng nhập của người dùng sẽ nhận chúng bị từ chối cho đến khi chúng được tạo.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Máy chủ đã từ chối kết nối.',

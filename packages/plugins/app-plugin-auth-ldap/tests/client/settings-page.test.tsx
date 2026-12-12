@@ -73,6 +73,10 @@ const SETTINGS: LdapSettingsView = {
       },
     ],
   },
+  permissionSets: [
+    { key: 'staff', title: 'Staff members', exists: true },
+    { key: 'admin', title: null, exists: false },
+  ],
   issues: [
     {
       level: 'error',
@@ -117,6 +121,13 @@ const RESULT: LdapConnectionTestResult = {
       message: 'Not reached.',
     },
   ],
+  groups: [
+    {
+      dn: 'CN=NocoBase Admins,OU=Groups,DC=example,DC=com',
+      permissionSets: ['admin'],
+    },
+    { dn: 'CN=Staff,OU=Groups,DC=example,DC=com', permissionSets: [] },
+  ],
 };
 
 it('shows the effective settings and runs the connection test', async () => {
@@ -138,6 +149,9 @@ it('shows the effective settings and runs the connection test', async () => {
   ).toBeInTheDocument();
   expect(screen.getByText('On')).toBeInTheDocument();
   expect(screen.getByText('ldaps://dc2.example.com')).toBeInTheDocument();
+  // Permission sets by title with their key, and a missing one marked.
+  expect(screen.getByText(/Staff members/u)).toBeInTheDocument();
+  expect(screen.getByText('(does not exist)')).toBeInTheDocument();
   expect(
     screen.getByText('Verified against the configured CA'),
   ).toBeInTheDocument();
@@ -153,6 +167,14 @@ it('shows the effective settings and runs the connection test', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Test' }));
   expect(await screen.findByText('The test failed.')).toBeInTheDocument();
   const steps = within(screen.getByText('The test failed.').parentElement!);
+  // The groups the user is in, and what each would give.
+  expect(
+    steps.getByText('The user’s groups and the permission sets they give'),
+  ).toBeInTheDocument();
+  expect(
+    steps.getByText('CN=Staff,OU=Groups,DC=example,DC=com'),
+  ).toBeInTheDocument();
+  expect(steps.getByText(/no permission set/u)).toBeInTheDocument();
   expect(steps.getByText('Service account')).toBeInTheDocument();
   // Each step is translated from its code, not shown as the server's English text.
   expect(
@@ -205,4 +227,9 @@ it('hides the connection test from people without its permission, and says when 
     ),
   ).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();
+  expect(
+    screen.getByText(
+      /Testing the connection needs the “Test the connection” permission/u,
+    ),
+  ).toBeInTheDocument();
 });

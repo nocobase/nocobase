@@ -16,7 +16,10 @@ import {
 
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 
-import type { LdapConnectionTestResult } from '../shared/types.js';
+import type {
+  LdapConnectionTestResult,
+  LdapSettingsView,
+} from '../shared/types.js';
 import { Badge } from './components/ui/badge.js';
 import { Button } from './components/ui/button.js';
 import { Input } from './components/ui/input.js';
@@ -89,7 +92,12 @@ export function LdapConnectionTest(): ReactElement | null {
   const [failed, setFailed] = useState(false);
   const { can } = useCan(LDAP_CONNECTION_TEST_PERMISSION);
   const describe = useStageText();
-  if (!can) return null;
+  if (!can)
+    return (
+      <p className='rounded-xl border px-4 py-3 text-sm text-muted-foreground'>
+        {t('settings.test.noPermission')}
+      </p>
+    );
   const run = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     setRunning(true);
@@ -177,9 +185,63 @@ export function LdapConnectionTest(): ReactElement | null {
               </li>
             ))}
           </ol>
+          {result.groups ? (
+            <div className='mt-3 border-t pt-3'>
+              <p className='text-sm font-medium'>
+                {t('settings.test.groupsTitle')}
+              </p>
+              {result.groups.length ? (
+                <ul className='mt-2 grid gap-1 text-sm'>
+                  {result.groups.map((group) => (
+                    <li key={group.dn} className='break-words'>
+                      <Code>{group.dn}</Code> →{' '}
+                      {group.permissionSets.length
+                        ? group.permissionSets.join(', ')
+                        : t('settings.test.noSets')}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className='mt-1 text-sm text-muted-foreground'>
+                  {t('settings.none')}
+                </p>
+              )}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** A permission set as the details page names it: its title, with its key, and whether it exists. */
+function PermissionSetName({
+  permissionSet,
+}: {
+  readonly permissionSet: LdapSettingsView['permissionSets'][number];
+}): ReactElement {
+  const { t } = useTranslation(AUTH_LDAP_NAMESPACE);
+  const { t: translate } = useTranslation(
+    typeof permissionSet.title === 'object' && permissionSet.title
+      ? permissionSet.title.ns
+      : AUTH_LDAP_NAMESPACE,
+  );
+  const title =
+    typeof permissionSet.title === 'string'
+      ? permissionSet.title
+      : permissionSet.title
+        ? translate(permissionSet.title.key)
+        : undefined;
+  return (
+    <span>
+      {title && title !== permissionSet.key ? `${title} ` : null}
+      <Code>{permissionSet.key}</Code>
+      {permissionSet.exists ? null : (
+        <span className='ml-1 font-medium text-destructive'>
+          {t('settings.groups.missingSet')}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -205,6 +267,25 @@ export function LdapSettingsContent(): ReactElement {
     );
 
   const data = settings.data;
+  const setList = (keys: readonly string[]): ReactNode =>
+    keys.length ? (
+      <span className='inline-flex flex-wrap gap-x-2 gap-y-1'>
+        {keys.map((key) => (
+          <PermissionSetName
+            key={key}
+            permissionSet={
+              data?.permissionSets.find((set) => set.key === key) ?? {
+                key,
+                title: null,
+                exists: true,
+              }
+            }
+          />
+        ))}
+      </span>
+    ) : (
+      t('settings.none')
+    );
   return (
     <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
       <header>
@@ -349,7 +430,7 @@ export function LdapSettingsContent(): ReactElement {
               {yesNo(data.users.syncEmail)}
             </Row>
             <Row label={t('settings.users.defaultPermissionSets')}>
-              {list(data.users.defaultPermissionSets)}
+              {setList(data.users.defaultPermissionSets)}
             </Row>
           </Section>
           <Section title={t('settings.groups.title')}>
@@ -370,7 +451,7 @@ export function LdapSettingsContent(): ReactElement {
                   {data.groups.mappings.map((mapping) => (
                     <li key={mapping.group}>
                       <Code>{mapping.group}</Code> →{' '}
-                      {mapping.permissionSets.join(', ')}
+                      {setList(mapping.permissionSets)}
                     </li>
                   ))}
                 </ul>

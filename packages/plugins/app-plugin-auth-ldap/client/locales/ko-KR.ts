@@ -7,6 +7,8 @@ const koKR: AuthLdapResource = {
   },
   login: {
     label: '디렉터리 계정',
+    usernameLabel: '디렉터리 사용자 이름',
+    usernamePlaceholder: '이름, 이름@도메인 또는 도메인\\이름',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '디렉터리 로그인이 활성화되어 있지 않습니다.',
@@ -79,6 +81,7 @@ const koKR: AuthLdapResource = {
       nested: '중첩 그룹',
       matchByName: '이름으로 그룹 일치',
       mappings: '그룹 매핑',
+      missingSet: '(존재하지 않음)',
     },
     test: {
       title: '연결 테스트',
@@ -104,6 +107,10 @@ const koKR: AuthLdapResource = {
         failed: '실패',
         skipped: '건너뜀',
       },
+      noPermission:
+        '연결 테스트에는 LDAP 디렉터리의 “연결 테스트” 권한이 필요하지만 역할에 해당 권한이 없습니다.',
+      groupsTitle: '사용자의 그룹과 그룹이 부여하는 권한 세트',
+      noSets: '권한 세트 없음',
     },
   },
   permissions: {
@@ -165,6 +172,8 @@ const koKR: AuthLdapResource = {
     ENDPOINT_MISSING:
       'true이지만 auth.plugins에 ldap() 플러그인이 없습니다. server/config/auth.ts의 auth.plugins에 @nocobase/app-plugin-auth-ldap/server의 ldap()를 추가하세요.',
     ENDPOINT_DUPLICATE: 'true이지만 auth.plugins에 ldap()가 둘 이상 있습니다.',
+    PERMISSION_SET_MISSING:
+      '존재하지 않는 권한 세트를 지정합니다: {{keys}}. 생성되기 전까지 이를 받게 될 사용자의 로그인은 거부됩니다.',
   },
   diagnostics: {
     CONNECTION_REFUSED: '서버가 연결을 거부했습니다.',

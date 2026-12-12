@@ -20,6 +20,8 @@ import {
   resolveLdapSettings,
   type LdapConfig,
   type LdapConfigContext,
+  type LdapConfigIssue,
+  ldapConfigIssue,
   type LdapSettings,
 } from './config.js';
 import {
@@ -171,10 +173,12 @@ export class AuthLdapService {
   }
 
   /** The settings without the bind password, with sanitized server URLs and the configuration problems to fix. */
-  public view(): LdapSettingsView {
+  public async view(): Promise<LdapSettingsView> {
     const config = this.options.config() ?? {};
     const settings = resolveLdapSettings(config);
+    const permissionSets = await this.describePermissionSets(settings);
     return {
+      permissionSets,
       enabled: settings.enabled,
       endpointInstalled: this.endpointInstalled(),
       label: settings.label ?? null,
@@ -218,15 +222,16 @@ export class AuthLdapService {
           permissionSets: [...mapping.permissionSets],
         })),
       },
-      issues: ldapConfigIssues(config, this.configContext()).map(
-        ({ level, path, code, params, message }) => ({
-          level,
-          path,
-          code,
-          params: { ...params },
-          message,
-        }),
-      ),
+      issues: [
+        ...ldapConfigIssues(config, this.configContext()),
+        ...missingPermissionSetIssues(settings, permissionSets),
+      ].map(({ level, path, code, params, message }) => ({
+        level,
+        path,
+        code,
+        params: { ...params },
+        message,
+      })),
     };
   }
 
@@ -270,18 +275,49 @@ export class AuthLdapService {
           params: { ...params, path },
           message: `ldap.${path} ${message}`,
         })),
+        groups: null,
       };
     const settings = resolveLdapSettings({ ...config, enabled: true });
     const probe = await this.directoryFor(settings, () =>
       this.certificateAuthority(settings),
     ).probe(username);
+    const missing = missingPermissionSetIssues(
+      settings,
+      await this.describePermissionSets(settings),
+    );
+    let groups: LdapConnectionTestResult['groups'] = null;
+    if (probe.groups) {
+      groups = probe.groups.map((dn) => {
+        let permissionSets: string[];
+        try {
+          permissionSets = groupPermissionSets(
+            settings.groups.mappings,
+            [dn],
+            settings.groups.matchByName,
+          );
+        } catch {
+          permissionSets = [];
+        }
+        return { dn, permissionSets };
+      });
+    }
     return {
-      ok: probe.ok,
+      ok: probe.ok && missing.length === 0,
       url: probe.url ?? null,
-      stages: probe.stages.map((stage) => ({
-        ...stage,
-        params: { ...stage.params },
-      })),
+      stages: [
+        ...probe.stages.map((stage) => ({
+          ...stage,
+          params: { ...stage.params },
+        })),
+        ...missing.map(({ path, code, params, message }) => ({
+          stage: 'config' as const,
+          status: 'failed' as const,
+          code,
+          params: { ...params, path },
+          message: `ldap.${path} ${message}`,
+        })),
+      ],
+      groups,
     };
   }
 
@@ -468,13 +504,20 @@ export class AuthLdapService {
       );
       throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
     }
+    // Only the sets this sign-in would give matter: a mapping that names an unknown set refuses its group's members,
+    // not everybody.
+    const wanted = groupPermissionSets(
+      settings.groups.mappings,
+      decision.directoryUser.groups,
+      settings.groups.matchByName,
+    );
     const missing: string[] = [];
-    for (const key of new Set([...managed, ...defaults]))
+    for (const key of new Set([...wanted, ...defaults]))
       if (!(await authorization.permissionSets.get(key))) missing.push(key);
     if (missing.length) {
       this.logger.error(
         { permissionSets: missing },
-        'LDAP sign-in refused: configured permission sets do not exist.',
+        'LDAP sign-in refused: permission sets the user would get do not exist.',
       );
       throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
     }
@@ -487,7 +530,10 @@ export class AuthLdapService {
     userId: string,
     directoryUser: DirectoryUser,
   ): Promise<void> {
-    const managed = managedPermissionSets(settings);
+    // A set that does not exist cannot be assigned, so it is left out of the managed ones.
+    const managed: string[] = [];
+    for (const key of managedPermissionSets(settings))
+      if (await sets.get(key)) managed.push(key);
     if (managed.length === 0) return;
     await sets.replaceSubjectAssignments({
       subject: { type: 'user', id: userId },
@@ -496,11 +542,35 @@ export class AuthLdapService {
         settings.groups.mappings,
         directoryUser.groups,
         settings.groups.matchByName,
-      ),
+      ).filter((key) => managed.includes(key)),
     });
   }
 
-  /** The configured CA certificates, read from their file once per configuration. */
+  /** Every permission set the configuration names, with its title and whether it exists. */
+  private async describePermissionSets(
+    settings: LdapSettings,
+  ): Promise<LdapSettingsView['permissionSets']> {
+    const keys = [
+      ...new Set([
+        ...settings.users.defaultPermissionSets,
+        ...managedPermissionSets(settings),
+      ]),
+    ];
+    const authorization = this.options.authorization?.();
+    const described: LdapSettingsView['permissionSets'][number][] = [];
+    for (const key of keys) {
+      const found = authorization
+        ? await authorization.permissionSets.get(key)
+        : undefined;
+      described.push({
+        key,
+        title: found?.title ?? null,
+        exists: Boolean(found),
+      });
+    }
+    return described;
+  }
+
   /**
    * The configured CA certificates. A file is read again when its size or modification time changes, so replacing it
    * at the same path takes effect without a configuration change.
@@ -570,4 +640,27 @@ export function groupPermissionSets(
     if (matches) for (const key of mapping.permissionSets) sets.add(key);
   }
   return [...sets];
+}
+
+/** The configuration issues of permission sets the settings name but that do not exist, by the setting naming them. */
+function missingPermissionSetIssues(
+  settings: LdapSettings,
+  sets: LdapSettingsView['permissionSets'],
+): LdapConfigIssue[] {
+  const missing = new Set(
+    sets.filter((set) => !set.exists).map((set) => set.key),
+  );
+  const issues: LdapConfigIssue[] = [];
+  const report = (path: string, keys: readonly string[]) => {
+    const unknown = [...new Set(keys)].filter((key) => missing.has(key));
+    if (unknown.length)
+      issues.push(
+        ldapConfigIssue('error', path, 'PERMISSION_SET_MISSING', {
+          keys: unknown.join(', '),
+        }),
+      );
+  };
+  report('users.defaultPermissionSets', settings.users.defaultPermissionSets);
+  report('groups.mappings', managedPermissionSets(settings));
+  return issues;
 }

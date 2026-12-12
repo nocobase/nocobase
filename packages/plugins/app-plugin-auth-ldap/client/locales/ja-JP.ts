@@ -7,6 +7,9 @@ const jaJP: AuthLdapResource = {
   },
   login: {
     label: 'ドメインアカウント',
+    usernameLabel: 'ディレクトリのユーザー名',
+    usernamePlaceholder:
+      'ユーザー名、ユーザー名@ドメイン、ドメイン\\ユーザー名',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -81,6 +84,7 @@ const jaJP: AuthLdapResource = {
       nested: 'ネストされたグループ',
       matchByName: 'グループを名前で照合',
       mappings: 'グループのマッピング',
+      missingSet: '（存在しません）',
     },
     test: {
       title: '接続テスト',
@@ -106,6 +110,10 @@ const jaJP: AuthLdapResource = {
         failed: '失敗',
         skipped: 'スキップ',
       },
+      noPermission:
+        '接続テストには LDAP ディレクトリの「接続をテスト」権限が必要ですが、あなたのロールにはありません。',
+      groupsTitle: 'ユーザーのグループと、それらが付与する権限セット',
+      noSets: '権限セットなし',
     },
   },
   permissions: {
@@ -168,6 +176,8 @@ const jaJP: AuthLdapResource = {
     ENDPOINT_MISSING:
       'true ですが、auth.plugins に ldap() プラグインがありません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap() を追加してください。',
     ENDPOINT_DUPLICATE: 'true ですが、auth.plugins に ldap() が複数あります。',
+    PERMISSION_SET_MISSING:
+      '存在しない権限セットを参照しています: {{keys}}。作成されるまで、それらを付与されるユーザーのサインインは拒否されます。',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'サーバーが接続を拒否しました。',

@@ -8,6 +8,8 @@ const esES: AuthLdapResource = {
   },
   login: {
     label: 'Cuenta del directorio',
+    usernameLabel: 'Nombre de usuario del directorio',
+    usernamePlaceholder: 'nombre, nombre@dominio o DOMINIO\\nombre',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -82,6 +84,7 @@ const esES: AuthLdapResource = {
       nested: 'Grupos anidados',
       matchByName: 'Hacer coincidir los grupos por nombre',
       mappings: 'Asignaciones de grupos',
+      missingSet: '(no existe)',
     },
     test: {
       title: 'Probar la conexión',
@@ -107,6 +110,11 @@ const esES: AuthLdapResource = {
         failed: 'Fallido',
         skipped: 'Omitido',
       },
+      noPermission:
+        'Probar la conexión requiere el permiso «Probar la conexión» del directorio LDAP, que tu rol no tiene.',
+      groupsTitle:
+        'Los grupos del usuario y los conjuntos de permisos que otorgan',
+      noSets: 'ningún conjunto de permisos',
     },
   },
   permissions: {
@@ -168,6 +176,8 @@ const esES: AuthLdapResource = {
     ENDPOINT_MISSING:
       'es true, pero auth.plugins no tiene ningún plugin ldap(). Añade ldap() de @nocobase/app-plugin-auth-ldap/server a auth.plugins en server/config/auth.ts.',
     ENDPOINT_DUPLICATE: 'es true, pero auth.plugins contiene más de un ldap().',
+    PERMISSION_SET_MISSING:
+      'menciona conjuntos de permisos que no existen: {{keys}}. Se rechazan los inicios de sesión de los usuarios que los recibirían hasta que se creen.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'El servidor rechazó la conexión.',

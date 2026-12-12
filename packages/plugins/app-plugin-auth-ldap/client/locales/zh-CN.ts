@@ -7,6 +7,8 @@ const zhCN: AuthLdapResource = {
   },
   login: {
     label: '域账号',
+    usernameLabel: '目录用户名',
+    usernamePlaceholder: '用户名、用户名@域 或 域\\用户名',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未启用目录账号登录。',
@@ -77,6 +79,7 @@ const zhCN: AuthLdapResource = {
       nested: '嵌套组',
       matchByName: '按名称匹配组',
       mappings: '组映射',
+      missingSet: '（不存在）',
     },
     test: {
       title: '测试连接',
@@ -102,6 +105,10 @@ const zhCN: AuthLdapResource = {
         failed: '失败',
         skipped: '跳过',
       },
+      noPermission:
+        '测试连接需要 LDAP 目录的“测试连接”权限，你的角色没有该权限。',
+      groupsTitle: '该用户所属的组及其授予的权限集',
+      noSets: '无权限集',
     },
   },
   permissions: {
@@ -157,6 +164,8 @@ const zhCN: AuthLdapResource = {
     ENDPOINT_MISSING:
       '为 true，但 auth.plugins 中没有 ldap() 插件。请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap()。',
     ENDPOINT_DUPLICATE: '为 true，但 auth.plugins 中有多个 ldap()。',
+    PERMISSION_SET_MISSING:
+      '引用了不存在的权限集：{{keys}}。在创建这些权限集之前，会获得它们的用户将无法登录。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '服务器拒绝了连接。',

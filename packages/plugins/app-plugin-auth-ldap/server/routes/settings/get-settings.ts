@@ -36,8 +36,10 @@ const authLdapGetSettings: AppApiRouteContribution<AppPluginApplication> =
           ...apiErrorResponses,
         },
       }),
-      (context) =>
-        context.json({ data: container.resolve(authLdapServiceToken).view() }),
+      async (context) =>
+        context.json({
+          data: await container.resolve(authLdapServiceToken).view(),
+        }),
     );
   });
 

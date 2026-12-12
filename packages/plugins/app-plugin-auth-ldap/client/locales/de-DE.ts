@@ -8,6 +8,8 @@ const deDE: AuthLdapResource = {
   },
   login: {
     label: 'Verzeichniskonto',
+    usernameLabel: 'Verzeichnis-Benutzername',
+    usernamePlaceholder: 'Name, Name@Domäne oder DOMÄNE\\Name',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -82,6 +84,7 @@ const deDE: AuthLdapResource = {
       nested: 'Verschachtelte Gruppen',
       matchByName: 'Gruppen nach Namen zuordnen',
       mappings: 'Gruppenzuordnungen',
+      missingSet: '(existiert nicht)',
     },
     test: {
       title: 'Verbindung testen',
@@ -107,6 +110,11 @@ const deDE: AuthLdapResource = {
         failed: 'Fehlgeschlagen',
         skipped: 'Übersprungen',
       },
+      noPermission:
+        'Das Testen der Verbindung erfordert die Berechtigung „Verbindung testen“ des LDAP-Verzeichnisses, die Ihre Rolle nicht hat.',
+      groupsTitle:
+        'Die Gruppen des Benutzers und die Berechtigungssätze, die sie vergeben',
+      noSets: 'kein Berechtigungssatz',
     },
   },
   permissions: {
@@ -170,6 +178,8 @@ const deDE: AuthLdapResource = {
       'ist true, aber auth.plugins enthält kein ldap()-Plugin. Fügen Sie ldap() aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
     ENDPOINT_DUPLICATE:
       'ist true, aber auth.plugins enthält mehr als ein ldap().',
+    PERMISSION_SET_MISSING:
+      'nennt Berechtigungssätze, die nicht existieren: {{keys}}. Anmeldungen von Benutzern, die sie erhalten würden, werden abgelehnt, bis sie angelegt sind.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Der Server hat die Verbindung abgelehnt.',

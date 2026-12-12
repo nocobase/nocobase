@@ -8,6 +8,8 @@ const frFR: AuthLdapResource = {
   },
   login: {
     label: 'Compte de l’annuaire',
+    usernameLabel: 'Nom d’utilisateur de l’annuaire',
+    usernamePlaceholder: 'nom, nom@domaine ou DOMAINE\\nom',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -83,6 +85,7 @@ const frFR: AuthLdapResource = {
       nested: 'Groupes imbriqués',
       matchByName: 'Associer les groupes par nom',
       mappings: 'Correspondances de groupes',
+      missingSet: '(n’existe pas)',
     },
     test: {
       title: 'Tester la connexion',
@@ -108,6 +111,11 @@ const frFR: AuthLdapResource = {
         failed: 'Échoué',
         skipped: 'Ignoré',
       },
+      noPermission:
+        'Tester la connexion nécessite la permission « Tester la connexion » de l’annuaire LDAP, que votre rôle n’a pas.',
+      groupsTitle:
+        'Les groupes de l’utilisateur et les ensembles de permissions qu’ils accordent',
+      noSets: 'aucun ensemble de permissions',
     },
   },
   permissions: {
@@ -170,6 +178,8 @@ const frFR: AuthLdapResource = {
       'est true, mais auth.plugins ne contient aucun plugin ldap(). Ajoutez ldap() de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
     ENDPOINT_DUPLICATE:
       'est true, mais auth.plugins contient plusieurs ldap().',
+    PERMISSION_SET_MISSING:
+      'cite des ensembles de permissions qui n’existent pas : {{keys}}. Les connexions des utilisateurs qui les recevraient sont refusées tant qu’ils ne sont pas créés.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Le serveur a refusé la connexion.',

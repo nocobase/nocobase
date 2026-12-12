@@ -444,6 +444,8 @@ export const LDAP_ISSUE_MESSAGES = {
   NESTED_NEEDS_AD:
     'needs Active Directory; other directories have no transitive membership rule.',
   CA_UNREADABLE: 'is neither PEM text nor a readable file.',
+  PERMISSION_SET_MISSING:
+    'names permission sets that do not exist: {{keys}}. Sign-ins of users who would get them are refused until they are created.',
   AUTHORIZATION_MISSING:
     'needs the authorization plugin to assign permission sets; register it or remove the setting.',
   ENDPOINT_MISSING:
@@ -471,6 +473,16 @@ export interface LdapConfigContext {
   readonly authPlugins?: readonly unknown[];
   /** Whether the authorization plugin is there to assign permission sets, when known. */
   readonly authorizationAvailable?: boolean;
+}
+
+/** One configuration issue with its English text. */
+export function ldapConfigIssue(
+  level: LdapConfigIssue['level'],
+  path: string,
+  code: LdapIssueCode,
+  params: Readonly<Record<string, string | number>> = {},
+): LdapConfigIssue {
+  return issue(level, path, code, params);
 }
 
 function issue(

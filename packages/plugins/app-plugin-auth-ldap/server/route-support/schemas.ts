@@ -74,6 +74,15 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
         z.object({ group: z.string(), permissionSets: z.array(z.string()) }),
       ),
     }),
+    permissionSets: z.array(
+      z.object({
+        key: z.string(),
+        title: z
+          .union([z.string(), z.object({ key: z.string(), ns: z.string() })])
+          .nullable(),
+        exists: z.boolean(),
+      }),
+    ),
     issues: z.array(
       z.object({
         level: z.enum(['error', 'warning']),
@@ -116,6 +125,18 @@ export const LdapConnectionTestResultSchema: z.ZodType<LdapConnectionTestResult>
           message: z.string(),
         }),
       ),
+      groups: z
+        .array(
+          z.object({
+            dn: z.string(),
+            permissionSets: z.array(z.string()),
+          }),
+        )
+        .nullable()
+        .meta({
+          description:
+            'With a user name: the user’s groups and the permission sets each would give.',
+        }),
     })
     .meta({
       ref: 'AuthLdapConnectionTestResult',

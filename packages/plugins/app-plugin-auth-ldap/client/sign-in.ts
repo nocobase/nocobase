@@ -31,6 +31,10 @@ export interface LdapSignInMethod {
   readonly available: boolean;
   /** The method's name on the sign-in page: the configured `ldap.label`, or a translated default. */
   readonly label: string;
+  /** The label of the user name field: a directory user name rather than a local user name or email. */
+  readonly usernameLabel: string;
+  /** What the field accepts, such as `name`, `name@domain` or `DOMAIN\name`. */
+  readonly usernamePlaceholder: string;
 }
 
 /** Whether the sign-in page should offer LDAP sign-in, and what to call it, from the `ldap` fields the server publishes. */
@@ -45,6 +49,12 @@ export function useLdapSignInMethod(): LdapSignInMethod {
     available: enabled === true,
     label:
       label?.trim() || t('login.label', { defaultValue: enUS.login.label }),
+    usernameLabel: t('login.usernameLabel', {
+      defaultValue: enUS.login.usernameLabel,
+    }),
+    usernamePlaceholder: t('login.usernamePlaceholder', {
+      defaultValue: enUS.login.usernamePlaceholder,
+    }),
   };
 }
 

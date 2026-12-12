@@ -7,6 +7,8 @@ const enUS = {
   },
   login: {
     label: 'Directory account',
+    usernameLabel: 'Directory user name',
+    usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Directory sign-in is not enabled.',
@@ -79,6 +81,7 @@ const enUS = {
       nested: 'Nested groups',
       matchByName: 'Match groups by name',
       mappings: 'Group mappings',
+      missingSet: '(does not exist)',
     },
     test: {
       title: 'Test the connection',
@@ -104,6 +107,10 @@ const enUS = {
         failed: 'Failed',
         skipped: 'Skipped',
       },
+      noPermission:
+        'Testing the connection needs the “Test the connection” permission of the LDAP directory, which your role does not have.',
+      groupsTitle: 'The user’s groups and the permission sets they give',
+      noSets: 'no permission set',
     },
   },
   permissions: {
@@ -164,6 +171,8 @@ const enUS = {
     ENDPOINT_MISSING:
       'is true, but auth.plugins has no ldap() plugin. Add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
     ENDPOINT_DUPLICATE: 'is true, but auth.plugins holds more than one ldap().',
+    PERMISSION_SET_MISSING:
+      'names permission sets that do not exist: {{keys}}. Sign-ins of users who would get them are refused until they are created.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'The server refused the connection.',

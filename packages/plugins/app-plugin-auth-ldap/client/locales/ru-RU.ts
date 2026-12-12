@@ -8,6 +8,8 @@ const ruRU: AuthLdapResource = {
   },
   login: {
     label: 'Учётная запись каталога',
+    usernameLabel: 'Имя пользователя каталога',
+    usernamePlaceholder: 'имя, имя@домен или ДОМЕН\\имя',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Вход через каталог не включён.',
@@ -80,6 +82,7 @@ const ruRU: AuthLdapResource = {
       nested: 'Вложенные группы',
       matchByName: 'Сопоставлять группы по имени',
       mappings: 'Сопоставление групп',
+      missingSet: '(не существует)',
     },
     test: {
       title: 'Проверить подключение',
@@ -105,6 +108,10 @@ const ruRU: AuthLdapResource = {
         failed: 'Не пройдено',
         skipped: 'Пропущено',
       },
+      noPermission:
+        'Для проверки подключения нужно разрешение «Проверить подключение» каталога LDAP, которого нет у вашей роли.',
+      groupsTitle: 'Группы пользователя и наборы разрешений, которые они дают',
+      noSets: 'нет набора разрешений',
     },
   },
   permissions: {
@@ -167,6 +174,8 @@ const ruRU: AuthLdapResource = {
       'имеет значение true, но в auth.plugins нет плагина ldap(). Добавьте ldap() из @nocobase/app-plugin-auth-ldap/server в auth.plugins в server/config/auth.ts.',
     ENDPOINT_DUPLICATE:
       'имеет значение true, но в auth.plugins больше одного ldap().',
+    PERMISSION_SET_MISSING:
+      'указывает несуществующие наборы разрешений: {{keys}}. Вход пользователей, которые получили бы их, отклоняется, пока они не созданы.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Сервер отклонил подключение.',

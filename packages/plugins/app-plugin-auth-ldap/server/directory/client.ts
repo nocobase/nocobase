@@ -294,6 +294,8 @@ export interface DirectoryProbe {
   /** The sanitized URL of the server the test reached, when it reached one. */
   readonly url?: string;
   readonly stages: readonly DirectoryProbeStage[];
+  /** The DNs of the user's groups, when a user name was given and they were read. */
+  readonly groups?: readonly string[];
 }
 
 function stageOf(
@@ -528,7 +530,7 @@ export class LdapDirectory {
         stages.push(
           stageOf('groups', 'ok', 'GROUPS_COUNTED', { count: groups.length }),
         );
-        return { ok: true, url, stages };
+        return { ok: true, url, stages, groups };
       } catch (error) {
         const { code, params } = describeDirectoryError(error);
         stages.push(stageOf('groups', 'failed', code, params));

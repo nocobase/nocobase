@@ -8,6 +8,8 @@ const idID: AuthLdapResource = {
   },
   login: {
     label: 'Akun direktori',
+    usernameLabel: 'Nama pengguna direktori',
+    usernamePlaceholder: 'nama, nama@domain, atau DOMAIN\\nama',
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Masuk dengan akun direktori belum diaktifkan.',
@@ -80,6 +82,7 @@ const idID: AuthLdapResource = {
       nested: 'Grup bersarang',
       matchByName: 'Cocokkan grup berdasarkan nama',
       mappings: 'Pemetaan grup',
+      missingSet: '(tidak ada)',
     },
     test: {
       title: 'Uji koneksi',
@@ -105,6 +108,10 @@ const idID: AuthLdapResource = {
         failed: 'Gagal',
         skipped: 'Dilewati',
       },
+      noPermission:
+        'Menguji koneksi memerlukan izin “Uji koneksi” direktori LDAP, yang tidak dimiliki peran Anda.',
+      groupsTitle: 'Grup pengguna dan set izin yang diberikannya',
+      noSets: 'tidak ada set izin',
     },
   },
   permissions: {
@@ -167,6 +174,8 @@ const idID: AuthLdapResource = {
       'bernilai true, tetapi auth.plugins tidak memiliki plugin ldap(). Tambahkan ldap() dari @nocobase/app-plugin-auth-ldap/server ke auth.plugins di server/config/auth.ts.',
     ENDPOINT_DUPLICATE:
       'bernilai true, tetapi auth.plugins berisi lebih dari satu ldap().',
+    PERMISSION_SET_MISSING:
+      'menyebut set izin yang tidak ada: {{keys}}. Masuk pengguna yang akan menerimanya ditolak hingga set tersebut dibuat.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Server menolak koneksi.',
