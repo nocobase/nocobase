@@ -106,14 +106,17 @@ describe('config.example.yml', () => {
     await active.loadAll();
     // Applications composed from this template may add disks of their own; none ships an active S3 disk.
     expect(active.get('drive.disks.s3')).toBeUndefined();
-    const example = (await read()).match(/^# drive:\n(?:# {2,}.*\n)+/m)?.[0];
+    // A composed application's YAML tooling may indent the comment block, so the markers are matched with any indent.
+    const example = (await read()).match(
+      /^ *# drive:\n(?: *# {2,}.*\n)+/m,
+    )?.[0];
     expect(example).toBeDefined();
     const directory = await mkdtemp(
       path.join(os.tmpdir(), 'drive-config-example-'),
     );
     try {
       const file = path.join(directory, 'config.yml');
-      await writeFile(file, example!.replace(/^# ?/gm, ''));
+      await writeFile(file, example!.replace(/^ *# ?/gm, ''));
       const config = new AppConfig().loadFile(file);
       await config.loadAll();
       const drive = config.get<{
