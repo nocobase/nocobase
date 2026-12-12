@@ -179,7 +179,7 @@ export class ACL {
       .concat(params.fields || [])
       .concat(params.appends || []);
     if (!allowedFields.length) {
-      return true;
+      return this.getActionAlias(actionName) !== 'create' || !Array.isArray(params.whitelist);
     }
     return options.fields.every((field) => allowedFields.includes(field));
   }

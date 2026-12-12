@@ -87,6 +87,7 @@ describe('workflow > action-trigger', () => {
         actions: [
           {
             name: 'create',
+            fields: ['title'],
           },
         ],
       },
