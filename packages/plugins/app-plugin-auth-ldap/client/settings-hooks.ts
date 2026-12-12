@@ -10,11 +10,8 @@ import type {
 } from '../shared/types.js';
 import { AUTH_LDAP_NAMESPACE } from './namespace.js';
 
-/** The connection-test permission; the server checks the same item and action. */
-export const LDAP_CONNECTION_TEST_PERMISSION = {
-  resource: { type: 'settings', id: 'authLdap.directory' },
-  action: 'testConnection',
-} as const;
+/** The connection-test permission, declared once with the server's (`shared/access.ts`). */
+export { LDAP_CONNECTION_TEST_PERMISSION } from '../shared/access.js';
 
 /** Loads `GET /api/authLdap/settings`, with a `refetch` for a retry. */
 export function useLdapSettings(): {

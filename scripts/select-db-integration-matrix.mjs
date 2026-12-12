@@ -73,6 +73,8 @@ export const packageSuites = [
       'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
       'packages/plugins/app-plugin-authentication/server/user-administration.ts',
       'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
+      'packages/plugins/app-plugin-auth-ldap/tests/helpers/app.ts',
+      'packages/plugins/app-plugin-auth-ldap/tests/helpers/fake-directory.ts',
     ],
     dialect,
     filter: '@nocobase/app-plugin-auth-ldap',

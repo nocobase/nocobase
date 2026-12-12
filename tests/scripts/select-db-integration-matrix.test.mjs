@@ -314,7 +314,12 @@ const ldapLinkRace = ['postgres', 'mysql'].map((dialect) => ({
 test('LDAP account linking selects its row-lock race on both server dialects', () => {
   for (const file of [
     'packages/plugins/app-plugin-auth-ldap/server/users.ts',
+    'packages/plugins/app-plugin-auth-ldap/server/service.ts',
+    'packages/plugins/app-plugin-auth-ldap/server/providers/auth-ldap.ts',
+    'packages/plugins/app-plugin-authentication/server/user-administration.ts',
     'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/helpers/app.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/helpers/fake-directory.ts',
   ])
     assert.deepEqual(selectPackageSuites([file]), ldapLinkRace, file);
   assert.deepEqual(

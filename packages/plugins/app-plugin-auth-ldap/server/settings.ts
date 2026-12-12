@@ -5,11 +5,12 @@
  */
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 
-/** The settings item that holds the connection-test permission. */
-export const LDAP_DIRECTORY_SETTINGS = 'authLdap.directory';
+import {
+  LDAP_DIRECTORY_SETTINGS,
+  LDAP_TEST_CONNECTION_ACTION,
+} from '../shared/access.js';
 
-/** The action on `LDAP_DIRECTORY_SETTINGS` that runs the connection test. */
-export const LDAP_TEST_CONNECTION_ACTION = 'testConnection';
+export { LDAP_DIRECTORY_SETTINGS, LDAP_TEST_CONNECTION_ACTION };
 
 const NAMESPACE = '@nocobase/app-plugin-auth-ldap';
 const text = (key: string) => ({ key, ns: NAMESPACE });
