@@ -13,7 +13,7 @@ import {
 } from '@nocobase/app-server/config';
 
 export { ldapLabelFor } from '../shared/label.js';
-import { dnKey } from './directory/dn.js';
+import { dnKey, trimDn } from './directory/dn.js';
 import { unknownPlaceholders, usesPlaceholder } from './directory/escape.js';
 import { parseLdapUrl } from './directory/url.js';
 
@@ -259,10 +259,14 @@ export const LDAP_PLUGIN_ID = 'ldap';
 /** The most servers one configuration may list. */
 export const MAX_SERVERS = 10;
 
-/** The `ldap` fields the browser may read: whether the sign-in page shows the method, and its name there. */
+/**
+ * The `ldap` fields the browser may read: whether the sign-in page shows the method, its name there, and the kind of
+ * directory, which picks the user name examples of the field.
+ */
 export const LDAP_PUBLIC_PATHS: readonly string[] = [
   'enabled',
   'label',
+  'directoryType',
   // The browser receives only single values, so each locale of `labels` is published on its own.
   ...LDAP_LABEL_LOCALES.map((locale) => `labels.${locale}`),
 ];
@@ -409,13 +413,14 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
   const labels = resolveLabels(config.labels);
   const ca = text(config.tls?.ca);
   const serverName = text(config.tls?.serverName);
-  const bindDn = text(config.bindDn);
-  const userDnTemplate = text(config.userDnTemplate);
+  // DNs keep an escaped trailing space, which is part of their last value.
+  const bindDn = trimDn(config.bindDn);
+  const userDnTemplate = trimDn(config.userDnTemplate);
   const phone =
     attributes.phone === undefined
       ? defaults.attributes.phone
       : text(attributes.phone);
-  const searchBase = text(config.groups?.searchBase);
+  const searchBase = trimDn(config.groups?.searchBase);
   const id = text(attributes.id);
   return {
     enabled: config.enabled === true,
@@ -437,7 +442,7 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
     ...(bindDn ? { bindDn } : {}),
     ...(config.bindPassword ? { bindPassword: config.bindPassword } : {}),
     userSearch: {
-      base: text(config.userSearch?.base) ?? '',
+      base: trimDn(config.userSearch?.base) ?? '',
       filter: text(config.userSearch?.filter) ?? defaults.userFilter,
       scope: config.userSearch?.scope === 'one' ? 'one' : 'sub',
     },
@@ -466,8 +471,9 @@ export function resolveLdapSettings(config: LdapConfig = {}): LdapSettings {
       ...(searchBase ? { searchBase } : {}),
       searchFilter: text(config.groups?.searchFilter) ?? defaults.groupFilter,
       matchByName: config.groups?.matchByName === true,
+      // A DN is compared as written: its parser ignores the spaces around it, but keeps an escaped trailing one.
       mappings: (config.groups?.mappings ?? []).map((mapping) => ({
-        group: mapping.group.trim(),
+        group: mapping.group,
         permissionSets: [...new Set(mapping.permissionSets)],
       })),
     },
@@ -481,6 +487,8 @@ export const LDAP_ISSUE_MESSAGES = {
   ONE_OF: 'must be one of: {{values}}.',
   PROVIDER_ID:
     'must start with a lower-case letter and hold only lower-case letters, digits and hyphens (at most 64).',
+  PROVIDER_ID_RESERVED:
+    'is already the account provider id of another sign-in method ({{method}}), whose account links LDAP would share. Give LDAP an id of its own, such as ldap or ldap-corp.',
   NUMBER_RANGE: 'must be a whole number from {{min}} to {{max}}.',
   URL_LIST: 'must be a URL or a list of URLs.',
   URL_INVALID:
@@ -526,6 +534,10 @@ export const LDAP_ISSUE_MESSAGES = {
     'is true, but auth.plugins has no ldap(runtime) plugin. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
   ENDPOINT_DUPLICATE:
     'is true, but auth.plugins holds more than one ldap(runtime).',
+  ENDPOINT_FOREIGN:
+    'cannot apply: auth.plugins holds an ldap(runtime) that was not made with this application’s runtime. Create it in this application’s server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given, and never share one instance between applications.',
+  ENDPOINT_NOT_SERVED:
+    'is true, but the authentication service serves no single ldap(runtime) endpoint made for this application. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
 } as const;
 
 /** What a configuration issue is about, as a stable code the settings page translates. */
@@ -548,6 +560,52 @@ export interface LdapConfigContext {
   readonly authPlugins?: readonly unknown[];
   /** Whether the authorization plugin is there to assign permission sets, when known. */
   readonly authorizationAvailable?: boolean;
+  /** The account provider ids other sign-in methods use, with the method, when the authentication section is known. */
+  readonly providerIdsInUse?: ReadonlyMap<string, string>;
+}
+
+const isObject = (value: unknown): value is object =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * The account provider ids the other sign-in methods of an authentication section use, each with where it comes from:
+ * `credential` (password sign-in), every social provider, every `genericOAuth()` provider, and the providers an SSO
+ * plugin declares in its options (`defaultSSO`). Providers an application only registers at run time, such as ones
+ * kept in its database, are not in the configuration and so not here.
+ */
+export function otherProviderIds(auth: unknown): ReadonlyMap<string, string> {
+  const ids = new Map<string, string>([['credential', 'emailAndPassword']]);
+  if (!isObject(auth)) return ids;
+  const social: unknown = Reflect.get(auth, 'socialProviders');
+  if (isObject(social))
+    // A configured provider reserves its id even while it is disabled, since its accounts keep their links. Better
+    // Auth also takes a (sync or async) function that returns the configuration; it reserves the id too and is never
+    // called here. Only an absent entry configures nothing.
+    for (const [id, provider] of Object.entries(social))
+      if (isObject(provider) || typeof provider === 'function')
+        ids.set(id, `socialProviders.${id}`);
+  const plugins: unknown = Reflect.get(auth, 'plugins');
+  const declared = (list: unknown, method: string): void => {
+    if (!Array.isArray(list)) return;
+    for (const entry of list as unknown[]) {
+      const id: unknown = isObject(entry)
+        ? Reflect.get(entry, 'providerId')
+        : undefined;
+      if (typeof id === 'string' && id) ids.set(id, method);
+    }
+  };
+  if (Array.isArray(plugins))
+    for (const plugin of plugins as unknown[]) {
+      if (!isObject(plugin)) continue;
+      const options: unknown = Reflect.get(plugin, 'options');
+      if (!isObject(options)) continue;
+      const id: unknown = Reflect.get(plugin, 'id');
+      if (id === 'generic-oauth')
+        declared(Reflect.get(options, 'config'), 'genericOAuth()');
+      else if (id === 'sso')
+        declared(Reflect.get(options, 'defaultSSO'), 'sso()');
+    }
+  return ids;
 }
 
 /** One configuration issue with its English text. */
@@ -676,6 +734,16 @@ export function ldapConfigIssues(
       PROVIDER_ID.test(config.providerId.trim()),
       'providerId',
       'PROVIDER_ID',
+    );
+  // Links are found by provider id and account id: an id another method also writes would mix their accounts.
+  const providerId =
+    typeof config.providerId === 'string' && config.providerId.trim()
+      ? config.providerId.trim()
+      : DEFAULT_PROVIDER_ID;
+  const clash = context.providerIdsInUse?.get(providerId);
+  if (clash !== undefined)
+    issues.push(
+      issue('error', 'providerId', 'PROVIDER_ID_RESERVED', { method: clash }),
     );
   const ranges = {
     connectTimeout: [100, 120_000],
@@ -846,7 +914,7 @@ export function ldapConfigIssues(
   error(mappingsValid, 'groups.mappings', 'MAPPINGS');
   if (mappingsValid && Array.isArray(mappings))
     (mappings as readonly LdapGroupMapping[]).forEach((mapping, index) => {
-      const group = mapping.group.trim();
+      const group = mapping.group;
       if (group.includes('='))
         error(
           dnKey(group) !== undefined,
@@ -964,6 +1032,25 @@ export function readCertificateAuthority(
   return readFileSync(path.resolve(value), 'utf8');
 }
 
+/**
+ * The checks of the `ldap` section only the running application can make, such as whether the authorization plugin is
+ * there to assign permission sets. The LDAP service provides them; startup runs them, and the configuration validator
+ * runs them for every reload once the application has started.
+ */
+export interface LdapApplicationChecks {
+  applicationIssues(config: LdapConfig): readonly LdapConfigIssue[];
+}
+
+function applicationChecks(
+  service: unknown,
+): LdapApplicationChecks | undefined {
+  return typeof service === 'object' &&
+    service !== null &&
+    typeof Reflect.get(service, 'applicationIssues') === 'function'
+    ? (service as LdapApplicationChecks)
+    : undefined;
+}
+
 /** Reports the issues of a configuration to a validation context. */
 export function reportLdapConfigIssues(
   config: LdapConfig | undefined,
@@ -987,11 +1074,24 @@ export const validateLdapConfig: ConfigValidator<LdapConfig> = (
       ? Reflect.get(auth, 'plugins')
       : undefined;
   // An authentication section without `plugins` installs no ldap() either.
+  const authPlugins = Array.isArray(plugins) ? (plugins as unknown[]) : [];
   reportLdapConfigIssues(config, context, {
     ...(typeof auth === 'object' && auth !== null
-      ? { authPlugins: Array.isArray(plugins) ? (plugins as unknown[]) : [] }
+      ? { authPlugins, providerIdsInUse: otherProviderIds(auth) }
       : {}),
   });
+  // The running application's own checks, reached through the LDAP service its ldap(runtime) serves: what startup
+  // refuses, a reload refuses too. Before the application has started, and in `config check`, there is none.
+  const services = new Set(
+    authPlugins
+      .map((plugin) => applicationChecks(ldapPluginService(plugin)))
+      .filter((service) => service !== undefined),
+  );
+  for (const service of services)
+    for (const entry of service.applicationIssues(config ?? {})) {
+      if (entry.level === 'error') context.error(entry.path, entry.message);
+      else context.warning(entry.path, entry.message);
+    }
 };
 
 /**

@@ -152,6 +152,6 @@ export const LdapConnectionTestInputSchema: z.ZodObject<{
 }> = z.strictObject({
   username: z.string().trim().max(256).optional().meta({
     description:
-      'A directory user name to look up with the user search filter. No password is sent and nobody signs in.',
+      'A directory user name to look up with the user search filter, or with userDnTemplate to read the entry it names. No password is sent and nobody signs in.',
   }),
 });

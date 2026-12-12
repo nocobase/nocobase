@@ -2,7 +2,10 @@ import { createServer, type Server, type Socket } from 'node:net';
 
 import {
   BusyError,
+  InsufficientAccessError,
   InvalidCredentialsError,
+  NoSuchObjectError,
+  StrongAuthRequiredError,
   UnwillingToPerformError,
   type Client,
   type ClientOptions,
@@ -667,6 +670,51 @@ describe('signing in', () => {
       [],
     ],
     [
+      'a numeric range whose count includes a blank value',
+      {
+        'memberOf;range=0-2': [
+          'CN=G0,DC=example,DC=test',
+          '',
+          'CN=G2,DC=example,DC=test',
+        ],
+      },
+      () => ({
+        dn: ALICE.dn,
+        'memberOf;range=3-*': ['CN=G3,DC=example,DC=test'],
+      }),
+      [],
+    ],
+    [
+      'two ranges of the attribute in one entry',
+      {
+        'memberOf;range=0-*': ['CN=G0,DC=example,DC=test'],
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      undefined,
+      [],
+    ],
+    [
+      'two ranges of the attribute in a range response',
+      {
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({
+        dn: ALICE.dn,
+        'memberOf;range=2-*': ['CN=G2,DC=example,DC=test'],
+        'memberOf;range=2-3': [
+          'CN=G2,DC=example,DC=test',
+          'CN=G3,DC=example,DC=test',
+        ],
+      }),
+      [],
+    ],
+    [
       'a range response with continuation references',
       {
         'memberOf;range=0-1': [
@@ -700,9 +748,30 @@ describe('signing in', () => {
     const template = {
       url: 'ldaps://dc.example.test',
       userDnTemplate: 'CN={{username}},OU=Staff,DC=example,DC=test',
-      userSearch: { base: '' },
+      // Configured, but a direct bind never searches it: the test does not read it either.
+      userSearch: { base: 'OU=Nowhere,DC=example,DC=test' },
     };
-    const readable = scriptedClients();
+    const searches: string[] = [];
+    /** The scripted client, with every search's base and scope recorded and `read` answering the reads. */
+    const recording =
+      (read?: (base: string) => Promise<unknown>) =>
+      (options: ClientOptions): Client => {
+        const client = scriptedClients().createClient(options);
+        const search = client.search.bind(client);
+        return Object.assign(client, {
+          search: async (
+            base: string,
+            options: { scope?: string; filter: string },
+          ) => {
+            searches.push(`${options.scope} ${base}`);
+            if (base === template.userSearch.base)
+              throw new NoSuchObjectError('no such object');
+            return read
+              ? read(base)
+              : search(base, options as Parameters<Client['search']>[1]);
+          },
+        });
+      };
     const probe = (
       createClient: (options: ClientOptions) => Client,
       username?: string,
@@ -711,44 +780,53 @@ describe('signing in', () => {
         createClient,
         lookupHost: async () => undefined,
       }).probe(username);
-    expect(await probe(readable.createClient)).toMatchObject({
-      ok: true,
-      stages: expect.arrayContaining([
-        expect.objectContaining({
-          stage: 'search',
-          status: 'skipped',
-          code: 'DN_TEMPLATE_NOT_TESTED',
-        }),
-      ]),
-    });
-    expect(await probe(readable.createClient, 'Alice')).toMatchObject({
-      ok: true,
-      stages: expect.arrayContaining([
-        expect.objectContaining({
-          stage: 'search',
-          status: 'ok',
-          code: 'USER_FOUND',
-        }),
-      ]),
-    });
-    expect(readable.calls).toContain('search (objectClass=*)');
-    // Anonymous reads restricted: the entry does not come back.
-    const restricted = scriptedClients({ entry: undefined as never });
-    const hidden = (options: ClientOptions): Client => {
-      const client = restricted.createClient(options);
-      return Object.assign(client, {
-        search: async () => ({ searchEntries: [], searchReferences: [] }),
-      });
-    };
-    const result = await probe(hidden, 'Alice');
-    expect(
-      result.stages.find((stage) => stage.stage === 'search'),
-    ).toMatchObject({
+    const searchStage = (result: Awaited<ReturnType<typeof probe>>) =>
+      result.stages.find((stage) => stage.stage === 'search');
+
+    const untested = await probe(recording());
+    expect(untested.ok).toBe(true);
+    expect(searchStage(untested)).toMatchObject({
       status: 'skipped',
-      code: 'DN_TEMPLATE_UNREADABLE',
-      params: { dn: 'CN=Alice,OU=Staff,DC=example,DC=test' },
+      code: 'DN_TEMPLATE_NOT_TESTED',
     });
-    expect(result.stages.some((stage) => stage.stage === 'groups')).toBe(false);
+    expect(searches).toEqual([]);
+
+    const found = await probe(recording(), 'Alice');
+    expect(found.ok).toBe(true);
+    expect(searchStage(found)).toMatchObject({
+      status: 'ok',
+      code: 'USER_FOUND',
+    });
+    expect(searches).toEqual(['base CN=Alice,OU=Staff,DC=example,DC=test']);
+
+    // An entry the probe identity may not read: an empty answer or an explicit refusal, told apart from nothing.
+    for (const read of [
+      async () => ({ searchEntries: [], searchReferences: [] }),
+      () => Promise.reject(new InsufficientAccessError('hidden')),
+    ]) {
+      const result = await probe(recording(read), 'Alice');
+      expect(result.ok).toBe(true);
+      expect(searchStage(result)).toMatchObject({
+        status: 'skipped',
+        code: 'DN_TEMPLATE_UNREADABLE',
+        params: { dn: 'CN=Alice,OU=Staff,DC=example,DC=test' },
+      });
+      expect(result.stages.some((stage) => stage.stage === 'groups')).toBe(
+        false,
+      );
+    }
+
+    // Any other answer is still a failure.
+    const busy = await probe(
+      recording(() => Promise.reject(new BusyError('busy'))),
+      'Alice',
+    );
+    expect(busy.ok).toBe(false);
+    expect(searchStage(busy)).toMatchObject({
+      status: 'failed',
+      code: 'SEARCH_FAILED',
+      params: { result: 51 },
+    });
   });
 
   it('refuses account-specific bind answers like a wrong password, and reports other answers as unavailable', async () => {
@@ -779,5 +857,31 @@ describe('signing in', () => {
       params: { result: 51 },
     });
     expect((error as Error).message).not.toContain('busy');
+  });
+
+  it('names a directory that refuses simple binds on the connection (strongerAuthRequired), for the service account and a direct bind', async () => {
+    const strong = (options: ClientOptions): Client =>
+      Object.assign(scriptedClients().createClient(options), {
+        bind: () =>
+          Promise.reject(
+            new StrongAuthRequiredError('00002028: requires integrity'),
+          ),
+      });
+    for (const config of [
+      SERVICE,
+      { userDnTemplate: 'CN={{username}},OU=Staff,DC=example,DC=test' },
+    ]) {
+      const error = await failure(
+        directory(
+          { url: 'ldap://dc.example.test', ...config },
+          { createClient: strong },
+        ).authenticate('alice', 'alice-password'),
+      );
+      expect(error).toBeInstanceOf(DirectoryUnavailableError);
+      expect(error).toMatchObject({
+        stage: 'bind',
+        code: 'STRONGER_AUTH_REQUIRED',
+      });
+    }
   });
 });

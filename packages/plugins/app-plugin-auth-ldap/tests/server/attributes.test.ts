@@ -21,16 +21,11 @@ describe('Active Directory encodings', () => {
   });
 
   it.each([
-    ['512', { disabled: false, lockedOut: false, passwordExpired: false }],
-    ['514', { disabled: true, lockedOut: false, passwordExpired: false }],
-    ['66050', { disabled: true, lockedOut: false, passwordExpired: false }],
-    ['528', { disabled: false, lockedOut: true, passwordExpired: false }],
-    ['8389120', { disabled: false, lockedOut: false, passwordExpired: true }],
-    [undefined, { disabled: false, lockedOut: false, passwordExpired: false }],
-    [
-      'not a number',
-      { disabled: false, lockedOut: false, passwordExpired: false },
-    ],
+    ['512', { disabled: false }],
+    ['514', { disabled: true }],
+    ['66050', { disabled: true }],
+    [undefined, { disabled: false }],
+    ['not a number', { disabled: false }],
   ])('reads userAccountControl %j', (value, state) => {
     expect(parseUserAccountControl(value)).toEqual(state);
   });
@@ -54,17 +49,17 @@ describe('entry attributes', () => {
     dn: 'CN=Alice,OU=Staff,DC=example,DC=com',
     sAMAccountName: 'alice',
     Mail: ['  Alice@Example.com  '],
-    memberOf: ['CN=A,DC=example,DC=com', 'CN=B,DC=example,DC=com', ' '],
+    memberOf: ['CN=A,DC=example,DC=com', 'CN=B\\ ', ' '],
     objectGUID: Buffer.from('ae4f1df8ec7dd011a76500a0c91e6bf6', 'hex'),
     entryUUID: 'D2D6A6F2-3F5A-4C7A-9E1B-3B8C5D0E2F11',
   };
 
-  it('finds attributes whatever their case and skips empty values', () => {
+  it('finds attributes whatever their case and skips empty values, keeping a DN’s escaped trailing space', () => {
     expect(firstText(entry, 'mail')).toBe('Alice@Example.com');
     expect(firstText(entry, 'missing')).toBeUndefined();
     expect(allText(entry, 'MEMBEROF')).toEqual([
       'CN=A,DC=example,DC=com',
-      'CN=B,DC=example,DC=com',
+      'CN=B\\ ',
     ]);
   });
 

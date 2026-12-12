@@ -8,7 +8,10 @@ const zhCN: AuthLdapResource = {
   login: {
     label: 'LDAP 登录',
     usernameLabel: '目录用户名',
-    usernamePlaceholder: '用户名、用户名@域 或 域\\用户名',
+    usernamePlaceholder: {
+      activeDirectory: '用户名、用户名@域 或 域\\用户名',
+      openldap: '用户 ID（uid）',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '未启用目录账号登录。',
@@ -168,6 +171,12 @@ const zhCN: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       '引用了不存在的权限集：{{keys}}。在创建这些权限集之前，会获得它们的用户将无法登录。',
     LABEL: '必须将语言（{{locales}}）映射到非空文本。',
+    ENDPOINT_FOREIGN:
+      '无法生效：auth.plugins 中有一个不是用本应用的 runtime 创建的 ldap(runtime)。请在本应用的 server/config/auth.ts 中用 defineAuthConfig({ defaults: (runtime) => … }) 提供的 runtime 创建 ldap(runtime)，不要在多个应用之间共用同一个实例。',
+    ENDPOINT_NOT_SERVED:
+      '为 true，但认证服务没有提供唯一一个为本应用创建的 ldap(runtime) 端点。请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap(runtime)。',
+    PROVIDER_ID_RESERVED:
+      '已是另一种登录方式（{{method}}）的账号 provider id，LDAP 会与它共用账号关联。请给 LDAP 一个独有的 id，例如 ldap 或 ldap-corp。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '服务器拒绝了连接。',
@@ -214,7 +223,11 @@ const zhCN: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       '用户直接按 DN 模板绑定；输入用户名以读取其对应的条目。',
     DN_TEMPLATE_UNREADABLE:
-      '没有该用户的密码无法读取条目 {{dn}}，因此未测试用户查找和用户组。',
+      '条目 {{dn}} 不存在，或没有该用户的密码无法读取，因此未测试用户查找和用户组。',
+    GROUPS_MAPPING_AMBIGUOUS:
+      '按名称的映射 {{group}} 匹配了该用户的多个用户组，因此该用户的登录会被拒绝。请改用完整 DN 映射这些用户组。',
+    STRONGER_AUTH_REQUIRED:
+      '目录拒绝在此连接上进行简单绑定（strongerAuthRequired）：请使用 ldaps:// 或 startTls；要求 LDAP 签名的域控制器会拒绝未加密 LDAP 上的简单绑定。',
   },
 };
 

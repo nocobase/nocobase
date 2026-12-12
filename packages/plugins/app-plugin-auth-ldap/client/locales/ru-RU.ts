@@ -9,7 +9,10 @@ const ruRU: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Имя пользователя каталога',
-    usernamePlaceholder: 'имя, имя@домен или ДОМЕН\\имя',
+    usernamePlaceholder: {
+      activeDirectory: 'имя, имя@домен или ДОМЕН\\имя',
+      openldap: 'идентификатор пользователя (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Вход через каталог не включён.',
@@ -178,6 +181,12 @@ const ruRU: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       'указывает несуществующие наборы разрешений: {{keys}}. Вход пользователей, которые получили бы их, отклоняется, пока они не созданы.',
     LABEL: 'должно сопоставлять локали ({{locales}}) с непустым текстом.',
+    ENDPOINT_FOREIGN:
+      'не может применяться: в auth.plugins есть ldap(runtime), созданный не с runtime этого приложения. Создайте его в server/config/auth.ts этого приложения как ldap(runtime) с runtime, который получает defineAuthConfig({ defaults: (runtime) => … }), и не используйте один экземпляр в нескольких приложениях.',
+    ENDPOINT_NOT_SERVED:
+      'имеет значение true, но служба аутентификации не обслуживает ровно одну конечную точку ldap(runtime), созданную для этого приложения. Добавьте ldap(runtime) из @nocobase/app-plugin-auth-ldap/server в auth.plugins в server/config/auth.ts.',
+    PROVIDER_ID_RESERVED:
+      'уже является provider id учётных записей другого способа входа ({{method}}), и LDAP делил бы с ним связи учётных записей. Задайте LDAP собственный id, например ldap или ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Сервер отклонил подключение.',
@@ -230,7 +239,11 @@ const ruRU: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Пользователи выполняют привязку напрямую по шаблону DN; введите имя пользователя, чтобы прочитать соответствующую запись.',
     DN_TEMPLATE_UNREADABLE:
-      'Запись {{dn}} не удалось прочитать без пароля пользователя, поэтому поиск и группы не проверялись.',
+      'Записи {{dn}} нет или её нельзя прочитать без пароля пользователя, поэтому поиск и группы не проверялись.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'Сопоставление по имени {{group}} подходит к нескольким группам пользователя, поэтому его вход будет отклонён. Сопоставьте эти группы по полному DN.',
+    STRONGER_AUTH_REQUIRED:
+      'Каталог отклоняет простую привязку на этом соединении (strongerAuthRequired): используйте ldaps:// или startTls; контроллер домена, требующий подписи LDAP, отклоняет её по незашифрованному LDAP.',
   },
 };
 

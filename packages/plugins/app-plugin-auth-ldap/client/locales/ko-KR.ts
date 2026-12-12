@@ -8,7 +8,10 @@ const koKR: AuthLdapResource = {
   login: {
     label: 'LDAP 로그인',
     usernameLabel: '디렉터리 사용자 이름',
-    usernamePlaceholder: '이름, 이름@도메인 또는 도메인\\이름',
+    usernamePlaceholder: {
+      activeDirectory: '이름, 이름@도메인 또는 도메인\\이름',
+      openldap: '사용자 ID(uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: '디렉터리 로그인이 활성화되어 있지 않습니다.',
@@ -177,6 +180,12 @@ const koKR: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       '존재하지 않는 권한 세트를 지정합니다: {{keys}}. 생성되기 전까지 이를 받게 될 사용자의 로그인은 거부됩니다.',
     LABEL: '로캘({{locales}})을 비어 있지 않은 텍스트에 매핑해야 합니다.',
+    ENDPOINT_FOREIGN:
+      '을(를) 적용할 수 없습니다: auth.plugins에 이 애플리케이션의 runtime으로 만들지 않은 ldap(runtime)이 있습니다. 이 애플리케이션의 server/config/auth.ts에서 defineAuthConfig({ defaults: (runtime) => … })가 받는 runtime으로 ldap(runtime)을 만들고, 한 인스턴스를 여러 애플리케이션이 공유하지 마세요.',
+    ENDPOINT_NOT_SERVED:
+      '이(가) true이지만 인증 서비스가 이 애플리케이션용으로 만든 ldap(runtime) 엔드포인트를 정확히 하나 제공하지 않습니다. server/config/auth.ts의 auth.plugins에 @nocobase/app-plugin-auth-ldap/server의 ldap(runtime)을 추가하세요.',
+    PROVIDER_ID_RESERVED:
+      '은(는) 이미 다른 로그인 방식({{method}})의 계정 provider id여서 LDAP가 그 계정 연결을 함께 쓰게 됩니다. ldap 또는 ldap-corp처럼 LDAP 전용 id를 지정하세요.',
   },
   diagnostics: {
     CONNECTION_REFUSED: '서버가 연결을 거부했습니다.',
@@ -229,7 +238,11 @@ const koKR: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       '사용자는 DN 템플릿으로 직접 바인딩합니다. 사용자 이름을 입력하면 해당 항목을 읽습니다.',
     DN_TEMPLATE_UNREADABLE:
-      '사용자 비밀번호 없이는 항목 {{dn}}을(를) 읽을 수 없어 조회와 그룹은 테스트하지 않았습니다.',
+      '항목 {{dn}}이(가) 없거나 사용자 비밀번호 없이는 읽을 수 없어 조회와 그룹은 테스트하지 않았습니다.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      '이름 기준 매핑 {{group}}이(가) 사용자의 그룹 둘 이상과 일치하므로 이 사용자의 로그인은 거부됩니다. 해당 그룹은 전체 DN으로 매핑하세요.',
+    STRONGER_AUTH_REQUIRED:
+      '디렉터리가 이 연결에서 단순 바인드를 거부했습니다(strongerAuthRequired). ldaps:// 또는 startTls를 사용하세요. LDAP 서명을 요구하는 도메인 컨트롤러는 암호화되지 않은 LDAP에서의 단순 바인드를 거부합니다.',
   },
 };
 

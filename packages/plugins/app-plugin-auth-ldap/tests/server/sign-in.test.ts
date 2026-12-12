@@ -10,6 +10,7 @@ import {
   userAdministrationServiceToken,
 } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { cachingToken } from '@nocobase/app-server/caching';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   findApiDocumentSchemaProblems,
@@ -326,9 +327,17 @@ describe('signing in with a directory account', () => {
     }
   });
 
-  test('publishes a per-locale method name to the browser and names the sign-in entry on the settings page with it', async ({
+  test('publishes only the method name and the directory type to the browser, and names the sign-in entry on the settings page with it', async ({
     testApp,
   }) => {
+    const published = () =>
+      (
+        testApp.application.config as unknown as {
+          publicValues(): Record<string, unknown>;
+        }
+      ).publicValues().ldap;
+    // The code defaults hold the servers, the service account and its password, and the search base.
+    expect(published()).toEqual({ enabled: true });
     const describeLdap = () =>
       testApp.application.container
         .resolve(signInMethodsToken)
@@ -353,19 +362,26 @@ describe('signing in with a directory account', () => {
     await withLdapConfig(
       testApp,
       {
+        directoryType: 'activeDirectory',
         label: 'Contoso',
         labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
+        providerId: 'ldap-contoso',
+        tls: { ca: '-----BEGIN CERTIFICATE-----\nnot read\n' },
+        groups: {
+          mappings: [
+            {
+              group: 'CN=Staff,OU=Groups,DC=example,DC=test',
+              permissionSets: ['member'],
+            },
+          ],
+        },
       },
       async () => {
-        const config = testApp.application.config as unknown as {
-          publicValues(): Record<string, unknown>;
-        };
-        expect(config.publicValues()).toMatchObject({
-          ldap: {
-            enabled: true,
-            label: 'Contoso',
-            labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
-          },
+        expect(published()).toEqual({
+          enabled: true,
+          directoryType: 'activeDirectory',
+          label: 'Contoso',
+          labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
         });
         expect(describeLdap()).toEqual({
           status: 'enabled',
@@ -377,6 +393,9 @@ describe('signing in with a directory account', () => {
         });
       },
     );
+    await withLdapConfig(testApp, { directoryType: 'openldap' }, async () => {
+      expect(published()).toEqual({ enabled: true, directoryType: 'openldap' });
+    });
   });
 
   test('answers 404 while LDAP sign-in is off, without asking the directory, and applies a reloaded configuration at once', async ({
@@ -914,6 +933,45 @@ describe('writing a sign-in', () => {
     });
   });
 
+  /**
+   * Binds the permission-set service of every sign-in transaction so that `key` is deleted, in that transaction, before
+   * the sign-in makes its first call to it: after the check before writing found the set, and before anything in the
+   * transaction could look it up. Records what each replacement was asked to assign.
+   */
+  function deleteOnFirstUse(app: App, key: string) {
+    const sets = app.container.resolve(authorizationToken).permissionSets;
+    const withTransaction = sets.withTransaction.bind(sets);
+    const replacements: string[][] = [];
+    const spy = vi
+      .spyOn(sets, 'withTransaction')
+      .mockImplementation((transaction) => {
+        const bound = withTransaction(transaction);
+        let deleted: Promise<void> | undefined;
+        const deleteFirst = () =>
+          (deleted ??= (async () => {
+            if (await bound.get(key)) await bound.delete(key);
+          })());
+        return new Proxy(bound, {
+          get(target, property, receiver) {
+            const value: unknown = Reflect.get(target, property, receiver);
+            if (typeof value !== 'function') return value;
+            return async (...args: unknown[]) => {
+              await deleteFirst();
+              if (property === 'replaceSubjectAssignments')
+                replacements.push([
+                  ...(args[0] as { permissionSets: string[] }).permissionSets,
+                ]);
+              return (value as (...input: unknown[]) => unknown).apply(
+                target,
+                args,
+              );
+            };
+          },
+        });
+      });
+    return { replacements, restore: () => spy.mockRestore() };
+  }
+
   test('rolls the link or the new user back when a set the user would get disappears before it is assigned', async ({
     app,
     request,
@@ -931,23 +989,7 @@ describe('writing a sign-in', () => {
         name: 'Local Vanishing',
         password: 'local-only-password-123',
       });
-    const sets = app.container.resolve(authorizationToken).permissionSets;
-    const withTransaction = sets.withTransaction.bind(sets);
-    // After the preflight found it, the set is deleted in the sign-in's own transaction, right before replacement.
-    const spy = vi
-      .spyOn(sets, 'withTransaction')
-      .mockImplementation((transaction) => {
-        const bound = withTransaction(transaction);
-        return Object.assign(Object.create(bound) as typeof bound, {
-          replaceSubjectAssignments: async (
-            input: Parameters<typeof bound.replaceSubjectAssignments>[0],
-          ) => {
-            if (input.permissionSets.includes('ldap_vanishing'))
-              await bound.delete('ldap_vanishing');
-            return bound.replaceSubjectAssignments(input);
-          },
-        });
-      });
+    const injected = deleteOnFirstUse(app, 'ldap_vanishing');
     try {
       await withLdapConfig(
         testApp,
@@ -967,8 +1009,14 @@ describe('writing a sign-in', () => {
         },
       );
     } finally {
-      spy.mockRestore();
+      injected.restore();
     }
+    // The vanished set was still asked for, so the authorization service refused it rather than the sign-in
+    // dropping it.
+    expect(injected.replacements).toEqual([
+      ['ldap_vanishing'],
+      ['ldap_vanishing'],
+    ]);
     expect(await accountsOf(app, local.id)).toEqual([]);
     expect(await setsOf(app, local.id)).toEqual(['member']);
     expect(await userByEmail(app, creating.email!)).toBeUndefined();
@@ -977,6 +1025,38 @@ describe('writing a sign-in', () => {
       await app.container
         .resolve(authorizationToken)
         .permissionSets.get('ldap_vanishing'),
+    ).toBeDefined();
+  });
+
+  test('refuses a new user, and leaves nothing behind, when a default set disappears before it is assigned', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    await ensureSets(app, ['ldap_default_vanishing']);
+    const entry = person();
+    const injected = deleteOnFirstUse(app, 'ldap_default_vanishing');
+    try {
+      await withLdapConfig(
+        testApp,
+        { users: { defaultPermissionSets: ['ldap_default_vanishing'] } },
+        async () => {
+          const response = await signInAs(request, entry);
+          expect(response.status).toBe(403);
+          expect(await response.json()).toMatchObject({
+            code: 'LDAP_SIGN_IN_REFUSED',
+          });
+          expect(response.headers.getSetCookie()).toEqual([]);
+        },
+      );
+    } finally {
+      injected.restore();
+    }
+    expect(await userByEmail(app, entry.email!)).toBeUndefined();
+    expect(
+      await app.container
+        .resolve(authorizationToken)
+        .permissionSets.get('ldap_default_vanishing'),
     ).toBeDefined();
   });
 
@@ -1390,6 +1470,95 @@ describe('how the application composes ldap()', () => {
     ).rejects.toThrow(/auth\.plugins has no ldap\(runtime\)/u);
   });
 
+  test('refuses, at startup and on every reload, permission sets the application has no authorization plugin to assign', async () => {
+    const withSets: LdapConfig = {
+      users: { defaultPermissionSets: ['ldap_staff'] },
+    };
+    await expect(
+      createTestApp({
+        createServer: createLdapTestServer(
+          (app) => {
+            configureApp(app);
+            app.config.mergeDefaults({
+              ldap: withSets as Record<string, never>,
+            });
+          },
+          { withoutAuthorization: true },
+        ),
+      }),
+    ).rejects.toThrow(/needs the authorization plugin/u);
+    const testApp = await createTestApp(
+      options({ withoutAuthorization: true }),
+    );
+    try {
+      const service =
+        testApp.application.container.resolve(authLdapServiceToken);
+      for (const change of [
+        withSets,
+        {
+          groups: {
+            mappings: [
+              {
+                group: 'CN=Staff,OU=Groups,DC=example,DC=test',
+                permissionSets: ['ldap_staff'],
+              },
+            ],
+          },
+        },
+      ])
+        await expect(setLdapConfig(testApp, change)).rejects.toThrow(
+          /needs the authorization plugin/u,
+        );
+      expect(service.settings().users.defaultPermissionSets).toEqual([]);
+      expect(service.settings().groups.mappings).toEqual([]);
+      // What needs nothing more still applies.
+      await setLdapConfig(testApp, { label: 'Contoso AD' });
+      expect(service.settings().label).toBe('Contoso AD');
+      expect((await signInAs(testApp.request, person())).status).toBe(200);
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  test('refuses a malformed reload with its own issue and keeps the running settings', async ({
+    app,
+    testApp,
+  }) => {
+    const service = app.container.resolve(authLdapServiceToken);
+    const before = service.settings();
+    try {
+      const error = await setLdapConfig(testApp, {
+        groups: { mappings: 'CN=Staff,DC=example,DC=test' as never },
+      }).then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+      // Right after the refusal, before anything restores the file, the running settings are the previous ones.
+      expect(service.settings()).toEqual(before);
+      expect(String(error)).toMatch(
+        /must be a list of \{ group, permissionSets \}/u,
+      );
+      expect(String(error)).not.toMatch(/is not a function|Cannot read/u);
+    } finally {
+      await setLdapConfig(testApp, undefined);
+    }
+  });
+
+  test('refuses a provider id that password sign-in already uses for its accounts', async () => {
+    const testApp = await createTestApp(options({}));
+    try {
+      await expect(
+        setLdapConfig(testApp, { providerId: 'credential' }),
+      ).rejects.toThrow(/already the account provider id/u);
+      expect(
+        testApp.application.container.resolve(authLdapServiceToken).settings()
+          .providerId,
+      ).toBe('ldap');
+    } finally {
+      await testApp.close();
+    }
+  });
+
   test('refuses to turn LDAP on by a reload while the application serves no ldap()', async () => {
     const testApp = await createTestApp({
       createServer: createLdapTestServer(
@@ -1414,19 +1583,27 @@ describe('how the application composes ldap()', () => {
     }
   });
 
-  test('refuses an ldap() made without a runtime, or one made for another application, even with LDAP off', async () => {
-    const disabled = (extra: LdapTestAppOptions) => ({
-      createServer: createLdapTestServer((app) => {
-        configureApp(app);
-        app.config.mergeDefaults({ ldap: { enabled: false } });
-      }, extra),
-    });
-    await expect(
-      createTestApp(options({ authPlugins: () => [ldap({})] })),
-    ).rejects.toThrow(/not made with this application’s runtime/u);
-    await expect(
-      createTestApp(disabled({ authPlugins: () => [ldap({})] })),
-    ).rejects.toThrow(/not made with this application’s runtime/u);
+  /** Server options for an application with LDAP off and the given composition. */
+  const disabled = (extra: LdapTestAppOptions) => ({
+    createServer: createLdapTestServer((app) => {
+      configureApp(app);
+      app.config.mergeDefaults({ ldap: { enabled: false } });
+    }, extra),
+  });
+
+  test('refuses an ldap() made without a runtime, even with LDAP off, and checks every plugin with the id, whichever comes first', async () => {
+    for (const server of [
+      options({ authPlugins: () => [ldap({})] }),
+      disabled({ authPlugins: () => [ldap({})] }),
+      disabled({ authPlugins: (runtime) => [ldap(runtime), ldap({})] }),
+      disabled({ authPlugins: (runtime) => [ldap({}), ldap(runtime)] }),
+    ])
+      await expect(createTestApp(server)).rejects.toThrow(
+        /not made with this application’s runtime/u,
+      );
+  });
+
+  test('refuses an ldap() made for another application, even with LDAP off', async () => {
     let shared: ReturnType<typeof ldap> | undefined;
     const sharing = {
       authPlugins: (runtime: Parameters<typeof ldap>[0]) => [
@@ -1451,9 +1628,6 @@ describe('how the application composes ldap()', () => {
         /not made with this application’s runtime/u,
       );
       expect(directory.calls.length).toBe(calls);
-      // Without an ldap() at all, LDAP may stay off.
-      const without = await createTestApp(disabled({ authPlugins: () => [] }));
-      await without.close();
     } finally {
       await first.close();
     }
@@ -1550,6 +1724,14 @@ describe('how the application composes ldap()', () => {
   test('signs in end to end when Better Auth derives its base URL from each request, as an application without publicOrigin does', async () => {
     const testApp = await createTestApp(options({ withoutPublicOrigin: true }));
     try {
+      // The fixture really leaves the origin out, so Better Auth has no fixed base URL (it keeps an empty one).
+      expect(
+        testApp.application.config.get<{ publicOrigin?: string }>('app'),
+      ).not.toHaveProperty('publicOrigin');
+      const context = (await testApp.application.container
+        .resolve(authenticationToken)
+        .administrationContext()) as { options: { baseURL?: unknown } };
+      expect(context.options.baseURL).toBeFalsy();
       const entry = person();
       const response = await signInAs(testApp.request, entry);
       expect(response.status).toBe(200);
@@ -1742,6 +1924,89 @@ describe('the administrator routes', () => {
       ).status,
     ).toBe(200);
     expect((await testConnection({ cookie: readerCookie })).status).toBe(403);
+  });
+
+  test('counts connection tests per person in the application caching service, in a one-minute window', async ({
+    app,
+    request,
+  }) => {
+    // A counter store standing in for a shared one such as Redis, with a clock of its own.
+    let now = 0;
+    const store = new Map<string, { count: number; expires: number }>();
+    const increments: unknown[][] = [];
+    let failing = false;
+    const caching = app.container.resolve(cachingToken);
+    const getCounter = caching.getCounter.bind(caching);
+    const spy = vi.spyOn(caching, 'getCounter').mockImplementation((options) =>
+      options.namespace === 'auth-ldap-connection-tests'
+        ? ({
+            ...getCounter(options),
+            increment: async (key: string, amount = 1, ttl?: number) => {
+              increments.push([options.namespace, key, amount, ttl]);
+              if (failing) throw new Error('the counter store is down');
+              const entry = store.get(key);
+              if (entry && entry.expires > now) {
+                entry.count += amount;
+                return entry.count;
+              }
+              store.set(key, { count: amount, expires: now + ttl! });
+              return amount;
+            },
+          } as ReturnType<typeof getCounter>)
+        : getCounter(options),
+    );
+    const authz = app.container.resolve(authorizationToken);
+    const key = `ldap_counted_${sequence}`;
+    await authz.permissionSets.create({
+      key,
+      grants: [
+        authz.settings.grant(LDAP_DIRECTORY_SETTINGS, [
+          LDAP_TEST_CONNECTION_ACTION,
+        ]),
+      ],
+    });
+    const tester = async () => {
+      const response = await signInAs(request, person());
+      const { id } = await userOf(response.clone());
+      await authz.permissionSets.assign({
+        subject: { type: 'user', id },
+        permissionSet: key,
+      });
+      return { id, cookie: sessionCookie(response) };
+    };
+    const test = (cookie: string) =>
+      request('/authLdap/connection/test', {
+        method: 'POST',
+        headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' },
+        body: '{}',
+      });
+    try {
+      const [first, second] = [await tester(), await tester()];
+      for (let attempt = 0; attempt < 6; attempt += 1)
+        expect((await test(first.cookie)).status).toBe(200);
+      const refused = await test(first.cookie);
+      expect(refused.status).toBe(429);
+      expect(refused.headers.get('retry-after')).toBe('60');
+      // Every person has a limit of their own.
+      expect((await test(second.cookie)).status).toBe(200);
+      expect(increments.at(0)).toEqual([
+        'auth-ldap-connection-tests',
+        first.id,
+        1,
+        60_000,
+      ]);
+      expect(increments.at(-1)?.[1]).toBe(second.id);
+      // The window ends a minute after the first test.
+      now = 60_000;
+      expect((await test(first.cookie)).status).toBe(200);
+      // A counter that cannot count refuses the test before the directory is asked.
+      failing = true;
+      const calls = directory.calls.length;
+      expect((await test(second.cookie)).status).toBe(500);
+      expect(directory.calls.length).toBe(calls);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test('limits connection tests per person and records them in the audit log without the user name or the result', async ({

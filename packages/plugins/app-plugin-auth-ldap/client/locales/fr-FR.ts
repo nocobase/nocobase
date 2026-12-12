@@ -9,7 +9,10 @@ const frFR: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Nom d’utilisateur de l’annuaire',
-    usernamePlaceholder: 'nom, nom@domaine ou DOMAINE\\nom',
+    usernamePlaceholder: {
+      activeDirectory: 'nom, nom@domaine ou DOMAINE\\nom',
+      openldap: 'identifiant (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -183,6 +186,12 @@ const frFR: AuthLdapResource = {
       'cite des ensembles de permissions qui n’existent pas : {{keys}}. Les connexions des utilisateurs qui les recevraient sont refusées tant qu’ils ne sont pas créés.',
     LABEL:
       'doit associer des paramètres régionaux ({{locales}}) à un texte non vide.',
+    ENDPOINT_FOREIGN:
+      'ne peut pas s’appliquer : auth.plugins contient un ldap(runtime) qui n’a pas été créé avec le runtime de cette application. Créez-le dans le server/config/auth.ts de cette application sous la forme ldap(runtime), avec le runtime que reçoit defineAuthConfig({ defaults: (runtime) => … }), et ne partagez jamais une instance entre applications.',
+    ENDPOINT_NOT_SERVED:
+      'vaut true, mais le service d’authentification ne sert aucun point d’accès ldap(runtime) unique créé pour cette application. Ajoutez ldap(runtime) de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
+    PROVIDER_ID_RESERVED:
+      'est déjà le provider id de compte d’une autre méthode de connexion ({{method}}), dont LDAP partagerait les liens de compte. Donnez à LDAP un id qui lui est propre, comme ldap ou ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Le serveur a refusé la connexion.',
@@ -235,7 +244,11 @@ const frFR: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Les utilisateurs se lient directement par le modèle de DN ; saisissez un nom d’utilisateur pour lire l’entrée qu’il désigne.',
     DN_TEMPLATE_UNREADABLE:
-      'L’entrée {{dn}} n’a pas pu être lue sans le mot de passe de l’utilisateur : la recherche et les groupes n’ont pas été testés.',
+      'L’entrée {{dn}} n’existe pas ou ne peut pas être lue sans le mot de passe de l’utilisateur : la recherche et les groupes n’ont pas été testés.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'La correspondance par nom {{group}} désigne plusieurs groupes de l’utilisateur : sa connexion est refusée. Associez ces groupes par leur DN complet.',
+    STRONGER_AUTH_REQUIRED:
+      'L’annuaire refuse un bind simple sur cette connexion (strongerAuthRequired) : utilisez ldaps:// ou startTls ; un contrôleur de domaine qui exige la signature LDAP le refuse sur LDAP non chiffré.',
   },
 };
 

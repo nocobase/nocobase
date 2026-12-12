@@ -9,7 +9,10 @@ const idID: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Nama pengguna direktori',
-    usernamePlaceholder: 'nama, nama@domain, atau DOMAIN\\nama',
+    usernamePlaceholder: {
+      activeDirectory: 'nama, nama@domain, atau DOMAIN\\nama',
+      openldap: 'ID pengguna (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Masuk dengan akun direktori belum diaktifkan.',
@@ -178,6 +181,12 @@ const idID: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       'menyebut set izin yang tidak ada: {{keys}}. Masuk pengguna yang akan menerimanya ditolak hingga set tersebut dibuat.',
     LABEL: 'harus memetakan lokal ({{locales}}) ke teks yang tidak kosong.',
+    ENDPOINT_FOREIGN:
+      'tidak dapat diterapkan: auth.plugins berisi ldap(runtime) yang tidak dibuat dengan runtime aplikasi ini. Buat di server/config/auth.ts aplikasi ini sebagai ldap(runtime), dengan runtime yang diterima defineAuthConfig({ defaults: (runtime) => … }), dan jangan pernah berbagi satu instans antar aplikasi.',
+    ENDPOINT_NOT_SERVED:
+      'bernilai true, tetapi layanan autentikasi tidak menyajikan tepat satu endpoint ldap(runtime) yang dibuat untuk aplikasi ini. Tambahkan ldap(runtime) dari @nocobase/app-plugin-auth-ldap/server ke auth.plugins di server/config/auth.ts.',
+    PROVIDER_ID_RESERVED:
+      'sudah menjadi provider id akun metode masuk lain ({{method}}), yang tautan akunnya akan dipakai bersama oleh LDAP. Beri LDAP id sendiri, misalnya ldap atau ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Server menolak koneksi.',
@@ -230,7 +239,11 @@ const idID: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Pengguna melakukan bind langsung dengan templat DN; masukkan nama pengguna untuk membaca entri yang dirujuknya.',
     DN_TEMPLATE_UNREADABLE:
-      'Entri {{dn}} tidak dapat dibaca tanpa kata sandi pengguna, sehingga pencarian dan grup tidak diuji.',
+      'Entri {{dn}} tidak ada atau tidak dapat dibaca tanpa kata sandi pengguna, sehingga pencarian dan grup tidak diuji.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'Pemetaan berdasarkan nama {{group}} cocok dengan lebih dari satu grup pengguna, sehingga proses masuk pengguna ditolak. Petakan grup tersebut dengan DN lengkap.',
+    STRONGER_AUTH_REQUIRED:
+      'Direktori menolak simple bind pada koneksi ini (strongerAuthRequired): gunakan ldaps:// atau startTls; pengendali domain yang mewajibkan penandatanganan LDAP menolaknya melalui LDAP tanpa enkripsi.',
   },
 };
 

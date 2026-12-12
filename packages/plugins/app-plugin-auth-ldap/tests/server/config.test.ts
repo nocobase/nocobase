@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { genericOAuth } from 'better-auth/plugins';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -11,13 +12,16 @@ import {
   ldapLabelFor,
   groupPermissionSets,
   ldap,
+  LDAP_LABEL_LOCALES,
   ldapConfigIssues,
+  otherProviderIds,
   parseLdapUrl,
   resolveLdapSettings,
   validateLdapConfig,
   type LdapConfig,
   type LdapConfigContext,
 } from '../../server/index.js';
+import { ConnectionTestLimitError } from '../../server/service.js';
 
 const ENABLED: LdapConfig = {
   enabled: true,
@@ -341,6 +345,82 @@ describe('configuration problems', () => {
     expect(codes(ENABLED, { authPlugins: [installed] })).toEqual([]);
   });
 
+  it('refuses a provider id another sign-in method of the authentication section uses', () => {
+    const syncFactory = vi.fn(() => ({ clientId: 'id', clientSecret: 'x' }));
+    const asyncFactory = vi.fn(async () => ({
+      clientId: 'id',
+      clientSecret: 'x',
+    }));
+    const auth = {
+      emailAndPassword: { enabled: true },
+      socialProviders: {
+        google: { clientId: 'id', clientSecret: 'secret' },
+        // A disabled provider keeps its accounts' links; an entry without a configuration configures nothing.
+        microsoft: { enabled: false, clientId: 'id', clientSecret: 'secret' },
+        // Configuration factories reserve their ids without being called.
+        gitlab: syncFactory,
+        discord: asyncFactory,
+        github: undefined,
+        apple: null,
+      },
+      plugins: [
+        genericOAuth({
+          config: [
+            {
+              providerId: 'corp-sso',
+              clientId: 'id',
+              clientSecret: 'secret',
+              discoveryUrl:
+                'https://sso.example.com/.well-known/openid-configuration',
+            },
+          ],
+        }),
+        { id: 'sso', options: { defaultSSO: [{ providerId: 'okta' }] } },
+        ldap({}),
+      ],
+    };
+    const inUse = otherProviderIds(auth);
+    expect(Object.fromEntries(inUse)).toEqual({
+      credential: 'emailAndPassword',
+      google: 'socialProviders.google',
+      microsoft: 'socialProviders.microsoft',
+      gitlab: 'socialProviders.gitlab',
+      discord: 'socialProviders.discord',
+      'corp-sso': 'genericOAuth()',
+      okta: 'sso()',
+    });
+    expect(syncFactory).not.toHaveBeenCalled();
+    expect(asyncFactory).not.toHaveBeenCalled();
+    for (const providerId of [
+      'credential',
+      'google',
+      'gitlab',
+      'discord',
+      'corp-sso',
+      'okta',
+    ]) {
+      const error = vi.fn();
+      validateLdapConfig(
+        { enabled: false, providerId },
+        {
+          error,
+          warning: vi.fn(),
+          isUserProvided: () => true,
+          get: (key) => (key === 'auth' ? auth : undefined),
+        },
+      );
+      expect(error).toHaveBeenCalledWith(
+        'providerId',
+        expect.stringContaining(`(${inUse.get(providerId)})`),
+      );
+    }
+    expect(
+      ldapConfigIssues(ENABLED, { providerIdsInUse: inUse }).map(
+        (issue) => issue.code,
+      ),
+    ).toEqual([]);
+  });
+
   it('accepts clear text and unchecked certificates only with allowInsecureTransport, and warns about them and name mappings', () => {
     const error = vi.fn();
     const warning = vi.fn();
@@ -395,6 +475,26 @@ describe('group mappings', () => {
   ])('matches names with matchByName: %j gives %j', (groups, sets) => {
     expect(groupPermissionSets(mappings, groups, true).sort()).toEqual(
       [...sets].sort(),
+    );
+  });
+
+  it('keeps an escaped space at the end of a configured DN and of a group the directory returns', () => {
+    const config: LdapConfig = {
+      ...ENABLED,
+      bindDn: '  CN=svc\\ ',
+      bindPassword: 'secret',
+      groups: {
+        mappings: [{ group: 'CN=Plant\\ ', permissionSets: ['plant'] }],
+      },
+    };
+    expect(ldapConfigIssues(config)).toEqual([]);
+    const settings = resolveLdapSettings(config);
+    expect(settings.bindDn).toBe('CN=svc\\ ');
+    expect(
+      groupPermissionSets(settings.groups.mappings, ['CN=Plant\\20']),
+    ).toEqual(['plant']);
+    expect(groupPermissionSets(settings.groups.mappings, ['CN=Plant'])).toEqual(
+      [],
     );
   });
 
@@ -500,6 +600,98 @@ describe('the connection test', () => {
       { dn: 'CN=Staff,OU=Groups,DC=example,DC=com', permissionSets: [] },
     ]);
   });
+  it('limits connection tests per person across every instance that shares the counter', async () => {
+    const counts = new Map<string, number>();
+    const shared = async (key: string) => {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return counts.get(key)!;
+    };
+    const instance = () =>
+      new AuthLdapService({
+        config: () => ENABLED,
+        connectionTestsPerMinute: 2,
+        countConnectionTest: shared,
+      });
+    const [first, second] = [instance(), instance()];
+    await first.admitConnectionTest('alice');
+    await second.admitConnectionTest('alice');
+    await expect(first.admitConnectionTest('alice')).rejects.toBeInstanceOf(
+      ConnectionTestLimitError,
+    );
+    await second.admitConnectionTest('bob');
+    // Without a shared counter, each instance counts on its own.
+    const alone = new AuthLdapService({
+      config: () => ENABLED,
+      connectionTestsPerMinute: 1,
+    });
+    await alone.admitConnectionTest('alice');
+    await expect(alone.admitConnectionTest('alice')).rejects.toMatchObject({
+      retryAfter: 60,
+    });
+  });
+
+  it('counts connection tests in a fixed minute that starts with the first one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-11-25T17:00:00.000Z'));
+      const service = new AuthLdapService({
+        config: () => ENABLED,
+        connectionTestsPerMinute: 2,
+      });
+      await service.admitConnectionTest('alice');
+      vi.setSystemTime(new Date('2026-11-25T17:00:59.999Z'));
+      await service.admitConnectionTest('alice');
+      await expect(service.admitConnectionTest('alice')).rejects.toMatchObject({
+        retryAfter: 60,
+      });
+      vi.setSystemTime(new Date('2026-11-25T17:01:00.000Z'));
+      await service.admitConnectionTest('alice');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fails when a mapping by name matches two of the user’s groups, as sign-in would', async () => {
+    const service = new AuthLdapService({
+      config: () => ({
+        ...ENABLED,
+        groups: {
+          matchByName: true,
+          mappings: [{ group: 'Sales', permissionSets: ['sales'] }],
+        },
+      }),
+      authorization: () =>
+        ({
+          permissionSets: { get: async (key: string) => ({ key, grants: [] }) },
+        }) as never,
+      directory: () => ({
+        authenticate: () => Promise.reject(new Error('not signing in')),
+        probe: async () => ({
+          ok: true,
+          url: 'ldaps://dc.example.com',
+          stages: [],
+          groups: [
+            'CN=Sales,OU=Groups,DC=example,DC=com',
+            'CN=Sales,OU=Partners,DC=example,DC=com',
+          ],
+        }),
+      }),
+    });
+    const result = await service.testConnection('alice');
+    expect(result.ok).toBe(false);
+    expect(result.stages).toEqual([
+      expect.objectContaining({
+        stage: 'groups',
+        status: 'failed',
+        code: 'GROUPS_MAPPING_AMBIGUOUS',
+        params: { group: 'Sales' },
+      }),
+    ]);
+    expect(result.groups?.map((group) => group.permissionSets)).toEqual([
+      ['sales'],
+      ['sales'],
+    ]);
+  });
 });
 
 describe('the method name', () => {
@@ -523,9 +715,12 @@ describe('the method name', () => {
   });
 
   it('publishes each locale of labels to the browser, and resolves it with fallbacks', () => {
-    expect(defineLdapConfig().rules?.public).toEqual(
-      expect.arrayContaining(['label', 'labels.zh-CN', 'labels.en-US']),
-    );
+    expect(defineLdapConfig().rules?.public).toEqual([
+      'enabled',
+      'label',
+      'directoryType',
+      ...LDAP_LABEL_LOCALES.map((locale) => `labels.${locale}`),
+    ]);
     const labels = { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' };
     expect(ldapLabelFor(undefined, labels, 'zh-CN')).toBe('Contoso AD 登录');
     expect(ldapLabelFor(undefined, labels, 'fr-FR')).toBe('Contoso AD');

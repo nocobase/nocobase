@@ -9,7 +9,10 @@ const esES: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Nombre de usuario del directorio',
-    usernamePlaceholder: 'nombre, nombre@dominio o DOMINIO\\nombre',
+    usernamePlaceholder: {
+      activeDirectory: 'nombre, nombre@dominio o DOMINIO\\nombre',
+      openldap: 'ID de usuario (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -182,6 +185,12 @@ const esES: AuthLdapResource = {
       'menciona conjuntos de permisos que no existen: {{keys}}. Se rechazan los inicios de sesión de los usuarios que los recibirían hasta que se creen.',
     LABEL:
       'debe asignar configuraciones regionales ({{locales}}) a texto no vacío.',
+    ENDPOINT_FOREIGN:
+      'no se puede aplicar: auth.plugins contiene un ldap(runtime) que no se creó con el runtime de esta aplicación. Créelo en el server/config/auth.ts de esta aplicación como ldap(runtime), con el runtime que recibe defineAuthConfig({ defaults: (runtime) => … }), y no comparta una instancia entre aplicaciones.',
+    ENDPOINT_NOT_SERVED:
+      'es true, pero el servicio de autenticación no sirve un único endpoint ldap(runtime) creado para esta aplicación. Añada ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins en server/config/auth.ts.',
+    PROVIDER_ID_RESERVED:
+      'ya es el provider id de cuenta de otro método de inicio de sesión ({{method}}), cuyos vínculos de cuenta compartiría LDAP. Dé a LDAP un id propio, como ldap o ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'El servidor rechazó la conexión.',
@@ -234,7 +243,11 @@ const esES: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Los usuarios se vinculan directamente con la plantilla de DN; introduce un nombre de usuario para leer la entrada que indica.',
     DN_TEMPLATE_UNREADABLE:
-      'No se pudo leer la entrada {{dn}} sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
+      'La entrada {{dn}} no existe o no se puede leer sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'La asignación por nombre {{group}} coincide con más de un grupo del usuario, así que se rechaza su inicio de sesión. Asigne esos grupos por su DN completo.',
+    STRONGER_AUTH_REQUIRED:
+      'El directorio rechaza un bind simple en esta conexión (strongerAuthRequired): use ldaps:// o startTls; un controlador de dominio que exige la firma LDAP lo rechaza sobre LDAP sin cifrar.',
   },
 };
 

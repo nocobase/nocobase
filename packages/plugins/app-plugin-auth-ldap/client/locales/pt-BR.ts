@@ -9,7 +9,10 @@ const ptBR: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Nome de usuário do diretório',
-    usernamePlaceholder: 'nome, nome@domínio ou DOMÍNIO\\nome',
+    usernamePlaceholder: {
+      activeDirectory: 'nome, nome@domínio ou DOMÍNIO\\nome',
+      openldap: 'ID de usuário (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'O login com conta do diretório não está ativado.',
@@ -179,6 +182,12 @@ const ptBR: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       'cita conjuntos de permissões que não existem: {{keys}}. Os logins dos usuários que os receberiam são recusados até que sejam criados.',
     LABEL: 'deve mapear localidades ({{locales}}) para texto não vazio.',
+    ENDPOINT_FOREIGN:
+      'não pode ser aplicado: auth.plugins contém um ldap(runtime) que não foi criado com o runtime desta aplicação. Crie-o no server/config/auth.ts desta aplicação como ldap(runtime), com o runtime que defineAuthConfig({ defaults: (runtime) => … }) recebe, e nunca compartilhe uma instância entre aplicações.',
+    ENDPOINT_NOT_SERVED:
+      'é true, mas o serviço de autenticação não serve um único endpoint ldap(runtime) criado para esta aplicação. Adicione ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins em server/config/auth.ts.',
+    PROVIDER_ID_RESERVED:
+      'já é o provider id de conta de outro método de login ({{method}}), cujos vínculos de conta o LDAP compartilharia. Dê ao LDAP um id próprio, como ldap ou ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'O servidor recusou a conexão.',
@@ -231,7 +240,11 @@ const ptBR: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Os usuários fazem bind direto pelo modelo de DN; informe um nome de usuário para ler a entrada correspondente.',
     DN_TEMPLATE_UNREADABLE:
-      'Não foi possível ler a entrada {{dn}} sem a senha do usuário; a busca e os grupos não foram testados.',
+      'A entrada {{dn}} não existe ou não pode ser lida sem a senha do usuário; a busca e os grupos não foram testados.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'O mapeamento por nome {{group}} corresponde a mais de um grupo do usuário, então o login dele é recusado. Mapeie esses grupos pelo DN completo.',
+    STRONGER_AUTH_REQUIRED:
+      'O diretório recusa um bind simples nesta conexão (strongerAuthRequired): use ldaps:// ou startTls; um controlador de domínio que exige assinatura LDAP o recusa sobre LDAP sem criptografia.',
   },
 };
 

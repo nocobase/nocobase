@@ -9,7 +9,7 @@ import {
   renderFilter,
   sameDn,
 } from '../../server/index.js';
-import { leadingRdnValue } from '../../server/directory/dn.js';
+import { leadingRdnValue, trimDn } from '../../server/directory/dn.js';
 import { unknownPlaceholders } from '../../server/directory/escape.js';
 
 describe('filter escaping (RFC 4515)', () => {
@@ -110,6 +110,9 @@ describe('DN parsing and comparison (RFC 4514)', () => {
     ['CN=Sales\\ ,DC=example', 'CN=Sales,DC=example'],
     // Only the naming attributes with caseIgnoreMatch compare without case; others compare exactly.
     ['employeeNumber=AB12,DC=example', 'employeeNumber=ab12,DC=example'],
+    // Values are not normalized: a decomposed accent and a byte-order mark are part of the value.
+    ['CN=Cafe\u0301,DC=example', 'CN=Caf\u00e9,DC=example'],
+    ['CN=\\EF\\BB\\BFSales,DC=example', 'CN=Sales,DC=example'],
   ])('tells %j and %j apart', (left, right) => {
     expect(sameDn(left, right)).toBe(false);
   });
@@ -130,6 +133,24 @@ describe('DN parsing and comparison (RFC 4514)', () => {
     expect(parseDn(text)).toBeUndefined();
     expect(dnKey(text)).toBeUndefined();
     expect(sameDn(text, text)).toBe(false);
+  });
+
+  it('reads attribute types that are names of object properties as themselves', () => {
+    expect(parseDn('constructor=a,toString=b')).toEqual([
+      [{ type: 'constructor', value: 'a', ber: false }],
+      [{ type: 'tostring', value: 'b', ber: false }],
+    ]);
+  });
+
+  it.each([
+    ['  CN=Sales,DC=example  ', 'CN=Sales,DC=example'],
+    ['CN=Sales\\ ', 'CN=Sales\\ '],
+    ['CN=Sales\\  ', 'CN=Sales\\ '],
+    // An escaped backslash does not escape the space after it.
+    ['CN=Sales\\\\ ', 'CN=Sales\\\\'],
+    ['   ', undefined],
+  ])('trims %j to %j, keeping an escaped trailing space', (text, trimmed) => {
+    expect(trimDn(text)).toBe(trimmed);
   });
 
   it.each([

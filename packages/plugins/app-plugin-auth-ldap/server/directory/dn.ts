@@ -2,13 +2,15 @@
  * Distinguished names parsed as RFC 4514 writes them, for comparing group DNs. Comparison is fail-closed: two DNs are
  * equal only when this module can show it, and a DN it cannot parse equals nothing.
  *
- * - Escapes: `\,` and the other special characters, and `\XX` hex pairs decoded as UTF-8.
+ * - Escapes: `\,` and the other special characters, and `\XX` hex pairs decoded as UTF-8; a byte-order mark they
+ *   spell is part of the value.
  * - Multi-valued RDNs (`CN=a+UID=b`) compare in any order.
  * - A BER value (`#04…`) is kept as its hex text, marked as such, and never equals a string value.
  * - Spaces around separators are insignificant; an escaped trailing space (`\ `) is part of the value.
  * - Attribute types compare case-insensitively, and the standard short names equal their OIDs (`cn` = `2.5.4.3`).
  * - Values compare case-insensitively only for the naming attributes whose matching rule is `caseIgnoreMatch` (`cn`,
- *   `ou`, `o`, `dc`, `l`, `st`, `c`, `uid`); any other attribute's value compares exactly.
+ *   `ou`, `o`, `dc`, `l`, `st`, `c`, `uid`); any other attribute's value compares exactly. No value is normalized:
+ *   two Unicode spellings of the same text (composed and decomposed) are different values.
  * - The RFC 2253 quoted form (`CN="a, b"`) is not accepted.
  */
 
@@ -28,23 +30,24 @@ const TYPE = /^(?:[A-Za-z][A-Za-z0-9-]*|\d+(?:\.\d+)*)$/u;
 const SPECIAL = new Set([',', '+', '"', '\\', '<', '>', ';', '=', ' ', '#']);
 
 /** The OIDs of the naming attributes that have a short name here (RFC 4519). */
-const OID_NAMES: Readonly<Record<string, string>> = {
-  '2.5.4.3': 'cn',
-  '2.5.4.11': 'ou',
-  '2.5.4.10': 'o',
-  '0.9.2342.19200300.100.1.25': 'dc',
-  '2.5.4.7': 'l',
-  '2.5.4.8': 'st',
-  '2.5.4.6': 'c',
-  '0.9.2342.19200300.100.1.1': 'uid',
-};
+const OID_NAMES: ReadonlyMap<string, string> = new Map([
+  ['2.5.4.3', 'cn'],
+  ['2.5.4.11', 'ou'],
+  ['2.5.4.10', 'o'],
+  ['0.9.2342.19200300.100.1.25', 'dc'],
+  ['2.5.4.7', 'l'],
+  ['2.5.4.8', 'st'],
+  ['2.5.4.6', 'c'],
+  ['0.9.2342.19200300.100.1.1', 'uid'],
+]);
 
 /** Naming attributes whose equality rule is `caseIgnoreMatch` (RFC 4519). */
 const CASE_IGNORE = new Set(['cn', 'ou', 'o', 'dc', 'l', 'st', 'c', 'uid']);
 
 function decodeUtf8(bytes: readonly number[]): string | undefined {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(
+    // `ignoreBOM` keeps a leading byte-order mark in the value instead of dropping it.
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
       Uint8Array.from(bytes),
     );
   } catch {
@@ -70,7 +73,7 @@ export function parseDn(dn: string): ParsedDn | undefined {
     const rawType = text.slice(typeStart, index).trim();
     if (!TYPE.test(rawType)) return undefined;
     const lowered = rawType.toLowerCase();
-    const type = OID_NAMES[lowered] ?? lowered;
+    const type = OID_NAMES.get(lowered) ?? lowered;
     index += 1;
     skipSpaces();
     let value = '';
@@ -154,9 +157,8 @@ export function parseDn(dn: string): ParsedDn | undefined {
 
 function attributeKey({ type, value, ber }: DnAttribute): string {
   if (ber) return `${type}#${value}`;
-  const normalized = value.normalize('NFC');
   return `${type}=${encodeURIComponent(
-    CASE_IGNORE.has(type) ? normalized.toLowerCase() : normalized,
+    CASE_IGNORE.has(type) ? value.toLowerCase() : value,
   )}`;
 }
 
@@ -180,4 +182,23 @@ export function sameDn(left: string, right: string): boolean {
 export function leadingRdnValue(dn: string): string | undefined {
   const first = parseDn(dn)?.[0];
   return first?.length === 1 && !first[0].ber ? first[0].value : undefined;
+}
+
+/**
+ * A DN as configured, without the whitespace around it, except a trailing space that is escaped (`CN=Sales\\ `) and so
+ * part of the last value. `undefined` for a blank text.
+ */
+export function trimDn(text: string | undefined): string | undefined {
+  if (typeof text !== 'string') return undefined;
+  let end = text.length;
+  while (end > 0 && /\s/u.test(text[end - 1])) {
+    let backslashes = 0;
+    while (end - 2 - backslashes >= 0 && text[end - 2 - backslashes] === '\\')
+      backslashes += 1;
+    // An odd number of backslashes before it escapes the space.
+    if (text[end - 1] === ' ' && backslashes % 2 === 1) break;
+    end -= 1;
+  }
+  const trimmed = text.slice(0, end).trimStart();
+  return trimmed ? trimmed : undefined;
 }

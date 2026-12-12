@@ -9,7 +9,10 @@ const viVN: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Tên người dùng thư mục',
-    usernamePlaceholder: 'tên, tên@miền hoặc MIỀN\\tên',
+    usernamePlaceholder: {
+      activeDirectory: 'tên, tên@miền hoặc MIỀN\\tên',
+      openldap: 'ID người dùng (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Chưa bật đăng nhập bằng tài khoản thư mục.',
@@ -179,6 +182,12 @@ const viVN: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       'tham chiếu các bộ quyền không tồn tại: {{keys}}. Đăng nhập của người dùng sẽ nhận chúng bị từ chối cho đến khi chúng được tạo.',
     LABEL: 'phải ánh xạ ngôn ngữ ({{locales}}) sang văn bản không rỗng.',
+    ENDPOINT_FOREIGN:
+      'không thể áp dụng: auth.plugins chứa một ldap(runtime) không được tạo bằng runtime của ứng dụng này. Hãy tạo nó trong server/config/auth.ts của ứng dụng này dưới dạng ldap(runtime), với runtime mà defineAuthConfig({ defaults: (runtime) => … }) nhận được, và không dùng chung một thể hiện giữa các ứng dụng.',
+    ENDPOINT_NOT_SERVED:
+      'là true, nhưng dịch vụ xác thực không cung cấp đúng một endpoint ldap(runtime) được tạo cho ứng dụng này. Hãy thêm ldap(runtime) từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
+    PROVIDER_ID_RESERVED:
+      'đã là provider id tài khoản của một phương thức đăng nhập khác ({{method}}), LDAP sẽ dùng chung liên kết tài khoản với nó. Hãy đặt cho LDAP một id riêng, chẳng hạn ldap hoặc ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Máy chủ đã từ chối kết nối.',
@@ -231,7 +240,11 @@ const viVN: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Người dùng liên kết trực tiếp theo mẫu DN; nhập tên người dùng để đọc mục tương ứng.',
     DN_TEMPLATE_UNREADABLE:
-      'Không thể đọc mục {{dn}} khi không có mật khẩu của người dùng, nên việc tra cứu và các nhóm chưa được kiểm tra.',
+      'Mục {{dn}} không tồn tại hoặc không thể đọc khi không có mật khẩu của người dùng, nên việc tra cứu và các nhóm chưa được kiểm tra.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'Ánh xạ theo tên {{group}} khớp với nhiều hơn một nhóm của người dùng, nên lần đăng nhập của người dùng bị từ chối. Hãy ánh xạ các nhóm đó bằng DN đầy đủ.',
+    STRONGER_AUTH_REQUIRED:
+      'Thư mục từ chối simple bind trên kết nối này (strongerAuthRequired): hãy dùng ldaps:// hoặc startTls; bộ điều khiển miền yêu cầu ký LDAP sẽ từ chối nó qua LDAP không mã hóa.',
   },
 };
 

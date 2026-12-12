@@ -18,6 +18,7 @@ declare module '@nocobase/app-client' {
     ldap: {
       enabled?: boolean;
       label?: string;
+      directoryType?: 'activeDirectory' | 'openldap';
       /** Published locale by locale, as `ldap.labels.<locale>`. */
       labels?: Record<string, string>;
     };
@@ -25,7 +26,7 @@ declare module '@nocobase/app-client' {
 }
 
 export interface LdapLoginInput {
-  /** The directory user name: `name`, `name@domain` or, for Active Directory, `DOMAIN\name`. */
+  /** The directory user name: for Active Directory `name`, `name@domain` or `DOMAIN\name`; for OpenLDAP the `uid`. */
   readonly username: string;
   readonly password: string;
   /** `false` ends the session when the browser closes. */
@@ -41,7 +42,10 @@ export interface LdapSignInMethod {
   readonly label: string;
   /** The label of the user name field: a directory user name rather than a local user name or email. */
   readonly usernameLabel: string;
-  /** What the field accepts, such as `name`, `name@domain` or `DOMAIN\name`. */
+  /**
+   * What the field accepts with the default filter of the configured directory type: `name, name@domain or
+   * DOMAIN\name` for Active Directory, the `uid` for OpenLDAP.
+   */
   readonly usernamePlaceholder: string;
 }
 
@@ -53,6 +57,11 @@ export function useLdapSignInMethod(): LdapSignInMethod {
     ? config.get('ldap.enabled')
     : undefined;
   const { locale } = useLocale();
+  const directoryType =
+    config.has('ldap.directoryType') &&
+    config.get('ldap.directoryType') === 'openldap'
+      ? 'openldap'
+      : 'activeDirectory';
   // `ldap.labels` is published locale by locale; read it whole.
   const loose = config as unknown as {
     has(path: string): boolean;
@@ -75,8 +84,8 @@ export function useLdapSignInMethod(): LdapSignInMethod {
     usernameLabel: t('login.usernameLabel', {
       defaultValue: enUS.login.usernameLabel,
     }),
-    usernamePlaceholder: t('login.usernamePlaceholder', {
-      defaultValue: enUS.login.usernamePlaceholder,
+    usernamePlaceholder: t(`login.usernamePlaceholder.${directoryType}`, {
+      defaultValue: enUS.login.usernamePlaceholder[directoryType],
     }),
   };
 }

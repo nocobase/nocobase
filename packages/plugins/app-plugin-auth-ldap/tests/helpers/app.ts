@@ -83,6 +83,8 @@ export interface LdapTestAppOptions {
   readonly withoutLdapServerPlugin?: boolean;
   /** Lists the LDAP server plugin before the authentication plugin. */
   readonly ldapFirst?: boolean;
+  /** Leaves the authorization plugin, and the users plugin that needs it, out. */
+  readonly withoutAuthorization?: boolean;
 }
 
 const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
@@ -191,11 +193,13 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
       })),
     }),
     plugins: defineServerPlugins(
-      options.withoutLdapServerPlugin
-        ? [authentication, authorization, users]
-        : options.ldapFirst
-          ? [authLdap, authentication, authorization, users]
-          : [authentication, authorization, users, authLdap],
+      options.withoutAuthorization
+        ? [authentication, authLdap]
+        : options.withoutLdapServerPlugin
+          ? [authentication, authorization, users]
+          : options.ldapFirst
+            ? [authLdap, authentication, authorization, users]
+            : [authentication, authorization, users, authLdap],
     ),
     serviceProviders: [],
     routes: [],
@@ -242,7 +246,10 @@ export function createLdapTestServer(
   }).create;
 }
 
-/** The origin test requests are addressed to; it matches `app.publicOrigin`, which Better Auth trusts. */
+/**
+ * The origin test requests are addressed to. It matches `app.publicOrigin`, which Better Auth trusts; an application
+ * without one (`withoutPublicOrigin`) trusts the origin of each request, which this one also is.
+ */
 export const ORIGIN = 'http://localhost';
 
 /** `POST /api/auth/sign-in/ldap` with the headers a browser sends. */

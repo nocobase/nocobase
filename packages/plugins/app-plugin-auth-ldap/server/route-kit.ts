@@ -83,7 +83,7 @@ export function limitConnectionTests(
         ? String(Reflect.get(actor, 'id'))
         : 'anonymous';
     try {
-      container.resolve(authLdapServiceToken).admitConnectionTest(id);
+      await container.resolve(authLdapServiceToken).admitConnectionTest(id);
     } catch (error) {
       if (!(error instanceof ConnectionTestLimitError)) throw error;
       context.header('Retry-After', String(error.retryAfter));

@@ -48,13 +48,16 @@ export function firstText(
   return undefined;
 }
 
-/** Every value of an attribute as trimmed, non-empty text. */
+/**
+ * Every value of an attribute as the directory returned it, without blank ones. Values are not trimmed: a DN may end in
+ * an escaped space that belongs to it.
+ */
 export function allText(entry: RawEntry, attribute: string): string[] {
   return attributeValues(entry, attribute)
     .map((value) =>
-      (typeof value === 'string' ? value : value.toString('utf8')).trim(),
+      typeof value === 'string' ? value : value.toString('utf8'),
     )
-    .filter(Boolean);
+    .filter((value) => value.trim() !== '');
 }
 
 /**
@@ -102,17 +105,16 @@ export function stableIdentifier(
   return UUID.test(text) ? text : undefined;
 }
 
-/** The `userAccountControl` flags sign-in decisions read (MS-ADTS 2.2.16). */
+/**
+ * The `userAccountControl` flag sign-in decisions read (MS-ADTS 2.2.16). Active Directory keeps lockout and password
+ * expiry in `msDS-User-Account-Control-Computed`, not here; a bind refuses those accounts with its own reason.
+ */
 export const USER_ACCOUNT_CONTROL = {
   ACCOUNTDISABLE: 0x2,
-  LOCKOUT: 0x10,
-  PASSWORD_EXPIRED: 0x800000,
 } as const;
 
 export interface UserAccountControlState {
   readonly disabled: boolean;
-  readonly lockedOut: boolean;
-  readonly passwordExpired: boolean;
 }
 
 /** Reads `userAccountControl`; a missing or unparsable value reads as no flags set. */
@@ -122,8 +124,6 @@ export function parseUserAccountControl(
   const flags = value && /^\d+$/u.test(value.trim()) ? Number(value) : 0;
   return {
     disabled: (flags & USER_ACCOUNT_CONTROL.ACCOUNTDISABLE) !== 0,
-    lockedOut: (flags & USER_ACCOUNT_CONTROL.LOCKOUT) !== 0,
-    passwordExpired: (flags & USER_ACCOUNT_CONTROL.PASSWORD_EXPIRED) !== 0,
   };
 }
 

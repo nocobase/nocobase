@@ -9,7 +9,10 @@ const deDE: AuthLdapResource = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Verzeichnis-Benutzername',
-    usernamePlaceholder: 'Name, Name@Domäne oder DOMÄNE\\Name',
+    usernamePlaceholder: {
+      activeDirectory: 'Name, Name@Domäne oder DOMÄNE\\Name',
+      openldap: 'Benutzer-ID (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -182,6 +185,12 @@ const deDE: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       'nennt Berechtigungssätze, die nicht existieren: {{keys}}. Anmeldungen von Benutzern, die sie erhalten würden, werden abgelehnt, bis sie angelegt sind.',
     LABEL: 'muss Gebietsschemas ({{locales}}) nicht leerem Text zuordnen.',
+    ENDPOINT_FOREIGN:
+      'kann nicht angewendet werden: auth.plugins enthält ein ldap(runtime), das nicht mit der Runtime dieser Anwendung erstellt wurde. Erstellen Sie es in server/config/auth.ts dieser Anwendung als ldap(runtime) mit der Runtime, die defineAuthConfig({ defaults: (runtime) => … }) erhält, und teilen Sie eine Instanz nie zwischen Anwendungen.',
+    ENDPOINT_NOT_SERVED:
+      'ist true, aber der Authentifizierungsdienst stellt keinen einzelnen für diese Anwendung erstellten ldap(runtime)-Endpunkt bereit. Fügen Sie ldap(runtime) aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
+    PROVIDER_ID_RESERVED:
+      'ist bereits die Konto-Provider-ID einer anderen Anmeldemethode ({{method}}), deren Kontoverknüpfungen LDAP teilen würde. Geben Sie LDAP eine eigene ID, etwa ldap oder ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Der Server hat die Verbindung abgelehnt.',
@@ -235,7 +244,11 @@ const deDE: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'Benutzer binden direkt über die DN-Vorlage; geben Sie einen Benutzernamen ein, um den benannten Eintrag zu lesen.',
     DN_TEMPLATE_UNREADABLE:
-      'Der Eintrag {{dn}} konnte ohne das Passwort des Benutzers nicht gelesen werden; Suche und Gruppen wurden nicht getestet.',
+      'Der Eintrag {{dn}} existiert nicht oder kann ohne das Passwort des Benutzers nicht gelesen werden; Suche und Gruppen wurden nicht getestet.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'Die Zuordnung nach Namen {{group}} passt auf mehr als eine Gruppe des Benutzers, daher wird seine Anmeldung abgelehnt. Ordnen Sie diese Gruppen über ihren vollständigen DN zu.',
+    STRONGER_AUTH_REQUIRED:
+      'Das Verzeichnis lehnt einen einfachen Bind auf dieser Verbindung ab (strongerAuthRequired): Verwenden Sie ldaps:// oder startTls; ein Domänencontroller, der LDAP-Signierung verlangt, lehnt ihn über unverschlüsseltes LDAP ab.',
   },
 };
 

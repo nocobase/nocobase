@@ -8,8 +8,10 @@ const jaJP: AuthLdapResource = {
   login: {
     label: 'LDAP ログイン',
     usernameLabel: 'ディレクトリのユーザー名',
-    usernamePlaceholder:
-      'ユーザー名、ユーザー名@ドメイン、ドメイン\\ユーザー名',
+    usernamePlaceholder: {
+      activeDirectory: 'ユーザー名、ユーザー名@ドメイン、ドメイン\\ユーザー名',
+      openldap: 'ユーザー ID（uid）',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED:
@@ -182,6 +184,12 @@ const jaJP: AuthLdapResource = {
       '存在しない権限セットを参照しています: {{keys}}。作成されるまで、それらを付与されるユーザーのサインインは拒否されます。',
     LABEL:
       'ロケール（{{locales}}）を空でないテキストに対応付ける必要があります。',
+    ENDPOINT_FOREIGN:
+      'を適用できません。auth.plugins に、このアプリケーションの runtime で作成されていない ldap(runtime) があります。このアプリケーションの server/config/auth.ts で、defineAuthConfig({ defaults: (runtime) => … }) が渡す runtime を使って ldap(runtime) を作成し、1 つのインスタンスを複数のアプリケーションで共有しないでください。',
+    ENDPOINT_NOT_SERVED:
+      'が true ですが、認証サービスはこのアプリケーション用に作成された ldap(runtime) エンドポイントを 1 つだけ提供していません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap(runtime) を追加してください。',
+    PROVIDER_ID_RESERVED:
+      'は別のサインイン方法（{{method}}）のアカウント provider id として既に使われており、LDAP がそのアカウントの関連付けを共有してしまいます。ldap や ldap-corp など、LDAP 専用の id を指定してください。',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'サーバーが接続を拒否しました。',
@@ -234,7 +242,11 @@ const jaJP: AuthLdapResource = {
     DN_TEMPLATE_NOT_TESTED:
       'ユーザーは DN テンプレートで直接バインドします。ユーザー名を入力すると、対応するエントリを読み取ります。',
     DN_TEMPLATE_UNREADABLE:
-      'ユーザーのパスワードなしではエントリ {{dn}} を読み取れなかったため、ユーザーの検索とグループはテストされていません。',
+      'エントリ {{dn}} が存在しないか、ユーザーのパスワードなしでは読み取れないため、ユーザーの検索とグループはテストされていません。',
+    GROUPS_MAPPING_AMBIGUOUS:
+      '名前によるマッピング {{group}} がユーザーの複数のグループに一致するため、このユーザーのサインインは拒否されます。これらのグループは完全な DN でマッピングしてください。',
+    STRONGER_AUTH_REQUIRED:
+      'ディレクトリはこの接続での単純バインドを拒否しました（strongerAuthRequired）。ldaps:// または startTls を使用してください。LDAP 署名を必須にしているドメインコントローラーは、暗号化されていない LDAP での単純バインドを拒否します。',
   },
 };
 

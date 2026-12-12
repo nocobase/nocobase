@@ -8,7 +8,10 @@ const enUS = {
   login: {
     label: 'LDAP',
     usernameLabel: 'Directory user name',
-    usernamePlaceholder: 'name, name@domain or DOMAIN\\name',
+    usernamePlaceholder: {
+      activeDirectory: 'name, name@domain or DOMAIN\\name',
+      openldap: 'user ID (uid)',
+    },
   },
   errors: {
     LDAP_SIGN_IN_DISABLED: 'Directory sign-in is not enabled.',
@@ -176,6 +179,12 @@ const enUS = {
     PERMISSION_SET_MISSING:
       'names permission sets that do not exist: {{keys}}. Sign-ins of users who would get them are refused until they are created.',
     LABEL: 'must map locales ({{locales}}) to non-empty text.',
+    ENDPOINT_FOREIGN:
+      'cannot apply: auth.plugins holds an ldap(runtime) that was not made with this application’s runtime. Create it in this application’s server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given, and never share one instance between applications.',
+    ENDPOINT_NOT_SERVED:
+      'is true, but the authentication service serves no single ldap(runtime) endpoint made for this application. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
+    PROVIDER_ID_RESERVED:
+      'is already the account provider id of another sign-in method ({{method}}), whose account links LDAP would share. Give LDAP an id of its own, such as ldap or ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'The server refused the connection.',
@@ -226,7 +235,11 @@ const enUS = {
     DN_TEMPLATE_NOT_TESTED:
       'Users bind directly by DN template; enter a user name to read the entry it names.',
     DN_TEMPLATE_UNREADABLE:
-      'The entry {{dn}} could not be read without the user’s password, so the lookup and the groups were not tested.',
+      'The entry {{dn}} does not exist or cannot be read without the user’s password, so the lookup and the groups were not tested.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'The mapping by name {{group}} matches more than one of the user’s groups, so the user’s sign-in is refused. Map those groups by full DN.',
+    STRONGER_AUTH_REQUIRED:
+      'The directory refuses a simple bind on this connection (strongerAuthRequired): use ldaps:// or startTls; a domain controller that requires LDAP signing refuses it over unencrypted LDAP.',
   },
 };
 

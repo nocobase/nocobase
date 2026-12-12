@@ -127,7 +127,8 @@ const RESULT: LdapConnectionTestResult = {
       dn: 'CN=NocoBase Admins,OU=Groups,DC=example,DC=com',
       permissionSets: ['admin'],
     },
-    { dn: 'CN=Staff,OU=Groups,DC=example,DC=com', permissionSets: [] },
+    { dn: 'CN=Staff,OU=Groups,DC=example,DC=com', permissionSets: ['staff'] },
+    { dn: 'CN=Visitors,OU=Groups,DC=example,DC=com', permissionSets: [] },
   ],
 };
 
@@ -173,10 +174,17 @@ it('shows the effective settings and runs the connection test', async () => {
   expect(
     steps.getByText('The user’s groups and the permission sets they give'),
   ).toBeInTheDocument();
-  expect(
-    steps.getByText('CN=Staff,OU=Groups,DC=example,DC=com'),
-  ).toBeInTheDocument();
-  expect(steps.getByText(/no permission set/u)).toBeInTheDocument();
+  // A set that exists is named by its title, with its key.
+  const staffGroup = steps
+    .getByText('CN=Staff,OU=Groups,DC=example,DC=com')
+    .closest('li')!;
+  expect(within(staffGroup).getByText(/Staff members/u)).toBeInTheDocument();
+  expect(within(staffGroup).getByText('staff')).toBeInTheDocument();
+  expect(within(staffGroup).queryByText('(does not exist)')).toBeNull();
+  const visitors = steps
+    .getByText('CN=Visitors,OU=Groups,DC=example,DC=com')
+    .closest('li')!;
+  expect(within(visitors).getByText(/no permission set/u)).toBeInTheDocument();
   // The sets a group gives are named like on the details page, a missing one marked.
   const adminGroup = steps
     .getByText('CN=NocoBase Admins,OU=Groups,DC=example,DC=com')
