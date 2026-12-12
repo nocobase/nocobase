@@ -201,7 +201,7 @@ export class AuthLdapService {
     );
     if (foreign)
       issues.push(ldapConfigIssue('error', 'enabled', 'ENDPOINT_FOREIGN'));
-    else if (resolveLdapSettings(config).enabled && !this.endpointInstalled())
+    else if (config.enabled === true && !this.endpointInstalled())
       issues.push(ldapConfigIssue('error', 'enabled', 'ENDPOINT_NOT_SERVED'));
     return issues;
   }
@@ -295,8 +295,12 @@ export class AuthLdapService {
   }
 
   /**
+   * Internal to the plugin's connection-test route, which awaits it.
+   *
    * Counts a connection test by `actor`, refusing more than the allowed number in a minute that starts with their first
    * test: each test binds the service account and searches the directory.
+   *
+   * @internal
    */
   public async admitConnectionTest(actor: string): Promise<void> {
     const limit = this.options.connectionTestsPerMinute ?? 6;

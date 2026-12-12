@@ -578,7 +578,10 @@ export function otherProviderIds(auth: unknown): ReadonlyMap<string, string> {
   if (!isObject(auth)) return ids;
   const social: unknown = Reflect.get(auth, 'socialProviders');
   if (isObject(social))
-    for (const id of Object.keys(social)) ids.set(id, `socialProviders.${id}`);
+    // A configured provider reserves its id even while it is disabled, since its accounts keep their links; an entry
+    // without a configuration object configures nothing.
+    for (const [id, provider] of Object.entries(social))
+      if (isObject(provider)) ids.set(id, `socialProviders.${id}`);
   const plugins: unknown = Reflect.get(auth, 'plugins');
   const declared = (list: unknown, method: string): void => {
     if (!Array.isArray(list)) return;

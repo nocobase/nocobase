@@ -10,6 +10,7 @@ import {
   userAdministrationServiceToken,
 } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { cachingToken } from '@nocobase/app-server/caching';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   findApiDocumentSchemaProblems,
@@ -326,9 +327,17 @@ describe('signing in with a directory account', () => {
     }
   });
 
-  test('publishes a per-locale method name and the directory type to the browser, and names the sign-in entry on the settings page with it', async ({
+  test('publishes only the method name and the directory type to the browser, and names the sign-in entry on the settings page with it', async ({
     testApp,
   }) => {
+    const published = () =>
+      (
+        testApp.application.config as unknown as {
+          publicValues(): Record<string, unknown>;
+        }
+      ).publicValues().ldap;
+    // The code defaults hold the servers, the service account and its password, and the search base.
+    expect(published()).toEqual({ enabled: true });
     const describeLdap = () =>
       testApp.application.container
         .resolve(signInMethodsToken)
@@ -356,18 +365,23 @@ describe('signing in with a directory account', () => {
         directoryType: 'activeDirectory',
         label: 'Contoso',
         labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
+        providerId: 'ldap-contoso',
+        tls: { ca: '-----BEGIN CERTIFICATE-----\nnot read\n' },
+        groups: {
+          mappings: [
+            {
+              group: 'CN=Staff,OU=Groups,DC=example,DC=test',
+              permissionSets: ['member'],
+            },
+          ],
+        },
       },
       async () => {
-        const config = testApp.application.config as unknown as {
-          publicValues(): Record<string, unknown>;
-        };
-        expect(config.publicValues()).toMatchObject({
-          ldap: {
-            enabled: true,
-            directoryType: 'activeDirectory',
-            label: 'Contoso',
-            labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
-          },
+        expect(published()).toEqual({
+          enabled: true,
+          directoryType: 'activeDirectory',
+          label: 'Contoso',
+          labels: { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' },
         });
         expect(describeLdap()).toEqual({
           status: 'enabled',
@@ -379,6 +393,9 @@ describe('signing in with a directory account', () => {
         });
       },
     );
+    await withLdapConfig(testApp, { directoryType: 'openldap' }, async () => {
+      expect(published()).toEqual({ enabled: true, directoryType: 'openldap' });
+    });
   });
 
   test('answers 404 while LDAP sign-in is off, without asking the directory, and applies a reloaded configuration at once', async ({
@@ -1503,6 +1520,27 @@ describe('how the application composes ldap()', () => {
     }
   });
 
+  test('refuses a malformed reload with its own issue and keeps the running settings', async ({
+    app,
+    testApp,
+  }) => {
+    const before = app.container.resolve(authLdapServiceToken).settings();
+    const error = await setLdapConfig(testApp, {
+      groups: { mappings: 'CN=Staff,DC=example,DC=test' as never },
+    }).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    await setLdapConfig(testApp, undefined);
+    expect(String(error)).toMatch(
+      /must be a list of \{ group, permissionSets \}/u,
+    );
+    expect(String(error)).not.toMatch(/is not a function|Cannot read/u);
+    expect(app.container.resolve(authLdapServiceToken).settings()).toEqual(
+      before,
+    );
+  });
+
   test('refuses a provider id that password sign-in already uses for its accounts', async () => {
     const testApp = await createTestApp(options({}));
     try {
@@ -1883,6 +1921,89 @@ describe('the administrator routes', () => {
       ).status,
     ).toBe(200);
     expect((await testConnection({ cookie: readerCookie })).status).toBe(403);
+  });
+
+  test('counts connection tests per person in the application caching service, in a one-minute window', async ({
+    app,
+    request,
+  }) => {
+    // A counter store standing in for a shared one such as Redis, with a clock of its own.
+    let now = 0;
+    const store = new Map<string, { count: number; expires: number }>();
+    const increments: unknown[][] = [];
+    let failing = false;
+    const caching = app.container.resolve(cachingToken);
+    const getCounter = caching.getCounter.bind(caching);
+    const spy = vi.spyOn(caching, 'getCounter').mockImplementation((options) =>
+      options.namespace === 'auth-ldap-connection-tests'
+        ? ({
+            ...getCounter(options),
+            increment: async (key: string, amount = 1, ttl?: number) => {
+              increments.push([options.namespace, key, amount, ttl]);
+              if (failing) throw new Error('the counter store is down');
+              const entry = store.get(key);
+              if (entry && entry.expires > now) {
+                entry.count += amount;
+                return entry.count;
+              }
+              store.set(key, { count: amount, expires: now + ttl! });
+              return amount;
+            },
+          } as ReturnType<typeof getCounter>)
+        : getCounter(options),
+    );
+    const authz = app.container.resolve(authorizationToken);
+    const key = `ldap_counted_${sequence}`;
+    await authz.permissionSets.create({
+      key,
+      grants: [
+        authz.settings.grant(LDAP_DIRECTORY_SETTINGS, [
+          LDAP_TEST_CONNECTION_ACTION,
+        ]),
+      ],
+    });
+    const tester = async () => {
+      const response = await signInAs(request, person());
+      const { id } = await userOf(response.clone());
+      await authz.permissionSets.assign({
+        subject: { type: 'user', id },
+        permissionSet: key,
+      });
+      return { id, cookie: sessionCookie(response) };
+    };
+    const test = (cookie: string) =>
+      request('/authLdap/connection/test', {
+        method: 'POST',
+        headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' },
+        body: '{}',
+      });
+    try {
+      const [first, second] = [await tester(), await tester()];
+      for (let attempt = 0; attempt < 6; attempt += 1)
+        expect((await test(first.cookie)).status).toBe(200);
+      const refused = await test(first.cookie);
+      expect(refused.status).toBe(429);
+      expect(refused.headers.get('retry-after')).toBe('60');
+      // Every person has a limit of their own.
+      expect((await test(second.cookie)).status).toBe(200);
+      expect(increments.at(0)).toEqual([
+        'auth-ldap-connection-tests',
+        first.id,
+        1,
+        60_000,
+      ]);
+      expect(increments.at(-1)?.[1]).toBe(second.id);
+      // The window ends a minute after the first test.
+      now = 60_000;
+      expect((await test(first.cookie)).status).toBe(200);
+      // A counter that cannot count refuses the test before the directory is asked.
+      failing = true;
+      const calls = directory.calls.length;
+      expect((await test(second.cookie)).status).toBe(500);
+      expect(directory.calls.length).toBe(calls);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test('limits connection tests per person and records them in the audit log without the user name or the result', async ({

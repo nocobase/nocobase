@@ -55,7 +55,6 @@ export { parseLdapUrl, type LdapEndpoint } from './directory/url.js';
 export {
   AmbiguousGroupMappingError,
   AuthLdapService,
-  ConnectionTestLimitError,
   groupPermissionSets,
   type LdapBeforeSignInListener,
   type LdapDirectoryAccess,

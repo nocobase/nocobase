@@ -8,11 +8,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AmbiguousGroupMappingError,
   AuthLdapService,
-  ConnectionTestLimitError,
   defineLdapConfig,
   ldapLabelFor,
   groupPermissionSets,
   ldap,
+  LDAP_LABEL_LOCALES,
   ldapConfigIssues,
   otherProviderIds,
   parseLdapUrl,
@@ -21,6 +21,7 @@ import {
   type LdapConfig,
   type LdapConfigContext,
 } from '../../server/index.js';
+import { ConnectionTestLimitError } from '../../server/service.js';
 
 const ENABLED: LdapConfig = {
   enabled: true,
@@ -347,7 +348,12 @@ describe('configuration problems', () => {
   it('refuses a provider id another sign-in method of the authentication section uses', () => {
     const auth = {
       emailAndPassword: { enabled: true },
-      socialProviders: { google: { clientId: 'id', clientSecret: 'secret' } },
+      socialProviders: {
+        google: { clientId: 'id', clientSecret: 'secret' },
+        // A disabled provider keeps its accounts' links; an entry without a configuration configures nothing.
+        microsoft: { enabled: false, clientId: 'id', clientSecret: 'secret' },
+        github: undefined,
+      },
       plugins: [
         genericOAuth({
           config: [
@@ -368,6 +374,7 @@ describe('configuration problems', () => {
     expect(Object.fromEntries(inUse)).toEqual({
       credential: 'emailAndPassword',
       google: 'socialProviders.google',
+      microsoft: 'socialProviders.microsoft',
       'corp-sso': 'genericOAuth()',
       okta: 'sso()',
     });
@@ -603,6 +610,27 @@ describe('the connection test', () => {
     });
   });
 
+  it('counts connection tests in a fixed minute that starts with the first one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-11-25T17:00:00.000Z'));
+      const service = new AuthLdapService({
+        config: () => ENABLED,
+        connectionTestsPerMinute: 2,
+      });
+      await service.admitConnectionTest('alice');
+      vi.setSystemTime(new Date('2026-11-25T17:00:59.999Z'));
+      await service.admitConnectionTest('alice');
+      await expect(service.admitConnectionTest('alice')).rejects.toMatchObject({
+        retryAfter: 60,
+      });
+      vi.setSystemTime(new Date('2026-11-25T17:01:00.000Z'));
+      await service.admitConnectionTest('alice');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('fails when a mapping by name matches two of the user’s groups, as sign-in would', async () => {
     const service = new AuthLdapService({
       config: () => ({
@@ -667,9 +695,12 @@ describe('the method name', () => {
   });
 
   it('publishes each locale of labels to the browser, and resolves it with fallbacks', () => {
-    expect(defineLdapConfig().rules?.public).toEqual(
-      expect.arrayContaining(['label', 'labels.zh-CN', 'labels.en-US']),
-    );
+    expect(defineLdapConfig().rules?.public).toEqual([
+      'enabled',
+      'label',
+      'directoryType',
+      ...LDAP_LABEL_LOCALES.map((locale) => `labels.${locale}`),
+    ]);
     const labels = { 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' };
     expect(ldapLabelFor(undefined, labels, 'zh-CN')).toBe('Contoso AD 登录');
     expect(ldapLabelFor(undefined, labels, 'fr-FR')).toBe('Contoso AD');
