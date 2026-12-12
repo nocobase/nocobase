@@ -165,4 +165,34 @@ describe('mail execution queue', () => {
     expect(started).not.toHaveBeenCalled();
     executions.stop();
   });
+
+  it('refuses an expired submission when a slot frees before its timer runs, and starts the next one', async () => {
+    vi.useFakeTimers();
+    const executions = new MailExecutions(1, 1_000, { size: 4 });
+    const release = Promise.withResolvers<void>();
+    executions.submit(() => release.promise);
+    const expiredWork = vi.fn(async () => 'expired');
+    const nextWork = vi.fn(async () => 'next');
+    const expired = executions.submit(expiredWork, {
+      startBy: Date.now() + 50,
+    })!;
+    const outcome = expired.completion.catch((error: unknown) => error);
+    const next = executions.submit(nextWork)!;
+    // The clock passes the start-by time, but its timer has not run yet when the slot frees.
+    vi.setSystemTime(Date.now() + 100);
+    release.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await expect(next.completion).resolves.toBe('next');
+    expect(await outcome).toMatchObject({ code: 'MAIL_QUEUE_TIMEOUT' });
+    expect(expiredWork).not.toHaveBeenCalled();
+    // A free slot does not admit a submission whose start-by time has passed either.
+    const idle = executions.submit(expiredWork, { startBy: Date.now() - 1 })!;
+    await expect(idle.completion).rejects.toMatchObject({
+      code: 'MAIL_QUEUE_TIMEOUT',
+    });
+    await vi.runAllTimersAsync();
+    expect(expiredWork).not.toHaveBeenCalled();
+    executions.stop();
+  });
 });

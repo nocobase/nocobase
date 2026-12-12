@@ -14,6 +14,9 @@ async function receiver(
 ) {
   const sockets = new Set<Socket>();
   const messages: string[] = [];
+  /** Replies the server holds back for stalled messages, sent when a test calls them. */
+  const held: Array<{ readonly message: string; readonly reply: () => void }> =
+    [];
   let connections = 0;
   const server = createServer((socket) => {
     connections += 1;
@@ -37,8 +40,12 @@ async function receiver(
           data = false;
           messages.push(message);
           if (dropAfterData) socket.destroy();
-          else if (!(typeof stall === 'function' ? stall(message) : stall))
-            socket.write('250 queued\r\n');
+          else if (typeof stall === 'function' ? stall(message) : stall)
+            held.push({
+              message,
+              reply: () => socket.write('250 queued\r\n'),
+            });
+          else socket.write('250 queued\r\n');
         } else if (line.startsWith('EHLO'))
           socket.write('250-local.test\r\n250 PIPELINING\r\n');
         // Nodemailer can pipeline DATA after RCPT; a rejected envelope must not accept message data.
@@ -65,6 +72,7 @@ async function receiver(
   return {
     port: address.port,
     messages,
+    held,
     sockets,
     connections: () => connections,
   };
@@ -144,7 +152,8 @@ it('reuses one connection for consecutive submissions and releases it on close',
 });
 
 it('cancels one stalled submission while a parallel one on another connection is accepted', async () => {
-  const smtp = await receiver((message) => message.includes('Stalled'));
+  // The server holds back the reply to every message until the test releases it.
+  const smtp = await receiver(() => true);
   const transport = createSmtpTransport(config(smtp.port));
   try {
     const cancel = new AbortController();
@@ -152,25 +161,29 @@ it('cancels one stalled submission while a parallel one on another connection is
       { to: 'recipient@example.test', subject: 'Stalled', text: 'Synthetic' },
       { signal: cancel.signal },
     );
-    await vi.waitFor(() => expect(smtp.messages).toHaveLength(1));
     const other = transport.send({
       to: 'recipient@example.test',
       subject: 'Other',
       text: 'Synthetic',
     });
+    // Both messages are being delivered, each over its own connection, before one is cancelled.
+    await vi.waitFor(() => expect(smtp.held).toHaveLength(2));
+    expect(smtp.sockets.size).toBe(2);
     cancel.abort();
     expect((await stalled).status).toBe('submission_unknown');
+    await vi.waitFor(() => expect(smtp.sockets.size).toBe(1));
+    smtp.held.find(({ message }) => message.includes('Other'))!.reply();
     expect((await other).status).toBe('accepted');
+    smtp.held.length = 0;
     // The next submission reuses the surviving connection; the cancelled one is never resubmitted.
-    expect(
-      (
-        await transport.send({
-          to: 'recipient@example.test',
-          subject: 'After',
-          text: 'Synthetic',
-        })
-      ).status,
-    ).toBe('accepted');
+    const after = transport.send({
+      to: 'recipient@example.test',
+      subject: 'After',
+      text: 'Synthetic',
+    });
+    await vi.waitFor(() => expect(smtp.held).toHaveLength(1));
+    smtp.held[0]!.reply();
+    expect((await after).status).toBe('accepted');
     expect(smtp.messages.filter((m) => m.includes('Stalled'))).toHaveLength(1);
     expect(smtp.connections()).toBe(2);
   } finally {

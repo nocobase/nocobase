@@ -3467,7 +3467,7 @@ importers:
   packages/libs/mailer:
     dependencies:
       nodemailer:
-        specifier: ^10.1.4
+        specifier: ^10.5.0
         version: 10.5.0
       resend:
         specifier: ^6.22.1
@@ -5706,7 +5706,7 @@ importers:
         specifier: 'catalog:'
         version: 24.13.3
       nodemailer:
-        specifier: ^10.1.4
+        specifier: ^10.5.0
         version: 10.5.0
       oxlint:
         specifier: 'catalog:'

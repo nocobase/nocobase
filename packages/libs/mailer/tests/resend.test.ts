@@ -215,3 +215,32 @@ it('sends an HTML-only message without an empty text part', async () => {
   expect(body).not.toHaveProperty('text');
   await transport.close();
 });
+
+it('returns a retryable result and never sends a message whose start-by time passed while it waited', async () => {
+  vi.useFakeTimers();
+  const releases: Array<() => void> = [];
+  const fetch = vi.fn(
+    () =>
+      new Promise<Response>((resolve) =>
+        releases.push(() =>
+          resolve(new Response(JSON.stringify({ id: 'synthetic-id' }))),
+        ),
+      ),
+  );
+  vi.stubGlobal('fetch', fetch);
+  const transport = createResendTransport(config, { concurrency: 1 });
+  const first = transport.send(message);
+  await vi.advanceTimersByTimeAsync(0);
+  const late = transport.send(message, { startBy: Date.now() + 1_000 });
+  vi.setSystemTime(Date.now() + 2_000);
+  releases.shift()!();
+  expect((await first).status).toBe('accepted');
+  expect(await late).toMatchObject({
+    status: 'failed',
+    disposition: 'same_provider',
+    error: { code: 'MAIL_QUEUE_TIMEOUT' },
+  });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await transport.close();
+});

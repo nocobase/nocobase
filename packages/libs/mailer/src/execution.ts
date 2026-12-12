@@ -47,7 +47,8 @@ export class MailCapacityError extends Error {
 }
 
 interface Waiter {
-  readonly start: () => void;
+  /** Starts the work, or refuses it and answers false when its start-by time has passed. */
+  readonly start: () => boolean;
   readonly refuse: (error: MailCapacityError) => void;
 }
 
@@ -107,6 +108,14 @@ export class MailExecutions {
   ): MailExecution<T> | undefined {
     if (this.stopped) return undefined;
     const controller = new AbortController();
+    const expired = (): boolean =>
+      options.startBy !== undefined && Date.now() >= options.startBy;
+    // Past its start-by time, a submission is refused even when a slot is free.
+    if (expired())
+      return {
+        completion: Promise.reject(new MailCapacityError('MAIL_QUEUE_TIMEOUT')),
+        signal: controller.signal,
+      };
     if (this.active.size < this.limit)
       return {
         completion: this.start(controller, work),
@@ -123,7 +132,13 @@ export class MailExecutions {
     const waiter: Waiter = {
       start: () => {
         settle();
+        // A slot can free up after the start-by time and before its timer runs: check again before starting.
+        if (expired()) {
+          reject(new MailCapacityError('MAIL_QUEUE_TIMEOUT'));
+          return false;
+        }
         this.start(controller, work).then(resolve, reject);
+        return true;
       },
       refuse: (error) => {
         settle();
@@ -139,11 +154,6 @@ export class MailExecutions {
       options.startBy === undefined
         ? this.queueTimeoutMs
         : Math.min(this.queueTimeoutMs, options.startBy - Date.now());
-    if (wait <= 0)
-      return {
-        completion: Promise.reject(new MailCapacityError('MAIL_QUEUE_TIMEOUT')),
-        signal: controller.signal,
-      };
     const timer = setTimeout(() => leave('MAIL_QUEUE_TIMEOUT'), wait);
     timer.unref();
     const aborted = (): void => leave('MAIL_QUEUE_ABORTED');
@@ -174,8 +184,11 @@ export class MailExecutions {
     const cleanup = (): void => {
       clearTimeout(timer);
       this.active.delete(controller);
-      if (!this.stopped && this.active.size < this.limit)
-        this.queue.shift()?.start();
+      // Skip expired submissions until one starts or the queue is empty.
+      while (!this.stopped && this.active.size < this.limit) {
+        const next = this.queue.shift();
+        if (!next || next.start()) break;
+      }
     };
     // Observe late failures even when callers have stopped waiting.
     void completion.then(cleanup, cleanup);

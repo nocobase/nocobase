@@ -116,7 +116,7 @@
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "nodemailer": "^10.1.4",
+    "nodemailer": "^10.5.0",
     "prettier": "catalog:",
     "resend": "^6.22.1",
     "typescript": "catalog:",
