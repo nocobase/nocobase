@@ -53,7 +53,7 @@ export function pushSummary(
     {
       label: text('summary.contact', 'Contact'),
       value: readiness.contact ?? '',
-      status: readiness.contact ? 'set' : 'unset',
+      ...(readiness.contact ? {} : { status: 'unset' as const }),
     },
     {
       label: text('summary.proxy', 'Proxy'),

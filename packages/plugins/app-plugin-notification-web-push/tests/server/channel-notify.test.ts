@@ -166,7 +166,7 @@ it('summarizes the push setup without exposing keys or proxy credentials', () =>
   ).toEqual([
     ['summary.privateKey', '••••••', 'set'],
     ['summary.keyStore', '••••••', 'set'],
-    ['summary.contact', 'mailto:o***@company.test', 'set'],
+    ['summary.contact', 'mailto:o***@company.test', undefined],
     ['summary.proxy', 'http://proxy.company.test:3128', undefined],
   ]);
   expect(
