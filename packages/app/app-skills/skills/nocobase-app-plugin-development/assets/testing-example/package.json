@@ -3,9 +3,6 @@
   "private": true,
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
-  "imports": {
-    "#components/*": "./client/components/*.js"
-  },
   "exports": {
     "./server": "./server/index.ts",
     "./client": "./client/index.ts",
@@ -17,13 +14,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "peerDependencies": {
-    "@base-ui/react": "catalog:",
-    "@tanstack/react-table": "catalog:",
-    "class-variance-authority": "catalog:",
-    "cn": "catalog:",
-    "lucide-react": "catalog:"
-  },
   "devDependencies": {
     "@nocobase/app-cli": "workspace:*",
     "@nocobase/app-client": "workspace:*",
@@ -31,6 +21,7 @@
     "@nocobase/app-plugin-authorization": "workspace:*",
     "@nocobase/app-server": "workspace:*",
     "@nocobase/audit": "workspace:*",
+    "@nocobase/app-template-default": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/authorization": "workspace:*",
     "@nocobase/db": "workspace:*",

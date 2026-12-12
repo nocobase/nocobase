@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { cp, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -34,6 +34,11 @@ if (!dependencyRoot || process.argv.length !== 3) {
       path.join(scratch, 'node_modules'),
       'dir',
     );
+    // Point the fixture's second source root at the installed app without copying its components.
+    const configPath = path.join(scratch, 'tsconfig.json');
+    const config = JSON.parse(await readFile(configPath, 'utf8'));
+    config.compilerOptions.rootDirs = ['client', path.join(root, 'client')];
+    await writeFile(configPath, JSON.stringify(config));
     let oxlint;
     try {
       require.resolve('oxlint-tsgolint/package.json');
