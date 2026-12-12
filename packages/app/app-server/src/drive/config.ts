@@ -62,7 +62,12 @@ export function resolveAppDriveConfig(
   const drive = config.get<AppDriveConfig>('drive');
   if (!drive) return undefined;
   const s3 = drive.disks.s3;
-  if (typeof s3 === 'function' || s3?.driver !== 's3' || s3.bucket)
+  // An `s3` disk whose bucket is empty or only spaces is a placeholder no driver can use.
+  if (
+    typeof s3 === 'function' ||
+    s3?.driver !== 's3' ||
+    (typeof s3.bucket === 'string' && s3.bucket.trim())
+  )
     return drive;
   const { s3: _s3, ...disks } = drive.disks;
   return { ...drive, disks };

@@ -180,6 +180,16 @@ it('handles existence and deletion, preserves permission failures and redacts SD
     ),
   );
   await expect(storage.driver.exists('forbidden')).rejects.toThrow('HTTP 403');
+  // The upstream code names the condition for the file storage check; Drive wraps it as its own cause.
+  await expect(storage.driver.exists('forbidden')).rejects.toMatchObject({
+    name: 'OssDriveError',
+    code: 'AccessDenied',
+    status: 403,
+  });
+  await expect(storage.get('forbidden')).rejects.toMatchObject({
+    code: 'E_CANNOT_READ_FILE',
+    cause: { code: 'AccessDenied' },
+  });
   try {
     await storage.get('forbidden');
   } catch (error) {

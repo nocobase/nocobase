@@ -246,6 +246,26 @@ database:
     # An existing database another system owns sets schemaManagement: external and runs no tasks. Its titles,
     # descriptions and relations are read from database/<connection>/metadata/<name>.json unless metadataStore says otherwise.
 
+# File storage. The built-in local disk keeps files under storage/. Add an object storage disk here and point
+# default at it to store new files there; every disk is listed on the file storage settings page, where it can be
+# checked. Remove the comment markers to enable this example. Leave credentials out to use the AWS SDK's default
+# chain, such as an IAM role. For Alibaba Cloud OSS use driver: oss with region: oss-<region> and
+# credentials.accessKeyId / credentials.accessKeySecret.
+# drive:
+#   default: s3
+#   disks:
+#     s3:
+#       driver: s3
+#       bucket: my-bucket
+#       region: us-east-1
+#       # endpoint: https://s3.example.com # For an S3-compatible service; set forcePathStyle: true if it needs it.
+#       forcePathStyle: false
+#       visibility: private
+#       maxFileSizeMb: 20
+#       credentials:
+#         accessKeyId: replace-with-the-access-key-id
+#         secretAccessKey: replace-with-the-secret-access-key
+
 # Optional backup settings. Disk exclusions are relative to a named filesystem Drive disk.
 # backup:
 #   disks:

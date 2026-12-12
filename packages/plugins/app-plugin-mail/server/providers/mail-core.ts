@@ -134,7 +134,9 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
       (container) =>
         new DriveMailOutboundAttachmentStorage(
           container.resolve(mailStoreToken),
-          container.resolve(driveManagerToken),
+          // Drive is created on first use, so the application still starts while its default disk is unusable, such
+          // as an S3 disk without a bucket.
+          { use: (disk) => container.resolve(driveManagerToken).use(disk) },
           this.app.config.get<AppDriveConfig>('drive')!.default,
         ),
     );

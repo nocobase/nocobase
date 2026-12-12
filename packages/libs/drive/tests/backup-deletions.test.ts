@@ -59,6 +59,28 @@ it('keeps deletes and moves pending and reports replacement until the last backu
   await expect(
     withDriveBackup([root], () => disk.get('tree/replace')),
   ).resolves.toBe('replacement');
+  // The backup's own bookkeeping is never readable through the disk, whatever a stored key says.
+  for (const key of [
+    '.nocobase-backup/readers.sqlite',
+    'tree/.nocobase-backup/readers.sqlite',
+    '.nocobase-backup-upload-1/contents',
+  ]) {
+    await expect(disk.driver.exists(key)).rejects.toThrow(
+      'Invalid Drive read key.',
+    );
+    await expect(disk.driver.get(key)).rejects.toThrow(
+      'Invalid Drive read key.',
+    );
+    await expect(disk.driver.getBytes(key)).rejects.toThrow(
+      'Invalid Drive read key.',
+    );
+    await expect(disk.driver.getStream(key)).rejects.toThrow(
+      'Invalid Drive read key.',
+    );
+    await expect(disk.driver.getMetaData(key)).rejects.toThrow(
+      'Invalid Drive read key.',
+    );
+  }
 });
 
 it.each(['put', 'stream', 'copy', 'move', 'recreate'])(
