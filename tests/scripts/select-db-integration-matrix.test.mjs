@@ -317,11 +317,19 @@ test('LDAP account linking selects its row-lock race on both server dialects', (
     'packages/plugins/app-plugin-auth-ldap/server/service.ts',
     'packages/plugins/app-plugin-auth-ldap/server/providers/auth-ldap.ts',
     'packages/plugins/app-plugin-authentication/server/user-administration.ts',
+    'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
     'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
     'packages/plugins/app-plugin-auth-ldap/tests/helpers/app.ts',
     'packages/plugins/app-plugin-auth-ldap/tests/helpers/fake-directory.ts',
   ])
-    assert.deepEqual(selectPackageSuites([file]), ldapLinkRace, file);
+    assert.deepEqual(
+      // The authentication plugin's own suites may guard a file too.
+      selectPackageSuites([file]).filter(
+        (suite) => suite.filter === '@nocobase/app-plugin-auth-ldap',
+      ),
+      ldapLinkRace,
+      file,
+    );
   assert.deepEqual(
     selectPackageSuites([
       'packages/plugins/app-plugin-auth-ldap/client/index.ts',
