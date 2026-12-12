@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   parsePath,
+  type Path,
   type To,
   UNSAFE_LocationContext,
   UNSAFE_NavigationContext,
@@ -17,6 +18,7 @@ import {
 } from 'react-router';
 
 import {
+  isOverlayEntryChange,
   NavigationGuardContext,
   runNavigationGuards,
   type NavigationAttempt,
@@ -40,6 +42,10 @@ function historyIndex(navigator: Navigator): number | undefined {
  * A stable boundary below the host router and above its routes. Browser POP has already reached the router here;
  * keep publishing the accepted location until guards allow the new one, so a declined traversal cannot unmount
  * an editor. The navigator is scoped to descendants, never patched on the shared router object.
+ *
+ * A move that only changes the overlay depth at the current URL (`isOverlayEntryChange`) passes without asking the
+ * guards, whether pushed, replaced, or reached by Back, Forward or `go(-n)`: it opens or closes an overlay and leaves the
+ * page in place. Any change to the URL, or a move to another entry at the same URL, is still asked.
  */
 export function NavigationGuardProvider({
   children,
@@ -67,6 +73,10 @@ export function NavigationGuardProvider({
   } | null>(null);
   const generationRef = useRef(0);
   const pendingRef = useRef(false);
+  const acceptedLocationRef = useRef(accepted.context.location);
+  useLayoutEffect(() => {
+    acceptedLocationRef.current = accepted.context.location;
+  }, [accepted]);
   useLayoutEffect(() => {
     generationRef.current += 1;
     return () => {
@@ -114,29 +124,40 @@ export function NavigationGuardProvider({
     },
     [navigation.basename],
   );
+  // A pushed or replaced entry has no key yet, even when `to` is a location object that still holds the current one.
+  const overlayEntry = useCallback(
+    ({ pathname, search, hash }: Partial<Path>, state: unknown): boolean =>
+      isOverlayEntryChange(acceptedLocationRef.current, {
+        pathname,
+        search,
+        hash,
+        state,
+      }),
+    [],
+  );
   const guardedNavigator = useMemo<Navigator>(
     () => ({
       ...navigator,
       push: (...args) => {
-        requestNavigation(
-          { action: 'push', destination: target(args[0]) },
-          () => {
-            approvedRef.current = { index: historyIndex(navigator), delta: 1 };
-            navigator.push(...args);
-          },
-        );
+        const destination = target(args[0]);
+        const proceed = (): void => {
+          approvedRef.current = { index: historyIndex(navigator), delta: 1 };
+          navigator.push(...args);
+        };
+        if (overlayEntry(destination, args[1])) proceed();
+        else requestNavigation({ action: 'push', destination }, proceed);
       },
       replace: (...args) => {
-        requestNavigation(
-          { action: 'replace', destination: target(args[0]) },
-          () => {
-            approvedRef.current = { index: historyIndex(navigator), delta: 0 };
-            navigator.replace(...args);
-          },
-        );
+        const destination = target(args[0]);
+        const proceed = (): void => {
+          approvedRef.current = { index: historyIndex(navigator), delta: 0 };
+          navigator.replace(...args);
+        };
+        if (overlayEntry(destination, args[1])) proceed();
+        else requestNavigation({ action: 'replace', destination }, proceed);
       },
     }),
-    [requestNavigation, navigator, target],
+    [requestNavigation, navigator, target, overlayEntry],
   );
   const scopedNavigation = useMemo(
     () => ({ ...navigation, navigator: guardedNavigator }),
@@ -168,10 +189,12 @@ export function NavigationGuardProvider({
         setAccepted({ context: incoming, index });
       };
       if (
-        incoming.location.key === accepted.context.location.key &&
-        incoming.location.pathname === accepted.context.location.pathname &&
-        incoming.location.search === accepted.context.location.search &&
-        incoming.location.hash === accepted.context.location.hash
+        (incoming.location.key === accepted.context.location.key &&
+          incoming.location.pathname === accepted.context.location.pathname &&
+          incoming.location.search === accepted.context.location.search &&
+          incoming.location.hash === accepted.context.location.hash) ||
+        // An overlay's own entry: Back closes the overlay, not the page.
+        isOverlayEntryChange(accepted.context.location, incoming.location)
       ) {
         accept();
         return;

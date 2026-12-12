@@ -200,7 +200,10 @@ export type {
 
 export { NavigationGuardProvider } from './navigation-guard-provider.js';
 export {
+  isOverlayEntryChange,
   NavigationGuardContext,
+  overlayEntryDepth,
+  overlayEntryState,
   useNavigationGuard,
   type NavigationAttempt,
   type NavigationGuard,

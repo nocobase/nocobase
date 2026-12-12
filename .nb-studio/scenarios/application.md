@@ -29,6 +29,16 @@ function: Application shell and plugin inventory
     "permission": true
   },
   {
+    "key": "application.overlay-entry-draft",
+    "title": "用户在有未保存修改的页面上打开并用返回关闭临时面板",
+    "expected": "页面表单有未保存修改时，打开会写入浏览器历史的临时面板，再用浏览器返回或面板自己的关闭按钮关闭它，都不会出现离开确认，表单内容保持不变；面板关闭后再返回离开页面时，离开确认照常出现。"
+  },
+  {
+    "key": "application.same-url-record-draft",
+    "title": "用户在同一地址下切换到另一条记录时保留未保存草稿",
+    "expected": "页面表单有未保存修改时，在同一地址下通过前进、返回或页面内操作切换到另一条记录，会出现离开确认；选择留下后仍显示原记录，草稿内容不变。"
+  },
+  {
     "key": "application.settings-entry-placement",
     "title": "An operator moves the System settings entry to the header or hides it",
     "expected": "With systemSettings.entry set to header, the settings button sits left of the account menu on every page, is highlighted on settings pages and from any of them leads back to the page the user left, and on a 390px phone moves into More without wrapping the header, More closing once the user picks it; with none, no entry is shown and /settings still opens. A member who may open no settings page never sees the button.",
