@@ -11,9 +11,11 @@
 
 ## Custom request configuration
 
-Save the destination, authentication and HTTP options on the request. A button can supply values for business placeholders, including a configured header such as `X-Order-ID`. Authentication and routing headers use server-side values. Saved `baseURL` paths, HTTP proxies and redirect limits are honored. Unsupported transports and ambiguous record data sources return an error.
+Save the destination, authentication and HTTP options on the request. A button can fill business placeholders in the path, query, body and configured headers such as `X-Order-ID` and `X-Page-Token`. Header names and authentication and routing headers use server-side values.
 
-Cross-origin downloads can follow redirects without the original headers or HTTP Basic credentials. A redirect that would replay a nonempty request body or carry a recognized query credential stops before the next request.
+For an older button that supplies the entire URL, save a fixed address or a server environment variable such as `{{$env.EXPORT_URL}}`. With a saved `baseURL`, a button can supply a relative path such as `2026/A%20B.pdf`. Slashes and existing URL escapes are preserved. Ambiguous destinations, unsupported transports and ambiguous record data sources return an error before sending.
+
+Cross-origin downloads can follow signed links without the original headers or HTTP Basic credentials. The request stops before replaying a nonempty body or sending recognized login credentials to another origin.
 
 ## What is NocoBase
 

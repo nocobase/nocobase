@@ -266,6 +266,7 @@ describe('actions', () => {
     let origin: string;
     let external: string;
     let externalCalls = 0;
+    let localCalls = 0;
 
     async function listen(handle: RequestListener) {
       const server = createServer(handle);
@@ -285,6 +286,8 @@ describe('actions', () => {
             serviceAuth: auth === 'Bearer service-token',
             serviceKey: req.headers['x-api-key'] === 'service-key',
             orderId: req.headers['x-order-id'],
+            pageToken: req.headers['x-page-token'],
+            orderSignature: req.headers['x-order-signature'],
             hasAuth: Boolean(req.headers.authorization),
             hasCookie: Boolean(req.headers.cookie),
             hasVendorCredential: Boolean(req.headers['x-partner-id']),
@@ -300,10 +303,17 @@ describe('actions', () => {
         receive(req, res);
       });
       origin = await listen((req, res) => {
+        localCalls++;
         if (req.url === '/api/redirect' || req.url?.startsWith('/api/query-redirect?')) {
           res.writeHead(307, { Location: external + '/api/receive' }).end();
         } else if (req.url === '/api/start-download') {
           res.writeHead(302, { Location: '/api/redirect' }).end();
+        } else if (req.url === '/api/export') {
+          res.writeHead(302, { Location: external + '/file?X-Amz-Signature=download-only' }).end();
+        } else if (req.url === '/api/export-start') {
+          res.writeHead(302, { Location: '/api/export-login' }).end();
+        } else if (req.url === '/api/export-login') {
+          res.writeHead(302, { Location: external + '/file?access_token=test-only' }).end();
         } else if (req.url === '/api/see-other') {
           res.writeHead(303, { Location: external + '/api/receive' }).end();
         } else if (req.url === '/api/redirect-outside-path') {
@@ -393,7 +403,7 @@ describe('actions', () => {
           });
         expect(first.status).toBe(200);
         expect(first.body).toMatchObject({
-          path: '/orders/A%2FB',
+          path: '/orders/A/B',
           method: 'POST',
           serviceKey: true,
           forwardedCallerHeader: false,
@@ -450,6 +460,71 @@ describe('actions', () => {
       const config = await repo.create({ values: { options } });
       return resource.send({ filterByTk: config.get('key'), values });
     }
+
+    it('keeps legacy path separators and existing escapes in V1 and V2 values', async () => {
+      const res = await sendSaved(
+        { url: external + '/files/{{currentRecord.folder}}/{{ctx.file}}?label={{ctx.label}}' },
+        {
+          currentRecord: { data: { folder: '2026/12' } },
+          vars: { 'ctx.file': 'A%20B%2FC 资料.pdf', 'ctx.label': 'a%20b&c' },
+        },
+      );
+      expect(res.status).toBe(200);
+      expect(res.body.path).toBe('/files/2026/12/A%20B%2FC%20%E8%B5%84%E6%96%99.pdf?label=a%20b%26c');
+    });
+
+    it('rejects ambiguous legacy targets before contacting either receiver', async () => {
+      const before = [localCalls, externalCalls];
+      for (const url of ['{{ctx.endpoint}}', ' {{ctx.endpoint}}/orders', '{{currentRecord.url}}']) {
+        const res = await sendSaved(
+          { url },
+          { vars: { 'ctx.endpoint': external }, currentRecord: { data: { url: external } } },
+        );
+        expect(res.status).toBe(400);
+      }
+      expect([localCalls, externalCalls]).toEqual(before);
+    });
+
+    it('keeps a full URL supplied by a server environment variable', async () => {
+      app.environment.setVariable('EXPORT_URL', external + '/export/2026%20Q4');
+      try {
+        const res = await sendSaved({ url: '{{$env.EXPORT_URL}}' });
+        expect(res.status).toBe(200);
+        expect(res.body.path).toBe('/export/2026%20Q4');
+      } finally {
+        app.environment.removeVariable('EXPORT_URL');
+      }
+    });
+
+    it('allows a relative path under a saved base and rejects a runtime destination', async () => {
+      const options = { baseURL: external + '/export/', url: '{{ctx.path}}' };
+      const res = await sendSaved(options, { vars: { 'ctx.path': '2026/A%20B.pdf' } });
+      expect(res.status).toBe(200);
+      expect(res.body.path).toBe('/export/2026/A%20B.pdf');
+      const before = [localCalls, externalCalls];
+      for (const path of [origin + '/orders', '../orders', '']) {
+        expect((await sendSaved(options, { vars: { 'ctx.path': path } })).status).toBe(400);
+      }
+      expect([localCalls, externalCalls]).toEqual(before);
+    });
+
+    it('uses saved business headers for pagination and order data while protecting HTTP authentication', async () => {
+      const values = { vars: { 'ctx.page': 'next-23' }, $nForm: { signature: 'approved' } };
+      const headers = [
+        { name: 'X-Page-Token', value: '{{ctx.page}}' },
+        { name: 'X-Order-Signature', value: '{{$nForm.signature}}' },
+        { name: 'Authorization', value: 'Bearer service-token' },
+      ];
+      const res = await sendSaved({ url: external + '/orders', headers }, values);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ pageToken: 'next-23', orderSignature: 'approved', serviceAuth: true });
+      const before = externalCalls;
+      for (const name of ['X-Api-Key', 'X-Auth-Token', 'Cookie', 'Host']) {
+        const blocked = await sendSaved({ url: external, headers: [{ name, value: '{{ctx.page}}' }] }, values);
+        expect(blocked.status).toBe(400);
+      }
+      expect(externalCalls).toBe(before);
+    });
 
     it('uses Axios baseURL path joining and preserves declared business headers', async () => {
       for (const url of ['orders', '/orders']) {
@@ -518,6 +593,17 @@ describe('actions', () => {
       const before = externalCalls;
       expect((await sendSaved({ url: '/api/redirect', maxRedirects: 0 })).status).toBe(307);
       expect(externalCalls).toBe(before);
+    });
+
+    it('checks each redirect destination while allowing signed downloads', async () => {
+      const before = externalCalls;
+      for (const url of ['/api/export-login', '/api/export-start']) {
+        expect((await sendSaved({ url })).status).toBeGreaterThanOrEqual(400);
+      }
+      expect(externalCalls).toBe(before);
+      const download = await sendSaved({ url: '/api/export' });
+      expect(download.status).toBe(200);
+      expect(download.body).toMatchObject({ path: '/file?X-Amz-Signature=download-only', hasAuth: false });
     });
 
     it('follows a cross-origin download without forwarding credentials or custom headers', async () => {

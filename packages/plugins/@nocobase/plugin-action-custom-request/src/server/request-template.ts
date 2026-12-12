@@ -8,23 +8,22 @@
  */
 
 import { Model } from '@nocobase/database';
+import { parse } from '@nocobase/utils';
 import { toPath } from 'lodash';
 import axios from 'axios';
 
 // Resolve only expressions in the stored template. Rendered user input remains a literal value.
-const expression = /{{([^{}]+)}}/g;
 type Resolve = (key: string, fallback?: string) => unknown;
 
 function renderString(template: string, resolve: Resolve): unknown {
-  const read = (expr: string) => {
-    const value = expr.trim();
-    const i = value.indexOf(':');
-    return i < 0 ? resolve(value) : resolve(value.slice(0, i), value.slice(i + 1));
+  // Use the shared template grammar and defaults, but substitute each original match only once.
+  const read = (match: string) => {
+    const [parameter] = parse(match).parameters;
+    return parameter ? resolve(parameter.key, parameter.defaultValue) : match;
   };
-  const single = /^{{([^{}]+)}}$/.exec(template);
-  if (single) return read(single[1]);
-  return template.replace(expression, (_, expr: string) => {
-    const value = read(expr);
+  if (/^{{[^{}]+}}$/.test(template)) return read(template);
+  return template.replace(/{{[^{}]+}}/g, (match) => {
+    const value = read(match);
     return value instanceof Date ? value.toISOString() : String(value ?? '');
   });
 }
@@ -72,7 +71,17 @@ export function templateResolver(variables: Record<string, unknown>, vars?: Reco
   };
 }
 
-// Only server-owned environment values may select an origin. Business values occupy individual URL components.
+// Preserve existing escapes and path separators. Delimiters such as ? and & remain data.
+function encodeUrlValue(value: unknown) {
+  if (!['string', 'number', 'boolean'].includes(typeof value)) throw new TypeError('Invalid URL parameter');
+  const text = String(value);
+  if (/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(text)) throw new TypeError('Invalid path segment');
+  return encodeURIComponent(text)
+    .replace(/%2F/g, '/')
+    .replace(/%25([\da-f]{2})/gi, '%$1');
+}
+
+// Only server-owned environment values may select an origin.
 export function resolveRequestTarget(
   url: string,
   origin: string | undefined,
@@ -81,22 +90,27 @@ export function resolveRequestTarget(
   savedBaseURL?: string,
   allowAbsoluteUrls?: boolean,
 ) {
-  // Compare two substitutions so even a dynamic host that happens to match the first marker is rejected.
   const fromEnvironment = templateResolver({ $env: env });
+  const leadingExpression = /^{{[^{}]+}}/.exec(url.trimStart())?.[0];
+  const leadingKey = leadingExpression && parse(leadingExpression).parameters[0]?.key;
+  if (leadingExpression && !leadingKey?.startsWith('$env.') && !savedBaseURL) {
+    throw new TypeError('Missing fixed request destination');
+  }
   const interpolate = (marker?: string) =>
     String(
       renderString(url, (key, fallback) => {
         if (key.startsWith('$env.')) {
           const value = fromEnvironment(key, fallback);
-          if (typeof value !== 'string') throw new TypeError('Unknown URL environment variable');
+          if (typeof value !== 'string' || !value.trim()) throw new TypeError('Unknown URL environment variable');
           return value;
         }
         if (marker) return marker;
         const value = resolve(key, fallback) ?? '';
-        if (!['string', 'number', 'boolean'].includes(typeof value) || value === '.' || value === '..') {
-          throw new TypeError('Invalid URL parameter');
+        if (key === leadingKey) {
+          const path = String(value).trim();
+          if (!path || /^(?:[a-z][a-z0-9+.-]*:|[/\\]{2})/i.test(path)) throw new TypeError('Expected a relative path');
         }
-        return encodeURIComponent(String(value));
+        return encodeUrlValue(value);
       }),
     );
   if (savedBaseURL !== undefined && (!savedBaseURL || !/^https?:\/\//i.test(savedBaseURL))) {
@@ -105,8 +119,10 @@ export function resolveRequestTarget(
   const baseURL = savedBaseURL ?? origin;
   // Axios joins relative URLs to the entire base path, including for a leading slash.
   const destination = (url: string) => new URL(axios.getUri({ url, baseURL, allowAbsoluteUrls }), baseURL);
+  // A second marker distinguishes a dynamic hostname from a literal host containing the first marker.
   const reference = destination(interpolate('nocobase-variable-slot'));
   const rendered = interpolate();
+  if (!rendered.trim() || /{{[^{}]*}}/.test(rendered)) throw new TypeError('Unresolved request URL');
   const target = destination(rendered);
   if (
     !['http:', 'https:'].includes(target.protocol) ||

@@ -8,7 +8,7 @@
  */
 
 import { Context, Next } from '@nocobase/actions';
-import { serverRequest } from '@nocobase/utils';
+import { parse, serverRequest } from '@nocobase/utils';
 
 import Application from '@nocobase/server';
 import axios from 'axios';
@@ -53,29 +53,24 @@ const unsupportedTransport = [
   'transformRequest',
 ];
 
+function isLoginCredential(name: string) {
+  return /^(?:authorization|api[-_]?key|(?:access[-_]?|refresh[-_]?|id[-_]?)?token)$/i.test(name);
+}
+
 function isProtectedHeader(name: string) {
   return (
-    /^(?:authorization|proxy-authorization|cookie2?|host|forwarded|x-forwarded-.*|x-app|x-role|x-authenticator|connection|content-length|transfer-encoding)$/i.test(
+    /^(?:cookie2?|host|forwarded|x-forwarded-.*|x-app|x-role|x-authenticator|connection|content-length|transfer-encoding|(?:x-)?(?:token|signature))$/i.test(
       name,
     ) ||
-    /(?:^|[-_])(?:auth(?:entication|orization)?|api[-_]?key|token|secret|credentials?|signature)(?:$|[-_])/i.test(name)
+    /(?:^|[-_])(?:auth(?:entication|orization)?|api[-_]?key|secret|credentials?|access[-_]?token|refresh[-_]?token|id[-_]?token)(?:$|[-_])/i.test(
+      name,
+    )
   );
 }
 
-const CurrentUserVariableRegExp = /{{\s*(?:ctx\.)?(currentUser[^}]+)\s*}}/g;
-
-const getCurrentUserAppends = (str: string, user) => {
-  const matched = str.matchAll(CurrentUserVariableRegExp);
-  return Array.from(matched)
-    .map((item) => {
-      const keys = item?.[1].split('.') || [];
-      const appendKey = keys[1];
-      if (keys.length > 2 && !Reflect.has(user || {}, appendKey)) {
-        return appendKey;
-      }
-    })
-    .filter(Boolean);
-};
+function isCredentialQuery(name: string) {
+  return isProtectedHeader(name) || /(?:^|[-_])(?:token|signature)(?:$|[-_])/i.test(name);
+}
 
 export const getParsedValue = (value: unknown, variables: Record<string, unknown>) =>
   renderRequestTemplate(value, templateResolver(variables));
@@ -167,13 +162,14 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
   ) {
     return ctx.throw(400, ctx.t('Unsupported saved custom request transport', { ns: 'action-custom-request' }));
   }
+  const bodyTemplate = toJSON(data);
+  const templateKeys: string[] = parse([url, headers, params, bodyTemplate]).parameters.map(({ key }) => key);
   let currentRecordValues = {};
   if (collectionName && typeof currentRecord.id !== 'undefined') {
     // Older clients supplied association paths separately. Only load associations referenced by a saved template.
-    const recordPaths = Array.from(
-      JSON.stringify([url, headers, params, data]).matchAll(/{{\s*currentRecord\.([\w.]+)/g),
-      (match) => match[1],
-    );
+    const recordPaths = templateKeys
+      .filter((key) => key.startsWith('currentRecord.'))
+      .map((key) => key.slice('currentRecord.'.length));
     const associations = appends ?? currentRecord.appends ?? [];
     if (
       (!dataSourceKey && currentRecord.dataSourceKey && currentRecord.dataSourceKey !== 'main') ||
@@ -205,10 +201,9 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
 
   let currentUser = ctx.auth.user;
 
-  const userAppends = getCurrentUserAppends(
-    JSON.stringify(url) + JSON.stringify(headers) + JSON.stringify(params) + JSON.stringify(data),
-    ctx.auth.user,
-  );
+  const userAppends = templateKeys
+    .map((key) => /^(?:ctx\.)?currentUser\.([^.]+)\./.exec(key)?.[1])
+    .filter((name) => name && !Reflect.has(currentUser || {}, name));
   if (userAppends.length) {
     currentUser =
       (
@@ -289,19 +284,16 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
       ...configuredHeaders,
     },
     params: renderRequestTemplate(arrayToObject(params), resolveBusiness),
-    data: renderRequestTemplate(toJSON(data), resolveBusiness),
+    data: renderRequestTemplate(bodyTemplate, resolveBusiness),
   };
 
   // A redirect can replay the body as well as the headers. Keep requests with explicit token templates inside the API.
-  const usesTokenTemplate = token && JSON.stringify([headers, params, data]).includes('$nToken');
+  const usesTokenTemplate = token && templateKeys.includes('$nToken');
   // Unlike headers, a credential embedded in a query cannot be reliably removed from a service's redirect URL.
   const credentialQuery =
-    Array.from(target.searchParams.keys()).some(isProtectedHeader) ||
-    params.some(
-      ({ name, value }) =>
-        isProtectedHeader(String(renderRequestTemplate(name, resolveBusiness))) ||
-        /{{\s*\$(?:env\.|nToken\s*})/.test(String(value)),
-    );
+    Array.from(target.searchParams.keys()).some(isCredentialQuery) ||
+    Object.keys(axiosRequestConfig.params).some(isCredentialQuery) ||
+    params.some(({ value }) => /{{\s*\$(?:env\.|nToken\s*})/.test(String(value)));
   this.logger.info(`custom-request:send:${filterByTk} request`);
   try {
     const res = await serverRequest(axiosRequestConfig, (nextUrl, nextHeaders, nextRequest) => {
@@ -312,7 +304,15 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
         const hasBody = body != null && body !== '' && (typeof body !== 'object' || Object.keys(body).length > 0);
         const droppedBody =
           nextRequest.method === 'GET' && !['GET', 'HEAD'].includes((savedOptions.method || 'GET').toUpperCase());
-        if ((hasBody && !droppedBody) || credentialQuery || nextUrl.username || nextUrl.password) {
+        // A service can issue a signed download URL. Block explicit login credentials on each new destination.
+        const nextHasCredentials = Array.from(nextUrl.searchParams.keys()).some(isLoginCredential);
+        if (
+          (hasBody && !droppedBody) ||
+          credentialQuery ||
+          nextHasCredentials ||
+          nextUrl.username ||
+          nextUrl.password
+        ) {
           throw new Error(
             ctx.t('Cannot forward custom request credentials or body to another origin', {
               ns: 'action-custom-request',

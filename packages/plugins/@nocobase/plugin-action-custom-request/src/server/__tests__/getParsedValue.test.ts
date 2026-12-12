@@ -45,4 +45,13 @@ describe('getParsedValue', () => {
     const variables = { name: 'Wang Wu' };
     expect(getParsedValue(value, variables)).toBe('Wang Wu and ');
   });
+
+  it('preserves legacy defaults, typed values and keys in nested templates', () => {
+    const template = { '{{key}}': ['{{ count:1 }}', '{{missing:legacy}}', '{{currentRecord.items.id}}'] };
+    expect(
+      getParsedValue(template, { key: 'items', count: 0, currentRecord: { items: [{ id: 1 }, { id: 2 }] } }),
+    ).toEqual({
+      items: [0, 'legacy', [1, 2]],
+    });
+  });
 });
