@@ -260,7 +260,10 @@ export function checkUrlAgainstWhitelist(url?: string): void {
  * next request is sent. Use this instead of calling axios directly for all
  * server-initiated outbound HTTP requests.
  */
-export async function serverRequest<T = any>(config: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+export async function serverRequest<T = any>(
+  config: AxiosRequestConfig,
+  onRedirect?: (target: URL, headers: Record<string, unknown>, request: { method?: string; auth?: string }) => void,
+): Promise<AxiosResponse<T>> {
   // Check config.url (before any baseURL combination) so that relative paths
   // pointing to the same server are not subject to the whitelist.
   checkUrlAgainstWhitelist(config.url);
@@ -275,6 +278,7 @@ export async function serverRequest<T = any>(config: AxiosRequestConfig): Promis
         throw new Error('Unable to validate redirect destination.');
       }
       checkUrlAgainstWhitelist(options.href);
+      onRedirect?.(new URL(options.href), options.headers, options);
     },
   });
 }

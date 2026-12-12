@@ -9,6 +9,14 @@
 <a href="https://www.producthunt.com/posts/nocobase?embed=true&utm_source=badge-top-post-topic-badge&utm_medium=badge&utm_souce=badge-nocobase" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/top-post-topic-badge.svg?post_id=456520&theme=light&period=weekly&topic_id=267" alt="NocoBase - Scalability&#0045;first&#0044;&#0032;open&#0045;source&#0032;no&#0045;code&#0032;platform | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </p>
 
+## Custom request configuration
+
+Save the destination, authentication and HTTP options on the request. A button can fill business placeholders in the path, query, body and configured headers such as `X-Order-ID` and `X-Page-Token`. Header names and authentication and routing headers use server-side values.
+
+For an older button that supplies the entire URL, save a fixed address or a server environment variable such as `{{$env.EXPORT_URL}}`. With a saved `baseURL`, a button can supply a relative path such as `2026/A%20B.pdf`. Slashes and existing URL escapes are preserved. Ambiguous destinations, unsupported transports and ambiguous record data sources return an error before sending.
+
+Cross-origin downloads can follow signed links without the original headers or HTTP Basic credentials. The request stops before replaying a nonempty body or sending recognized login credentials to another origin.
+
 ## What is NocoBase
 
 NocoBase is the most extensible AI-powered no-code platform.   
