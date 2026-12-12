@@ -198,9 +198,10 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
       });
     },
   );
-  // Functions survive the configuration's copies of plain objects, so the mark tells this endpoint from a plugin
-  // that only shares the id.
-  Object.defineProperty(signInLdap, LDAP_ENDPOINT_MARK, { value: true });
+  // Functions survive the configuration's copies of plain objects, so the mark tells this endpoint from a plugin that
+  // only shares the id. It answers which LDAP service the endpoint serves, so that an application can tell its own
+  // ldap() from one made for another application or without a runtime.
+  Object.defineProperty(signInLdap, LDAP_ENDPOINT_MARK, { value: serviceOf });
   return {
     id: LDAP_PLUGIN_ID,
     endpoints: { signInLdap },

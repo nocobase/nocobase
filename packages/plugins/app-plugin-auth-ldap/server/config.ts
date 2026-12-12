@@ -491,19 +491,31 @@ export const LDAP_ENDPOINT_MARK: unique symbol = Symbol.for(
   '@nocobase/app-plugin-auth-ldap/sign-in-endpoint',
 );
 
-/** Whether a Better Auth plugin is one `ldap()` made: the id and the marked sign-in endpoint. */
-export function isLdapPlugin(plugin: unknown): boolean {
-  if (typeof plugin !== 'object' || plugin === null) return false;
-  if (Reflect.get(plugin, 'id') !== LDAP_PLUGIN_ID) return false;
+/** The mark of a plugin `ldap()` made: what returns the LDAP service its endpoint serves, if any. */
+function endpointOwner(plugin: unknown): (() => unknown) | undefined {
+  if (typeof plugin !== 'object' || plugin === null) return undefined;
+  if (Reflect.get(plugin, 'id') !== LDAP_PLUGIN_ID) return undefined;
   const endpoints: unknown = Reflect.get(plugin, 'endpoints');
   const endpoint: unknown =
     typeof endpoints === 'object' && endpoints !== null
       ? Reflect.get(endpoints, 'signInLdap')
       : undefined;
-  return (
-    typeof endpoint === 'function' &&
-    Reflect.get(endpoint, LDAP_ENDPOINT_MARK) === true
-  );
+  if (typeof endpoint !== 'function') return undefined;
+  const owner: unknown = Reflect.get(endpoint, LDAP_ENDPOINT_MARK);
+  return typeof owner === 'function' ? (owner as () => unknown) : undefined;
+}
+
+/** Whether a Better Auth plugin is one `ldap()` made: the id and the marked sign-in endpoint. */
+export function isLdapPlugin(plugin: unknown): boolean {
+  return endpointOwner(plugin) !== undefined;
+}
+
+/**
+ * The LDAP service the endpoint of a plugin `ldap()` made serves: the one of the application whose runtime it was
+ * given, or `undefined` for another plugin or a runtime without an application.
+ */
+export function ldapPluginService(plugin: unknown): unknown {
+  return endpointOwner(plugin)?.();
 }
 
 /** How a list of Better Auth plugins installs LDAP sign-in: the plugins `ldap()` made, and all with its id. */

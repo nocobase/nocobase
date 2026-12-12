@@ -11,8 +11,8 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import type { AuthContext } from 'better-auth';
 
 import {
-  isLdapPlugin,
   LDAP_PLUGIN_ID,
+  ldapPluginService,
   ldapConfigIssues,
   type LdapConfig,
 } from '../config.js';
@@ -59,11 +59,26 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
                 .forConnection(connection)
                 .administrationContext()) as unknown as AuthContext,
           },
-          endpointServed: () =>
-            resolver.has(authenticationToken) &&
-            isLdapPlugin(
-              resolver.resolve(authenticationToken).plugin(LDAP_PLUGIN_ID),
-            ),
+          endpointServed: () => {
+            if (!resolver.has(authenticationToken)) return false;
+            const auth = resolver.resolve(authenticationToken);
+            // The plugin must be one ldap() made for this application, and Better Auth must serve its endpoint.
+            if (
+              ldapPluginService(auth.plugin(LDAP_PLUGIN_ID)) !==
+              resolver.resolve(authLdapServiceToken)
+            )
+              return false;
+            try {
+              return (
+                typeof Reflect.get(
+                  auth.pluginApi(LDAP_PLUGIN_ID),
+                  'signInLdap',
+                ) === 'function'
+              );
+            } catch {
+              return false;
+            }
+          },
           authorization: () =>
             resolver.has(authorizationToken)
               ? resolver.resolve(authorizationToken)
@@ -135,7 +150,7 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
     // A configuration validator sees only auth.plugins; the authentication service knows what it really serves.
     if (service.settings().enabled && !service.endpointInstalled())
       throw new Error(
-        'ldap.enabled is true, but the authentication service serves no single ldap() endpoint. Add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
+        'ldap.enabled is true, but the authentication service serves no single ldap() endpoint made for this application. Add ldap(runtime) with this application’s configuration runtime, or add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
       );
     return Promise.resolve();
   }
