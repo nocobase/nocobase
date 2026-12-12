@@ -2,6 +2,7 @@ import { AppThemeProvider } from '../../client/theme/index.js';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { rememberDevice } from '@nocobase/app-plugin-notification-web-push/client';
 import { UserMenu } from '../../client/layouts/components/user-menu.tsx';
 import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
 
@@ -38,6 +39,42 @@ describe('account menu sign out', () => {
     expect(view.toasts()).toHaveLength(0);
     await openAccountMenu();
     expect(screen.queryByText(view.session.user.email)).not.toBeInTheDocument();
+  });
+  it('removes this browser’s push device first and still signs out when the server no longer has it', async () => {
+    const requests: string[] = [];
+    let removal: number | undefined;
+    // A well-formed device ID the server does not have, so the removal answers 404.
+    const unknownDevice = '00000000-0000-4000-8000-000000000000';
+    const view = await renderAuthenticatedClient(
+      <AppThemeProvider>
+        <UserMenu />
+      </AppThemeProvider>,
+      {
+        beforeRequest(request) {
+          requests.push(`${request.method} ${new URL(request.url).pathname}`);
+        },
+        afterResponse(request, response) {
+          if (request.url.endsWith(`/webPush/subscriptions/${unknownDevice}`))
+            removal = response.status;
+        },
+      },
+    );
+    rememberDevice(
+      view.server.publicBasePath,
+      view.session.user.id,
+      unknownDevice,
+    );
+    await signOutFromMenu();
+    await waitFor(() => expect(view.identity().session).toBeNull());
+    const removed = requests.findIndex((request) =>
+      request.endsWith(`/webPush/subscriptions/${unknownDevice}`),
+    );
+    expect(requests[removed]).toMatch(/^DELETE /u);
+    expect(removal).toBe(404);
+    expect(removed).toBeLessThan(
+      requests.findIndex((request) => request.endsWith('/sign-out')),
+    );
+    expect(view.toasts()).toHaveLength(0);
   });
   it('reports a rejected origin without pretending the session ended', async () => {
     const view = await renderAuthenticatedClient(

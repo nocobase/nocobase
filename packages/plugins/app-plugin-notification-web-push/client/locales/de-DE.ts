@@ -44,6 +44,8 @@ const deDE: LocaleResource<typeof enUS> = {
     'Der Push-Dienst begrenzt die Anfragen. Versuchen Sie es später erneut.',
   'push.testGateway':
     'Der Push-Dienst konnte die Testbenachrichtigung nicht annehmen. Versuchen Sie es später erneut.',
+  'push.deviceLimit':
+    'Sie haben die maximale Anzahl an Geräten erreicht. Entfernen Sie ein Gerät, das Sie nicht mehr verwenden, und versuchen Sie es erneut.',
   'push.failed':
     'Push-Benachrichtigungen können nicht aktualisiert werden. Bitte versuchen Sie es erneut.',
   'push.loadingFailed':

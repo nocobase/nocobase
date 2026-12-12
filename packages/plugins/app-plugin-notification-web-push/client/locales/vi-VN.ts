@@ -43,6 +43,8 @@ const viVN: LocaleResource<typeof enUS> = {
     'Dịch vụ push đang giới hạn yêu cầu. Hãy thử lại sau.',
   'push.testGateway':
     'Dịch vụ push không thể chấp nhận thông báo thử. Hãy thử lại sau.',
+  'push.deviceLimit':
+    'Bạn đã đạt số thiết bị tối đa. Hãy gỡ một thiết bị không còn dùng rồi thử lại.',
   'push.failed': 'Không thể cập nhật thông báo đẩy. Vui lòng thử lại.',
   'push.loadingFailed': 'Không thể tải thiết bị. Vui lòng thử lại.',
   'push.retry': 'Thử lại',

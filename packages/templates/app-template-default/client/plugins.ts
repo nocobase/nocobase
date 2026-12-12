@@ -20,6 +20,9 @@ import users from '@nocobase/app-plugin-users/client';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/client';
 import i18n from '@nocobase/app-plugin-i18n/client';
 import notification from '@nocobase/app-plugin-notification/client';
+import webPush, {
+  setAppBadge,
+} from '@nocobase/app-plugin-notification-web-push/client';
 import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
 import mail from '@nocobase/app-plugin-mail/client';
@@ -47,8 +50,11 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   apiKeys(),
   i18n(),
   auditLabels(),
-  notificationInApp(),
+  // The unread count also shows on the installed app's icon; without a revision it applies at once.
+  notificationInApp({ appBadge: (count) => void setAppBadge('/', count) }),
   notification(),
+  // Browser push devices under Personal settings › Notifications; push stays off until VAPID keys are set.
+  webPush(),
   file(),
   scheduler(),
   mail({ routes: { mail: false, mailTeam: false } }),

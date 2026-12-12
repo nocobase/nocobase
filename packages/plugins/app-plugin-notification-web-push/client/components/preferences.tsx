@@ -14,7 +14,13 @@ import {
   SmartphoneIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { useRef, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from 'react';
 
 import { Button } from './ui/button.js';
 import { Input } from './ui/input.js';
@@ -35,8 +41,10 @@ import {
   defaultDeviceName,
   permissionChanged,
   registerWorker,
-  rememberDevice,
+  subscribeDevice,
   unsubscribeDevice,
+  verifyDevice,
+  workerReady,
   type PushDevice,
 } from '../browser.js';
 import { usePush, type PushBlocker } from './use-push.js';
@@ -55,6 +63,7 @@ const errorMessages = new Map([
   ['PUSH_GATEWAY_AUTH', 'push.testGatewayAuth'],
   ['PUSH_GATEWAY_LIMITED', 'push.testGatewayLimited'],
   ['PUSH_GATEWAY', 'push.testGateway'],
+  ['PUSH_DEVICE_LIMIT_REACHED', 'push.deviceLimit'],
 ]);
 
 /** What each device row is doing, so one row's work never locks another. */
@@ -107,6 +116,31 @@ export function PushPreferences(): ReactElement {
   const [work, setWork] = useState<Readonly<Record<string, RowWork>>>({});
   const [remove, setRemove] = useState<PushDevice | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const thisDevice = devices.data?.find((device) => device.id === current);
+  // A browser already on may hold a subscription for an earlier server key, none at all, or one whose save never
+  // reached the server: renew this device in place. This never adds a device; only the form below does.
+  useEffect(() => {
+    if (!thisDevice || !key.data || blocker) return;
+    let cancelled = false;
+    void verifyDevice(api, {
+      base,
+      userId,
+      deviceId: thisDevice.id,
+      publicKey: key.data,
+      name: thisDevice.name,
+      locale,
+    })
+      .then((contacted) => {
+        if (contacted && !cancelled) void devices.refetch();
+      })
+      .catch(() => {
+        // The next visit checks again; the device list stays as it is.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Check once per device and key, not on every list refetch.
+  }, [thisDevice?.id, key.data, blocker, base, userId]);
   const setRow = (id: string, value: RowWork | null) =>
     setWork(({ [id]: _, ...rest }) =>
       value ? { ...rest, [id]: value } : rest,
@@ -158,28 +192,16 @@ export function PushPreferences(): ReactElement {
       permissionChanged();
       if (permission !== 'granted') return;
       const registration = await registerWorker(base);
-      await navigator.serviceWorker.ready;
-      const publicKey = Uint8Array.from(
-        atob(key.data!.replace(/-/gu, '+').replace(/_/gu, '/')),
-        (char) => char.charCodeAt(0),
-      );
-      const subscription =
-        (await registration.pushManager.getSubscription()) ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: publicKey,
-        }));
+      await workerReady();
       fallback = 'push.failed';
-      const result = await api.request<{ data: PushDevice }>({
-        method: 'POST',
-        path: `webPush/subscriptions`,
-        json: {
-          name: name.trim() || placeholder,
-          locale,
-          subscription: subscription.toJSON(),
-        },
+      await subscribeDevice(api, registration, {
+        base,
+        userId,
+        replaces: current,
+        publicKey: key.data!,
+        name: name.trim() || placeholder,
+        locale,
       });
-      rememberDevice(base, userId, result.data.id);
       await devices.refetch();
       setName('');
       toaster.show({ type: 'success', title: t('push.subscribed') });
@@ -345,7 +367,7 @@ export function PushPreferences(): ReactElement {
                             async () => {
                               await api.request({
                                 method: 'POST',
-                                path: `webPush/subscriptions/${device.id}/test`,
+                                path: `webPush/subscriptions/${encodeURIComponent(device.id)}/test`,
                               });
                             },
                             'push.testSent',
@@ -377,7 +399,7 @@ export function PushPreferences(): ReactElement {
                             async () => {
                               await api.request({
                                 method: 'PATCH',
-                                path: `webPush/subscriptions/${device.id}`,
+                                path: `webPush/subscriptions/${encodeURIComponent(device.id)}`,
                                 json: { enabled },
                               });
                               window.dispatchEvent(
@@ -447,7 +469,7 @@ export function PushPreferences(): ReactElement {
                     else
                       await api.request({
                         method: 'DELETE',
-                        path: `webPush/subscriptions/${device.id}`,
+                        path: `webPush/subscriptions/${encodeURIComponent(device.id)}`,
                       });
                   },
                   'push.removed',

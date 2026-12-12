@@ -5859,6 +5859,9 @@ importers:
       '@nocobase/app-plugin-authentication':
         specifier: workspace:^
         version: link:../app-plugin-authentication
+      '@nocobase/app-plugin-concurrency':
+        specifier: workspace:^
+        version: link:../app-plugin-concurrency
       '@nocobase/app-plugin-i18n':
         specifier: workspace:^
         version: link:../app-plugin-i18n
@@ -6458,6 +6461,9 @@ importers:
       '@nocobase/app-plugin-notification-providers':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-notification-providers
+      '@nocobase/app-plugin-notification-web-push':
+        specifier: workspace:*
+        version: link:../../plugins/app-plugin-notification-web-push
       '@nocobase/app-plugin-scheduler':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-scheduler
@@ -6555,9 +6561,6 @@ importers:
       '@nocobase/app-plugin-knowledge':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-knowledge
-      '@nocobase/app-plugin-notification-web-push':
-        specifier: workspace:*
-        version: link:../../plugins/app-plugin-notification-web-push
       '@nocobase/app-plugin-table-views':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-table-views

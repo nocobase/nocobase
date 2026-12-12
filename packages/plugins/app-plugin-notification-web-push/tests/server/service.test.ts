@@ -3,10 +3,16 @@ import locales from '../../server/locales/index.js';
 import type { WebPushServerResource } from '../../server/locales/en-US.js';
 import { expect, it, vi } from 'vitest';
 import {
+  appPath,
   createWebPushService,
   pushTarget,
   type PreparedPush,
 } from '../../server/service.js';
+import {
+  createSubscriptions,
+  memoryExclusive,
+  PushTransportError,
+} from '../../server/subscriptions.js';
 
 const input: PreparedPush = {
   device: { id: 'device', userId: 'alice' },
@@ -26,7 +32,7 @@ function fixture() {
     subscriptions: {
       get: async (owner) => (owner === 'alice' ? row : null),
       open: () => ({}),
-      remove,
+      expire: remove,
     } as never,
     notifications: () => null as never,
     transport,
@@ -83,7 +89,7 @@ it.each([404, 410])(
       expect.any(AbortSignal),
       { ttl: undefined, urgency: undefined },
     );
-    expect(f.remove).toHaveBeenCalledWith('alice', 'device');
+    expect(f.remove).toHaveBeenCalledWith(f.row);
   },
 );
 it('rejects external, traversal and sibling-base click destinations', () => {
@@ -131,4 +137,126 @@ it('rejects hook-produced oversized payloads without transport or retries', asyn
     await f.service.deliver(input, new AbortController().signal),
   ).toMatchObject({ status: 'failed', disposition: 'never' });
   expect(f.transport).not.toHaveBeenCalled();
+});
+
+it.each([
+  [new PushTransportError('Web Push transport failed.', false), 'failed'],
+  [
+    new PushTransportError('Web Push transport failed.', true),
+    'submission_unknown',
+  ],
+])(
+  'retries a push that never reached the push service and leaves a possibly sent one unknown',
+  async (error, status) => {
+    const f = fixture();
+    f.service.beforeSend('policy', async () => ({}));
+    f.transport.mockRejectedValue(error);
+    expect(
+      await f.service.deliver(input, new AbortController().signal),
+    ).toMatchObject(
+      status === 'failed'
+        ? {
+            status,
+            disposition: 'same_provider',
+            error: { category: 'network' },
+          }
+        : { status },
+    );
+  },
+);
+it('reports an expired subscription even when removing it fails', async () => {
+  const f = fixture();
+  f.service.beforeSend('policy', async () => ({}));
+  f.transport.mockResolvedValue(410);
+  f.remove.mockRejectedValue(new Error('database unavailable'));
+  expect(
+    await f.service.deliver(input, new AbortController().signal),
+  ).toMatchObject({
+    status: 'failed',
+    disposition: 'never',
+    error: { category: 'recipient' },
+  });
+});
+it('joins application paths onto any base path without doubled slashes', () => {
+  expect(appPath('/main', '/approvals/1')).toBe('/main/approvals/1');
+  expect(appPath('/main//', '/')).toBe('/main/');
+  expect(appPath('/', '/inbox')).toBe('/inbox');
+  expect(appPath('/')).toBe('/');
+});
+it('tests through the configured channel and keeps the cooldown only when the test was accepted', async () => {
+  const sendTransient = vi
+    .fn()
+    .mockResolvedValueOnce([
+      { status: 'failed', error: { category: 'network' } },
+    ])
+    .mockResolvedValue([{ status: 'accepted' }]);
+  const service = createWebPushService({
+    subscriptions: {
+      get: async () => ({ enabled: true, locale: 'en-US' }),
+    } as never,
+    notifications: () => ({ sendTransient }) as never,
+    transport: async () => 201,
+    base: '/main/',
+    channel: () => 'browserPush',
+  });
+  await expect(service.test('alice', 'device')).rejects.toMatchObject({
+    code: 'network',
+  });
+  await service.test('alice', 'device');
+  await expect(service.test('alice', 'device')).rejects.toMatchObject({
+    code: 'limited',
+  });
+  expect(sendTransient).toHaveBeenCalledTimes(2);
+  expect(sendTransient).toHaveBeenLastCalledWith({
+    channel: 'browserPush',
+    message: expect.objectContaining({ url: '/main/' }),
+  });
+});
+
+it('lets one of two new browsers take the last device place', async () => {
+  const rows: { id: string; userId: string; endpointHash: string }[] = [
+    { id: 'one', userId: 'alice', endpointHash: 'one' },
+  ];
+  // Every read yields, so without the lock both saves would count before either inserts.
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
+  const repository = {
+    findOne: async ({ filter }: { filter: { endpointHash: string } }) => {
+      await tick();
+      return rows.find((row) => row.endpointHash === filter.endpointHash);
+    },
+    count: async ({ filter }: { filter: { userId: string } }) => {
+      await tick();
+      return rows.filter((row) => row.userId === filter.userId).length;
+    },
+    createOne: async ({ values }: { values: (typeof rows)[number] }) => {
+      await tick();
+      rows.push(values);
+    },
+  };
+  const subscriptions = createSubscriptions(
+    () => ({ repository: () => repository }) as never,
+    { ready: true, seal: () => 'sealed', open: () => '{}' },
+    () => 2,
+    memoryExclusive(),
+  );
+  const input = (endpoint: string) => ({
+    name: 'Browser',
+    locale: 'en-US',
+    subscription: {
+      endpoint: `https://fcm.googleapis.com/fcm/send/${endpoint}`,
+      keys: { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) },
+    },
+  });
+  const results = await Promise.allSettled([
+    subscriptions.save('alice', input('a')),
+    subscriptions.save('alice', input('b')),
+  ]);
+  expect(rows).toHaveLength(2);
+  expect(results.map((result) => result.status).toSorted()).toEqual([
+    'fulfilled',
+    'rejected',
+  ]);
+  expect(
+    results.find((result) => result.status === 'rejected')?.reason,
+  ).toMatchObject({ code: 'device_limit_reached' });
 });

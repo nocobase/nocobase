@@ -44,6 +44,8 @@ const frFR: LocaleResource<typeof enUS> = {
     'Le service push limite les requêtes. Réessayez plus tard.',
   'push.testGateway':
     'Le service push n’a pas pu accepter la notification de test. Réessayez plus tard.',
+  'push.deviceLimit':
+    'Vous avez atteint le nombre maximal d’appareils. Retirez un appareil que vous n’utilisez plus, puis réessayez.',
   'push.failed':
     'Impossible de mettre à jour les notifications push. Veuillez réessayer.',
   'push.loadingFailed':
