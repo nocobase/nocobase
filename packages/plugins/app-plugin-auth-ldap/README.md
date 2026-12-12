@@ -75,7 +75,11 @@ methods={[
           content: (
             <PasswordLoginForm
               error={ldapLogin.error?.message}
-              labels={{ /* the same labels as the password form */ }}
+              labels={{
+                // The password form's labels, with the directory's own name for the user name field.
+                /* …, */
+                identifier: ldapMethod.usernameLabel,
+              }}
               onSubmit={({ identifier, password }) =>
                 ldapLogin.submit({ username: identifier, password })
               }
@@ -88,7 +92,7 @@ methods={[
 ]}
 ```
 
-`useLdapSignInMethod()` reads the public `ldap.enabled` and `ldap.label` fields, so the tab appears only while the server accepts LDAP sign-in. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.
+`useLdapSignInMethod()` reads the public `ldap.enabled` and `ldap.label` fields, so the tab appears only while the server accepts LDAP sign-in. It also returns `usernameLabel` ("Directory user name") and `usernamePlaceholder` (`name, name@domain or DOMAIN\name`), translated, for a form that shows a placeholder, because the field takes a directory name rather than a local user name or email. `useLdapLogin()` posts to the endpoint, refreshes the session, and turns every error into a message in the person's language.
 
 System settings › Accounts › Authentication then lists "LDAP / Active Directory" as enabled while `ldap()` is installed and `ldap.enabled` is on. Its details page shows the effective settings (servers as scheme, host and port only, never the bind password) to whoever may read the `authentication.settings` settings item. The connection test on that page needs a separate permission, `authLdap.directory` `testConnection` (System settings › Roles and permissions), because it binds the service account and searches the directory; it is hidden without it, limited to six tests a minute per person on each application instance (`429` beyond), and recorded in the audit log without the user name looked up or the result. Both routes and the page can be ejected (`authLdapGetSettings`, `authLdapTestConnection`, `ldapSettings`).
 
@@ -186,7 +190,7 @@ Matching by email or user name hands the existing account to whoever controls th
 
 A NocoBase user an administrator disabled or deleted, or a service account, cannot sign in with LDAP (`403 ACCOUNT_DISABLED`, `403 SERVICE_ACCOUNT_NO_LOGIN`), whatever the directory answers, and their profile and permission sets stay as they are.
 
-With `groups.mappings`, every sign-in gives the user exactly the permission sets of their mapped groups. Permission sets no mapping names, such as those an administrator assigns by hand, are never touched. A mapping names a group by its full DN, compared as RFC 4514 DNs: escapes, spacing around separators and the order within a multi-valued RDN do not matter, attribute types compare without case, and values compare without case for `cn`, `ou`, `o`, `dc`, `l`, `st`, `c` and `uid` and exactly otherwise; a DN the plugin cannot parse, including the old quoted form, matches nothing. A group with the same name in another organizational unit grants nothing; with `groups.matchByName`, a mapping may give a name instead, and a sign-in whose groups hold two groups of that name is refused. A sign-in whose permission sets cannot be applied (one does not exist, for example) is refused before anything is written. The permission sets must exist; create them in System settings › Permissions. When a mapping is removed, the permission set it named is no longer managed: users keep it until an administrator removes it. The default permission sets of `users.defaultPermissionSets` are given in the same transaction that creates the user.
+With `groups.mappings`, every sign-in gives the user exactly the permission sets of their mapped groups. Permission sets no mapping names, such as those an administrator assigns by hand, are never touched. A mapping names a group by its full DN, compared as RFC 4514 DNs: escapes, spacing around separators and the order within a multi-valued RDN do not matter, attribute types compare without case, and values compare without case for `cn`, `ou`, `o`, `dc`, `l`, `st`, `c` and `uid` and exactly otherwise; a DN the plugin cannot parse, including the old quoted form, matches nothing. A group with the same name in another organizational unit grants nothing; with `groups.matchByName`, a mapping may give a name instead, and a sign-in whose groups hold two groups of that name is refused. A sign-in whose permission sets cannot be applied (one does not exist, for example) is refused before anything is written. The permission sets must exist; create them in System settings › Permissions. When a mapping is removed, the permission set it named is no longer managed: users keep it until an administrator removes it. The default permission sets of `users.defaultPermissionSets` are given in the same transaction that creates the user. A mapping or default that names a permission set which does not exist is shown as an error on the details page and fails the connection test; it refuses only the sign-ins of users who would get that set (new users, for a default), not everybody, and it is no longer managed until the set is created.
 
 ## Listening to sign-ins
 
@@ -212,17 +216,17 @@ Full directory synchronization (creating and disabling users who never sign in) 
 
 ## Troubleshooting
 
-Run the connection test on the LDAP details page, with a user name to also find that user and count their groups. It reports each step, translated, and stops at the first one that fails. With `userDnTemplate`, the test reads the entry the template names for the user name, with the service account or anonymously; when that identity may not read it, the step says the lookup and the groups were not tested rather than passing.
+Run the connection test on the LDAP details page, with a user name to also find that user and count their groups. It reports each step, translated, and stops at the first one that fails. With `userDnTemplate`, the test reads the entry the template names for the user name, with the service account or anonymously; when that identity may not read it, the step says the lookup and the groups were not tested rather than passing. With a user name, the result lists the user's groups and the permission sets each would give, so mappings can be checked before people sign in. The test needs the separate `testConnection` permission; without it the page says so in place of the test.
 
-| Step            | Failure                                                     | What to check                                                                                         |
-| --------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Configuration   | `ldap.… must …`                                             | The setting it names                                                                                  |
-| Host name       | The host name could not be resolved                         | DNS from the application server, not from your workstation                                            |
-| Connection      | Refused, or did not answer in time                          | The port (636 or 389), firewalls between the application and the server, `connectTimeout`, `deadline` |
-| TLS             | The TLS handshake or StartTLS failed                        | `tls.ca` holds the issuing CA, and the URL's host (or `tls.serverName`) is in the certificate         |
-| Service account | The directory refused the service account                   | `bindDn` is the full DN and `LDAP_BIND_PASSWORD` is current                                           |
-| Search          | The user search base does not exist / no or several matches | `userSearch.base`, and that the filter matches exactly one entry for the name                         |
-| Groups          | Reading the user's groups failed                            | The service account may read the groups under `groups.searchBase`                                     |
+| Step            | Failure                                                                                                                | What to check                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Configuration   | `ldap.… must …`                                                                                                        | The setting it names                                                                                  |
+| Host name       | The host name could not be resolved                                                                                    | DNS from the application server, not from your workstation                                            |
+| Connection      | Refused, or did not answer in time                                                                                     | The port (636 or 389), firewalls between the application and the server, `connectTimeout`, `deadline` |
+| TLS             | The TLS handshake or StartTLS failed (shown only then; a successful LDAPS or StartTLS handshake is part of Connection) | `tls.ca` holds the issuing CA, and the URL's host (or `tls.serverName`) is in the certificate         |
+| Service account | The directory refused the service account                                                                              | `bindDn` is the full DN and `LDAP_BIND_PASSWORD` is current                                           |
+| Search          | The user search base does not exist / no or several matches                                                            | `userSearch.base`, and that the filter matches exactly one entry for the name                         |
+| Groups          | Reading the user's groups failed                                                                                       | The service account may read the groups under `groups.searchBase`                                     |
 
 A person who cannot sign in although the test passes: the server log (`auth-ldap`) names the reason, such as `disabled`, `invalid-credentials` with Active Directory's own reason (`password expired`, `account locked out`), or `ambiguous`.
 
