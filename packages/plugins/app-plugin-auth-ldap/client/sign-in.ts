@@ -36,8 +36,7 @@ export interface LdapSignInMethod {
   /** Whether the server has LDAP sign-in on; the sign-in page shows the method only then. */
   readonly available: boolean;
   /**
-   * The method's name on the sign-in page: the `ldap.labels` name for the person's locale, else `ldap.label`, else the
-   * `en-US` name, else the first configured, else the translated "LDAP".
+   * The method's name on the sign-in page: the `ldap.labels` name for the person's locale, else one for the same language in another region (not between Simplified and Traditional Chinese), else `label`, else the `en-US` name, else the translated "LDAP" (`ldapLabelFor()`).
    */
   readonly label: string;
   /** The label of the user name field: a directory user name rather than a local user name or email. */

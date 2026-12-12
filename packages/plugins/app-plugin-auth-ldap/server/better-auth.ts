@@ -81,7 +81,7 @@ function userOutput(
  *
  * It answers according to the `ldap` configuration section of the application `runtime` belongs to, and `404` while
  * `ldap.enabled` is off or the plugin's server part is not registered there. Installed in any other application, it
- * stops that application's Better Auth from being built.
+ * answers `404 LDAP_SIGN_IN_DISABLED` there, before reaching any directory, and logs why when Better Auth is built.
  */
 export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
   const serviceOf = (): AuthLdapService | undefined => {
@@ -89,6 +89,32 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
     return container?.has(authLdapServiceToken)
       ? container.resolve(authLdapServiceToken)
       : undefined;
+  };
+
+  /**
+   * Whether a Better Auth context belongs to the application this plugin was made for: its options hold the very
+   * plugin object that application's authentication service was configured with. The per-request copies of the context
+   * Better Auth makes without a fixed base URL copy the options shallowly, so they hold the same plugin objects.
+   */
+  const servesOwner = (context: {
+    readonly options: { readonly plugins?: readonly unknown[] };
+  }): boolean => {
+    const container = runtime.app?.container;
+    const configured: unknown = container?.has(authenticationToken)
+      ? container.resolve(authenticationToken).plugin(LDAP_PLUGIN_ID)
+      : undefined;
+    const mine = (context.options.plugins ?? []).find((plugin) => {
+      const endpoints: unknown =
+        typeof plugin === 'object' && plugin !== null
+          ? Reflect.get(plugin, 'endpoints')
+          : undefined;
+      return (
+        typeof endpoints === 'object' &&
+        endpoints !== null &&
+        Reflect.get(endpoints, 'signInLdap') === signInLdap
+      );
+    });
+    return configured !== undefined && configured === mine;
   };
 
   const signInLdap = createAuthEndpoint(
@@ -111,9 +137,10 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
       const settings = service?.settings();
       if (!service || !settings?.enabled)
         throw ldapError('NOT_FOUND', 'LDAP_SIGN_IN_DISABLED');
-      // Ownership is settled at startup: an application whose auth.plugins holds an ldap(runtime) made for another
-      // application, or without a runtime, does not start. Better Auth's per-request context is no identity to check
-      // it against here: without a fixed base URL it copies its options for every request.
+      // The Better Auth instance serving this request must be one of the application this plugin was made for. An
+      // application with the LDAP server plugin already refuses to start otherwise; this also covers one without it.
+      if (!servesOwner(ctx.context))
+        throw ldapError('NOT_FOUND', 'LDAP_SIGN_IN_DISABLED');
       const { logger } = service;
       const username = ctx.body.username.trim();
       let directoryUser: DirectoryUser;
@@ -211,23 +238,13 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
   return {
     id: LDAP_PLUGIN_ID,
     endpoints: { signInLdap },
-    // Runs whenever a Better Auth instance is built with this plugin (not for the per-request copies of its context).
-    // The instance must be one of the application this plugin was made for: its authentication service was
-    // configured with this very plugin object. Any other application that was handed this plugin, with or without
-    // the LDAP server plugin, fails to build its Better Auth instead of serving another application's directory.
+    // Runs when a Better Auth instance is built with this plugin. It must not throw: Better Auth runs it in a promise
+    // nobody awaits, so a throw would be an unhandled rejection. A foreign instance is reported here and refused by
+    // the endpoint on every request.
     init: (context) => {
-      const container = runtime.app?.container;
-      const configured: unknown = container?.has(authenticationToken)
-        ? container.resolve(authenticationToken).plugin(LDAP_PLUGIN_ID)
-        : undefined;
-      const mine: unknown = (context.options.plugins ?? []).find(
-        (plugin) =>
-          (plugin.endpoints as Record<string, unknown> | undefined)
-            ?.signInLdap === signInLdap,
-      );
-      if (!configured || configured !== mine)
-        throw new Error(
-          'An ldap(runtime) plugin was installed in an application it was not made for. Create it in each application’s own server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given.',
+      if (!servesOwner(context))
+        context.logger.error(
+          'An ldap(runtime) plugin was installed in an application it was not made for; its LDAP sign-in answers 404 LDAP_SIGN_IN_DISABLED. Create it in each application’s own server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given.',
         );
     },
     $ERROR_CODES: LDAP_ERROR_CODES,

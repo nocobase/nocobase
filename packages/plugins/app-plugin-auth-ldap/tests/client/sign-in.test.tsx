@@ -285,10 +285,28 @@ describe('the name of the method', () => {
     ],
     ['en-US for a locale labels lacks', { labels }, 'ja-JP', 'Contoso AD'],
     [
-      'the first name without en-US',
-      { labels: { 'zh-CN': 'Contoso AD 登录' } },
+      'the default rather than another language, whatever the order',
+      { labels: { 'fr-FR': 'Annuaire Contoso', 'zh-CN': 'Contoso 目录' } },
+      'en-US',
+      'LDAP',
+    ],
+    [
+      'the same language in another region',
+      { labels: { 'pt-BR': 'Contoso' } },
+      'pt-PT',
+      'Contoso',
+    ],
+    [
+      'not across Chinese scripts',
+      { labels: { 'zh-CN': 'Contoso 目录' } },
+      'zh-TW',
+      'LDAP',
+    ],
+    [
+      'past a blank label',
+      { label: '   ', labels: { 'en-US': 'Contoso AD' } },
       'ja-JP',
-      'Contoso AD 登录',
+      'Contoso AD',
     ],
     ['the translated default without any', {}, 'en-US', 'LDAP'],
   ])('resolves %s', async (_case, configured, locale, expected) => {

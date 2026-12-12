@@ -44,8 +44,7 @@ export interface LdapConfig {
   readonly label?: string;
   /**
    * The name per locale, such as `{ 'zh-CN': 'Contoso AD 登录', 'en-US': 'Contoso AD' }`, for the locales in
-   * `LDAP_LABEL_LOCALES`. The sign-in page shows the name for the person's locale, else `label`, else the `en-US` name,
-   * else the first; a translated "LDAP" without any.
+   * `LDAP_LABEL_LOCALES`. The sign-in page shows the name for the person's locale, else one for the same language in another region (not between Simplified and Traditional Chinese), else `label`, else the `en-US` name, else the translated "LDAP".
    */
   readonly labels?: Readonly<Record<string, string>>;
   readonly directoryType?: LdapDirectoryType;
@@ -136,8 +135,7 @@ export interface LdapConfig {
   };
 }
 
-/** Every setting with its default applied, as sign-in and the connection test read it. */
-/** A name, or names by locale (keys from `LDAP_LABEL_LOCALES`). */
+/** Names of the method by locale (keys from `LDAP_LABEL_LOCALES`). */
 export type LdapLabels = Readonly<Record<string, string>>;
 
 /** The locales `labels` may name; each is published to the browser as `ldap.labels.<locale>`. */
@@ -156,6 +154,7 @@ export const LDAP_LABEL_LOCALES: readonly string[] = [
   'ru-RU',
 ];
 
+/** Every setting with its default applied, as sign-in and the connection test read it. */
 export interface LdapSettings {
   readonly enabled: boolean;
   readonly label?: string;

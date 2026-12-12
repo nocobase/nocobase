@@ -1417,8 +1417,8 @@ describe('how the application composes ldap()', () => {
       try {
         const entry = person();
         const calls = directory.calls.length;
-        // It starts, but its Better Auth refuses to be built with the foreign plugin, so the first authentication
-        // request fails before anything reaches the directory or the database.
+        // It starts, and the foreign endpoint refuses before anything reaches the directory or the database; the
+        // rest of its authentication keeps working.
         const receiving = await createTestApp(
           options({
             authPlugins: sharing,
@@ -1428,7 +1428,13 @@ describe('how the application composes ldap()', () => {
         );
         try {
           const response = await signInAs(receiving.request, entry);
-          expect(response.status).toBe(500);
+          expect(response.status).toBe(404);
+          expect(await response.json()).toMatchObject({
+            code: 'LDAP_SIGN_IN_DISABLED',
+          });
+          expect((await receiving.request('/auth/get-session')).status).toBe(
+            200,
+          );
           expect(response.headers.getSetCookie()).toEqual([]);
           expect(
             await userByEmail(receiving.application, entry.email!),

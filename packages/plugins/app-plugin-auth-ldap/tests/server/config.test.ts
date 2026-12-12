@@ -530,7 +530,21 @@ describe('the method name', () => {
     expect(ldapLabelFor(undefined, labels, 'zh-CN')).toBe('Contoso AD 登录');
     expect(ldapLabelFor(undefined, labels, 'fr-FR')).toBe('Contoso AD');
     expect(ldapLabelFor('OpenLDAP', labels, 'fr-FR')).toBe('OpenLDAP');
-    expect(ldapLabelFor(undefined, { 'ja-JP': 'Contoso AD' }, 'fr-FR')).toBe(
+    // No "first configured" name: another language is never shown.
+    expect(
+      ldapLabelFor(
+        undefined,
+        { 'fr-FR': 'Annuaire Contoso', 'zh-CN': 'Contoso 目录' },
+        'en-US',
+      ),
+    ).toBeUndefined();
+    expect(ldapLabelFor(undefined, { 'pt-BR': 'Contoso' }, 'pt-PT')).toBe(
+      'Contoso',
+    );
+    expect(
+      ldapLabelFor(undefined, { 'zh-CN': 'Contoso 目录' }, 'zh-TW'),
+    ).toBeUndefined();
+    expect(ldapLabelFor('  ', { 'en-US': 'Contoso AD' }, 'ja-JP')).toBe(
       'Contoso AD',
     );
     expect(ldapLabelFor(undefined, undefined, 'zh-CN')).toBeUndefined();
