@@ -29,7 +29,7 @@ import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 
 import { auditOperationName } from './audit-operation-name.js';
-import type { UserScopeUserView } from './routes/schemas.js';
+import type { ManagedUserSchema, UserScopeUserView } from './routes/schemas.js';
 import {
   requireUserAction,
   toInvitationTokenError,
@@ -56,11 +56,13 @@ export interface UsersApiEnv {
 }
 
 /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
-export function toDirectoryUser(user: ManagedUser) {
+export function toDirectoryUser(
+  user: ManagedUser,
+): Pick<ManagedUser, keyof typeof ManagedUserSchema.shape> {
   return {
     id: user.id,
     name: user.name,
-    username: user.username,
+    ...(user.username === undefined ? {} : { username: user.username }),
     email: user.email,
     emailVerified: user.emailVerified,
     disabledAt: user.disabledAt,
