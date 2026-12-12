@@ -62,7 +62,7 @@ This permission covers the user list, individual profiles, options, scope types,
 
 | Method   | Path                                          | Success                                                        |
 | -------- | --------------------------------------------- | -------------------------------------------------------------- |
-| `GET`    | `/api/users/:userId`                           | `200 { data }`                                                 |
+| `GET`    | `/api/users/:userId`                          | `200 { data }`                                                 |
 | `GET`    | `/api/users/options`                          | `200 { data }`                                                 |
 | `GET`    | `/api/users`                                  | `200 { data: [...], meta: { page, pageSize, total } }`         |
 | `POST`   | `/api/users`                                  | `201 { data }`                                                 |
