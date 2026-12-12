@@ -914,6 +914,45 @@ describe('writing a sign-in', () => {
     });
   });
 
+  /**
+   * Binds the permission-set service of every sign-in transaction so that `key` is deleted, in that transaction, before
+   * the sign-in makes its first call to it: after the check before writing found the set, and before anything in the
+   * transaction could look it up. Records what each replacement was asked to assign.
+   */
+  function deleteOnFirstUse(app: App, key: string) {
+    const sets = app.container.resolve(authorizationToken).permissionSets;
+    const withTransaction = sets.withTransaction.bind(sets);
+    const replacements: string[][] = [];
+    const spy = vi
+      .spyOn(sets, 'withTransaction')
+      .mockImplementation((transaction) => {
+        const bound = withTransaction(transaction);
+        let deleted: Promise<void> | undefined;
+        const deleteFirst = () =>
+          (deleted ??= (async () => {
+            if (await bound.get(key)) await bound.delete(key);
+          })());
+        return new Proxy(bound, {
+          get(target, property, receiver) {
+            const value: unknown = Reflect.get(target, property, receiver);
+            if (typeof value !== 'function') return value;
+            return async (...args: unknown[]) => {
+              await deleteFirst();
+              if (property === 'replaceSubjectAssignments')
+                replacements.push([
+                  ...(args[0] as { permissionSets: string[] }).permissionSets,
+                ]);
+              return (value as (...input: unknown[]) => unknown).apply(
+                target,
+                args,
+              );
+            };
+          },
+        });
+      });
+    return { replacements, restore: () => spy.mockRestore() };
+  }
+
   test('rolls the link or the new user back when a set the user would get disappears before it is assigned', async ({
     app,
     request,
@@ -931,23 +970,7 @@ describe('writing a sign-in', () => {
         name: 'Local Vanishing',
         password: 'local-only-password-123',
       });
-    const sets = app.container.resolve(authorizationToken).permissionSets;
-    const withTransaction = sets.withTransaction.bind(sets);
-    // After the preflight found it, the set is deleted in the sign-in's own transaction, right before replacement.
-    const spy = vi
-      .spyOn(sets, 'withTransaction')
-      .mockImplementation((transaction) => {
-        const bound = withTransaction(transaction);
-        return Object.assign(Object.create(bound) as typeof bound, {
-          replaceSubjectAssignments: async (
-            input: Parameters<typeof bound.replaceSubjectAssignments>[0],
-          ) => {
-            if (input.permissionSets.includes('ldap_vanishing'))
-              await bound.delete('ldap_vanishing');
-            return bound.replaceSubjectAssignments(input);
-          },
-        });
-      });
+    const injected = deleteOnFirstUse(app, 'ldap_vanishing');
     try {
       await withLdapConfig(
         testApp,
@@ -967,8 +990,14 @@ describe('writing a sign-in', () => {
         },
       );
     } finally {
-      spy.mockRestore();
+      injected.restore();
     }
+    // The vanished set was still asked for, so the authorization service refused it rather than the sign-in
+    // dropping it.
+    expect(injected.replacements).toEqual([
+      ['ldap_vanishing'],
+      ['ldap_vanishing'],
+    ]);
     expect(await accountsOf(app, local.id)).toEqual([]);
     expect(await setsOf(app, local.id)).toEqual(['member']);
     expect(await userByEmail(app, creating.email!)).toBeUndefined();
@@ -977,6 +1006,38 @@ describe('writing a sign-in', () => {
       await app.container
         .resolve(authorizationToken)
         .permissionSets.get('ldap_vanishing'),
+    ).toBeDefined();
+  });
+
+  test('refuses a new user, and leaves nothing behind, when a default set disappears before it is assigned', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    await ensureSets(app, ['ldap_default_vanishing']);
+    const entry = person();
+    const injected = deleteOnFirstUse(app, 'ldap_default_vanishing');
+    try {
+      await withLdapConfig(
+        testApp,
+        { users: { defaultPermissionSets: ['ldap_default_vanishing'] } },
+        async () => {
+          const response = await signInAs(request, entry);
+          expect(response.status).toBe(403);
+          expect(await response.json()).toMatchObject({
+            code: 'LDAP_SIGN_IN_REFUSED',
+          });
+          expect(response.headers.getSetCookie()).toEqual([]);
+        },
+      );
+    } finally {
+      injected.restore();
+    }
+    expect(await userByEmail(app, entry.email!)).toBeUndefined();
+    expect(
+      await app.container
+        .resolve(authorizationToken)
+        .permissionSets.get('ldap_default_vanishing'),
     ).toBeDefined();
   });
 
@@ -1550,6 +1611,14 @@ describe('how the application composes ldap()', () => {
   test('signs in end to end when Better Auth derives its base URL from each request, as an application without publicOrigin does', async () => {
     const testApp = await createTestApp(options({ withoutPublicOrigin: true }));
     try {
+      // The fixture really leaves the origin out, so Better Auth has no fixed base URL (it keeps an empty one).
+      expect(
+        testApp.application.config.get<{ publicOrigin?: string }>('app'),
+      ).not.toHaveProperty('publicOrigin');
+      const context = (await testApp.application.container
+        .resolve(authenticationToken)
+        .administrationContext()) as { options: { baseURL?: unknown } };
+      expect(context.options.baseURL).toBeFalsy();
       const entry = person();
       const response = await signInAs(testApp.request, entry);
       expect(response.status).toBe(200);

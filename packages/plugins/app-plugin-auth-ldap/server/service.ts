@@ -111,6 +111,8 @@ export class ConnectionTestLimitError extends Error {
 interface PendingCreation {
   readonly directoryUser: DirectoryUser;
   readonly settings: LdapSettings;
+  /** The permission sets the user's groups give, as the sign-in worked them out. */
+  readonly permissionSets: readonly string[];
 }
 
 /**
@@ -388,6 +390,24 @@ export class AuthLdapService {
 
   /** What resolving the NocoBase user of a sign-in asks of the application. */
   public userHooks(settings: LdapSettings): LdapUserHooks {
+    // The permission sets of the sign-in's groups, worked out once: the check before anything is written and the
+    // writes use the same list. Mapping never reads the database, so the existence of the sets is still checked in
+    // the transaction that assigns them.
+    let mapped:
+      | { readonly user: DirectoryUser; readonly sets: readonly string[] }
+      | undefined;
+    const setsOf = (directoryUser: DirectoryUser): readonly string[] => {
+      if (mapped?.user !== directoryUser)
+        mapped = {
+          user: directoryUser,
+          sets: groupPermissionSets(
+            settings.groups.mappings,
+            directoryUser.groups,
+            settings.groups.matchByName,
+          ),
+        };
+      return mapped.sets;
+    };
     return {
       beforeWrite: async (decision) => {
         for (const listener of this.beforeListeners) {
@@ -402,7 +422,7 @@ export class AuthLdapService {
             throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
           }
         }
-        await this.checkPermissionSets(settings, decision);
+        await this.checkPermissionSets(settings, decision, setsOf);
       },
       read: (work) => this.inTransaction(work),
       atomically: (work) =>
@@ -416,14 +436,15 @@ export class AuthLdapService {
                 authorization.permissionSets.withTransaction(auth.connection),
                 settings,
                 userId,
-                directoryUser,
+                setsOf(directoryUser),
               );
             },
           });
         }),
       creating: (directoryUser, work) =>
-        this.creations.run({ directoryUser, settings }, () =>
-          this.inTransaction(work),
+        this.creations.run(
+          { directoryUser, settings, permissionSets: setsOf(directoryUser) },
+          () => this.inTransaction(work),
         ),
     };
   }
@@ -457,15 +478,37 @@ export class AuthLdapService {
     const authorization = this.authorizationFor(pending.settings);
     if (!authorization) return;
     const sets = authorization.permissionSets.withTransaction(transaction);
-    const subject = { type: 'user', id: String(user.id) };
-    for (const permissionSet of pending.settings.users.defaultPermissionSets)
-      await sets.assign({ subject, permissionSet });
+    const userId = String(user.id);
+    const subject = { type: 'user', id: userId };
+    try {
+      for (const permissionSet of pending.settings.users.defaultPermissionSets)
+        await sets.assign({ subject, permissionSet });
+    } catch (error) {
+      this.rethrowMissingSet(error, userId);
+    }
     await this.replaceGroupSets(
       sets,
       pending.settings,
-      String(user.id),
-      pending.directoryUser,
+      userId,
+      pending.permissionSets,
     );
+  }
+
+  /**
+   * A permission set deleted while a sign-in assigns it refuses that sign-in like a set that was missing before it
+   * started; any other failure stays what it is.
+   */
+  private rethrowMissingSet(error: unknown, userId: string): never {
+    if (
+      !(error instanceof Error) ||
+      error.name !== 'PermissionSetNotFoundError'
+    )
+      throw error;
+    this.logger.error(
+      { userId },
+      'LDAP sign-in refused: a permission set the user would get was deleted during the sign-in.',
+    );
+    throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
   }
 
   private authorizationFor(
@@ -484,6 +527,7 @@ export class AuthLdapService {
   private async checkPermissionSets(
     settings: LdapSettings,
     decision: LdapSignInDecision,
+    setsOf: (directoryUser: DirectoryUser) => readonly string[],
   ): Promise<void> {
     const managed = managedPermissionSets(settings);
     const defaults =
@@ -497,12 +541,9 @@ export class AuthLdapService {
       );
       throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
     }
+    let wanted: readonly string[];
     try {
-      groupPermissionSets(
-        settings.groups.mappings,
-        decision.directoryUser.groups,
-        settings.groups.matchByName,
-      );
+      wanted = setsOf(decision.directoryUser);
     } catch (error) {
       if (!(error instanceof AmbiguousGroupMappingError)) throw error;
       this.logger.error(
@@ -513,11 +554,6 @@ export class AuthLdapService {
     }
     // Only the sets this sign-in would give matter: a mapping that names an unknown set refuses its group's members,
     // not everybody.
-    const wanted = groupPermissionSets(
-      settings.groups.mappings,
-      decision.directoryUser.groups,
-      settings.groups.matchByName,
-    );
     const missing: string[] = [];
     for (const key of new Set([...wanted, ...defaults]))
       if (!(await authorization.permissionSets.get(key))) missing.push(key);
@@ -530,12 +566,14 @@ export class AuthLdapService {
     }
   }
 
-  /** Gives a user exactly the mapped permission sets of their groups; sets no mapping names are left alone. */
+  /**
+   * Gives a user exactly `permissionSets`, the mapped sets of their groups; sets no mapping names are left alone.
+   */
   private async replaceGroupSets(
     sets: AppAuthorization['permissionSets'],
     settings: LdapSettings,
     userId: string,
-    directoryUser: DirectoryUser,
+    permissionSets: readonly string[],
   ): Promise<void> {
     const managed = managedPermissionSets(settings);
     if (managed.length === 0) return;
@@ -546,23 +584,10 @@ export class AuthLdapService {
       await sets.replaceSubjectAssignments({
         subject: { type: 'user', id: userId },
         managedPermissionSets: managed,
-        permissionSets: groupPermissionSets(
-          settings.groups.mappings,
-          directoryUser.groups,
-          settings.groups.matchByName,
-        ),
+        permissionSets: [...permissionSets],
       });
     } catch (error) {
-      if (
-        !(error instanceof Error) ||
-        error.name !== 'PermissionSetNotFoundError'
-      )
-        throw error;
-      this.logger.error(
-        { userId },
-        'LDAP sign-in refused: a permission set the user would get was deleted during the sign-in.',
-      );
-      throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+      this.rethrowMissingSet(error, userId);
     }
   }
 
