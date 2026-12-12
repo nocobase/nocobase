@@ -1,7 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight, Search, X } from 'lucide-react';
-import { Fragment, useId, useRef, useState, type ReactElement } from 'react';
+import { Fragment, useId, useRef, type ReactElement } from 'react';
 
+import { Button } from '#components/ui/button';
 import {
   Collapsible,
   CollapsibleContent,
@@ -26,6 +27,7 @@ import {
   type RouteNavigationItem,
 } from '../../routing/route-navigation.js';
 import { NavigationItem, NavigationSubItem } from './navigation-menu.js';
+import { useSettingsFolds, type SettingsFolds } from './settings-folds.js';
 
 /**
  * The system and personal settings menus, in the page's sidebar and in the personal settings dialog alike: each
@@ -48,6 +50,7 @@ export function SettingsNavigation({
   selectedKey,
   menuStyle,
   query = '',
+  folds,
 }: {
   /** The categories of `buildSettingsNavigation` or `buildPersonalSettingsNavigation`, each over its modules. */
   readonly items: readonly RouteNavigationItem[];
@@ -56,11 +59,14 @@ export function SettingsNavigation({
   readonly menuStyle: SettingsMenuStyle;
   /** What `SettingsSearch` holds; empty shows every entry. */
   readonly query?: string;
+  /** The folded categories, when they must outlive the menu, as in the phone's sheet; otherwise the menu keeps its own. */
+  readonly folds?: SettingsFolds;
 }): ReactElement {
   const { t } = useTranslation();
   const { state, isMobile } = useSidebar();
   const iconOnly = state === 'collapsed' && !isMobile;
-  const folded = useFoldedGroups(items, selectedKey);
+  const own = useSettingsFolds(items, selectedKey);
+  const folded = folds ?? own;
   const needle = iconOnly ? '' : query.trim().toLocaleLowerCase();
   const title = (item: RouteNavigationItem): string => {
     const key = item.route.navigation?.title ?? '';
@@ -115,7 +121,10 @@ export function SettingsNavigation({
   else if (iconOnly)
     content = groups.map(({ group, children }, index) => (
       <Fragment key={routeKey(group.route)}>
-        {index > 0 ? <SidebarSeparator /> : null}
+        {/* The primitive's full width plus its side margins would overflow the menu; keep equal margins instead. */}
+        {index > 0 ? (
+          <SidebarSeparator className='data-horizontal:w-auto' />
+        ) : null}
         <SidebarGroup aria-label={title(group)}>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -330,63 +339,22 @@ export function SettingsSearch({
         className='pointer-events-none absolute start-2 top-1/2 size-4 -translate-y-1/2 opacity-50 select-none'
       />
       {value ? (
-        <button
+        <Button
           type='button'
+          variant='ghost'
+          size='icon-xs'
           aria-label={t('settings.clearSearch', {
             defaultValue: 'Clear search',
           })}
-          className='absolute end-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&>svg]:size-3.5'
+          className='absolute end-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring'
           onClick={() => {
             onChange('');
             input.current?.focus();
           }}
         >
           <X aria-hidden />
-        </button>
+        </Button>
       ) : null}
     </div>
-  );
-}
-
-/**
- * Which categories the viewer folded. Every category starts open and keeps what the viewer chose across settings pages,
- * except that moving to a page opens its category again.
- */
-function useFoldedGroups(
-  items: readonly RouteNavigationItem[],
-  selectedKey: string | undefined,
-): {
-  readonly isFolded: (group: RouteNavigationItem) => boolean;
-  readonly set: (group: RouteNavigationItem, folded: boolean) => void;
-} {
-  const [state, setState] = useState<{
-    readonly selectedKey: string | undefined;
-    readonly folded: ReadonlySet<string>;
-  }>({ selectedKey, folded: new Set() });
-  if (state.selectedKey !== selectedKey) {
-    const opened = items.find((group) => containsSelection(group, selectedKey));
-    const folded = new Set(state.folded);
-    if (opened) folded.delete(routeKey(opened.route));
-    setState({ selectedKey, folded });
-  }
-  return {
-    isFolded: (group) => state.folded.has(routeKey(group.route)),
-    set: (group, fold) =>
-      setState((current) => {
-        const folded = new Set(current.folded);
-        if (fold) folded.add(routeKey(group.route));
-        else folded.delete(routeKey(group.route));
-        return { ...current, folded };
-      }),
-  };
-}
-
-function containsSelection(
-  item: RouteNavigationItem,
-  id: string | undefined,
-): boolean {
-  return (
-    routeKey(item.route) === id ||
-    item.children.some((child) => containsSelection(child, id))
   );
 }

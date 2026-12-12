@@ -597,6 +597,40 @@ function twoCategorySettingsFixture(): AppClientRegisteredRoute[] {
   ];
 }
 
+/** The personal settings fixture plus a second category, Integrations, holding one page. */
+function twoCategoryPersonalFixture(): AppClientRegisteredRoute[] {
+  const personal = {
+    packageName: APP_CLIENT_NAMESPACE,
+    source: 'application',
+    surface: 'personalSettings',
+    auth: 'required',
+    authz: 'skip',
+  } as const;
+  return [
+    ...personalSettingsFixture(),
+    {
+      ...personal,
+      id: `${APP_CLIENT_NAMESPACE}:personalSettings.integrations`,
+      name: 'personalSettings.integrations',
+      kind: 'category',
+      category: 'integrations',
+      path: '/me',
+      navigation: { title: 'settings.personal.categories.integrations' },
+      children: [
+        {
+          ...personal,
+          packageName: 'test',
+          id: 'test:personalKeys',
+          name: 'personalKeys',
+          path: '/me/keys',
+          navigation: { title: 'API keys' },
+          componentLoader: async () => ({ default: () => null }),
+        },
+      ],
+    },
+  ];
+}
+
 describe('configured shell', () => {
   const sidebarEntry = () =>
     within(
@@ -845,6 +879,117 @@ describe('configured shell', () => {
       }
     },
   );
+
+  it.each([
+    ['collapsible', 2, 0],
+    ['grouped', 2, 0],
+    ['submenu', 0, 2],
+  ] as const)(
+    'keeps the %s personal settings categories apart in the icon-only sidebar and opens their pages',
+    async (settingsMenuStyle, separated, popovers) => {
+      await setup(
+        <AppLayout routes={twoCategoryPersonalFixture()} />,
+        '/me/preferences',
+        { layout: { settingsMenuStyle } },
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Collapse navigation' }),
+      );
+      const menu = await screen.findByRole('navigation', {
+        name: 'Personal settings navigation',
+      });
+      // The identity gives way to the icons, as the System settings search does.
+      await waitFor(() =>
+        expect(screen.queryByText('Ada Lovelace')).toBeNull(),
+      );
+      expect(
+        menu.querySelectorAll('[data-slot="sidebar-group"][aria-label]'),
+      ).toHaveLength(separated);
+      expect(
+        menu.querySelectorAll('[data-slot="sidebar-separator"]'),
+      ).toHaveLength(separated ? separated - 1 : 0);
+      expect(
+        within(menu).queryAllByRole('button', { expanded: false }),
+      ).toHaveLength(popovers);
+      let keys: HTMLElement;
+      if (popovers) {
+        const integrations = within(menu).getByRole('button', {
+          name: 'Integrations',
+        });
+        fireEvent.focus(integrations);
+        fireEvent.mouseEnter(integrations);
+        keys = await screen.findByRole('link', { name: 'API keys' });
+      } else keys = within(menu).getByRole('link', { name: 'API keys' });
+      expect(keys).toHaveAttribute('href', '/me/keys');
+      fireEvent.click(keys);
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('navigation', {
+              name: 'Personal settings navigation',
+            }),
+          ).getByRole(popovers ? 'button' : 'link', {
+            name: popovers ? 'Integrations' : 'API keys',
+          }),
+        ).toHaveAttribute(popovers ? 'data-active' : 'aria-current'),
+      );
+    },
+  );
+
+  it('keeps folded categories while the phone sheet closes and opens, apart for each settings area', async () => {
+    vi.stubGlobal('innerWidth', 375);
+    await setup(
+      <>
+        <AppLayout
+          routes={[
+            ...twoCategorySettingsFixture(),
+            ...personalSettingsFixture().filter(
+              (route) => route.surface === 'personalSettings',
+            ),
+          ]}
+        />
+        <Link to='/me/preferences'>Open personal settings</Link>
+        <Link to='/settings/plugins'>Open plugins</Link>
+      </>,
+      '/settings/users',
+    );
+    const openSheet = async (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+      return within(await screen.findByRole('dialog')).getByRole('navigation', {
+        name,
+      });
+    };
+    let menu = await openSheet('Settings navigation');
+    fireEvent.click(
+      within(menu).getByRole('button', { name: /Accounts & permissions/ }),
+    );
+    // Opening a page in another category closes the sheet, which unmounts its menu.
+    fireEvent.click(within(menu).getByRole('link', { name: 'License' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    menu = await openSheet('Settings navigation');
+    expect(
+      within(menu).getByRole('button', { name: /Accounts & permissions/ }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(within(menu).queryByRole('link', { name: 'Users' })).toBeNull();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Personal settings fold on their own, and System settings keep what was folded meanwhile.
+    fireEvent.click(
+      screen.getByRole('link', { name: 'Open personal settings' }),
+    );
+    menu = await openSheet('Personal settings navigation');
+    expect(
+      within(menu).getByRole('button', { name: 'Account' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('link', { name: 'Open plugins' }));
+    menu = await openSheet('Settings navigation');
+    expect(
+      within(menu).getByRole('button', { name: /Accounts & permissions/ }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
 
   it.each(['collapsible', 'grouped', 'submenu'] as const)(
     'shows the identity and the %s menu in the personal settings dialog',

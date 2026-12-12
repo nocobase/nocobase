@@ -38,6 +38,7 @@ import {
   SettingsNavigation,
   SettingsSearch,
 } from './components/settings-navigation.js';
+import { useSettingsFolds } from './components/settings-folds.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   buildPersonalSettingsNavigation,
@@ -129,6 +130,16 @@ export function AppLayout({
   const [settingsQuery, setSettingsQuery] = useState('');
   const inSystemSettings = inSettings && !inPersonalSettings;
   if (!inSystemSettings && settingsQuery) setSettingsQuery('');
+  // What the viewer folded, held here because the phone's sheet unmounts its menu each time it closes; each settings
+  // area keeps its own.
+  const systemFolds = useSettingsFolds(
+    inSystemSettings ? menuItems : [],
+    inSystemSettings ? selectedKey : undefined,
+  );
+  const personalFolds = useSettingsFolds(
+    inPersonalSettings ? menuItems : [],
+    inPersonalSettings ? selectedKey : undefined,
+  );
   const navigationLabel = inPersonalSettings
     ? t('settings.personal.navigation')
     : inSettings
@@ -190,6 +201,7 @@ export function AppLayout({
                   selectedKey={selectedKey}
                   menuStyle={settingsMenuStyle}
                   query={inSystemSettings ? settingsQuery : ''}
+                  folds={inPersonalSettings ? personalFolds : systemFolds}
                 />
               ) : (
                 <NavigationMenu
@@ -201,10 +213,12 @@ export function AppLayout({
             </AppSidebar>
             {/* shadcn's SidebarInset with its classes on a div, so the page region below stays the only main landmark:
               beside an `inset` sidebar it is a rounded card raised over the sidebar's ground, clipping the sticky
-              header and the asides to its corners; beside the other variants it is the plain column. */}
+              header and the asides to its corners; beside the other variants it is the plain column. The card takes
+              the theme's card color and gives it to everything inside as the background, so the header and the page
+              are as light as the card while the ground around it (AppSidebarProvider) takes the page background. */}
             <div
               data-slot='sidebar-inset'
-              className='relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
+              className='relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
             >
               <LayoutHeader className='sticky top-0 z-40 justify-between'>
                 <div className='flex min-w-0 items-center gap-3'>

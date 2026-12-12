@@ -85,7 +85,8 @@ function DialogBody({ title }: { readonly title: string }) {
                   </DialogTitle>
                   <PersonalSettingsIdentity detail='email' />
                 </SidebarHeader>
-                <SidebarSeparator />
+                {/* The primitive's full width plus its side margins would overflow the column; keep equal margins. */}
+                <SidebarSeparator className='data-horizontal:w-auto' />
                 <SettingsNavigation
                   items={items}
                   label={title}

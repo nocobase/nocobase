@@ -50,7 +50,9 @@ export function AppSidebarProvider({
     <SidebarProvider
       open={!collapsed}
       onOpenChange={(open) => setCollapsed(!open)}
-      className='h-svh bg-background'
+      // Both themes paint the sidebar with the card color. Beside the desktop `inset` variant the sidebar is the ground
+      // the page's card is raised over, so it takes the page background there, and its selection tint follows it.
+      className='h-svh bg-background md:has-data-[variant=inset]:[--sidebar-primary:color-mix(in_srgb,var(--primary)_8%,var(--background))] md:has-data-[variant=inset]:[--sidebar:var(--background)]'
       // shadcn's 16rem in spacing units, so a density preset that changes the unit scales the sidebar together with
       // the items inside it (the provider's documented width override).
       style={
@@ -138,7 +140,8 @@ export function AppSidebar({
       {top ? (
         <>
           <SidebarHeader className='shrink-0'>{top}</SidebarHeader>
-          <SidebarSeparator />
+          {/* The primitive's full width plus its side margins would overflow the sidebar; keep equal margins instead. */}
+          <SidebarSeparator className='data-horizontal:w-auto' />
         </>
       ) : null}
       {/* The primitive hides the icon mode's overflow; a long menu still scrolls there. */}
