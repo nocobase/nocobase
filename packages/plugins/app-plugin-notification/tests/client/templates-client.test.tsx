@@ -8,6 +8,7 @@ import {
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { describe, expect, it } from 'vitest';
 import { NotificationKinds } from '../../client/components/templates.js';
+import { Sheet, SheetContent } from '../../client/components/ui/sheet.js';
 import {
   languageName,
   pickPreviewLocale,
@@ -368,5 +369,31 @@ describe('preview language', () => {
     expect(languageName('ja-JP', 'zh-CN')).toBe(
       new Intl.DisplayNames(['zh-CN'], { type: 'language' }).of('ja-JP'),
     );
+  });
+});
+
+describe('sheet', () => {
+  it('names its close button in the interface language', async () => {
+    await renderWithApp(
+      <Sheet open>
+        <SheetContent aria-describedby={undefined}>Details</SheetContent>
+      </Sheet>,
+      {
+        namespace: '@nocobase/app-plugin-notification',
+        locale: 'zh-CN',
+        namespaces: {
+          '@nocobase/app-plugin-notification': {
+            'en-US': () => Promise.resolve(enUS),
+            'zh-CN': () => Promise.resolve(zhCN),
+          },
+        },
+      },
+    );
+
+    expect(
+      await within(await screen.findByRole('dialog')).findByRole('button', {
+        name: '关闭',
+      }),
+    ).toBeInTheDocument();
   });
 });
