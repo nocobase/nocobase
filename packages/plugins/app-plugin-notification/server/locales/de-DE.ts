@@ -19,6 +19,9 @@ const deDE: NotificationServerResource = {
     preferenceUnknown: 'Diese Benachrichtigung hat diesen Kanal nicht.',
     preferenceRequired:
       'Diese Benachrichtigung wird immer über diesen Kanal gesendet und kann nicht ausgeschaltet werden.',
+    channelUnavailable: 'Der Kanal „{{name}}“ ist deaktiviert oder konnte nicht starten. Prüfen Sie seine Konfiguration in config.yml und das Serverprotokoll.',
+    deliveryChannelUnavailable: 'Der Kanal dieser Zustellung ist deaktiviert oder konnte nicht starten; sie kann jetzt nicht wiederholt werden.',
+    rateLimited: 'Zu viele Anfragen. Versuchen Sie es in {{retryAfterSeconds}} Sekunden erneut.',
   },
   test: {
     title: 'Testbenachrichtigung',

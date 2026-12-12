@@ -17,6 +17,9 @@ const ruRU: NotificationServerResource = {
     preferenceUnknown: 'У этого уведомления нет такого канала.',
     preferenceRequired:
       'Это уведомление всегда отправляется по этому каналу; его нельзя отключить.',
+    channelUnavailable: 'Канал «{{name}}» отключён или не смог запуститься. Проверьте его настройки в config.yml и журнал сервера.',
+    deliveryChannelUnavailable: 'Канал этой доставки отключён или не смог запуститься, поэтому сейчас её нельзя повторить.',
+    rateLimited: 'Слишком много запросов. Повторите попытку через {{retryAfterSeconds}} с.',
   },
   test: {
     title: 'Тестовое уведомление',

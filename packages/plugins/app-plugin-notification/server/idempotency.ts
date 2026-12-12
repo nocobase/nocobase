@@ -17,10 +17,15 @@ export function validateNotificationIdempotencyKey(value: string): void {
   }
 }
 
+/**
+ * What makes two `send()` calls the same request: the kind, source and validated messages. A send without a kind or
+ * dates fingerprints as it did before the kind and dates were taken into account, so its earlier sends still replay.
+ */
 export function notificationRequestFingerprint<
   TChannels extends NotificationChannelMap,
 >(input: NotificationSendInput<TChannels>): string {
   const canonical = normalizeValue({
+    kind: input.kind,
     source: {
       type: input.source?.type ?? 'application',
       referenceId: input.source?.referenceId,
@@ -110,6 +115,12 @@ function unsupportedNotifyValue(path: string): never {
 }
 
 function normalizeValue(value: unknown): unknown {
+  // A date has no enumerable members: without this every date would read as `{}`, and sends differing only in a date
+  // would look the same.
+  if (value instanceof Date)
+    return {
+      $date: Number.isNaN(value.getTime()) ? null : value.toISOString(),
+    };
   if (Array.isArray(value)) return value.map(normalizeValue);
   if (!isRecord(value)) return value;
   return Object.fromEntries(

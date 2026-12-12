@@ -2,7 +2,6 @@ import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
-import type { Hono } from 'hono';
 
 import type {
   NotificationPreferenceChange,
@@ -19,7 +18,6 @@ import type { NotificationSendResult, NotificationService } from './types.js';
 
 /** Internal lifecycle and route surface. Public consumers use narrower tokens. */
 export interface NotificationRuntime extends NotificationService {
-  readonly router: Hono;
   readonly logs: NotificationLogs;
   readonly store: NotificationStore;
   activate(): Promise<void>;

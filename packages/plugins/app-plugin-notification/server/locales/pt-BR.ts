@@ -18,6 +18,9 @@ const ptBR: NotificationServerResource = {
     preferenceUnknown: 'Esta notificação não tem esse canal.',
     preferenceRequired:
       'Esta notificação é sempre enviada por este canal; não pode ser desativada.',
+    channelUnavailable: 'O canal "{{name}}" está desativado ou não pôde ser iniciado. Verifique a configuração dele em config.yml e o log do servidor.',
+    deliveryChannelUnavailable: 'O canal desta entrega está desativado ou não pôde ser iniciado, então ela não pode ser repetida agora.',
+    rateLimited: 'Muitas solicitações. Tente novamente em {{retryAfterSeconds}} segundos.',
   },
   test: {
     title: 'Notificação de teste',

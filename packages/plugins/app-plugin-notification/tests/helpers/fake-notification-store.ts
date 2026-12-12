@@ -105,6 +105,26 @@ export class FakeNotificationStore implements NotificationStore {
     );
   }
 
+  async listDeliveriesOf(
+    notificationIds: readonly string[],
+  ): Promise<readonly NotificationDeliveryRecord[]> {
+    return [...this.deliveries.values()].filter((delivery) =>
+      notificationIds.includes(delivery.notificationId),
+    );
+  }
+
+  async listAttemptsOf(
+    deliveryIds: readonly string[],
+  ): Promise<readonly NotificationAttemptRecord[]> {
+    return deliveryIds.flatMap((id) => this.attempts.get(id) ?? []);
+  }
+
+  async listRetryAuditsOf(
+    deliveryIds: readonly string[],
+  ): Promise<readonly NotificationRetryAuditRecord[]> {
+    return deliveryIds.flatMap((id) => this.retryAudits.get(id) ?? []);
+  }
+
   async listReady(
     now: string,
     limit: number = 100,
@@ -318,9 +338,11 @@ export class FakeNotificationStore implements NotificationStore {
 
   async recoverExpired(
     now: string,
+    limit: number = 100,
   ): Promise<readonly NotificationDeliveryRecord[]> {
     const recovered: NotificationDeliveryRecord[] = [];
     for (const delivery of this.deliveries.values()) {
+      if (recovered.length >= limit) break;
       if (
         !['preparing', 'submitting'].includes(delivery.status) ||
         !delivery.leaseExpiresAt ||

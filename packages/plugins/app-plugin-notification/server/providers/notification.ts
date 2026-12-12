@@ -52,13 +52,23 @@ export class NotificationProvider<
     if (!this.app.container.has(loggingToken))
       throw new Error('Notification core requires the logging dependency.');
     const jobsConfiguration = this.jobsConfiguration();
-    // Keep the startup snapshot; third-party channel configuration may contain functions.
-    const config = this.app.config.get<NotificationConfig>('notification')!;
+    // Keep the startup snapshot; third-party channel configuration may contain functions. An application without a
+    // `notification` section has no channels: notifications are off, and nothing else fails.
+    const config: NotificationConfig = this.app.config.get<NotificationConfig>(
+      'notification',
+    ) ?? { channels: {} };
     const registry = createNotificationRegistry();
     const kinds = new NotificationTemplateRegistry({
       // A kind lists the configured channels of its channel types, so the settings page shows where it goes.
       channelsOfTypes: (types) =>
         Object.entries(config.channels).flatMap(([name, channel]) => {
+          // A disabled channel may leave out its type; it reaches nobody, so no kind lists it.
+          if (
+            channel.enabled === false &&
+            Reflect.get(channel, 'type') === undefined &&
+            Reflect.get(channel, 'provider') === undefined
+          )
+            return [];
           const described = registry.describe(channel);
           return described && types.includes(described.messageType)
             ? [

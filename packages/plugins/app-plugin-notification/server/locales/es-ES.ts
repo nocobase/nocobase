@@ -19,6 +19,9 @@ const esES: NotificationServerResource = {
     preferenceUnknown: 'Esta notificación no tiene ese canal.',
     preferenceRequired:
       'Esta notificación siempre se envía por este canal; no se puede desactivar.',
+    channelUnavailable: 'El canal "{{name}}" está desactivado o no pudo iniciarse. Revisa su configuración en config.yml y el registro del servidor.',
+    deliveryChannelUnavailable: 'El canal de esta entrega está desactivado o no pudo iniciarse, así que ahora no se puede reintentar.',
+    rateLimited: 'Demasiadas solicitudes. Inténtalo de nuevo en {{retryAfterSeconds}} segundos.',
   },
   test: {
     title: 'Notificación de prueba',

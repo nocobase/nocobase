@@ -18,6 +18,9 @@ const idID: NotificationServerResource = {
     preferenceUnknown: 'Notifikasi ini tidak memiliki saluran tersebut.',
     preferenceRequired:
       'Notifikasi ini selalu dikirim lewat saluran ini; tidak dapat dimatikan.',
+    channelUnavailable: 'Saluran "{{name}}" dinonaktifkan atau tidak dapat dimulai. Periksa konfigurasinya di config.yml dan log server.',
+    deliveryChannelUnavailable: 'Saluran pengiriman ini dinonaktifkan atau tidak dapat dimulai, jadi tidak dapat dicoba ulang sekarang.',
+    rateLimited: 'Terlalu banyak permintaan. Coba lagi dalam {{retryAfterSeconds}} detik.',
   },
   test: {
     title: 'Notifikasi uji',

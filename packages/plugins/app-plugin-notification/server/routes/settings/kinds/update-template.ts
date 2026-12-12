@@ -20,6 +20,7 @@ import {
   manageAccess,
   kindParams,
   access,
+  templateUpdateInput,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
   defineApiRoutes,
@@ -51,7 +52,7 @@ const route: AppApiRouteContribution<
       summary:
         'Update application defaults for a notification kind and language',
       operationId: 'notificationsUpdateKindTemplate',
-      description: manageAccess,
+      description: `Saves the application's title and body for one language; the signed-in user is passed to the kind's owner as who saved them. ${manageAccess}`,
       responses: {
         200: dataResponse(z.literal(true)),
         409: apiErrorResponse(409, 'The default changed since it was read.'),
@@ -59,17 +60,7 @@ const route: AppApiRouteContribution<
       },
     }),
     apiValidator('param', kindParams),
-    apiValidator(
-      'json',
-      z.strictObject({
-        locale: z.string().min(1).max(50),
-        revision: z.number().int().nonnegative(),
-        overrides: z.strictObject({
-          title: z.string().min(1).max(2000).optional(),
-          body: z.string().min(1).max(16000).optional(),
-        }),
-      }),
-    ),
+    apiValidator('json', templateUpdateInput),
     async (context) => {
       const { locale, revision, overrides } = context.req.valid('json');
       const result = await kinds().saveTemplate(
@@ -77,6 +68,7 @@ const route: AppApiRouteContribution<
         locale,
         overrides,
         revision,
+        { userId: context.get('auth')!.user.id },
       );
       if (result === 'unavailable') return kindNotFound(context as Context);
       if (result !== 'saved')

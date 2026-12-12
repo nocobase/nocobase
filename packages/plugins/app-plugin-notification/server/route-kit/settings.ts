@@ -84,6 +84,23 @@ export const deliveryListQuery: z.ZodObject<{
   }),
 });
 
+/** The body of `PUT /notifications/kinds/:kindId/template`; text is trimmed, and blank text is refused. */
+export const templateUpdateInput: z.ZodObject<{
+  locale: z.ZodString;
+  revision: z.ZodNumber;
+  overrides: z.ZodObject<{
+    title: z.ZodOptional<z.ZodString>;
+    body: z.ZodOptional<z.ZodString>;
+  }>;
+}> = z.strictObject({
+  locale: z.string().trim().min(1).max(50),
+  revision: z.number().int().nonnegative(),
+  overrides: z.strictObject({
+    title: z.string().trim().min(1).max(2000).optional(),
+    body: z.string().trim().min(1).max(16000).optional(),
+  }),
+});
+
 /** Reusable retryInput for this plugin's API routes. */
 export const retryInput: z.ZodObject<{ reason: z.ZodString }> = z.strictObject({
   reason: z.string().trim().min(1).max(500).meta({
@@ -202,3 +219,12 @@ export { deliveryParams } from '../routes/settings-schemas.js';
 
 /** Reusable NotificationDeliveryRetryError for this plugin's API routes. */
 export { NotificationDeliveryRetryError } from '../manager.js';
+
+/** Limits a route per signed-in user; `notification.rateLimits` overrides the defaults. */
+export {
+  notificationRateLimit,
+  rateLimitedResponse,
+} from '../rate-limit.js';
+
+/** Reusable NotificationTransportUnavailableError for this plugin's API routes. */
+export { NotificationTransportUnavailableError } from '../manager.js';

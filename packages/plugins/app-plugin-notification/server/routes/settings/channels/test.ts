@@ -15,6 +15,9 @@ import {
   notificationErrorHandler,
   notificationText,
   NotificationChannelTestError,
+  NotificationTransportUnavailableError,
+  notificationRateLimit,
+  rateLimitedResponse,
   notificationRuntimeToken,
   channelParams,
   testResultSchema,
@@ -32,7 +35,7 @@ const route: AppApiRouteContribution<
   AppPluginApplication<NotificationProviderApplicationConfig>
 > = defineApiRoutes<
   AppPluginApplication<NotificationProviderApplicationConfig>
->(({ container }) => {
+>(({ container, config }) => {
   const router = new Hono<SettingsEnv>();
 
   const runtime = () => container.resolve(notificationRuntimeToken);
@@ -41,6 +44,7 @@ const route: AppApiRouteContribution<
     container.resolve(authenticationToken).required(),
     container.resolve(authorizationToken).middleware(),
     access('manage'),
+    notificationRateLimit('channelTest', config),
     describeRoute({
       tags,
       summary: 'Send a test notification',
@@ -50,8 +54,9 @@ const route: AppApiRouteContribution<
         200: dataResponse(testResultSchema),
         400: apiErrorResponse(
           400,
-          'The channel cannot send a test (`NOTIFICATION_CHANNEL_TEST_UNSUPPORTED`) or has no address or device for the administrator (`NOTIFICATION_CHANNEL_NO_RECIPIENT`).',
+          'The channel cannot send a test (`NOTIFICATION_CHANNEL_TEST_UNSUPPORTED`), has no address or device for the administrator (`NOTIFICATION_CHANNEL_NO_RECIPIENT`), or could not start (`NOTIFICATION_TRANSPORT_UNAVAILABLE`).',
         ),
+        429: rateLimitedResponse,
         404: apiErrorResponse(
           404,
           'No enabled channel has this name (`NOTIFICATION_CHANNEL_NOT_FOUND`).',
@@ -75,6 +80,14 @@ const route: AppApiRouteContribution<
           data: { notificationId: sent.notificationId, status: sent.status },
         });
       } catch (error) {
+        if (error instanceof NotificationTransportUnavailableError)
+          throw notificationApiError(context as Context, {
+            status: 'FAILED_PRECONDITION',
+            reason: error.code,
+            key: 'errors.channelUnavailable',
+            params: { name },
+            cause: error,
+          });
         if (!(error instanceof NotificationChannelTestError)) throw error;
         throw notificationApiError(context as Context, {
           status:

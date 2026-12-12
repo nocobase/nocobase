@@ -14,6 +14,9 @@ import {
   notificationApiError,
   notificationErrorHandler,
   NotificationDeliveryRetryError,
+  NotificationTransportUnavailableError,
+  notificationRateLimit,
+  rateLimitedResponse,
   notificationRuntimeToken,
   deliveryLogDetailsSchema,
   deliveryParams,
@@ -32,7 +35,7 @@ const route: AppApiRouteContribution<
   AppPluginApplication<NotificationProviderApplicationConfig>
 > = defineApiRoutes<
   AppPluginApplication<NotificationProviderApplicationConfig>
->(({ container }) => {
+>(({ container, config }) => {
   const router = new Hono<SettingsEnv>();
 
   const runtime = () => container.resolve(notificationRuntimeToken);
@@ -48,6 +51,7 @@ const route: AppApiRouteContribution<
     container.resolve(authenticationToken).required(),
     container.resolve(authorizationToken).middleware(),
     access('manage'),
+    notificationRateLimit('deliveryRetry', config),
     describeRoute({
       tags,
       summary: 'Retry a failed notification delivery',
@@ -61,8 +65,9 @@ const route: AppApiRouteContribution<
         ),
         409: apiErrorResponse(
           409,
-          'The delivery cannot be retried now (`NOTIFICATION_DELIVERY_RETRY_NOT_ALLOWED`).',
+          'The delivery cannot be retried now (`NOTIFICATION_DELIVERY_RETRY_NOT_ALLOWED`), or its channel is disabled or could not start (`NOTIFICATION_TRANSPORT_UNAVAILABLE`).',
         ),
+        429: rateLimitedResponse,
         ...apiErrorResponses,
       },
     }),
@@ -77,8 +82,16 @@ const route: AppApiRouteContribution<
         await runtime().retryDelivery({
           deliveryId,
           reason: context.req.valid('json').reason,
+          requestedBy: context.get('auth')!.user.id,
         });
       } catch (error) {
+        if (error instanceof NotificationTransportUnavailableError)
+          throw notificationApiError(context as Context, {
+            status: 'ABORTED',
+            reason: error.code,
+            key: 'errors.deliveryChannelUnavailable',
+            cause: error,
+          });
         if (!(error instanceof NotificationDeliveryRetryError)) throw error;
         throw notificationApiError(context as Context, {
           status: 'ABORTED',

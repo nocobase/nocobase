@@ -15,6 +15,9 @@ const zhCN: NotificationServerResource = {
     retryReasonRequired: '请填写重试原因。',
     preferenceUnknown: '这种通知没有这个渠道。',
     preferenceRequired: '这种通知总会通过这个渠道发送，不能关闭。',
+    channelUnavailable: '“{{name}}”渠道已停用或无法启动。请检查 config.yml 中的配置和服务器日志。',
+    deliveryChannelUnavailable: '这条投递的渠道已停用或无法启动，暂时不能重试。',
+    rateLimited: '请求过于频繁，请在 {{retryAfterSeconds}} 秒后重试。',
   },
   test: {
     title: '测试通知',

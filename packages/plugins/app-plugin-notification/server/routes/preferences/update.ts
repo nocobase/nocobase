@@ -20,6 +20,8 @@ import {
   errorResponses,
   preferencesInput,
   noStore,
+  notificationRateLimit,
+  rateLimitedResponse,
 } from '@nocobase/app-plugin-notification/server/route-kit/preferences';
 import {
   defineApiRoutes,
@@ -30,7 +32,7 @@ const route: AppApiRouteContribution<
   AppPluginApplication<NotificationProviderApplicationConfig>
 > = defineApiRoutes<
   AppPluginApplication<NotificationProviderApplicationConfig>
->(({ container }) => {
+>(({ container, config }) => {
   const router = new Hono<AuthEnv>();
 
   const runtime = () => container.resolve(notificationRuntimeToken);
@@ -38,6 +40,7 @@ const route: AppApiRouteContribution<
     '/notifications/preferences',
     container.resolve(authenticationToken).required(),
     noStore,
+    notificationRateLimit('preferencesUpdate', config),
     describeRoute({
       tags,
       summary: 'Update my notification preferences',
@@ -49,6 +52,7 @@ const route: AppApiRouteContribution<
           400,
           'An item names a sender-managed kind or an unknown kind or channel type (`NOTIFICATION_PREFERENCE_UNKNOWN`), or one that is always sent (`NOTIFICATION_PREFERENCE_REQUIRED`).',
         ),
+        429: rateLimitedResponse,
         ...errorResponses,
       },
     }),

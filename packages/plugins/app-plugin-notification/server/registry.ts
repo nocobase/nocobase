@@ -16,7 +16,15 @@ import type {
   NotificationConfigInput,
   NotificationExtensionRegistry,
   NotificationProviderDefinition,
+  NotificationRateLimitedAction,
 } from './types.js';
+
+const RATE_LIMITED_ACTIONS: readonly string[] = [
+  'channelTest',
+  'deliveryRetry',
+  'kindPreview',
+  'preferencesUpdate',
+] satisfies readonly NotificationRateLimitedAction[];
 
 /** Collects definitions without creating runtime resources. */
 export class NotificationRegistry implements NotificationExtensionRegistry {
@@ -173,6 +181,31 @@ export class NotificationRegistry implements NotificationExtensionRegistry {
         config.retry.intervalMs < 0)
     )
       throw new Error('Notification retry intervalMs must be an integer >= 0.');
+    if (config.rateLimits !== undefined) {
+      if (
+        !config.rateLimits ||
+        typeof config.rateLimits !== 'object' ||
+        Array.isArray(config.rateLimits)
+      )
+        throw new Error('Notification rateLimits must be an object.');
+      for (const [action, limit] of Object.entries(config.rateLimits)) {
+        if (!RATE_LIMITED_ACTIONS.includes(action))
+          throw new Error(
+            `Notification rateLimits.${action} is not a rate-limited action; use ${RATE_LIMITED_ACTIONS.join(', ')}.`,
+          );
+        if (
+          !limit ||
+          typeof limit !== 'object' ||
+          !Number.isInteger(limit.max) ||
+          limit.max < 1 ||
+          !Number.isInteger(limit.windowMs) ||
+          limit.windowMs < 1
+        )
+          throw new Error(
+            `Notification rateLimits.${action} must have integer max >= 1 and windowMs >= 1.`,
+          );
+      }
+    }
     if (
       !config.channels ||
       typeof config.channels !== 'object' ||

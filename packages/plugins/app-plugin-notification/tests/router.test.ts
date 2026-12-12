@@ -1,5 +1,6 @@
 import { I18nRuntime } from '@nocobase/i18n';
 import { createI18nMiddleware } from '@nocobase/i18n/server';
+import { ApiError } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -77,6 +78,26 @@ describe('notification router', () => {
     });
   });
 
+  it('refuses to build without authentication middleware', () => {
+    const logs = { listDetails: vi.fn(async () => []), get: vi.fn() };
+    expect(() =>
+      createNotificationRouter({ logs } as unknown as RouterOptions),
+    ).toThrow('requires authenticate and authorize middleware');
+  });
+
+  it('answers 403 without the read grant', async () => {
+    const listDetails = vi.fn(async () => []);
+    const router = await localizedRouter({
+      logs: { listDetails, get: vi.fn(async () => undefined) },
+      ...signedIn(false),
+    });
+
+    const response = await router.request('/logs');
+
+    expect(response.status).toBe(403);
+    expect(listDetails).not.toHaveBeenCalled();
+  });
+
   it('pages logs with an opaque token and caps the page size', async () => {
     const log = (id: string, createdAt: string) => ({
       log: {
@@ -132,8 +153,37 @@ describe('notification router', () => {
   });
 });
 
+type RouterOptions = Parameters<typeof createNotificationRouter>[0];
+
+/** Middleware that signs in a fixed user and grants or denies the log. */
+function signedIn(allowed = true): Pick<
+  RouterOptions,
+  'authenticate' | 'authorize'
+> {
+  return {
+    authenticate: async (context, next) => {
+      context.set('auth', { user: { id: 'admin' } } as never);
+      await next();
+    },
+    authorize: async (context, next) => {
+      context.set('authz', {
+        require: async () => {
+          if (!allowed)
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'AUTHORIZATION_DENIED',
+              domain: 'authorization',
+              message: 'Permission denied.',
+            });
+        },
+      } as never);
+      await next();
+    },
+  };
+}
+
 async function localizedRouter(
-  options: Parameters<typeof createNotificationRouter>[0],
+  options: Pick<RouterOptions, 'logs'> & Partial<RouterOptions>,
 ): Promise<Hono> {
   const runtime = new I18nRuntime({
     defaultLocale: 'en-US',
@@ -143,6 +193,6 @@ async function localizedRouter(
   await runtime.init();
   const router = new Hono();
   router.use('*', createI18nMiddleware(runtime));
-  router.route('/', createNotificationRouter(options));
+  router.route('/', createNotificationRouter({ ...signedIn(), ...options }));
   return router;
 }
