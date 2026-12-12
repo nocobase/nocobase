@@ -219,6 +219,72 @@ describe('host navigation guards', () => {
     },
   );
 
+  const sparseAt = (ids: readonly (string | undefined)[], depth: number) => {
+    // A hole, not undefined: `[, 'A']` shows A first, while ['B', 'A'] shows B.
+    const record = { ids: ids.map((id) => id) };
+    ids.forEach((id, index) => {
+      if (id === undefined) delete record.ids[index];
+    });
+    return {
+      pathname: '/main/edit',
+      state: depth > 0 ? overlayEntryState({ record }, depth) : { record },
+    };
+  };
+  it.each([
+    ['replace', [sparseAt([undefined, 'A'], 1)], 0, 2],
+    ['pop', [sparseAt(['B', 'A'], 0), sparseAt([undefined, 'A'], 1)], 1, 0],
+  ] as const)(
+    'asks the page before a %s fills a hole in the page state with another record',
+    async (action, entries, index, depth) => {
+      const leave = vi.fn(() => false);
+      function Page(): ReactElement {
+        const location = useLocation();
+        const navigate = useNavigate();
+        const { ids } = (location.state as { record: { ids: string[] } })
+          .record;
+        const record = ids.find(Boolean) ?? '';
+        const go = (): void => {
+          if (action === 'pop') void navigate(-1);
+          else
+            void navigate(location, {
+              replace: true,
+              state: overlayEntryState({ record: { ids: ['B', 'A'] } }, depth),
+            });
+        };
+        return (
+          <>
+            <output data-testid='record'>{record}</output>
+            <button onClick={go}>Switch</button>
+            <Editor key={record} decide={leave} />
+          </>
+        );
+      }
+      render(
+        <MemoryRouter
+          basename='/main'
+          initialEntries={[...entries]}
+          initialIndex={index}
+        >
+          <NavigationGuardProvider>
+            <Page />
+          </NavigationGuardProvider>
+        </MemoryRouter>,
+      );
+      fireEvent.change(screen.getByRole('textbox'), {
+        target: { value: 'Draft' },
+      });
+      fireEvent.click(screen.getByText('Switch'));
+      await waitFor(() =>
+        expect(leave).toHaveBeenCalledWith(expect.objectContaining({ action })),
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(screen.getByTestId('record')).toHaveTextContent('A');
+      expect(screen.getByRole('textbox')).toHaveValue('Draft');
+    },
+  );
+
   it('compares page state by value and guards states an overlay entry cannot carry', () => {
     const page = { pathname: '/edit', search: '', hash: '' };
     const state = { record: { id: 1, tags: ['a'] } };
@@ -246,6 +312,57 @@ describe('host navigation guards', () => {
           { ...page, state: overlayEntryState(other, 1) },
         ),
       ).toBe(false);
+
+    // A sparse array's hole is not the value in the same slot, in either direction.
+    // eslint-disable-next-line no-sparse-arrays
+    const holed = { ids: [, 'A'] };
+    const filled = { ids: ['B', 'A'] };
+    expect(
+      isOverlayEntryChange(
+        { ...page, state: overlayEntryState(holed, 1) },
+        { ...page, state: overlayEntryState(filled, 2) },
+      ),
+    ).toBe(false);
+    expect(
+      isOverlayEntryChange(
+        { ...page, state: overlayEntryState(filled, 1) },
+        { ...page, state: holed },
+      ),
+    ).toBe(false);
+    expect(
+      isOverlayEntryChange(
+        { ...page, state: holed },
+        { ...page, state: structuredClone(overlayEntryState(holed, 1)) },
+      ),
+    ).toBe(true);
+
+    // A cyclic state compares by value against its clone instead of overflowing the stack.
+    const cyclic: Record<string, unknown> = { record: 'A' };
+    cyclic.self = cyclic;
+    const clone = (depth: number) =>
+      structuredClone(
+        depth > 0 ? overlayEntryState(cyclic, depth) : { ...cyclic },
+      );
+    expect(
+      isOverlayEntryChange(
+        { ...page, state: clone(1) },
+        { ...page, state: clone(2) },
+      ),
+    ).toBe(true);
+    expect(
+      isOverlayEntryChange(
+        { ...page, state: clone(1) },
+        { ...page, state: clone(0) },
+      ),
+    ).toBe(true);
+    const other = clone(0);
+    (other.self as Record<string, unknown>).record = 'B';
+    expect(
+      isOverlayEntryChange(
+        { ...page, state: clone(1) },
+        { ...page, state: other },
+      ),
+    ).toBe(false);
   });
 
   it.each([

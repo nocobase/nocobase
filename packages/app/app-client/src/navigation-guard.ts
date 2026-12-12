@@ -63,28 +63,44 @@ function pageState(state: unknown): unknown {
   return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
+/** The most object pairs one comparison visits; a larger state is not judged equal, so the guards decide. */
+const MAX_COMPARED_PAIRS = 10_000;
+
 /**
  * Structural equality of history states. Browsers store a structured clone, so an entry reached by Back holds an equal
- * copy, not the same object. Only plain objects, arrays and primitives compare by value; any other object is equal only
- * to itself, which errs towards asking the guards.
+ * copy, not the same object. Plain objects and arrays compare by their own keys and values, so a sparse array's hole
+ * differs from a value in the same slot; primitives compare with `Object.is`; any other object is equal only to
+ * itself. A pair of objects already compared, including one reached again through a cycle, is not compared twice, and
+ * a state too large to compare counts as different. Every doubt errs towards asking the guards.
  */
 function sameState(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
-      return false;
-    return a.every((item, index) => sameState(item, b[index]));
-  }
-  if (!isPlainObject(a) || !isPlainObject(b)) return false;
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every(
-      (key) =>
-        Object.prototype.hasOwnProperty.call(b, key) &&
-        sameState(a[key], b[key]),
-    )
-  );
+  const compared = new Map<object, Set<object>>();
+  let budget = MAX_COMPARED_PAIRS;
+  const same = (x: unknown, y: unknown): boolean => {
+    if (Object.is(x, y)) return true;
+    const array = Array.isArray(x);
+    if (array !== Array.isArray(y)) return false;
+    if (!array && (!isPlainObject(x) || !isPlainObject(y))) return false;
+    const left = x as Record<string, unknown>;
+    const right = y as Record<string, unknown>;
+    const seen = compared.get(left);
+    // A pair under comparison or already found equal: a difference would already have ended the comparison.
+    if (seen?.has(right)) return true;
+    if (--budget < 0) return false;
+    if (seen) seen.add(right);
+    else compared.set(left, new Set([right]));
+    if (array && left.length !== right.length) return false;
+    const keys = Object.keys(left);
+    return (
+      keys.length === Object.keys(right).length &&
+      keys.every(
+        (key) =>
+          Object.prototype.hasOwnProperty.call(right, key) &&
+          same(left[key], right[key]),
+      )
+    );
+  };
+  return same(a, b);
 }
 
 /**
