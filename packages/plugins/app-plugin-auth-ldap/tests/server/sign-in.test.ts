@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -55,6 +56,20 @@ import { FakeDirectory, type FakeEntry } from '../helpers/fake-directory.js';
 
 const SECRET = 'service-account-secret-never-returned';
 
+/** A client certificate with an encrypted key, given inline, whose key and passphrase must never come back. */
+const CLIENT_FIXTURES = path.resolve(
+  import.meta.dirname,
+  '../fixtures/client-certificate',
+);
+const CLIENT_KEY = readFileSync(
+  path.join(CLIENT_FIXTURES, 'client-encrypted.key'),
+  'utf8',
+);
+const KEY_PASSPHRASE = 'Client-Key-Passphrase-Never-Returned';
+/** A line of the key's body, recognizable wherever the key would leak. */
+const KEY_MARKER = CLIENT_KEY.split('\n')[1]!;
+const SECRETS = [SECRET, KEY_MARKER, KEY_PASSPHRASE];
+
 /** The code defaults every test starts from; a test changes them through the configuration file and a reload. */
 const BASE: LdapConfig = {
   enabled: true,
@@ -62,6 +77,11 @@ const BASE: LdapConfig = {
   bindDn: 'CN=svc-nocobase,CN=Users,DC=example,DC=test',
   bindPassword: SECRET,
   userSearch: { base: 'DC=example,DC=test' },
+  tls: {
+    cert: readFileSync(path.join(CLIENT_FIXTURES, 'client.pem'), 'utf8'),
+    key: CLIENT_KEY,
+    passphrase: KEY_PASSPHRASE,
+  },
 };
 
 const directory = new FakeDirectory();
@@ -315,6 +335,7 @@ describe('signing in with a directory account', () => {
         'Leaked-Diagnostic',
         'Typed-Password-1',
         'forged log line',
+        ...SECRETS,
       ]) {
         expect(text).not.toContain(leaked);
         expect(lines).not.toContain(leaked);
@@ -1833,7 +1854,7 @@ describe('the administrator routes', () => {
     const settings = await admin.fetch('/authLdap/settings');
     expect(settings.status).toBe(200);
     const text = await settings.text();
-    expect(text).not.toContain(SECRET);
+    for (const secret of SECRETS) expect(text).not.toContain(secret);
     expect(JSON.parse(text)).toMatchObject({
       data: {
         enabled: true,
@@ -1854,7 +1875,32 @@ describe('the administrator routes', () => {
     const result = await tested.text();
     expect(tested.status).toBe(200);
     expect(tested.headers.get('cache-control') ?? '').not.toContain('public');
-    expect(result).not.toContain(SECRET);
+    for (const secret of SECRETS) expect(result).not.toContain(secret);
+    // Nor in what the browser may read, nor in the API document.
+    const published = JSON.stringify(
+      (
+        testApp.application.config as unknown as {
+          publicValues(): Record<string, unknown>;
+        }
+      ).publicValues(),
+    );
+    const swagger = await (await admin.fetch('/swagger')).text();
+    for (const secret of SECRETS) {
+      expect(published).not.toContain(secret);
+      expect(swagger).not.toContain(secret);
+    }
+    // A reload the key cannot be read with is refused with a message that quotes neither.
+    const refused = await setLdapConfig(testApp, {
+      tls: { passphrase: 'Wrong-Passphrase-Never-Returned' },
+    }).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    await setLdapConfig(testApp, undefined);
+    const serialized = `${String(refused)} ${JSON.stringify(refused)}`;
+    expect(serialized).toMatch(/tls\.key/u);
+    for (const secret of [...SECRETS, 'Wrong-Passphrase-Never-Returned'])
+      expect(serialized).not.toContain(secret);
     expect(JSON.parse(result)).toMatchObject({
       data: {
         ok: true,
