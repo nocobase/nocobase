@@ -379,13 +379,19 @@ it.each([403, 404])(
   },
 );
 
-it('marks a renewal pending until the server confirms it, so the settings page sends it again', async () => {
+it('marks a renewal pending until the server confirms it, then remembers the device the server kept', async () => {
   const storage = memoryIndexedDB();
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    // The server merged the endpoint into another device of the same person and answers with that device's ID.
     .mockResolvedValueOnce(
-      new Response(JSON.stringify({ data: { id: 'laptop' } }), {
+      new Response(JSON.stringify({ data: { id: 'merged-laptop' } }), {
+        status: 200,
+      }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { id: 'merged-laptop' } }), {
         status: 200,
       }),
     );
@@ -416,5 +422,14 @@ it('marks a renewal pending until the server confirms it, so the settings page s
   await dispatch('pushsubscriptionchange', {});
   expect(await stored()).toMatchObject({ deviceId: 'laptop', pending: true });
   await dispatch('pushsubscriptionchange', {});
-  expect(await stored()).toMatchObject({ deviceId: 'laptop', pending: false });
+  expect(await stored()).toMatchObject({
+    deviceId: 'merged-laptop',
+    pending: false,
+  });
+  // The next renewal replaces the device the server kept, not the one it removed.
+  await dispatch('pushsubscriptionchange', {});
+  const [, init] = fetch.mock.calls[2]! as unknown as [URL, RequestInit];
+  expect(JSON.parse(init.body as string)).toMatchObject({
+    replaces: 'merged-laptop',
+  });
 });

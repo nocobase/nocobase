@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { injectSpaRuntimeHtml } from '@nocobase/app-server/spa';
 import { describe, expect, it } from 'vitest';
 
 const html = readFileSync(
@@ -57,4 +58,22 @@ describe('bootstrap loading in index.html', () => {
       /prefers-reduced-motion: reduce\)\s*\{\s*\.app-bootstrap-loading \.nocobase-loading-orbit\s*\{\s*animation: none;/u,
     );
   });
+});
+
+describe('web app manifest link in index.html', () => {
+  // The server answers the manifest under the application's mount path, so the page must name it relative to that
+  // path; an absolute `/manifest.webmanifest` would ask the origin root, which is another application or nothing.
+  it.each([
+    ['', '/manifest.webmanifest'],
+    ['/main', '/main/manifest.webmanifest'],
+  ])(
+    'points at the manifest of the application mounted at "%s"',
+    (publicBasePath, href) => {
+      const rendered = injectSpaRuntimeHtml(html, { publicBasePath });
+
+      expect(rendered.match(/<link rel="manifest"[^>]*>/gu)).toEqual([
+        `<link rel="manifest" href="${href}" />`,
+      ]);
+    },
+  );
 });

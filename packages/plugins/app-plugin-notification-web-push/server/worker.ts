@@ -257,7 +257,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       const saved = (await response.json())?.data;
       if (typeof saved?.id !== 'string') return;
       await store('nocobase:push-device', 'device', (devices) =>
-        devices.put({ ...device, pending: false }),
+        devices.put({ ...device, deviceId: saved.id, pending: false }),
       );
       // An open page updates which device is this browser.
       for (const client of await self.clients.matchAll({
