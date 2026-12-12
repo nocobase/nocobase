@@ -6,12 +6,109 @@
  * This project is dual-licensed under AGPL-3.0 and NocoBase Commercial License.
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
-import { ACL } from '..';
+import { ACL, mergeRole, predicate } from '..';
 describe('multiple roles merge', () => {
   let acl: ACL;
   beforeEach(() => {
     acl = new ACL();
   });
+  test('should inherit general actions per resource in either role order', () => {
+    acl.setStrategyResources(['notices', 'employees']);
+    const manager = acl.define({
+      role: 'manager',
+      strategy: { actions: ['create:all', 'update', 'destroy:own'] },
+      actions: { 'employees:view': {} },
+    });
+    const staff = acl.define({
+      role: 'staff',
+      actions: {
+        'notices:view': {},
+        'notices:destroy': { filter: { archived: true } },
+        'settings:view': {},
+      },
+    });
+
+    for (const roles of [
+      [manager, staff],
+      [staff, manager],
+    ]) {
+      expect(mergeRole(roles).actions).toEqual({
+        'employees:view': {},
+        'notices:view': {},
+        'notices:create': {},
+        'notices:update': {},
+        'notices:destroy': { filter: { $or: expect.arrayContaining([predicate.own.filter, { archived: true }]) } },
+        'settings:view': {},
+      });
+    }
+  });
+
+  test('should preserve all conditions on an explicit scope when adding inherited own records', () => {
+    const filter = { status: 'draft', $or: [{ team: 'support' }, { team: 'sales' }] };
+    const owner = acl.define({ role: 'owner', strategy: { actions: ['update:own'] } });
+    const editor = acl.define({ role: 'editor', actions: { 'notices:update': { filter }, 'tasks:view': {} } });
+
+    for (const roles of [
+      [owner, editor],
+      [editor, owner],
+    ]) {
+      const actions = mergeRole(roles).actions;
+      expect(actions['notices:update'].filter.$or).toHaveLength(2);
+      expect(actions['notices:update'].filter.$or).toEqual(expect.arrayContaining([filter, predicate.own.filter]));
+      expect(actions['tasks:update']).toEqual(predicate.own);
+    }
+  });
+
+  test.each(['view', 'destroy', 'export'])('should merge %s scopes independently across three roles', (action) => {
+    acl.setAvailableAction(action);
+    const draft = { status: 'draft' };
+    const editor = acl.define({ role: 'editor', actions: { [`notices:${action}`]: { filter: draft } } });
+    const owner = acl.define({ role: 'owner', strategy: { actions: [`${action}:own`] } });
+    const manager = acl.define({
+      role: 'manager',
+      strategy: { actions: [action] },
+      actions: { 'notices:create': {} },
+    });
+    for (const roles of [
+      [manager, owner, editor],
+      [editor, owner, manager],
+    ]) {
+      const actions = mergeRole(roles).actions;
+      const filter = actions[`notices:${action}`].filter;
+      expect(filter.$or).toEqual(expect.arrayContaining([draft, predicate.own.filter]));
+      expect(filter.$or).toHaveLength(2);
+      expect(actions['notices:update']).toBeUndefined();
+    }
+
+    manager.revokeResource('notices');
+    expect(mergeRole([manager, owner, editor]).actions[`notices:${action}`]).toEqual({});
+  });
+
+  test('should union create fields and apply a general create grant only on inherited collections', () => {
+    acl.setAvailableAction('create', { onNewRecord: true });
+    const first = acl.define({ role: 'first', actions: { 'notices:create': { fields: ['title'] } } });
+    const second = acl.define({ role: 'second', actions: { 'notices:create': { fields: ['body'] } } });
+    const manager = acl.define({ role: 'manager', strategy: { actions: ['create'] }, actions: { 'notices:view': {} } });
+    const fields = mergeRole([manager, first, second]).actions['notices:create'].whitelist;
+    expect(fields.sort()).toEqual(['body', 'title']);
+    manager.revokeResource('notices');
+    expect(mergeRole([manager, first, second]).actions['notices:create']).toEqual({});
+  });
+
+  test('should inherit registered actions from a named wildcard strategy', () => {
+    acl.setAvailableAction('view');
+    acl.setAvailableAction('update');
+    acl.setAvailableStrategy('all', { actions: '*' });
+    const manager = acl.define({ role: 'manager', strategy: 'all', actions: { 'employees:view': {} } });
+    const staff = acl.define({ role: 'staff', actions: { 'notices:view': {} } });
+
+    expect(mergeRole([manager, staff]).actions).toEqual({
+      'employees:view': {},
+      'notices:view': {},
+      'notices:update': {},
+    });
+  });
+
   describe('filter merge', () => {
     test('should allow all(params:{}) when filter1 = undefined, filter2 is not exists', () => {
       acl.setAvailableAction('edit', {

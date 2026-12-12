@@ -8,6 +8,7 @@
  */
 import { assign } from '@nocobase/utils';
 import _ from 'lodash';
+import { predicate } from '../acl-available-strategy';
 import { ACLRole } from '../acl-role';
 
 export function mergeRole(roles: ACLRole[]) {
@@ -30,63 +31,60 @@ export function mergeRole(roles: ACLRole[]) {
     }
   }
   result.snippets = mergeRoleSnippets(allSnippets);
-  adjustActionByStrategy(roles, result);
+  applyInheritedActions(roles, result.resources ?? [], result.actions);
   return result;
 }
 
-/**
- * When merging permissions from multiple roles, if strategy.actions allows certain actions, then those actions have higher priority.
- * For example, [
- * {
- *  actions: {
- *    'users:view': {...},
- *    'users:create': {...}
- *  },
- *  strategy: {
- *    actions: ['view']
- *  }
- * }]
- * finally result: [{
- *  actions: {
- *    'users:create': {...},
- *    'users:view': {} // all view
- * },
- * {
- *  strategy: {
- *    actions: ['view']
- * }]
- **/
-function adjustActionByStrategy(
-  roles,
-  result: {
-    actions?: Record<string, object>;
-    strategy?: { actions?: string[] };
-    resources?: string[];
-  },
-) {
-  const { actions, strategy } = result;
-  const actionSet = getAdjustActions(roles);
-  if (!_.isEmpty(actions) && !_.isEmpty(strategy?.actions) && !_.isEmpty(result.resources)) {
-    for (const resource of result.resources) {
-      for (const action of strategy.actions) {
-        if (actionSet.has(action)) {
-          actions[`${resource}:${action}`] = {};
+function applyInheritedActions(roles: ACLRole[], resources: string[], actions: Record<string, object>) {
+  if (!resources.length) {
+    return;
+  }
+  // A general grant applies everywhere except on collections excluded by every role that supplies it.
+  const exclusions = new Map<string, { own?: Set<string>; all?: Set<string> }>();
+  for (const role of roles) {
+    const strategy = role.getStrategy();
+    if (!strategy) {
+      continue;
+    }
+    const scopes = strategy.actionsAsObject ?? {};
+    const actionNames = strategy.options.actions === '*' ? role.acl.getAvailableActions().keys() : Object.keys(scopes);
+    const isExcluded = (resource: string) => role.resources.has(resource) || !role.acl.isStrategyResource(resource);
+    for (const action of actionNames) {
+      const scope = scopes[action] || 'all';
+      if (scope !== 'all' && scope !== 'own') {
+        continue;
+      }
+      // The permission editor only offers record scopes for actions on existing records.
+      if (scope === 'own' && role.acl.getAvailableAction(action)?.options.onNewRecord) {
+        continue;
+      }
+      let byScope = exclusions.get(action);
+      if (!byScope) {
+        byScope = {};
+        exclusions.set(action, byScope);
+      }
+      const excluded = byScope[scope];
+      if (!excluded) {
+        byScope[scope] = new Set(resources.filter(isExcluded));
+      } else {
+        for (const resource of excluded) {
+          if (!isExcluded(resource)) excluded.delete(resource);
         }
       }
     }
   }
-}
 
-function getAdjustActions(roles: ACLRole[]) {
-  const actionSet = new Set<string>();
-  for (const role of roles) {
-    const jsonRole = role.toJSON();
-    // Within the same role, actions have higher priority than strategy.actions.
-    if (!_.isEmpty(jsonRole.strategy?.['actions']) && _.isEmpty(jsonRole.actions)) {
-      jsonRole.strategy['actions'].forEach((x) => !x.includes('own') && actionSet.add(x));
+  for (const [action, { all, own }] of exclusions) {
+    for (const resource of resources) {
+      const key = `${resource}:${action}`;
+      if (all && !all.has(resource)) {
+        actions[key] = {};
+      } else if (own && !own.has(resource)) {
+        const params = _.cloneDeep(predicate.own);
+        actions[key] = actions[key] ? mergeAclActionParams(actions[key], params) : params;
+      }
     }
   }
-  return actionSet;
 }
 
 function mergeRoleNames(sourceRoleNames, newRoleName) {
@@ -225,18 +223,10 @@ export function mergeAclActionParams(sourceParams, targetParams) {
       if (_.isEmpty(x) || _.isEmpty(y)) {
         return {};
       }
-      const xHasOr = _.has(x, '$or'),
-        yHasOr = _.has(y, '$or');
-      let $or = [x, y];
-      if (xHasOr && !yHasOr) {
-        $or = [...x.$or, y];
-      } else if (!xHasOr && yHasOr) {
-        $or = [x, ...y.$or];
-      } else if (xHasOr && yHasOr) {
-        $or = [...x.$or, ...y.$or];
-      }
-
-      return { $or: _.uniqWith($or, _.isEqual) };
+      // Flatten a standalone $or only. Sibling conditions must stay together in their original branch.
+      const branches = (filter) =>
+        Object.keys(filter).length === 1 && Array.isArray(filter.$or) ? filter.$or : [filter];
+      return { $or: _.uniqWith([...branches(x), ...branches(y)], _.isEqual) };
     },
     fields: andMerge,
     whitelist: andMerge,

@@ -71,6 +71,28 @@ describe('ACL', () => {
     expect(notOk).toBe(false);
   });
 
+  it.each(['view', 'update'])('respects record and field restrictions for scoped %s forms', async (actionName) => {
+    const acl = new ACL(new FlowEngine());
+    const filter = { createdById: '{{ ctx.state.currentUser.id }}' };
+    const options = { dataSourceKey: 'main', resourceName: 'posts', actionName, fields: ['body'] };
+    const allowedActions = { [actionName]: [1] };
+    const setActionParams = (params: Record<string, unknown>) => {
+      acl.setData({ resources: ['posts'], actions: { [`posts:${actionName}`]: params } });
+    };
+
+    setActionParams({ filter });
+    expect(await acl.aclCheck(options)).toBe(true);
+    expect(await acl.aclCheck({ ...options, allowedActions, recordPkValue: 1 })).toBe(true);
+    expect(await acl.aclCheck({ ...options, allowedActions, recordPkValue: 2 })).toBe(false);
+
+    const fieldKey = actionName === 'view' ? 'fields' : 'whitelist';
+    setActionParams({ filter, [fieldKey]: ['title'] });
+    expect(await acl.aclCheck(options)).toBe(false);
+    expect(await acl.aclCheck({ ...options, fields: ['title'] })).toBe(true);
+    setActionParams({ filter, [fieldKey]: [] });
+    expect(await acl.aclCheck(options)).toBe(false);
+  });
+
   it('checks record update scope before field permission', () => {
     const payload = {
       data: {
