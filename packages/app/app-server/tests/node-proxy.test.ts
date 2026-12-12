@@ -624,7 +624,7 @@ describe('standalone proxy', () => {
       const lookup = vi.fn(fixedLookup('127.0.0.1'));
       const { app, url } = await startProxy(
         () => target,
-        (headers) => headers.set('host', target.host),
+        undefined,
         () => lookup,
       );
       if (transport === 'http') {
@@ -687,7 +687,7 @@ describe('standalone proxy', () => {
       try {
         const { app, url } = await startProxy(
           () => target,
-          (headers) => headers.set('host', target.host),
+          undefined,
           () => lookup,
         );
         if (transport === 'https') {
@@ -706,6 +706,70 @@ describe('standalone proxy', () => {
         );
         expect(servernames).toEqual([hostname]);
         if (trusted) expect(received?.headers.host).toBe(target.host);
+        else expect(received).toBeUndefined();
+      } finally {
+        setDefaultCACertificates(previousCertificates);
+      }
+    },
+  );
+
+  it.each([
+    ['https', 'server-cert', true],
+    ['wss', 'server-cert', true],
+    ['https', 'wrong-host-cert', false],
+    ['wss', 'wrong-host-cert', false],
+  ] as const)(
+    'verifies %s against the upstream name, not the entry name, when the lookup hook chose the address (%s)',
+    async (transport, certificate, trusted) => {
+      // The upstream is localhost; the browser reached the proxy as wrong.example.invalid. `server-cert` names only the
+      // upstream and `wrong-host-cert` only the entry, both signed by the trusted test CA.
+      const entry = 'wrong.example.invalid';
+      let received: IncomingMessage | undefined;
+      const servernames: string[] = [];
+      const upstream = https.createServer(
+        {
+          key: tlsFixture('server-key'),
+          cert: tlsFixture(certificate),
+          SNICallback: (servername, callback) => {
+            servernames.push(servername);
+            callback(null);
+          },
+        },
+        (req, res) => {
+          received = req;
+          res.end('secure child');
+        },
+      );
+      upstream.on('upgrade', (req, socket) => {
+        received = req;
+        socket.end(
+          'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+        );
+      });
+      const address = await listen(upstream);
+      const target = new URL(`https://localhost:${address.port}`);
+      const previousCertificates = getCACertificates();
+      setDefaultCACertificates([...previousCertificates, tlsFixture('ca')]);
+      try {
+        const { app, url } = await startProxy(
+          () => target,
+          undefined,
+          () => fixedLookup('127.0.0.1'),
+        );
+        if (transport === 'https') {
+          const response = await app.fetch(new Request(`http://${entry}/crm/`));
+          expect(response.status).toBe(trusted ? 200 : 502);
+        } else {
+          const response = await upgrade(url, '/crm/ws', url, entry);
+          response.socket?.destroy();
+          expect(response.status).toBe(trusted ? 101 : 503);
+        }
+        expect(servernames).toEqual(['localhost']);
+        if (trusted)
+          expect(received?.headers).toMatchObject({
+            host: target.host,
+            'x-forwarded-host': entry,
+          });
         else expect(received).toBeUndefined();
       } finally {
         setDefaultCACertificates(previousCertificates);
@@ -860,6 +924,7 @@ function upgrade(
   origin: string,
   pathname: string,
   browserOrigin: string,
+  host?: string,
 ): Promise<{
   status: number;
   headers: IncomingMessage['headers'];
@@ -870,6 +935,7 @@ function upgrade(
     const req = httpRequest(new URL(pathname, origin), {
       agent: false,
       headers: {
+        ...(host ? { host } : {}),
         connection: 'Upgrade',
         upgrade: 'websocket',
         'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',

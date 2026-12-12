@@ -6,7 +6,7 @@ import {
   type RequestOptions,
 } from 'node:http';
 import { Agent as HttpsAgent, request as httpsRequest } from 'node:https';
-import type { LookupFunction } from 'node:net';
+import { isIP, type LookupFunction } from 'node:net';
 import { Duplex, Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -32,9 +32,10 @@ export interface NodeServerProxyOptions {
   ) => void | Promise<void>;
   /**
    * Choose how a resolved target's host name becomes the address actually connected to, for both HTTP requests and
-   * WebSocket upgrades. Undefined keeps the default DNS lookup. The returned function is used for the TCP connection
-   * only: the request still names the target's host, so the Host header, TLS SNI and certificate verification use that
-   * name. Node skips the lookup for an IP literal. Return a stable function: each distinct one keeps its own connection
+   * WebSocket upgrades. Undefined keeps the default DNS lookup and the entry's Host header. The returned function is
+   * used for the TCP connection only, and the request then names the target: its Host header, TLS SNI and certificate
+   * verification use the target's host, while X-Forwarded-Host keeps the entry's. Node skips the lookup for an IP
+   * literal. Return a stable function: each distinct one keeps its own connection
    * pool, so a connection made with one lookup is never reused by a request that asked for another.
    */
   readonly lookup?: (
@@ -276,7 +277,18 @@ export class NodeServerProxy {
     const secure = target.protocol === 'https:';
     const outgoing = (secure ? httpsRequest : httpRequest)(target, {
       ...options,
-      ...(lookup ? { lookup } : {}),
+      ...(lookup
+        ? {
+            lookup,
+            // The upstream is addressed by its own name: Node derives TLS SNI and the certificate name from the Host
+            // header, so an entry Host left in place would make the entry's certificate pass for the upstream. The
+            // entry stays in X-Forwarded-Host. An IP literal sends no SNI and is verified as that address.
+            headers: { ...options.headers, host: target.host },
+            servername: isIP(target.hostname.replace(/^\[|\]$/g, ''))
+              ? ''
+              : target.hostname,
+          }
+        : {}),
       agent: secure ? agents.https : agents.http,
     });
     this.requests.add(outgoing);
