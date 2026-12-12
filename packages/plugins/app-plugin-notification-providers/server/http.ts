@@ -118,12 +118,33 @@ export async function readProviderJson(
   return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
 }
 
+const HOST_NAME =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
+
+/**
+ * A provider API host exactly as configured, checked before any URL is built from it: a host name under
+ * `allowedHost` and nothing else, because a port, path, query or dot segment would be normalized away by URL parsing
+ * while the raw value is still used to sign the request.
+ */
+export function endpointHost(
+  value: unknown,
+  field: string,
+  allowedHost: string,
+): string {
+  if (typeof value !== 'string' || !HOST_NAME.test(value))
+    throw new Error(
+      `${field} must be a host name only, without a scheme, port, path or query.`,
+    );
+  const host = value.toLowerCase();
+  if (host !== allowedHost && !host.endsWith(`.${allowedHost}`))
+    throw new Error(`Provider URL host "${host}" is not allowed.`);
+  return value;
+}
+
 export function validateHttpUrl(
   url: string,
   options: {
     readonly allowedHosts?: readonly string[];
-    /** An API host: no path, query or fragment beyond the root. */
-    readonly hostOnly?: boolean;
   } = {},
 ): void {
   const parsed = new URL(url);
@@ -133,8 +154,6 @@ export function validateHttpUrl(
     throw new Error('Provider URL must not contain embedded credentials.');
   if (parsed.port) throw new Error('Provider URL must not set a port.');
   if (parsed.hash) throw new Error('Provider URL must not contain a fragment.');
-  if (options.hostOnly && (parsed.pathname !== '/' || parsed.search))
-    throw new Error('Provider endpoint must be a host name only.');
   if (
     options.allowedHosts &&
     !options.allowedHosts.some(

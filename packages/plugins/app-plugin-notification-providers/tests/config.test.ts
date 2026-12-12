@@ -4,6 +4,7 @@ import {
   AppConfigInvalidError,
   buildVariablesManifest,
   envString,
+  isSecret,
   type AppConfigFactory,
   type ConfigValidator,
 } from '@nocobase/app-server/config';
@@ -292,6 +293,8 @@ describe('notification email configuration migration', () => {
       'aliyun-access-key-secret-0007',
       'tencent-secret-id-0008',
       'tencent-secret-key-0009',
+      'dotted-feishu-token-0010',
+      'dotted-access-key-id-0011',
     ];
     const channels = {
       'ops-feishu': {
@@ -325,6 +328,18 @@ describe('notification email configuration migration', () => {
         },
         tencent: { secretId: credentials[7], secretKey: credentials[8] },
       },
+      // A name with a dot is split into two path segments.
+      'ops.cn': {
+        type: 'feishu-webhook',
+        webhookUrl: `https://open.feishu.cn/open-apis/bot/v2/hook/${credentials[9]}`,
+      },
+      'sms.backup': {
+        type: 'sms',
+        service: 'aliyun',
+        signName: 'Example',
+        templates: { code: { templateId: 'SMS_1' } },
+        aliyun: { accessKeyId: credentials[10], accessKeySecret: 'k-0012' },
+      },
     };
     const config = new AppConfig().load({
       name: 'notification-secrets',
@@ -350,9 +365,23 @@ describe('notification email configuration migration', () => {
     ]);
     for (const credential of credentials)
       expect(shown).not.toContain(credential);
+    // `nocobase config get` asks the same section rules for each path it reads.
+    const rules = {
+      secret: defineMailChannelsConfig({ defaults: { channels: {} } }).rules!
+        .secret!,
+    };
+    for (const path of [
+      'channels.ops.cn.webhookUrl',
+      'channels.sms.backup.aliyun.accessKeyId',
+      'channels.a.b.c.tencent.secretId',
+    ])
+      expect(isSecret(rules, path)).toBe(true);
+    expect(isSecret(rules, 'channels.ops.cn.type')).toBe(false);
     expect(config.desired()).toMatchObject({
       notification: {
         channels: {
+          // Ordinary settings stay readable.
+          'sms.backup': { service: 'aliyun', signName: 'Example' },
           'ops-feishu': { webhookUrl: '[redacted]', secret: '[redacted]' },
           'login-sms': {
             service: 'aliyun',

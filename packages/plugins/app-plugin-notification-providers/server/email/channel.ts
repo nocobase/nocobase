@@ -93,16 +93,23 @@ export function createEmailChannelDefinition(): NotificationChannelDefinition<
   };
 }
 
-const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/;
-/** A display name followed by an address in angle brackets, such as `Jane Doe <jane@example.com>`. */
-const NAMED_ADDRESS = /^[^<>\r\n]*<([^<>]+)>$/;
+/** One mailbox: no list, group, comment, quote or route characters a parser could split on. */
+const ADDRESS = /^[^\s@<>,;:"()[\]\\]+@[^\s@<>,;:"()[\]\\]+$/;
+/**
+ * One mailbox with a display name: either quoted, as in `"Doe, Jane" <jane@example.com>`, or plain words without any
+ * character that starts another address, a group or a comment, as in `Jane Doe <jane@example.com>`.
+ */
+const NAMED_ADDRESS =
+  /^(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|[^",;:@<>()[\]\\\r\n]*)\s*<([^<>]+)>$/;
 
-/** A bare address or one with a display name, as SMTP and Resend both accept. */
+/**
+ * Exactly one address, bare or with a display name, as SMTP and Resend both accept. A value an address-list parser
+ * would read as several recipients, such as `a@example.com, Team <b@example.com>`, is refused.
+ */
 function isEmail(value: string): boolean {
-  if (value.length > 320) return false;
-  const trimmed = value.trim();
-  if (trimmed !== value) return false;
-  return ADDRESS.test(NAMED_ADDRESS.exec(trimmed)?.[1] ?? trimmed);
+  if (value.length > 320 || value.trim() !== value) return false;
+  const named = NAMED_ADDRESS.exec(value);
+  return ADDRESS.test(named ? named[1] : value);
 }
 
 /** Recipient and message of every email channel; the sending provider comes from configuration. */

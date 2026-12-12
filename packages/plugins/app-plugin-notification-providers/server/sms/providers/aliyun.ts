@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 
 import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
 
-import { validateHttpUrl } from '../../http.js';
+import { endpointHost } from '../../http.js';
 import { secretItem, settingItem } from '../../summary.js';
 import { SmsProviderError, type SmsErrorCode } from '../errors.js';
 import { field, postToProvider, refusalCode, text } from '../http.js';
@@ -123,7 +123,11 @@ export function createAliyunSmsProvider(
 ): SmsProvider {
   const now = dependencies.now ?? (() => new Date());
   const nonce = dependencies.nonce ?? randomUUID;
-  const endpoint = options.endpoint ?? DEFAULT_ENDPOINT;
+  const endpoint = endpointHost(
+    options.endpoint ?? DEFAULT_ENDPOINT,
+    'aliyun.endpoint',
+    'aliyuncs.com',
+  );
   return {
     async send(input: SmsSendInput): Promise<SmsSendReceipt> {
       const parameters: Record<string, string> = {
@@ -193,14 +197,8 @@ export const aliyunSmsService: SmsProviderDefinition<AliyunSmsOptions> = {
     const record = options as Record<string, unknown>;
     requireText(record, 'accessKeyId', 'aliyun');
     requireText(record, 'accessKeySecret', 'aliyun');
-    if (record.endpoint !== undefined) {
-      if (typeof record.endpoint !== 'string')
-        throw new Error('aliyun.endpoint must be a host name.');
-      validateHttpUrl(`https://${record.endpoint}/`, {
-        allowedHosts: ['aliyuncs.com'],
-        hostOnly: true,
-      });
-    }
+    if (record.endpoint !== undefined)
+      endpointHost(record.endpoint, 'aliyun.endpoint', 'aliyuncs.com');
   },
   summarize(options): readonly ChannelConfigSummaryItem[] {
     const record = options as Record<string, unknown>;

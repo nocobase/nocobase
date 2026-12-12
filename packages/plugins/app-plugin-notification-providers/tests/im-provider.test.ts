@@ -376,6 +376,28 @@ describe('IM webhook Markdown and limits', () => {
     expect(pulled).toBeLessThan(10);
   });
 
+  it.each([
+    [
+      'POST /open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
+      'POST /open-apis/bot/v2/hook/[redacted] returned 400',
+    ],
+    [
+      'request failed: Authorization: Bearer sk-live-abcdef123456',
+      'request failed: Authorization: [redacted]',
+    ],
+    [
+      '{"authorization":"Basic dXNlcjpwYXNz"}',
+      '{"authorization":"[redacted]"}',
+    ],
+    [
+      'AccessKeyId=LTAI5tExample123 SecretId: AKIDexample456 signature=abc',
+      'AccessKeyId=[redacted] SecretId: [redacted] signature=[redacted]',
+    ],
+    ['upstream said Bearer abc.def.ghi', 'upstream said Bearer [redacted]'],
+  ])('redacts credentials outside a full URL: %s', (input, expected) => {
+    expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe(expected);
+  });
+
   it('redacts webhook tokens in a URL path or query from error messages', () => {
     const message = sanitizeProviderErrorMessage(
       new Error(

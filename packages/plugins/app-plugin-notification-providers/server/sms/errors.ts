@@ -11,6 +11,7 @@ export const SMS_ERROR_CODES = [
   'SMS_INVALID_PHONE',
   'SMS_AUTH_FAILED',
   'SMS_REGION_NOT_ALLOWED',
+  'SMS_ENDPOINT_INVALID',
   'SMS_INSUFFICIENT_BALANCE',
   'SMS_RATE_LIMITED',
   'SMS_PROVIDER_UNAVAILABLE',
@@ -67,6 +68,12 @@ const descriptions: Readonly<Record<SmsErrorCode, SmsErrorDescription>> = {
     outcome: 'permanent',
     message:
       'The provider does not allow sending SMS to this country or region. Change the allowed countries or regions in the provider console.',
+  },
+  SMS_ENDPOINT_INVALID: {
+    category: 'configuration',
+    outcome: 'permanent',
+    message:
+      'The provider endpoint redirected the request instead of answering it. Check the endpoint setting.',
   },
   SMS_INSUFFICIENT_BALANCE: {
     category: 'provider',
@@ -166,6 +173,7 @@ export function safeIdentifier(value: string | undefined): string | undefined {
  * over this.
  */
 export function smsErrorCodeForStatus(status: number): SmsErrorCode {
+  if (status >= 300 && status < 400) return 'SMS_ENDPOINT_INVALID';
   if (status === 429) return 'SMS_RATE_LIMITED';
   if (status === 401 || status === 403) return 'SMS_AUTH_FAILED';
   if (status >= 500 || status === 408) return 'SMS_PROVIDER_UNAVAILABLE';

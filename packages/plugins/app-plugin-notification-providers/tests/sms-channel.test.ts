@@ -110,7 +110,21 @@ describe('SMS channel configuration', () => {
         ...aliyun,
         aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com:8443' },
       },
-      /must not set a port/,
+      /host name only/,
+    ],
+    [
+      {
+        ...aliyun,
+        aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com:443' },
+      },
+      /host name only/,
+    ],
+    [
+      {
+        ...aliyun,
+        aliyun: { ...aliyun.aliyun, endpoint: 'dysmsapi.aliyuncs.com/./' },
+      },
+      /host name only/,
     ],
     [
       {

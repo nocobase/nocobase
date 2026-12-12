@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 
 import type { ChannelConfigSummaryItem } from '@nocobase/app-plugin-notification';
 
-import { validateHttpUrl } from '../../http.js';
+import { endpointHost } from '../../http.js';
 import { secretItem, settingItem } from '../../summary.js';
 import { SmsProviderError, type SmsErrorCode } from '../errors.js';
 import { field, postToProvider, refusalCode, text } from '../http.js';
@@ -126,7 +126,11 @@ export function createTencentSmsProvider(
   dependencies: TencentDependencies = {},
 ): SmsProvider {
   const now = dependencies.now ?? (() => Math.floor(Date.now() / 1000));
-  const host = options.endpoint ?? DEFAULT_ENDPOINT;
+  const host = endpointHost(
+    options.endpoint ?? DEFAULT_ENDPOINT,
+    'tencent.endpoint',
+    'tencentcloudapi.com',
+  );
   return {
     async send(input: SmsSendInput): Promise<SmsSendReceipt> {
       const payload = JSON.stringify({
@@ -211,14 +215,8 @@ export const tencentSmsService: SmsProviderDefinition<TencentSmsOptions> = {
       (typeof record.region !== 'string' || !record.region.trim())
     )
       throw new Error('tencent.region must be a region name.');
-    if (record.endpoint !== undefined) {
-      if (typeof record.endpoint !== 'string')
-        throw new Error('tencent.endpoint must be a host name.');
-      validateHttpUrl(`https://${record.endpoint}/`, {
-        allowedHosts: ['tencentcloudapi.com'],
-        hostOnly: true,
-      });
-    }
+    if (record.endpoint !== undefined)
+      endpointHost(record.endpoint, 'tencent.endpoint', 'tencentcloudapi.com');
   },
   summarize(options): readonly ChannelConfigSummaryItem[] {
     const record = options as Record<string, unknown>;

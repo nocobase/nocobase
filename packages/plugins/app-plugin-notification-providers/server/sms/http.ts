@@ -46,12 +46,25 @@ export async function postToProvider(
     });
   }
   const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
+  // A redirect is not the provider's answer, whatever its body says: the endpoint is wrong.
+  if (response.status >= 300 && response.status < 400) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new SmsProviderError('SMS_ENDPOINT_INVALID', {
+      providerCode: `HTTP-${response.status}`,
+    });
+  }
   let body: unknown;
   try {
     body = await readProviderJson(response);
-  } catch {
+  } catch (error) {
     // The parse error is not kept: it can quote the start of the provider's answer.
     await response.body?.cancel().catch(() => undefined);
+    // Cancelled while the answer was arriving: the provider may have acted on the request.
+    if (init.signal.aborted)
+      throw new SmsProviderError('SMS_ABORTED', {
+        providerCode: `HTTP-${response.status}`,
+        cause: error,
+      });
     // An unreadable success may have been submitted, so it stays unknown. An unreadable refusal is classified by its
     // HTTP status, like a refusal without a business code.
     throw new SmsProviderError(

@@ -1,5 +1,6 @@
 import type { NotificationChannelContext } from '@nocobase/app-plugin-notification';
 import { expect, it } from 'vitest';
+import addressparser from 'nodemailer/lib/addressparser';
 import { createEmailChannelDefinition } from '../server/email/channel.js';
 
 it('validates native email addresses and accepts HTML-only messages', async () => {
@@ -48,4 +49,43 @@ it('validates native email addresses and accepts HTML-only messages', async () =
     channel.validateMessage({ ...input, actionUrl: 'javascript:alert(1)' })
       .message,
   ).not.toHaveProperty('actionUrl');
+});
+
+it('accepts exactly one mailbox per address, so a parser never splits it into several recipients', async () => {
+  const channel = await createEmailChannelDefinition().createChannel(
+    { logger: {} } as NotificationChannelContext,
+    { provider: 'smtp', host: 'localhost', port: 587 },
+  );
+  const message = { subject: 'Approved', text: 'Approved' };
+  for (const address of [
+    'jane@example.com',
+    'Jane Doe <jane@example.com>',
+    '"Doe, Jane" <jane@example.com>',
+    '"Jane \\"JD\\" Doe" <jane@example.com>',
+  ]) {
+    expect(
+      channel.validateMessage({ ...message, to: address }).recipients,
+    ).toEqual([{ address }]);
+    expect(addressparser(address)).toHaveLength(1);
+  }
+  for (const address of [
+    'a@example.com, Team <b@example.com>',
+    'a@example.com,b@example.com',
+    'a@example.com; b@example.com',
+    'Team: a@example.com, b@example.com;',
+    'b@example.com <a@example.com>',
+    'Jane, Doe <jane@example.com>',
+    'Jane (b@example.com) <jane@example.com>',
+    '"Jane" <a@example.com>, b@example.com',
+  ])
+    for (const field of ['to', 'from', 'replyTo'] as const)
+      expect(
+        () =>
+          channel.validateMessage({
+            to: 'jane@example.com',
+            ...message,
+            [field]: address,
+          }),
+        `${field}: ${address}`,
+      ).toThrow();
 });

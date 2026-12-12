@@ -26,6 +26,18 @@ const TOKEN_PREFIXES = new Set([
 /** A segment long and opaque enough to be a token rather than a route name. */
 const OPAQUE_SEGMENT = /^(?=.*\d)[A-Za-z0-9._~%-]{16,}$/;
 
+/** Keys whose value is a credential, in `key=value`, `key: value` and JSON forms. */
+const SECRET_KEYS = [
+  'authorization',
+  'api[-_ ]?key',
+  'access[-_ ]?token',
+  'access[-_ ]?key(?:[-_ ]?(?:id|secret))?',
+  'secret(?:[-_ ]?(?:id|key))?',
+  'password',
+  'sign(?:ature)?',
+  'token',
+].join('|');
+
 /** A URL path without the segments that can carry a webhook token. */
 function redactUrlPath(path: string): string {
   const segments = path.split('/');
@@ -60,11 +72,21 @@ export function sanitizeProviderErrorMessage(
       (_url, origin: string, path: string | undefined, rest?: string) =>
         `${origin}${redactUrlPath(path ?? '')}${rest ? '?[redacted]' : ''}`,
     )
+    // A path without a host, such as the request line `POST /open-apis/bot/v2/hook/<token>`.
     .replace(
-      /\b(authorization|api[-_ ]?key|access[-_ ]?token|secret|password)\s*[:=]\s*[^\s,;]+/gi,
-      '$1=[redacted]',
+      /(^|[\s"'(=])(\/[^\s?#"')]+)/g,
+      (_match, before: string, path: string) =>
+        `${before}${redactUrlPath(path)}`,
     )
-    .replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer [redacted]')
+    // The whole value, including a scheme such as `Bearer` or `Basic` before the credential itself.
+    .replace(
+      new RegExp(
+        `\\b(${SECRET_KEYS})(["']?\\s*[:=]\\s*["']?)(?:(?:Bearer|Basic|Token)\\s+)?[^\\s,;"']+`,
+        'gi',
+      ),
+      '$1$2[redacted]',
+    )
+    .replace(/\b(Bearer|Basic)\s+(?!\[redacted\])[^\s,;"']+/gi, '$1 [redacted]')
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted-email]')
     .replace(/\s{2,}/g, ' ')
     .trim();

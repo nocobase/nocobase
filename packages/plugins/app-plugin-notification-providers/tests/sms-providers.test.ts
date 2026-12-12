@@ -266,6 +266,44 @@ describe('Alibaba Cloud SMS', () => {
     },
   );
 
+  it('reports a request cancelled while its answer is arriving as aborted', async () => {
+    const controller = new AbortController();
+    const body = new ReadableStream<Uint8Array>({
+      start(stream) {
+        stream.enqueue(new TextEncoder().encode('{"Code":'));
+      },
+      // fetch errors the body stream when its signal aborts.
+      pull(stream) {
+        controller.abort();
+        stream.error(new DOMException('aborted', 'AbortError'));
+      },
+    });
+    stubFetch(new Response(body, { status: 200 }));
+    const error = (await provider
+      .send({ ...send, signal: controller.signal })
+      .catch((e: unknown) => e)) as SmsProviderError;
+    expect(error).toMatchObject({ code: 'SMS_ABORTED', outcome: 'unknown' });
+  });
+
+  it.each([
+    new Response(null, {
+      status: 302,
+      headers: { location: 'https://x.test' },
+    }),
+    // A redirect carrying a success body is still not the provider's answer.
+    Response.json(
+      { Code: 'OK', BizId: 'biz-1' },
+      { status: 307, headers: { location: 'https://x.test' } },
+    ),
+  ])('treats a redirect as a wrong endpoint: %#', async (response) => {
+    stubFetch(response);
+    await expect(provider.send(send)).rejects.toMatchObject({
+      code: 'SMS_ENDPOINT_INVALID',
+      category: 'configuration',
+      outcome: 'permanent',
+    });
+  });
+
   it('reports an aborted request as aborted, not as an unavailable provider', async () => {
     const controller = new AbortController();
     vi.stubGlobal(

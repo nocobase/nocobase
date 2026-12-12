@@ -46,6 +46,7 @@ describe.each(['legacy', 'class'] as const)('Smtp %s', (mode) => {
       text: 'Review the result.',
       html: undefined,
       replyTo: 'support@example.com',
+      signal: expect.any(AbortSignal),
     });
   });
 
