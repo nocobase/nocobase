@@ -22,6 +22,17 @@ export interface OpenLdapEnvironment {
   readonly adminDn: string;
   readonly adminPassword: string;
   readonly caFile: string;
+  /** The client certificate and key files the server demands, for one that requires mutual TLS. */
+  readonly client?: { readonly certFile: string; readonly keyFile: string };
+}
+
+/** OpenLDAP demanding a client certificate (mutual TLS), with the certificates to present. */
+export interface ClientCertificateEnvironment extends OpenLdapEnvironment {
+  /** The same server over LDAPS. */
+  readonly ldapsUrl: string;
+  readonly client: { readonly certFile: string; readonly keyFile: string };
+  /** A client certificate from a CA the server does not trust. */
+  readonly rogue: { readonly certFile: string; readonly keyFile: string };
 }
 
 /** The variables an Active Directory run needs; the suite is skipped only when none of them is set. */
@@ -130,6 +141,29 @@ async function removeSubtree(client: Client, base: string): Promise<void> {
     await client.del(dn);
 }
 
+/** The OpenLDAP server that demands a client certificate, when `pnpm test:integration` started one. */
+export function clientCertificateEnvironment():
+  ClientCertificateEnvironment | undefined {
+  const env = process.env;
+  if (!env.LDAP_TEST_MTLS_URL || !env.LDAP_TEST_CA_FILE) return undefined;
+  return {
+    url: env.LDAP_TEST_MTLS_URL,
+    ldapsUrl: env.LDAP_TEST_MTLS_LDAPS_URL ?? '',
+    baseDn: env.LDAP_TEST_OPENLDAP_BASE_DN ?? '',
+    adminDn: env.LDAP_TEST_OPENLDAP_ADMIN_DN ?? '',
+    adminPassword: env.LDAP_TEST_OPENLDAP_ADMIN_PASSWORD ?? '',
+    caFile: env.LDAP_TEST_CA_FILE,
+    client: {
+      certFile: env.LDAP_TEST_CLIENT_CERT_FILE ?? '',
+      keyFile: env.LDAP_TEST_CLIENT_KEY_FILE ?? '',
+    },
+    rogue: {
+      certFile: env.LDAP_TEST_ROGUE_CERT_FILE ?? '',
+      keyFile: env.LDAP_TEST_ROGUE_KEY_FILE ?? '',
+    },
+  };
+}
+
 async function withAdmin<T>(
   url: string,
   ca: string,
@@ -137,13 +171,22 @@ async function withAdmin<T>(
   password: string,
   startTls: boolean,
   work: (client: Client) => Promise<T>,
+  certificate?: { readonly certFile: string; readonly keyFile: string },
 ): Promise<T> {
   // The administrator's password never crosses an unprotected connection, whatever the configuration says.
   if (!url.startsWith('ldaps://') && !startTls)
     throw new Error(
       'Test fixtures bind as the administrator over ldaps:// or StartTLS only.',
     );
-  const tlsOptions = { ca: readFileSync(ca, 'utf8') };
+  const tlsOptions = {
+    ca: readFileSync(ca, 'utf8'),
+    ...(certificate
+      ? {
+          cert: readFileSync(certificate.certFile, 'utf8'),
+          key: readFileSync(certificate.keyFile, 'utf8'),
+        }
+      : {}),
+  };
   const client = new Client({
     url,
     timeout: 10_000,
@@ -358,7 +401,15 @@ export async function seedOpenLdap(
   const people = `ou=people,${root}`;
   const groupsBase = `ou=groups,${root}`;
   const admin = <T>(work: (client: Client) => Promise<T>) =>
-    withAdmin(env.url, env.caFile, env.adminDn, env.adminPassword, true, work);
+    withAdmin(
+      env.url,
+      env.caFile,
+      env.adminDn,
+      env.adminPassword,
+      true,
+      work,
+      env.client,
+    );
   const alice: LdapUser = {
     uid: `alice${run}`,
     dn: `uid=alice${run},${people}`,
