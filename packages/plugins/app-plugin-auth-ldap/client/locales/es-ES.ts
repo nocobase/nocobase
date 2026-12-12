@@ -62,6 +62,9 @@ const esES: AuthLdapResource = {
       timeouts: 'Tiempos de espera',
       timeoutValue:
         'conexión {{connect}} ms, operación {{operation}} ms, inicio de sesión completo {{deadline}} ms',
+      clientCertificate: 'Certificado de cliente',
+      clientCertificateSet:
+        'Configurado (se presenta a los servidores que lo piden)',
     },
     users: {
       title: 'Usuarios',
@@ -191,6 +194,14 @@ const esES: AuthLdapResource = {
       'es true, pero el servicio de autenticación no sirve un único endpoint ldap(runtime) creado para esta aplicación. Añada ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins en server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
       'ya es el provider id de cuenta de otro método de inicio de sesión ({{method}}), cuyos vínculos de cuenta compartiría LDAP. Dé a LDAP un id propio, como ldap o ldap-corp.',
+    CLIENT_CERT_PAIR:
+      'necesita tls.cert y tls.key: un certificado de cliente se presenta con su clave privada.',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: 'está configurado, pero tls.key no.',
+    CLIENT_CERT_UNREADABLE:
+      'no es texto PEM ni un archivo legible que contenga un certificado.',
+    CLIENT_KEY_UNREADABLE:
+      'no es texto PEM ni un archivo legible que contenga una clave privada, o falta su frase de contraseña (tls.passphrase) o es incorrecta.',
+    CLIENT_KEY_MISMATCH: 'no es la clave privada del certificado de tls.cert.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'El servidor rechazó la conexión.',
@@ -248,6 +259,12 @@ const esES: AuthLdapResource = {
       'La asignación por nombre {{group}} coincide con más de un grupo del usuario, así que se rechaza su inicio de sesión. Asigne esos grupos por su DN completo.',
     STRONGER_AUTH_REQUIRED:
       'El directorio rechaza un bind simple en esta conexión (strongerAuthRequired): use ldaps:// o startTls; un controlador de dominio que exige la firma LDAP lo rechaza sobre LDAP sin cifrar.',
+    CLIENT_CERT_UNREADABLE:
+      'No se puede leer el certificado de cliente o su clave (tls.cert, tls.key).',
+    CLIENT_CERT_REQUIRED:
+      'El servidor cerró la conexión durante el protocolo TLS: puede exigir un certificado de cliente y no hay ninguno configurado (tls.cert, tls.key).',
+    CLIENT_CERT_REJECTED:
+      'El servidor cerró la conexión tras presentarse el certificado de cliente: no acepta ese certificado (no lo emitió una CA en la que confía, caducó o fue revocado).',
   },
 };
 

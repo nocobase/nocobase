@@ -57,6 +57,8 @@ const zhTW: AuthLdapResource = {
       timeouts: '逾時',
       timeoutValue:
         '連線 {{connect}} 毫秒，操作 {{operation}} 毫秒，整個登入 {{deadline}} 毫秒',
+      clientCertificate: '用戶端憑證',
+      clientCertificateSet: '已設定（伺服器要求時出示）',
     },
     users: {
       title: '使用者',
@@ -177,6 +179,13 @@ const zhTW: AuthLdapResource = {
       '為 true，但驗證服務沒有提供唯一一個為本應用程式建立的 ldap(runtime) 端點。請在 server/config/auth.ts 的 auth.plugins 中加入來自 @nocobase/app-plugin-auth-ldap/server 的 ldap(runtime)。',
     PROVIDER_ID_RESERVED:
       '已是另一種登入方式（{{method}}）的帳號 provider id，LDAP 會與它共用帳號連結。請給 LDAP 一個專屬的 id，例如 ldap 或 ldap-corp。',
+    CLIENT_CERT_PAIR:
+      '需要同時設定 tls.cert 和 tls.key：用戶端憑證要與其私密金鑰一起出示。',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: '已設定，但未設定 tls.key。',
+    CLIENT_CERT_UNREADABLE: '既不是 PEM 文字，也不是可讀取的憑證檔案。',
+    CLIENT_KEY_UNREADABLE:
+      '既不是 PEM 文字，也不是可讀取的私密金鑰檔案，或其密碼（tls.passphrase）缺少或不正確。',
+    CLIENT_KEY_MISMATCH: '不是 tls.cert 中憑證的私密金鑰。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '伺服器拒絕了連線。',
@@ -228,6 +237,12 @@ const zhTW: AuthLdapResource = {
       '依名稱的對應 {{group}} 符合該使用者的多個群組，因此該使用者的登入會被拒絕。請改用完整 DN 對應這些群組。',
     STRONGER_AUTH_REQUIRED:
       '目錄拒絕在此連線上進行簡單繫結（strongerAuthRequired）：請使用 ldaps:// 或 startTls；要求 LDAP 簽署的網域控制站會拒絕未加密 LDAP 上的簡單繫結。',
+    CLIENT_CERT_UNREADABLE:
+      '無法讀取用戶端憑證或其私密金鑰（tls.cert、tls.key）。',
+    CLIENT_CERT_REQUIRED:
+      '伺服器在 TLS 交握期間關閉了連線：它可能要求用戶端憑證，而目前沒有設定（tls.cert、tls.key）。',
+    CLIENT_CERT_REJECTED:
+      '出示用戶端憑證後伺服器關閉了連線：它不接受該憑證（不是它信任的 CA 簽發、已過期或已撤銷）。',
   },
 };
 

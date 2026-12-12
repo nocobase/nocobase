@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -527,6 +527,130 @@ describe('server URLs', () => {
     ['https://dc', 'scheme'],
   ])('refuses %j (%s)', (url, problem) => {
     expect(parseLdapUrl(url)).toEqual({ problem });
+  });
+});
+
+describe('the client certificate', () => {
+  // A self-signed test certificate and keys, made once with openssl for these tests only.
+  const fixture = (name: string): string =>
+    path.resolve(import.meta.dirname, '../fixtures/client-certificate', name);
+  const codes = (tls: LdapConfig['tls']) =>
+    ldapConfigIssues({ ...ENABLED, tls }).map(
+      (issue) => `${issue.path} ${issue.code}`,
+    );
+
+  it.each<[string, LdapConfig['tls'], string[]]>([
+    [
+      'a file pair',
+      { cert: fixture('client.pem'), key: fixture('client.key') },
+      [],
+    ],
+    [
+      'PEM text',
+      {
+        cert: readFileSync(fixture('client.pem'), 'utf8'),
+        key: readFileSync(fixture('client.key'), 'utf8'),
+      },
+      [],
+    ],
+    [
+      'an encrypted key with its passphrase',
+      {
+        cert: fixture('client.pem'),
+        key: fixture('client-encrypted.key'),
+        passphrase: 'test-passphrase',
+      },
+      [],
+    ],
+    [
+      'a certificate without its key',
+      { cert: fixture('client.pem') },
+      ['tls.key CLIENT_CERT_PAIR'],
+    ],
+    [
+      'a key without its certificate',
+      { key: fixture('client.key') },
+      ['tls.cert CLIENT_CERT_PAIR'],
+    ],
+    [
+      'a passphrase without a key',
+      { passphrase: 'test-passphrase' },
+      ['tls.passphrase CLIENT_PASSPHRASE_WITHOUT_KEY'],
+    ],
+    [
+      'a missing certificate file',
+      { cert: fixture('missing.pem'), key: fixture('client.key') },
+      ['tls.cert CLIENT_CERT_UNREADABLE'],
+    ],
+    [
+      'an encrypted key without its passphrase',
+      { cert: fixture('client.pem'), key: fixture('client-encrypted.key') },
+      ['tls.key CLIENT_KEY_UNREADABLE'],
+    ],
+    [
+      'an encrypted key with a wrong passphrase',
+      {
+        cert: fixture('client.pem'),
+        key: fixture('client-encrypted.key'),
+        passphrase: 'wrong',
+      },
+      ['tls.key CLIENT_KEY_UNREADABLE'],
+    ],
+    [
+      'the key of another certificate',
+      { cert: fixture('client.pem'), key: fixture('other.key') },
+      ['tls.key CLIENT_KEY_MISMATCH'],
+    ],
+  ])('checks %s', (_case, tls, expected) => {
+    expect(codes(tls)).toEqual(expected);
+  });
+
+  it('keeps the key and its passphrase secret: never in an issue, the settings view or the public fields', async () => {
+    const key = readFileSync(fixture('client-encrypted.key'), 'utf8');
+    const config: LdapConfig = {
+      ...ENABLED,
+      tls: { cert: fixture('client.pem'), key, passphrase: 'wrong-secret' },
+    };
+    const issues = ldapConfigIssues(config);
+    expect(issues.map((issue) => issue.code)).toEqual([
+      'CLIENT_KEY_UNREADABLE',
+    ]);
+    const view = await new AuthLdapService({ config: () => config }).view();
+    expect(view.tls).toMatchObject({ clientCertificateConfigured: true });
+    const shown = JSON.stringify([issues, view]);
+    expect(shown).not.toContain('PRIVATE KEY');
+    expect(shown).not.toContain('wrong-secret');
+    const rules = defineLdapConfig().rules;
+    expect(rules?.secret).toEqual(
+      expect.arrayContaining(['bindPassword', 'tls.key', 'tls.passphrase']),
+    );
+    expect(rules?.public).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/^tls\./u)]),
+    );
+  });
+
+  it('reads a renewed certificate and key at the same paths again without a configuration change', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'ldap-client-'));
+    const cert = path.join(directory, 'client.pem');
+    const key = path.join(directory, 'client.key');
+    writeFileSync(cert, '-----BEGIN CERTIFICATE-----\nfirst\n');
+    writeFileSync(key, '-----BEGIN PRIVATE KEY-----\nfirst\n');
+    const seen: (string | undefined)[] = [];
+    const service = new AuthLdapService({
+      config: () => ({ ...ENABLED, tls: { cert, key } }),
+      directory: (_settings, _ca, clientCertificate) => ({
+        authenticate: async () => {
+          seen.push(clientCertificate?.()?.cert.split('\n')[1]);
+          throw new Error('not signing in');
+        },
+        probe: async () => ({ ok: true, stages: [] }),
+      }),
+    });
+    const settings = service.settings();
+    await service.authenticate(settings, 'alice', 'x').catch(() => undefined);
+    writeFileSync(cert, '-----BEGIN CERTIFICATE-----\nthe renewal\n');
+    await service.authenticate(settings, 'alice', 'x').catch(() => undefined);
+    expect(seen).toEqual(['first', 'the renewal']);
   });
 });
 

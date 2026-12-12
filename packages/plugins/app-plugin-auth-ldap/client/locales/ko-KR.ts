@@ -59,6 +59,8 @@ const koKR: AuthLdapResource = {
       timeouts: '제한 시간',
       timeoutValue:
         '연결 {{connect}}ms, 작업 {{operation}}ms, 전체 로그인 {{deadline}}ms',
+      clientCertificate: '클라이언트 인증서',
+      clientCertificateSet: '설정됨(요청하는 서버에 제시)',
     },
     users: {
       title: '사용자',
@@ -186,6 +188,15 @@ const koKR: AuthLdapResource = {
       '이(가) true이지만 인증 서비스가 이 애플리케이션용으로 만든 ldap(runtime) 엔드포인트를 정확히 하나 제공하지 않습니다. server/config/auth.ts의 auth.plugins에 @nocobase/app-plugin-auth-ldap/server의 ldap(runtime)을 추가하세요.',
     PROVIDER_ID_RESERVED:
       '은(는) 이미 다른 로그인 방식({{method}})의 계정 provider id여서 LDAP가 그 계정 연결을 함께 쓰게 됩니다. ldap 또는 ldap-corp처럼 LDAP 전용 id를 지정하세요.',
+    CLIENT_CERT_PAIR:
+      '에는 tls.cert와 tls.key가 모두 필요합니다. 클라이언트 인증서는 개인 키와 함께 제시됩니다.',
+    CLIENT_PASSPHRASE_WITHOUT_KEY:
+      '이(가) 설정되었지만 tls.key가 설정되지 않았습니다.',
+    CLIENT_CERT_UNREADABLE:
+      '이(가) PEM 텍스트도, 인증서가 담긴 읽을 수 있는 파일도 아닙니다.',
+    CLIENT_KEY_UNREADABLE:
+      '이(가) PEM 텍스트도, 개인 키가 담긴 읽을 수 있는 파일도 아니거나, 그 암호(tls.passphrase)가 없거나 틀립니다.',
+    CLIENT_KEY_MISMATCH: '이(가) tls.cert 인증서의 개인 키가 아닙니다.',
   },
   diagnostics: {
     CONNECTION_REFUSED: '서버가 연결을 거부했습니다.',
@@ -243,6 +254,12 @@ const koKR: AuthLdapResource = {
       '이름 기준 매핑 {{group}}이(가) 사용자의 그룹 둘 이상과 일치하므로 이 사용자의 로그인은 거부됩니다. 해당 그룹은 전체 DN으로 매핑하세요.',
     STRONGER_AUTH_REQUIRED:
       '디렉터리가 이 연결에서 단순 바인드를 거부했습니다(strongerAuthRequired). ldaps:// 또는 startTls를 사용하세요. LDAP 서명을 요구하는 도메인 컨트롤러는 암호화되지 않은 LDAP에서의 단순 바인드를 거부합니다.',
+    CLIENT_CERT_UNREADABLE:
+      '클라이언트 인증서 또는 그 키(tls.cert, tls.key)를 읽을 수 없습니다.',
+    CLIENT_CERT_REQUIRED:
+      '서버가 TLS 핸드셰이크 중에 연결을 닫았습니다. 클라이언트 인증서를 요구할 수 있는데 설정된 인증서가 없습니다(tls.cert, tls.key).',
+    CLIENT_CERT_REJECTED:
+      '클라이언트 인증서를 제시한 뒤 서버가 연결을 닫았습니다. 서버가 그 인증서를 받아들이지 않습니다(신뢰하는 CA가 발급하지 않았거나, 만료되었거나, 폐기됨).',
   },
 };
 

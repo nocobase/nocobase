@@ -26,6 +26,8 @@ export interface LdapSettingsView {
   readonly tls: {
     /** Whether CA certificates are configured; never their content or path. */
     readonly caConfigured: boolean;
+    /** Whether a client certificate and its key are configured; never the key, its passphrase or their paths. */
+    readonly clientCertificateConfigured: boolean;
     readonly rejectUnauthorized: boolean;
     readonly serverName: string | null;
   };

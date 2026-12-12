@@ -3,7 +3,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
-import type { LdapSettings } from './config.js';
+import type { LdapClientCertificate, LdapSettings } from './config.js';
 import type { AuthLdapService, LdapDirectoryAccess } from './service.js';
 
 /**
@@ -23,8 +23,12 @@ export const ldapDirectoryFactoryToken: ServiceToken<LdapDirectoryFactory> =
     '@nocobase/app-plugin-auth-ldap/directory-factory',
   );
 
-/** Opens the directory for the effective settings; `certificateAuthority` returns the CA certificates to trust. */
+/**
+ * Opens the directory for the effective settings; `certificateAuthority` returns the CA certificates to trust, and
+ * `clientCertificate` the client certificate and key to present, when one is configured.
+ */
 export type LdapDirectoryFactory = (
   settings: LdapSettings,
   certificateAuthority: () => string | undefined,
+  clientCertificate?: () => LdapClientCertificate | undefined,
 ) => LdapDirectoryAccess;

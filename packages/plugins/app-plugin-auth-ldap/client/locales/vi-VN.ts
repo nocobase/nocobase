@@ -61,6 +61,8 @@ const viVN: AuthLdapResource = {
       timeouts: 'Thời gian chờ',
       timeoutValue:
         'kết nối {{connect}} ms, thao tác {{operation}} ms, toàn bộ lần đăng nhập {{deadline}} ms',
+      clientCertificate: 'Chứng chỉ máy khách',
+      clientCertificateSet: 'Đã đặt (xuất trình cho máy chủ yêu cầu)',
     },
     users: {
       title: 'Người dùng',
@@ -188,6 +190,14 @@ const viVN: AuthLdapResource = {
       'là true, nhưng dịch vụ xác thực không cung cấp đúng một endpoint ldap(runtime) được tạo cho ứng dụng này. Hãy thêm ldap(runtime) từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
       'đã là provider id tài khoản của một phương thức đăng nhập khác ({{method}}), LDAP sẽ dùng chung liên kết tài khoản với nó. Hãy đặt cho LDAP một id riêng, chẳng hạn ldap hoặc ldap-corp.',
+    CLIENT_CERT_PAIR:
+      'cần cả tls.cert và tls.key: chứng chỉ máy khách được xuất trình cùng khóa riêng của nó.',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: 'đã được đặt, nhưng tls.key thì chưa.',
+    CLIENT_CERT_UNREADABLE:
+      'không phải văn bản PEM cũng không phải tệp đọc được chứa chứng chỉ.',
+    CLIENT_KEY_UNREADABLE:
+      'không phải văn bản PEM cũng không phải tệp đọc được chứa khóa riêng, hoặc mật khẩu của nó (tls.passphrase) bị thiếu hay sai.',
+    CLIENT_KEY_MISMATCH: 'không phải khóa riêng của chứng chỉ trong tls.cert.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Máy chủ đã từ chối kết nối.',
@@ -245,6 +255,12 @@ const viVN: AuthLdapResource = {
       'Ánh xạ theo tên {{group}} khớp với nhiều hơn một nhóm của người dùng, nên lần đăng nhập của người dùng bị từ chối. Hãy ánh xạ các nhóm đó bằng DN đầy đủ.',
     STRONGER_AUTH_REQUIRED:
       'Thư mục từ chối simple bind trên kết nối này (strongerAuthRequired): hãy dùng ldaps:// hoặc startTls; bộ điều khiển miền yêu cầu ký LDAP sẽ từ chối nó qua LDAP không mã hóa.',
+    CLIENT_CERT_UNREADABLE:
+      'Không thể đọc chứng chỉ máy khách hoặc khóa của nó (tls.cert, tls.key).',
+    CLIENT_CERT_REQUIRED:
+      'Máy chủ đã đóng kết nối trong quá trình bắt tay TLS: có thể nó yêu cầu chứng chỉ máy khách, nhưng chưa có chứng chỉ nào được cấu hình (tls.cert, tls.key).',
+    CLIENT_CERT_REJECTED:
+      'Máy chủ đã đóng kết nối sau khi chứng chỉ máy khách được xuất trình: nó không chấp nhận chứng chỉ đó (không do CA nó tin cậy cấp, đã hết hạn hoặc bị thu hồi).',
   },
 };
 

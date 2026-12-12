@@ -398,6 +398,11 @@ export function LdapSettingsContent(): ReactElement {
                   ? t('settings.connection.verifiedWithCa')
                   : t('settings.connection.verified')}
             </Row>
+            <Row label={t('settings.connection.clientCertificate')}>
+              {data.tls.clientCertificateConfigured
+                ? t('settings.connection.clientCertificateSet')
+                : t('settings.none')}
+            </Row>
             <Row label={t('settings.connection.serviceAccount')}>
               {data.bindDn ? (
                 <>

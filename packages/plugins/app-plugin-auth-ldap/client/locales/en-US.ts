@@ -59,6 +59,8 @@ const enUS = {
       timeouts: 'Timeouts',
       timeoutValue:
         'connect {{connect}} ms, operation {{operation}} ms, whole sign-in {{deadline}} ms',
+      clientCertificate: 'Client certificate',
+      clientCertificateSet: 'Set (presented to servers that ask for one)',
     },
     users: {
       title: 'Users',
@@ -185,6 +187,15 @@ const enUS = {
       'is true, but the authentication service serves no single ldap(runtime) endpoint made for this application. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
       'is already the account provider id of another sign-in method ({{method}}), whose account links LDAP would share. Give LDAP an id of its own, such as ldap or ldap-corp.',
+    CLIENT_CERT_PAIR:
+      'needs both tls.cert and tls.key: a client certificate is presented with its private key.',
+    CLIENT_PASSPHRASE_WITHOUT_KEY: 'is set, but tls.key is not.',
+    CLIENT_CERT_UNREADABLE:
+      'is neither PEM text nor a readable file holding a certificate.',
+    CLIENT_KEY_UNREADABLE:
+      'is neither PEM text nor a readable file holding a private key, or its passphrase (tls.passphrase) is missing or wrong.',
+    CLIENT_KEY_MISMATCH:
+      'is not the private key of the certificate in tls.cert.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'The server refused the connection.',
@@ -240,6 +251,12 @@ const enUS = {
       'The mapping by name {{group}} matches more than one of the user’s groups, so the user’s sign-in is refused. Map those groups by full DN.',
     STRONGER_AUTH_REQUIRED:
       'The directory refuses a simple bind on this connection (strongerAuthRequired): use ldaps:// or startTls; a domain controller that requires LDAP signing refuses it over unencrypted LDAP.',
+    CLIENT_CERT_UNREADABLE:
+      'The client certificate or its key (tls.cert, tls.key) cannot be read.',
+    CLIENT_CERT_REQUIRED:
+      'The server closed the connection during the TLS handshake: it may demand a client certificate, and none is configured (tls.cert, tls.key).',
+    CLIENT_CERT_REJECTED:
+      'The server closed the connection after the client certificate was presented: it does not accept that certificate (not issued by a CA it trusts, expired or revoked).',
   },
 };
 
