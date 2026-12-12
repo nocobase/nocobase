@@ -43,8 +43,8 @@ describe('storage download URLs', () => {
     expectDownloadUrl(await storage.getFileURL(file, false, { download: true }));
   });
 
-  it('signs an Ali OSS download URL with response content disposition', async () => {
-    const storage = new AliOssStorage({
+  function createAliOssStorage(options: Record<string, unknown> = {}) {
+    return new AliOssStorage({
       type: 'ali-oss',
       name: 'ali-oss',
       title: 'Ali OSS',
@@ -55,10 +55,37 @@ describe('storage download URLs', () => {
         accessKeyId: 'access-key',
         accessKeySecret: 'secret-key',
         bucket: 'bucket',
+        ...options,
       },
-    } as StorageModel);
+    });
+  }
 
-    expectDownloadUrl(await storage.getFileURL(file, false, { download: true }));
+  it('uses V4 for existing Ali OSS storage and keeps the original object path and download filename', async () => {
+    const storage = createAliOssStorage();
+    expect(storage.make().client.options.authorizationV4).toBe(true);
+    const url = new URL(await storage.getFileURL(file, false, { download: true }));
+    expectDownloadUrl(url.href);
+    expect(decodeURIComponent(url.pathname)).toBe('/documents/报告.pdf');
+    expect(url.searchParams.get('x-oss-signature-version')).toBe('OSS4-HMAC-SHA256');
+    expect(url.searchParams.get('x-oss-signature')).toBeTruthy();
+    expect(url.searchParams.get('x-oss-expires')).toBe('900');
+    expect(decodeURI(await storage.getFileURL(file))).toBe(
+      'https://bucket.oss-cn-hangzhou.aliyuncs.com/documents/报告.pdf',
+    );
+  });
+
+  it('keeps the internal OSS endpoint while signing with the bucket region', async () => {
+    const storage = createAliOssStorage({ region: 'oss-cn-shanghai-internal', signedUrlExpires: 60 });
+    const url = new URL(await storage.getFileURL(file, false, { download: true }));
+    expect(url.hostname).toBe('bucket.oss-cn-shanghai-internal.aliyuncs.com');
+    expect(url.searchParams.get('x-oss-credential')).toContain('/cn-shanghai/oss/aliyun_v4_request');
+    expect(url.searchParams.get('x-oss-expires')).toBe('60');
+  });
+
+  it('limits long-lived Ali OSS download URLs to the V4 maximum of seven days', async () => {
+    const storage = createAliOssStorage({ signedUrlExpires: 864000 });
+    const url = new URL(await storage.getFileURL(file, false, { download: true }));
+    expect(url.searchParams.get('x-oss-expires')).toBe('604800');
   });
 
   it('signs a Tencent COS download URL with response content disposition', async () => {
