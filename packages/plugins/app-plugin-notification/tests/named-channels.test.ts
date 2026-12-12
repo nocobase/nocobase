@@ -20,6 +20,7 @@ import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 function harness(
   config: NotificationConfigInput,
   store = new FakeNotificationStore(),
+  options: { readonly reconcileBatchSize?: number } = {},
 ) {
   const executor = new InlineJobExecutor();
   const sent = vi.fn(
@@ -77,6 +78,7 @@ function harness(
     registry,
     logger: createLogger({ level: 'silent' }),
     config,
+    ...options,
   });
   return {
     manager,
@@ -349,6 +351,58 @@ it('settles deliveries left waiting when every channel is disabled', async () =>
   } finally {
     await h.close();
   }
+});
+
+it('recovers every expired lease in batches and refuses a batch size below one', async () => {
+  const store = new FakeNotificationStore();
+  await seedPending(store);
+  const expired = async (id: string): Promise<void> => {
+    const delivery = (await store.getDelivery('left-over-delivery'))!;
+    await store.create({
+      log: {
+        id: `log-${id}`,
+        sourceType: 'test',
+        messageSnapshot: {},
+        status: 'processing',
+        createdAt: delivery.createdAt,
+        updatedAt: delivery.createdAt,
+      },
+      deliveries: [
+        {
+          ...delivery,
+          id,
+          notificationId: `log-${id}`,
+          status: 'preparing',
+          leaseToken: `lease-${id}`,
+          leaseExpiresAt: '2000-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+  };
+  await expired('stalled-1');
+  await expired('stalled-2');
+  const h = harness({ channels: { system: { type: 'fake' } } }, store, {
+    reconcileBatchSize: 1,
+  });
+  const recoverExpired = vi.spyOn(store, 'recoverExpired');
+  try {
+    await h.manager.start();
+
+    // Two full batches of one, then an empty one ends the pass.
+    expect(recoverExpired.mock.calls.map(([, limit]) => limit)).toEqual([
+      1, 1, 1,
+    ]);
+    // Both are released for delivery; this pass queues as many as one batch holds.
+    for (const id of ['stalled-1', 'stalled-2'])
+      expect((await store.getDelivery(id))?.leaseToken).toBeUndefined();
+  } finally {
+    await h.close();
+  }
+  expect(() =>
+    harness({ channels: {} }, new FakeNotificationStore(), {
+      reconcileBatchSize: 0,
+    }),
+  ).toThrow('reconcileBatchSize must be a positive integer');
 });
 
 it('does not queue a delivery again on every pass while its job waits', async () => {

@@ -24,6 +24,9 @@ const viVN: NotificationServerResource = {
     rateLimited:
       'Quá nhiều yêu cầu. Hãy thử lại sau {{retryAfterSeconds}} giây.',
   },
+  audit: {
+    updateKindTemplate: 'Cập nhật nội dung của loại thông báo',
+  },
   test: {
     title: 'Thông báo thử',
     body: 'Đây là thông báo thử từ Cài đặt › Thông báo cho kênh "{{channel}}".',

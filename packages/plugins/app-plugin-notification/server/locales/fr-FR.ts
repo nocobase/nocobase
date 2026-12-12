@@ -26,6 +26,9 @@ const frFR: NotificationServerResource = {
     rateLimited:
       'Trop de requêtes. Réessayez dans {{retryAfterSeconds}} secondes.',
   },
+  audit: {
+    updateKindTemplate: 'Modifier le texte d’un type de notification',
+  },
   test: {
     title: 'Notification de test',
     body: 'Ceci est un test envoyé depuis Paramètres › Notifications pour le canal « {{channel}} ».',

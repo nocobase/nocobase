@@ -123,12 +123,16 @@ function normalizeValue(value: unknown): unknown {
     };
   if (Array.isArray(value)) return value.map(normalizeValue);
   if (!isRecord(value)) return value;
-  return Object.fromEntries(
+  const normalized = Object.fromEntries(
     Object.entries(value)
       .filter(([, item]) => item !== undefined)
       .sort(([left], [right]) => compareCanonicalStrings(left, right))
       .map(([key, item]) => [key, normalizeValue(item)]),
   );
+  // A date reads as `{ $date }`, so an object with a `$` key is wrapped to stay distinct from one, as notify() does.
+  return Object.keys(normalized).some((key) => key.startsWith('$'))
+    ? { $object: normalized }
+    : normalized;
 }
 
 function compareCanonicalStrings(left: string, right: string): number {

@@ -21,6 +21,9 @@ const zhCN: NotificationServerResource = {
       '这条投递的渠道已停用或无法启动，暂时不能重试。',
     rateLimited: '请求过于频繁，请在 {{retryAfterSeconds}} 秒后重试。',
   },
+  audit: {
+    updateKindTemplate: '修改通知类型文案',
+  },
   test: {
     title: '测试通知',
     body: '这是从「设置 › 通知」为“{{channel}}”渠道发送的测试。',

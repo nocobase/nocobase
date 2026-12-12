@@ -21,7 +21,7 @@ The protected logs API intentionally omits message and recipient snapshots plus 
 - For `retrying`, the Delivery is scheduled for retry and `nextRunAt` records its earliest execution time.
 - For a long `preparing`/`submitting` state, inspect lease heartbeat, worker health, Provider timeout, and application shutdown.
 
-An expired preparation lease returns to pending. An expired submission lease becomes unknown because the worker may have completed the external request before losing persistence. A worker that finds its lease gone (`notification.delivery.lease_lost`) stops before submitting, or aborts the provider request in progress, so another worker never sends the same Delivery twice. With every channel disabled, Deliveries left waiting end as failed with `PROVIDER_UNAVAILABLE`.
+An expired preparation lease returns to pending. An expired submission lease becomes unknown because the worker may have completed the external request before losing persistence. A worker that finds its lease gone (`notification.delivery.lease_lost`) does not start submitting, and a provider request in progress gets an aborted signal; whether a request the provider already passed on can still be withdrawn depends on the provider. A delivery claimed by another worker is never read back as this worker's, and an attempt never starts on a delivery already being submitted. With every channel disabled, Deliveries left waiting end as failed with `PROVIDER_UNAVAILABLE`.
 
 ### Failed
 

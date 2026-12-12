@@ -240,6 +240,11 @@ export class NotificationManager<
   private readonly queued = new Map<string, number>();
 
   constructor(private readonly options: NotificationManagerOptions<TChannels>) {
+    for (const key of ['reconcileBatchSize', 'reconcileIntervalMs'] as const) {
+      const value = options[key];
+      if (value !== undefined && (!Number.isInteger(value) || value < 1))
+        throw new Error(`Notification ${key} must be a positive integer.`);
+    }
     this.container = options.container ?? new ServiceContainer();
     this.registry = options.registry ?? createNotificationRegistry();
     this.store =

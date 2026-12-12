@@ -25,6 +25,9 @@ const enUS = {
     rateLimited:
       'Too many requests. Try again in {{retryAfterSeconds}} seconds.',
   },
+  audit: {
+    updateKindTemplate: 'Update the text of a notification kind',
+  },
   test: {
     title: 'Test notification',
     body: 'This is a test from Settings › Notifications for the "{{channel}}" channel.',

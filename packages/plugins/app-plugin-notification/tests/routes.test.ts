@@ -154,6 +154,28 @@ describe('sensitive routes', () => {
     expect(testChannel).toHaveBeenCalledTimes(2);
   });
 
+  it('refuses a delivery page token on a day that does not exist before reading the log', async () => {
+    const listDeliveryLog = vi.fn(async () => []);
+    const { router } = await createRouter({
+      runtime: {
+        logs: {
+          listDeliveryLog,
+          countDeliveryStatuses: vi.fn(async () => ({})),
+        },
+      } as never,
+    });
+    const token = Buffer.from(
+      JSON.stringify({ createdAt: '2026-02-30T00:00:00Z', id: 'd-1' }),
+    ).toString('base64url');
+
+    const response = await router.request(
+      `/notifications/deliveries?pageToken=${token}`,
+    );
+
+    expect(response.status).toBe(400);
+    expect(listDeliveryLog).not.toHaveBeenCalled();
+  });
+
   it('answers 400 when the channel to test cannot start', async () => {
     const { router } = await createRouter({
       runtime: {
@@ -388,6 +410,20 @@ describe('delivery log recipients', () => {
       kind: 'all',
       pageSize: 2,
     });
+    // An account with neither a name nor a username shows its email masked.
+    const unnamed = new ServiceContainer();
+    unnamed.instance(userAdministrationServiceToken, {
+      list: vi.fn(async () => ({
+        items: [{ id: 'u2', name: '', email: 'carol@example.com' }],
+        total: 1,
+        page: 1,
+        pageSize: 1,
+      })),
+    } as never);
+    expect(
+      (await withRecipientNames(unnamed, [entry('in-app', 'u2')]))[0]
+        ?.recipientName,
+    ).toBe('ca***@example.com');
     // Without the user directory the log keeps the user ids.
     expect(
       await withRecipientNames(new ServiceContainer(), [entry('in-app', 'u1')]),

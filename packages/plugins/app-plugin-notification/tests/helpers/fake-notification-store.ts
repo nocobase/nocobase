@@ -189,7 +189,7 @@ export class FakeNotificationStore implements NotificationStore {
     const current = this.deliveries.get(delivery.id);
     if (
       !current ||
-      !['preparing', 'submitting'].includes(current.status) ||
+      current.status !== 'preparing' ||
       current.leaseToken !== delivery.leaseToken ||
       current.attemptCount !== delivery.attemptCount
     ) {

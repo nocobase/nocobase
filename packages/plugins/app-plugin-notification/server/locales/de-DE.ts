@@ -26,6 +26,9 @@ const deDE: NotificationServerResource = {
     rateLimited:
       'Zu viele Anfragen. Versuchen Sie es in {{retryAfterSeconds}} Sekunden erneut.',
   },
+  audit: {
+    updateKindTemplate: 'Text einer Benachrichtigungsart ändern',
+  },
   test: {
     title: 'Testbenachrichtigung',
     body: 'Dies ist ein Test aus Einstellungen › Benachrichtigungen für den Kanal „{{channel}}“.',

@@ -135,6 +135,7 @@ describe('notification router', () => {
       createdAt: '2026-08-25T00:00:02.000Z',
       id: 'notification-2',
     });
+    const calls = listDetails.mock.calls.length;
 
     const tooLarge = await router.request('/logs?pageSize=101');
     expect(tooLarge.status).toBe(400);
@@ -154,6 +155,15 @@ describe('notification router', () => {
       Buffer.from(
         JSON.stringify({ createdAt: 'Tue, 01 Dec 2026 00:00:00 GMT', id: 'x' }),
       ).toString('base64url'),
+      // Year 0, which PostgreSQL refuses, a day February does not have, and an id with a NUL character.
+      ...[
+        { createdAt: '0000-01-01T00:00:00Z', id: 'x' },
+        { createdAt: '2026-02-30T00:00:00Z', id: 'x' },
+        { createdAt: '9999-12-31T23:00:00-05:00', id: 'x' },
+        { createdAt: '2026-12-01T00:00:00Z', id: 'x\u0000' },
+      ].map((cursor) =>
+        Buffer.from(JSON.stringify(cursor)).toString('base64url'),
+      ),
     ]) {
       const badToken = await router.request(`/logs?pageToken=${token}`);
       expect(badToken.status).toBe(400);
@@ -161,6 +171,8 @@ describe('notification router', () => {
         error: { reason: 'INVALID_PAGE_TOKEN', domain: 'notifications' },
       });
     }
+    // Refused before the log is read.
+    expect(listDetails).toHaveBeenCalledTimes(calls);
   });
 });
 

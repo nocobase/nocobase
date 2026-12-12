@@ -2,6 +2,9 @@ import type { DatabaseManager } from '@nocobase/db';
 import { type TestDatabase } from '@nocobase/app-testing/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createLogger } from '@nocobase/logging';
+
+import { ChannelManager } from '../server/channel-manager.js';
 import { NotificationLogs } from '../server/logs.js';
 
 import {
@@ -72,7 +75,182 @@ describe('DatabaseNotificationStore', () => {
     expect(message).not.toMatch(/hunter2|alice@|token=abc/u);
   });
 
-  it('lists log details with the same number of queries for any page size', async () => {
+  it('shows an error stored before sanitizing existed without its secrets', async () => {
+    await store.create(createBundle());
+    await database
+      .query()
+      .updateTable('notificationDeliveries')
+      .set({
+        status: 'failed',
+        lastError: JSON.stringify({
+          code: 'SMTP',
+          message: 'Login failed: auth.pass=hunter2 for alice@corp',
+        }),
+      })
+      .where('id', '=', 'delivery-1')
+      .execute();
+
+    const shown = await new NotificationLogs(store).getDelivery('delivery-1');
+
+    expect(shown?.delivery.lastError).toEqual({
+      code: 'SMTP',
+      message: 'Login failed: auth.pass=[redacted] for al***@corp',
+    });
+  });
+
+  it('never hands one worker the claim another worker made meanwhile', async () => {
+    await store.create(createBundle());
+    // Worker B recovers and claims the delivery between worker A's claim and A reading it back: the second query of
+    // the claim, its read, runs only after B's update.
+    const query = database.query.bind(database);
+    const takeover = (): Promise<unknown> =>
+      query()
+        .updateTable('notificationDeliveries')
+        .set({ status: 'submitting', leaseToken: 'lease-b' })
+        .where('id', '=', 'delivery-1')
+        .execute();
+    const afterTakeover = <T extends object>(builder: T): T =>
+      new Proxy(builder, {
+        get(target, property, receiver) {
+          const value: unknown = Reflect.get(target, property, receiver);
+          if (typeof value !== 'function') return value;
+          if (property === 'execute' || property === 'executeTakeFirst')
+            return async (...args: unknown[]) => {
+              await takeover();
+              return (value as (...a: unknown[]) => unknown).apply(
+                target,
+                args,
+              );
+            };
+          return (...args: unknown[]) => {
+            const result: unknown = (
+              value as (...a: unknown[]) => unknown
+            ).apply(target, args);
+            return result && typeof result === 'object'
+              ? afterTakeover(result)
+              : result;
+          };
+        },
+      });
+    let calls = 0;
+    vi.spyOn(database, 'query').mockImplementation(() => {
+      calls += 1;
+      return calls === 2 ? afterTakeover(query()) : query();
+    });
+
+    const claimed = await store.claimDelivery(
+      'delivery-1',
+      'lease-a',
+      '2026-08-24T00:01:00.000Z',
+    );
+    vi.mocked(database.query).mockRestore();
+
+    expect(claimed).toBeUndefined();
+    // Nor can a worker start a second attempt on a delivery already being submitted.
+    await expect(
+      store.startAttempt(
+        { ...createBundle().deliveries[0], leaseToken: 'lease-b' },
+        createAttempt(),
+        '2026-08-24T00:02:00.000Z',
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('sends once when another instance takes the delivery over while the first one stalls in its claim', async () => {
+    await store.create(createBundle());
+    const sends: string[] = [];
+    let releaseB!: () => void;
+    const heldB = new Promise<void>((resolve) => (releaseB = resolve));
+    let resumeA!: () => void;
+    const pausedA = new Promise<void>((resolve) => (resumeA = resolve));
+    let reachedA!: () => void;
+    const stalledA = new Promise<void>((resolve) => (reachedA = resolve));
+    // Instance A's database: once its claim has updated the row, its next statement waits, like a paused process.
+    let claimedA = false;
+    const stall = <T extends object>(builder: T, claiming = false): T =>
+      new Proxy(builder, {
+        get(target, property, receiver) {
+          const value: unknown = Reflect.get(target, property, receiver);
+          if (typeof value !== 'function') return value;
+          const call = (args: unknown[]): unknown =>
+            (value as (...a: unknown[]) => unknown).apply(target, args);
+          if (property === 'execute' || property === 'executeTakeFirst')
+            return async (...args: unknown[]) => {
+              if (claimedA) {
+                claimedA = false;
+                reachedA();
+                await pausedA;
+              }
+              const result = await call(args);
+              if (claiming) claimedA = true;
+              return result;
+            };
+          return (...args: unknown[]) => {
+            const result = call(args);
+            const claimUpdate =
+              claiming ||
+              (property === 'set' &&
+                (args[0] as { status?: string })?.status === 'preparing');
+            return result && typeof result === 'object'
+              ? stall(result, claimUpdate)
+              : result;
+          };
+        },
+      });
+    const databaseA = Object.create(database) as DatabaseManager;
+    databaseA.query = () => stall(database.query());
+    const instance = (
+      name: 'a' | 'b',
+      instanceStore: DatabaseNotificationStore,
+    ) => {
+      const manager = new ChannelManager({
+        logger: createLogger({ level: 'silent' }),
+        store: instanceStore,
+        // No heartbeat runs during the test: A stalls the way a paused process does.
+        leaseMs: 600_000,
+      });
+      manager.register('email', {
+        channel: {
+          type: 'email',
+          validateMessage: (message: object) => ({ message, recipients: [{}] }),
+          prepare: async (input): Promise<object> => input.message,
+        },
+        provider: {
+          type: 'fake',
+          async send() {
+            sends.push(name);
+            if (name === 'b') await heldB;
+            return { status: 'accepted' } as const;
+          },
+        },
+      });
+      return manager;
+    };
+    const a = instance('a', new DatabaseNotificationStore(databaseA));
+    const b = instance('b', store);
+
+    const sendingA = a.send('delivery-1');
+    await stalledA;
+    // A's lease runs out while it stalls; B recovers the delivery, claims it and starts submitting it.
+    await database
+      .query()
+      .updateTable('notificationDeliveries')
+      .set({ leaseExpiresAt: '2000-01-01T00:00:00.000Z' })
+      .where('id', '=', 'delivery-1')
+      .execute();
+    await store.recoverExpired(new Date().toISOString());
+    const sendingB = b.send('delivery-1');
+    await vi.waitFor(() => expect(sends).toEqual(['b']));
+    resumeA();
+    await expect(sendingA).resolves.toBeUndefined();
+    releaseB();
+
+    await expect(sendingB).resolves.toMatchObject({ status: 'accepted' });
+    expect(sends).toEqual(['b']);
+    expect(await store.listAttempts('delivery-1')).toHaveLength(1);
+  });
+
+  it('lists log details without a query per log or delivery', async () => {
     for (const index of [1, 2, 3]) {
       const createdAt = `2026-08-24T00:00:0${index}.000Z`;
       const deliveries = ['a', 'b'].map(

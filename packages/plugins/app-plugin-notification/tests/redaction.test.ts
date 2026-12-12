@@ -5,6 +5,8 @@ import { maskRecipientKey, sanitizeErrorMessage } from '../server/redaction.js';
 describe('delivery log redaction', () => {
   it.each([
     ['chenlin@nocobase.com', 'ch***@nocobase.com'],
+    // The email channel accepts a domain without a dot.
+    ['alice@corp', 'al***@corp'],
     ['+8613812348000', '+86138****8000'],
     ['+4930123', '+49****23'],
     // User ids, device ids and channel names identify nobody outside the application.
@@ -22,5 +24,28 @@ describe('delivery log redaction', () => {
     ).toBe(
       'POST https://hooks.example.com/[redacted] failed: Authorization: [redacted], api_key=[redacted]',
     );
+  });
+
+  it.each([
+    ['SMTP auth.pass=s3cret failed', 'SMTP auth.pass=[redacted] failed'],
+    [
+      '{"accessKeySecret":"abc def","secretKey":\'x y z\'}',
+      '{"accessKeySecret":[redacted],"secretKey":[redacted]}',
+    ],
+    ['client_secret: "two words"', 'client_secret: [redacted]'],
+    [
+      'SMS to +8613812348000 rejected for bob@corp',
+      'SMS to +86138****8000 rejected for bo***@corp',
+    ],
+  ])('removes %s', (message, sanitized) => {
+    expect(sanitizeErrorMessage(message)).toBe(sanitized);
+    // Sanitizing again, as the log does for stored errors, changes nothing.
+    expect(sanitizeErrorMessage(sanitized)).toBe(sanitized);
+  });
+
+  it('examines a bounded part of a long message and cuts what it keeps', () => {
+    const sanitized = sanitizeErrorMessage(`${'x'.repeat(10_000)} password=p`);
+    expect(sanitized).toHaveLength(1_000);
+    expect(sanitized).not.toContain('password=p');
   });
 });

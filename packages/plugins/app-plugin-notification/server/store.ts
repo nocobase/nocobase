@@ -734,7 +734,17 @@ export class DatabaseNotificationStore implements NotificationStore {
       )
       .execute();
     if (result.updatedCount !== 1) return undefined;
-    return this.getDelivery(id);
+    // Read back this claim only. Another worker may have recovered and claimed the delivery since the update; its
+    // record, carrying its lease, must never come back as this worker's.
+    const row = await this.database
+      .query()
+      .selectFrom<DeliveryRow>('notificationDeliveries')
+      .selectAll()
+      .where('id', '=', id)
+      .where('status', '=', 'preparing')
+      .where('leaseToken', '=', leaseToken)
+      .executeTakeFirst<DeliveryRow>();
+    return row ? fromDeliveryRow(row) : undefined;
   }
 
   async startAttempt(
@@ -760,7 +770,8 @@ export class DatabaseNotificationStore implements NotificationStore {
             updatedAt: now,
           })
           .where('id', '=', delivery.id)
-          .where('status', 'in', ['preparing', 'submitting'])
+          // Only a claimed, prepared delivery starts an attempt: one already submitting is never submitted again.
+          .where('status', '=', 'preparing')
           .where('leaseToken', '=', delivery.leaseToken ?? '')
           .where('attemptCount', '=', delivery.attemptCount)
           .execute();

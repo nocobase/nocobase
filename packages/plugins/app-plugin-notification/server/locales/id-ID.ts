@@ -25,6 +25,9 @@ const idID: NotificationServerResource = {
     rateLimited:
       'Terlalu banyak permintaan. Coba lagi dalam {{retryAfterSeconds}} detik.',
   },
+  audit: {
+    updateKindTemplate: 'Ubah teks jenis notifikasi',
+  },
   test: {
     title: 'Notifikasi uji',
     body: 'Ini adalah uji dari Pengaturan › Notifikasi untuk saluran "{{channel}}".',

@@ -11,7 +11,7 @@ import type {
 } from './store.js';
 import { summarizeNotificationDeliveries } from './store.js';
 import { groupByKey } from './group-by.js';
-import { maskRecipientKey } from './redaction.js';
+import { maskRecipientKey, sanitizeError } from './redaction.js';
 
 export interface NotificationLogDetails {
   readonly log: Omit<NotificationLogRecord, 'messageSnapshot' | 'skipped'>;
@@ -54,8 +54,8 @@ export class NotificationLogs {
   }
 
   /**
-   * Logs newest first with their deliveries, attempts and retry audits. Reads a fixed number of queries whatever the page
-   * holds: the logs, then every delivery, attempt and retry audit of the page at once.
+   * Logs newest first with their deliveries, attempts and retry audits, without a query per log or delivery: one for the
+   * logs, two for their deliveries, and one each for attempts and retry audits per 500 deliveries.
    */
   async listDetails(
     limit?: number,
@@ -108,7 +108,7 @@ export class NotificationLogs {
         ? { sourceReferenceId: log.sourceReferenceId }
         : {}),
       ...(log?.idempotencyKey ? { idempotencyKey: log.idempotencyKey } : {}),
-      attempts,
+      attempts: attempts.map(maskAttempt),
       retryAudits,
     };
   }
@@ -151,7 +151,9 @@ export class NotificationLogs {
         log: redactLog(currentLog),
         deliveries: deliveries.map((delivery) => ({
           delivery: redactDelivery(delivery),
-          attempts: attemptsByDelivery.get(delivery.id) ?? [],
+          attempts: (attemptsByDelivery.get(delivery.id) ?? []).map(
+            maskAttempt,
+          ),
           retryAudits: auditsByDelivery.get(delivery.id) ?? [],
         })),
       };
@@ -183,11 +185,32 @@ function redactDelivery(
   return maskDelivery(safe);
 }
 
-/** Email addresses and phone numbers in the recipient key are masked; the stored key stays whole for search. */
-function maskDelivery<T extends { readonly recipientKey?: string }>(
-  delivery: T,
-): T {
-  return delivery.recipientKey === undefined
-    ? delivery
-    : { ...delivery, recipientKey: maskRecipientKey(delivery.recipientKey) };
+/**
+ * Email addresses and phone numbers in the recipient key are masked; the stored key stays whole for search. The error is
+ * sanitized again, for errors stored before sanitizing existed.
+ */
+function maskDelivery<
+  T extends {
+    readonly recipientKey?: string;
+    readonly lastError?: NotificationAttemptRecord['error'];
+  },
+>(delivery: T): T {
+  return {
+    ...delivery,
+    ...(delivery.recipientKey === undefined
+      ? {}
+      : { recipientKey: maskRecipientKey(delivery.recipientKey) }),
+    ...(delivery.lastError
+      ? { lastError: sanitizeError(delivery.lastError) }
+      : {}),
+  };
+}
+
+/** An attempt with its error sanitized, as {@link maskDelivery} does for the delivery. */
+function maskAttempt(
+  attempt: NotificationAttemptRecord,
+): NotificationAttemptRecord {
+  return attempt.error
+    ? { ...attempt, error: sanitizeError(attempt.error) }
+    : attempt;
 }

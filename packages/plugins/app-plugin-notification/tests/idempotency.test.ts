@@ -59,6 +59,15 @@ describe('notification idempotency', () => {
         send('approval.requested', '2026-12-01T00:00:00.000Z'),
       ),
     ).not.toBe(base);
+    // A date and a plain object that looks like one stay apart.
+    expect(
+      notificationRequestFingerprint({
+        idempotencyKey: 'approval:42',
+        messages: {
+          inbox: { title: 'Due', at: { $date: '2026-12-01T00:00:00.000Z' } },
+        },
+      }),
+    ).not.toBe(base);
     // Without a kind or a date, the fingerprint is the one earlier releases stored.
     expect(
       notificationRequestFingerprint({

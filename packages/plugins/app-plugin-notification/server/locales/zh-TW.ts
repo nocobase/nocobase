@@ -21,6 +21,9 @@ const zhTW: NotificationServerResource = {
       '這筆投遞的管道已停用或無法啟動，暫時無法重試。',
     rateLimited: '請求過於頻繁，請在 {{retryAfterSeconds}} 秒後重試。',
   },
+  audit: {
+    updateKindTemplate: '修改通知類型文案',
+  },
   test: {
     title: '測試通知',
     body: '這是從「設定 › 通知」為「{{channel}}」管道傳送的測試。',

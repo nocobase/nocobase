@@ -192,7 +192,9 @@ export class ChannelManager {
       leaseToken,
       await this.leaseExpiry(),
     );
-    if (!claimed) return undefined;
+    // A custom store must hand back this claim, never a delivery another worker holds now.
+    if (claimed?.leaseToken !== leaseToken || claimed.status !== 'preparing')
+      return undefined;
     this.changed(claimed);
     if (unavailable || !runtime)
       return this.finishDelivery(claimed, 'failed', {
@@ -332,7 +334,7 @@ export class ChannelManager {
 
     const submittedAt = await this.options.store.now();
     this.changed(current);
-    // The lease was lost while the attempt was recorded: the expired attempt is reported as unknown, never sent twice.
+    // The lease was lost while the attempt was recorded: do not submit; recovery reports the attempt as unknown.
     if (leaseSignal.aborted) return undefined;
 
     const result = await this.invoke(
@@ -504,8 +506,9 @@ export class ChannelManager {
 
   /**
    * Renews the delivery's lease every third of its length. When a renewal finds the lease gone — it expired and another
-   * worker recovered or claimed the delivery — the returned signal aborts, so this worker stops before sending or
-   * cancels a send in progress instead of delivering the message a second time. A renewal that fails for another
+   * worker recovered or claimed the delivery — the returned signal aborts: this worker does not start sending, and a
+   * send in progress gets an aborted signal. Whether a request a provider already passed on can still be withdrawn
+   * depends on the provider. A renewal that fails for another
    * reason, such as a lost database connection, is retried on the next tick.
    */
   private startHeartbeat(

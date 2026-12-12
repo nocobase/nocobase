@@ -25,6 +25,9 @@ const ptBR: NotificationServerResource = {
     rateLimited:
       'Muitas solicitações. Tente novamente em {{retryAfterSeconds}} segundos.',
   },
+  audit: {
+    updateKindTemplate: 'Atualizar o texto de um tipo de notificação',
+  },
   test: {
     title: 'Notificação de teste',
     body: 'Este é um teste de Configurações › Notificações para o canal "{{channel}}".',

@@ -24,6 +24,9 @@ const ruRU: NotificationServerResource = {
     rateLimited:
       'Слишком много запросов. Повторите попытку через {{retryAfterSeconds}} с.',
   },
+  audit: {
+    updateKindTemplate: 'Изменить текст типа уведомления',
+  },
   test: {
     title: 'Тестовое уведомление',
     body: 'Это тест из раздела «Настройки › Уведомления» для канала «{{channel}}».',

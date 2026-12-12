@@ -7,6 +7,7 @@ import {
   describeRoute,
 } from '@nocobase/app-server/router';
 import { Hono, type Context } from 'hono';
+import { describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -26,6 +27,9 @@ import {
   defineApiRoutes,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+/** Where the handler leaves what it saved, for the audit record. */
+const TEMPLATE_AUDIT_KEY = 'notificationTemplateAudit';
+
 /** `PUT /api/notifications/kinds/:kindId/template`. */
 const route: AppApiRouteContribution<
   AppPluginApplication<NotificationProviderApplicationConfig>
@@ -46,6 +50,28 @@ const route: AppApiRouteContribution<
     '/notifications/kinds/:kindId/template',
     container.resolve(authenticationToken).required(),
     container.resolve(authorizationToken).middleware(),
+    // Every save, refusal and conflict is audited with the signed-in user, the kind, the language and the revision it
+    // replaced; the text itself is not recorded.
+    describeAudit({
+      operationName: {
+        ns: '@nocobase/app-plugin-notification',
+        key: 'audit.updateKindTemplate',
+        defaultValue: 'Update the text of a notification kind',
+      },
+      action: 'update',
+      resource: 'settings:notification',
+      target: (context) => ({
+        collection: 'notificationKinds',
+        key: { kind: context.req.param('kindId') },
+      }),
+      resolveTargets: (_result, context) => {
+        const saved = context.get(TEMPLATE_AUDIT_KEY as never) as
+          { kind: string; locale: string; revision: number } | undefined;
+        return saved
+          ? { targets: [{ collection: 'notificationKinds', key: saved }] }
+          : undefined;
+      },
+    }),
     access('manage'),
     describeRoute({
       tags,
@@ -63,8 +89,13 @@ const route: AppApiRouteContribution<
     apiValidator('json', templateUpdateInput),
     async (context) => {
       const { locale, revision, overrides } = context.req.valid('json');
+      const kind = context.req.valid('param').kindId;
+      context.set(
+        TEMPLATE_AUDIT_KEY as never,
+        { kind, locale, revision } as never,
+      );
       const result = await kinds().saveTemplate(
-        context.req.valid('param').kindId,
+        kind,
         locale,
         overrides,
         revision,

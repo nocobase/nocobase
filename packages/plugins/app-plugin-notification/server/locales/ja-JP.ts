@@ -25,6 +25,9 @@ const jaJP: NotificationServerResource = {
     rateLimited:
       'リクエストが多すぎます。{{retryAfterSeconds}} 秒後にもう一度お試しください。',
   },
+  audit: {
+    updateKindTemplate: '通知の種類の文面を更新',
+  },
   test: {
     title: 'テスト通知',
     body: 'これは「設定 › 通知」から「{{channel}}」チャネルに送信したテストです。',

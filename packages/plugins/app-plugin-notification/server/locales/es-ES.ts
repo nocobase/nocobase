@@ -26,6 +26,9 @@ const esES: NotificationServerResource = {
     rateLimited:
       'Demasiadas solicitudes. Inténtalo de nuevo en {{retryAfterSeconds}} segundos.',
   },
+  audit: {
+    updateKindTemplate: 'Actualizar el texto de un tipo de notificación',
+  },
   test: {
     title: 'Notificación de prueba',
     body: 'Esto es una prueba desde Configuración › Notificaciones para el canal "{{channel}}".',

@@ -23,6 +23,9 @@ const koKR: NotificationServerResource = {
     rateLimited:
       '요청이 너무 많습니다. {{retryAfterSeconds}}초 후에 다시 시도하세요.',
   },
+  audit: {
+    updateKindTemplate: '알림 종류의 문구 수정',
+  },
   test: {
     title: '테스트 알림',
     body: '설정 › 알림에서 "{{channel}}" 채널로 보낸 테스트입니다.',
