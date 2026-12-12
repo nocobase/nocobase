@@ -1,6 +1,5 @@
 /** Reading values out of a directory entry, and the Active Directory encodings that need decoding. */
 import type { LdapIdentifierAttribute } from '../config.js';
-import { dnKey } from './dn.js';
 
 export type AttributeValue = string | Buffer | readonly (string | Buffer)[];
 
@@ -85,15 +84,14 @@ export const BINARY_ATTRIBUTES: readonly string[] = ['objectGUID'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 /**
- * The stable identifier of an entry, in one spelling per supported kind: an `objectGUID` formatted as a GUID, an
- * `entryUUID` lower-cased, or for `dn` the DN's comparison key. `undefined` when the entry has no usable value, such as
- * an `objectGUID` that is not 16 bytes or an `entryUUID` that is not a UUID.
+ * The stable identifier of an entry, in one spelling per supported kind: an `objectGUID` formatted as a GUID, or an
+ * `entryUUID` lower-cased. `undefined` when the entry has no usable value, such as an `objectGUID` that is not 16 bytes
+ * or an `entryUUID` that is not a UUID.
  */
 export function stableIdentifier(
   entry: RawEntry,
   attribute: LdapIdentifierAttribute,
 ): string | undefined {
-  if (attribute === 'dn') return dnKey(entry.dn);
   const [value] = attributeValues(entry, attribute);
   if (value === undefined) return undefined;
   if (attribute === 'objectGUID' && Buffer.isBuffer(value))

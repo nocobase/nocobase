@@ -145,9 +145,7 @@ const viVN: AuthLdapResource = {
     FILTER_SHAPE: 'phải là một bộ lọc LDAP trong dấu ngoặc đơn.',
     ATTRIBUTE_NAME: 'phải là tên thuộc tính.',
     IDENTIFIER_UNSUPPORTED:
-      'phải là objectGUID, entryUUID hoặc dn; các thuộc tính khác, kể cả thuộc tính nhị phân như objectSid, không phải mã định danh được hỗ trợ.',
-    IDENTIFIER_MUTABLE:
-      'là dn: DN thay đổi khi mục được đổi tên hoặc di chuyển và sau này có thể trỏ đến mục khác. Nên dùng objectGUID hoặc entryUUID.',
+      'phải là objectGUID hoặc entryUUID; các thuộc tính khác, kể cả DN và thuộc tính nhị phân như objectSid, không phải mã định danh được hỗ trợ.',
     LINK_ATTRIBUTES: 'phải là danh sách gồm username và email.',
     PERMISSION_SETS: 'phải là danh sách khóa bộ quyền.',
     MAPPINGS: 'phải là danh sách { group, permissionSets }.',
@@ -214,6 +212,10 @@ const viVN: AuthLdapResource = {
     USER_FOUND: 'Đã tìm thấy {{dn}}.',
     GROUPS_NOT_READ: 'Không đọc nhóm.',
     GROUPS_COUNTED: '{{count}} nhóm.',
+    GROUPS_INCOMPLETE:
+      'Không thể đọc đầy đủ các nhóm của người dùng: thư mục chỉ trả về một phần danh sách hoặc tham chiếu đến máy chủ khác.',
+    GROUPS_USERNAME_MISSING:
+      'Bộ lọc tìm kiếm nhóm cần thuộc tính {{attribute}} của người dùng, nhưng thư mục không trả về.',
   },
 };
 

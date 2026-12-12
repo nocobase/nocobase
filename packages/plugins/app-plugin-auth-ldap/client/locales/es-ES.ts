@@ -146,9 +146,7 @@ const esES: AuthLdapResource = {
     FILTER_SHAPE: 'debe ser un único filtro LDAP entre paréntesis.',
     ATTRIBUTE_NAME: 'debe ser un nombre de atributo.',
     IDENTIFIER_UNSUPPORTED:
-      'debe ser objectGUID, entryUUID o dn; los demás atributos, incluidos los binarios como objectSid, no son identificadores admitidos.',
-    IDENTIFIER_MUTABLE:
-      'es dn: un DN cambia cuando se renombra o se mueve la entrada, y más adelante puede nombrar otra entrada. Es preferible objectGUID o entryUUID.',
+      'debe ser objectGUID o entryUUID; los demás atributos, incluidos el DN y los binarios como objectSid, no son identificadores admitidos.',
     LINK_ATTRIBUTES: 'debe ser una lista de username y email.',
     PERMISSION_SETS: 'debe ser una lista de claves de conjuntos de permisos.',
     MAPPINGS: 'debe ser una lista de { group, permissionSets }.',
@@ -215,6 +213,10 @@ const esES: AuthLdapResource = {
     USER_FOUND: 'Se encontró {{dn}}.',
     GROUPS_NOT_READ: 'No se leen los grupos.',
     GROUPS_COUNTED: '{{count}} grupo(s).',
+    GROUPS_INCOMPLETE:
+      'No se pudieron leer todos los grupos del usuario: el directorio devolvió una lista parcial o remitió a otro servidor.',
+    GROUPS_USERNAME_MISSING:
+      'El filtro de búsqueda de grupos necesita el atributo {{attribute}} del usuario, que el directorio no devolvió.',
   },
 };
 

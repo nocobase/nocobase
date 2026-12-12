@@ -146,9 +146,7 @@ const jaJP: AuthLdapResource = {
       'かっこで囲まれた LDAP フィルターを 1 つ指定する必要があります。',
     ATTRIBUTE_NAME: '属性名である必要があります。',
     IDENTIFIER_UNSUPPORTED:
-      'objectGUID、entryUUID、dn のいずれかである必要があります。objectSid などのバイナリ属性を含む他の属性は、サポートされる識別子ではありません。',
-    IDENTIFIER_MUTABLE:
-      'dn です。DN はエントリの名前変更や移動で変わり、後で別のエントリを指す可能性があります。objectGUID または entryUUID を推奨します。',
+      'objectGUID または entryUUID である必要があります。DN や objectSid などのバイナリ属性を含む他の属性は、サポートされる識別子ではありません。',
     LINK_ATTRIBUTES: 'username と email のリストである必要があります。',
     PERMISSION_SETS: '権限セットのキーのリストである必要があります。',
     MAPPINGS: '{ group, permissionSets } のリストである必要があります。',
@@ -215,6 +213,10 @@ const jaJP: AuthLdapResource = {
     USER_FOUND: '{{dn}} が見つかりました。',
     GROUPS_NOT_READ: 'グループは読み取っていません。',
     GROUPS_COUNTED: '{{count}} 件のグループ。',
+    GROUPS_INCOMPLETE:
+      'ユーザーのグループを完全に読み取れませんでした。ディレクトリが一部のみを返したか、別のサーバーを参照しました。',
+    GROUPS_USERNAME_MISSING:
+      'グループ検索フィルターにはユーザーの {{attribute}} 属性が必要ですが、ディレクトリが返しませんでした。',
   },
 };
 

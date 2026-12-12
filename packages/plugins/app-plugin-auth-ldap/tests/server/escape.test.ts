@@ -88,9 +88,13 @@ describe('DN parsing and comparison (RFC 4514)', () => {
     ['CN=Plant\\20A,DC=example', 'cn=Plant A,dc=example'],
     ['CN=Smith\\, John,DC=example', 'CN=Smith\\2C John,DC=example'],
     ['CN=a+UID=b,DC=example', 'uid=B+cn=A,dc=example'],
+    // UTF-8 hex escapes and the literal character are the same value.
     ['CN=Caf\\C3\\A9,DC=example', 'CN=Café,DC=example'],
-    ['CN="Smith, John",DC=example', 'CN=Smith\\, John,DC=example'],
-    ['2.5.4.3=Sales,DC=example', '2.5.4.3=sales,dc=example'],
+    ['2.5.4.3=Sales,0.9.2342.19200300.100.1.25=example', 'cn=sales,dc=example'],
+    // `=` needs no escape inside a value.
+    ['CN=a=b,DC=example', 'CN=a\\=b,DC=example'],
+    // An escaped trailing space is part of the value; unescaped ones around separators are not.
+    ['CN=Sales\\ ,DC=example', 'CN=Sales\\20 , DC=example'],
   ])('compares %j and %j as the same DN', (left, right) => {
     expect(sameDn(left, right)).toBe(true);
   });
@@ -101,6 +105,11 @@ describe('DN parsing and comparison (RFC 4514)', () => {
     ['CN=Sales,OU=Groups,DC=example', 'CN=Sales,OU=Partners,DC=example'],
     ['CN=a+UID=b,DC=example', 'CN=a,UID=b,DC=example'],
     ['CN=Sales,DC=example', 'CN=Sales'],
+    // A BER value is never the same as a string value, even one spelling the same characters.
+    ['CN=#04024869,DC=example', 'CN=\\#04024869,DC=example'],
+    ['CN=Sales\\ ,DC=example', 'CN=Sales,DC=example'],
+    // Only the naming attributes with caseIgnoreMatch compare without case; others compare exactly.
+    ['employeeNumber=AB12,DC=example', 'employeeNumber=ab12,DC=example'],
   ])('tells %j and %j apart', (left, right) => {
     expect(sameDn(left, right)).toBe(false);
   });
@@ -113,6 +122,10 @@ describe('DN parsing and comparison (RFC 4514)', () => {
     'CN=a\\zz',
     'C N=x',
     'CN=a"b',
+    // The RFC 2253 quoted form is not accepted rather than decoded differently.
+    'CN="Smith, John",DC=example',
+    'CN=#0,DC=example',
+    'CN=\\C3,DC=example',
   ])('refuses %j as a DN', (text) => {
     expect(parseDn(text)).toBeUndefined();
     expect(dnKey(text)).toBeUndefined();
@@ -124,6 +137,7 @@ describe('DN parsing and comparison (RFC 4514)', () => {
     ['CN=Smith\\, John,OU=Staff,DC=example,DC=com', 'Smith, John'],
     ['cn=Plant\\20A,dc=example', 'Plant A'],
     ['CN=a+UID=b,DC=example', undefined],
+    ['CN=#04024869,DC=example', undefined],
   ])('reads the leading RDN value of %j', (dn, value) => {
     expect(leadingRdnValue(dn)).toBe(value);
   });

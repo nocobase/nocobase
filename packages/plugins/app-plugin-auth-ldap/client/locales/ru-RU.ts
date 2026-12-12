@@ -144,9 +144,7 @@ const ruRU: AuthLdapResource = {
     FILTER_SHAPE: 'должно быть одним LDAP-фильтром в скобках.',
     ATTRIBUTE_NAME: 'должно быть именем атрибута.',
     IDENTIFIER_UNSUPPORTED:
-      'должно быть objectGUID, entryUUID или dn; другие атрибуты, включая двоичные, такие как objectSid, не поддерживаются в качестве идентификаторов.',
-    IDENTIFIER_MUTABLE:
-      'равно dn: DN меняется при переименовании или перемещении записи и позже может указывать на другую запись. Предпочтительнее objectGUID или entryUUID.',
+      'должно быть objectGUID или entryUUID; другие атрибуты, включая DN и двоичные, такие как objectSid, не поддерживаются в качестве идентификаторов.',
     LINK_ATTRIBUTES: 'должно быть списком из username и email.',
     PERMISSION_SETS: 'должно быть списком ключей наборов разрешений.',
     MAPPINGS: 'должно быть списком { group, permissionSets }.',
@@ -214,6 +212,10 @@ const ruRU: AuthLdapResource = {
     USER_FOUND: 'Найден {{dn}}.',
     GROUPS_NOT_READ: 'Группы не читаются.',
     GROUPS_COUNTED: 'Групп: {{count}}.',
+    GROUPS_INCOMPLETE:
+      'Не удалось полностью прочитать группы пользователя: каталог вернул неполный список или сослался на другой сервер.',
+    GROUPS_USERNAME_MISSING:
+      'Фильтру поиска групп нужен атрибут {{attribute}} пользователя, который каталог не вернул.',
   },
 };
 

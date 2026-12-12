@@ -138,9 +138,7 @@ const zhCN: AuthLdapResource = {
     FILTER_SHAPE: '必须是一个带括号的 LDAP 过滤器。',
     ATTRIBUTE_NAME: '必须是属性名。',
     IDENTIFIER_UNSUPPORTED:
-      '必须是 objectGUID、entryUUID 或 dn；其他属性（包括 objectSid 等二进制属性）不是受支持的标识符。',
-    IDENTIFIER_MUTABLE:
-      '为 dn：条目重命名或移动后 DN 会变化，之后还可能指向另一个条目。建议使用 objectGUID 或 entryUUID。',
+      '必须是 objectGUID 或 entryUUID；其他属性（包括 DN 以及 objectSid 等二进制属性）不是受支持的标识符。',
     LINK_ATTRIBUTES: '必须是 username 和 email 组成的列表。',
     PERMISSION_SETS: '必须是权限集 key 的列表。',
     MAPPINGS: '必须是 { group, permissionSets } 的列表。',
@@ -198,6 +196,10 @@ const zhCN: AuthLdapResource = {
     USER_FOUND: '找到 {{dn}}。',
     GROUPS_NOT_READ: '未读取组。',
     GROUPS_COUNTED: '{{count}} 个组。',
+    GROUPS_INCOMPLETE:
+      '无法完整读取用户所属的组：目录只返回了部分列表，或引用了其他服务器。',
+    GROUPS_USERNAME_MISSING:
+      '组搜索过滤器需要用户的 {{attribute}} 属性，但目录没有返回该属性。',
   },
 };
 

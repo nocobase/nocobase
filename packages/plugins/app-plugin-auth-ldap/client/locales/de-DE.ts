@@ -146,9 +146,7 @@ const deDE: AuthLdapResource = {
     FILTER_SHAPE: 'muss genau ein LDAP-Filter in Klammern sein.',
     ATTRIBUTE_NAME: 'muss ein Attributname sein.',
     IDENTIFIER_UNSUPPORTED:
-      'muss objectGUID, entryUUID oder dn sein; andere Attribute, auch binäre wie objectSid, sind keine unterstützten Kennungen.',
-    IDENTIFIER_MUTABLE:
-      'ist dn: Ein DN ändert sich, wenn der Eintrag umbenannt oder verschoben wird, und kann später einen anderen Eintrag bezeichnen. Bevorzugen Sie objectGUID oder entryUUID.',
+      'muss objectGUID oder entryUUID sein; andere Attribute, auch der DN und binäre wie objectSid, sind keine unterstützten Kennungen.',
     LINK_ATTRIBUTES: 'muss eine Liste aus username und email sein.',
     PERMISSION_SETS:
       'muss eine Liste von Schlüsseln für Berechtigungssätze sein.',
@@ -218,6 +216,10 @@ const deDE: AuthLdapResource = {
     USER_FOUND: '{{dn}} gefunden.',
     GROUPS_NOT_READ: 'Gruppen werden nicht gelesen.',
     GROUPS_COUNTED: '{{count}} Gruppe(n).',
+    GROUPS_INCOMPLETE:
+      'Die Gruppen des Benutzers konnten nicht vollständig gelesen werden: Das Verzeichnis lieferte eine Teilliste oder verwies auf einen anderen Server.',
+    GROUPS_USERNAME_MISSING:
+      'Der Gruppensuchfilter benötigt das Attribut {{attribute}} des Benutzers, das das Verzeichnis nicht geliefert hat.',
   },
 };
 

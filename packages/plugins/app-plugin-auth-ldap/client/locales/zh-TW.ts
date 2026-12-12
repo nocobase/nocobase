@@ -138,9 +138,7 @@ const zhTW: AuthLdapResource = {
     FILTER_SHAPE: '必須是一個帶括號的 LDAP 篩選器。',
     ATTRIBUTE_NAME: '必須是屬性名稱。',
     IDENTIFIER_UNSUPPORTED:
-      '必須是 objectGUID、entryUUID 或 dn；其他屬性（包括 objectSid 等二進位屬性）不是支援的識別碼。',
-    IDENTIFIER_MUTABLE:
-      '為 dn：項目重新命名或移動後 DN 會改變，之後還可能指向另一個項目。建議使用 objectGUID 或 entryUUID。',
+      '必須是 objectGUID 或 entryUUID；其他屬性（包括 DN 以及 objectSid 等二進位屬性）不是支援的識別碼。',
     LINK_ATTRIBUTES: '必須是 username 和 email 組成的清單。',
     PERMISSION_SETS: '必須是權限集 key 的清單。',
     MAPPINGS: '必須是 { group, permissionSets } 的清單。',
@@ -198,6 +196,10 @@ const zhTW: AuthLdapResource = {
     USER_FOUND: '找到 {{dn}}。',
     GROUPS_NOT_READ: '未讀取群組。',
     GROUPS_COUNTED: '{{count}} 個群組。',
+    GROUPS_INCOMPLETE:
+      '無法完整讀取使用者所屬的群組：目錄只傳回了部分清單，或參照了其他伺服器。',
+    GROUPS_USERNAME_MISSING:
+      '群組搜尋篩選條件需要使用者的 {{attribute}} 屬性，但目錄沒有傳回該屬性。',
   },
 };
 

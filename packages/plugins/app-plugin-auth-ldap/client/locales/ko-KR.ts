@@ -143,9 +143,7 @@ const koKR: AuthLdapResource = {
     FILTER_SHAPE: '괄호로 묶인 LDAP 필터 하나여야 합니다.',
     ATTRIBUTE_NAME: '속성 이름이어야 합니다.',
     IDENTIFIER_UNSUPPORTED:
-      'objectGUID, entryUUID 또는 dn이어야 합니다. objectSid 같은 바이너리 속성을 포함해 다른 속성은 지원되는 식별자가 아닙니다.',
-    IDENTIFIER_MUTABLE:
-      'dn입니다. DN은 항목의 이름을 바꾸거나 이동하면 바뀌며, 나중에 다른 항목을 가리킬 수 있습니다. objectGUID 또는 entryUUID를 권장합니다.',
+      'objectGUID 또는 entryUUID여야 합니다. DN과 objectSid 같은 바이너리 속성을 포함해 다른 속성은 지원되는 식별자가 아닙니다.',
     LINK_ATTRIBUTES: 'username과 email의 목록이어야 합니다.',
     PERMISSION_SETS: '권한 집합 키의 목록이어야 합니다.',
     MAPPINGS: '{ group, permissionSets }의 목록이어야 합니다.',
@@ -212,6 +210,10 @@ const koKR: AuthLdapResource = {
     USER_FOUND: '{{dn}}을(를) 찾았습니다.',
     GROUPS_NOT_READ: '그룹을 읽지 않습니다.',
     GROUPS_COUNTED: '그룹 {{count}}개.',
+    GROUPS_INCOMPLETE:
+      '사용자의 그룹을 모두 읽지 못했습니다. 디렉터리가 일부 목록만 반환했거나 다른 서버를 참조했습니다.',
+    GROUPS_USERNAME_MISSING:
+      '그룹 검색 필터에 사용자의 {{attribute}} 속성이 필요하지만 디렉터리가 반환하지 않았습니다.',
   },
 };
 

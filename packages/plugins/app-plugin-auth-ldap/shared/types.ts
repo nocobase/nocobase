@@ -40,7 +40,7 @@ export interface LdapSettingsView {
   };
   readonly userDnTemplate: string | null;
   readonly attributes: {
-    readonly id: 'objectGUID' | 'entryUUID' | 'dn';
+    readonly id: 'objectGUID' | 'entryUUID';
     readonly username: string;
     readonly email: string;
     readonly name: string;

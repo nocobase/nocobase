@@ -147,9 +147,7 @@ const frFR: AuthLdapResource = {
     FILTER_SHAPE: 'doit être un seul filtre LDAP entre parenthèses.',
     ATTRIBUTE_NAME: 'doit être un nom d’attribut.',
     IDENTIFIER_UNSUPPORTED:
-      'doit être objectGUID, entryUUID ou dn ; les autres attributs, dont les attributs binaires comme objectSid, ne sont pas des identifiants pris en charge.',
-    IDENTIFIER_MUTABLE:
-      'est dn : un DN change quand l’entrée est renommée ou déplacée, et peut ensuite désigner une autre entrée. Préférez objectGUID ou entryUUID.',
+      'doit être objectGUID ou entryUUID ; les autres attributs, dont le DN et les attributs binaires comme objectSid, ne sont pas des identifiants pris en charge.',
     LINK_ATTRIBUTES: 'doit être une liste de username et email.',
     PERMISSION_SETS: 'doit être une liste de clés d’ensembles d’autorisations.',
     MAPPINGS: 'doit être une liste de { group, permissionSets }.',
@@ -217,6 +215,10 @@ const frFR: AuthLdapResource = {
     USER_FOUND: '{{dn}} trouvé.',
     GROUPS_NOT_READ: 'Les groupes ne sont pas lus.',
     GROUPS_COUNTED: '{{count}} groupe(s).',
+    GROUPS_INCOMPLETE:
+      'Les groupes de l’utilisateur n’ont pas pu être lus entièrement : l’annuaire a renvoyé une liste partielle ou une référence vers un autre serveur.',
+    GROUPS_USERNAME_MISSING:
+      'Le filtre de recherche des groupes a besoin de l’attribut {{attribute}} de l’utilisateur, que l’annuaire n’a pas renvoyé.',
   },
 };
 

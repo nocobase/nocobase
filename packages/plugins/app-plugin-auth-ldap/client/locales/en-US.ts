@@ -143,9 +143,7 @@ const enUS = {
     FILTER_SHAPE: 'must be one parenthesized LDAP filter.',
     ATTRIBUTE_NAME: 'must be an attribute name.',
     IDENTIFIER_UNSUPPORTED:
-      'must be objectGUID, entryUUID or dn; other attributes, binary ones such as objectSid among them, are not supported identifiers.',
-    IDENTIFIER_MUTABLE:
-      'is dn: a DN changes when the entry is renamed or moved, and may later name another entry. Prefer objectGUID or entryUUID.',
+      'must be objectGUID or entryUUID; other attributes, the DN and binary ones such as objectSid among them, are not supported identifiers.',
     LINK_ATTRIBUTES: 'must be a list of username and email.',
     PERMISSION_SETS: 'must be a list of permission set keys.',
     MAPPINGS: 'must be a list of { group, permissionSets }.',
@@ -209,6 +207,10 @@ const enUS = {
     USER_FOUND: 'Found {{dn}}.',
     GROUPS_NOT_READ: 'Groups are not read.',
     GROUPS_COUNTED: '{{count}} group(s).',
+    GROUPS_INCOMPLETE:
+      'The user’s groups could not be read completely: the directory returned a partial list or referred to another server.',
+    GROUPS_USERNAME_MISSING:
+      'The group search filter needs the user’s {{attribute}} attribute, which the directory did not return.',
   },
 };
 

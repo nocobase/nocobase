@@ -144,9 +144,7 @@ const ptBR: AuthLdapResource = {
     FILTER_SHAPE: 'deve ser um único filtro LDAP entre parênteses.',
     ATTRIBUTE_NAME: 'deve ser um nome de atributo.',
     IDENTIFIER_UNSUPPORTED:
-      'deve ser objectGUID, entryUUID ou dn; outros atributos, incluindo binários como objectSid, não são identificadores compatíveis.',
-    IDENTIFIER_MUTABLE:
-      'é dn: um DN muda quando a entrada é renomeada ou movida e pode passar a nomear outra entrada. Prefira objectGUID ou entryUUID.',
+      'deve ser objectGUID ou entryUUID; outros atributos, incluindo o DN e binários como objectSid, não são identificadores compatíveis.',
     LINK_ATTRIBUTES: 'deve ser uma lista de username e email.',
     PERMISSION_SETS: 'deve ser uma lista de chaves de conjuntos de permissões.',
     MAPPINGS: 'deve ser uma lista de { group, permissionSets }.',
@@ -213,6 +211,10 @@ const ptBR: AuthLdapResource = {
     USER_FOUND: '{{dn}} encontrado.',
     GROUPS_NOT_READ: 'Os grupos não são lidos.',
     GROUPS_COUNTED: '{{count}} grupo(s).',
+    GROUPS_INCOMPLETE:
+      'Não foi possível ler todos os grupos do usuário: o diretório retornou uma lista parcial ou fez referência a outro servidor.',
+    GROUPS_USERNAME_MISSING:
+      'O filtro de busca de grupos precisa do atributo {{attribute}} do usuário, que o diretório não retornou.',
   },
 };
 

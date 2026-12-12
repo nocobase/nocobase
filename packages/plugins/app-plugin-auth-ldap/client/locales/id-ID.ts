@@ -144,9 +144,7 @@ const idID: AuthLdapResource = {
     FILTER_SHAPE: 'harus berupa satu filter LDAP dalam tanda kurung.',
     ATTRIBUTE_NAME: 'harus berupa nama atribut.',
     IDENTIFIER_UNSUPPORTED:
-      'harus objectGUID, entryUUID, atau dn; atribut lain, termasuk atribut biner seperti objectSid, bukan pengenal yang didukung.',
-    IDENTIFIER_MUTABLE:
-      'adalah dn: DN berubah saat entri diganti nama atau dipindahkan, dan kelak dapat merujuk ke entri lain. Lebih baik gunakan objectGUID atau entryUUID.',
+      'harus objectGUID atau entryUUID; atribut lain, termasuk DN dan atribut biner seperti objectSid, bukan pengenal yang didukung.',
     LINK_ATTRIBUTES: 'harus berupa daftar username dan email.',
     PERMISSION_SETS: 'harus berupa daftar kunci set izin.',
     MAPPINGS: 'harus berupa daftar { group, permissionSets }.',
@@ -214,6 +212,10 @@ const idID: AuthLdapResource = {
     USER_FOUND: '{{dn}} ditemukan.',
     GROUPS_NOT_READ: 'Grup tidak dibaca.',
     GROUPS_COUNTED: '{{count}} grup.',
+    GROUPS_INCOMPLETE:
+      'Grup pengguna tidak dapat dibaca sepenuhnya: direktori mengembalikan daftar sebagian atau merujuk ke server lain.',
+    GROUPS_USERNAME_MISSING:
+      'Filter pencarian grup memerlukan atribut {{attribute}} milik pengguna, yang tidak dikembalikan direktori.',
   },
 };
 

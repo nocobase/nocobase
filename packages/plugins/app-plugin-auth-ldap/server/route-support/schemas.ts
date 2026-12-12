@@ -50,7 +50,7 @@ export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
     }),
     userDnTemplate: z.string().nullable(),
     attributes: z.object({
-      id: z.enum(['objectGUID', 'entryUUID', 'dn']),
+      id: z.enum(['objectGUID', 'entryUUID']),
       username: z.string(),
       email: z.string(),
       name: z.string(),
