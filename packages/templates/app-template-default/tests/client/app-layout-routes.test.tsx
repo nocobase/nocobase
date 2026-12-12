@@ -48,6 +48,15 @@ afterEach(() => vi.unstubAllGlobals());
 vi.mock('../../client/layouts/components/header-actions.js', () => ({
   HeaderActions: () => null,
 }));
+// The personal settings dialog names the signed-in person above its menu.
+vi.mock('@nocobase/app-plugin-authentication/client', async (original) => ({
+  ...(await original<
+    typeof import('@nocobase/app-plugin-authentication/client')
+  >()),
+  useAuthentication: () => ({
+    session: { user: { id: 'u1', name: 'Ada Lovelace' } },
+  }),
+}));
 // Saving the theme to the signed-in account is covered with the preferences page.
 vi.mock('../../client/theme/theme-account.js', () => ({
   ThemeAccountSync: () => null,

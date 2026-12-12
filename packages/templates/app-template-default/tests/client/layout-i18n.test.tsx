@@ -64,9 +64,16 @@ vi.mock('../../client/routing/route-navigation.js', async (importOriginal) => {
   };
 });
 
+// The personal settings dialog's pages need an authorization client; its menu is what these tests look at.
+vi.mock('../../client/routing/client-route.js', () => ({
+  ClientRoute: () => null,
+}));
+
 afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
+  // The icon mode is a saved preference.
+  localStorage.clear();
 });
 
 /** The page the shell opens on: the header names it. */
@@ -663,8 +670,9 @@ describe('configured shell', () => {
       within(menu).getByRole('button', { name: /Accounts & permissions/ });
     const system = () => within(menu).getByRole('button', { name: /System/ });
     const link = (name: string) => within(menu).queryByRole('link', { name });
-    // Every category starts open.
+    // Every category starts open; its heading is its name alone, without a count.
     expect(account()).toHaveAttribute('aria-expanded', 'true');
+    expect(account()).toHaveTextContent(/^Accounts & permissions$/);
     expect(system()).toHaveAttribute('aria-expanded', 'true');
     // A folded category stays folded while the viewer moves between pages of another.
     fireEvent.click(account());
@@ -684,10 +692,16 @@ describe('configured shell', () => {
     fireEvent.click(system());
     expect(link('Plugins')).toBeNull();
 
-    // A search opens every matching category, by an entry's name or its category's.
-    const search = within(menu).getByRole('searchbox', {
-      name: 'Find a setting',
-    });
+    // A search opens every matching category, by an entry's name or its category's. It stays above the scrolling
+    // menu, after the way back.
+    const search = screen.getByRole('searchbox', { name: 'Find a setting' });
+    expect(menu).not.toContainElement(search);
+    expect(search.closest('[data-slot="sidebar-content"]')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Back' })
+        .compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.change(search, { target: { value: 'system' } });
     expect(link('License')).toBeVisible();
     expect(link('Users')).toBeNull();
@@ -709,13 +723,179 @@ describe('configured shell', () => {
     fireEvent.click(system());
     expect(account()).toHaveAttribute('aria-expanded', 'true');
     expect(system()).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(within(menu).getByRole('button', { name: 'Clear search' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(search).toHaveValue('');
     expect(search).toHaveFocus();
     expect(account()).toHaveAttribute('aria-expanded', 'true');
     expect(system()).toHaveAttribute('aria-expanded', 'false');
     expect(link('License')).toBeNull();
   });
+
+  it('shows static category headings in the grouped menu style, on system and personal settings pages', async () => {
+    await setup(
+      <>
+        <AppLayout
+          routes={[
+            ...twoCategorySettingsFixture(),
+            ...personalSettingsFixture().filter(
+              (route) => route.surface === 'personalSettings',
+            ),
+          ]}
+        />
+        <Link to='/me/preferences'>Open personal settings</Link>
+      </>,
+      '/settings/users',
+      { layout: { settingsMenuStyle: 'grouped' } },
+    );
+    const menu = await screen.findByRole('navigation', {
+      name: 'Settings navigation',
+    });
+    expect(within(menu).queryByRole('button')).toBeNull();
+    expect(within(menu).getByText('Accounts & permissions')).toBeVisible();
+    expect(within(menu).getByRole('link', { name: 'License' })).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('link', { name: 'Open personal settings' }),
+    );
+    const personal = await screen.findByRole('navigation', {
+      name: 'Personal settings navigation',
+    });
+    expect(within(personal).queryByRole('button')).toBeNull();
+    expect(within(personal).getByText('Account')).toBeVisible();
+    // The person's identity stays above the menu, as the search does in System settings.
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(personal).not.toContainElement(screen.getByText('Ada Lovelace'));
+  });
+
+  it('draws each category as a folding entry over its indented pages in the submenu menu style', async () => {
+    await setup(
+      <AppLayout routes={twoCategorySettingsFixture()} />,
+      '/settings/users',
+      { layout: { settingsMenuStyle: 'submenu' } },
+    );
+    const menu = await screen.findByRole('navigation', {
+      name: 'Settings navigation',
+    });
+    const system = () => within(menu).getByRole('button', { name: 'System' });
+    const link = (name: string) => within(menu).queryByRole('link', { name });
+    expect(system()).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      link('License')?.closest('[data-slot="sidebar-menu-sub"]'),
+    ).not.toBeNull();
+    fireEvent.click(system());
+    expect(link('License')).toBeNull();
+    // A search holds matching categories open; clearing it brings back the folded one.
+    const search = screen.getByRole('searchbox', { name: 'Find a setting' });
+    fireEvent.change(search, { target: { value: 'lic' } });
+    expect(link('License')).toBeVisible();
+    expect(link('Users')).toBeNull();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(search).toHaveValue('');
+    expect(link('License')).toBeNull();
+    expect(link('Users')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it.each([
+    ['collapsible', 2, 0],
+    ['grouped', 2, 0],
+    ['submenu', 0, 2],
+  ] as const)(
+    'keeps the %s categories apart in the icon-only sidebar',
+    async (settingsMenuStyle, separated, popovers) => {
+      await setup(
+        <AppLayout routes={twoCategorySettingsFixture()} />,
+        '/settings/users',
+        { layout: { settingsMenuStyle } },
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Collapse navigation' }),
+      );
+      const menu = await screen.findByRole('navigation', {
+        name: 'Settings navigation',
+      });
+      await waitFor(() =>
+        expect(
+          within(menu).queryByRole('button', {
+            name: /Accounts & permissions/,
+            expanded: true,
+          }),
+        ).toBeNull(),
+      );
+      // The headings give way to the entries' icons, a separator between categories; a submenu category is one icon
+      // opening its pages in a popover.
+      expect(
+        menu.querySelectorAll('[data-slot="sidebar-group"][aria-label]'),
+      ).toHaveLength(separated);
+      expect(
+        menu.querySelectorAll('[data-slot="sidebar-separator"]'),
+      ).toHaveLength(separated ? separated - 1 : 0);
+      expect(
+        within(menu).queryAllByRole('button', { expanded: false }),
+      ).toHaveLength(popovers);
+      if (popovers) {
+        const system = within(menu).getByRole('button', { name: 'System' });
+        fireEvent.focus(system);
+        fireEvent.mouseEnter(system);
+        expect(
+          await screen.findByRole('link', { name: 'License' }),
+        ).toHaveAttribute('href', '/settings/license');
+      } else {
+        expect(
+          within(menu).getByRole('link', { name: 'License' }),
+        ).toHaveAttribute('href', '/settings/license');
+      }
+    },
+  );
+
+  it.each(['collapsible', 'grouped', 'submenu'] as const)(
+    'shows the identity and the %s menu in the personal settings dialog',
+    async (settingsMenuStyle) => {
+      await setup(
+        <AppLayout routes={personalSettingsFixture()} />,
+        '/projects?personalSettings=preferences',
+        { layout: { settingsMenuStyle } },
+      );
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Personal settings',
+      });
+      const menu = within(dialog).getByRole('navigation', {
+        name: 'Personal settings',
+      });
+      expect(within(dialog).getByText('Ada Lovelace')).toBeVisible();
+      expect(within(dialog).getByText('ada@example.com')).toBeVisible();
+      expect(menu).not.toContainElement(
+        within(dialog).getByText('Ada Lovelace'),
+      );
+      expect(menu).toHaveAttribute('data-menu', settingsMenuStyle);
+      expect(
+        within(menu).getByRole('link', { name: 'Preferences' }),
+      ).toBeVisible();
+      expect(within(menu).queryAllByRole('button')).toHaveLength(
+        settingsMenuStyle === 'grouped' ? 0 : 1,
+      );
+    },
+  );
+
+  it.each(['sidebar', 'floating', 'inset'] as const)(
+    'draws the %s sidebar variant, the page column inset beside it',
+    async (sidebarVariant) => {
+      await setup(<AppLayout routes={[overview]} />, '/', {
+        layout: { sidebarVariant },
+      });
+      expect(document.querySelector('[data-slot=sidebar]')).toHaveAttribute(
+        'data-variant',
+        sidebarVariant,
+      );
+      // The page column is the sidebar's inset sibling, holding the header and the only main landmark.
+      const inset = document.querySelector<HTMLElement>(
+        '[data-slot=sidebar] ~ [data-slot=sidebar-inset]',
+      )!;
+      expect(inset).toContainElement(screen.getByRole('main'));
+      expect(inset).toContainElement(
+        screen.getByRole('navigation', { name: 'Breadcrumb' }),
+      );
+      expect(screen.getAllByRole('main')).toHaveLength(1);
+    },
+  );
 
   it('shows the footer as configured, and the full footer as one line on settings pages', async () => {
     await setup(<AppLayout routes={settingsFixture()} />, '/projects');

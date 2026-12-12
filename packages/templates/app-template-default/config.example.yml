@@ -103,6 +103,13 @@ client:
     #   title: Acme Cloud
     #   subtitle: Internal platform v3.2
     #   href: https://example.com # optional; makes the title a link
+    # How the system and personal settings menus group their categories: collapsible (headings that fold, the
+    # default), grouped (static headings, always open) or submenu (each category an entry with its icon over an
+    # indented list; in the icon-only sidebar each category opens its entries in a popover).
+    settingsMenuStyle: collapsible
+    # The sidebar's container: sidebar (against the edge, the default), floating (a floating card) or inset (set into
+    # the sidebar's ground, with the page as a raised card beside it).
+    sidebarVariant: sidebar
 
 users:
   # The first administrator, created only when seeding an empty user table. Changing these values later does not

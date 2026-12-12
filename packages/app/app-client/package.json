@@ -77,7 +77,8 @@
     "react-dom": "^19.0.0",
     "react-i18next": "^17.1.13",
     "react-router": "^7.0.0",
-    "@noble/hashes": "2.3.0"
+    "@noble/hashes": "2.3.0",
+    "lucide-react": "catalog:"
   },
   "dependencies": {
     "@nocobase/api-client": "workspace:^",
@@ -94,6 +95,7 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
+    "lucide-react": "catalog:",
     "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

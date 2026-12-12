@@ -264,6 +264,10 @@ describe('defineSystemSettingsRoutes', () => {
     expect(Object.values(SYSTEM_SETTINGS_CATEGORIES)).toEqual(
       categories.map((route) => route.category),
     );
+    // Each has an icon of its own, for a menu that draws categories as entries.
+    const icons = categories.map((route) => route.navigation?.icon);
+    expect(icons.every((icon) => icon !== undefined)).toBe(true);
+    expect(new Set(icons).size).toBe(icons.length);
     // A surface nobody contributes to gets no categories.
     expect(routes.some(isPersonalSettingsRoute)).toBe(false);
   });
@@ -303,14 +307,21 @@ describe('defineSystemSettingsRoutes', () => {
     expect(
       flatten(routes).find((route) => route.name === 'multiApp'),
     ).toBeUndefined();
-    expect(
-      flatten(routes).find((route) => route.category === 'multiApp'),
-    ).toMatchObject({
+    const multiApp = flatten(routes).find(
+      (route) => route.category === 'multiApp',
+    );
+    expect(multiApp).toMatchObject({
       id: '@example/multi-app:systemSettings.multiApp',
       name: 'systemSettings.multiApp',
       kind: 'category',
       category: 'multiApp',
     });
+    // A plugin category declaring no icon gets a generic one, unlike any built-in category's.
+    const builtInIcons = routes
+      .filter((route) => route.kind === 'category' && route !== multiApp)
+      .map((route) => route.navigation?.icon);
+    expect(multiApp?.navigation?.icon).toBeDefined();
+    expect(builtInIcons).not.toContain(multiApp?.navigation?.icon);
     expect(() =>
       resolveAppClientContributions([
         app,
