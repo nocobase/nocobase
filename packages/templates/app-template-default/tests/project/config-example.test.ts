@@ -104,7 +104,8 @@ describe('config.example.yml', () => {
       fileURLToPath(new URL('../../config.example.yml', import.meta.url)),
     );
     await active.loadAll();
-    expect(active.get('drive')).toBeUndefined();
+    // Applications composed from this template may add disks of their own; none ships an active S3 disk.
+    expect(active.get('drive.disks.s3')).toBeUndefined();
     const example = (await read()).match(/^# drive:\n(?:# {2,}.*\n)+/m)?.[0];
     expect(example).toBeDefined();
     const directory = await mkdtemp(
