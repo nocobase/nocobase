@@ -2103,7 +2103,7 @@ describe('the administrator routes', () => {
     const recorded = JSON.stringify(auditEvents.slice(before));
     expect(recorded).not.toContain('looked-up-name');
     expect(recorded).not.toContain('Secret Person');
-    expect(recorded).not.toContain(SECRET);
+    for (const secret of SECRETS) expect(recorded).not.toContain(secret);
   });
 
   test('records successful and refused LDAP sign-ins in the audit log without the password', async ({
