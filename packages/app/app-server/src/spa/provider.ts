@@ -37,14 +37,6 @@ export const spaRootRoutes: AppRootRouteContribution<SpaRoutesApplication> =
     const spa = app.config.get<SpaConfig>('spa')!;
     const apiUrl = joinBasePath(app.publicBasePath, '/api');
     const appPackage = await readAppPackage(app.paths.rootDir);
-    const drive = app.config.get<AppDriveConfig>('drive');
-    const manager = drive
-      ? app.container.resolve(driveManagerToken)
-      : undefined;
-    const uploadLimits =
-      drive && manager
-        ? { default: drive.default, disks: manager.limits }
-        : undefined;
     registerSpaRoutes(router, {
       basePath: identity.internalBasePath,
       publicBasePath: app.publicBasePath,
@@ -69,11 +61,33 @@ export const spaRootRoutes: AppRootRouteContribution<SpaRoutesApplication> =
           // without the i18n config registered. The browser falls back to its own default when nothing is published.
           app.config.get<string>('i18n.defaultLocale'),
           appPackage,
-          uploadLimits,
+          uploadLimitsOf(app),
         ),
     });
     return router;
   });
+
+/**
+ * The upload limits published to the page, read when a page is served. Drive is created on first use and fails when its
+ * default disk cannot be used, such as an S3 disk without a bucket; then no limits are published and the page still
+ * loads, so an administrator can open the file storage settings to see why.
+ */
+function uploadLimitsOf(
+  app: SpaRoutesApplication,
+):
+  | { default: string; disks: Readonly<Record<string, DriveUploadLimit>> }
+  | undefined {
+  const drive = app.config.get<AppDriveConfig>('drive');
+  if (!drive) return undefined;
+  try {
+    return {
+      default: drive.default,
+      disks: app.container.resolve(driveManagerToken).limits,
+    };
+  } catch {
+    return undefined;
+  }
+}
 
 function createClientConfig(
   configured: SpaClientConfigMap,

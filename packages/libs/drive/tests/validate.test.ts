@@ -84,6 +84,58 @@ describe('parseDriveDiskConfig', () => {
     expect(viaParsed.options).toEqual(direct.options);
   });
 
+  it('accepts an S3 disk without credentials, which uses the SDK default chain such as an IAM role', () => {
+    const disk = {
+      driver: 's3',
+      bucket: 'assets',
+      region: 'us-east-1',
+      visibility: 'private',
+    } as const;
+    const parsed = parseDriveDiskConfig(disk);
+    expect(parsed).toEqual(disk);
+    const driver = createDriveManager({
+      default: 'a',
+      disks: { a: parsed },
+    }).use().driver as S3Driver;
+    expect(driver.options).not.toHaveProperty('credentials');
+  });
+
+  it('parses an OSS disk with the rules its driver applies', () => {
+    expect(
+      parseDriveDiskConfig({
+        driver: 'oss',
+        bucket: 'assets',
+        region: 'oss-cn-hangzhou',
+        internal: true,
+        domain: 'https://files.example.com',
+        timeout: 60000,
+        credentials: { accessKeyId: 'id', accessKeySecret: 'secret' },
+        visibility: 'private',
+        unknown: 'ignored',
+      }),
+    ).toEqual({
+      driver: 'oss',
+      bucket: 'assets',
+      region: 'oss-cn-hangzhou',
+      internal: true,
+      domain: 'https://files.example.com',
+      timeout: 60000,
+      credentials: { accessKeyId: 'id', accessKeySecret: 'secret' },
+      visibility: 'private',
+    });
+    expect(
+      parseDriveDiskConfig({
+        driver: 'oss',
+        bucket: 'assets',
+        region: 'oss-cn-hangzhou',
+        credentials: { provider: 'aliyun-ecs-ram-role', roleName: 'files' },
+        visibility: 'public',
+      }),
+    ).toMatchObject({
+      credentials: { provider: 'aliyun-ecs-ram-role', roleName: 'files' },
+    });
+  });
+
   it.each([
     [null, ''],
     [{ driver: 'fs', location: 'files' }, 'visibility'],
@@ -99,8 +151,58 @@ describe('parseDriveDiskConfig', () => {
       'region',
     ],
     [
-      { driver: 's3', bucket: 'b', region: 'r', visibility: 'private' },
+      {
+        driver: 's3',
+        bucket: 'b',
+        region: 'r',
+        credentials: 'key',
+        visibility: 'private',
+      },
       'credentials',
+    ],
+    [
+      {
+        driver: 'oss',
+        bucket: 'b',
+        region: 'cn-hangzhou',
+        credentials: { accessKeyId: 'id', accessKeySecret: 'secret' },
+        visibility: 'private',
+      },
+      'region',
+    ],
+    [
+      {
+        driver: 'oss',
+        bucket: 'b',
+        region: 'oss-cn-hangzhou',
+        credentials: { accessKeyId: 'id' },
+        visibility: 'private',
+      },
+      'credentials.accessKeySecret',
+    ],
+    [
+      {
+        driver: 'oss',
+        bucket: 'b',
+        region: 'oss-cn-hangzhou',
+        credentials: {
+          provider: 'aliyun-ecs-ram-role',
+          accessKeyId: 'id',
+        },
+        visibility: 'private',
+      },
+      'credentials',
+    ],
+    [
+      {
+        driver: 'oss',
+        bucket: 'b',
+        region: 'oss-cn-hangzhou',
+        credentials: { provider: 'aliyun-ecs-ram-role' },
+        domain: 'http://files.example.com',
+        visibility: 'private',
+      },
+      'domain',
     ],
     [
       {

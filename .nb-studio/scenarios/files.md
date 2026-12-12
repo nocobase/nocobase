@@ -17,6 +17,16 @@ function: File upload and storage
     "permission": true
   },
   {
+    "key": "files.oversized-upload",
+    "title": "A user uploads a file larger than the storage allows",
+    "expected": "The upload is refused with a message naming the size limit, and no attachment is added to the record."
+  },
+  {
+    "key": "files.batch-over-limit",
+    "title": "A user uploads more files at once than the storage allows",
+    "expected": "The whole batch is refused with a message naming the file limit, and none of its files is added to the record."
+  },
+  {
     "key": "files.remove",
     "title": "A user removes an attachment from a record",
     "expected": "The file is no longer listed on that record after refresh.",
@@ -27,6 +37,16 @@ function: File upload and storage
     "title": "An administrator checks file storage usage",
     "expected": "File Storage lists the configured disks and the use of the selected disk.",
     "permission": true
+  },
+  {
+    "key": "files.storage-new-app",
+    "title": "An administrator opens File storage in a new application",
+    "expected": "Only the local storage is listed, marked as the default and complete, with no incomplete-storage warning."
+  },
+  {
+    "key": "files.storage-missing-bucket",
+    "title": "An administrator diagnoses an object storage default that has no bucket",
+    "expected": "The application still starts; File storage shows that storage as the default with a missing bucket, and checking it reports the incomplete configuration without contacting the storage."
   },
   {
     "key": "files.check-disk",

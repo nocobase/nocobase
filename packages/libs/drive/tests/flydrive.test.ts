@@ -64,6 +64,40 @@ describe('createDriveManager', () => {
     expect(s3Driver.options).not.toHaveProperty('credentials');
   });
 
+  it('names an unknown driver instead of creating an S3 disk from it', () => {
+    const manager = createDriveManager({
+      default: 'files',
+      disks: {
+        files: {
+          bucket: 'portal-assets',
+          region: 'ap-southeast-1',
+          visibility: 'private',
+        } as unknown as AppDriveConfig['disks'][string],
+      },
+    });
+    expect(() => manager.use('files')).toThrow(
+      'Drive disk driver "undefined" is not supported',
+    );
+  });
+
+  it('creates an S3 disk without credentials for the SDK default chain, such as an IAM role', () => {
+    const manager = createDriveManager({
+      default: 's3',
+      disks: {
+        s3: {
+          driver: 's3',
+          bucket: 'portal-assets',
+          region: 'ap-southeast-1',
+          visibility: 'private',
+        },
+      },
+    });
+    expect(manager.use('s3').driver).toBeInstanceOf(S3Driver);
+    expect((manager.use('s3').driver as S3Driver).options).not.toHaveProperty(
+      'credentials',
+    );
+  });
+
   it('throws when the default disk is missing', () => {
     expect(() =>
       createDriveManager({

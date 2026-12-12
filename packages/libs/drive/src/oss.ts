@@ -24,6 +24,35 @@ function nonempty(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+/**
+ * The OSS error code of an SDK error, such as `AccessDenied` or `NoSuchBucket`, when it is a plain identifier. The
+ * code names a condition; anything else in the SDK error may quote request headers, so only the code is kept.
+ */
+function codeOf(error: unknown): string | undefined {
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? error.code
+      : undefined;
+  return typeof code === 'string' && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(code)
+    ? code
+    : undefined;
+}
+
+/** An OSS request failure carrying the upstream `code` and HTTP `status`, and never the SDK's message or cause. */
+export class OssDriveError extends Error {
+  readonly code: string | undefined;
+  readonly status: number | undefined;
+
+  constructor(operation: string, code?: string, status?: number) {
+    super(
+      `OSS ${operation} failed${status ? ` (HTTP ${status})` : ''}${code ? `: ${code}` : ''}.`,
+    );
+    this.name = 'OssDriveError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
 function statusOf(error: unknown): number | undefined {
   return error &&
     typeof error === 'object' &&
@@ -73,6 +102,11 @@ function headersFor(
 
 export function createOssDriver(config: OssDriveDiskConfig): DriverContract {
   return new OssDriver(config);
+}
+
+/** Whether a driver is the native OSS driver, whose signed URLs honor `contentDisposition`. */
+export function isOssDriver(driver: unknown): boolean {
+  return driver instanceof OssDriver;
 }
 
 class OssDriver implements DriverContract {
@@ -190,11 +224,8 @@ class OssDriver implements DriverContract {
     try {
       return await callback(state);
     } catch (error) {
-      const status = statusOf(error);
-      // eslint-disable-next-line preserve-caught-error -- SDK causes can contain credentials and signed URLs.
-      throw new Error(
-        `OSS ${operation} failed${status ? ` (HTTP ${status})` : ''}.`,
-      );
+      // The SDK error is never kept as a cause: it can contain credentials and signed URLs.
+      throw new OssDriveError(operation, codeOf(error), statusOf(error));
     }
   }
 

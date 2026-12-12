@@ -17,8 +17,10 @@ import {
   defaultDiskOf,
   tags,
   accessDescription,
+  noStore,
   requireStorageAccess,
   storageRouteState,
+  warnFile,
 } from '@nocobase/app-plugin-file/server/route-kit';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -43,6 +45,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       .onError((error, context) => apiErrorHandler(error, context))
       .get(
         '/file/storage',
+        noStore,
         authentication.required(),
         authorization.middleware(),
         requireStorageAccess,
@@ -50,7 +53,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           tags,
           summary: 'Describe the file storage',
           operationId: 'fileGetStorage',
-          description: `Lists the disks the application's \`drive\` configuration declares and the features that store files, with how many files each holds. Disk locations are summaries: no credential, secret or absolute path on the server is included. ${accessDescription}`,
+          description: `Lists the disks the application's \`drive\` configuration declares and the features that store files, with how many files each holds on each disk. The response is never cached. Disk locations are summaries: no credential, secret or absolute path on the server is included. ${accessDescription}`,
           responses: {
             200: dataResponse(FileStorageSchema),
             ...apiErrorResponses,
@@ -61,20 +64,23 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             ? container.resolve(serverFileRepositoryManagerToken)
             : undefined;
           const usages = manager?.describeUsages() ?? [];
-          // One aggregate per feature, in parallel; a feature whose count fails shows no figures and leaves the rest.
+          // One grouped aggregate per feature, in parallel; a feature whose count fails shows no figures and leaves the
+          // rest.
           const stats = await Promise.allSettled(
             usages.map((usage) =>
               manager!.usageStats({
                 collection: usage.collection,
                 connection: usage.connection ?? undefined,
+                disk: usage.disk,
               }),
             ),
           );
           stats.forEach((result, index) => {
             if (result.status === 'rejected')
-              console.error(
+              warnFile(
+                app,
                 `File storage could not count the files of "${usages[index].id}".`,
-                result.reason,
+                { err: result.reason as unknown, usage: usages[index].id },
               );
           });
           return context.json({
