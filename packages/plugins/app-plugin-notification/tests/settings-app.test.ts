@@ -398,7 +398,7 @@ test('audits who saved the text of a kind, and a conflicting save as a failure',
       json('PUT', {
         locale: 'en-US',
         revision,
-        overrides: { title: 'Secret plan' },
+        overrides: { title: 'Secret plan', body: 'Secret body' },
       }),
     );
   fixtureAudit.length = 0;
@@ -435,6 +435,9 @@ test('audits who saved the text of a kind, and a conflicting save as a failure',
     status: 409,
     actor: { type: 'user', userId: person.user.id },
   });
-  // The text itself is not recorded.
-  expect(JSON.stringify(fixtureAudit)).not.toContain('Secret plan');
+  // The fixture captures bodies for every route; this one keeps neither the title nor the body, saved or refused.
+  for (const event of [saved, conflict]) {
+    expect(event?.request).toBeUndefined();
+    expect(JSON.stringify(event)).not.toMatch(/Secret (plan|body)/u);
+  }
 });

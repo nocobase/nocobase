@@ -43,6 +43,23 @@ describe('delivery log redaction', () => {
     expect(sanitizeErrorMessage(sanitized)).toBe(sanitized);
   });
 
+  it.each([
+    ['a quote the provider never closed', 'Login failed: token="abc def'],
+    [
+      'a quote cut off by the examined length',
+      `Login failed: password='${'p'.repeat(5_000)}' and more`,
+    ],
+  ])(
+    'replaces a credential in %s to the end, keeping the text before it',
+    (_case, message) => {
+      const sanitized = sanitizeErrorMessage(message);
+      expect(sanitized).toMatch(
+        /^Login failed: (token|password)=\[redacted\]$/u,
+      );
+      expect(sanitizeErrorMessage(sanitized)).toBe(sanitized);
+    },
+  );
+
   it('examines a bounded part of a long message and cuts what it keeps', () => {
     const sanitized = sanitizeErrorMessage(`${'x'.repeat(10_000)} password=p`);
     expect(sanitized).toHaveLength(1_000);

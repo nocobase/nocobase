@@ -18,20 +18,29 @@ export function validateNotificationIdempotencyKey(value: string): void {
 }
 
 /**
- * What makes two `send()` calls the same request: the kind, source and validated messages. A send without a kind or
- * dates fingerprints as it did before the kind and dates were taken into account, so its earlier sends still replay.
+ * What makes two `send()` calls the same request: the kind, source and validated messages. Plain JSON, `$`-prefixed keys
+ * included, fingerprints as it did before kinds and dates were taken into account, so a send without a kind or a date
+ * still replays under its key after an upgrade. A date is written as its instant, and the paths that held dates are
+ * listed beside the body, so a date never reads like the same text or a plain object that looks like one.
  */
 export function notificationRequestFingerprint<
   TChannels extends NotificationChannelMap,
 >(input: NotificationSendInput<TChannels>): string {
-  const canonical = normalizeValue({
-    kind: input.kind,
-    source: {
-      type: input.source?.type ?? 'application',
-      referenceId: input.source?.referenceId,
+  const dates: (readonly string[])[] = [];
+  const body = normalizeValue(
+    {
+      kind: input.kind,
+      source: {
+        type: input.source?.type ?? 'application',
+        referenceId: input.source?.referenceId,
+      },
+      messages: input.messages,
     },
-    messages: input.messages,
-  });
+    [],
+    dates,
+  );
+  const canonical =
+    dates.length && isRecord(body) ? { ...body, $dates: dates } : body;
   return `v2:${createHash('sha256')
     .update(JSON.stringify(canonical))
     .digest('hex')}`;
@@ -114,25 +123,29 @@ function unsupportedNotifyValue(path: string): never {
   );
 }
 
-function normalizeValue(value: unknown): unknown {
+/** The canonical form of plain JSON, unchanged from earlier releases; dates are recorded in `dates` by path. */
+function normalizeValue(
+  value: unknown,
+  path: readonly string[],
+  dates: (readonly string[])[],
+): unknown {
   // A date has no enumerable members: without this every date would read as `{}`, and sends differing only in a date
   // would look the same.
-  if (value instanceof Date)
-    return {
-      $date: Number.isNaN(value.getTime()) ? null : value.toISOString(),
-    };
-  if (Array.isArray(value)) return value.map(normalizeValue);
+  if (value instanceof Date) {
+    dates.push(path);
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  if (Array.isArray(value))
+    return value.map((item, index) =>
+      normalizeValue(item, [...path, String(index)], dates),
+    );
   if (!isRecord(value)) return value;
-  const normalized = Object.fromEntries(
+  return Object.fromEntries(
     Object.entries(value)
       .filter(([, item]) => item !== undefined)
       .sort(([left], [right]) => compareCanonicalStrings(left, right))
-      .map(([key, item]) => [key, normalizeValue(item)]),
+      .map(([key, item]) => [key, normalizeValue(item, [...path, key], dates)]),
   );
-  // A date reads as `{ $date }`, so an object with a `$` key is wrapped to stay distinct from one, as notify() does.
-  return Object.keys(normalized).some((key) => key.startsWith('$'))
-    ? { $object: normalized }
-    : normalized;
 }
 
 function compareCanonicalStrings(left: string, right: string): number {

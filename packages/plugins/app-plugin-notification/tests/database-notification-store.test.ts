@@ -98,6 +98,42 @@ describe('DatabaseNotificationStore', () => {
     });
   });
 
+  it('replaces a credential whose end is unknown to the end of the message, when storing and when showing', async () => {
+    const unclosed = `SMTP rejected the login: auth.pass="${'s'.repeat(5_000)} trailing`;
+    const bundle = createBundle();
+    await store.create({
+      ...bundle,
+      deliveries: [
+        {
+          ...bundle.deliveries[0],
+          status: 'failed',
+          lastError: { code: 'SMTP', message: unclosed },
+        },
+      ],
+    });
+    const masked = 'SMTP rejected the login: auth.pass=[redacted]';
+    expect((await store.getDelivery('delivery-1'))?.lastError?.message).toBe(
+      masked,
+    );
+
+    // An error stored by an earlier release, with the closing quote never written.
+    await database
+      .query()
+      .updateTable('notificationDeliveries')
+      .set({
+        lastError: JSON.stringify({
+          code: 'SMTP',
+          message: 'SMTP rejected the login: auth.pass="hunter2 and the rest',
+        }),
+      })
+      .where('id', '=', 'delivery-1')
+      .execute();
+    expect(
+      (await new NotificationLogs(store).getDelivery('delivery-1'))?.delivery
+        .lastError?.message,
+    ).toBe(masked);
+  });
+
   it('never hands one worker the claim another worker made meanwhile', async () => {
     await store.create(createBundle());
     // Worker B recovers and claims the delivery between worker A's claim and A reading it back: the second query of

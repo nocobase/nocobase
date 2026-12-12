@@ -204,8 +204,10 @@ const runtime: AppRuntimeDefinition = defineAppRuntime({
     }),
     snowflake: defineAppConfig({ defaults: { workerId: 1 } }),
     audit: defineAppConfig({
+      // Body capture on for every route, so a route that must not keep bodies shows that it opts out.
       defaults: {
         enabled: true,
+        captureBody: true,
         transports: { capture: { driver: 'memory' } },
       },
     }),

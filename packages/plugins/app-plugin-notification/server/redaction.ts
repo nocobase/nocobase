@@ -18,10 +18,12 @@ const PHONE_IN_TEXT = /(?<![\w+])\+[1-9]\d{6,14}(?!\d)/gu;
  * A credential written as `name: value` or `name=value`, in text or JSON: any name containing pass, secret, token, a
  * key of an API, access or private key, signature, credential or authorization, such as `password`, `auth.pass`,
  * `accessKeySecret`, `secretKey` or `client_secret`, and the bare names `key`, `sig` and `pwd`. A quoted value is
- * replaced whole, spaces included.
+ * replaced whole, spaces included. When its closing quote is missing — the provider cut its message, or the message was
+ * cut here — where the credential ends is unknown, so everything from its start to the end of the message is replaced;
+ * the text before it stays for diagnosis.
  */
 const SECRET_PAIR =
-  /(["']?)\b((?:[\w.-]*(?:pass|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|signature|credential|authorization)[\w.-]*)|key|sig|pwd)\1(\s*[:=]\s*)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|(?:(?:Bearer|Basic|Token)\s+)?[^\s"',;&}]+)/giu;
+  /(["']?)\b((?:[\w.-]*(?:pass|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|signature|credential|authorization)[\w.-]*)|key|sig|pwd)\1(\s*[:=]\s*)(?:"(?:[^"\\]|\\[\s\S]?)*(?:"|$)|'(?:[^'\\]|\\[\s\S]?)*(?:'|$)|(?:(?:Bearer|Basic|Token)\s+)?[^\s"',;&}]+)/giu;
 const AUTH_SCHEME = /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{6,}/gu;
 
 /**

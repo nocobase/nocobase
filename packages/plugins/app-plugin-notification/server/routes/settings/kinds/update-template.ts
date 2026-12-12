@@ -60,6 +60,8 @@ const route: AppApiRouteContribution<
       },
       action: 'update',
       resource: 'settings:notification',
+      // The title and body stay out of the record even when an application turns `audit.captureBody` on.
+      captureBody: false,
       target: (context) => ({
         collection: 'notificationKinds',
         key: { kind: context.req.param('kindId') },
