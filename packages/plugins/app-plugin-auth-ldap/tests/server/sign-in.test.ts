@@ -1378,6 +1378,29 @@ describe('how the application composes ldap()', () => {
     }
   });
 
+  test('signs in end to end when Better Auth derives its base URL from each request, as an application without publicOrigin does', async () => {
+    const testApp = await createTestApp(options({ withoutPublicOrigin: true }));
+    try {
+      const entry = person();
+      const response = await signInAs(testApp.request, entry);
+      expect(response.status).toBe(200);
+      const cookie = sessionCookie(response);
+      const session = await testApp.request('/auth/get-session', {
+        headers: { cookie },
+      });
+      expect(await session.json()).toMatchObject({
+        user: { email: entry.email },
+      });
+      const wrong = await signInAs(testApp.request, {
+        ...entry,
+        password: 'Wrong-Password-1',
+      });
+      expect(wrong.status).toBe(401);
+    } finally {
+      await testApp.close();
+    }
+  });
+
   test('works whichever order the server plugins are listed in', async () => {
     const testApp = await createTestApp(options({ ldapFirst: true }));
     try {

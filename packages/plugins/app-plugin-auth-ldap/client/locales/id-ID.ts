@@ -113,6 +113,7 @@ const idID: AuthLdapResource = {
       groupsTitle: 'Grup pengguna dan set izin yang diberikannya',
       noSets: 'tidak ada set izin',
     },
+    enabledWithErrors: 'Aktif, ada kesalahan',
   },
   permissions: {
     directory: 'Direktori LDAP',

@@ -114,6 +114,7 @@ const viVN: AuthLdapResource = {
       groupsTitle: 'Các nhóm của người dùng và các bộ quyền chúng cấp',
       noSets: 'không có bộ quyền',
     },
+    enabledWithErrors: 'Đã bật, có lỗi',
   },
   permissions: {
     directory: 'Thư mục LDAP',

@@ -116,6 +116,7 @@ const esES: AuthLdapResource = {
         'Los grupos del usuario y los conjuntos de permisos que otorgan',
       noSets: 'ningún conjunto de permisos',
     },
+    enabledWithErrors: 'Activado, con errores',
   },
   permissions: {
     directory: 'Directorio LDAP',

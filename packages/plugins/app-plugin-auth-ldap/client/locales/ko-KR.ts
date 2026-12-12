@@ -112,6 +112,7 @@ const koKR: AuthLdapResource = {
       groupsTitle: '사용자의 그룹과 그룹이 부여하는 권한 세트',
       noSets: '권한 세트 없음',
     },
+    enabledWithErrors: '켜짐, 오류 있음',
   },
   permissions: {
     directory: 'LDAP 디렉터리',

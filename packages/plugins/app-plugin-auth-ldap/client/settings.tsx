@@ -83,7 +83,12 @@ const STATUS_ICONS = {
  * The connection test: an optional user name and a Test button, then each step with its translated outcome. Shown only to
  * people with the `authLdap.directory` `testConnection` permission.
  */
-export function LdapConnectionTest(): ReactElement | null {
+export function LdapConnectionTest({
+  permissionSets = [],
+}: {
+  /** The configured permission sets, to name those the user's groups would give by title. */
+  readonly permissionSets?: LdapSettingsView['permissionSets'];
+} = {}): ReactElement | null {
   const { t } = useTranslation(AUTH_LDAP_NAMESPACE);
   const api = useApiClient();
   const [username, setUsername] = useState('');
@@ -178,7 +183,7 @@ export function LdapConnectionTest(): ReactElement | null {
                     {' '}
                     {t(`settings.test.status.${stage.status}`)}
                   </span>
-                  <span className='block break-words text-muted-foreground'>
+                  <span className='block [overflow-wrap:anywhere] text-muted-foreground'>
                     {describe(stage)}
                   </span>
                 </span>
@@ -193,11 +198,28 @@ export function LdapConnectionTest(): ReactElement | null {
               {result.groups.length ? (
                 <ul className='mt-2 grid gap-1 text-sm'>
                   {result.groups.map((group) => (
-                    <li key={group.dn} className='break-words'>
+                    <li key={group.dn} className='[overflow-wrap:anywhere]'>
                       <Code>{group.dn}</Code> →{' '}
-                      {group.permissionSets.length
-                        ? group.permissionSets.join(', ')
-                        : t('settings.test.noSets')}
+                      {group.permissionSets.length ? (
+                        <span className='inline-flex flex-wrap gap-x-2 gap-y-1'>
+                          {group.permissionSets.map((key) => (
+                            <PermissionSetName
+                              key={key}
+                              permissionSet={
+                                permissionSets.find(
+                                  (set) => set.key === key,
+                                ) ?? {
+                                  key,
+                                  title: null,
+                                  exists: true,
+                                }
+                              }
+                            />
+                          ))}
+                        </span>
+                      ) : (
+                        t('settings.test.noSets')
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -267,6 +289,9 @@ export function LdapSettingsContent(): ReactElement {
     );
 
   const data = settings.data;
+  const hasErrors = Boolean(
+    data?.issues.some((issue) => issue.level === 'error'),
+  );
   const setList = (keys: readonly string[]): ReactNode =>
     keys.length ? (
       <span className='inline-flex flex-wrap gap-x-2 gap-y-1'>
@@ -294,8 +319,16 @@ export function LdapSettingsContent(): ReactElement {
             {t('settings.title')}
           </h1>
           {data ? (
-            <Badge variant={data.enabled ? 'default' : 'outline'}>
-              {data.enabled ? t('settings.enabled') : t('settings.disabled')}
+            <Badge
+              variant={
+                hasErrors ? 'destructive' : data.enabled ? 'default' : 'outline'
+              }
+            >
+              {data.enabled
+                ? hasErrors
+                  ? t('settings.enabledWithErrors')
+                  : t('settings.enabled')
+                : t('settings.disabled')}
             </Badge>
           ) : null}
         </div>
@@ -460,7 +493,7 @@ export function LdapSettingsContent(): ReactElement {
               )}
             </Row>
           </Section>
-          <LdapConnectionTest />
+          <LdapConnectionTest permissionSets={data.permissionSets} />
         </>
       ) : null}
     </section>

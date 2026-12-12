@@ -114,6 +114,7 @@ const ptBR: AuthLdapResource = {
         'Os grupos do usuário e os conjuntos de permissões que concedem',
       noSets: 'nenhum conjunto de permissões',
     },
+    enabledWithErrors: 'Ativado, com erros',
   },
   permissions: {
     directory: 'Diretório LDAP',

@@ -27,7 +27,6 @@ import {
 import { logText } from './logger.js';
 import type { AuthLdapService } from './service.js';
 import { authLdapServiceToken } from './tokens.js';
-import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import { LDAP_ERROR_CODES, ldapError, resolveLdapUser } from './users.js';
 
 export { LDAP_PLUGIN_ID };
@@ -89,19 +88,7 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
       ? container.resolve(authLdapServiceToken)
       : undefined;
   };
-  const servedByOwner = async (context: unknown): Promise<boolean> => {
-    const container = runtime.app?.container;
-    if (!container?.has(authenticationToken)) return false;
-    // Each request gets its own endpoint context, but it shares the options object of the Better Auth instance.
-    const own = await container
-      .resolve(authenticationToken)
-      .administrationContext();
-    return (
-      typeof context === 'object' &&
-      context !== null &&
-      Reflect.get(context, 'options') === own.options
-    );
-  };
+
   const signInLdap = createAuthEndpoint(
     LDAP_SIGN_IN_PATH,
     {
@@ -122,10 +109,9 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
       const settings = service?.settings();
       if (!service || !settings?.enabled)
         throw ldapError('NOT_FOUND', 'LDAP_SIGN_IN_DISABLED');
-      // The request must be served by the Better Auth instance of the application this endpoint was made for;
-      // otherwise its service and the request's context belong to different applications.
-      if (!(await servedByOwner(ctx.context)))
-        throw ldapError('NOT_FOUND', 'LDAP_SIGN_IN_DISABLED');
+      // Ownership is settled at startup: an application whose auth.plugins holds an ldap(runtime) made for another
+      // application, or without a runtime, does not start. Better Auth's per-request context is no identity to check
+      // it against here: without a fixed base URL it copies its options for every request.
       const { logger } = service;
       const username = ctx.body.username.trim();
       let directoryUser: DirectoryUser;

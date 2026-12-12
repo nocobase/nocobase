@@ -66,6 +66,11 @@ export interface LdapTestAppOptions {
   readonly refuseSession?: (userId: string) => boolean | Promise<boolean>;
   /** A Better Auth account hook that declines, without throwing, the accounts of the providers it answers `true` for. */
   readonly refuseAccount?: (providerId: string) => boolean;
+  /**
+   * Leaves `app.publicOrigin` out, as the default template does in development: Better Auth then derives its base
+   * URL from each request and gives every request its own context.
+   */
+  readonly withoutPublicOrigin?: boolean;
   /** Lists the LDAP server plugin before the authentication plugin. */
   readonly ldapFirst?: boolean;
 }
@@ -141,7 +146,9 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
             routing.publicBasePath || '/main',
           );
           return {
-            publicOrigin: 'http://localhost',
+            ...(options.withoutPublicOrigin
+              ? {}
+              : { publicOrigin: 'http://localhost' }),
             name:
               routing.name ||
               resolveAppNameFromBasePath(publicBasePath, 'main'),

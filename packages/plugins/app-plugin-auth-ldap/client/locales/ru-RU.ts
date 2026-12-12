@@ -113,6 +113,7 @@ const ruRU: AuthLdapResource = {
       groupsTitle: 'Группы пользователя и наборы разрешений, которые они дают',
       noSets: 'нет набора разрешений',
     },
+    enabledWithErrors: 'Включено, есть ошибки',
   },
   permissions: {
     directory: 'Каталог LDAP',

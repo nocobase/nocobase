@@ -115,6 +115,7 @@ const jaJP: AuthLdapResource = {
       groupsTitle: 'ユーザーのグループと、それらが付与する権限セット',
       noSets: '権限セットなし',
     },
+    enabledWithErrors: '有効（エラーあり）',
   },
   permissions: {
     directory: 'LDAP ディレクトリ',

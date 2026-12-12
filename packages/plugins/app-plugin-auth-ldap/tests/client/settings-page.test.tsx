@@ -147,7 +147,8 @@ it('shows the effective settings and runs the connection test', async () => {
   expect(
     await screen.findByRole('heading', { name: 'LDAP / Active Directory' }),
   ).toBeInTheDocument();
-  expect(screen.getByText('On')).toBeInTheDocument();
+  // The configuration has an error, so the badge does not read as all fine.
+  expect(screen.getByText('On, with errors')).toBeInTheDocument();
   expect(screen.getByText('ldaps://dc2.example.com')).toBeInTheDocument();
   // Permission sets by title with their key, and a missing one marked.
   expect(screen.getByText(/Staff members/u)).toBeInTheDocument();
@@ -175,6 +176,12 @@ it('shows the effective settings and runs the connection test', async () => {
     steps.getByText('CN=Staff,OU=Groups,DC=example,DC=com'),
   ).toBeInTheDocument();
   expect(steps.getByText(/no permission set/u)).toBeInTheDocument();
+  // The sets a group gives are named like on the details page, a missing one marked.
+  const adminGroup = steps
+    .getByText('CN=NocoBase Admins,OU=Groups,DC=example,DC=com')
+    .closest('li')!;
+  expect(within(adminGroup).getByText('admin')).toBeInTheDocument();
+  expect(within(adminGroup).getByText('(does not exist)')).toBeInTheDocument();
   expect(steps.getByText('Service account')).toBeInTheDocument();
   // Each step is translated from its code, not shown as the server's English text.
   expect(

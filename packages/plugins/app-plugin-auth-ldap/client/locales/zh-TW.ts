@@ -110,6 +110,7 @@ const zhTW: AuthLdapResource = {
       groupsTitle: '該使用者所屬的群組及其授予的權限集',
       noSets: '無權限集',
     },
+    enabledWithErrors: '已啟用，但有錯誤',
   },
   permissions: {
     directory: 'LDAP 目錄',

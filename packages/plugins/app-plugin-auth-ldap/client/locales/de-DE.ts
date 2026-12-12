@@ -116,6 +116,7 @@ const deDE: AuthLdapResource = {
         'Die Gruppen des Benutzers und die Berechtigungssätze, die sie vergeben',
       noSets: 'kein Berechtigungssatz',
     },
+    enabledWithErrors: 'Ein, mit Fehlern',
   },
   permissions: {
     directory: 'LDAP-Verzeichnis',

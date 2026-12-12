@@ -110,6 +110,7 @@ const zhCN: AuthLdapResource = {
       groupsTitle: '该用户所属的组及其授予的权限集',
       noSets: '无权限集',
     },
+    enabledWithErrors: '已启用，但有错误',
   },
   permissions: {
     directory: 'LDAP 目录',

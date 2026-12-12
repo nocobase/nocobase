@@ -112,6 +112,7 @@ const enUS = {
       groupsTitle: 'The user’s groups and the permission sets they give',
       noSets: 'no permission set',
     },
+    enabledWithErrors: 'On, with errors',
   },
   permissions: {
     directory: 'LDAP directory',

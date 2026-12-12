@@ -117,6 +117,7 @@ const frFR: AuthLdapResource = {
         'Les groupes de l’utilisateur et les ensembles de permissions qu’ils accordent',
       noSets: 'aucun ensemble de permissions',
     },
+    enabledWithErrors: 'Activé, avec des erreurs',
   },
   permissions: {
     directory: 'Annuaire LDAP',
