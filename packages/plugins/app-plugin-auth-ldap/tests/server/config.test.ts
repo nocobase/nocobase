@@ -346,13 +346,22 @@ describe('configuration problems', () => {
   });
 
   it('refuses a provider id another sign-in method of the authentication section uses', () => {
+    const syncFactory = vi.fn(() => ({ clientId: 'id', clientSecret: 'x' }));
+    const asyncFactory = vi.fn(async () => ({
+      clientId: 'id',
+      clientSecret: 'x',
+    }));
     const auth = {
       emailAndPassword: { enabled: true },
       socialProviders: {
         google: { clientId: 'id', clientSecret: 'secret' },
         // A disabled provider keeps its accounts' links; an entry without a configuration configures nothing.
         microsoft: { enabled: false, clientId: 'id', clientSecret: 'secret' },
+        // Configuration factories reserve their ids without being called.
+        gitlab: syncFactory,
+        discord: asyncFactory,
         github: undefined,
+        apple: null,
       },
       plugins: [
         genericOAuth({
@@ -375,10 +384,21 @@ describe('configuration problems', () => {
       credential: 'emailAndPassword',
       google: 'socialProviders.google',
       microsoft: 'socialProviders.microsoft',
+      gitlab: 'socialProviders.gitlab',
+      discord: 'socialProviders.discord',
       'corp-sso': 'genericOAuth()',
       okta: 'sso()',
     });
-    for (const providerId of ['credential', 'google', 'corp-sso', 'okta']) {
+    expect(syncFactory).not.toHaveBeenCalled();
+    expect(asyncFactory).not.toHaveBeenCalled();
+    for (const providerId of [
+      'credential',
+      'google',
+      'gitlab',
+      'discord',
+      'corp-sso',
+      'okta',
+    ]) {
       const error = vi.fn();
       validateLdapConfig(
         { enabled: false, providerId },

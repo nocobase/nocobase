@@ -1524,21 +1524,24 @@ describe('how the application composes ldap()', () => {
     app,
     testApp,
   }) => {
-    const before = app.container.resolve(authLdapServiceToken).settings();
-    const error = await setLdapConfig(testApp, {
-      groups: { mappings: 'CN=Staff,DC=example,DC=test' as never },
-    }).then(
-      () => undefined,
-      (reason: unknown) => reason,
-    );
-    await setLdapConfig(testApp, undefined);
-    expect(String(error)).toMatch(
-      /must be a list of \{ group, permissionSets \}/u,
-    );
-    expect(String(error)).not.toMatch(/is not a function|Cannot read/u);
-    expect(app.container.resolve(authLdapServiceToken).settings()).toEqual(
-      before,
-    );
+    const service = app.container.resolve(authLdapServiceToken);
+    const before = service.settings();
+    try {
+      const error = await setLdapConfig(testApp, {
+        groups: { mappings: 'CN=Staff,DC=example,DC=test' as never },
+      }).then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+      // Right after the refusal, before anything restores the file, the running settings are the previous ones.
+      expect(service.settings()).toEqual(before);
+      expect(String(error)).toMatch(
+        /must be a list of \{ group, permissionSets \}/u,
+      );
+      expect(String(error)).not.toMatch(/is not a function|Cannot read/u);
+    } finally {
+      await setLdapConfig(testApp, undefined);
+    }
   });
 
   test('refuses a provider id that password sign-in already uses for its accounts', async () => {

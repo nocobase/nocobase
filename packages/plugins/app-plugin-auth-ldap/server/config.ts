@@ -578,10 +578,12 @@ export function otherProviderIds(auth: unknown): ReadonlyMap<string, string> {
   if (!isObject(auth)) return ids;
   const social: unknown = Reflect.get(auth, 'socialProviders');
   if (isObject(social))
-    // A configured provider reserves its id even while it is disabled, since its accounts keep their links; an entry
-    // without a configuration object configures nothing.
+    // A configured provider reserves its id even while it is disabled, since its accounts keep their links. Better
+    // Auth also takes a (sync or async) function that returns the configuration; it reserves the id too and is never
+    // called here. Only an absent entry configures nothing.
     for (const [id, provider] of Object.entries(social))
-      if (isObject(provider)) ids.set(id, `socialProviders.${id}`);
+      if (isObject(provider) || typeof provider === 'function')
+        ids.set(id, `socialProviders.${id}`);
   const plugins: unknown = Reflect.get(auth, 'plugins');
   const declared = (list: unknown, method: string): void => {
     if (!Array.isArray(list)) return;
