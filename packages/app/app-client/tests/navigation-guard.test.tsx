@@ -25,14 +25,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { NavigationGuardProvider } from '../src/navigation-guard-provider.js';
 import {
+  overlayEntryDepth,
+  overlayEntryState,
   useNavigationGuard,
-  type NavigationGuard,
 } from '../src/navigation-guard.js';
 
 function Editor({
   decide,
 }: {
-  readonly decide: NavigationGuard;
+  readonly decide: () => boolean | Promise<boolean>;
 }): ReactElement {
   const [draft, setDraft] = useState('');
   const navigate = useNavigate();
@@ -60,7 +61,7 @@ function LocationProbe(): ReactElement {
 function Example({
   decide,
 }: {
-  readonly decide: NavigationGuard;
+  readonly decide: () => boolean | Promise<boolean>;
 }): ReactElement {
   return (
     <NavigationGuardProvider>
@@ -73,100 +74,87 @@ function Example({
 }
 
 describe('host navigation guards', () => {
-  it('lets a parent handle Back before the editor, but passes Forward to the editor', async () => {
-    const leave = vi.fn(() => true);
-    function Panel(): ReactElement {
-      const [open, setOpen] = useState(true);
+  it('opens and closes overlay entries at the same URL without asking the page, and still asks before leaving it', async () => {
+    const leave = vi.fn(() => false);
+    function Overlays(): ReactElement {
+      const location = useLocation();
       const navigate = useNavigate();
-      useNavigationGuard(
-        (attempt) => {
-          if (!open || attempt.action !== 'pop' || attempt.direction !== 'back')
-            return true;
-          setOpen(false);
-          return false;
-        },
-        { priority: 1 },
-      );
+      const depth = overlayEntryDepth(location.state);
+      const open = (): void => {
+        void navigate(location, {
+          state: overlayEntryState(location.state, depth + 1),
+        });
+      };
       return (
         <>
-          {open && <span>Panel</span>}
-          <button onClick={() => navigate(1)}>Forward</button>
+          <output data-testid='depth'>{depth}</output>
+          <button onClick={open}>Overlay</button>
+          <button onClick={() => navigate(-2)}>Close two</button>
+          <button
+            onClick={() =>
+              navigate(location, {
+                replace: true,
+                state: overlayEntryState(location.state, 1),
+              })
+            }
+          >
+            Replace overlay
+          </button>
           <Editor decide={leave} />
         </>
       );
     }
     render(
       <MemoryRouter
-        initialEntries={['/list', '/edit', '/next']}
+        initialEntries={[
+          '/list',
+          { pathname: '/edit', state: { from: 'list' } },
+        ]}
         initialIndex={1}
       >
         <LocationProbe />
         <NavigationGuardProvider>
-          <Panel />
+          <Overlays />
         </NavigationGuardProvider>
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByText('Forward'));
+    const depth = () => screen.getByTestId('depth');
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Draft' },
+    });
+    fireEvent.click(screen.getByText('Overlay'));
+    await waitFor(() => expect(depth()).toHaveTextContent('1'));
+    fireEvent.click(screen.getByText('Overlay'));
+    await waitFor(() => expect(depth()).toHaveTextContent('2'));
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() => expect(depth()).toHaveTextContent('1'));
+    fireEvent.click(screen.getByText('Overlay'));
+    await waitFor(() => expect(depth()).toHaveTextContent('2'));
+    fireEvent.click(screen.getByText('Close two'));
+    await waitFor(() => expect(depth()).toHaveTextContent('0'));
+    fireEvent.click(screen.getByText('Replace overlay'));
+    await waitFor(() => expect(depth()).toHaveTextContent('1'));
+    expect(leave).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox')).toHaveValue('Draft');
+
+    // Leaving the URL is a real navigation, from an overlay entry too.
+    fireEvent.click(screen.getByText('Leave'));
     await waitFor(() =>
       expect(leave).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'pop', direction: 'forward' }),
+        expect.objectContaining({ action: 'push' }),
       ),
     );
-    expect(screen.getByText('Panel')).toBeInTheDocument();
     leave.mockClear();
     fireEvent.click(screen.getByText('Back'));
     await waitFor(() =>
-      expect(screen.queryByText('Panel')).not.toBeInTheDocument(),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('outer-location')).toHaveTextContent('/next'),
-    );
-    expect(leave).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Back'));
-    await waitFor(() =>
       expect(leave).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'pop', direction: 'back' }),
+        expect.objectContaining({ action: 'pop' }),
       ),
     );
-  });
-
-  it('handles each Back when a second gesture cancels a browser correction', async () => {
-    window.history.replaceState({ idx: 0 }, '', '/list');
-    const decide = vi.fn<NavigationGuard>(() => true);
-    render(
-      <BrowserRouter>
-        <Example decide={decide} />
-      </BrowserRouter>,
+    await waitFor(() =>
+      expect(screen.getByTestId('outer-location')).toHaveTextContent('/edit'),
     );
-    fireEvent.click(screen.getByText('Open'));
-    fireEvent.click(await screen.findByText('Leave'));
-    fireEvent.click(await screen.findByText('Open'));
-    fireEvent.change(await screen.findByRole('textbox'), {
-      target: { value: 'Draft' },
-    });
-    decide.mockClear().mockReturnValueOnce(false).mockReturnValueOnce(false);
-    const go = window.history.go.bind(window.history);
-    const correction = vi
-      .spyOn(window.history, 'go')
-      .mockImplementationOnce(() => {});
-    try {
-      act(() => go(-1));
-      await waitFor(() => expect(correction).toHaveBeenCalledWith(1));
-      act(() => go(-1));
-      await waitFor(() => expect(decide).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(window.history.state.idx).toBe(3));
-      expect(screen.getByRole('textbox')).toHaveValue('Draft');
-      act(() => go(-1));
-      await screen.findByText('Open');
-      expect(window.history.state.idx).toBe(2);
-      expect(decide.mock.calls.map(([attempt]) => attempt.direction)).toEqual([
-        'back',
-        'back',
-        'back',
-      ]);
-    } finally {
-      correction.mockRestore();
-    }
+    expect(screen.getByRole('textbox')).toHaveValue('Draft');
   });
 
   it.each([
@@ -219,9 +207,6 @@ describe('host navigation guards', () => {
       // At the physical tail, restoring by idx difference would go forward two more entries and never complete.
       act(() => window.history.go(2));
       await waitFor(() => expect(decide).toHaveBeenCalledOnce());
-      expect(decide).toHaveBeenCalledWith(
-        expect.not.objectContaining({ direction: 'back' }),
-      );
       await waitFor(() =>
         expect(window.location.pathname).toBe(`${prefix}/edit`),
       );

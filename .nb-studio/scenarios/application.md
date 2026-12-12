@@ -29,14 +29,9 @@ function: Application shell and plugin inventory
     "permission": true
   },
   {
-    "key": "application.back-over-draft",
-    "title": "用户用浏览器后退关闭临时面板并保留未保存的表单",
-    "expected": "在支持后退关闭的临时面板中连续后退，每次只关闭最上面的一层，原页面和表单内容保持不变，所有层关闭后再后退才出现离开确认。"
-  },
-  {
-    "key": "application.forward-with-panel",
-    "title": "用户在打开临时面板时前进到下一页",
-    "expected": "没有未保存修改时，浏览器前进会显示历史中的下一页，支持后退关闭的临时面板不会拦截前进。"
+    "key": "application.overlay-entry-draft",
+    "title": "用户在有未保存修改的页面上打开并用返回关闭临时面板",
+    "expected": "页面表单有未保存修改时，打开会写入浏览器历史的临时面板，再用浏览器返回或面板自己的关闭按钮关闭它，都不会出现离开确认，表单内容保持不变；面板关闭后再返回离开页面时，离开确认照常出现。"
   },
   {
     "key": "application.settings-entry-placement",
@@ -52,17 +47,27 @@ function: Application shell and plugin inventory
   {
     "key": "application.settings-search",
     "title": "An administrator finds a setting by name in the settings menu",
-    "expected": "Typing part of a setting's or a category's name leaves only the matching entries, with their categories held open even when a heading is clicked; a search with no match says no settings match, and clearing it restores the categories the user had folded."
+    "expected": "The search box stays in view above the menu while a long menu scrolls; typing part of a setting's or a category's name leaves only the matching entries, with their categories held open even when a heading is clicked; a search with no match says no settings match, and clearing it, with its clear button or Escape, restores the categories the user had folded."
   },
   {
     "key": "application.settings-groups",
     "title": "An administrator folds the settings menu's categories to see them all",
-    "expected": "Every category starts expanded with its entry count, and clicking a category's heading folds or unfolds it; folded categories stay folded while the user opens other settings pages, and opening a page from a folded category expands it."
+    "expected": "Every category starts expanded, its heading showing only its name with the arrow at its right end, and clicking a category's heading folds or unfolds it; folded categories stay folded while the user opens other settings pages, and opening a page from a folded category expands it."
   },
   {
     "key": "application.white-label",
     "title": "An operator brands the application with its own logo, title and icon",
     "expected": "After app.title, app.logo and app.favicon are configured, the expanded sidebar, the collapsed sidebar, the sign-in page and the browser tab show the configured title, logo, square mark and icon from the first paint, a link to the application shared elsewhere previews the square mark, the NocoBase background geometry and the sign-in page's NocoBase panel are gone, and a logo that fails to load gives way to the title."
+  },
+  {
+    "key": "application.settings-menu-style",
+    "title": "An operator chooses how the settings menus group their categories",
+    "expected": "With layout.settingsMenuStyle set to collapsible, grouped or submenu, the System settings menu, the personal settings menu and the personal settings dialog all show folding headings, static headings, or category entries with icons over indented pages; with the sidebar collapsed to icons, the entries of different categories are separated by a line, or in submenu each category icon opens its pages in a popover."
+  },
+  {
+    "key": "application.sidebar-variant",
+    "title": "An operator chooses the sidebar's container",
+    "expected": "With layout.sidebarVariant set to sidebar, floating or inset, the sidebar sits against the edge, floats as a rounded card, or blends into the background with the header and page as a raised rounded card beside it, expanded and collapsed, with a single scroll bar; on a 390px phone the navigation still opens as a drawer."
   },
   {
     "key": "application.sidebar-footer",

@@ -23,7 +23,7 @@ This document shows how to write overlays. How they are judged is in [the rules]
 
 Component locations: `#components/route-dialog`, `#components/route-drawer`, `#components/use-route-overlay`, `#components/ui/alert-dialog`, `#components/ui/sheet`; the template ships all of them.
 
-For a temporary panel held in component state that should consume browser Back before a page's unsaved-changes prompt, use `useNavigationGuard(guard, { priority: 1 })` from `@nocobase/app-client`. Higher priorities run first and page guards default to zero. When the panel is open and `attempt.action === 'pop' && attempt.direction === 'back'`, request the top layer's own close and return `false` to keep the page mounted. Return `true` for other attempts, including Forward and POPs with unknown direction. The boundary restores the URL without adding history entries.
+A temporary panel held in component state that browser Back should close (a full-screen phone panel, for example) pushes an entry at the current URL when the user opens it: `navigate(location, { state: overlayEntryState(location.state, depth) })` from `@nocobase/app-client`. The navigation boundary lets these entries through without the page's unsaved-changes prompt; read the depth back with `overlayEntryDepth(location.state)` and close the layers above it when Back arrives. Closing by the panel's own controls steps back over its entries with `navigate(-n)`, except when the close came with a navigation to another URL. Never push on load or when restoring an open panel: browsers skip entries pushed without a user action.
 
 ## 2. Overlays as child routes
 
