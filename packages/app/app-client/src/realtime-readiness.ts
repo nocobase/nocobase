@@ -4,6 +4,8 @@ export interface ReadinessOptions {
   readonly onOpen?: () => void;
   readonly onRecovery?: () => void;
   readonly onPending?: () => void;
+  /** Called when the topics fall back to HTTP because the connection is unavailable or a topic is refused. */
+  readonly onFallback?: () => void;
   readonly onEvent?: (topic: string, event: RealtimeEvent) => void;
 }
 export interface RealtimeReadiness {
@@ -37,6 +39,7 @@ export function watchReadiness(
     synchronized = !offline;
     // Recovery may invalidate a cached permission read before releasing new readers.
     if (recovery) options.onRecovery?.();
+    if (offline) options.onFallback?.();
     resolve();
     if (!prepared) {
       prepared = true;

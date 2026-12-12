@@ -3,12 +3,17 @@ import type {
   RealtimeClient,
   RealtimeWatchOptions,
 } from '@nocobase/app-client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { PropsWithChildren, ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { InboxItem } from '../client/api.js';
+import { IN_APP_NOTIFICATION_REALTIME_TOPIC } from '../shared/realtime.js';
 
 const mocks = vi.hoisted(() => ({
   appClient: {
@@ -27,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   } satisfies RealtimeClient,
   fetchInbox: vi.fn(),
   fetchUnreadCount: vi.fn(),
+  fetchUnreadByCategory: vi.fn(),
   mutateInboxItem: vi.fn(),
   markInboxRead: vi.fn(),
   subscribe: vi.fn(),
@@ -46,6 +52,7 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
 vi.mock('../client/api.js', () => ({
   fetchInbox: mocks.fetchInbox,
   fetchUnreadCount: mocks.fetchUnreadCount,
+  fetchUnreadByCategory: mocks.fetchUnreadByCategory,
   mutateInboxItem: mocks.mutateInboxItem,
   markInboxRead: mocks.markInboxRead,
 }));
@@ -58,7 +65,9 @@ import {
   useInboxActions,
   useInboxItems,
   useInboxRefresh,
+  useInboxUnreadByCategory,
   useInboxUnreadCount,
+  inboxKeys,
 } from '../client/inbox/index.js';
 
 function item(id: string, readAt?: string): InboxItem {
@@ -107,6 +116,15 @@ function ids(result: ReturnType<typeof useInbox>): string[] {
 beforeEach(() => {
   vi.clearAllMocks();
 });
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Runs the refresh scheduler's coalescing delay and whatever it reads, without waiting in real time. */
+async function settle(): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(200));
+}
 
 describe('in-app notification inbox hooks', () => {
   it('pages the list by nextPageToken', async () => {
@@ -268,6 +286,299 @@ describe('in-app notification inbox hooks', () => {
     expect(mocks.realtime.watch).toHaveBeenCalledTimes(2);
     view.unmount();
     expect(close).toHaveBeenCalledTimes(2);
+    queryClient.clear();
+  });
+
+  function watchTopics(): Map<string, RealtimeWatchOptions<unknown>> {
+    const callbacks = new Map<string, RealtimeWatchOptions<unknown>>();
+    mocks.realtime.watch.mockImplementation((topic, options) => {
+      callbacks.set(topic, options!);
+      return {
+        state: 'subscribed',
+        error: undefined,
+        retry: vi.fn(),
+        close: vi.fn(),
+      };
+    });
+    return callbacks;
+  }
+
+  function inboxEvent(payload: unknown) {
+    return {
+      type: 'event' as const,
+      topic: IN_APP_NOTIFICATION_REALTIME_TOPIC,
+      payload,
+      publishedAt: new Date().toISOString(),
+    };
+  }
+
+  function showPage(): void {
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  it('reads nothing on focus or visibility while connected, and sets a pushed unread count without reading', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const callbacks = watchTopics();
+    mocks.fetchUnreadCount.mockResolvedValue(1);
+    const { queryClient, wrapper } = setup();
+    // Let focus and visibility refetch what is stale, so only the inbox refresh can prevent a read.
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+    const view = renderHook(
+      () => {
+        useInboxRefresh();
+        return useInboxUnreadCount();
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(view.result.current.data).toBe(1));
+    act(() => callbacks.forEach((callback) => callback.onReady?.()));
+    queryClient.setQueryData(inboxKeys.unread, 1, {
+      updatedAt: Date.now() - 60_000,
+    });
+
+    for (let index = 0; index < 10; index++) act(showPage);
+    await settle();
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledOnce();
+
+    act(() =>
+      callbacks.get(IN_APP_NOTIFICATION_REALTIME_TOPIC)!.onEvent?.(
+        inboxEvent({
+          kind: 'inbox.changed',
+          change: 'created',
+          unreadCount: 2,
+        }),
+      ),
+    );
+    await waitFor(() => expect(view.result.current.data).toBe(2));
+    await settle();
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledOnce();
+    expect(mocks.fetchInbox).not.toHaveBeenCalled();
+
+    mocks.fetchUnreadCount.mockResolvedValue(5);
+    act(() =>
+      callbacks
+        .get(IN_APP_NOTIFICATION_REALTIME_TOPIC)!
+        .onEvent?.(inboxEvent({ kind: 'inbox.changed', change: 'created' })),
+    );
+    await waitFor(() => expect(view.result.current.data).toBe(5));
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledTimes(2);
+    view.unmount();
+    queryClient.clear();
+  });
+
+  it('refreshes an open list but not the count when an event carries it', async () => {
+    const callbacks = watchTopics();
+    mocks.fetchUnreadCount.mockResolvedValue(1);
+    mocks.fetchInbox.mockResolvedValue({ data: [item('1')] });
+    const { queryClient, wrapper } = setup();
+    const view = renderHook(
+      () => {
+        useInboxRefresh();
+        return useInbox();
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(ids(view.result.current)).toEqual(['1:new']));
+    act(() => callbacks.forEach((callback) => callback.onReady?.()));
+    mocks.fetchInbox.mockResolvedValue({ data: [item('2'), item('1')] });
+
+    act(() =>
+      callbacks.get(IN_APP_NOTIFICATION_REALTIME_TOPIC)!.onEvent?.(
+        inboxEvent({
+          kind: 'inbox.changed',
+          change: 'created',
+          unreadCount: 2,
+        }),
+      ),
+    );
+
+    await waitFor(() =>
+      expect(ids(view.result.current)).toEqual(['2:new', '1:new']),
+    );
+    expect(view.result.current.unread.data).toBe(2);
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledOnce();
+    view.unmount();
+    queryClient.clear();
+  });
+
+  it('reads stale queries again on becoming visible while realtime is unavailable', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const callbacks = watchTopics();
+    mocks.fetchUnreadCount.mockResolvedValue(1);
+    const { queryClient, wrapper } = setup();
+    const view = renderHook(
+      () => {
+        useInboxRefresh();
+        return useInboxUnreadCount();
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(view.result.current.data).toBe(1));
+    act(() =>
+      callbacks.forEach((callback) =>
+        callback.onError?.({ type: 'error', code: 'forbidden', message: '' }),
+      ),
+    );
+    act(showPage);
+    await settle();
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledOnce();
+
+    mocks.fetchUnreadCount.mockResolvedValue(4);
+    queryClient.setQueryData(inboxKeys.unread, 1, {
+      updatedAt: Date.now() - 60_000,
+    });
+    act(showPage);
+    await waitFor(() => expect(view.result.current.data).toBe(4));
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledTimes(2);
+    view.unmount();
+    queryClient.clear();
+  });
+
+  it('keeps a pushed unread count when an older read answers after it', async () => {
+    const callbacks = watchTopics();
+    let answer: (count: number) => void = () => undefined;
+    mocks.fetchUnreadCount.mockReturnValue(
+      new Promise<number>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { queryClient, wrapper } = setup();
+    const view = renderHook(
+      () => {
+        useInboxRefresh();
+        return useInboxUnreadCount();
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(mocks.fetchUnreadCount).toHaveBeenCalledOnce());
+    act(() => callbacks.forEach((callback) => callback.onReady?.()));
+
+    act(() =>
+      callbacks.get(IN_APP_NOTIFICATION_REALTIME_TOPIC)!.onEvent?.(
+        inboxEvent({
+          kind: 'inbox.changed',
+          change: 'created',
+          unreadCount: 2,
+        }),
+      ),
+    );
+    await waitFor(() => expect(view.result.current.data).toBe(2));
+    await act(async () => {
+      answer(1);
+      await Promise.resolve();
+    });
+
+    await waitFor(() =>
+      expect(queryClient.getQueryState(inboxKeys.unread)?.fetchStatus).toBe(
+        'idle',
+      ),
+    );
+    expect(view.result.current.data).toBe(2);
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledOnce();
+    view.unmount();
+    queryClient.clear();
+  });
+
+  it('reads each open query once when the browser comes back online, and once per batch of pushed counts', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const callbacks = watchTopics();
+    mocks.fetchInbox.mockResolvedValue({ data: [item('1')] });
+    mocks.fetchUnreadCount.mockResolvedValue(1);
+    mocks.fetchUnreadByCategory.mockResolvedValue({ categories: [] });
+    const { queryClient, wrapper } = setup();
+    // Stale queries, so React Query's own reconnect refetch would read them a second time.
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+    const view = renderHook(
+      () => {
+        useInboxRefresh();
+        return { ...useInbox(), categories: useInboxUnreadByCategory() };
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(ids(view.result.current)).toEqual(['1:new']));
+    await waitFor(() =>
+      expect(view.result.current.categories.data).toEqual([]),
+    );
+    act(() => callbacks.forEach((callback) => callback.onReady?.()));
+    await settle();
+    vi.clearAllMocks();
+
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+      window.dispatchEvent(new Event('online'));
+    });
+    await settle();
+    expect(mocks.fetchInbox).toHaveBeenCalledOnce();
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledOnce();
+    expect(mocks.fetchUnreadByCategory).toHaveBeenCalledOnce();
+
+    vi.clearAllMocks();
+    act(() => {
+      for (const unreadCount of [2, 3, 4])
+        callbacks.get(IN_APP_NOTIFICATION_REALTIME_TOPIC)!.onEvent?.(
+          inboxEvent({
+            kind: 'inbox.changed',
+            change: 'created',
+            unreadCount,
+          }),
+        );
+    });
+    await settle();
+    expect(view.result.current.unread.data).toBe(4);
+    expect(mocks.fetchInbox).toHaveBeenCalledOnce();
+    expect(mocks.fetchUnreadByCategory).toHaveBeenCalledOnce();
+    expect(mocks.fetchUnreadCount).not.toHaveBeenCalled();
+    view.unmount();
+    queryClient.clear();
+  });
+
+  it('leaves other inbox queries alone when an event carries the unread count', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const callbacks = watchTopics();
+    const pending = vi.fn().mockResolvedValue(0);
+    mocks.fetchUnreadCount.mockResolvedValue(1);
+    const { queryClient, wrapper } = setup();
+    const view = renderHook(
+      () => {
+        useInboxRefresh(['app:inbox']);
+        useQuery({
+          queryKey: [...inboxKeys.all, 'source', 'tasks', 'pending'],
+          queryFn: pending,
+        });
+        return useInboxUnreadCount();
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(view.result.current.data).toBe(1));
+    act(() => callbacks.forEach((callback) => callback.onReady?.()));
+    await settle();
+    pending.mockClear();
+
+    act(() =>
+      callbacks.get(IN_APP_NOTIFICATION_REALTIME_TOPIC)!.onEvent?.(
+        inboxEvent({
+          kind: 'inbox.changed',
+          change: 'created',
+          unreadCount: 2,
+        }),
+      ),
+    );
+    await settle();
+    expect(pending).not.toHaveBeenCalled();
+
+    act(() =>
+      callbacks.get('app:inbox')!.onEvent?.({
+        type: 'event',
+        topic: 'app:inbox',
+        payload: {},
+        publishedAt: new Date().toISOString(),
+      }),
+    );
+    await settle();
+    expect(pending).toHaveBeenCalledOnce();
+    view.unmount();
     queryClient.clear();
   });
 });

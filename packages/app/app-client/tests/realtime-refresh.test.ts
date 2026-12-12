@@ -163,3 +163,48 @@ it('reconciles only when configured and pauses interval reads in hidden document
   await vi.advanceTimersByTimeAsync(3_000);
   expect(refresh).toHaveBeenCalledTimes(2);
 });
+
+it('reads on becoming visible only when a change was deferred while hidden', async () => {
+  const document = Object.assign(new EventTarget(), {
+    visibilityState: 'visible',
+  });
+  vi.stubGlobal('document', document);
+  const refresh = vi.fn();
+  const scheduler = createRealtimeRefresh(refresh);
+  releases.push(scheduler.close);
+  const show = async (): Promise<void> => {
+    document.visibilityState = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    document.visibilityState = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  for (let index = 0; index < 10; index++) await show();
+  expect(refresh).not.toHaveBeenCalled();
+  document.visibilityState = 'hidden';
+  scheduler.request();
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(refresh).not.toHaveBeenCalled();
+  document.visibilityState = 'visible';
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.advanceTimersByTimeAsync(100);
+  expect(refresh).toHaveBeenCalledOnce();
+  await show();
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it('reads once when the network comes back online', async () => {
+  const window = new EventTarget();
+  vi.stubGlobal('window', window);
+  const refresh = vi.fn();
+  const scheduler = createRealtimeRefresh(refresh);
+  releases.push(scheduler.close);
+  window.dispatchEvent(new Event('online'));
+  await vi.advanceTimersByTimeAsync(100);
+  expect(refresh).toHaveBeenCalledOnce();
+  scheduler.close();
+  window.dispatchEvent(new Event('online'));
+  await vi.advanceTimersByTimeAsync(100);
+  expect(refresh).toHaveBeenCalledOnce();
+});

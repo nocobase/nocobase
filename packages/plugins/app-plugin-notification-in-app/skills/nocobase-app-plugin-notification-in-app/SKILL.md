@@ -58,7 +58,7 @@ Rules:
 3. Register `@nocobase/app-plugin-notification` before `@nocobase/app-plugin-notification-in-app/server` when the application needs the `in-app` Channel contribution.
 4. Register `@nocobase/app-plugin-notification-in-app/client` in the Client composition root. Set `inboxRoute: false` to omit the inbox page; see `references/inbox-integration.md` for the options, the two extension lists and the overrides.
 5. In React components and custom Hooks, use `useApiClient()` from `@nocobase/app-client` for inbox reads and mutations, and `useService(realtimeClientToken)` for subscriptions. Outside React, resolve the corresponding tokens from the application's services or receive the clients explicitly. Do not reconstruct `/api` from the browser location or Portal base.
-6. Keep HTTP state authoritative. On a validated `inbox.changed` event, realtime connection open, or window focus, trigger a bounded HTTP refetch.
+6. Keep HTTP state authoritative. On a validated `inbox.changed` event carrying `unreadCount`, set the unread count from it and refetch only the lists; on any other event or on realtime reconnection, trigger a bounded HTTP refetch of every inbox query. Window focus refetches nothing while realtime works.
 7. Use the public `@nocobase/app-plugin-notification-in-app/realtime` entry for shared topic or event types; do not import Server internals.
 8. Test allowed and denied users, mutations without a CSRF token, cross-site cookie writes rejected with `INVALID_CSRF_ORIGIN`, pagination, custom API hosts, realtime invalidation, and reconnect recovery.
 9. Run lint, typecheck, tests, and build for the plugin and affected application.
@@ -75,7 +75,7 @@ Rules:
 - Inbox mutations affect a real user's durable notification state. Confirm the target user/session before mutation testing outside an isolated test application.
 - Never log session cookies, notification bodies, or recipient identifiers.
 - Use authenticated routes and preserve the Server's per-user filters; do not add a client-supplied user override.
-- A realtime event is only an invalidation signal. Never render its payload as authoritative inbox content.
+- A realtime event is only an invalidation signal, apart from the unread count it may carry. Never render its payload as authoritative inbox content.
 - Require explicit secondary confirmation before bulk mark-read/delete operations against production data.
 
 Secondary confirmation template:
@@ -96,7 +96,7 @@ Rollback guidance:
 - Renderers and pending sources are registered into the extension lists, not passed through a copied page.
 - HTTP calls use the injected `ApiClient` and honor custom `api.baseURL` configuration.
 - Realtime connects through the configured application client and uses the public topic constant.
-- Realtime connection open, valid invalidation events, and window focus refetch durable state.
+- Realtime reconnection and valid invalidation events refetch durable state; an event carrying `unreadCount` updates the badge without reading it, and window focus reads nothing while realtime works.
 - Malformed or unrelated realtime payloads do not alter inbox state.
 - Reads and writes remain scoped to the authenticated user.
 - Mutations send no CSRF token; anonymous requests and cookie-authenticated writes from an untrusted origin are denied by the authentication plugin.

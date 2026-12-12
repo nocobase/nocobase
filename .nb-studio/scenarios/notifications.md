@@ -11,6 +11,21 @@ function: Notification delivery and inbox
     "permission": true
   },
   {
+    "key": "notifications.badge-live",
+    "title": "A recipient notices a new notification without opening the inbox",
+    "expected": "While the recipient stays on another page with the inbox closed, the top bar badge goes up as soon as the notification is sent, without reloading, and every tab they have open shows the same count."
+  },
+  {
+    "key": "notifications.badge-other-tab",
+    "title": "A recipient reads a notification in one tab while another tab is open",
+    "expected": "The top bar badge in the other tab goes down at the same moment, without reloading, and the message shows as read there when its inbox is opened."
+  },
+  {
+    "key": "notifications.badge-reconnect",
+    "title": "A recipient catches up on notifications sent while their connection was down",
+    "expected": "Once the network comes back, the top bar badge counts the notifications that arrived meanwhile, without reloading the page."
+  },
+  {
     "key": "notifications.mark-read",
     "title": "A recipient reads one unread notification",
     "expected": "The notification no longer contributes to the unread indicator.",
