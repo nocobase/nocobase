@@ -227,6 +227,8 @@ const enUS = {
       'Users bind directly by DN template; enter a user name to read the entry it names.',
     DN_TEMPLATE_UNREADABLE:
       'The entry {{dn}} does not exist or cannot be read without the user’s password, so the lookup and the groups were not tested.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'The mapping by name {{group}} matches more than one of the user’s groups, so the user’s sign-in is refused. Map those groups by full DN.',
   },
 };
 

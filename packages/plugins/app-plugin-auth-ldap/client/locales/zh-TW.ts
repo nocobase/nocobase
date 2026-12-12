@@ -215,6 +215,8 @@ const zhTW: AuthLdapResource = {
       '使用者直接依 DN 範本繫結；輸入使用者名稱以讀取其對應的項目。',
     DN_TEMPLATE_UNREADABLE:
       '項目 {{dn}} 不存在，或沒有該使用者的密碼無法讀取，因此未測試使用者查找和群組。',
+    GROUPS_MAPPING_AMBIGUOUS:
+      '依名稱的對應 {{group}} 符合該使用者的多個群組，因此該使用者的登入會被拒絕。請改用完整 DN 對應這些群組。',
   },
 };
 

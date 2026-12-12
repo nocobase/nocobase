@@ -215,6 +215,8 @@ const zhCN: AuthLdapResource = {
       '用户直接按 DN 模板绑定；输入用户名以读取其对应的条目。',
     DN_TEMPLATE_UNREADABLE:
       '条目 {{dn}} 不存在，或没有该用户的密码无法读取，因此未测试用户查找和用户组。',
+    GROUPS_MAPPING_AMBIGUOUS:
+      '按名称的映射 {{group}} 匹配了该用户的多个用户组，因此该用户的登录会被拒绝。请改用完整 DN 映射这些用户组。',
   },
 };
 

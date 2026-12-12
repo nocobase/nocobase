@@ -232,6 +232,8 @@ const viVN: AuthLdapResource = {
       'Người dùng liên kết trực tiếp theo mẫu DN; nhập tên người dùng để đọc mục tương ứng.',
     DN_TEMPLATE_UNREADABLE:
       'Mục {{dn}} không tồn tại hoặc không thể đọc khi không có mật khẩu của người dùng, nên việc tra cứu và các nhóm chưa được kiểm tra.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'Ánh xạ theo tên {{group}} khớp với nhiều hơn một nhóm của người dùng, nên lần đăng nhập của người dùng bị từ chối. Hãy ánh xạ các nhóm đó bằng DN đầy đủ.',
   },
 };
 

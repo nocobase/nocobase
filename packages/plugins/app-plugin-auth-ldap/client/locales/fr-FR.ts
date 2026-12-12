@@ -236,6 +236,8 @@ const frFR: AuthLdapResource = {
       'Les utilisateurs se lient directement par le modèle de DN ; saisissez un nom d’utilisateur pour lire l’entrée qu’il désigne.',
     DN_TEMPLATE_UNREADABLE:
       'L’entrée {{dn}} n’existe pas ou ne peut pas être lue sans le mot de passe de l’utilisateur : la recherche et les groupes n’ont pas été testés.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'La correspondance par nom {{group}} désigne plusieurs groupes de l’utilisateur : sa connexion est refusée. Associez ces groupes par leur DN complet.',
   },
 };
 

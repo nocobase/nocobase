@@ -232,6 +232,8 @@ const ptBR: AuthLdapResource = {
       'Os usuários fazem bind direto pelo modelo de DN; informe um nome de usuário para ler a entrada correspondente.',
     DN_TEMPLATE_UNREADABLE:
       'A entrada {{dn}} não existe ou não pode ser lida sem a senha do usuário; a busca e os grupos não foram testados.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'O mapeamento por nome {{group}} corresponde a mais de um grupo do usuário, então o login dele é recusado. Mapeie esses grupos pelo DN completo.',
   },
 };
 

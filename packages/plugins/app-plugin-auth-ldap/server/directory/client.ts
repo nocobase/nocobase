@@ -66,6 +66,8 @@ export const DIRECTORY_MESSAGES = {
     'The user’s groups could not be read completely: the directory returned a partial list or referred to another server.',
   GROUPS_USERNAME_MISSING:
     'The group search filter needs the user’s {{attribute}} attribute, which the directory did not return.',
+  GROUPS_MAPPING_AMBIGUOUS:
+    'The mapping by name {{group}} matches more than one of the user’s groups, so the user’s sign-in is refused. Map those groups by full DN.',
   CA_UNREADABLE: 'The CA certificate file cannot be read.',
   INSECURE_TRANSPORT:
     'Server {{index}} is unencrypted and allowInsecureTransport is off.',

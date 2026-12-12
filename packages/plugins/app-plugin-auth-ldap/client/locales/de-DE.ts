@@ -236,6 +236,8 @@ const deDE: AuthLdapResource = {
       'Benutzer binden direkt über die DN-Vorlage; geben Sie einen Benutzernamen ein, um den benannten Eintrag zu lesen.',
     DN_TEMPLATE_UNREADABLE:
       'Der Eintrag {{dn}} existiert nicht oder kann ohne das Passwort des Benutzers nicht gelesen werden; Suche und Gruppen wurden nicht getestet.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'Die Zuordnung nach Namen {{group}} passt auf mehr als eine Gruppe des Benutzers, daher wird seine Anmeldung abgelehnt. Ordnen Sie diese Gruppen über ihren vollständigen DN zu.',
   },
 };
 

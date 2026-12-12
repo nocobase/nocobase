@@ -231,6 +231,8 @@ const idID: AuthLdapResource = {
       'Pengguna melakukan bind langsung dengan templat DN; masukkan nama pengguna untuk membaca entri yang dirujuknya.',
     DN_TEMPLATE_UNREADABLE:
       'Entri {{dn}} tidak ada atau tidak dapat dibaca tanpa kata sandi pengguna, sehingga pencarian dan grup tidak diuji.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'Pemetaan berdasarkan nama {{group}} cocok dengan lebih dari satu grup pengguna, sehingga proses masuk pengguna ditolak. Petakan grup tersebut dengan DN lengkap.',
   },
 };
 

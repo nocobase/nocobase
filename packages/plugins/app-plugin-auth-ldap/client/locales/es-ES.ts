@@ -235,6 +235,8 @@ const esES: AuthLdapResource = {
       'Los usuarios se vinculan directamente con la plantilla de DN; introduce un nombre de usuario para leer la entrada que indica.',
     DN_TEMPLATE_UNREADABLE:
       'La entrada {{dn}} no existe o no se puede leer sin la contraseña del usuario, así que no se probaron la búsqueda ni los grupos.',
+    GROUPS_MAPPING_AMBIGUOUS:
+      'La asignación por nombre {{group}} coincide con más de un grupo del usuario, así que se rechaza su inicio de sesión. Asigne esos grupos por su DN completo.',
   },
 };
 

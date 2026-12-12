@@ -22,8 +22,10 @@ import {
   type LdapSettings,
 } from './config.js';
 import {
+  directoryMessage,
   LdapDirectory,
   type DirectoryProbe,
+  type DirectoryProbeStage,
   type DirectoryUser,
 } from './directory/client.js';
 import { dnKey, leadingRdnValue } from './directory/dn.js';
@@ -286,26 +288,41 @@ export class AuthLdapService {
       await this.describePermissionSets(settings),
     );
     let groups: LdapConnectionTestResult['groups'] = null;
+    // The whole membership, as sign-in sees it: a mapping by name that matches two of the user's groups refuses them.
+    const mappingIssues: DirectoryProbeStage[] = [];
     if (probe.groups) {
-      groups = probe.groups.map((dn) => {
-        let permissionSets: string[];
-        try {
-          permissionSets = groupPermissionSets(
-            settings.groups.mappings,
-            [dn],
-            settings.groups.matchByName,
-          );
-        } catch {
-          permissionSets = [];
-        }
-        return { dn, permissionSets };
-      });
+      try {
+        groupPermissionSets(
+          settings.groups.mappings,
+          probe.groups,
+          settings.groups.matchByName,
+        );
+      } catch (error) {
+        if (!(error instanceof AmbiguousGroupMappingError)) throw error;
+        const params = { group: error.group };
+        mappingIssues.push({
+          stage: 'groups',
+          status: 'failed',
+          code: 'GROUPS_MAPPING_AMBIGUOUS',
+          params,
+          message: directoryMessage('GROUPS_MAPPING_AMBIGUOUS', params),
+        });
+      }
+      // What each group gives on its own; one group cannot be ambiguous.
+      groups = probe.groups.map((dn) => ({
+        dn,
+        permissionSets: groupPermissionSets(
+          settings.groups.mappings,
+          [dn],
+          settings.groups.matchByName,
+        ),
+      }));
     }
     return {
-      ok: probe.ok && missing.length === 0,
+      ok: probe.ok && missing.length === 0 && mappingIssues.length === 0,
       url: probe.url ?? null,
       stages: [
-        ...probe.stages.map((stage) => ({
+        ...[...probe.stages, ...mappingIssues].map((stage) => ({
           ...stage,
           params: { ...stage.params },
         })),

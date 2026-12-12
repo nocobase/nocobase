@@ -520,6 +520,47 @@ describe('the connection test', () => {
       { dn: 'CN=Staff,OU=Groups,DC=example,DC=com', permissionSets: [] },
     ]);
   });
+  it('fails when a mapping by name matches two of the user’s groups, as sign-in would', async () => {
+    const service = new AuthLdapService({
+      config: () => ({
+        ...ENABLED,
+        groups: {
+          matchByName: true,
+          mappings: [{ group: 'Sales', permissionSets: ['sales'] }],
+        },
+      }),
+      authorization: () =>
+        ({
+          permissionSets: { get: async (key: string) => ({ key, grants: [] }) },
+        }) as never,
+      directory: () => ({
+        authenticate: () => Promise.reject(new Error('not signing in')),
+        probe: async () => ({
+          ok: true,
+          url: 'ldaps://dc.example.com',
+          stages: [],
+          groups: [
+            'CN=Sales,OU=Groups,DC=example,DC=com',
+            'CN=Sales,OU=Partners,DC=example,DC=com',
+          ],
+        }),
+      }),
+    });
+    const result = await service.testConnection('alice');
+    expect(result.ok).toBe(false);
+    expect(result.stages).toEqual([
+      expect.objectContaining({
+        stage: 'groups',
+        status: 'failed',
+        code: 'GROUPS_MAPPING_AMBIGUOUS',
+        params: { group: 'Sales' },
+      }),
+    ]);
+    expect(result.groups?.map((group) => group.permissionSets)).toEqual([
+      ['sales'],
+      ['sales'],
+    ]);
+  });
 });
 
 describe('the method name', () => {
