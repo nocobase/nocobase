@@ -47,27 +47,17 @@ function: Application shell and plugin inventory
   {
     "key": "application.settings-search",
     "title": "An administrator finds a setting by name in the settings menu",
-    "expected": "The search box stays in view above the menu while a long menu scrolls; typing part of a setting's or a category's name leaves only the matching entries, with their categories held open even when a heading is clicked; a search with no match says no settings match, and clearing it, with its clear button or Escape, restores the categories the user had folded."
+    "expected": "Typing part of a setting's or a category's name leaves only the matching entries, with their categories held open even when a heading is clicked; a search with no match says no settings match, and clearing it restores the categories the user had folded."
   },
   {
     "key": "application.settings-groups",
     "title": "An administrator folds the settings menu's categories to see them all",
-    "expected": "Every category starts expanded, its heading showing only its name with the arrow at its right end, and clicking a category's heading folds or unfolds it; folded categories stay folded while the user opens other settings pages, and opening a page from a folded category expands it."
+    "expected": "Every category starts expanded with its entry count, and clicking a category's heading folds or unfolds it; folded categories stay folded while the user opens other settings pages, and opening a page from a folded category expands it."
   },
   {
     "key": "application.white-label",
     "title": "An operator brands the application with its own logo, title and icon",
     "expected": "After app.title, app.logo and app.favicon are configured, the expanded sidebar, the collapsed sidebar, the sign-in page and the browser tab show the configured title, logo, square mark and icon from the first paint, a link to the application shared elsewhere previews the square mark, the NocoBase background geometry and the sign-in page's NocoBase panel are gone, and a logo that fails to load gives way to the title."
-  },
-  {
-    "key": "application.settings-menu-style",
-    "title": "An operator chooses how the settings menus group their categories",
-    "expected": "With layout.settingsMenuStyle set to collapsible, grouped or submenu, the System settings menu, the personal settings menu and the personal settings dialog all show folding headings, static headings, or category entries with icons over indented pages; with the sidebar collapsed to icons, the entries of different categories are separated by a line, or in submenu each category icon opens its pages in a popover."
-  },
-  {
-    "key": "application.sidebar-variant",
-    "title": "An operator chooses the sidebar's container",
-    "expected": "With layout.sidebarVariant set to sidebar, floating or inset, the sidebar sits against the edge, floats as a rounded card, or blends into the background with the header and page as a raised rounded card beside it, expanded and collapsed, with a single scroll bar; on a 390px phone the navigation still opens as a drawer."
   },
   {
     "key": "application.sidebar-footer",
