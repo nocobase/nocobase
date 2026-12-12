@@ -64,6 +64,8 @@ export interface LdapTestAppOptions {
   readonly authPlugins?: (runtime: LdapPluginRuntime) => unknown[] | undefined;
   /** A Better Auth session hook that refuses to create the sessions of the users it answers `true` for. */
   readonly refuseSession?: (userId: string) => boolean | Promise<boolean>;
+  /** A Better Auth account hook that declines, without throwing, the accounts of the providers it answers `true` for. */
+  readonly refuseAccount?: (providerId: string) => boolean;
   /** Lists the LDAP server plugin before the authentication plugin. */
   readonly ldapFirst?: boolean;
 }
@@ -97,9 +99,9 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
                   : {};
               })()
             : { plugins: [ldap(runtime)] }),
-          ...(options.refuseSession
-            ? {
-                databaseHooks: {
+          databaseHooks: {
+            ...(options.refuseSession
+              ? {
                   session: {
                     create: {
                       before: async (session: { userId: string }) =>
@@ -107,9 +109,20 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
                         undefined,
                     },
                   },
-                },
-              }
-            : {}),
+                }
+              : {}),
+            ...(options.refuseAccount
+              ? {
+                  account: {
+                    create: {
+                      before: async (account: { providerId: string }) =>
+                        !options.refuseAccount!(account.providerId) &&
+                        undefined,
+                    },
+                  },
+                }
+              : {}),
+          },
           emailAndPassword: { enabled: true },
           session: { storeSessionInDatabase: true },
         }),

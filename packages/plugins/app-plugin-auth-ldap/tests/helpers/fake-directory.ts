@@ -24,6 +24,8 @@ export interface FakeEntry extends Omit<DirectoryUser, 'login' | 'username'> {
 export class FakeDirectory {
   public readonly entries: Map<string, FakeEntry> = new Map();
   public down = false;
+  /** A real directory every sign-in goes to instead of the entries, such as `LdapDirectory` on a scripted client. */
+  public delegate?: LdapDirectoryFactory;
   /** An error every sign-in throws instead of answering, such as a raw transport error. */
   public failWith?: Error;
   /** The settings each call was made with, newest last. */
@@ -60,7 +62,13 @@ export class FakeDirectory {
 
   public factory: LdapDirectoryFactory = (
     settings: LdapSettings,
-  ): LdapDirectoryAccess => ({
+    certificateAuthority,
+  ): LdapDirectoryAccess =>
+    this.delegate
+      ? this.delegate(settings, certificateAuthority)
+      : this.fake(settings);
+
+  private fake = (settings: LdapSettings): LdapDirectoryAccess => ({
     authenticate: async (username, password) => {
       this.calls.push(settings);
       if (this.down)

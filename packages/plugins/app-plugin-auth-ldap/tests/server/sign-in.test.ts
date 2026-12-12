@@ -28,10 +28,13 @@ import { databaseManagerToken } from '@nocobase/db';
 import { afterEach, describe, expect, vi } from 'vitest';
 
 import metadata from '../../package.json' with { type: 'json' };
+import type { Client, ClientOptions } from 'ldapts';
+
 import authLdap, {
   authLdapServiceToken,
   DirectoryUnavailableError,
   ldap,
+  LdapDirectory,
   ldapDirectoryFactoryToken,
   LDAP_DIRECTORY_SETTINGS,
   LDAP_TEST_CONNECTION_ACTION,
@@ -151,6 +154,7 @@ async function ensureSets(app: App, keys: readonly string[]): Promise<void> {
 
 afterEach(() => {
   directory.down = false;
+  directory.delegate = undefined;
   directory.failWith = undefined;
 });
 
@@ -777,6 +781,206 @@ describe('permission sets and the sign-in events', () => {
 });
 
 describe('writing a sign-in', () => {
+  test('refuses a link when the local user stops matching while the sign-in waits for the lock', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    await ensureSets(app, ['ldap_stale']);
+    const group = 'CN=Stale,OU=Groups,DC=example,DC=test';
+    const entry = person({ groups: [group] });
+    const users = app.container.resolve(userAdministrationServiceToken);
+    const local = await users.create({
+      username: `stale${sequence}`,
+      email: entry.email!,
+      name: 'Stale Local',
+      password: 'local-only-password-123',
+    });
+    const service = app.container.resolve(authLdapServiceToken);
+    // Between matching and writing, an administrator corrects the local user's email.
+    const stop = service.onBeforeSignIn(async (decision) => {
+      if (decision.action === 'link' && decision.user?.id === local.id)
+        await users.update(local.id, { email: `corrected.${entry.email}` });
+    });
+    try {
+      await withLdapConfig(
+        testApp,
+        {
+          users: { linkExistingBy: ['email'], autoCreate: false },
+          groups: { mappings: [{ group, permissionSets: ['ldap_stale'] }] },
+        },
+        async () => {
+          const response = await signInAs(request, entry);
+          expect(response.status).toBe(403);
+          expect(await response.json()).toMatchObject({
+            code: 'LDAP_ACCOUNT_CONFLICT',
+          });
+          expect(response.headers.getSetCookie()).toEqual([]);
+        },
+      );
+    } finally {
+      stop();
+    }
+    expect(await accountsOf(app, local.id)).toEqual([]);
+    expect(await setsOf(app, local.id)).toEqual(['member']);
+    expect(await userByEmail(app, `corrected.${entry.email}`)).toMatchObject({
+      name: 'Stale Local',
+    });
+  });
+
+  test('creates no user, link, permission set or session when an account hook declines the first link', async () => {
+    const entry = person();
+    const testApp = await createTestApp({
+      createServer: createLdapTestServer(configureApp, {
+        refuseAccount: (providerId) => providerId === 'ldap',
+      }),
+    });
+    try {
+      const response = await signInAs(testApp.request, entry);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        code: 'LDAP_SIGN_IN_REFUSED',
+      });
+      expect(response.headers.getSetCookie()).toEqual([]);
+      expect(
+        await userByEmail(testApp.application, entry.email!),
+      ).toBeUndefined();
+      const links = await testApp.application.container
+        .resolve(databaseManagerToken)
+        .connection()
+        .query.selectFrom('account')
+        .select('id')
+        .where('accountId', '=', entry.id)
+        .execute();
+      expect(links).toEqual([]);
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  test('rolls a new user back entirely when its initialization fails after a default permission set', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    await ensureSets(app, ['ldap_default_first', 'ldap_init_group']);
+    const group = 'CN=Init,OU=Groups,DC=example,DC=test';
+    const entry = person({ groups: [group] });
+    const sets = app.container.resolve(authorizationToken).permissionSets;
+    const withTransaction = sets.withTransaction.bind(sets);
+    const assigned: string[] = [];
+    const spy = vi
+      .spyOn(sets, 'withTransaction')
+      .mockImplementation((transaction) => {
+        const bound = withTransaction(transaction);
+        return Object.assign(Object.create(bound) as typeof bound, {
+          assign: async (input: Parameters<typeof bound.assign>[0]) => {
+            const result = await bound.assign(input);
+            assigned.push(input.permissionSet);
+            return result;
+          },
+          replaceSubjectAssignments: () =>
+            Promise.reject(new Error('injected')),
+        });
+      });
+    try {
+      await withLdapConfig(
+        testApp,
+        {
+          users: { defaultPermissionSets: ['ldap_default_first'] },
+          groups: {
+            mappings: [{ group, permissionSets: ['ldap_init_group'] }],
+          },
+        },
+        async () => {
+          const response = await signInAs(request, entry);
+          expect(response.status).toBe(500);
+          expect(response.headers.getSetCookie()).toEqual([]);
+        },
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(assigned).toContain('ldap_default_first');
+    expect(await userByEmail(app, entry.email!)).toBeUndefined();
+    const assignments = (
+      await app.container
+        .resolve(authorizationToken)
+        .permissionSets.listAssignments()
+    ).filter((assignment) => assignment.permissionSet === 'ldap_default_first');
+    expect(assignments).toEqual([]);
+  });
+
+  test('reads a ranged membership with the real directory client before assigning permission sets', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    await ensureSets(app, ['ldap_ranged']);
+    const group = 'CN=G2,OU=Groups,DC=example,DC=test';
+    const entry = person();
+    const guid = Buffer.from(entry.id.replace(/-/gu, ''), 'hex');
+    // objectGUID stores its first three groups little-endian.
+    for (const [start, length] of [
+      [0, 4],
+      [4, 2],
+      [6, 2],
+    ] as const)
+      guid.subarray(start, start + length).reverse();
+    let rangeSecond: Record<string, unknown> = {
+      dn: entry.dn,
+      'memberOf;range=2-*': [group],
+    };
+    const client = (options: ClientOptions): Client =>
+      ({
+        options,
+        startTLS: async () => undefined,
+        bind: async () => undefined,
+        unbind: async () => undefined,
+        search: async (
+          _base: string,
+          search: { attributes?: readonly string[] },
+        ) =>
+          search.attributes?.some((name) => name.includes(';range='))
+            ? { searchEntries: [rangeSecond], searchReferences: [] }
+            : {
+                searchEntries: [
+                  {
+                    dn: entry.dn,
+                    objectGUID: guid,
+                    sAMAccountName: entry.username,
+                    mail: entry.email,
+                    displayName: entry.name,
+                    userAccountControl: '512',
+                    'memberOf;range=0-1': [
+                      'CN=G0,OU=Groups,DC=example,DC=test',
+                      'CN=G1,OU=Groups,DC=example,DC=test',
+                    ],
+                  },
+                ],
+                searchReferences: [],
+              },
+      }) as unknown as Client;
+    directory.delegate = (settings, certificateAuthority) =>
+      new LdapDirectory(settings, {
+        createClient: client,
+        certificateAuthority,
+      });
+    await withLdapConfig(
+      testApp,
+      { groups: { mappings: [{ group, permissionSets: ['ldap_ranged'] }] } },
+      async () => {
+        const user = await userOf(await signInAs(request, entry));
+        expect(await setsOf(app, user.id)).toEqual(['ldap_ranged', 'member']);
+        // A next range that skips values: incomplete, and the set stays.
+        rangeSecond = { dn: entry.dn, 'memberOf;range=3-*': [] };
+        const response = await signInAs(request, entry);
+        expect(response.status).toBe(503);
+        expect(await setsOf(app, user.id)).toEqual(['ldap_ranged', 'member']);
+      },
+    );
+  });
+
   /** A local user, linked by username, and a mapped group whose set the sign-in would assign. */
   async function linkable(app: App) {
     await ensureSets(app, ['ldap_atomic']);
@@ -992,6 +1196,46 @@ describe('how the application composes ldap()', () => {
       expect((await signInAs(testApp.request, person())).status).toBe(404);
     } finally {
       await testApp.close();
+    }
+  });
+
+  test('refuses an ldap() made without a runtime, or one made for another application', async () => {
+    await expect(
+      createTestApp(options({ authPlugins: () => [ldap({})] })),
+    ).rejects.toThrow(/made for this application/u);
+    let shared: ReturnType<typeof ldap> | undefined;
+    const sharing = {
+      authPlugins: (runtime: Parameters<typeof ldap>[0]) => [
+        (shared ??= ldap(runtime)),
+      ],
+    };
+    const first = await createTestApp(options(sharing));
+    try {
+      expect((await signInAs(first.request, person())).status).toBe(200);
+      await expect(createTestApp(options(sharing))).rejects.toThrow(
+        /made for this application/u,
+      );
+      // Not enabled, it starts, and its settings report the foreign endpoint as not installed.
+      const second = await createTestApp({
+        createServer: createLdapTestServer((app) => {
+          configureApp(app);
+          app.config.mergeDefaults({ ldap: { enabled: false } });
+        }, sharing),
+      });
+      try {
+        expect(
+          second.application.container.resolve(authLdapServiceToken).view()
+            .endpointInstalled,
+        ).toBe(false);
+        expect(
+          first.application.container.resolve(authLdapServiceToken).view()
+            .endpointInstalled,
+        ).toBe(true);
+      } finally {
+        await second.close();
+      }
+    } finally {
+      await first.close();
     }
   });
 

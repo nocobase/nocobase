@@ -43,8 +43,9 @@ export interface LdapSignInDecision {
 
 /** The writes of one sign-in to an existing user, all on one transaction. */
 export interface LdapWriteScope {
-  /** Better Auth's adapter, bound to the transaction. */
+  /** Better Auth's adapters, bound to the transaction. */
   readonly internalAdapter: AuthContext['internalAdapter'];
+  readonly adapter: AuthContext['adapter'];
   /** Locks the user's row until the transaction ends. */
   lockUser(userId: string): Promise<void>;
   /** Gives the user exactly the permission sets of their groups, in the transaction. */
@@ -60,8 +61,14 @@ export interface LdapUserHooks {
   beforeWrite(decision: LdapSignInDecision): Promise<void>;
   /** Runs the writes to an existing user in one transaction. */
   atomically<T>(work: (scope: LdapWriteScope) => Promise<T>): Promise<T>;
-  /** Runs the creation of a user, so that its permission sets are assigned in the same transaction. */
-  creating<T>(directoryUser: DirectoryUser, work: () => Promise<T>): Promise<T>;
+  /**
+   * Runs the creation of a user in one transaction, with Better Auth's adapters bound to it, so that the user, its
+   * link and its permission sets are committed together or not at all.
+   */
+  creating<T>(
+    directoryUser: DirectoryUser,
+    work: (scope: Pick<LdapWriteScope, 'internalAdapter'>) => Promise<T>,
+  ): Promise<T>;
 }
 
 /** The username rules of Better Auth's username plugin with NocoBase's defaults. */
@@ -229,6 +236,21 @@ export async function resolveLdapUser(
       if (!owned) {
         // The link was removed since it was read: nothing ties this directory user to the local user any more.
         if (!link) throw accountDisabled();
+        // The match was made before the lock; the local username or email may have changed since. Match again on the
+        // transaction: it must still find this user, and no matcher may name another one.
+        const rematched = await matchExistingUser(
+          scope,
+          settings,
+          directoryUser,
+          log,
+        );
+        if (rematched?.id !== userId) {
+          log.warn(
+            { ...logged, userId },
+            'LDAP sign-in refused: the local user no longer matches the directory user.',
+          );
+          throw ldapError('FORBIDDEN', 'LDAP_ACCOUNT_CONFLICT');
+        }
         const account = await scope.internalAdapter.linkAccount({
           ...key,
           userId,
@@ -331,8 +353,8 @@ export async function resolveLdapUser(
     }));
   let created: LocalUser;
   try {
-    ({ user: created } = (await hooks.creating(directoryUser, () =>
-      internal.createOAuthUser(
+    created = await hooks.creating(directoryUser, async (scope) => {
+      const result = await scope.internalAdapter.createOAuthUser(
         {
           email: email ?? placeholderEmail(settings.providerId, directoryUser),
           emailVerified: false,
@@ -340,8 +362,17 @@ export async function resolveLdapUser(
           ...(usernameFree ? { username } : {}),
         },
         key,
-      ),
-    )) as { user: LocalUser });
+      );
+      // An account hook may decline the link without throwing; a user without it must not be committed.
+      if (!result?.user || !result.account) {
+        log.warn(
+          logged,
+          'LDAP sign-in refused: the link of the new user was not created.',
+        );
+        throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+      }
+      return result.user;
+    });
   } catch (error) {
     // Two first sign-ins at once: the unique email or account key refuses the loser, which signs in as the winner's user.
     return afterConflict(error);
@@ -356,7 +387,7 @@ export async function resolveLdapUser(
  * the sign-in.
  */
 async function matchExistingUser(
-  context: AuthContext,
+  context: Pick<AuthContext, 'adapter' | 'internalAdapter'>,
   settings: LdapSettings,
   directoryUser: DirectoryUser,
   log: LdapLogger,

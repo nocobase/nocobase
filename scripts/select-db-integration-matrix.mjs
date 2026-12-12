@@ -54,6 +54,8 @@ export const packageSuites = [
     paths: [
       'packages/plugins/app-plugin-auth-ldap/server/users.ts',
       'packages/plugins/app-plugin-auth-ldap/server/service.ts',
+      'packages/plugins/app-plugin-auth-ldap/server/providers/auth-ldap.ts',
+      'packages/plugins/app-plugin-authentication/server/user-administration.ts',
       'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
     ],
     dialect,

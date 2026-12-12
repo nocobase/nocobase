@@ -351,38 +351,52 @@ export class AuthLdapService {
         }
         await this.checkPermissionSets(settings, decision);
       },
-      atomically: async (work) => {
-        const writes = this.options.writes;
-        if (!writes)
-          throw new Error(
-            'LDAP sign-in needs the database and authentication services to write to existing users.',
-          );
-        return writes.transaction(async (connection) => {
-          const context = await writes.contextFor(connection);
+      atomically: (work) =>
+        this.inTransaction(async (connection, context) => {
           const authorization = this.authorizationFor(settings);
-          // The endpoint runs with the main adapter as Better Auth's current one; the work must use the transaction's.
-          return runWithAdapter(context.adapter, () =>
-            work({
-              internalAdapter: context.internalAdapter,
-              // The authentication plugin's row lock: FOR UPDATE, or the database's write lock on SQLite.
-              lockUser: (userId) =>
-                lockUserForAdministration(connection, userId),
-              syncPermissionSets: async (userId, directoryUser) => {
-                if (!authorization) return;
-                await this.replaceGroupSets(
-                  authorization.permissionSets.withTransaction(connection),
-                  settings,
-                  userId,
-                  directoryUser,
-                );
-              },
-            }),
-          );
-        });
-      },
+          return work({
+            internalAdapter: context.internalAdapter,
+            adapter: context.adapter,
+            // The authentication plugin's row lock: FOR UPDATE, or the database's write lock on SQLite.
+            lockUser: (userId) => lockUserForAdministration(connection, userId),
+            syncPermissionSets: async (userId, directoryUser) => {
+              if (!authorization) return;
+              await this.replaceGroupSets(
+                authorization.permissionSets.withTransaction(connection),
+                settings,
+                userId,
+                directoryUser,
+              );
+            },
+          });
+        }),
       creating: (directoryUser, work) =>
-        this.creations.run({ directoryUser, settings }, work),
+        this.creations.run({ directoryUser, settings }, () =>
+          this.inTransaction((_connection, context) =>
+            work({ internalAdapter: context.internalAdapter }),
+          ),
+        ),
     };
+  }
+
+  /**
+   * Runs `work` in one database transaction with Better Auth's context bound to it. The endpoint runs with the main
+   * adapter as Better Auth's current one, so the work runs with the transaction's instead.
+   */
+  private inTransaction<T>(
+    work: (connection: DatabaseConnection, context: AuthContext) => Promise<T>,
+  ): Promise<T> {
+    const writes = this.options.writes;
+    if (!writes)
+      return Promise.reject(
+        new Error(
+          'LDAP sign-in needs the database and authentication services to write users.',
+        ),
+      );
+    return writes.transaction(async (connection) => {
+      const context = await writes.contextFor(connection);
+      return runWithAdapter(context.adapter, () => work(connection, context));
+    });
   }
 
   /**
