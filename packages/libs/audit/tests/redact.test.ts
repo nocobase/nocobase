@@ -91,8 +91,11 @@ it.each([
   ['Authorization: Bearer abcDEF0123456789xyz', '******'],
   ['basic dXNlcjpwYXNzd29yZA==', '******'],
   ['token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl inside', '******'],
-  ['Basic information about the order', 'Basic information about the order'],
-  ['Bearer of the message', 'Bearer of the message'],
+  ['Authorization: Bearer abc', '******'],
+  ['token Bearer onlyletters, retry later', '******'],
+  ['header Basic not-base64!! sent', '******'],
+  ['Basic Zm9v and more text', '******'],
+  ['bearerless value without a scheme', 'bearerless value without a scheme'],
   [
     'see https://user:pass@example.com/path?token=abc#frag for details',
     'see https://example.com/path?[redacted] for details',

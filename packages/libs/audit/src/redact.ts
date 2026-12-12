@@ -69,9 +69,8 @@ const arrayIndexSegment = /^(?:0|[1-9]\d*)(?:\.|$)/u;
 const truncated = Object.freeze({ $auditTruncated: true });
 // A business status, such as an order's state, is kept; OAuth's `state` parameter is a one-time CSRF value.
 const auditedBusinessNames = new Set(['state']);
-// A token of the bearer scheme, which always carries digits, unlike a word in prose.
-const bearerToken = /\bbearer\s+(?=[\w.~+/-]*\d)[\w.~+/-]{16,}/iu;
-const basicCredentials = /\bbasic\s+([A-Za-z0-9+/]{4,}={0,2})(?![\w+/=])/giu;
+// Any value after the bearer or basic scheme name; the whole string is masked, never cut at a guessed boundary.
+const credentialPrefix = /\b(?:bearer|basic)\s+\S/iu;
 const jsonWebToken = /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/u;
 const urlPattern = /\bhttps?:\/\/[^\s"'`<>()[\]{}]+/giu;
 const webhookSegment = /\/(hooks?|webhooks?)\/[^/?#]+/giu;
@@ -83,25 +82,12 @@ function redactUrl(url: string): string {
   return query < 0 ? path : `${path.slice(0, query)}?[redacted]`;
 }
 
-/** The basic scheme's value is Base64 of `user:password`; a word after "Basic" in prose does not decode to one. */
-function hasBasicCredentials(value: string): boolean {
-  for (const [, encoded] of value.matchAll(basicCredentials))
-    if (Buffer.from(encoded, 'base64').toString('latin1').includes(':'))
-      return true;
-  return false;
-}
-
 /**
  * Mask credentials only in formats that leave no doubt about their extent: a whole value carrying an authorization
  * scheme or a JSON Web Token, and the user information, query, fragment and webhook token of each URL.
  */
 export function redactAuditString(value: string): string {
-  if (
-    bearerToken.test(value) ||
-    jsonWebToken.test(value) ||
-    hasBasicCredentials(value)
-  )
-    return masked;
+  if (credentialPrefix.test(value) || jsonWebToken.test(value)) return masked;
   return value.replace(urlPattern, redactUrl);
 }
 
