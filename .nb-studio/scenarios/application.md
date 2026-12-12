@@ -29,6 +29,16 @@ function: Application shell and plugin inventory
     "permission": true
   },
   {
+    "key": "application.back-over-draft",
+    "title": "用户用浏览器后退关闭临时面板并保留未保存的表单",
+    "expected": "在支持后退关闭的临时面板中连续后退，每次只关闭最上面的一层，原页面和表单内容保持不变，所有层关闭后再后退才出现离开确认。"
+  },
+  {
+    "key": "application.forward-with-panel",
+    "title": "用户在打开临时面板时前进到下一页",
+    "expected": "没有未保存修改时，浏览器前进会显示历史中的下一页，支持后退关闭的临时面板不会拦截前进。"
+  },
+  {
     "key": "application.settings-entry-placement",
     "title": "An operator moves the System settings entry to the header or hides it",
     "expected": "With systemSettings.entry set to header, the settings button sits left of the account menu on every page, is highlighted on settings pages and from any of them leads back to the page the user left, and on a 390px phone moves into More without wrapping the header, More closing once the user picks it; with none, no entry is shown and /settings still opens. A member who may open no settings page never sees the button.",

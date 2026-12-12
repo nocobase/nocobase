@@ -60,7 +60,8 @@ export function NavigationGuardProvider({
   const [historyEntries] = useState(
     () => new Map([[incoming.location.key, historyIndex(navigator)]]),
   );
-  const restoringRef = useRef(false);
+  const restoringRef = useRef<number | null>(null);
+  const queuedTraversals = useRef<number[]>([]);
   const approvedRef = useRef<{
     index: number | undefined;
     delta: number;
@@ -73,18 +74,11 @@ export function NavigationGuardProvider({
       generationRef.current += 1;
     };
   }, [incoming]);
-  const allows = useCallback(
-    (attempt: NavigationAttempt): boolean | Promise<boolean> => {
-      if (restoringRef.current) return false;
-      return runNavigationGuards(guards, attempt);
-    },
-    [guards],
-  );
   const requestNavigation = useCallback(
     (attempt: NavigationAttempt, proceed: () => void): void => {
-      if (pendingRef.current) return;
+      if (pendingRef.current || restoringRef.current !== null) return;
       const generation = generationRef.current;
-      const decision = allows(attempt);
+      const decision = runNavigationGuards(guards, attempt);
       if (typeof decision === 'boolean') {
         if (decision) proceed();
         return;
@@ -101,7 +95,7 @@ export function NavigationGuardProvider({
           pendingRef.current = false;
         });
     },
-    [allows],
+    [guards],
   );
   const target = useCallback(
     (to: To) => {
@@ -149,13 +143,21 @@ export function NavigationGuardProvider({
     // Resolve after commit: a memory navigator can notify synchronously, and confirmations must not run in render.
     const decide = async (): Promise<void> => {
       if (!active) return;
-      if (incoming === accepted.context) return;
+      if (incoming === accepted.context) {
+        // Replay each gesture from the settled entry, after the previous guard's UI has committed.
+        // An allowed Back must move one step, even if the browser had already moved two.
+        const delta = queuedTraversals.current.shift();
+        if (delta !== undefined) navigator.go(delta);
+        return;
+      }
       const index = historyIndex(navigator);
       const wasApproved = approvedRef.current;
       approvedRef.current = null;
+      // MemoryRouter owns its whole stack, including its initial entries.
       const tracked =
         index !== undefined &&
-        historyEntries.get(incoming.location.key) === index;
+        (('index' in navigator && navigator.index === index) ||
+          historyEntries.get(incoming.location.key) === index);
       const contiguous =
         wasApproved !== null &&
         wasApproved.index !== undefined &&
@@ -164,37 +166,52 @@ export function NavigationGuardProvider({
       const accept = (): void => {
         if (!tracked && !contiguous) historyEntries.clear();
         historyEntries.set(incoming.location.key, index);
-        restoringRef.current = false;
+        restoringRef.current = null;
         setAccepted({ context: incoming, index });
       };
       if (
-        incoming.location.key === accepted.context.location.key &&
-        incoming.location.pathname === accepted.context.location.pathname &&
-        incoming.location.search === accepted.context.location.search &&
-        incoming.location.hash === accepted.context.location.hash
-      ) {
-        accept();
-        return;
-      }
-      const allowed =
         wasApproved ||
-        (await Promise.resolve()
-          .then(() => allows({ action: 'pop', destination: incoming.location }))
-          .catch(() => false));
-      if (!active) return;
-      if (allowed) {
+        (incoming.location.key === accepted.context.location.key &&
+          incoming.location.pathname === accepted.context.location.pathname &&
+          incoming.location.search === accepted.context.location.search &&
+          incoming.location.hash === accepted.context.location.hash)
+      ) {
         accept();
         return;
       }
-      if (
-        !tracked ||
-        accepted.index === undefined ||
-        index === undefined ||
-        index === accepted.index
-      ) {
+      const origin = accepted.index;
+      const delta = tracked && origin !== undefined ? index - origin : 0;
+      const restoringFrom = restoringRef.current;
+      if (restoringFrom === null) {
+        const attempt: NavigationAttempt = {
+          action: 'pop',
+          destination: incoming.location,
+          ...(delta && { direction: delta < 0 ? 'back' : 'forward' }),
+        };
+        let allowed = false;
+        try {
+          allowed = await runNavigationGuards(guards, attempt);
+        } catch {
+          // A failed guard declines the traversal.
+        }
+        if (!active) return;
+        if (allowed) {
+          accept();
+          return;
+        }
+      } else if (tracked && origin !== undefined) {
+        // Movement away from the accepted entry is another gesture. Movement towards it
+        // can be a partial correction if a relative go() landed after another POP.
+        const step = index - restoringFrom;
+        if (Math.sign(step) === Math.sign(restoringFrom - origin)) {
+          queuedTraversals.current.push(step);
+        }
+      }
+      if (!delta || index === undefined) {
         // Native entries can restart router indexes. Unknown entries, including those predating this boundary,
         // cannot supply a physical traversal distance; replace the URL without waiting for another POP.
         historyEntries.clear();
+        queuedTraversals.current = [];
         const location = accepted.context.location;
         const pathname =
           location.pathname === '/'
@@ -203,13 +220,13 @@ export function NavigationGuardProvider({
         navigator.replace({ ...location, pathname }, location.state);
         return;
       }
-      restoringRef.current = true;
-      const targetIndex = accepted.index;
-      // Recompute from the latest entry, including POPs arriving while an earlier restoration is in flight.
+      restoringRef.current = index;
+      // A new POP can cancel an outstanding go(). Correct from the latest committed
+      // entry only, and let its replacement effect take over if history moved again.
       timer = window.setTimeout(() => {
         const current = historyIndex(navigator);
-        if (current !== undefined && current !== targetIndex)
-          navigator.go(targetIndex - current);
+        if (current !== index) return;
+        navigator.go(-delta);
       }, 0);
     };
     queueMicrotask(() => {
@@ -224,7 +241,7 @@ export function NavigationGuardProvider({
   }, [
     incoming,
     accepted,
-    allows,
+    guards,
     navigator,
     navigation.basename,
     historyEntries,

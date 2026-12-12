@@ -24,12 +24,15 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { NavigationGuardProvider } from '../src/navigation-guard-provider.js';
-import { useNavigationGuard } from '../src/navigation-guard.js';
+import {
+  useNavigationGuard,
+  type NavigationGuard,
+} from '../src/navigation-guard.js';
 
 function Editor({
   decide,
 }: {
-  readonly decide: () => boolean | Promise<boolean>;
+  readonly decide: NavigationGuard;
 }): ReactElement {
   const [draft, setDraft] = useState('');
   const navigate = useNavigate();
@@ -57,7 +60,7 @@ function LocationProbe(): ReactElement {
 function Example({
   decide,
 }: {
-  readonly decide: () => boolean | Promise<boolean>;
+  readonly decide: NavigationGuard;
 }): ReactElement {
   return (
     <NavigationGuardProvider>
@@ -70,6 +73,102 @@ function Example({
 }
 
 describe('host navigation guards', () => {
+  it('lets a parent handle Back before the editor, but passes Forward to the editor', async () => {
+    const leave = vi.fn(() => true);
+    function Panel(): ReactElement {
+      const [open, setOpen] = useState(true);
+      const navigate = useNavigate();
+      useNavigationGuard(
+        (attempt) => {
+          if (!open || attempt.action !== 'pop' || attempt.direction !== 'back')
+            return true;
+          setOpen(false);
+          return false;
+        },
+        { priority: 1 },
+      );
+      return (
+        <>
+          {open && <span>Panel</span>}
+          <button onClick={() => navigate(1)}>Forward</button>
+          <Editor decide={leave} />
+        </>
+      );
+    }
+    render(
+      <MemoryRouter
+        initialEntries={['/list', '/edit', '/next']}
+        initialIndex={1}
+      >
+        <LocationProbe />
+        <NavigationGuardProvider>
+          <Panel />
+        </NavigationGuardProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText('Forward'));
+    await waitFor(() =>
+      expect(leave).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'pop', direction: 'forward' }),
+      ),
+    );
+    expect(screen.getByText('Panel')).toBeInTheDocument();
+    leave.mockClear();
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(screen.queryByText('Panel')).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('outer-location')).toHaveTextContent('/next'),
+    );
+    expect(leave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Back'));
+    await waitFor(() =>
+      expect(leave).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'pop', direction: 'back' }),
+      ),
+    );
+  });
+
+  it('handles each Back when a second gesture cancels a browser correction', async () => {
+    window.history.replaceState({ idx: 0 }, '', '/list');
+    const decide = vi.fn<NavigationGuard>(() => true);
+    render(
+      <BrowserRouter>
+        <Example decide={decide} />
+      </BrowserRouter>,
+    );
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.click(await screen.findByText('Leave'));
+    fireEvent.click(await screen.findByText('Open'));
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: 'Draft' },
+    });
+    decide.mockClear().mockReturnValueOnce(false).mockReturnValueOnce(false);
+    const go = window.history.go.bind(window.history);
+    const correction = vi
+      .spyOn(window.history, 'go')
+      .mockImplementationOnce(() => {});
+    try {
+      act(() => go(-1));
+      await waitFor(() => expect(correction).toHaveBeenCalledWith(1));
+      act(() => go(-1));
+      await waitFor(() => expect(decide).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(window.history.state.idx).toBe(3));
+      expect(screen.getByRole('textbox')).toHaveValue('Draft');
+      act(() => go(-1));
+      await screen.findByText('Open');
+      expect(window.history.state.idx).toBe(2);
+      expect(decide.mock.calls.map(([attempt]) => attempt.direction)).toEqual([
+        'back',
+        'back',
+        'back',
+      ]);
+    } finally {
+      correction.mockRestore();
+    }
+  });
+
   it.each([
     ['/', false],
     ['/main', false],
@@ -120,6 +219,9 @@ describe('host navigation guards', () => {
       // At the physical tail, restoring by idx difference would go forward two more entries and never complete.
       act(() => window.history.go(2));
       await waitFor(() => expect(decide).toHaveBeenCalledOnce());
+      expect(decide).toHaveBeenCalledWith(
+        expect.not.objectContaining({ direction: 'back' }),
+      );
       await waitFor(() =>
         expect(window.location.pathname).toBe(`${prefix}/edit`),
       );

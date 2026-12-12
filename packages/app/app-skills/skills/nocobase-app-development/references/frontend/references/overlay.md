@@ -23,6 +23,8 @@ This document shows how to write overlays. How they are judged is in [the rules]
 
 Component locations: `#components/route-dialog`, `#components/route-drawer`, `#components/use-route-overlay`, `#components/ui/alert-dialog`, `#components/ui/sheet`; the template ships all of them.
 
+For a temporary panel held in component state that should consume browser Back before a page's unsaved-changes prompt, use `useNavigationGuard(guard, { priority: 1 })` from `@nocobase/app-client`. Higher priorities run first and page guards default to zero. When the panel is open and `attempt.action === 'pop' && attempt.direction === 'back'`, request the top layer's own close and return `false` to keep the page mounted. Return `true` for other attempts, including Forward and POPs with unknown direction. The boundary restores the URL without adding history entries.
+
 ## 2. Overlays as child routes
 
 1. Declare the child routes in `client/routes.ts`, each with its `presentation`.
