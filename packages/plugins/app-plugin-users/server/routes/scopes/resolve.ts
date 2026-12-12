@@ -29,7 +29,7 @@ const usersResolveScope: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUserScopeApiError).post(
       '/users/scopes/resolve',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       requireUserPermission('read', '*'),
       describeRoute({
         tags: ['Users'],

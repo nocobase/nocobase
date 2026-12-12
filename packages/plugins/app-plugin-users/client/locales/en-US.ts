@@ -226,7 +226,7 @@ const messages = {
   },
   humanOnly: {
     manageAccounts:
-      "Managing accounts is a person's only: no API key may do it.",
+      'Only signed-in people can change accounts. API keys can read the directory only with explicit permission.',
   },
   page: {
     roles: 'Roles',

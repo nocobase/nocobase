@@ -726,11 +726,97 @@ describe('app server', () => {
       { headers: { 'x-api-key': key.key } },
     );
     expect(authenticated.status).toBe(200);
-    // Managing accounts is a person's only: the session lists users, no key does.
+    // A key that follows its administrator has no explicit directory grant.
     const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { 'x-api-key': key.key },
     });
     expect(keyUsers.status).toBe(403);
+
+    const {
+      data: [admin],
+    } = (await users.json()) as { data: { id: string }[] };
+    const issue = async (path: string, grants: unknown[]) => {
+      const response = await requestApp(app, `${baseUrl}/api/${path}`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: `directory-${path}`,
+          expiresInDays: 7,
+          permissions: { grants },
+        }),
+      });
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { data: { secret: string } }).data
+        .secret;
+    };
+    const withoutRead = await issue('systemApiKeys', []);
+    expect(
+      (
+        await requestApp(app, `${baseUrl}/api/users`, {
+          headers: { 'x-api-key': withoutRead },
+        })
+      ).status,
+    ).toBe(403);
+    for (const path of ['systemApiKeys', 'apiKeys']) {
+      const secret = await issue(path, [
+        { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
+      ]);
+      const call = async (suffix: string, method = 'GET', body?: unknown) =>
+        requestApp(app, `${baseUrl}/api/users${suffix}`, {
+          method,
+          headers: { 'x-api-key': secret, 'content-type': 'application/json' },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      const list = await call('');
+      expect(list.status).toBe(200);
+      const { data } = (await list.json()) as {
+        data: Record<string, unknown>[];
+      };
+      expect(data[0]).toMatchObject({
+        id: admin.id,
+        roleScopes: expect.any(Object),
+      });
+      expect(Object.keys(data[0]).sort()).toEqual([
+        'createdAt',
+        'disabledAt',
+        'email',
+        'emailVerified',
+        'id',
+        'name',
+        'roleScopes',
+        'updatedAt',
+        'username',
+      ]);
+      const profile = await call(`/${admin.id}`);
+      expect(profile.status).toBe(200);
+      expect(await profile.json()).toEqual({ data: data[0] });
+      for (const suffix of ['/options', '/scopes/types', '/scopes/candidates'])
+        expect((await call(suffix)).status).toBe(200);
+      const conditions = [{ type: 'users', params: { userIds: [admin.id] } }];
+      const resolved = await call('/scopes/resolve', 'POST', { conditions });
+      expect(resolved.status).toBe(200);
+      expect(await resolved.json()).toMatchObject({
+        data: { userIds: [admin.id] },
+      });
+      expect(
+        (
+          await call('/scopes/resolve', 'POST', {
+            conditions,
+            subjectId: 'another-user',
+          })
+        ).status,
+      ).toBe(403);
+      expect((await call('', 'POST', {})).status).toBe(403);
+      expect((await call(`/${admin.id}/disable`, 'POST')).status).toBe(403);
+      expect(
+        (await call(`/${admin.id}/roleScopes/app`, 'PUT', { value: [] }))
+          .status,
+      ).toBe(403);
+    }
     const revoked = await requestApp(
       app,
       `${baseUrl}/api/auth/api-key/delete`,

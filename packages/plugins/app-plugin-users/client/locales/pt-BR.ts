@@ -231,7 +231,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   humanOnly: {
     manageAccounts:
-      'Somente uma pessoa gerencia contas: nenhuma chave de API pode fazer isso.',
+      'Somente pessoas conectadas podem alterar contas. As chaves de API só podem ler o diretório de usuários com permissão explícita.',
   },
   page: {
     roles: 'Papéis',

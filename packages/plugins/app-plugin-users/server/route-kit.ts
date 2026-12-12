@@ -39,6 +39,7 @@ import {
 } from './routes/support.js';
 import {
   userManagementServiceToken,
+  type ManagedUser,
   type UserManagementService,
 } from './tokens.js';
 
@@ -54,6 +55,21 @@ export interface UsersApiEnv {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
 }
 
+/** Keep API key responses within the documented directory fields, even if the account service adds fields. */
+export function toDirectoryUser(user: ManagedUser) {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    email: user.email,
+    emailVerified: user.emailVerified,
+    disabledAt: user.disabledAt,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+    roleScopes: user.roleScopes,
+  };
+}
+
 /** An operation the user-management audit log names, with its translated label. */
 export type UserAuditOperation = Parameters<typeof auditOperationName>[0];
 
@@ -64,9 +80,10 @@ export type UserAuditOperation = Parameters<typeof auditOperationName>[0];
  */
 export function requireSignIn(
   container: ServiceContainer,
+  options: { readonly scopedKeys?: boolean } = {},
 ): MiddlewareHandler<UsersApiEnv> {
   return every(
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required(options),
     container.resolve(authorizationToken).middleware(),
   );
 }
