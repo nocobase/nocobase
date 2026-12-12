@@ -187,9 +187,10 @@ const SMTP_TRANSPORT_ERROR_CODES = new Set([
 ]);
 
 /**
- * Failures that end a connection before any message data is sent, so the same message can safely be sent again.
- * Nodemailer reports a DNS failure as `EDNS` and a TLS handshake or STARTTLS failure as `ETLS`; a socket failure is
- * `ESOCKET`, with the system error, such as `ECONNREFUSED`, kept as `originalCode`.
+ * Failures that can only happen while a connection is being set up, before any message data is sent, so the same
+ * message can safely be sent again. Nodemailer reports a DNS failure as `EDNS` and a failed implicit TLS or STARTTLS
+ * upgrade as `ETLS`; a socket failure is `ESOCKET`, with the system error, such as `ECONNREFUSED`, kept as
+ * `originalCode`.
  */
 const SMTP_SAFE_RETRY_CODES = new Set([
   'EDNS',
@@ -221,13 +222,12 @@ function classifySmtpTransportFailure(
   if (smtpResponseCode(error) !== undefined) return undefined;
   const code = providerErrorCode(error);
   if (!code || !SMTP_TRANSPORT_ERROR_CODES.has(code)) return undefined;
-  const originalCode = code === 'ESOCKET' ? smtpOriginalCode(error) : undefined;
-  return SMTP_SAFE_RETRY_CODES.has(code) ||
-    (originalCode !== undefined &&
-      (SMTP_SAFE_RETRY_CODES.has(originalCode) ||
-        // A TLS handshake failure, such as `ERR_SSL_WRONG_VERSION_NUMBER` after STARTTLS.
-        originalCode.startsWith('ERR_TLS_') ||
-        originalCode.startsWith('ERR_SSL_')))
-    ? 'pre_submission'
-    : 'submission_unknown';
+  if (SMTP_SAFE_RETRY_CODES.has(code)) return 'pre_submission';
+  if (code !== 'ESOCKET') return 'submission_unknown';
+  const originalCode = smtpOriginalCode(error);
+  if (originalCode !== undefined && SMTP_SAFE_RETRY_CODES.has(originalCode))
+    return 'pre_submission';
+  // Any other failure, such as a corrupted TLS record, can also end the reply to DATA after the server accepted the
+  // message: Nodemailer names every socket failure `CONN`, whatever stage it happened in, so its stage is unknown.
+  return 'submission_unknown';
 }

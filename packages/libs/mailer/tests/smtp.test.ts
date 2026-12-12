@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
-import { afterEach, expect, it, vi } from 'vitest';
+import {
+  getCACertificates,
+  setDefaultCACertificates,
+  TLSSocket,
+} from 'node:tls';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSmtpTransport } from '../src/index.js';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -253,38 +260,143 @@ it('retries a host name that does not resolve', async () => {
   }
 });
 
-it('retries a failed STARTTLS handshake, which ends before any message data', async () => {
-  // The server offers STARTTLS and then answers the handshake with bytes that are not TLS.
-  const server = createServer((socket) => {
+/** Public test certificates for `127.0.0.1`, shared with the app-server proxy tests; see their README. */
+const tlsFixture = (name: string) =>
+  readFileSync(
+    fileURLToPath(
+      new URL(
+        `../../../app/app-server/tests/fixtures/proxy-tls/${name}.pem`,
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+/**
+ * An implicit TLS receiver. With `corruptReply`, it accepts the whole message and then sends its `250` reply as a TLS
+ * record the client cannot decrypt.
+ */
+async function tlsReceiver(corruptReply: boolean) {
+  const messages: string[] = [];
+  const raws = new Set<Socket>();
+  const server = createServer((raw) => {
+    raws.add(raw);
+    raw.on('close', () => raws.delete(raw));
+    raw.on('error', () => undefined);
+    const socket = new TLSSocket(raw, {
+      isServer: true,
+      key: tlsFixture('server-key'),
+      cert: tlsFixture('server-cert'),
+    });
+    socket.on('error', () => undefined);
     socket.write('220 local.test ESMTP\r\n');
+    let input = '';
+    let data = false;
+    let message = '';
     socket.on('data', (chunk) => {
-      const line = chunk.toString();
-      if (line.startsWith('EHLO'))
-        socket.write('250-local.test\r\n250 STARTTLS\r\n');
-      else if (line.startsWith('STARTTLS')) {
-        socket.write('220 go ahead\r\n');
-        setTimeout(() => socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'), 20);
+      input += chunk.toString();
+      while (input.includes('\r\n')) {
+        const end = input.indexOf('\r\n');
+        const line = input.slice(0, end);
+        input = input.slice(end + 2);
+        if (data && line !== '.') message += `${line}\r\n`;
+        else if (data) {
+          data = false;
+          messages.push(message);
+          // An application data record of the right shape whose content does not decrypt.
+          if (corruptReply)
+            raw.write(
+              Buffer.concat([
+                Buffer.from([0x17, 0x03, 0x03, 0x00, 0x20]),
+                Buffer.alloc(32, 7),
+              ]),
+            );
+          else socket.write('250 queued\r\n');
+        } else if (line.startsWith('EHLO')) socket.write('250 local.test\r\n');
+        else if (line === 'DATA') {
+          data = true;
+          message = '';
+          socket.write('354 send data\r\n');
+        } else if (line === 'QUIT') socket.end('221 bye\r\n');
+        else socket.write('250 ok\r\n');
       }
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('No port.');
-  cleanups.push(
-    () => new Promise<void>((resolve) => server.close(() => resolve())),
-  );
-  const transport = createSmtpTransport(config(address.port));
-  try {
-    expect(
-      await transport.send({ to: 'recipient@example.test', subject: 'S' }),
-    ).toMatchObject({
-      status: 'failed',
-      disposition: 'same_provider',
-      error: { category: 'network', code: 'ESOCKET' },
+  cleanups.push(async () => {
+    for (const raw of raws) raw.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  return { port: address.port, messages };
+}
+
+describe('SMTP over TLS', () => {
+  const trusted = getCACertificates('default');
+  afterEach(() => setDefaultCACertificates(trusted));
+
+  it('retries a certificate the client does not trust, which fails before any message data', async () => {
+    const smtp = await tlsReceiver(false);
+    const transport = createSmtpTransport({
+      ...config(smtp.port),
+      secure: true,
     });
-  } finally {
-    await transport.close();
-  }
+    try {
+      expect(
+        await transport.send({ to: 'recipient@example.test', subject: 'S' }),
+      ).toMatchObject({
+        status: 'failed',
+        disposition: 'same_provider',
+        error: { category: 'network', code: 'ESOCKET' },
+      });
+      expect(smtp.messages).toHaveLength(0);
+    } finally {
+      await transport.close();
+    }
+  });
+
+  it('accepts a message over TLS', async () => {
+    setDefaultCACertificates([...trusted, tlsFixture('ca')]);
+    const smtp = await tlsReceiver(false);
+    const transport = createSmtpTransport({
+      ...config(smtp.port),
+      secure: true,
+    });
+    try {
+      expect(
+        (await transport.send({ to: 'recipient@example.test', subject: 'S' }))
+          .status,
+      ).toBe('accepted');
+    } finally {
+      await transport.close();
+    }
+  });
+
+  it('never retries a message whose 250 reply arrives in a broken TLS record after the server took it', async () => {
+    setDefaultCACertificates([...trusted, tlsFixture('ca')]);
+    const smtp = await tlsReceiver(true);
+    const transport = createSmtpTransport({
+      ...config(smtp.port),
+      secure: true,
+    });
+    try {
+      const result = await transport.send({
+        to: 'recipient@example.test',
+        subject: 'S',
+        text: 'Synthetic text',
+      });
+      expect(result).toMatchObject({
+        status: 'submission_unknown',
+        error: { code: 'ESOCKET' },
+      });
+      expect(result).not.toHaveProperty('disposition');
+      expect(smtp.messages).toHaveLength(1);
+      expect(smtp.messages[0]).toContain('Synthetic text');
+    } finally {
+      await transport.close();
+    }
+  });
 });
 
 it('does not retry an SMTP provider refusal', async () => {

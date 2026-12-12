@@ -1,6 +1,5 @@
 import type { ProviderSendResult } from '@nocobase/app-plugin-notification';
 
-import { sanitizeProviderErrorMessage } from '../error.js';
 import { readProviderJson } from '../http.js';
 
 export async function evaluateJsonResult(
@@ -24,19 +23,23 @@ export async function evaluateJsonResult(
       (category === 'provider' && isTransientProviderError(code, messageText))
         ? 'same_provider'
         : 'never',
+    // The provider's own message is only read to classify the failure. It can quote the webhook URL, a signature or
+    // any other value the provider received, so a fixed text by category is returned and the code says the rest.
     error: {
       code: scalarString(code),
       category,
-      message:
-        typeof message === 'string'
-          ? sanitizeProviderErrorMessage(
-              message,
-              'IM Provider rejected the message.',
-            )
-          : 'IM Provider rejected the message.',
+      message: CATEGORY_MESSAGES[category],
     },
   };
 }
+
+const CATEGORY_MESSAGES: Readonly<
+  Record<'authentication' | 'provider' | 'rate_limit', string>
+> = {
+  authentication: 'IM Provider authentication failed.',
+  provider: 'IM Provider rejected the message.',
+  rate_limit: 'IM Provider rate-limited the message.',
+};
 
 function firstNestedValue(
   value: unknown,

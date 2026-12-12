@@ -11,7 +11,6 @@ import {
   defineDingTalkWebhookProviderConfig,
   defineFeishuWebhookProviderConfig,
 } from '../server/im/providers/index.js';
-import { sanitizeProviderErrorMessage } from '../server/error.js';
 
 describe('IM webhook Providers', () => {
   afterEach(() => {
@@ -67,7 +66,7 @@ describe('IM webhook Providers', () => {
       error: {
         code: '19021',
         category: 'authentication',
-        message: 'sign match fail or timestamp is not within one hour',
+        message: 'IM Provider authentication failed.',
       },
     });
   });
@@ -117,7 +116,7 @@ describe('IM webhook Providers', () => {
       error: {
         code: '429',
         category: 'rate_limit',
-        message: 'rate limit',
+        message: 'IM Provider rate-limited the message.',
       },
     });
   });
@@ -341,7 +340,7 @@ describe('IM webhook Markdown and limits', () => {
       error: {
         code: '130101',
         category: 'rate_limit',
-        message: 'send too fast',
+        message: 'IM Provider rate-limited the message.',
       },
     });
   });
@@ -418,159 +417,110 @@ describe('IM webhook Markdown and limits', () => {
     expect(pulled).toBeLessThan(10);
   });
 
-  it.each([
-    [
-      'POST /open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
-      'POST /open-apis/bot/v2/hook/[redacted] returned 400',
-    ],
-    [
-      'path:/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc',
-      'path:/open-apis/bot/v2/hook/[redacted]',
-    ],
-    [
-      'POST //open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
-      'POST //open.feishu.cn/open-apis/bot/v2/hook/[redacted] returned 400',
-    ],
-    [
-      'POST https://open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc?a=1 returned 400',
-      'POST https://open.feishu.cn/open-apis/bot/v2/hook/[redacted]?[redacted] returned 400',
-    ],
-    // A query ends at a JSON delimiter, so the fields after it are kept.
-    [
-      '{"url":"https://open.feishu.cn/x?a=1","code":"E1"}',
-      '{"url":"https://open.feishu.cn/x?[redacted]","code":"E1"}',
-    ],
-    [
-      'sign match fail or timestamp is not within one hour',
-      'sign match fail or timestamp is not within one hour',
-    ],
-  ])('redacts webhook tokens in a request path: %s', (input, expected) => {
-    expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe(expected);
-  });
-
-  // Where a credential ends cannot be told, so no text around it is kept: the result's error code remains.
-  it.each([
+  // Provider messages, including those earlier rounds of review found leaking through a pattern-based redactor. None
+  // of their text is kept: the result has a fixed text by category, the provider's code and the category.
+  const hostileMessages = [
+    'POST /open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
+    'POST //open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
+    'POST https://oapi.dingtalk.com/robot/send?access_token=abc123&timestamp=1&sign=xyz returned 400',
+    '{"url":"https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi"}',
     'code=401 password=first second',
     'code=401 password=first&second',
     'request failed: Authorization: Bearer sk-live-abcdef123456',
-    '{"authorization":"Basic dXNlcjpwYXNz"}',
     'AccessKeyId=LTAI5tExample123 SecretId: AKIDexample456 signature=abc',
-    'upstream said Bearer abc.def.ghi',
-    '{"secret":"first second"}',
-    `password="first'second" code=401`,
     '{"password":"a\\"b c","code":"E1"}',
     'code=19021 secret="unclosed value and more',
-    'code=401 token=first)second tail',
-    'code=401 password="first"second tail',
-    'before POST //open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc api_key: k1 k2 after',
-    'POST https://oapi.dingtalk.com/robot/send?access_token=abc123&timestamp=1&sign=xyz returned 400',
-    // A URL right before an authorization field or a password with a space, in compact JSON.
     '{"url":"https://open.feishu.cn/x?a=1","Authorization":"Bearer SECRET_TOKEN"}',
-    '{"url":"https://oapi.dingtalk.com/robot/send?access_token=example","Authorization":"Bearer sample-value"}',
     '{"url":"https://open.feishu.cn/x?a=1","password":"first second"}',
-    // A key with a prefix joined by an underscore.
     'code=99991663 app_secret=first second',
-    '{"bot_token":"first second"}',
-  ])('drops a message carrying a credential whole: %s', (input) => {
-    expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe('fallback');
-  });
+    "connect https://sender:one'two@smtp.example.test/submit failed",
+    "connect https://sender:one'two@127.0.0.1/submit failed",
+    'notify ops@example.test failed',
+  ];
 
-  it('keeps only the error code of a Feishu rejection whose message carries a credential', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json({
-          code: 19021,
-          msg: 'before password=first second after',
-        }),
-      ),
-    );
-    const result = await (await feishu()).send(sendInput());
-    expect(result).toMatchObject({
-      status: 'failed',
-      error: { code: '19021', message: 'IM Provider rejected the message.' },
-    });
-    expect(JSON.stringify(result)).not.toMatch(/first|second|before|after/u);
-  });
+  const fixedRejection = (category: string) =>
+    category === 'authentication'
+      ? 'IM Provider authentication failed.'
+      : 'IM Provider rejected the message.';
 
-  it('keeps only the error code of a DingTalk rejection whose message puts a URL next to a credential', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json({
-          errcode: 310000,
-          errmsg:
-            '{"url":"https://oapi.dingtalk.com/robot/send?access_token=example","Authorization":"Bearer sample-value","password":"first second"}',
-        }),
-      ),
-    );
-    const result = await (await dingtalk()).send(sendInput());
-    expect(result).toMatchObject({
-      status: 'failed',
-      error: { code: '310000', message: 'IM Provider rejected the message.' },
-    });
-    expect(JSON.stringify(result)).not.toMatch(
-      /example|sample-value|first|second|dingtalk/u,
-    );
-  });
-
-  it('redacts webhook tokens in a URL path or query from error messages', () => {
-    const message = sanitizeProviderErrorMessage(
-      new Error(
-        'POST https://open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc failed; ' +
-          'POST https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi failed',
-      ),
-      'fallback',
-    );
-    expect(message).toBe(
-      'POST https://open.feishu.cn/open-apis/bot/v2/hook/[redacted] failed; ' +
-        'POST https://hooks.example.com/services/T000/B000/[redacted] failed',
-    );
-  });
-
-  it.each([
-    [
-      '{"url":"https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi"}',
-      '{"url":"https://hooks.example.com/services/T000/B000/[redacted]"}',
-    ],
-    [
-      "url='https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi' failed",
-      "url='https://hooks.example.com/services/T000/B000/[redacted]' failed",
-    ],
-    [
-      '(https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi)',
-      '(https://hooks.example.com/services/T000/B000/[redacted])',
-    ],
-    [
-      '[https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi], retry later',
-      '[https://hooks.example.com/services/T000/B000/[redacted]], retry later',
-    ],
-    [
-      '{"path":"/services/T000/B000/XyZ123abcDEF456ghi"}',
-      '{"path":"/services/T000/B000/[redacted]"}',
-    ],
-    [
-      'connect https://sender:first-second@smtp.example.test/submit failed',
-      'connect https://smtp.example.test/submit failed',
-    ],
-    [
-      '{"url":"https://open.feishu.cn/x","from":"ops@example.test"}',
-      '{"url":"https://open.feishu.cn/x","from":"[redacted-email]"}',
-    ],
-  ])(
-    'ends a URL at its closing delimiter and removes embedded credentials: %s',
-    (input, expected) => {
-      expect(sanitizeProviderErrorMessage(input, 'fallback')).toBe(expected);
+  it.each(hostileMessages)(
+    'keeps none of a Feishu rejection message: %s',
+    async (msg) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ code: 19021, msg })),
+      );
+      const result = await (await feishu()).send(sendInput());
+      expect(result).toMatchObject({
+        status: 'failed',
+        disposition: 'never',
+        error: { code: '19021' },
+      });
+      const error = (result as { error: { category: string; message: string } })
+        .error;
+      expect(['provider', 'authentication']).toContain(error.category);
+      expect(error.message).toBe(fixedRejection(error.category));
+      expect(JSON.stringify(result)).not.toMatch(
+        /hook|dingtalk|feishu|password|Bearer|first|SECRET|sender|example/u,
+      );
     },
   );
 
-  it.each(['a.', 'a-'])('scans a long run of %s in linear time', (unit) => {
-    const input = unit.repeat(32 * 1024);
-    const started = performance.now();
-    sanitizeProviderErrorMessage(input, 'fallback');
-    // An unbounded scheme took about a second on this input.
-    expect(performance.now() - started).toBeLessThan(200);
-  });
+  it.each(hostileMessages)(
+    'keeps none of a DingTalk rejection message: %s',
+    async (errmsg) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ errcode: 310000, errmsg })),
+      );
+      const result = await (await dingtalk()).send(sendInput());
+      expect(result).toMatchObject({
+        status: 'failed',
+        error: { code: '310000' },
+      });
+      const error = (result as { error: { category: string; message: string } })
+        .error;
+      expect(['provider', 'authentication']).toContain(error.category);
+      expect(error.message).toBe(fixedRejection(error.category));
+      expect(JSON.stringify(result)).not.toMatch(
+        /hook|dingtalk|feishu|password|Bearer|first|SECRET|sender|example/u,
+      );
+    },
+  );
+
+  it.each([
+    [
+      'sign match fail or timestamp is not within one hour',
+      'authentication',
+      'IM Provider authentication failed.',
+      'never',
+    ],
+    [
+      'send too fast',
+      'rate_limit',
+      'IM Provider rate-limited the message.',
+      'same_provider',
+    ],
+    [
+      'keywords not in content',
+      'provider',
+      'IM Provider rejected the message.',
+      'never',
+    ],
+  ] as const)(
+    'classifies a DingTalk rejection "%s" as %s with a fixed text',
+    async (errmsg, category, message, disposition) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ errcode: 310000, errmsg })),
+      );
+      expect(await (await dingtalk()).send(sendInput())).toEqual({
+        status: 'failed',
+        disposition,
+        error: { code: '310000', category, message },
+      });
+    },
+  );
 });
 
 function providerContext(): NotificationProviderContext {
