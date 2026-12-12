@@ -1542,6 +1542,24 @@ describe('how the application composes ldap()', () => {
     }
   });
 
+  test('checks every plugin with the id ldap, whichever comes first, even with LDAP off', async () => {
+    for (const order of [
+      (runtime: Parameters<typeof ldap>[0]) => [ldap(runtime), ldap({})],
+      (runtime: Parameters<typeof ldap>[0]) => [ldap({}), ldap(runtime)],
+    ])
+      await expect(
+        createTestApp({
+          createServer: createLdapTestServer(
+            (app) => {
+              configureApp(app);
+              app.config.mergeDefaults({ ldap: { enabled: false } });
+            },
+            { authPlugins: order },
+          ),
+        }),
+      ).rejects.toThrow(/not made with this application’s runtime/u);
+  });
+
   test('refuses an ldap() made without a runtime, or one made for another application, even with LDAP off', async () => {
     const disabled = (extra: LdapTestAppOptions) => ({
       createServer: createLdapTestServer((app) => {
@@ -1555,14 +1573,6 @@ describe('how the application composes ldap()', () => {
     await expect(
       createTestApp(disabled({ authPlugins: () => [ldap({})] })),
     ).rejects.toThrow(/not made with this application’s runtime/u);
-    // Every plugin with the id is checked, whichever comes first.
-    for (const order of [
-      (runtime: Parameters<typeof ldap>[0]) => [ldap(runtime), ldap({})],
-      (runtime: Parameters<typeof ldap>[0]) => [ldap({}), ldap(runtime)],
-    ])
-      await expect(
-        createTestApp(disabled({ authPlugins: order })),
-      ).rejects.toThrow(/not made with this application’s runtime/u);
     let shared: ReturnType<typeof ldap> | undefined;
     const sharing = {
       authPlugins: (runtime: Parameters<typeof ldap>[0]) => [
