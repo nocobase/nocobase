@@ -187,7 +187,7 @@ const ptBR: AuthLdapResource = {
     ENDPOINT_NOT_SERVED:
       'é true, mas o serviço de autenticação não serve um único endpoint ldap(runtime) criado para esta aplicação. Adicione ldap(runtime) de @nocobase/app-plugin-auth-ldap/server a auth.plugins em server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
-      'já é o provider id de conta de outro método de login ({{method}}), cujos vínculos de conta o LDAP compartilharia. Dê ao LDAP um id próprio, como ldap ou ldap-<diretório>.',
+      'já é o provider id de conta de outro método de login ({{method}}), cujos vínculos de conta o LDAP compartilharia. Dê ao LDAP um id próprio, como ldap ou ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'O servidor recusou a conexão.',

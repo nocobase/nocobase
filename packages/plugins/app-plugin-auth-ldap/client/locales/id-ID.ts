@@ -186,7 +186,7 @@ const idID: AuthLdapResource = {
     ENDPOINT_NOT_SERVED:
       'bernilai true, tetapi layanan autentikasi tidak menyajikan tepat satu endpoint ldap(runtime) yang dibuat untuk aplikasi ini. Tambahkan ldap(runtime) dari @nocobase/app-plugin-auth-ldap/server ke auth.plugins di server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
-      'sudah menjadi provider id akun metode masuk lain ({{method}}), yang tautan akunnya akan dipakai bersama oleh LDAP. Beri LDAP id sendiri, misalnya ldap atau ldap-<direktori>.',
+      'sudah menjadi provider id akun metode masuk lain ({{method}}), yang tautan akunnya akan dipakai bersama oleh LDAP. Beri LDAP id sendiri, misalnya ldap atau ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Server menolak koneksi.',

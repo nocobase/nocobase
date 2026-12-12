@@ -187,7 +187,7 @@ const viVN: AuthLdapResource = {
     ENDPOINT_NOT_SERVED:
       'là true, nhưng dịch vụ xác thực không cung cấp đúng một endpoint ldap(runtime) được tạo cho ứng dụng này. Hãy thêm ldap(runtime) từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
-      'đã là provider id tài khoản của một phương thức đăng nhập khác ({{method}}), LDAP sẽ dùng chung liên kết tài khoản với nó. Hãy đặt cho LDAP một id riêng, chẳng hạn ldap hoặc ldap-<thư mục>.',
+      'đã là provider id tài khoản của một phương thức đăng nhập khác ({{method}}), LDAP sẽ dùng chung liên kết tài khoản với nó. Hãy đặt cho LDAP một id riêng, chẳng hạn ldap hoặc ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Máy chủ đã từ chối kết nối.',

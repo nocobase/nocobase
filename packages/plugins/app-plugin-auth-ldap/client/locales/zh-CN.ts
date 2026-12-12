@@ -176,7 +176,7 @@ const zhCN: AuthLdapResource = {
     ENDPOINT_NOT_SERVED:
       '为 true，但认证服务没有提供唯一一个为本应用创建的 ldap(runtime) 端点。请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap(runtime)。',
     PROVIDER_ID_RESERVED:
-      '已是另一种登录方式（{{method}}）的账号 provider id，LDAP 会与它共用账号关联。请给 LDAP 一个独有的 id，例如 ldap 或 ldap-<目录名>。',
+      '已是另一种登录方式（{{method}}）的账号 provider id，LDAP 会与它共用账号关联。请给 LDAP 一个独有的 id，例如 ldap 或 ldap-corp。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '服务器拒绝了连接。',

@@ -190,7 +190,7 @@ const deDE: AuthLdapResource = {
     ENDPOINT_NOT_SERVED:
       'ist true, aber der Authentifizierungsdienst stellt keinen einzelnen für diese Anwendung erstellten ldap(runtime)-Endpunkt bereit. Fügen Sie ldap(runtime) aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
     PROVIDER_ID_RESERVED:
-      'ist bereits die Konto-Provider-ID einer anderen Anmeldemethode ({{method}}), deren Kontoverknüpfungen LDAP teilen würde. Geben Sie LDAP eine eigene ID, etwa ldap oder ldap-<Verzeichnis>.',
+      'ist bereits die Konto-Provider-ID einer anderen Anmeldemethode ({{method}}), deren Kontoverknüpfungen LDAP teilen würde. Geben Sie LDAP eine eigene ID, etwa ldap oder ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Der Server hat die Verbindung abgelehnt.',

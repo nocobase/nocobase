@@ -488,7 +488,7 @@ export const LDAP_ISSUE_MESSAGES = {
   PROVIDER_ID:
     'must start with a lower-case letter and hold only lower-case letters, digits and hyphens (at most 64).',
   PROVIDER_ID_RESERVED:
-    'is already the account provider id of another sign-in method ({{method}}), whose account links LDAP would share. Give LDAP an id of its own, such as ldap or ldap-<directory>.',
+    'is already the account provider id of another sign-in method ({{method}}), whose account links LDAP would share. Give LDAP an id of its own, such as ldap or ldap-corp.',
   NUMBER_RANGE: 'must be a whole number from {{min}} to {{max}}.',
   URL_LIST: 'must be a URL or a list of URLs.',
   URL_INVALID:

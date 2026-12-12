@@ -189,7 +189,7 @@ const jaJP: AuthLdapResource = {
     ENDPOINT_NOT_SERVED:
       'が true ですが、認証サービスはこのアプリケーション用に作成された ldap(runtime) エンドポイントを 1 つだけ提供していません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap(runtime) を追加してください。',
     PROVIDER_ID_RESERVED:
-      'は別のサインイン方法（{{method}}）のアカウント provider id として既に使われており、LDAP がそのアカウントの関連付けを共有してしまいます。ldap や ldap-<ディレクトリ名> など、LDAP 専用の id を指定してください。',
+      'は別のサインイン方法（{{method}}）のアカウント provider id として既に使われており、LDAP がそのアカウントの関連付けを共有してしまいます。ldap や ldap-corp など、LDAP 専用の id を指定してください。',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'サーバーが接続を拒否しました。',

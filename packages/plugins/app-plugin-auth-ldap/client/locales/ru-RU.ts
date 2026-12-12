@@ -186,7 +186,7 @@ const ruRU: AuthLdapResource = {
     ENDPOINT_NOT_SERVED:
       'имеет значение true, но служба аутентификации не обслуживает ровно одну конечную точку ldap(runtime), созданную для этого приложения. Добавьте ldap(runtime) из @nocobase/app-plugin-auth-ldap/server в auth.plugins в server/config/auth.ts.',
     PROVIDER_ID_RESERVED:
-      'уже является provider id учётных записей другого способа входа ({{method}}), и LDAP делил бы с ним связи учётных записей. Задайте LDAP собственный id, например ldap или ldap-<каталог>.',
+      'уже является provider id учётных записей другого способа входа ({{method}}), и LDAP делил бы с ним связи учётных записей. Задайте LDAP собственный id, например ldap или ldap-corp.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Сервер отклонил подключение.',
