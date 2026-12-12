@@ -40,6 +40,8 @@ export const PUBLIC_AUTH_PATHS: readonly string[] = [
   '/sign-up/email',
   '/sign-in/email',
   '/sign-in/username',
+  // The ldap() plugin of @nocobase/app-plugin-auth-ldap: a directory user name and password.
+  '/sign-in/ldap',
   '/is-username-available',
   '/request-password-reset',
   '/forget-password',
