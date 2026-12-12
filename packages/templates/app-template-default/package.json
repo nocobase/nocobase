@@ -39,6 +39,7 @@
     "@nocobase/db-mysql": "workspace:*",
     "@nocobase/db-oracle": "workspace:*",
     "@nocobase/db-postgres": "workspace:*",
+    "@nocobase/db-sqlite": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@nocobase/drive": "workspace:*",
     "@nocobase/markdown-mermaid": "workspace:*",
@@ -218,8 +219,7 @@
     "@nocobase/caching": "workspace:*",
     "@nocobase/repository-input": "workspace:*",
     "@nocobase/app-cli": "workspace:*",
-    "@nocobase/realtime": "workspace:*",
-    "@nocobase/db-sqlite": "workspace:*"
+    "@nocobase/realtime": "workspace:*"
   },
   "description": "NocoBase 3 application template with the standard product capabilities.",
   "imports": {
