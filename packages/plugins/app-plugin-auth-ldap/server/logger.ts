@@ -1,6 +1,7 @@
 /**
- * The part of the application logger LDAP sign-in writes to. It is never given a password, an email address, a raw
- * exception message or a server's diagnostic text: only codes, identifiers and the bounded values `logText()` makes.
+ * The part of the application logger LDAP sign-in writes to. It is never given a password, a raw exception message or
+ * a server's diagnostic text: only codes, identifiers and the bounded values `logText()` makes, among them the typed
+ * user name, which may be an email-shaped user principal name.
  */
 export interface LdapLogger {
   info(details: Record<string, unknown>, message: string): void;
