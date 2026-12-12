@@ -8,7 +8,6 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
-import type { AuthContext } from 'better-auth';
 
 import {
   LDAP_PLUGIN_ID,
@@ -52,12 +51,11 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
               resolver
                 .resolve(databaseManagerToken)
                 .connection()
-                .transaction(work),
-            contextFor: async (connection) =>
-              (await resolver
-                .resolve(authenticationToken)
-                .forConnection(connection)
-                .administrationContext()) as unknown as AuthContext,
+                .transaction((connection) =>
+                  resolver
+                    .resolve(authenticationToken)
+                    .withTransaction(connection, work),
+                ),
           },
           endpointServed: () => {
             if (!resolver.has(authenticationToken)) return false;

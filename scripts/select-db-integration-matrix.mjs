@@ -50,11 +50,27 @@ export const packageSuites = [
   })),
 
   ...['postgres', 'mysql'].map((dialect) => ({
+    // Auth.withTransaction() writes through the caller's transaction, and a user row it locks holds a second
+    // transaction locking that user until the first ends.
+    paths: [
+      'packages/plugins/app-plugin-authentication/server/auth.ts',
+      'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
+      'packages/plugins/app-plugin-authentication/server/user-administration.ts',
+      'packages/plugins/app-plugin-authentication/server/better-auth/',
+      'packages/plugins/app-plugin-authentication/server/tests/integration/auth-transaction-connection.test.ts',
+    ],
+    dialect,
+    filter: '@nocobase/app-plugin-authentication',
+    tests: ['server/tests/integration/auth-transaction-connection.test.ts'],
+  })),
+
+  ...['postgres', 'mysql'].map((dialect) => ({
     // Two directory users linking one local user at once: the user row lock must let exactly one commit.
     paths: [
       'packages/plugins/app-plugin-auth-ldap/server/users.ts',
       'packages/plugins/app-plugin-auth-ldap/server/service.ts',
       'packages/plugins/app-plugin-auth-ldap/server/providers/auth-ldap.ts',
+      'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
       'packages/plugins/app-plugin-authentication/server/user-administration.ts',
       'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
     ],

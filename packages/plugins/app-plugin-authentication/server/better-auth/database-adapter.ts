@@ -8,15 +8,13 @@ import type {
   SqlBool,
   UpdateQuery,
 } from '@nocobase/db';
-import {
-  getCurrentAdapter,
-  type BetterAuthOptions,
-  type DBAdapterInstance,
-  type DBTransactionAdapter,
-  type Where,
-} from 'better-auth';
+import type { BetterAuthOptions, DBAdapterInstance, Where } from 'better-auth';
 import { createAdapterFactory, type CustomAdapter } from 'better-auth/adapters';
 import type { Knex } from 'knex';
+
+import { bindAuthTransactionConnection } from './transaction-connection.js';
+
+export { authTransactionConnection } from './transaction-connection.js';
 
 export interface DatabaseAdapterOptions {
   debugLogs?: boolean;
@@ -24,20 +22,6 @@ export interface DatabaseAdapterOptions {
     user: Record<string, unknown>,
     connection: DatabaseConnection,
   ): Promise<void>;
-}
-
-const transactionConnections = new WeakMap<
-  DBTransactionAdapter,
-  DatabaseConnection
->();
-
-/** Returns the active connection for the current Better Auth transaction callback, if any. */
-export async function authTransactionConnection(): Promise<
-  DatabaseConnection | undefined
-> {
-  // Without an active adapter, Better Auth returns its fallback unchanged.
-  const adapter = await getCurrentAdapter(undefined!);
-  return transactionConnections.get(adapter);
 }
 
 type CleanWhere = Required<Where>;
@@ -482,11 +466,11 @@ export function databaseAdapter(
           }
           return currentConnection.transaction(async (transaction) => {
             const adapter = factory(transaction)(betterAuthOptions!);
-            transactionConnections.set(adapter, transaction);
+            const unbind = bindAuthTransactionConnection(adapter, transaction);
             try {
               return await callback(adapter);
             } finally {
-              transactionConnections.delete(adapter);
+              unbind();
             }
           });
         },

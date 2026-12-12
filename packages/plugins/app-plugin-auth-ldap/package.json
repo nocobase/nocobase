@@ -115,7 +115,6 @@
     "test:integration": "node ./scripts/test-integration.mjs"
   },
   "dependencies": {
-    "@better-auth/core": "1.7.21",
     "better-auth": "catalog:",
     "hono": "catalog:",
     "ldapts": "^9.2.0",

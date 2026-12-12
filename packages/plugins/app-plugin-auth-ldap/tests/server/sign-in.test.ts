@@ -1196,24 +1196,17 @@ describe('writing a sign-in', () => {
   }) => {
     const { entry, local, config } = await linkable(app);
     const auth = app.container.resolve(authenticationToken);
-    const forConnection = auth.forConnection.bind(auth);
+    const withTransaction = auth.withTransaction.bind(auth);
     const spy = vi
-      .spyOn(auth, 'forConnection')
-      .mockImplementation((connection) => {
-        const bound = forConnection(connection);
-        const context = bound.administrationContext.bind(bound);
-        bound.administrationContext = (async () => {
-          const resolved = await context();
-          return {
-            ...resolved,
-            internalAdapter: {
-              ...resolved.internalAdapter,
-              updateUser: () => Promise.reject(new Error('injected')),
-            },
-          };
-        }) as unknown as typeof bound.administrationContext;
-        return bound;
-      });
+      .spyOn(auth, 'withTransaction')
+      .mockImplementation((transaction, work) =>
+        withTransaction(transaction, (operations) =>
+          work({
+            ...operations,
+            updateUser: () => Promise.reject(new Error('injected')),
+          }),
+        ),
+      );
     try {
       await withLdapConfig(testApp, config, async () => {
         expect((await signInAs(request, entry)).status).toBe(500);
@@ -1224,6 +1217,73 @@ describe('writing a sign-in', () => {
     expect(await accountsOf(app, local.id)).toEqual([]);
     expect(await setsOf(app, local.id)).toEqual(['member']);
   });
+
+  test('refuses the sign-in and rolls the link back when a user hook declines the profile update', async () => {
+    let declinedName: unknown;
+    const testApp = await createTestApp({
+      createServer: createLdapTestServer(configureApp, {
+        refuseUser: (user, operation) =>
+          operation === 'update' &&
+          declinedName !== undefined &&
+          user.name === declinedName,
+      }),
+    });
+    try {
+      const app = testApp.application;
+      const { entry, local, config } = await linkable(app);
+      declinedName = entry.name;
+      await withLdapConfig(testApp, config, async () => {
+        const response = await signInAs(testApp.request, entry);
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: 'LDAP_SIGN_IN_REFUSED',
+        });
+        expect(response.headers.getSetCookie()).toEqual([]);
+      });
+      expect(await accountsOf(app, local.id)).toEqual([]);
+      expect(await setsOf(app, local.id)).toEqual(['member']);
+      expect(await userByEmail(app, `local.${entry.email}`)).toMatchObject({
+        name: 'Local Name',
+      });
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  for (const [name, verdict] of [
+    ['declines', true],
+    ['fails on', 'throw'],
+  ] as const)
+    test(`creates no user, link or session when a user hook ${name} the new user`, async () => {
+      const entry = person();
+      const testApp = await createTestApp({
+        createServer: createLdapTestServer(configureApp, {
+          refuseUser: (user, operation) =>
+            operation === 'create' && user.email === entry.email
+              ? verdict
+              : false,
+        }),
+      });
+      try {
+        const response = await signInAs(testApp.request, entry);
+        expect(response.status).toBeGreaterThanOrEqual(400);
+        expect(response.headers.getSetCookie()).toEqual([]);
+        expect(
+          await userByEmail(testApp.application, entry.email!),
+        ).toBeUndefined();
+        expect(
+          await testApp.application.container
+            .resolve(databaseManagerToken)
+            .connection()
+            .query.selectFrom('account')
+            .select('id')
+            .where('accountId', '=', entry.id)
+            .execute(),
+        ).toEqual([]);
+      } finally {
+        await testApp.close();
+      }
+    });
 
   test('keeps a committed user and link when the session hook then refuses, and sets no cookie', async () => {
     const entry = person();

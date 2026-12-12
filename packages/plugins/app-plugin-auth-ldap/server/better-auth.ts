@@ -10,7 +10,7 @@
  * plugin's provider owns the service, its settings and its lifecycle.
  */
 import type { ServiceContainer } from '@nocobase/service-provider';
-import type { AuthContext, BetterAuthPlugin, User } from 'better-auth';
+import type { BetterAuthPlugin, User } from 'better-auth';
 import { APIError, createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { z } from 'zod';
@@ -177,11 +177,9 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
         throw ldapError('SERVICE_UNAVAILABLE', 'LDAP_UNAVAILABLE');
       }
 
-      const context = ctx.context as unknown as AuthContext;
       let resolved;
       try {
         resolved = await resolveLdapUser(
-          context,
           settings,
           directoryUser,
           logger,
@@ -201,7 +199,7 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
       // hooks refuse now (a user disabled meanwhile, for example) leaves them as they are and answers the refusal.
 
       const dontRememberMe = ctx.body.rememberMe === false;
-      const session = await context.internalAdapter.createSession(
+      const session = await ctx.context.internalAdapter.createSession(
         resolved.user.id,
         dontRememberMe,
       );
