@@ -17,6 +17,15 @@ const viVN: NotificationServerResource = {
     preferenceUnknown: 'Thông báo này không có kênh đó.',
     preferenceRequired:
       'Thông báo này luôn được gửi qua kênh này; không thể tắt.',
+    channelUnavailable:
+      'Kênh "{{name}}" đã bị tắt hoặc không thể khởi động. Hãy kiểm tra cấu hình của kênh trong config.yml và nhật ký máy chủ.',
+    deliveryChannelUnavailable:
+      'Kênh của lần gửi này đã bị tắt hoặc không thể khởi động, nên hiện không thể thử lại.',
+    rateLimited:
+      'Quá nhiều yêu cầu. Hãy thử lại sau {{retryAfterSeconds}} giây.',
+  },
+  audit: {
+    updateKindTemplate: 'Cập nhật nội dung của loại thông báo',
   },
   test: {
     title: 'Thông báo thử',

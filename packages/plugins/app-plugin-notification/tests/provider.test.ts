@@ -21,6 +21,7 @@ import {
   notificationExtensionRegistryToken,
   notificationServiceToken,
 } from '../server/tokens.js';
+import { notificationTemplateRegistryToken } from '../server/templates.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 
 describe('@nocobase/app-plugin-notification provider', () => {
@@ -126,6 +127,43 @@ describe('@nocobase/app-plugin-notification provider', () => {
       );
     },
   );
+
+  it.each([
+    ['without a notification section', {}],
+    [
+      'with a disabled channel that names no type',
+      { notification: { channels: { sms: { enabled: false } } } },
+    ],
+  ])('starts %s and lists kinds', async (_case, sections) => {
+    const container = createContainer(true);
+    const provider = new NotificationProvider({
+      config: configSections(sections),
+      container,
+    });
+
+    provider.register();
+    container.resolve(notificationTemplateRegistryToken).register({
+      id: 'example.assigned',
+      contributor: '@example/tasks',
+      category: 'Tasks',
+      name: 'Task assigned',
+      trigger: 'A task is assigned',
+      recipients: 'The assignee',
+      businessRule: 'Every assignment',
+      locales: ['en-US'],
+      languagePolicy: 'The application language',
+      variables: [],
+      channels: { 'in-app': 'required', sms: 'on' },
+      content: () => ({ title: 'Assigned', body: 'A task is yours.' }),
+      sample: {},
+    });
+    await provider.start();
+
+    expect(
+      container.resolve(notificationTemplateRegistryToken).list()[0]?.channels,
+    ).toEqual([]);
+    await provider.shutdown();
+  });
 
   it('fails fast when the required database dependency is missing', () => {
     const container = createContainer(false);

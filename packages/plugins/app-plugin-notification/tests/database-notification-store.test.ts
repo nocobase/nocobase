@@ -1,11 +1,17 @@
 import type { DatabaseManager } from '@nocobase/db';
 import { type TestDatabase } from '@nocobase/app-testing/server';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createLogger } from '@nocobase/logging';
+
+import { ChannelManager } from '../server/channel-manager.js';
+import { NotificationLogs } from '../server/logs.js';
 
 import {
   DatabaseNotificationStore,
   type NotificationAttemptRecord,
   type NotificationDeliveryRecord,
+  type NotificationErrorRecord,
   type NotificationLogBundle,
 } from '../server/store.js';
 import { createNotificationTestDatabase } from './helpers/database.js';
@@ -39,6 +45,410 @@ describe('DatabaseNotificationStore', () => {
       outcome: 'existing',
       bundle: { log: { skipped, status: 'completed' }, deliveries: [] },
     });
+  });
+
+  // Errors whose original text must never be stored or shown. `secrets` are the parts that would leak it.
+  const unsafeErrors: readonly {
+    readonly name: string;
+    readonly error: NotificationErrorRecord;
+    readonly shown: NotificationErrorRecord;
+    readonly secrets: readonly string[];
+  }[] = [
+    {
+      name: 'a credential holding a URL with several parameters',
+      error: {
+        code: 'WEBHOOK',
+        category: 'provider',
+        message:
+          'Webhook failed: secretUrl=https://example.invalid/hook?ts=1&sign=SIGN-VALUE',
+      },
+      shown: {
+        code: 'WEBHOOK',
+        category: 'provider',
+        message: 'Provider unavailable',
+      },
+      secrets: ['SIGN-VALUE', 'sign=', 'example.invalid'],
+    },
+    {
+      name: 'a credential whose quote never closes',
+      error: {
+        code: 'WEBHOOK',
+        message:
+          'Webhook failed: POST https://example.invalid/hook?token="TOKEN-VALUE and the rest',
+      },
+      shown: { code: 'WEBHOOK', message: 'Delivery failed' },
+      secrets: ['TOKEN-VALUE', 'token=', 'example.invalid'],
+    },
+    {
+      name: 'a bare token and an address',
+      error: {
+        code: 'EAUTH',
+        category: 'authentication',
+        message: 'Login rejected for alice@example.com with sk_live_BARE-TOKEN',
+      },
+      shown: {
+        code: 'EAUTH',
+        category: 'authentication',
+        message: 'Authentication failed',
+      },
+      secrets: ['BARE-TOKEN', 'alice'],
+    },
+    {
+      name: 'a code that is not an identifier and an unknown category',
+      error: {
+        code: 'token=CODE-SECRET&next=/hook?a=1',
+        category: 'leaked' as NotificationErrorRecord['category'],
+        message: 'CODE-SECRET',
+      },
+      shown: {
+        code: 'DELIVERY_FAILED',
+        category: 'unknown',
+        message: 'Delivery failed',
+      },
+      secrets: ['CODE-SECRET', 'token='],
+    },
+    {
+      name: 'a code too long for an identifier',
+      error: {
+        code: `E${'X'.repeat(64)}`,
+        category: 'timeout',
+        message: 'TIMEOUT-DETAIL',
+      },
+      shown: {
+        code: 'DELIVERY_FAILED',
+        category: 'timeout',
+        message: 'Request timed out',
+      },
+      secrets: ['XXXX', 'TIMEOUT-DETAIL'],
+    },
+  ];
+
+  it.each(unsafeErrors)(
+    'keeps none of $name in the stored error, and shows none of it from an error stored by an earlier release',
+    async ({ error, shown, secrets }) => {
+      const expectNoSecret = (value: unknown): void => {
+        const text = JSON.stringify(value);
+        for (const secret of secrets) expect(text).not.toContain(secret);
+      };
+      const readRows = async (): Promise<
+        readonly [Record<string, unknown>, Record<string, unknown>]
+      > => {
+        const [delivery] = await database
+          .query()
+          .selectFrom('notificationDeliveries')
+          .select(['lastError'])
+          .where('id', '=', 'delivery-1')
+          .execute();
+        const [attempt] = await database
+          .query()
+          .selectFrom('notificationDeliveryAttempts')
+          .select(['errorCode', 'errorCategory', 'errorMessage'])
+          .where('id', '=', 'attempt-1')
+          .execute();
+        return [delivery, attempt];
+      };
+
+      // A delivery stored already failed, as the manager records a recipient it could not reach.
+      const bundle = createBundle();
+      await store.create({
+        ...bundle,
+        deliveries: [
+          { ...bundle.deliveries[0], status: 'failed', lastError: error },
+        ],
+      });
+      const [created] = await readRows();
+      expect(JSON.parse(String(created.lastError))).toEqual(shown);
+      expectNoSecret(created);
+
+      // A provider failure recorded on the attempt and the delivery.
+      await database
+        .query()
+        .updateTable('notificationDeliveries')
+        .set({ status: 'pending', lastError: null })
+        .where('id', '=', 'delivery-1')
+        .execute();
+      const claimed = await store.claimDelivery(
+        'delivery-1',
+        'lease-1',
+        '2026-08-24T00:01:00.000Z',
+      );
+      const started = await store.startAttempt(
+        claimed!,
+        createAttempt(),
+        '2026-08-24T00:01:00.000Z',
+      );
+      await store.finishAttemptAndDelivery(
+        {
+          ...createAttempt(),
+          status: 'failed',
+          finishedAt: '2026-08-24T00:00:02.000Z',
+          error,
+        },
+        started!,
+        'failed',
+        error,
+      );
+      const [delivery, attempt] = await readRows();
+      expect(JSON.parse(String(delivery.lastError))).toEqual(shown);
+      expect(attempt).toEqual({
+        errorCode: shown.code ?? null,
+        errorCategory: shown.category ?? null,
+        errorMessage: shown.message,
+      });
+      expectNoSecret([delivery, attempt]);
+
+      // The same error as an earlier release stored it, unsanitized.
+      await database
+        .query()
+        .updateTable('notificationDeliveries')
+        .set({ lastError: JSON.stringify(error) })
+        .where('id', '=', 'delivery-1')
+        .execute();
+      await database
+        .query()
+        .updateTable('notificationDeliveryAttempts')
+        .set({
+          errorCode: error.code ?? null,
+          errorCategory: error.category ?? null,
+          errorMessage: error.message,
+        })
+        .where('id', '=', 'attempt-1')
+        .execute();
+      const details = await new NotificationLogs(store).getDelivery(
+        'delivery-1',
+      );
+      expect(details?.delivery.lastError).toEqual(shown);
+      expect(details?.attempts.map((item) => item.error)).toEqual([shown]);
+      expectNoSecret(details);
+    },
+  );
+
+  it('shows the text of an error the service records itself, such as an interrupted worker', async () => {
+    await store.create(createBundle());
+    await database
+      .query()
+      .updateTable('notificationDeliveries')
+      .set({
+        status: 'unknown',
+        lastError: JSON.stringify({
+          code: 'LEASE_EXPIRED',
+          message: 'Provider result is unknown after worker interruption.',
+        }),
+      })
+      .where('id', '=', 'delivery-1')
+      .execute();
+    const details = await new NotificationLogs(store).getDelivery('delivery-1');
+    expect(details?.delivery.lastError).toEqual({
+      code: 'LEASE_EXPIRED',
+      message: 'Provider result is unknown after worker interruption',
+    });
+  });
+
+  it('never hands one worker the claim another worker made meanwhile', async () => {
+    await store.create(createBundle());
+    // Worker B recovers and claims the delivery between worker A's claim and A reading it back: the second query of
+    // the claim, its read, runs only after B's update.
+    const query = database.query.bind(database);
+    const takeover = (): Promise<unknown> =>
+      query()
+        .updateTable('notificationDeliveries')
+        .set({ status: 'submitting', leaseToken: 'lease-b' })
+        .where('id', '=', 'delivery-1')
+        .execute();
+    const afterTakeover = <T extends object>(builder: T): T =>
+      new Proxy(builder, {
+        get(target, property, receiver) {
+          const value: unknown = Reflect.get(target, property, receiver);
+          if (typeof value !== 'function') return value;
+          if (property === 'execute' || property === 'executeTakeFirst')
+            return async (...args: unknown[]) => {
+              await takeover();
+              return (value as (...a: unknown[]) => unknown).apply(
+                target,
+                args,
+              );
+            };
+          return (...args: unknown[]) => {
+            const result: unknown = (
+              value as (...a: unknown[]) => unknown
+            ).apply(target, args);
+            return result && typeof result === 'object'
+              ? afterTakeover(result)
+              : result;
+          };
+        },
+      });
+    let calls = 0;
+    vi.spyOn(database, 'query').mockImplementation(() => {
+      calls += 1;
+      return calls === 2 ? afterTakeover(query()) : query();
+    });
+
+    const claimed = await store.claimDelivery(
+      'delivery-1',
+      'lease-a',
+      '2026-08-24T00:01:00.000Z',
+    );
+    vi.mocked(database.query).mockRestore();
+
+    expect(claimed).toBeUndefined();
+    // Nor can a worker start a second attempt on a delivery already being submitted.
+    await expect(
+      store.startAttempt(
+        { ...createBundle().deliveries[0], leaseToken: 'lease-b' },
+        createAttempt(),
+        '2026-08-24T00:02:00.000Z',
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('sends once when another instance takes the delivery over while the first one stalls in its claim', async () => {
+    await store.create(createBundle());
+    const sends: string[] = [];
+    let releaseB!: () => void;
+    const heldB = new Promise<void>((resolve) => (releaseB = resolve));
+    let resumeA!: () => void;
+    const pausedA = new Promise<void>((resolve) => (resumeA = resolve));
+    let reachedA!: () => void;
+    const stalledA = new Promise<void>((resolve) => (reachedA = resolve));
+    // Instance A's database: once its claim has updated the row, its next statement waits, like a paused process.
+    let claimedA = false;
+    const stall = <T extends object>(builder: T, claiming = false): T =>
+      new Proxy(builder, {
+        get(target, property, receiver) {
+          const value: unknown = Reflect.get(target, property, receiver);
+          if (typeof value !== 'function') return value;
+          const call = (args: unknown[]): unknown =>
+            (value as (...a: unknown[]) => unknown).apply(target, args);
+          if (property === 'execute' || property === 'executeTakeFirst')
+            return async (...args: unknown[]) => {
+              if (claimedA) {
+                claimedA = false;
+                reachedA();
+                await pausedA;
+              }
+              const result = await call(args);
+              if (claiming) claimedA = true;
+              return result;
+            };
+          return (...args: unknown[]) => {
+            const result = call(args);
+            const claimUpdate =
+              claiming ||
+              (property === 'set' &&
+                (args[0] as { status?: string })?.status === 'preparing');
+            return result && typeof result === 'object'
+              ? stall(result, claimUpdate)
+              : result;
+          };
+        },
+      });
+    const databaseA = Object.create(database) as DatabaseManager;
+    databaseA.query = () => stall(database.query());
+    const instance = (
+      name: 'a' | 'b',
+      instanceStore: DatabaseNotificationStore,
+    ) => {
+      const manager = new ChannelManager({
+        logger: createLogger({ level: 'silent' }),
+        store: instanceStore,
+        // No heartbeat runs during the test: A stalls the way a paused process does.
+        leaseMs: 600_000,
+      });
+      manager.register('email', {
+        channel: {
+          type: 'email',
+          validateMessage: (message: object) => ({ message, recipients: [{}] }),
+          prepare: async (input): Promise<object> => input.message,
+        },
+        provider: {
+          type: 'fake',
+          async send() {
+            sends.push(name);
+            if (name === 'b') await heldB;
+            return { status: 'accepted' } as const;
+          },
+        },
+      });
+      return manager;
+    };
+    const a = instance('a', new DatabaseNotificationStore(databaseA));
+    const b = instance('b', store);
+
+    const sendingA = a.send('delivery-1');
+    await stalledA;
+    // A's lease runs out while it stalls; B recovers the delivery, claims it and starts submitting it.
+    await database
+      .query()
+      .updateTable('notificationDeliveries')
+      .set({ leaseExpiresAt: '2000-01-01T00:00:00.000Z' })
+      .where('id', '=', 'delivery-1')
+      .execute();
+    await store.recoverExpired(new Date().toISOString());
+    const sendingB = b.send('delivery-1');
+    await vi.waitFor(() => expect(sends).toEqual(['b']));
+    resumeA();
+    await expect(sendingA).resolves.toBeUndefined();
+    releaseB();
+
+    await expect(sendingB).resolves.toMatchObject({ status: 'accepted' });
+    expect(sends).toEqual(['b']);
+    expect(await store.listAttempts('delivery-1')).toHaveLength(1);
+  });
+
+  it('lists log details without a query per log or delivery', async () => {
+    for (const index of [1, 2, 3]) {
+      const createdAt = `2026-08-24T00:00:0${index}.000Z`;
+      const deliveries = ['a', 'b'].map(
+        (suffix): NotificationDeliveryRecord => ({
+          ...createBundle().deliveries[0],
+          id: `delivery-${index}-${suffix}`,
+          notificationId: `notification-${index}`,
+          recipientKey: `user${index}${suffix}@example.com`,
+          createdAt,
+          updatedAt: createdAt,
+        }),
+      );
+      await store.create({
+        log: {
+          ...createBundle().log,
+          id: `notification-${index}`,
+          createdAt,
+          updatedAt: createdAt,
+        },
+        deliveries,
+      });
+    }
+    const perItem = [
+      vi.spyOn(store, 'listDeliveries'),
+      vi.spyOn(store, 'listAttempts'),
+      vi.spyOn(store, 'listRetryAudits'),
+    ];
+    const deliveriesOf = vi.spyOn(store, 'listDeliveriesOf');
+    const attemptsOf = vi.spyOn(store, 'listAttemptsOf');
+    const auditsOf = vi.spyOn(store, 'listRetryAuditsOf');
+
+    const details = await new NotificationLogs(store).listDetails(10);
+
+    expect(details.map(({ log }) => log.id)).toEqual([
+      'notification-3',
+      'notification-2',
+      'notification-1',
+    ]);
+    expect(
+      details.map(({ deliveries }) =>
+        deliveries.map(({ delivery }) => delivery.recipientKey).sort(),
+      ),
+    ).toEqual([
+      ['us***@example.com', 'us***@example.com'],
+      ['us***@example.com', 'us***@example.com'],
+      ['us***@example.com', 'us***@example.com'],
+    ]);
+    for (const spy of perItem) expect(spy).not.toHaveBeenCalled();
+    // The page's logs read their deliveries once, and the details read deliveries, attempts and audits once each.
+    expect(deliveriesOf).toHaveBeenCalledTimes(2);
+    expect(attemptsOf).toHaveBeenCalledTimes(1);
+    expect(auditsOf).toHaveBeenCalledTimes(1);
   });
 
   it('persists a delivery lifecycle and rejects stale state transitions', async () => {

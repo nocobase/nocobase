@@ -1,5 +1,6 @@
 import { I18nRuntime } from '@nocobase/i18n';
 import { createI18nMiddleware } from '@nocobase/i18n/server';
+import { ApiError } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -77,6 +78,26 @@ describe('notification router', () => {
     });
   });
 
+  it('refuses to build without authentication middleware', () => {
+    const logs = { listDetails: vi.fn(async () => []), get: vi.fn() };
+    expect(() =>
+      createNotificationRouter({ logs } as unknown as RouterOptions),
+    ).toThrow('requires authenticate and authorize middleware');
+  });
+
+  it('answers 403 without the read grant', async () => {
+    const listDetails = vi.fn(async () => []);
+    const router = await localizedRouter({
+      logs: { listDetails, get: vi.fn(async () => undefined) },
+      ...signedIn(false),
+    });
+
+    const response = await router.request('/logs');
+
+    expect(response.status).toBe(403);
+    expect(listDetails).not.toHaveBeenCalled();
+  });
+
   it('pages logs with an opaque token and caps the page size', async () => {
     const log = (id: string, createdAt: string) => ({
       log: {
@@ -114,6 +135,7 @@ describe('notification router', () => {
       createdAt: '2026-08-25T00:00:02.000Z',
       id: 'notification-2',
     });
+    const calls = listDetails.mock.calls.length;
 
     const tooLarge = await router.request('/logs?pageSize=101');
     expect(tooLarge.status).toBe(400);
@@ -124,16 +146,66 @@ describe('notification router', () => {
       },
     });
 
-    const badToken = await router.request('/logs?pageToken=not-a-token');
-    expect(badToken.status).toBe(400);
-    await expect(badToken.json()).resolves.toMatchObject({
-      error: { reason: 'INVALID_PAGE_TOKEN', domain: 'notifications' },
-    });
+    // Not a token, or one whose time `Date.parse` reads but a database may not, such as a bare year.
+    for (const token of [
+      'not-a-token',
+      Buffer.from(JSON.stringify({ createdAt: '2026', id: 'x' })).toString(
+        'base64url',
+      ),
+      Buffer.from(
+        JSON.stringify({ createdAt: 'Tue, 01 Dec 2026 00:00:00 GMT', id: 'x' }),
+      ).toString('base64url'),
+      // Year 0, which PostgreSQL refuses, a day February does not have, and an id with a NUL character.
+      ...[
+        { createdAt: '0000-01-01T00:00:00Z', id: 'x' },
+        { createdAt: '2026-02-30T00:00:00Z', id: 'x' },
+        { createdAt: '9999-12-31T23:00:00-05:00', id: 'x' },
+        { createdAt: '2026-12-01T00:00:00Z', id: 'x\u0000' },
+      ].map((cursor) =>
+        Buffer.from(JSON.stringify(cursor)).toString('base64url'),
+      ),
+    ]) {
+      const badToken = await router.request(`/logs?pageToken=${token}`);
+      expect(badToken.status).toBe(400);
+      await expect(badToken.json()).resolves.toMatchObject({
+        error: { reason: 'INVALID_PAGE_TOKEN', domain: 'notifications' },
+      });
+    }
+    // Refused before the log is read.
+    expect(listDetails).toHaveBeenCalledTimes(calls);
   });
 });
 
+type RouterOptions = Parameters<typeof createNotificationRouter>[0];
+
+/** Middleware that signs in a fixed user and grants or denies the log. */
+function signedIn(
+  allowed = true,
+): Pick<RouterOptions, 'authenticate' | 'authorize'> {
+  return {
+    authenticate: async (context, next) => {
+      context.set('auth', { user: { id: 'admin' } } as never);
+      await next();
+    },
+    authorize: async (context, next) => {
+      context.set('authz', {
+        require: async () => {
+          if (!allowed)
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'AUTHORIZATION_DENIED',
+              domain: 'authorization',
+              message: 'Permission denied.',
+            });
+        },
+      } as never);
+      await next();
+    },
+  };
+}
+
 async function localizedRouter(
-  options: Parameters<typeof createNotificationRouter>[0],
+  options: Pick<RouterOptions, 'logs'> & Partial<RouterOptions>,
 ): Promise<Hono> {
   const runtime = new I18nRuntime({
     defaultLocale: 'en-US',
@@ -143,6 +215,6 @@ async function localizedRouter(
   await runtime.init();
   const router = new Hono();
   router.use('*', createI18nMiddleware(runtime));
-  router.route('/', createNotificationRouter(options));
+  router.route('/', createNotificationRouter({ ...signedIn(), ...options }));
   return router;
 }

@@ -192,7 +192,9 @@ export class ChannelManager {
       leaseToken,
       await this.leaseExpiry(),
     );
-    if (!claimed) return undefined;
+    // A custom store must hand back this claim, never a delivery another worker holds now.
+    if (claimed?.leaseToken !== leaseToken || claimed.status !== 'preparing')
+      return undefined;
     this.changed(claimed);
     if (unavailable || !runtime)
       return this.finishDelivery(claimed, 'failed', {
@@ -201,14 +203,16 @@ export class ChannelManager {
         message: unavailable ?? 'Notification Channel is unavailable.',
       });
 
-    const stopHeartbeat = this.startHeartbeat(claimed.id, leaseToken);
+    const lease = this.startHeartbeat(claimed.id, leaseToken);
     try {
       const prepared = await this.prepare(runtime.channel, claimed);
+      // Another worker may own the delivery now: it must not be sent from here as well.
+      if (lease.signal.aborted) return undefined;
       if (!prepared.ok)
         return this.finishDelivery(claimed, 'failed', prepared.error);
-      return await this.submit(runtime, claimed, prepared.value);
+      return await this.submit(runtime, claimed, prepared.value, lease.signal);
     } finally {
-      stopHeartbeat();
+      lease.stop();
     }
   }
 
@@ -290,6 +294,7 @@ export class ChannelManager {
     runtime: ChannelRuntime,
     claimed: NotificationDeliveryRecord,
     prepared: object,
+    leaseSignal: AbortSignal,
   ): Promise<NotificationDeliveryRecord | undefined> {
     const provider = runtime.provider;
     if (provider.type !== claimed.providerType)
@@ -329,6 +334,8 @@ export class ChannelManager {
 
     const submittedAt = await this.options.store.now();
     this.changed(current);
+    // The lease was lost while the attempt was recorded: do not submit; recovery reports the attempt as unknown.
+    if (leaseSignal.aborted) return undefined;
 
     const result = await this.invoke(
       provider,
@@ -336,6 +343,7 @@ export class ChannelManager {
       current,
       attempt.id,
       submittedAt,
+      leaseSignal,
     );
     const finishedAt = await this.options.store.now();
     if (result.status === 'accepted') {
@@ -413,8 +421,12 @@ export class ChannelManager {
     delivery: Pick<NotificationDeliveryRecord, 'id' | 'notificationId'>,
     attemptId: string,
     submittedAt: string,
+    leaseSignal?: AbortSignal,
   ): Promise<ProviderSendResult> {
     const controller = new AbortController();
+    const abortOnLeaseLoss = (): void =>
+      controller.abort(new Error('Notification Delivery lease was lost.'));
+    leaseSignal?.addEventListener('abort', abortOnLeaseLoss, { once: true });
     const deadline = new Date(
       Date.parse(submittedAt) + this.providerTimeoutMs,
     ).toISOString();
@@ -452,6 +464,7 @@ export class ChannelManager {
       };
     } finally {
       if (timeout) clearTimeout(timeout);
+      leaseSignal?.removeEventListener('abort', abortOnLeaseLoss);
     }
   }
 
@@ -491,10 +504,32 @@ export class ChannelManager {
     this.options.onDeliveryChanged?.(delivery);
   }
 
-  private startHeartbeat(deliveryId: string, leaseToken: string): () => void {
+  /**
+   * Renews the delivery's lease every third of its length. When a renewal finds the lease gone — it expired and another
+   * worker recovered or claimed the delivery — the returned signal aborts: this worker does not start sending, and a
+   * send in progress gets an aborted signal. Whether a request a provider already passed on can still be withdrawn
+   * depends on the provider. A renewal that fails for another
+   * reason, such as a lost database connection, is retried on the next tick.
+   */
+  private startHeartbeat(
+    deliveryId: string,
+    leaseToken: string,
+  ): { readonly signal: AbortSignal; stop(): void } {
+    const controller = new AbortController();
     const interval = setInterval(
       (): void => {
-        void this.renewHeartbeat(deliveryId, leaseToken).catch(
+        void this.renewHeartbeat(deliveryId, leaseToken).then(
+          (renewed) => {
+            if (renewed || controller.signal.aborted) return;
+            clearInterval(interval);
+            this.options.logger.warn(
+              { event: 'notification.delivery.lease_lost', deliveryId },
+              'Notification Delivery lease was lost; this worker stops delivering it.',
+            );
+            controller.abort(
+              new Error('Notification Delivery lease was lost.'),
+            );
+          },
           (error: unknown) => {
             this.options.logger.warn(
               {
@@ -510,7 +545,10 @@ export class ChannelManager {
       Math.max(1, Math.floor(this.leaseMs / 3)),
     );
     interval.unref?.();
-    return (): void => clearInterval(interval);
+    return {
+      signal: controller.signal,
+      stop: (): void => clearInterval(interval),
+    };
   }
 
   private retryDelay(retryAfterMs?: number): number {
@@ -526,8 +564,8 @@ export class ChannelManager {
   private async renewHeartbeat(
     deliveryId: string,
     leaseToken: string,
-  ): Promise<void> {
-    await this.options.store.renewLease(
+  ): Promise<boolean> {
+    return this.options.store.renewLease(
       deliveryId,
       leaseToken,
       await this.leaseExpiry(),

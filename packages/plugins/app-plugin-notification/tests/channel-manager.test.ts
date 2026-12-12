@@ -213,6 +213,76 @@ describe('ChannelManager', () => {
 
     expect((await manager.send(delivery.id))?.status).toBe('unknown');
   });
+
+  it('stops before sending when another worker took the lease over', async () => {
+    const store = new FakeNotificationStore();
+    const delivery = await seed(store);
+    const send = vi.fn(async () => ({ status: 'accepted' }) as const);
+    const renewLease = vi.spyOn(store, 'renewLease').mockResolvedValue(false);
+    const manager = new ChannelManager({
+      logger: createLogger({ level: 'silent' }),
+      store,
+      leaseMs: 30,
+    });
+    manager.register('email', {
+      channel: {
+        type: 'email',
+        validateMessage: (message: object) => ({ message, recipients: [{}] }),
+        async prepare(input): Promise<object> {
+          // Slow enough for a heartbeat to find the lease gone.
+          await new Promise((resolve) => setTimeout(resolve, 60));
+          return input.message;
+        },
+      },
+      provider: { type: 'fake', send },
+    });
+
+    await expect(manager.send(delivery.id)).resolves.toBeUndefined();
+    expect(renewLease).toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(await store.listAttempts(delivery.id)).toEqual([]);
+  });
+
+  it('cancels a send in progress when the lease is lost', async () => {
+    const store = new FakeNotificationStore();
+    const delivery = await seed(store);
+    let signal: AbortSignal | undefined;
+    const manager = new ChannelManager({
+      logger: createLogger({ level: 'silent' }),
+      store,
+      leaseMs: 30,
+      providerTimeoutMs: 5_000,
+    });
+    manager.register('email', {
+      channel: {
+        type: 'email',
+        validateMessage: (message: object) => ({ message, recipients: [{}] }),
+        async prepare(input): Promise<object> {
+          return input.message;
+        },
+      },
+      provider: {
+        type: 'fake',
+        async send(input) {
+          signal = input.signal;
+          // Lost from now on, as when the lease expired and another worker recovered it.
+          vi.spyOn(store, 'renewLease').mockResolvedValue(false);
+          await new Promise((resolve, reject) =>
+            input.signal.addEventListener('abort', () =>
+              reject(input.signal.reason as Error),
+            ),
+          );
+          return { status: 'accepted' } as const;
+        },
+      },
+    });
+
+    const result = await manager.send(delivery.id);
+
+    expect(signal?.aborted).toBe(true);
+    // The attempt is not reported as accepted: whether the provider sent it is unknown.
+    expect(result?.status).not.toBe('accepted');
+  });
 });
 
 async function seed(

@@ -109,6 +109,38 @@ describe('source-owned template directory', () => {
     ]);
   });
 
+  it('previews a kind whose content expects numbers, dates or objects', async () => {
+    const registry = new NotificationTemplateRegistry();
+    registry.register({
+      ...definition({ render: undefined }),
+      channels: { 'in-app': 'required' },
+      variables: [
+        { name: 'title', description: 'Task title' },
+        { name: 'hours', description: 'Estimate' },
+        { name: 'due', description: 'Due date' },
+        { name: 'project', description: 'Project' },
+      ],
+      sample: {
+        title: 'Budget',
+        hours: 2.5,
+        due: new Date('2026-12-01T00:00:00.000Z'),
+        project: { name: 'Apollo' },
+      },
+      content: ({ data }) => ({
+        title: `${String(data.title)} (${(data.hours as number).toFixed(1)} h)`,
+        body: `Due ${(data.due as Date).toISOString().slice(0, 10)} in ${(data.project as { name: string }).name.toUpperCase()}`,
+      }),
+    });
+
+    await expect(
+      registry.preview('example.assigned', 'en-US'),
+    ).resolves.toMatchObject({
+      content: { title: 'Budget (2.5 h)', body: 'Due 2026-12-01 in APOLLO' },
+      // The string variable stays a placeholder; the others keep their sample value.
+      definition: { title: '{{title}} (2.5 h)' },
+    });
+  });
+
   it('previews an unsaved draft of application defaults and refuses one that does not render', async () => {
     const registry = new NotificationTemplateRegistry();
     const render = (text: string) =>

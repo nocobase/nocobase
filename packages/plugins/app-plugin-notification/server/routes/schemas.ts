@@ -70,6 +70,10 @@ const retryResolution = z.object({
   type: z.literal('terminal_failure'),
   reason: z.string(),
   requestedAt: z.iso.datetime(),
+  requestedBy: z.string().optional().meta({
+    description:
+      'The user id of the person who asked for the retry. Absent on retries recorded before it was kept.',
+  }),
 });
 
 const providerIdempotency = z.object({

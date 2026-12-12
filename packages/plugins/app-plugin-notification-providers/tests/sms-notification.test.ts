@@ -192,12 +192,14 @@ describe('SMS through the notification manager', () => {
       });
       const status = await manager.getNotification(sent.notificationId);
       const error = status!.deliveries[0]!.error!;
-      expect(error).toMatchObject({
+      // The delivery record keeps a fixed message for the category, never the provider's text or request id.
+      expect(error).toEqual({
         code: 'SMS_SIGNATURE_INVALID',
         category: 'configuration',
+        message: 'Channel configuration is invalid',
       });
-      expect(error.message).toMatch(/signature.*approved.*req-9/su);
       expect(JSON.stringify(status)).not.toContain(SECRET);
+      expect(JSON.stringify(status)).not.toContain('req-9');
     } finally {
       await manager.close();
     }
@@ -231,10 +233,10 @@ describe('SMS through the notification manager', () => {
         body: 'It works.',
       });
       const status = await manager.getNotification(sent.notificationId);
-      expect(status!.deliveries[0]!.error).toMatchObject({
+      expect(status!.deliveries[0]!.error).toEqual({
         code: 'SMS_REJECTED',
-        message:
-          'The provider rejected the message. (provider code isv.SOMETHING_NEW)',
+        category: 'provider',
+        message: 'Provider unavailable',
       });
       const everything = JSON.stringify([
         sent,
@@ -243,6 +245,7 @@ describe('SMS through the notification manager', () => {
         logs,
       ]);
       expect(everything).not.toMatch(/ECHO/u);
+      expect(everything).not.toContain('isv.SOMETHING_NEW');
     } finally {
       await manager.close();
     }
@@ -266,9 +269,12 @@ describe('SMS through the notification manager', () => {
           .deliveries[0]!;
         expect(delivery).toMatchObject({
           status: 'failed',
-          error: { code: 'SMS_AUTH_FAILED', category: 'authentication' },
+          error: {
+            code: 'SMS_AUTH_FAILED',
+            category: 'authentication',
+            message: 'Authentication failed',
+          },
         });
-        expect(delivery.error!.message).toMatch(/credentials/u);
         expect(delivery.nextRunAt).toBeUndefined();
       } finally {
         await manager.close();

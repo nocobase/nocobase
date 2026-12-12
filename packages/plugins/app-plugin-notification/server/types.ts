@@ -236,6 +236,8 @@ export type NotificationStatusChangedListener = (
 export interface NotificationRetryDeliveryInput {
   readonly deliveryId: string;
   readonly reason: string;
+  /** The user id of the person who asked for the retry, kept in the retry audit. */
+  readonly requestedBy?: string;
 }
 
 export interface NotificationProviderConfig {
@@ -262,6 +264,23 @@ export interface NotificationConfigInput {
     readonly maxAttempts?: number;
     readonly intervalMs?: number;
   };
+  /**
+   * How often one person may test a channel, retry a delivery, preview a kind or save preferences. Each action not
+   * listed keeps its default: 10 tests or retries, or 60 previews or preference saves, per minute.
+   */
+  readonly rateLimits?: Partial<
+    Readonly<Record<NotificationRateLimitedAction, NotificationRateLimit>>
+  >;
+}
+
+/** A notification route limited per signed-in user. */
+export type NotificationRateLimitedAction =
+  'channelTest' | 'deliveryRetry' | 'kindPreview' | 'preferencesUpdate';
+
+/** At most `max` requests per person in each window of `windowMs` milliseconds. */
+export interface NotificationRateLimit {
+  readonly max: number;
+  readonly windowMs: number;
 }
 
 /** Application configuration with the provider alias populated for legacy readers. */

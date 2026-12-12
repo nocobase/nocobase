@@ -18,6 +18,12 @@ import type { NotificationConfigInput } from './types.js';
 export type * from '../shared/templates.js';
 export { notificationTemplateDefaultText } from '../shared/templates.js';
 
+/** Who changed a kind's application defaults. */
+export interface NotificationTemplateActor {
+  /** The signed-in user's id. */
+  readonly userId: string;
+}
+
 /** The data a kind's message is rendered from: the values `notify()` was given. */
 export type NotificationKindData = Readonly<Record<string, unknown>>;
 
@@ -28,10 +34,12 @@ export interface NotificationTemplateDefinition extends Omit<
   /** Opt-in application defaults. The contributor owns persistence, validation and use at delivery time. */
   readonly applicationTemplate?: {
     read(locale: string): Promise<NotificationTemplateEdition>;
+    /** `actor` names who saved, for the contributor to record with the change. */
     save(
       locale: string,
       overrides: NotificationTemplateEdition['overrides'],
       revision: number,
+      actor?: NotificationTemplateActor,
     ): Promise<'saved' | 'invalid' | 'conflict'>;
     sample(
       locale: string,
@@ -232,27 +240,15 @@ export class NotificationTemplateRegistry {
         content: projectContent(sample),
       };
     }
-    const render = async (
-      example: 'sample' | 'definition',
-    ): Promise<NotificationTemplateContent> =>
-      definition.render
-        ? definition.render(effectiveLocale, example)
-        : definition.content!({
-            locale: effectiveLocale,
-            data:
-              example === 'sample'
-                ? definition.sample!
-                : Object.fromEntries(
-                    definition.variables.map(({ name }) => [
-                      name,
-                      `{{${name}}}`,
-                    ]),
-                  ),
-          });
-    const [content, source] = await Promise.all([
-      render('sample'),
-      render('definition'),
-    ]);
+    const content = await (definition.render
+      ? definition.render(effectiveLocale, 'sample')
+      : definition.content!({
+          locale: effectiveLocale,
+          data: definition.sample!,
+        }));
+    const source = definition.render
+      ? await definition.render(effectiveLocale, 'definition')
+      : await definitionContent(definition, effectiveLocale, content);
     return {
       synthetic: true,
       requestedLocale: locale,
@@ -267,11 +263,14 @@ export class NotificationTemplateRegistry {
     locale: string,
     overrides: NotificationTemplateEdition['overrides'],
     revision: number,
+    actor?: NotificationTemplateActor,
   ): Promise<'saved' | 'invalid' | 'conflict' | 'unavailable'> {
     const definition = this.definitions.get(id);
     if (!definition?.applicationTemplate) return 'unavailable';
     if (!definition.locales.includes(locale)) return 'invalid';
-    return definition.applicationTemplate.save(locale, overrides, revision);
+    return actor
+      ? definition.applicationTemplate.save(locale, overrides, revision, actor)
+      : definition.applicationTemplate.save(locale, overrides, revision);
   }
 
   private view(
@@ -327,6 +326,40 @@ export class NotificationTemplateRegistry {
       ...(policies ? { policies } : {}),
     };
   }
+}
+
+/**
+ * The kind's message with its variables as `{{name}}`. `content()` may expect a number, a date or an object where a
+ * placeholder is a string: it is then given the sample value of each variable that is not a string, and when it still
+ * fails, the definition shows the sample message instead of failing the preview.
+ */
+async function definitionContent(
+  definition: NotificationKindDefinition,
+  locale: string,
+  sampleContent: NotificationTemplateContent,
+): Promise<NotificationTemplateContent> {
+  const sample = definition.sample ?? {};
+  const placeholders = Object.fromEntries(
+    definition.variables.map(({ name }) => [name, `{{${name}}}`]),
+  );
+  const typed = Object.fromEntries(
+    definition.variables.map(({ name }) => {
+      const value = sample[name];
+      return [
+        name,
+        value !== undefined && value !== null && typeof value !== 'string'
+          ? value
+          : `{{${name}}}`,
+      ];
+    }),
+  );
+  for (const data of [placeholders, typed])
+    try {
+      return await definition.content!({ locale, data });
+    } catch {
+      // Try with fewer placeholders, then fall back to the sample message.
+    }
+  return sampleContent;
 }
 
 /** A draft of application defaults that does not render, such as one naming a variable the kind does not have. */

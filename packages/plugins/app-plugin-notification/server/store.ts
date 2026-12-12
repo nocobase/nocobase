@@ -6,6 +6,8 @@ import {
   type NotificationProviderErrorCategory,
   type NotificationNotifyResult,
 } from './types.js';
+import { groupByKey } from './group-by.js';
+import { sanitizeError } from './redaction.js';
 
 export type NotificationLogStatus =
   'pending' | 'processing' | 'completed' | 'partial' | 'failed' | 'unknown';
@@ -85,6 +87,8 @@ export interface NotificationRetryResolutionRecord {
   readonly type: 'terminal_failure';
   readonly reason: string;
   readonly requestedAt: string;
+  /** The user id of the person who asked for the retry. */
+  readonly requestedBy?: string;
 }
 
 export interface NotificationRetryAuditRecord {
@@ -181,6 +185,10 @@ export interface NotificationStore {
   listDeliveries(
     notificationId: string,
   ): Promise<readonly NotificationDeliveryRecord[]>;
+  /** The deliveries of every listed send, in one query per batch of ids. */
+  listDeliveriesOf(
+    notificationIds: readonly string[],
+  ): Promise<readonly NotificationDeliveryRecord[]>;
   listReady(
     now: string,
     limit?: number,
@@ -190,6 +198,14 @@ export interface NotificationStore {
   ): Promise<readonly NotificationAttemptRecord[]>;
   listRetryAudits(
     deliveryId: string,
+  ): Promise<readonly NotificationRetryAuditRecord[]>;
+  /** The attempts of every listed delivery, ordered by sequence within each delivery. */
+  listAttemptsOf(
+    deliveryIds: readonly string[],
+  ): Promise<readonly NotificationAttemptRecord[]>;
+  /** The retry audits of every listed delivery, oldest first within each delivery. */
+  listRetryAuditsOf(
+    deliveryIds: readonly string[],
   ): Promise<readonly NotificationRetryAuditRecord[]>;
   claimDelivery(
     id: string,
@@ -228,7 +244,11 @@ export interface NotificationStore {
     id: string,
     resolution: NotificationRetryResolutionRecord,
   ): Promise<NotificationDeliveryRecord | undefined>;
-  recoverExpired(now: string): Promise<readonly NotificationDeliveryRecord[]>;
+  /** Releases or settles at most `limit` deliveries (default 100) whose lease expired, oldest lease first. */
+  recoverExpired(
+    now: string,
+    limit?: number,
+  ): Promise<readonly NotificationDeliveryRecord[]>;
 }
 
 interface NotificationRow extends Row {
@@ -387,11 +407,11 @@ export class DatabaseNotificationStore implements NotificationStore {
         ]),
       );
     const rows = await query.execute<NotificationRow>();
-    return Promise.all(
-      rows.map(async (row): Promise<NotificationLogRecord> =>
-        fromLogRow(row, await this.listDeliveries(row.id)),
-      ),
+    const deliveries = groupByKey(
+      await this.listDeliveriesOf(rows.map((row) => row.id)),
+      (delivery) => delivery.notificationId,
     );
+    return rows.map((row) => fromLogRow(row, deliveries.get(row.id) ?? []));
   }
 
   async getDelivery(
@@ -584,6 +604,58 @@ export class DatabaseNotificationStore implements NotificationStore {
     return rows.map(fromDeliveryRow);
   }
 
+  async listDeliveriesOf(
+    notificationIds: readonly string[],
+  ): Promise<readonly NotificationDeliveryRecord[]> {
+    const rows: DeliveryRow[] = [];
+    for (const batch of batches(notificationIds))
+      rows.push(
+        ...(await this.database
+          .query()
+          .selectFrom<DeliveryRow>('notificationDeliveries')
+          .selectAll()
+          .where('notificationId', 'in', batch)
+          .execute<DeliveryRow>()),
+      );
+    return rows.map(fromDeliveryRow);
+  }
+
+  async listAttemptsOf(
+    deliveryIds: readonly string[],
+  ): Promise<readonly NotificationAttemptRecord[]> {
+    const rows: AttemptRow[] = [];
+    for (const batch of batches(deliveryIds))
+      rows.push(
+        ...(await this.database
+          .query()
+          .selectFrom<AttemptRow>('notificationDeliveryAttempts')
+          .selectAll()
+          .where('deliveryId', 'in', batch)
+          .orderBy('deliveryId', 'asc')
+          .orderBy('sequence', 'asc')
+          .execute<AttemptRow>()),
+      );
+    return rows.map(fromAttemptRow);
+  }
+
+  async listRetryAuditsOf(
+    deliveryIds: readonly string[],
+  ): Promise<readonly NotificationRetryAuditRecord[]> {
+    const rows: RetryAuditRow[] = [];
+    for (const batch of batches(deliveryIds))
+      rows.push(
+        ...(await this.database
+          .query()
+          .selectFrom<RetryAuditRow>('notificationDeliveryRetryAudits')
+          .selectAll()
+          .where('deliveryId', 'in', batch)
+          .orderBy('createdAt', 'asc')
+          .orderBy('id', 'asc')
+          .execute<RetryAuditRow>()),
+      );
+    return rows.map(fromRetryAuditRow);
+  }
+
   async listReady(
     now: string,
     limit: number = 100,
@@ -662,7 +734,17 @@ export class DatabaseNotificationStore implements NotificationStore {
       )
       .execute();
     if (result.updatedCount !== 1) return undefined;
-    return this.getDelivery(id);
+    // Read back this claim only. Another worker may have recovered and claimed the delivery since the update; its
+    // record, carrying its lease, must never come back as this worker's.
+    const row = await this.database
+      .query()
+      .selectFrom<DeliveryRow>('notificationDeliveries')
+      .selectAll()
+      .where('id', '=', id)
+      .where('status', '=', 'preparing')
+      .where('leaseToken', '=', leaseToken)
+      .executeTakeFirst<DeliveryRow>();
+    return row ? fromDeliveryRow(row) : undefined;
   }
 
   async startAttempt(
@@ -688,7 +770,8 @@ export class DatabaseNotificationStore implements NotificationStore {
             updatedAt: now,
           })
           .where('id', '=', delivery.id)
-          .where('status', 'in', ['preparing', 'submitting'])
+          // Only a claimed, prepared delivery starts an attempt: one already submitting is never submitted again.
+          .where('status', '=', 'preparing')
           .where('leaseToken', '=', delivery.leaseToken ?? '')
           .where('attemptCount', '=', delivery.attemptCount)
           .execute();
@@ -728,9 +811,7 @@ export class DatabaseNotificationStore implements NotificationStore {
               status: attempt.status,
               finishedAt: attempt.finishedAt,
               providerMessageId: attempt.providerMessageId,
-              errorCategory: attempt.error?.category,
-              errorCode: attempt.error?.code,
-              errorMessage: attempt.error?.message,
+              ...attemptErrorColumns(attempt.error),
             })
             .where('id', '=', attempt.id)
             .where('status', '=', 'submitting')
@@ -741,7 +822,7 @@ export class DatabaseNotificationStore implements NotificationStore {
             .set({
               status,
               nextRunAt: nextRunAt ?? null,
-              lastError: error ? JSON.stringify(error) : null,
+              lastError: error ? JSON.stringify(sanitizeError(error)) : null,
               retryResolution: null,
               leaseToken: null,
               leaseExpiresAt: null,
@@ -796,7 +877,7 @@ export class DatabaseNotificationStore implements NotificationStore {
       .set({
         status,
         nextRunAt: null,
-        lastError: error ? JSON.stringify(error) : null,
+        lastError: error ? JSON.stringify(sanitizeError(error)) : null,
         retryResolution: null,
         leaseToken: null,
         leaseExpiresAt: null,
@@ -867,14 +948,18 @@ export class DatabaseNotificationStore implements NotificationStore {
 
   async recoverExpired(
     now: string,
+    limit: number = 100,
   ): Promise<readonly NotificationDeliveryRecord[]> {
     const rows = await this.database
       .query()
       .selectFrom<DeliveryRow>('notificationDeliveries')
-      .selectAll()
+      .select(['id', 'status', 'attemptCount'])
       .where('status', 'in', ['preparing', 'submitting'])
       .where('leaseExpiresAt', '<=', now)
-      .execute<DeliveryRow>();
+      .orderBy('leaseExpiresAt', 'asc')
+      .orderBy('id', 'asc')
+      .limit(limit)
+      .execute<Pick<DeliveryRow, 'id' | 'status' | 'attemptCount'>>();
     const recoveredDeliveries: NotificationDeliveryRecord[] = [];
     for (const row of rows) {
       if (row.status === 'preparing') {
@@ -951,6 +1036,17 @@ export class DatabaseNotificationStore implements NotificationStore {
 }
 
 class StaleNotificationTransitionError extends Error {}
+
+/** The query `IN` list stays well below every dialect's parameter limit. */
+const ID_BATCH_SIZE = 500;
+
+function batches(ids: readonly string[]): string[][] {
+  const unique = [...new Set(ids)];
+  const result: string[][] = [];
+  for (let index = 0; index < unique.length; index += ID_BATCH_SIZE)
+    result.push(unique.slice(index, index + ID_BATCH_SIZE));
+  return result;
+}
 
 export function createDatabaseNotificationStore(
   database: DatabaseManager,
@@ -1044,7 +1140,10 @@ function toDeliveryRow(record: NotificationDeliveryRecord): DeliveryRow {
     nextRunAt: record.nextRunAt,
     leaseToken: record.leaseToken,
     leaseExpiresAt: record.leaseExpiresAt,
-    lastError: record.lastError,
+    // A JSON column takes text on every dialect: SQLite refuses a bound object.
+    lastError: record.lastError
+      ? JSON.stringify(sanitizeError(record.lastError))
+      : undefined,
     retryResolution: record.retryResolution
       ? JSON.stringify(record.retryResolution)
       : undefined,
@@ -1143,12 +1242,22 @@ function toAttemptRow(record: NotificationAttemptRecord): AttemptRow {
     startedAt: record.startedAt,
     finishedAt: record.finishedAt,
     providerMessageId: record.providerMessageId,
-    errorCategory: record.error?.category,
-    errorCode: record.error?.code,
-    errorMessage: record.error?.message,
+    ...attemptErrorColumns(record.error),
     retryResolution: record.retryResolution
       ? JSON.stringify(record.retryResolution)
       : undefined,
+  };
+}
+
+/** An attempt's error as its columns keep it, sanitized like a delivery's `lastError`. */
+function attemptErrorColumns(
+  error: NotificationErrorRecord | undefined,
+): Pick<AttemptRow, 'errorCategory' | 'errorCode' | 'errorMessage'> {
+  const sanitized = sanitizeError(error);
+  return {
+    errorCategory: sanitized?.category,
+    errorCode: sanitized?.code,
+    errorMessage: sanitized?.message,
   };
 }
 
