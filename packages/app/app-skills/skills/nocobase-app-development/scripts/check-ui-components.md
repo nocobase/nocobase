@@ -6,6 +6,14 @@ This page is for maintainers of [`check-ui-components.mjs`](check-ui-components.
 
 The check uses the syntax parser installed with the Skills package and reads client files without changing them. It skips the standard package-local `client/components/ui/` primitive implementation, test/story/fixture files, generated/vendor/output directories and symlinks. Compositions outside the primitive directory are still scanned; merely importing `Button` does not exempt other raw buttons in that file.
 
+With `--packages`, the application adds each local `packages/*/client/` to the requested paths. Each package owns its primitive directory and relative imports. If packages exist but there are no JSX or TSX sources outside shared `client/components/` directories, the application warns even when the packages contain plain TypeScript.
+
+## Lists, status labels and forms
+
+- A JSX row, card or container returned by an inline `.map` callback that reads record fields calls for `DataTable` unless the file renders one. Navigation, choices, tags, field definitions, timelines, trees and editable detail lines have different structures. The registry's table, attachments, file fields, flow diagram and setup checklist render their own parts.
+- A small `span` or `div` with background and text colors that shows a status or enum calls for `StatusBadge`. Fixed-size steps, counters and avatars are left alone. The checker sees literal classes, including those in conditional expressions. It cannot infer the contents of a class returned by another module.
+- A plain `form`, or a controlled field paired with a submit button in the same function outside a form, calls for `FeedbackForm`. A submit action is identified by its type, component, handler name or button text. Search controls, the table condition filter and the implementation of `FeedbackForm` are exempt. Splitting the input and submit action across components can hide the pair.
+
 ## Native controls (N1)
 
 It finds native buttons, visible inputs, selects, textareas, dialogs, summaries, literal widget roles, and selected clickable non-interactive elements. It permits:

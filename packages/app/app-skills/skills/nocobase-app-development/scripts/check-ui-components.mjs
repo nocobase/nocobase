@@ -84,7 +84,7 @@ const widgetRoles = new Set([
 // Unsaved input in a create or edit form (T3.9 in references/frontend/ui-rules.md): the route overlay asks "Discard changes?" before every way
 // out. A FeedbackForm with values and savedValues lets it compare with what is saved, a restored draft included.
 const formReplacement =
-  "FeedbackForm (#components/feedback-form) with values={form.getValues} and savedValues={the stored or blank values}, so its route overlay asks before discarding the input, a restored draft included (T3.9 in references/frontend/ui-rules.md); a search form takes role='search'";
+  "FeedbackForm (#components/feedback-form) with values={form.getValues} and savedValues={the stored or blank values}, so its route overlay asks before discarding the input, a restored draft included (T3.9 in references/frontend/ui-rules.md); a search form takes role='search'. See ui-reference/form-dialog.tsx, wizard.tsx for multi-step forms and master-detail.tsx for detail rows";
 const feedbackFormValues =
   'values={form.getValues} (or values={() => values} for a form kept in useState) and savedValues={the stored or blank values, never the restored draft} on this FeedbackForm, so its route overlay asks before discarding the input, a restored draft or a changed Select included (T3.9 in references/frontend/ui-rules.md)';
 const feedbackFormSpread =
@@ -203,9 +203,12 @@ export function inspectSource(parser, text, file, root) {
     }
   }
   const parents = new WeakMap();
+  let rendersDataTable = false;
   const emptyExpressions = new Map();
   const parentOf = (node) => parents.get(node);
   (function index(node) {
+    if (node.type === 'JSXOpeningElement' && node.name.name === 'DataTable')
+      rendersDataTable = true;
     if (
       node.type === 'JSXExpressionContainer' &&
       node.expression.type === 'JSXEmptyExpression'
@@ -227,21 +230,30 @@ export function inspectSource(parser, text, file, root) {
   // Namespace imports of @nocobase/app-client, for `App.useNavigationGuard(...)`.
   const guardNamespaces = new Set();
   const leaveHooks = new Set();
-  // A plain <form> is a create or edit form when it holds React Hook Form fields or renders in a route overlay; a chat
-  // composer or a filter bar elsewhere is left alone.
+  // Overlay and hook forms also require the non-waivable unsaved-input check.
   let usesOverlay = false;
   // A tool form on a page of its own (an extraction prompt, a calculator) has nothing saved to compare with.
   let rendersPage = false;
   // FeedbackForm's own implementation renders the one plain <form> the rule points everyone else to.
-  const definesFeedbackForm = /\bfunction FeedbackForm\b/.test(text);
+  const definesFeedbackForm = program.body.some(
+    (statement) => statementDeclaration(statement)?.id?.name === 'FeedbackForm',
+  );
   // Local names bound to an input primitive, including aliases.
   const inputs = new Set();
   // Local names of the Badge primitive and of input primitives that render a native field (T1.4, V1).
   const badges = new Set();
   const validatingInputs = new Set();
   // A business page: under a `pages` directory. Shared components (StatusBadge itself) may use Badge.
-  const onPage = relative(root, file).split(sep).includes('pages');
-  const definesStatusBadge = /\bfunction StatusBadge\b/.test(text);
+  const localPath = relative(root, file).split(sep).join('/');
+  const onPage = localPath.split('/').includes('pages');
+  // The registry's own table, attachment previews, prerequisite checklist and diagram nodes render their parts.
+  const rendersParts =
+    /\/components\/(?:data-table\/data-table|attachment-list|file-(?:upload|preview)-field|flow-diagram|setup-readiness)\.tsx$/.test(
+      localPath,
+    );
+  const definesStatusBadge = program.body.some(
+    (statement) => statementDeclaration(statement)?.id?.name === 'StatusBadge',
+  );
   for (const statement of program.body) {
     if (statement.type !== 'ImportDeclaration') continue;
     const specifier = statement.source.value;
@@ -492,19 +504,230 @@ export function inspectSource(parser, text, file, root) {
       return null;
     return objectKeys(declaration.init, seen);
   }
+  // Restrict a repeated item to JSX returned by the map callback itself, including block returns.
+  // A menu, a list of labels or a set of field definitions can have ids just like records.
+  function recordList(node) {
+    let returned = parentOf(node);
+    while (
+      [
+        'ParenthesizedExpression',
+        'ConditionalExpression',
+        'LogicalExpression',
+      ].includes(parentOf(returned)?.type)
+    )
+      returned = parentOf(returned);
+    let fn = parentOf(returned);
+    if (fn?.type === 'ReturnStatement') {
+      while (fn && !isFunction(fn)) fn = parentOf(fn);
+    }
+    if (!fn || !isFunction(fn)) return;
+    const call = parentOf(fn);
+    if (
+      call?.type !== 'CallExpression' ||
+      !isMember(call.callee) ||
+      call.callee.property.name !== 'map' ||
+      call.arguments[0] !== fn
+    )
+      return;
+    const [item] = fn.params;
+    if (!item) return;
+    const collection = call.callee.object;
+    const name = isMember(collection)
+      ? collection.property.name
+      : collection.name;
+    const words = name?.replace(/([a-z])([A-Z])/g, '$1_$2');
+    if (
+      /(?:^|_)(?:nav|navigation|links|menus?|options|tabs|tags|chips|labels|steps|filters|metrics|columns|fields|actions|breadcrumbs|shortcuts|features|checks)(?:_?items)?$/i.test(
+        words,
+      )
+    )
+      return;
+    for (
+      let ancestor = parentOf(call);
+      ancestor;
+      ancestor = parentOf(ancestor)
+    ) {
+      if (ancestor.type !== 'JSXElement') continue;
+      const opening = ancestor.openingElement;
+      if (
+        /^(nav|dl|select|datalist|FeedbackForm|.*(?:Menu|Tabs|Select|Combobox|Listbox).*)$/.test(
+          sourceText(opening.name),
+        ) ||
+        ['navigation', 'menu', 'listbox', 'tablist', 'status', 'tree'].includes(
+          literal(attribute(opening, 'role')?.value),
+        )
+      )
+        return;
+    }
+    const fields = new Set();
+    if (item.type === 'ObjectPattern') {
+      for (const property of item.properties)
+        if (property.type === 'Property') fields.add(propertyName(property));
+    } else if (isIdentifier(item)) {
+      (function read(child) {
+        if (isMember(child) && child.object.name === item.name)
+          fields.add(child.property.name);
+        forEachChild(child, read);
+      })(fn.body);
+    }
+    // Links, state transitions, file previews and schema metadata are embedded UI, not record collections.
+    const hasField = (...names) => names.some((key) => fields.has(key));
+    if (
+      hasField(
+        'href',
+        'to',
+        'path',
+        'pathname',
+        'fromStatus',
+        'toStatus',
+        'filename',
+        'tableName',
+        'references',
+      )
+    )
+      return;
+    if (
+      parentOf(node).children.some(
+        (child) =>
+          child.type === 'JSXElement' &&
+          /Tree$/.test(child.openingElement.name.name),
+      )
+    )
+      return;
+    if (
+      fields.has('label') &&
+      [...fields].every((key) =>
+        ['id', 'key', 'label', 'value', 'icon', 'disabled'].includes(key),
+      )
+    )
+      return;
+    // Plain metadata tables can also iterate rows with keys. Require a business field for table rows.
+    if (
+      ['tr', 'TableRow'].includes(node.name.name) &&
+      !hasField(
+        'title',
+        'orderNo',
+        'amount',
+        'price',
+        'createdAt',
+        'updatedAt',
+      ) &&
+      !(fields.has('id') && fields.has('name'))
+    )
+      return;
+    if (
+      hasField('id', 'title', 'status') ||
+      (fields.has('name') &&
+        isMember(attribute(node, 'key')?.value?.expression)) ||
+      (fields.size &&
+        /(?:records|rows|results|entries|notes|orders|items|data)$/i.test(name))
+    )
+      report(
+        node,
+        sourceText(node.name),
+        'DataTable with renderCard for record lists (see ui-reference/list.tsx)',
+      );
+  }
+
+  // Pair a controlled field with a submit action in the same component. A footer can submit a FeedbackForm
+  // by id from outside it, so it is the field that must be outside the form.
+  const controlled = new Map();
+  const submits = new Set();
+  function insideForm(node) {
+    for (let p = parentOf(node); p; p = parentOf(p)) {
+      if (p.type !== 'JSXElement') continue;
+      const opening = p.openingElement;
+      if (opening === node) continue;
+      if (
+        ['form', 'FeedbackForm'].includes(sourceText(opening.name)) ||
+        literal(attribute(opening, 'role')?.value) === 'search' ||
+        literal(attribute(opening, 'data-slot')?.value) ===
+          'data-table-condition-form'
+      )
+        return true;
+    }
+    return false;
+  }
+
+  function inspectFormControl(node, tag, type) {
+    const input =
+      /^(input|textarea|select|Input|Textarea|InputGroupInput|InputGroupTextarea|Select|NativeSelect|Checkbox|Switch|RadioGroup|DatePicker)$/.test(
+        tag,
+      ) || validatingInputs.has(tag);
+    const button = /^(button|Button|PendingButton|SubmitButton)$/.test(tag);
+    if ((!input && !button) || insideForm(node)) return;
+    let component = node;
+    while (parentOf(component)) {
+      const parent = parentOf(component);
+      if (
+        isFunction(component) &&
+        !(
+          parent.type === 'CallExpression' &&
+          isMember(parent.callee) &&
+          parent.callee.property.name === 'map'
+        )
+      )
+        break;
+      component = parent;
+    }
+    if (
+      input &&
+      (attribute(node, 'value') || attribute(node, 'checked')) &&
+      ['onChange', 'onValueChange', 'onCheckedChange'].some((name) =>
+        attribute(node, name),
+      )
+    ) {
+      if (!controlled.has(component)) controlled.set(component, node);
+    }
+    if (!button) return;
+    const click = attribute(node, 'onClick');
+    const submitsByClick =
+      click &&
+      /\b(?:submit|save|finish|create|confirm)\b/i.test(
+        identifiers(click).replace(/([a-z])([A-Z])/g, '$1 $2'),
+      );
+    const caption = parentOf(node).children.some(
+      (child) =>
+        child.type === 'JSXText' &&
+        /^(save|submit|create|finish|confirm|提交|保存|完成|创建)$/i.test(
+          child.value.trim(),
+        ),
+    );
+    if (
+      type === 'submit' ||
+      tag === 'SubmitButton' ||
+      submitsByClick ||
+      caption
+    )
+      submits.add(component);
+  }
+
   function visit(node) {
     if (node.type === 'JSXOpeningElement') {
       const tag = sourceText(node.name);
       // Only a statically known type is checked; `type={kind}` and spread props are left to source review.
       const type = literal(attribute(node, 'type')?.value)?.toLowerCase();
       const dateReplacement = dateTypes.get(type);
+      if (
+        !rendersDataTable &&
+        !rendersParts &&
+        /^(li|article|Card|div|section|tr|TableRow)$/.test(tag)
+      )
+        recordList(node);
+      inspectFormControl(node, tag, type);
       if (tag === 'form') {
         if (
           !definesFeedbackForm &&
-          (usesHookForm || usesOverlay) &&
+          !insideForm(node) &&
           literal(attribute(node, 'role')?.value) !== 'search'
         )
-          report(node, tag, formReplacement, undefined, false);
+          report(
+            node,
+            tag,
+            formReplacement,
+            undefined,
+            !(usesHookForm || usesOverlay),
+          );
       } else if (
         tag === 'FeedbackForm' &&
         !definesFeedbackForm &&
@@ -1018,6 +1241,7 @@ export function inspectSource(parser, text, file, root) {
         if (item.type === 'JSXOpeningElement') return item;
       return node;
     };
+    const classes = new Map();
     const checkString = (node, value, inStyle) => {
       if (inStyle) {
         if (literalColor.test(value))
@@ -1029,11 +1253,19 @@ export function inspectSource(parser, text, file, root) {
           );
         return;
       }
+      const element = at(node);
       for (const token of value.split(/\s+/u)) {
         if (!token) continue;
         const utility = token
           .slice(token.lastIndexOf(':') + 1)
           .replace(/^!/u, '');
+        if (
+          element.type === 'JSXOpeningElement' &&
+          ['span', 'div'].includes(element.name.name)
+        ) {
+          if (!classes.has(element)) classes.set(element, []);
+          classes.get(element).push(utility);
+        }
         if (
           fixedColorClass.test(utility) ||
           (utility.includes('[') && literalColor.test(utility))
@@ -1129,10 +1361,51 @@ export function inspectSource(parser, text, file, root) {
       }
       forEachChild(node, walk);
     })(program);
+    for (const [node, tokens] of classes) {
+      if (
+        definesStatusBadge ||
+        tokens.some((token) => token.startsWith('size-')) ||
+        !tokens.some((token) => /^bg-/.test(token)) ||
+        !tokens.some((token) => /^text-(?:xs|sm|\[\d+px\])$/.test(token)) ||
+        !tokens.some((token) =>
+          /^text-(?!xs$|sm$|\[\d+px\]|center|left|right|wrap|nowrap|ellipsis|balance|pretty)/.test(
+            token,
+          ),
+        )
+      )
+        continue;
+      const children = parentOf(node).children;
+      if (children.some((child) => child.type === 'JSXElement')) continue;
+      const values = children
+        .filter((child) => child.type === 'JSXExpressionContainer')
+        .map((child) => sourceText(child.expression))
+        .join(' ');
+      if (/\.(?:map|filter)\s*\(/.test(values)) continue;
+      const enumValue =
+        /status|state|type|priority|stage|level|category|severity|kind|phase|role|enum|badge|tone/i.test(
+          values,
+        );
+      const pill =
+        tokens.includes('rounded-full') &&
+        (children.some(
+          (child) => child.type === 'JSXText' && child.value.trim(),
+        ) ||
+          /\blabel\b/i.test(values));
+      if (enumValue || pill)
+        report(
+          node,
+          node.name.name,
+          'StatusBadge with a tone for an enumerated value (T1.4, see ui-reference/status-badge.tsx and list.tsx)',
+        );
+    }
   }
   inspectActionColumns();
   inspectStyling();
   visit(program);
+  for (const [component, field] of controlled) {
+    if (submits.has(component))
+      report(field, sourceText(field.name), formReplacement);
+  }
   for (const exception of exceptions.values()) {
     if (!exception.used)
       findings.push({
@@ -1258,7 +1531,14 @@ export function main(args) {
     requested,
     packages,
   );
-  if (packages && ![...files.keys()].some((file) => /\.[jt]sx$/.test(file))) {
+  const noPages =
+    packages &&
+    ![...files].some(
+      ([file, owner]) =>
+        /\.[jt]sx$/.test(file) &&
+        !inside(resolve(owner, 'client/components'), file),
+    );
+  if (noPages) {
     if (hasPackages)
       console.warn(
         'UI component check warning: packages exist but no business pages were found under client/pages or packages/*/client. Check the page locations.',
@@ -1291,9 +1571,10 @@ export function main(args) {
     findings += result.findings.length;
     accepted += result.accepted.length;
   }
-  console.log(
-    `Scanned ${files.size} source files; skipped ${skipped} paths; ${findings} findings; ${accepted} exceptions requiring review.`,
-  );
+  if (!noPages || findings || accepted)
+    console.log(
+      `Scanned ${files.size} source files; skipped ${skipped} paths; ${findings} findings; ${accepted} exceptions requiring review.`,
+    );
   return findings ? 1 : 0;
 }
 

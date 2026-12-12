@@ -42,7 +42,7 @@ describe('pnpm lint runs the UI component check', () => {
       readFileSync(path.join(appRoot, 'package.json'), 'utf8'),
     ) as { scripts: Record<string, string>; files: string[] };
     expect(manifest.scripts.lint).toBe(
-      'oxlint --type-aware --deny-warnings && node scripts/lint-ui.mjs',
+      'oxlint --disable-nested-config --type-aware --deny-warnings && node scripts/lint-ui.mjs',
     );
     expect(manifest.files).toContain('scripts/lint-ui.mjs');
   });
@@ -94,14 +94,15 @@ describe('pnpm lint runs the UI component check', () => {
         'packages/plugin/client/components/ui/input.tsx':
           'export const Input = () => <input/>;',
         'packages/plugin/client/index.ts': 'export {};',
+        'packages/plugin/client/components/title.tsx':
+          'export const Title = () => <h1/>;',
       }),
     );
     expect(result.stderr).toContain(
       'warning: packages exist but no business pages',
     );
-    expect(result.stdout).not.toContain(
-      'no business pages under client/pages yet',
-    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('');
   });
 
   it('passes business pages built from template components, and an application without any yet', () => {

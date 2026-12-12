@@ -53,10 +53,10 @@ test('finds duplicate native controls, widget roles and clickable layout nodes w
 test('does not confuse semantic layout, hidden fields, component use, strings or comments with primitives', () => {
   const result = inspect(`// <button>example</button>
     const example = '<select/>';
-    export const Page = () => <main><form><label>Name</label><Input/><SaveButton/>
+    export const Page = () => <main><FeedbackForm><label>Name</label><Input/><SaveButton/>
       <input type="hidden"/><input type={'hidden'}/><nav><a href="/home">Home</a></nav>
       <table><tbody><tr><td>Data</td></tr></tbody></table><p>{example}</p>
-    </form></main>`);
+    </FeedbackForm></main>`);
   assert.deepEqual(result.findings, []);
 });
 
@@ -837,14 +837,7 @@ test('compares every FeedbackForm in a route overlay, unless the file asks its o
   );
 });
 
-test('leaves forms that are not create or edit forms alone', () => {
-  // A chat composer without React Hook Form or an overlay, a tool form on a page, and FeedbackForm's own <form>.
-  assert.deepEqual(
-    inspect(
-      `export const Chat = () => <form onSubmit={send}><Textarea/></form>`,
-    ).findings,
-    [],
-  );
+test('leaves tool FeedbackForms and the implementation of FeedbackForm alone', () => {
   assert.deepEqual(
     inspect(`import { useForm } from 'react-hook-form';
       import { PageContainer } from '#components/page-container';
@@ -1169,4 +1162,102 @@ test('accepts an exception marker for a styling finding, as for a native control
   );`);
   assert.deepEqual(result.findings, []);
   assert.equal(result.accepted.length, 1);
+});
+
+test('reports repeated business records and their hand-styled status independently', () => {
+  const result = inspect(`export function Overview() {
+    return <section>{notes.map(note => (
+      <Card key={note.id}>
+        {note.title}
+        <span className="bg-primary/10 text-xs text-primary">{note.status}</span>
+      </Card>
+    ))}</section>;
+  }`);
+  assert.deepEqual(
+    result.findings.map(({ tag, line }) => [tag, line]),
+    [
+      ['span', 5],
+      ['Card', 3],
+    ],
+  );
+  assert.match(result.findings[0].replacement, /StatusBadge.*list\.tsx/);
+  assert.match(result.findings[1].replacement, /DataTable.*list\.tsx/);
+  for (const tag of ['li', 'article', 'div']) {
+    const source = `const list = rows.map(({id, name}) => { return <${tag} key={id}>{name}</${tag}>; })`;
+    assert.equal(inspect(source).findings.length, 1);
+    assert.equal(
+      inspect(`${source}; const Page = () => <DataTable/>`).findings.length,
+      0,
+    );
+  }
+});
+
+test('keeps navigation, choices, tags, field groups, detail lines and timelines out of record lists', () => {
+  const result = inspect(`export const Page = () => <>
+    <nav>{items.map(x => <li key={x.id}>{x.title}</li>)}</nav>
+    {options.map(x => <div key={x.id}>{x.name}</div>)}
+    {tags.map(tag => <li key={tag.id}>{tag.name}</li>)}
+    {items.map(x => <div key={x.value}>{x.label}</div>)}
+    <FeedbackForm>{lines.map(x => <li key={x.id}>{x.title}</li>)}</FeedbackForm>
+    <ol>{changes.map(x => <li key={x.id}>{x.fromStatus} → {x.toStatus}</li>)}</ol>
+    <div className="bg-muted text-xs text-muted-foreground">{count}</div>
+    <span className="size-7 rounded-full bg-primary text-xs text-primary-foreground">{state ? 1 : 2}</span>
+  </>`);
+  assert.deepEqual(result.findings, []);
+});
+
+test('checks compact enum labels even with conditional classes or other StatusBadge uses', () => {
+  const result = inspect(`const Page = () => <>
+    <StatusBadge tone="info">{order.status}</StatusBadge>
+    <div className={cn('text-xs', ok ? 'bg-green-100 text-green-700' : 'bg-muted text-foreground')}>{format(order.type)}</div>
+    <span className="text-sm bg-primary/10">{order.status}</span>
+  </>`);
+  assert.deepEqual(
+    result.findings
+      .filter((item) => item.tag === 'div')
+      .map((item) => item.line),
+    [3],
+  );
+  assert.equal(
+    result.findings.filter((item) => item.tag === 'class').length,
+    2,
+  );
+  assert.equal(
+    result.findings.some((item) => item.tag === 'span'),
+    false,
+  );
+});
+
+test('reports plain forms and controlled wizards outside FeedbackForm without requiring a form library', () => {
+  const result =
+    inspect(`export const Chat = () => <form onSubmit={send}><Textarea/></form>;
+    export const ContractWizard = () => <>
+      <Input value={title} onChange={setTitle}/>
+      <Button onClick={() => void submitContract()}>Finish</Button>
+    </>;
+    export const Edit = () => <div><Textarea value={text} onChange={change}/><PendingButton type="submit"/></div>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.tag),
+    ['form', 'Input', 'Textarea'],
+  );
+  for (const item of result.findings)
+    assert.match(
+      item.replacement,
+      /FeedbackForm.*wizard\.tsx.*master-detail\.tsx/,
+    );
+});
+
+test('does not pair unrelated buttons, search and filter controls or fields in a FeedbackForm', () => {
+  assert.deepEqual(
+    inspect(`
+    const Editor = () => <>
+      <FeedbackForm id="edit"><Input value={name} onChange={setName}/></FeedbackForm>
+      <Button type="submit" form="edit"/>
+    </>;
+    const Filter = () => <form role="search"><Input value={query} onChange={filter}/><Button type="submit"/></form>;
+    const Selector = () => <><Input value={query} onChange={filter}/><Button onClick={reset}>Clear</Button></>;
+    const Action = () => <Button onClick={save}>Save</Button>;
+  `).findings,
+    [],
+  );
 });
