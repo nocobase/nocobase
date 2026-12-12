@@ -27,6 +27,8 @@ if (!dependencyRoot || process.argv.length !== 3) {
       filter: (entry) =>
         !['node_modules', 'storage'].includes(path.basename(entry)),
     });
+    // The package omits .gitignore. Keep lint from walking the linked application's dependencies.
+    await writeFile(path.join(scratch, '.gitignore'), 'node_modules/\nstorage/\n');
     await symlink(
       path.join(root, 'node_modules'),
       path.join(scratch, 'node_modules'),

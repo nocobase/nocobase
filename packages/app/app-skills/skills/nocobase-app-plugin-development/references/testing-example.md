@@ -17,7 +17,7 @@ This fixture demonstrates a **shared** reading list: a grant on resource `readin
 | Client | [Declaration](../assets/testing-example/client/index.ts) registers lazy locales; [component](../assets/testing-example/client/reading-list.tsx) uses the host API client and an explicit translation namespace |
 | CLI | [Declaration](../assets/testing-example/cli/index.ts) contributes `reading-list:count`; [command](../assets/testing-example/cli/count.ts) starts the registered application, resolves the same service and returns structured output |
 
-The API lists the first configured `pageSize` entries and reports the total. It intentionally has no editor, pagination controls or browser route. Adding those behaviors requires their own contracts and checks. The component uses semantic headings, lists and status messages; interactive controls added later must follow the [shadcn guidance](client-components.md).
+The API lists the first configured `pageSize` entries and reports the total. It intentionally has no editor, pagination controls or browser route. Adding those behaviors requires their own contracts and checks. The component renders the returned entries in a plugin-owned `DataTable`, with a card per entry on phones. To reuse it, [copy the UI Library components into the plugin](client-components.md#copy-page-and-route-components-into-the-plugin) with `pnpm --filter <plugin> exec shadcn add @nocobase/data-table`, including the required primitives and peers. Import the local `./components/data-table/index.js`. The example disables local pagination because the server already limits the result.
 
 ## Register a real fixture application
 
