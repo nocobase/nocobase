@@ -421,9 +421,9 @@ export function createWebPushService(
           { ttl: message.ttl, urgency: message.urgency },
         );
         if (status === 404 || status === 410)
-          // The push service already said the subscription is gone; failing to delete it now changes nothing.
+          // The push service already said this endpoint is gone; failing to delete it now changes nothing.
           try {
-            await deps.subscriptions.remove(row.userId, row.id);
+            await deps.subscriptions.expire(row);
           } catch {
             // Cleanup is retried by the next push that meets the same answer.
           }

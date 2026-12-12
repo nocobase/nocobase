@@ -5,7 +5,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { createStandaloneServer } from '../fixtures/app/server/standalone.js';
 import { webPushServiceToken } from '../../server/tokens.js';
-import type { AfterSubscribe } from '../../server/service.js';
+import { appPath, type AfterSubscribe } from '../../server/service.js';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import { Hono } from 'hono';
 import deviceRoutes from '../../server/routes/index.js';
@@ -289,6 +289,53 @@ test('renews a device in place for its own person only, keeping its ID, name and
   ).toBe(404);
 });
 
+test('keeps a device renewed in place when its old endpoint reports gone afterwards', async ({
+  app,
+  testApp,
+}) => {
+  const alice = await account(testApp, 'late-gone');
+  const service = app.container.resolve(webPushServiceToken);
+  const save = (body: object) =>
+    alice.fetch('/webPush/subscriptions', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  const old = subscription('late-old');
+  const device = (await (await save(old)).json()).data;
+  const userId = (await service.subscriptions.enabled()).find(
+    (row) => row.id === device.id,
+  )!.userId;
+  transport.outcome.set(old.subscription.endpoint, 410);
+  // The browser renews the device while a push to its old endpoint is still on its way.
+  service.beforeSend('late-renewal', async () => {
+    expect(
+      (await save({ ...subscription('late-new'), replaces: device.id })).status,
+    ).toBe(200);
+    return {};
+  });
+  expect(
+    await service.deliver(
+      {
+        device: { id: device.id, userId },
+        message: {
+          title: 'Late',
+          body: '',
+          url: appPath(app.config.get<string>('app.publicBasePath') ?? '/'),
+          dedupeKey: 'late',
+          beforeSend: { name: 'late-renewal' },
+        },
+      },
+      new AbortController().signal,
+    ),
+  ).toMatchObject({ status: 'failed', error: { category: 'recipient' } });
+  expect(transport.requests).toContain(old.subscription.endpoint);
+  expect(await service.subscriptions.get(userId, device.id)).not.toBeNull();
+});
+
 test('retains a saved device when subscription initialization fails and reuses its identity on retry', async ({
   app,
   testApp,
@@ -380,7 +427,7 @@ test('documents only actual responses with a shared device schema and list total
     [
       '/api/webPush/subscriptions',
       'post',
-      ['200', '400', '401', '403', '409', '500', '503'],
+      ['200', '400', '401', '403', '404', '409', '500', '503'],
     ],
     [
       '/api/webPush/subscriptions/{id}',

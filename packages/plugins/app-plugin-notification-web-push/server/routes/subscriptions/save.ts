@@ -34,7 +34,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           'webPushSavePushSubscription',
           'Subscribe this browser for the caller',
           dataResponse(Device),
-          [400, 403, 409, 503],
+          [400, 403, 404, 409, 503],
         ),
         apiValidator('json', SubscriptionInput),
         async (context) => {

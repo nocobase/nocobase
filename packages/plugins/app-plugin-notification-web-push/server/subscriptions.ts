@@ -125,6 +125,11 @@ export interface Subscriptions {
   save(userId: string, input: SubscriptionInputValue): Promise<Device>;
   update(userId: string, id: string, enabled: boolean): Promise<Device>;
   remove(userId: string, id: string): Promise<boolean>;
+  /**
+   * Removes a device the push service reported gone, only while it still has the endpoint that push went to: a
+   * device renewed in place meanwhile keeps its new endpoint when the old one's answer arrives late.
+   */
+  expire(row: Pick<SubscriptionRow, 'id' | 'userId' | 'endpointHash'>): Promise<boolean>;
   open(row: SubscriptionRow): SubscriptionInputValue['subscription'];
 }
 /** Runs `run` while no other new-device save of the same person runs, in this or, with a shared lock, any instance. */
@@ -301,7 +306,7 @@ export function createSubscriptions(
       enabled: boolean,
     ): Promise<Device> {
       const changed = await rows().updateMany({
-        filter: { id, userId },
+        filter: { id, userId, endpointHash },
         values: { enabled, updatedAt: new Date().toISOString() },
         select: (select) =>
           select.fields(
@@ -318,6 +323,12 @@ export function createSubscriptions(
     },
     async remove(userId: string, id: string): Promise<boolean> {
       const deleted = await rows().deleteMany({ filter: { id, userId } });
+      return deleted.deletedCount > 0;
+    },
+    async expire({ id, userId, endpointHash }): Promise<boolean> {
+      const deleted = await rows().deleteMany({
+        filter: { id, userId, endpointHash },
+      });
       return deleted.deletedCount > 0;
     },
     open(

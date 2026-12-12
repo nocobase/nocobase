@@ -32,7 +32,7 @@ function fixture() {
     subscriptions: {
       get: async (owner) => (owner === 'alice' ? row : null),
       open: () => ({}),
-      remove,
+      expire: remove,
     } as never,
     notifications: () => null as never,
     transport,
@@ -89,7 +89,7 @@ it.each([404, 410])(
       expect.any(AbortSignal),
       { ttl: undefined, urgency: undefined },
     );
-    expect(f.remove).toHaveBeenCalledWith('alice', 'device');
+    expect(f.remove).toHaveBeenCalledWith(f.row);
   },
 );
 it('rejects external, traversal and sibling-base click destinations', () => {
