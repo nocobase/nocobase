@@ -42,6 +42,37 @@ function: Browser push notifications
     "expected": "The browser disappears from the user's registered devices and stops receiving new notifications.",
     "permission": true,
     "requires": ["device"]
+  },
+  {
+    "key": "web-push.base-path",
+    "title": "A user opens a push notification from an application served under a sub-path such as /main",
+    "expected": "The notification arrives, a long message ends with an ellipsis, and clicking it opens the related page inside the application.",
+    "requires": ["device"]
+  },
+  {
+    "key": "web-push.device-limit",
+    "title": "A user turns on push on one browser more than the device limit allows",
+    "expected": "A message says the device limit is reached and asks them to remove a device they no longer use; the existing devices stay listed.",
+    "requires": ["device"]
+  },
+  {
+    "key": "web-push.sign-out",
+    "title": "A user signs out on a browser with push turned on",
+    "expected": "Sign-out completes, the browser no longer appears among the user's devices and the installed app's icon badge is cleared.",
+    "requires": ["device"]
+  },
+  {
+    "key": "web-push.shared-browser",
+    "title": "A second user turns on push on a browser another account used before",
+    "expected": "The browser appears among the second user's devices and receives the second user's notifications, not the first user's.",
+    "permission": true,
+    "requires": ["device"]
+  },
+  {
+    "key": "web-push.app-badge",
+    "title": "A user with unread inbox messages looks at the installed app's icon",
+    "expected": "The icon shows the unread count and updates when messages are read.",
+    "requires": ["device"]
   }
 ]
 ```
