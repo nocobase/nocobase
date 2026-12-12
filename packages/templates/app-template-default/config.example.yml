@@ -27,6 +27,8 @@
 # autoDetect defaults to false, so only explicitly declared operations are recorded.
 # The file driver rotates at UTC midnight and at the size limit. Retention is measured
 # from the archive's last write. This path writes files such as logs/audit.2026-11-26.000000.jsonl.
+# Only one application instance may write to a given directory and file prefix: give each
+# instance or process its own path.
 # Remove the comment markers to enable this example.
 # audit:
 #   enabled: true

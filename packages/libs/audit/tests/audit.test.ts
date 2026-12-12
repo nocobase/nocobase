@@ -874,9 +874,15 @@ it('merges stacked declarations and keeps auditing when a dynamic declaration th
         describeAudit({
           action: 'first',
           resource: 'stacked',
+          operationName: {
+            ns: '@example/app',
+            key: 'operations.stacked',
+            defaultValue: 'Stacked operation',
+          },
           redact: { fields: ['alpha'] },
         }),
         describeAudit({ action: 'second', redact: { paths: ['Nested.Beta'] } }),
+        describeAudit({ redact: { fields: ['gamma'] } }),
         describeAudit(() => {
           throw new Error('private resolver data');
         }),
@@ -892,8 +898,16 @@ it('merges stacked declarations and keeps auditing when a dynamic declaration th
       {
         action: 'second',
         resource: 'stacked',
-        request: { ALPHA: '******', nested: { beta: '******', gamma: 'c' } },
-        response: { ALPHA: '******', nested: { beta: '******', gamma: 'c' } },
+        operationName: 'Stacked operation',
+        operationNameI18n: { ns: '@example/app', key: 'operations.stacked' },
+        request: {
+          ALPHA: '******',
+          nested: { beta: '******', gamma: '******' },
+        },
+        response: {
+          ALPHA: '******',
+          nested: { beta: '******', gamma: '******' },
+        },
       },
     ]);
     expect(log.mock.calls).toEqual([['Could not collect audit event.']]);
@@ -904,10 +918,47 @@ it('merges stacked declarations and keeps auditing when a dynamic declaration th
 });
 
 it('keeps only standard error fields of a failed response and does not wait for an unread body', async () => {
-  const { app, events } = await appWithAudit({ captureBody: true });
+  const { app, events } = await appWithAudit({
+    captureBody: true,
+    redact: { paths: ['error.domain'] },
+  });
   app.addRoutes(
     defineApiRoutes(() => {
       const router = new Hono();
+      router.post(
+        '/nonstandard',
+        describeAudit({ action: 'nonstandard' }),
+        (context) =>
+          context.json({ error: { reason: 'Bearer leaked-token value' } }, 400),
+      );
+      router.post('/forged', describeAudit({ action: 'forged' }), (context) =>
+        context.json(
+          {
+            error: {
+              code: 'secret-code-value',
+              status: 'INVALID_ARGUMENT',
+              reason: 'BAD',
+              domain: 'orders',
+            },
+          },
+          400,
+        ),
+      );
+      router.post(
+        '/redacted',
+        describeAudit({
+          action: 'redacted',
+          redact: { paths: ['error.code'] },
+        }),
+        () => {
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'ORDER_MISSING',
+            domain: 'orders',
+            message: 'Missing.',
+          });
+        },
+      );
       router.post('/guarded', describeAudit({ action: 'guarded' }), (context) =>
         context.json({ error: { message: 'Sign in first.' } }, 401),
       );
@@ -937,6 +988,8 @@ it('keeps only standard error fields of a failed response and does not wait for 
     expect(response.status).toBe(401);
     expect(performance.now() - started).toBeLessThan(500);
     expect((await app.fetch(request('failing', {}))).status).toBe(400);
+    for (const path of ['nonstandard', 'forged', 'redacted'])
+      await app.fetch(request(path, {}));
     expect(events).toMatchObject([
       { action: 'guarded', outcome: 'denied', response: undefined },
       {
@@ -948,13 +1001,28 @@ it('keeps only standard error fields of a failed response and does not wait for 
             code: 400,
             status: 'FAILED_PRECONDITION',
             reason: 'ORDER_LOCKED',
-            domain: 'orders',
+            domain: '******',
+          },
+        },
+      },
+      { action: 'nonstandard', response: undefined },
+      { action: 'forged', response: undefined },
+      {
+        action: 'redacted',
+        response: {
+          error: {
+            code: '******',
+            status: 'NOT_FOUND',
+            reason: 'ORDER_MISSING',
+            domain: '******',
           },
         },
       },
     ]);
     expect(events[0]?.request).toBeUndefined();
-    expect(JSON.stringify(events)).not.toMatch(/alice|locked|Sign in/u);
+    expect(JSON.stringify(events)).not.toMatch(
+      /alice|locked|Sign in|leaked-token|secret-code/u,
+    );
   } finally {
     await app.shutdown();
   }

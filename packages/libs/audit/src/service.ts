@@ -51,10 +51,12 @@ export const auditServiceToken: ServiceToken<AuditService> =
 /** Facts about a delivery problem; never the event or a credential. */
 export interface AuditReportDetails {
   readonly level?: 'error' | 'warn';
-  /** The failure's machine-readable code, such as `EACCES`. */
+  /** The latest failure's machine-readable code, such as `EACCES`, or `UNKNOWN`. */
   readonly code?: string;
   /** Events dropped since the previous warning. */
   readonly dropped?: number;
+  /** Writes that failed since the previous report. */
+  readonly failed?: number;
 }
 
 type Report = (
@@ -63,24 +65,38 @@ type Report = (
   details?: AuditReportDetails,
 ) => void;
 
+/** Repeated problems of one kind at one destination, reported at most once per interval with their count. */
+interface Occurrences {
+  count: number;
+  code?: string;
+  reportedAt?: number;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
 interface Destination {
   readonly name: string;
   readonly transport: AuditTransport;
   readonly pending: Map<AbortController, Promise<void>>;
-  dropped: number;
-  droppedReportedAt?: number;
+  readonly dropped: Occurrences;
+  readonly failed: Occurrences;
 }
 
 const deliveryTimeout = 1_000;
 const maxPendingPerDestination = 64;
-const overflowReportInterval = 60_000;
+const reportInterval = 60_000;
+const machineCode = /^(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*|\d+)$/u;
 
-function errorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== 'object') return undefined;
-  const code: unknown = Reflect.get(error, 'code');
-  if (typeof code === 'string' || typeof code === 'number') return String(code);
-  const name: unknown = Reflect.get(error, 'name');
-  return typeof name === 'string' && name !== 'Error' ? name : undefined;
+/** A driver's error code only when it has the shape of a machine code; never its message or other text. */
+function errorCode(error: unknown): string {
+  const code: unknown =
+    error && typeof error === 'object'
+      ? (error as { readonly code?: unknown }).code
+      : undefined;
+  const text =
+    typeof code === 'number' && Number.isInteger(code) ? String(code) : code;
+  return typeof text === 'string' && text.length <= 32 && machineCode.test(text)
+    ? text
+    : 'UNKNOWN';
 }
 
 export class AuditCoordinator implements AuditService {
@@ -152,7 +168,8 @@ export class AuditCoordinator implements AuditService {
             name,
             transport,
             pending: new Map(),
-            dropped: 0,
+            dropped: { count: 0 },
+            failed: { count: 0 },
           });
         } catch {
           throw new Error(
@@ -179,7 +196,8 @@ export class AuditCoordinator implements AuditService {
     if (this.closed) return;
     this.closed = true;
     await Promise.all(
-      this.destinations.map(async ({ name, transport, pending }) => {
+      this.destinations.map(async (destination) => {
+        const { name, transport, pending } = destination;
         for (const controller of pending.keys()) controller.abort();
         await this.withDeadline(Promise.allSettled(pending.values()), () =>
           this.report('Audit writes did not settle during shutdown.', name),
@@ -192,6 +210,9 @@ export class AuditCoordinator implements AuditService {
             }),
           () => this.report('Audit destination shutdown timed out.', name),
         );
+        // Report what the last interval held back, so no count is lost at shutdown.
+        this.flushDropped(destination);
+        this.flushFailed(destination);
       }),
     );
     this.destinations.length = 0;
@@ -201,23 +222,9 @@ export class AuditCoordinator implements AuditService {
     destination: Destination,
     event: AuditEvent,
   ): Promise<void> {
-    const { transport, pending, name } = destination;
+    const { transport, pending } = destination;
     if (pending.size >= maxPendingPerDestination) {
-      destination.dropped += 1;
-      const now = Date.now();
-      // One warning per interval, carrying the count, so a stalled destination cannot flood the log.
-      if (
-        destination.droppedReportedAt === undefined ||
-        now - destination.droppedReportedAt >= overflowReportInterval
-      ) {
-        this.report(
-          'Audit destination has too many pending writes; events were dropped.',
-          name,
-          { level: 'warn', dropped: destination.dropped },
-        );
-        destination.droppedReportedAt = now;
-        destination.dropped = 0;
-      }
+      this.occur(destination.dropped, () => this.flushDropped(destination));
       return;
     }
     const controller = new AbortController();
@@ -227,16 +234,72 @@ export class AuditCoordinator implements AuditService {
       )
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
-          this.report('Could not write audit event.', name, {
-            code: errorCode(error),
-          });
+          this.occur(
+            destination.failed,
+            () => this.flushFailed(destination),
+            errorCode(error),
+          );
       })
       .finally(() => pending.delete(controller));
     pending.set(controller, write);
     await this.withDeadline(write, () => {
       controller.abort();
-      this.report('Audit destination write timed out.', name);
+      this.occur(
+        destination.failed,
+        () => this.flushFailed(destination),
+        'TIMEOUT',
+      );
     });
+  }
+
+  /** Count an occurrence; report at once when the interval has passed, otherwise when it ends. */
+  private occur(
+    occurrences: Occurrences,
+    flush: () => void,
+    code?: string,
+  ): void {
+    occurrences.count += 1;
+    if (code) occurrences.code = code;
+    const now = Date.now();
+    const since =
+      occurrences.reportedAt === undefined
+        ? reportInterval
+        : now - occurrences.reportedAt;
+    if (since >= reportInterval) flush();
+    else if (!occurrences.timer && !this.closed) {
+      occurrences.timer = setTimeout(flush, reportInterval - since);
+      occurrences.timer.unref?.();
+    }
+  }
+
+  private take(occurrences: Occurrences): Occurrences | undefined {
+    clearTimeout(occurrences.timer);
+    occurrences.timer = undefined;
+    if (occurrences.count === 0) return undefined;
+    const taken = { ...occurrences };
+    occurrences.count = 0;
+    occurrences.code = undefined;
+    occurrences.reportedAt = Date.now();
+    return taken;
+  }
+
+  private flushDropped(destination: Destination): void {
+    const taken = this.take(destination.dropped);
+    if (taken)
+      this.report(
+        'Audit destination has too many pending writes; events were dropped.',
+        destination.name,
+        { level: 'warn', dropped: taken.count },
+      );
+  }
+
+  private flushFailed(destination: Destination): void {
+    const taken = this.take(destination.failed);
+    if (taken)
+      this.report('Could not write audit event.', destination.name, {
+        code: taken.code,
+        failed: taken.count,
+      });
   }
 
   private async withDeadline(

@@ -172,6 +172,7 @@ export class AuditProvider<
           destination && `Destination: ${destination}.`,
           details.code && `Code: ${details.code}.`,
           details.dropped && `Dropped: ${details.dropped}.`,
+          details.failed && `Failed: ${details.failed}.`,
         ]
           .filter(Boolean)
           .join(' '),

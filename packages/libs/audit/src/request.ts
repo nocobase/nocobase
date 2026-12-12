@@ -130,15 +130,18 @@ function copyDeclaration(declaration: Declaration): Declaration {
   });
 }
 
-/** Later declarations override earlier scalar options; redaction rules accumulate. */
+/** Settings a later declaration provides override earlier ones; one it leaves unset keeps the earlier value, and redaction rules accumulate. */
 function mergeDeclarations(
   earlier: AuditRouteOptions | undefined,
   later: AuditRouteOptions | undefined,
 ): AuditRouteOptions | undefined {
   if (!earlier || !later) return earlier ?? later;
+  const provided = Object.fromEntries(
+    Object.entries(later).filter(([, value]) => value !== undefined),
+  ) as AuditRouteOptions;
   return {
     ...earlier,
-    ...later,
+    ...provided,
     redact: mergeAuditRedactRules(earlier.redact, later.redact),
   };
 }
@@ -224,22 +227,37 @@ function routeAudit(
   };
 }
 
-const errorFields = ['code', 'status', 'reason', 'domain'] as const;
+const errorPattern = {
+  status: /^[A-Z][A-Z_]{0,63}$/u,
+  reason: /^[A-Z0-9][A-Z0-9_]{0,127}$/u,
+  domain: /^[a-z0-9][\w.-]{0,127}$/u,
+} as const;
+const errorCodePath: ReadonlySet<string> = new Set(['error.code']);
 
-/** Keep only the machine-readable fields of a standard error body, never its free-text message or details. */
-function auditErrorOf(body: unknown): unknown {
+/**
+ * Keep the machine-readable fields of a standard `/api` error body: an HTTP status number as `code`, an upper-case
+ * `status` and `reason` and a `domain`. Any other body, and the message and details of a standard one, are dropped.
+ */
+function auditErrorOf(body: unknown): { error: object } | undefined {
   const error: unknown =
     body && typeof body === 'object'
       ? (body as { readonly error?: unknown }).error
       : undefined;
   if (!error || typeof error !== 'object') return undefined;
-  const kept: Record<string, string | number> = {};
-  for (const field of errorFields) {
-    const value: unknown = Reflect.get(error, field);
-    if (typeof value === 'string' || typeof value === 'number')
-      kept[field] = value;
-  }
-  return Object.keys(kept).length ? { error: kept } : undefined;
+  const { code, status, reason, domain } = error as Record<string, unknown>;
+  if (
+    !Number.isInteger(code) ||
+    (code as number) < 400 ||
+    (code as number) > 599 ||
+    typeof status !== 'string' ||
+    !errorPattern.status.test(status) ||
+    typeof reason !== 'string' ||
+    !errorPattern.reason.test(reason) ||
+    typeof domain !== 'string' ||
+    !errorPattern.domain.test(domain)
+  )
+    return undefined;
+  return { error: { code, status, reason, domain } };
 }
 
 /** Read a scalar record key from a bounded execution result. */
@@ -506,8 +524,10 @@ export function auditMiddleware(options: {
             occurredAt,
             request:
               capture && !failedAuthentication ? snapshot(request) : undefined,
-            // The standard error fields are machine codes; redaction would hide `code`.
-            response: success ? snapshot(response) : response,
+            // A validated error's numeric `code` is a status, not a credential; custom rules still apply.
+            response: success
+              ? snapshot(response)
+              : auditSnapshot(response, redact, errorCodePath),
           });
         } catch {
           options.report();

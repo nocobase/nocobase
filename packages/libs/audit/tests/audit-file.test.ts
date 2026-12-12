@@ -318,7 +318,7 @@ it('isolates an unsafe file and continues writing to another destination', async
     );
     expect(await lines(good)).toMatchObject([{ requestId: 'recoverable' }]);
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: unsafe.',
+      'Could not write audit event. Destination: unsafe. Code: UNKNOWN. Failed: 1.',
     );
     expect(JSON.stringify(report.mock.calls)).not.toContain(root);
   } finally {
@@ -387,7 +387,7 @@ it.each(['register', 'boot'] as const)(
         { requestId: 'shared-event', action: 'test:example' },
       ]);
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: custom.',
+        'Could not write audit event. Destination: custom. Code: UNKNOWN. Failed: 1.',
       );
       await app.shutdown();
       expect(close).toHaveBeenCalledExactlyOnceWith();
@@ -502,7 +502,7 @@ it('keeps oversized records intact and recovers after a failed rotation', async 
       data: 'done',
     });
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: rotating.',
+      'Could not write audit event. Destination: rotating. Code: UNKNOWN. Failed: 1.',
     );
     await rm(next, { recursive: true });
     expect((await send(app, 'recovered')).status).toBe(200);
@@ -581,7 +581,7 @@ it('verifies a short append before delivering another record to the same file', 
     expect(damaged.slice(0, -10)).toBe(complete);
     expect(damaged.endsWith('\n')).toBe(false);
     expect(report).toHaveBeenCalledWith(
-      'Could not write audit event. Destination: file.',
+      'Could not write audit event. Destination: file. Code: UNKNOWN. Failed: 1.',
     );
     expect((await send(app, 'after-short-write')).status).toBe(200);
     const [, recovered] = await segmentPaths(file);
@@ -733,7 +733,7 @@ it.skipIf(process.platform === 'win32')(
       expect(await readFile(target, 'utf8')).toBe('');
       expect(await readFile(empty, 'utf8')).toContain('"requestId":"rotated"');
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: file.',
+        'Could not write audit event. Destination: file. Code: UNKNOWN. Failed: 1.',
       );
     } finally {
       await app.shutdown();
@@ -812,7 +812,7 @@ it.skipIf(process.platform === 'win32')(
       expect((await send(app, 'outside-storage')).status).toBe(200);
       expect(await readdir(root)).toEqual(['storage']);
       expect(report).toHaveBeenCalledWith(
-        'Could not write audit event. Destination: unsafe.',
+        'Could not write audit event. Destination: unsafe. Code: UNKNOWN. Failed: 1.',
       );
     } finally {
       report.mockRestore();

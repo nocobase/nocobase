@@ -163,10 +163,14 @@ function pathsBelow(
     .map((path) => path.slice(prefix.length));
 }
 
-/** Replace sensitive values before applying the serialized size limit. */
+/**
+ * Replace sensitive values before applying the serialized size limit. `trusted` lists dotted paths from the root whose
+ * names the built-in credential rule skips, for a value the caller already validated; custom rules still apply.
+ */
 export function auditSnapshot(
   value: unknown,
   rules?: AuditRedactRules,
+  trusted: ReadonlySet<string> = new Set(),
 ): unknown {
   if (value === undefined) return undefined;
   const fields = new Set(rules?.fields?.map((field) => field.toLowerCase()));
@@ -177,6 +181,7 @@ export function auditSnapshot(
     node: unknown,
     paths: readonly string[],
     depth: number,
+    at: string,
   ): unknown => {
     if (depth > 32 || budget <= 0) return truncated;
     if (node === null || typeof node !== 'object') {
@@ -213,6 +218,7 @@ export function auditSnapshot(
                     ? [...new Set([...unindexed, ...indexed])]
                     : unindexed,
                   depth + 1,
+                  trusted.size ? `${at}${position}.` : at,
                 ),
           );
         }
@@ -225,13 +231,20 @@ export function auditSnapshot(
         budget -= name.length + 1;
         if (budget <= 0) break;
         const lower = name.toLowerCase();
+        const location = trusted.size ? `${at}${lower}` : '';
         result[name] =
           (sensitiveParameterName.test(name) &&
-            !auditedBusinessNames.has(lower)) ||
+            !auditedBusinessNames.has(lower) &&
+            !trusted.has(location)) ||
           fields.has(lower) ||
           paths.includes(lower)
             ? masked
-            : visit(entry, pathsBelow(paths, lower), depth + 1);
+            : visit(
+                entry,
+                pathsBelow(paths, lower),
+                depth + 1,
+                location && `${location}.`,
+              );
       }
       return result;
     } finally {
@@ -239,7 +252,7 @@ export function auditSnapshot(
     }
   };
   try {
-    const copy = visit(value, paths, 0);
+    const copy = visit(value, paths, 0, '');
     const json = JSON.stringify(copy);
     const size = json ? Buffer.byteLength(json) : 0;
     if (budget > 0 && size <= snapshotLimit) return copy;
