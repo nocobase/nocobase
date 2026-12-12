@@ -60,6 +60,22 @@ describe('delivery log redaction', () => {
     },
   );
 
+  it.each([
+    ['https://example.invalid/hook?token="VALUE'],
+    [`https://example.invalid/hook?token="${'v'.repeat(5_000)}"`],
+    ['https://example.invalid/hook?token=VALUE&channel=ops'],
+  ])(
+    'removes a credential inside the URL %#, keeping the text before it',
+    (url) => {
+      const sanitized = sanitizeErrorMessage(`Webhook failed: POST ${url}`);
+      expect(sanitized).toBe(
+        'Webhook failed: POST https://example.invalid/[redacted]',
+      );
+      expect(sanitized).not.toContain('VALUE');
+      expect(sanitizeErrorMessage(sanitized)).toBe(sanitized);
+    },
+  );
+
   it('examines a bounded part of a long message and cuts what it keeps', () => {
     const sanitized = sanitizeErrorMessage(`${'x'.repeat(10_000)} password=p`);
     expect(sanitized).toHaveLength(1_000);

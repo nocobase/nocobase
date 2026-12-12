@@ -134,6 +134,37 @@ describe('DatabaseNotificationStore', () => {
     ).toBe(masked);
   });
 
+  it('removes an unclosed credential inside a URL when storing an error and when showing an older one', async () => {
+    const leaked =
+      'Webhook failed: POST https://example.invalid/hook?token="VALUE-secret';
+    const masked = 'Webhook failed: POST https://example.invalid/[redacted]';
+    const bundle = createBundle();
+    await store.create({
+      ...bundle,
+      deliveries: [
+        {
+          ...bundle.deliveries[0],
+          status: 'failed',
+          lastError: { code: 'WEBHOOK', message: leaked },
+        },
+      ],
+    });
+    expect((await store.getDelivery('delivery-1'))?.lastError?.message).toBe(
+      masked,
+    );
+
+    // The same error as an earlier release stored it, unsanitized.
+    await database
+      .query()
+      .updateTable('notificationDeliveries')
+      .set({ lastError: JSON.stringify({ code: 'WEBHOOK', message: leaked }) })
+      .where('id', '=', 'delivery-1')
+      .execute();
+    const shown = await new NotificationLogs(store).getDelivery('delivery-1');
+    expect(shown?.delivery.lastError?.message).toBe(masked);
+    expect(JSON.stringify(shown)).not.toContain('VALUE-secret');
+  });
+
   it('never hands one worker the claim another worker made meanwhile', async () => {
     await store.create(createBundle());
     // Worker B recovers and claims the delivery between worker A's claim and A reading it back: the second query of

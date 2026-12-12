@@ -52,6 +52,13 @@ export function maskRecipientKey(key: string): string {
 export function sanitizeErrorMessage(message: string): string {
   const sanitized = message
     .slice(0, MAX_EXAMINED_LENGTH)
+    // Credentials first, on the text as it came: a URL rule running first would drop a key such as `?token=` and leave
+    // its value, unclosed quote and all, where nothing recognizes it any more.
+    .replace(
+      SECRET_PAIR,
+      (_match, quote: string, key: string, separator: string) =>
+        `${quote}${key}${quote}${separator}[redacted]`,
+    )
     .replace(URL_PATTERN, (url) => {
       try {
         const parsed = new URL(url);
@@ -62,11 +69,6 @@ export function sanitizeErrorMessage(message: string): string {
         return '[redacted-url]';
       }
     })
-    .replace(
-      SECRET_PAIR,
-      (_match, quote: string, key: string, separator: string) =>
-        `${quote}${key}${quote}${separator}[redacted]`,
-    )
     .replace(AUTH_SCHEME, (_match, scheme: string) => `${scheme} [redacted]`)
     .replace(EMAIL_IN_TEXT, (address) => maskRecipientKey(address))
     .replace(PHONE_IN_TEXT, (phone) => maskRecipientKey(phone));
