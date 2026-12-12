@@ -113,9 +113,121 @@ it('refuses unknown active destinations and aborts timed-out writes', async () =
     occurredAt: '2026-01-01T00:00:00.000Z',
   });
   expect(abort).toHaveBeenCalledOnce();
-  expect(report).toHaveBeenCalledWith(
-    'Audit destination write timed out.',
-    'slow',
-  );
+  expect(report).toHaveBeenCalledWith('Could not write audit event.', 'slow', {
+    code: 'TIMEOUT',
+    failed: 1,
+  });
   await bounded.close();
+});
+
+it('reports every failed write and dropped event once per minute per destination, with safe codes only', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  const report = vi.fn();
+  const coordinator = new AuditCoordinator(report);
+  let release = Promise.withResolvers<void>();
+  let failure: unknown = Object.assign(new Error('EACCES: /private/path'), {
+    code: 'EACCES',
+  });
+  coordinator.registerDriver({
+    name: 'test',
+    createTransport: (_options, { name }) => ({
+      write: async () => {
+        if (name === 'denied') throw failure;
+        await release.promise;
+      },
+    }),
+  });
+  const event = {
+    requestId: 'example',
+    action: 'save',
+    resource: 'settings',
+    operationName: 'Save settings',
+    actor: { type: 'anonymous' },
+    roles: [],
+    targets: [],
+    status: 200,
+    outcome: 'success',
+    durationMs: 1,
+    occurredAt: '2026-01-01T00:00:00.000Z',
+  } as const;
+  const burst = async (count: number) => {
+    const writes = Array.from({ length: count }, () =>
+      coordinator.record(event),
+    );
+    release.resolve();
+    await Promise.all(writes);
+    release = Promise.withResolvers<void>();
+  };
+  const calls = (destination: string) =>
+    report.mock.calls.filter(([, name]) => name === destination);
+  try {
+    await coordinator.start(
+      {
+        enabled: true,
+        transports: {
+          denied: { driver: 'test' },
+          stalled: { driver: 'test' },
+        },
+      },
+      { storageDir: '/test/audit/storage' },
+    );
+    await burst(70);
+    // The first problem is reported at once; the rest of the minute waits.
+    expect(calls('stalled')).toEqual([
+      [
+        'Audit destination has too many pending writes; events were dropped.',
+        'stalled',
+        { level: 'warn', dropped: 1 },
+      ],
+    ]);
+    expect(calls('denied')).toEqual([
+      [
+        'Audit destination has too many pending writes; events were dropped.',
+        'denied',
+        { level: 'warn', dropped: 1 },
+      ],
+      ['Could not write audit event.', 'denied', { code: 'EACCES', failed: 1 }],
+    ]);
+    failure = Object.assign(new Error('rejected'), {
+      code: 'Bearer secret-token-value',
+    });
+    await burst(3);
+    expect(calls('stalled')).toHaveLength(1);
+    expect(calls('denied')).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls('stalled').slice(1)).toEqual([
+      [
+        'Audit destination has too many pending writes; events were dropped.',
+        'stalled',
+        { level: 'warn', dropped: 5 },
+      ],
+    ]);
+    expect(calls('denied').slice(2)).toEqual([
+      [
+        'Audit destination has too many pending writes; events were dropped.',
+        'denied',
+        { level: 'warn', dropped: 5 },
+      ],
+      [
+        'Could not write audit event.',
+        'denied',
+        { code: 'UNKNOWN', failed: 66 },
+      ],
+    ]);
+    failure = { code: 42 };
+    await burst(1);
+  } finally {
+    release.resolve();
+    await coordinator.close();
+    vi.useRealTimers();
+  }
+  // Shutdown reports what the current interval held back.
+  expect(calls('denied').at(-1)).toEqual([
+    'Could not write audit event.',
+    'denied',
+    { code: '42', failed: 1 },
+  ]);
+  expect(JSON.stringify(report.mock.calls)).not.toMatch(
+    /private\/path|secret-token/u,
+  );
 });

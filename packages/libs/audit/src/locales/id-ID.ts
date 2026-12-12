@@ -6,6 +6,10 @@ const idID: AuditLocaleResource = {
       createOne: 'Buat rekaman',
       updateOne: 'Perbarui rekaman',
       deleteOne: 'Hapus rekaman',
+      config: {
+        update: 'Perbarui konfigurasi',
+        restart: 'Mulai ulang untuk menerapkan konfigurasi',
+      },
     },
   },
 };
