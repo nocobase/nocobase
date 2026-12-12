@@ -57,7 +57,7 @@ function ModelDetectionWarning({
 }: {
   readonly info?: ToolInfo;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   if (info?.modelsDetectionStatus !== 'failed') return null;
   const title = t(
     `runtimes.modelDetection.${
@@ -112,7 +112,7 @@ export function ToolTable({
   readonly onLimits: (draft: ToolSlotsDraft) => void;
   readonly now: number;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const query = useQueryClient();
   const notify = useNotify();

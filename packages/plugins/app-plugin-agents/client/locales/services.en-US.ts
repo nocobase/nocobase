@@ -91,6 +91,7 @@ const servicesEnUS = {
       testNeedsModel: 'Check a model to test the connection.',
       openCodeHint:
         'OpenCode sends x-opencode-session with every request (one session id per conversation). It serves each model family through its own API: DeepSeek, GLM, Kimi and MiMo through DeepSeek or OpenAI-compatible, Claude, MiniMax and Qwen through Anthropic, GPT and Grok through OpenAI. Add a service of each type you need, all with this base URL.',
+      baseUrlMissing: 'Enter the address of the provider’s API.',
     },
     models: {
       title: 'Models',
@@ -132,7 +133,18 @@ const servicesEnUS = {
         embedding: '{{count}} embedding',
         rerank: '{{count}} rerank',
       },
+      dimensionsInvalid:
+        'Enter a whole number from 1 to 8192, or leave it empty.',
     },
+    filters: {
+      allProviders: 'Any provider',
+      allStatuses: 'Any status',
+      clear: 'Clear filters',
+      provider: 'Provider',
+      status: 'Status',
+    },
+    noMatch: 'No model service matches the search or filters.',
+    search: 'Search name, host or provider',
   },
 };
 

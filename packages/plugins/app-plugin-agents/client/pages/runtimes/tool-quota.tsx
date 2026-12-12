@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 
 import { quotaTargetLabel } from '../../../shared/model-catalog.js';
 import { QuotaLabel } from '../../components/quota-status.js';
-import { Badge } from '../../components/ui/badge.js';
+import { AgTag } from '../../components/ag-tag.js';
 import {
   Tooltip,
   TooltipContent,
@@ -40,7 +40,7 @@ export function ToolQuota({
   readonly tool: AgentTool;
   readonly now: number;
 }): ReactElement | null {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const time = (iso: string) => compactDateTime(iso, i18n.language, now);
   const own = quotaView(runner, tool, '', now);
   const targets = [
@@ -73,7 +73,7 @@ export function ToolQuota({
     return [
       ...view.marks.map(
         (mark) =>
-          `${prefix}${quotaWindowLabel(mark.window ?? 'account')} · ${t('runtimes.quota.reached')} · ${
+          `${prefix}${quotaWindowLabel(mark.window ?? 'account', t)} · ${t('runtimes.quota.reached')} · ${
             mark.resetsAt
               ? t('runtimes.quota.resets', { time: time(mark.resetsAt) })
               : t('runtimes.quota.unknown')
@@ -81,7 +81,7 @@ export function ToolQuota({
       ),
       ...view.usage.map(
         (u) =>
-          `${prefix}${quotaWindowLabel(u.window)} · ${t(
+          `${prefix}${quotaWindowLabel(u.window, t)} · ${t(
             'runtimes.quota.usedPercent',
             {
               percent: Math.round(u.usedPercent ?? 0),
@@ -105,14 +105,14 @@ export function ToolQuota({
     summary = <QuotaLabel resetsAt={lastReset(own.marks)} reset />;
   else if (blocked > 0)
     summary = (
-      <Badge variant='secondary' className='bg-destructive/10 text-destructive'>
+      <AgTag tone='red'>
         {t(
           providerTool(tool)
             ? 'runtimes.quota.providers'
             : 'runtimes.quota.models',
           { count: blocked },
         )}
-      </Badge>
+      </AgTag>
     );
   else {
     const level =

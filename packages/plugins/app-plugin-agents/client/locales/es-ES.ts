@@ -85,6 +85,8 @@ const esES: LocaleResource<typeof enUS> = {
     INVALID_INPUT: 'Algunos valores no son válidos.',
     SECRETS_KEY_MISSING:
       'Las variables no se pueden guardar ni mostrar: el servidor no tiene clave secreta. Pídale a un administrador que configure secrets.keys en la configuración de la aplicación.',
+    AGENT_TEAM_DEFAULT:
+      'Este agente es el Agent predeterminado del equipo. Elige primero otro predeterminado arriba.',
   },
   command: {
     copy: 'Comando de copia',
@@ -557,6 +559,8 @@ const esES: LocaleResource<typeof enUS> = {
       doneEnable_other: 'Se activaron {{count}} agentes.',
       doneEnable_many: 'Se activaron {{count}} agentes.',
       doneMixed: 'Se añadieron {{create}} y se activaron {{enable}} agentes.',
+      serviceManageRequired:
+        'Añadir un modelo que el servicio aún no ofrece requiere permiso para gestionar los servicios de modelos.',
     },
     menu: {
       label: 'Acciones',
@@ -600,13 +604,23 @@ const esES: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Esta acción es irreversible. Puedes volver a añadir el modelo desde Añadir agente. Si solo quieres dejar de usarlo temporalmente, desactívalo.',
       deleted: '{{name}} eliminado',
+      nameRequired: 'Introduce un nombre.',
     },
     teamDefault: {
       label: 'Agente predeterminado del equipo',
-      none: 'Ninguna',
+      none: 'Ninguno (el primer Chat Agent disponible)',
       hint: 'Recibe las conversaciones nuevas de quienes no han elegido un agente predeterminado. Debe estar habilitado y todos los miembros deben poder chatear con él.',
       saved: 'Se ha guardado el agente predeterminado del equipo',
+      badge: 'Predeterminado del equipo',
+      stale: 'Ya no cumple los requisitos',
+      loadFailed: 'No se pudo cargar el Agent predeterminado del equipo',
     },
+    clearFilters: 'Borrar filtros',
+    emptyDescription:
+      'Añade un Chat Agent desde un servicio de modelos, o un Coding Agent desde una herramienta de código que informe un entorno de ejecución.',
+    emptyReadOnly:
+      'Todavía no se ha añadido ningún agente. Pide a un administrador que añada uno.',
+    noMatch: 'Ningún agente coincide con la búsqueda o los filtros.',
   },
   agentSkills: {
     title: 'Habilidades',
@@ -1098,6 +1112,8 @@ const esES: LocaleResource<typeof enUS> = {
       hint: 'Una marca se borra sola a la hora de reinicio conocida o cuando la herramienta vuelve a informar cuota disponible. Bórrela a mano solo después de confirmar que la cuota se ha restablecido. Sólo el propietario y los administradores del entorno de ejecución pueden borrar las marcas.',
       marks_many: 'Marcas de cuota {{count}}',
       providers_many: 'Proveedores {{count}} en cuota',
+      ceilingSaved: '{{tool}} pausará nuevas ejecuciones al {{value}} % de uso',
+      ceilingRemoved: '{{tool}} ya no pausa nuevas ejecuciones por uso',
     },
     workspaces: {
       paused:
@@ -1289,6 +1305,8 @@ const esES: LocaleResource<typeof enUS> = {
         'Desactivado: el trabajo para esta herramienta no se envía a este entorno de ejecución.',
       enableLabel: 'Ejecute {{tool}} en {{name}}',
       version: 'Versión {{version}}',
+      redetectRequested:
+        'Se pidió a {{name}} que vuelva a detectar sus herramientas de código',
     },
     trust: {
       isolationHint:
@@ -1344,6 +1362,18 @@ const esES: LocaleResource<typeof enUS> = {
       done: 'Eliminado {{name}}',
     },
     revokedList_many: '{{count}} revocó entornos de ejecución',
+    filters: {
+      allSharing: 'Cualquier alcance de uso',
+      allStatuses: 'Cualquier estado',
+      allTools: 'Cualquier herramienta de código',
+      clear: 'Borrar filtros',
+      sharing: 'Alcance de uso',
+      status: 'Estado',
+      tool: 'Herramienta de código',
+    },
+    noMatch:
+      'Ningún entorno de ejecución coincide con la búsqueda o los filtros.',
+    search: 'Buscar por nombre, máquina o propietario',
   },
   connect: {
     manual: 'O instálalo tú mismo',
@@ -2020,6 +2050,7 @@ const esES: LocaleResource<typeof enUS> = {
       testNeedsModel: 'Verifique un modelo para probar la conexión.',
       openCodeHint:
         'OpenCode envía x-opencode-session con cada solicitud (una identificación de sesión por conversación). Atiende a cada familia de modelos a través de su propio API: DeepSeek, GLM, Kimi y MiMo hasta DeepSeek o OpenAI-compatible, Claude, MiniMax y Qwen hasta Anthropic, GPT y Grok hasta OpenAI. Añade un servicio de cada tipo que necesites, todo con esta base URL.',
+      baseUrlMissing: 'Introduce la dirección de la API del proveedor.',
     },
     models: {
       title: 'Modelos',
@@ -2061,7 +2092,19 @@ const esES: LocaleResource<typeof enUS> = {
         embedding: 'Incrustación {{count}}',
         rerank: 'Reordenamiento {{count}}',
       },
+      dimensionsInvalid:
+        'Introduce un número entero de 1 a 8192 o déjalo vacío.',
     },
+    filters: {
+      allProviders: 'Cualquier proveedor',
+      allStatuses: 'Cualquier estado',
+      clear: 'Borrar filtros',
+      provider: 'Proveedor',
+      status: 'Estado',
+    },
+    noMatch:
+      'Ningún servicio de modelos coincide con la búsqueda o los filtros.',
+    search: 'Buscar por nombre, host o proveedor',
   },
   prices: {
     kinds: {
@@ -2298,6 +2341,7 @@ const esES: LocaleResource<typeof enUS> = {
       version: 'Versión',
       agents: 'Agentes',
       updated: 'Actualizado',
+      global: 'Global',
     },
     versions: {
       title: 'Versiones',
@@ -2314,7 +2358,27 @@ const esES: LocaleResource<typeof enUS> = {
       restoreDescription:
         'Se guarda nuevamente como la versión más nueva; los Agents lo obtienen en su próxima carrera. No se pierde nada: la versión actual permanece en el historial.',
       restored: 'Versión restaurada {{version}} como versión {{current}}.',
+      binaryFile: '[binario · {{size}} · {{hash}}]',
+      executableFile: '[ejecutable]',
+      loadFailed: 'No se pudieron cargar las versiones',
+      compareFailed: 'No se pudo cargar esta versión para compararla',
     },
+    filters: {
+      all: 'Todas las habilidades',
+      global: 'Adjuntas globalmente',
+      notGlobal: 'No adjuntas globalmente',
+      label: 'Adjunto global',
+      clear: 'Borrar filtros',
+    },
+    globalMounted: 'Global',
+    newForbidden: 'No puedes crear habilidades',
+    newForbiddenHint:
+      'Crear una habilidad requiere permiso para gestionar habilidades. Pídeselo a un administrador.',
+    noMatch: 'Ninguna habilidad coincide con la búsqueda o los filtros.',
+    search: 'Buscar por nombre o descripción',
+    globalLoadFailed:
+      'No se pudo cargar qué habilidades están adjuntas globalmente',
+    globalUnknown: 'Desconocido',
   },
   runWait: {
     capacity:
@@ -2479,6 +2543,21 @@ const esES: LocaleResource<typeof enUS> = {
       none: 'No tienes ejecuciones en los últimos 30 días.',
       loadFailed: 'No se pudo cargar tu consumo',
     },
+  },
+  format: {
+    accountWindow: 'Cuenta',
+    days: '{{count}} d',
+    hours: '{{count}} h',
+    minutes: '{{count}} min',
+    seconds: '{{count}} s',
+    hoursMinutes: '{{hours}} h {{minutes}} min',
+    minutesSeconds: '{{minutes}} min {{seconds}} s',
+  },
+  pagination: {
+    previous: 'Anterior',
+    next: 'Siguiente',
+    page: 'Página {{page}} de {{pages}}',
+    total: '{{count}} en total',
   },
 };
 

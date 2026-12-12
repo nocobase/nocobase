@@ -142,6 +142,7 @@ const skillsZhCN: typeof skillsEnUS = {
       version: '版本',
       agents: 'Agent',
       updated: '更新时间',
+      global: '全局挂载',
     },
     versions: {
       title: '版本',
@@ -156,7 +157,25 @@ const skillsZhCN: typeof skillsEnUS = {
       restoreDescription:
         '它会作为最新版本重新保存，Agent 下次运行时使用。不会丢失任何内容：当前版本保留在历史中。',
       restored: '已把第 {{version}} 版回滚为第 {{current}} 版。',
+      binaryFile: '[二进制文件 · {{size}} · {{hash}}]',
+      executableFile: '[可执行]',
+      loadFailed: '无法加载版本',
+      compareFailed: '无法加载要对比的版本',
     },
+    filters: {
+      all: '全部技能',
+      global: '已全局挂载',
+      notGlobal: '未全局挂载',
+      label: '全局挂载',
+      clear: '清除筛选',
+    },
+    globalMounted: '全局',
+    newForbidden: '你不能新建技能',
+    newForbiddenHint: '新建技能需要技能管理权限，请联系管理员。',
+    noMatch: '没有符合搜索或筛选条件的技能。',
+    search: '搜索名称或描述',
+    globalLoadFailed: '无法加载技能的全局挂载状态',
+    globalUnknown: '未知',
   },
 };
 

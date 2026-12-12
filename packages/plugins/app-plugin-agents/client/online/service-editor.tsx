@@ -10,10 +10,21 @@
  * For an OpenCode base URL the form says which provider type serves which of its model families; the session
  * header is sent automatically.
  */
+import {
+  ApiClientError,
+  useGuardedClose,
+  useUnsavedChanges,
+  useUnsavedChangesGuard,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { FlaskConicalIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 
 import {
   isOpenCodeUrl,
@@ -26,6 +37,7 @@ import {
 } from '../../shared/models.js';
 import { agentsKeys } from '../api/keys.js';
 import { SecretInput } from '../components/secret-input.js';
+import { UnsavedChangesBoundary } from '../components/unsaved-changes.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
@@ -41,6 +53,7 @@ import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from '../components/ui/field.js';
@@ -56,7 +69,7 @@ import { Spinner } from '../components/ui/spinner.js';
 import { Switch } from '../components/ui/switch.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
 import { useSetting } from '../hooks/use-access.js';
-import { useNotify } from '../hooks/use-notify.js';
+import { errorText, useNotify } from '../hooks/use-notify.js';
 import {
   baseUrlOf,
   chatModelsToAdd,
@@ -69,12 +82,25 @@ import {
   testModelOf,
   toggleModel,
   validBaseUrl,
+  validDimensions,
 } from './model.js';
 import { useServiceAgentsReport } from './service-agents.js';
 import { useModelProviders } from './use-model-providers.js';
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/** Counts the editor's openings, so each keeps its own draft lists. */
+let editorSessions = 0;
+
+/** Saving the service, so its dialog stays open until the answer arrives. */
+const SAVE_KEY = ['agents', 'services', 'save'] as const;
+
+/** A failed request in words: the API's reason translated, or the provider's own message for a check it answered. */
+function useMessageOf(): (error: unknown) => string {
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  return (error) =>
+    error instanceof ApiClientError || !(error instanceof Error)
+      ? errorText(t, error, t('common.requestFailed'))
+      : error.message || t('common.requestFailed');
+}
 
 /** A model's own test: running, or what it answered when checked as `kind`. */
 type ModelTest =
@@ -102,22 +128,34 @@ export function ServiceDialog({
   readonly canManage: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  const guard = useUnsavedChangesGuard();
+  const close = useGuardedClose(guard, () => onOpenChange(false));
+  // While the save runs the dialog stays: closing it would hide whether it worked.
+  const saving = useIsMutating({ mutationKey: SAVE_KEY }) > 0;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpenChange(true);
+        else if (!saving) close();
+      }}
+    >
       <DialogContent className='flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>
             {service ? service.title : t('services.add.title')}
           </DialogTitle>
         </DialogHeader>
-        <ServiceForm
-          key={`${String(open)}:${service?.name ?? ''}`}
-          service={service}
-          services={services}
-          canManage={canManage}
-          onDone={() => onOpenChange(false)}
-        />
+        <UnsavedChangesBoundary guard={guard}>
+          <ServiceForm
+            key={`${String(open)}:${service?.name ?? ''}`}
+            service={service}
+            services={services}
+            canManage={canManage}
+            onDone={() => onOpenChange(false)}
+          />
+        </UnsavedChangesBoundary>
       </DialogContent>
     </Dialog>
   );
@@ -134,17 +172,32 @@ function ServiceForm({
   readonly canManage: boolean;
   readonly onDone: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  const messageOf = useMessageOf();
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
   const providers = useModelProviders();
-  const [provider, setProvider] = useState<ModelProviderOption | null>(() =>
-    service ? providerIn(providers, service.provider) : null,
+  // By name, resolved on every render: a provider another plugin registers arrives with the server's list, after the
+  // built-in ones, and a service of it must not stay without one.
+  const [providerName, setProviderName] = useState<string | null>(
+    service?.provider ?? null,
   );
+  const provider = providerName ? providerIn(providers, providerName) : null;
   const [title, setTitle] = useState(service?.title ?? '');
   const [url, setUrl] = useState(service?.baseUrl ?? '');
   const [key, setKey] = useState('');
+  // Bumped when the provider, base URL or key changes: what was fetched or tested over the old connection is dropped.
+  const [connectionRevision, setConnectionRevision] = useState(0);
+  // Read when an answer arrives, so one asked over an earlier connection is dropped.
+  const revisionRef = useRef(0);
+  // This opening of the editor: drafts typed in an earlier opening are never read back from the cache.
+  // oxlint-disable-next-line react/hook-use-state -- Keep this opening's number.
+  const [session] = useState(() => ++editorSessions);
+  // What is typed into each embedding model's vector size, kept as typed so a value out of range can be corrected.
+  const [dimensionsText, setDimensionsText] = useState<
+    Readonly<Record<string, string>>
+  >({});
   const [enabled, setEnabled] = useState(service?.enabled ?? true);
   const [models, setModels] = useState<readonly ModelOption[]>(
     service?.models ?? [],
@@ -173,7 +226,15 @@ function ServiceForm({
     ...(key.trim() ? { apiKey: key.trim() } : service ? {} : { apiKey: null }),
   });
   const listed = useQuery({
-    queryKey: agentsKeys.providerModels(service?.name ?? ''),
+    queryKey:
+      connectionRevision === 0
+        ? agentsKeys.providerModels(service?.name ?? '')
+        : [
+            ...agentsKeys.providerModels(service?.name ?? ''),
+            'draft',
+            session,
+            connectionRevision,
+          ],
     queryFn: async () => {
       const answer = await api.providerModels(connection());
       if (!answer.ok) throw new Error(answer.message);
@@ -182,14 +243,16 @@ function ServiceForm({
     enabled:
       canManage &&
       service !== null &&
+      connectionRevision === 0 &&
       (service.apiKeySet || !provider?.keyRequired),
     retry: false,
     staleTime: 5 * 60_000,
-    // A new service's list is not kept for the next one added.
-    gcTime: service ? undefined : 0,
+    // A draft connection's list, and a new service's, are not kept once the editor closes.
+    gcTime: service && connectionRevision === 0 ? undefined : 0,
   });
   // One model, checked as the kind it is given: a mismatch says which kind it answers as instead.
   const testModel = async (id: string, kind: ModelKind) => {
+    const asked = revisionRef.current;
     setTests((current) => ({ ...current, [id]: { state: 'running' } }));
     const dimensions = offered.get(id)?.dimensions ?? null;
     let check: ModelCheck;
@@ -203,13 +266,21 @@ function ServiceForm({
     } catch (error) {
       check = { ok: false, message: messageOf(error) };
     }
+    // The connection changed while it ran: its answer is about another one.
+    if (revisionRef.current !== asked) return;
     setTests((current) => ({
       ...current,
       [id]: { state: 'done', kind, check },
     }));
   };
+  // Asked with the connection's revision: an answer about a connection since changed is not shown.
   const test = useMutation({
-    mutationFn: (model: ModelOption) =>
+    mutationFn: ({
+      model,
+    }: {
+      readonly model: ModelOption;
+      readonly revision: number;
+    }) =>
       api.checkConnection({
         ...connection(),
         model: model.value,
@@ -217,7 +288,10 @@ function ServiceForm({
         dimensions: model.dimensions,
       }),
   });
+  const testCurrent = test.variables?.revision === connectionRevision;
+  const testing = test.isPending && testCurrent;
   const save = useMutation({
+    mutationKey: SAVE_KEY,
     // `addChatAgents`: the server adds a Chat Agent for each chat model the save makes the service offer.
     mutationFn: ({
       chosen,
@@ -244,6 +318,7 @@ function ServiceForm({
         : api.createService({ ...fields, provider: chosen.name });
     },
     onSuccess: async (saved) => {
+      markSaved();
       // Its models are the catalog's: the default chat model and the agents' state follow from them.
       await queryClient.invalidateQueries({ queryKey: agentsKeys.all });
       // The service is saved whatever happened to its agents; the toast says which were added.
@@ -262,9 +337,17 @@ function ServiceForm({
     onError: (error) => notify.error(error),
   });
 
+  /** Forgets what was fetched and tested over the connection as it was. */
+  const connectionChanged = () => {
+    revisionRef.current += 1;
+    setConnectionRevision(revisionRef.current);
+    setKindOf({});
+    setTests({});
+    test.reset();
+  };
   const choose = (name: string | null) => {
     const next = providers.find((option) => option.name === name);
-    if (!next) return;
+    if (!next || next.name === providerName) return;
     if (
       !title.trim() ||
       (provider && title === newServiceTitle(provider, services))
@@ -272,7 +355,8 @@ function ServiceForm({
       setTitle(newServiceTitle(next, services));
     if (!url.trim() || url === provider?.defaultBaseUrl)
       setUrl(next.defaultBaseUrl ?? '');
-    setProvider(next);
+    setProviderName(next.name);
+    connectionChanged();
   };
   const addModel = () => {
     const value = added.trim();
@@ -281,11 +365,32 @@ function ServiceForm({
     setAdded('');
   };
 
-  const urlInvalid =
-    !validBaseUrl(url) ||
-    (provider !== null && !provider.defaultBaseUrl && !url.trim());
+  const urlMalformed = !validBaseUrl(url);
+  const urlMissing =
+    provider !== null && !provider.defaultBaseUrl && !url.trim();
+  const urlInvalid = urlMalformed || urlMissing;
+  const dimensionsInvalid = (id: string): boolean =>
+    dimensionsText[id] !== undefined && !validDimensions(dimensionsText[id]);
+  const anyDimensionsInvalid = models.some(
+    (model) => model.kind === 'embedding' && dimensionsInvalid(model.value),
+  );
   const canSave =
-    canManage && provider !== null && Boolean(title.trim()) && !urlInvalid;
+    canManage &&
+    provider !== null &&
+    Boolean(title.trim()) &&
+    !urlInvalid &&
+    !anyDimensionsInvalid;
+  const initialModels = JSON.stringify(service?.models ?? []);
+  const dirty =
+    canManage &&
+    (title !== (service?.title ?? '') ||
+      url !== (service?.baseUrl ?? '') ||
+      key !== '' ||
+      enabled !== (service?.enabled ?? true) ||
+      (service === null && providerName !== null) ||
+      JSON.stringify(models) !== initialModels ||
+      anyDimensionsInvalid);
+  const markSaved = useUnsavedChanges(dirty);
   const connectionModel = testModelOf(models);
   const kinds = provider?.kinds ?? ['chat'];
   const kindItems = kinds.map((kind) => ({
@@ -311,9 +416,14 @@ function ServiceForm({
   const rows = modelRows(models, listed.data ?? []).map((row) =>
     row.on ? row : { ...row, kind: kindOf[row.id] ?? row.kind },
   );
+  /** Forgets a vector size typed for `id`: the model's own value shows and is saved again. */
+  const dropDimensionsText = (id: string) =>
+    setDimensionsText(({ [id]: _dropped, ...rest }) => rest);
   const changeKind = (id: string, kind: ModelKind) => {
     if (offered.has(id)) setModels(setModelKind(models, id, kind));
     else setKindOf((current) => ({ ...current, [id]: kind }));
+    // Only an embedding model keeps a vector size; what was typed goes with it.
+    dropDimensionsText(id);
     setTests(({ [id]: _dropped, ...rest }) => rest);
   };
   const query = search.trim().toLowerCase();
@@ -347,6 +457,7 @@ function ServiceForm({
               items={providerItems}
               value={provider?.name ?? null}
               onValueChange={(value: string | null) => choose(value)}
+              disabled={save.isPending}
             >
               <SelectTrigger id={id('provider')} className='w-full'>
                 <SelectValue placeholder={t('services.add.provider')} />
@@ -374,7 +485,7 @@ function ServiceForm({
           />
         </Field>
 
-        <Field data-invalid={!validBaseUrl(url) || undefined}>
+        <Field data-invalid={urlInvalid || undefined}>
           <FieldLabel htmlFor={id('url')}>
             {t('services.connection.baseUrl')}
           </FieldLabel>
@@ -383,19 +494,30 @@ function ServiceForm({
             className='font-mono'
             value={url}
             disabled={!canManage}
-            aria-invalid={!validBaseUrl(url) || undefined}
+            required={urlMissing || undefined}
+            aria-invalid={urlInvalid || undefined}
+            aria-describedby={id('url-hint')}
             placeholder={provider?.defaultBaseUrl ?? 'https://'}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={(event) => {
+              setUrl(event.target.value);
+              connectionChanged();
+            }}
           />
-          <FieldDescription>
-            {!validBaseUrl(url)
-              ? t('services.connection.baseUrlInvalid')
-              : provider?.defaultBaseUrl
+          {urlInvalid ? (
+            <FieldError id={id('url-hint')}>
+              {urlMalformed
+                ? t('services.connection.baseUrlInvalid')
+                : t('services.connection.baseUrlMissing')}
+            </FieldError>
+          ) : (
+            <FieldDescription id={id('url-hint')}>
+              {provider?.defaultBaseUrl
                 ? t('services.connection.baseUrlHint', {
                     url: provider.defaultBaseUrl,
                   })
                 : t('services.connection.baseUrlRequired')}
-          </FieldDescription>
+            </FieldDescription>
+          )}
         </Field>
 
         <Field>
@@ -408,7 +530,10 @@ function ServiceForm({
             placeholder={t('services.connection.keyPlaceholder')}
             value={key}
             disabled={!canManage}
-            onChange={(event) => setKey(event.target.value)}
+            onChange={(event) => {
+              setKey(event.target.value);
+              connectionChanged();
+            }}
           />
         </Field>
 
@@ -424,13 +549,17 @@ function ServiceForm({
               type='button'
               variant='outline'
               size='sm'
-              disabled={!connectionModel || !provider || test.isPending}
+              disabled={!connectionModel || !provider || urlInvalid || testing}
               onClick={() => {
-                if (connectionModel) test.mutate(connectionModel);
+                if (connectionModel)
+                  test.mutate({
+                    model: connectionModel,
+                    revision: revisionRef.current,
+                  });
               }}
             >
-              {test.isPending ? <Spinner data-icon='inline-start' /> : null}
-              {test.isPending
+              {testing ? <Spinner data-icon='inline-start' /> : null}
+              {testing
                 ? t('services.connection.testing')
                 : t('services.connection.test')}
             </Button>
@@ -439,10 +568,11 @@ function ServiceForm({
                 <span className='text-muted-foreground'>
                   {t('services.connection.testNeedsModel')}
                 </span>
-              ) : test.isError || (test.data && !test.data.ok) ? (
+              ) : !testCurrent ? null : test.isError ||
+                (test.data && !test.data.ok) ? (
                 <span className='text-destructive'>
                   {t('services.connection.testFailed', {
-                    model: test.variables?.value,
+                    model: test.variables?.model.value,
                     message: test.isError
                       ? messageOf(test.error)
                       : (test.data?.message ?? ''),
@@ -451,7 +581,7 @@ function ServiceForm({
               ) : test.data ? (
                 <span className='text-foreground'>
                   {t('services.connection.testOk', {
-                    model: test.variables?.value,
+                    model: test.variables?.model.value,
                   })}
                 </span>
               ) : null}
@@ -474,7 +604,7 @@ function ServiceForm({
                 type='button'
                 variant='outline'
                 size='sm'
-                disabled={!provider || listed.isFetching}
+                disabled={!provider || urlInvalid || listed.isFetching}
                 onClick={() => void listed.refetch()}
               >
                 <RefreshCwIcon data-icon='inline-start' />
@@ -534,7 +664,8 @@ function ServiceForm({
                           checked={row.on}
                           aria-label={row.id}
                           disabled={!canManage}
-                          onCheckedChange={(on: boolean) =>
+                          onCheckedChange={(on: boolean) => {
+                            dropDimensionsText(row.id);
                             setModels(
                               toggleModel(
                                 models,
@@ -543,8 +674,8 @@ function ServiceForm({
                                 provider,
                                 row.kind,
                               ),
-                            )
-                          }
+                            );
+                          }}
                         />
                         <span className='truncate font-mono text-sm'>
                           {row.id}
@@ -569,20 +700,30 @@ function ServiceForm({
                           aria-label={t('services.models.dimensions', {
                             model: row.id,
                           })}
+                          aria-invalid={dimensionsInvalid(row.id) || undefined}
+                          aria-describedby={
+                            dimensionsInvalid(row.id)
+                              ? id(`dimensions-${row.id}`)
+                              : undefined
+                          }
                           placeholder={t(
                             'services.models.dimensionsPlaceholder',
                           )}
                           disabled={!canManage}
-                          value={model.dimensions ?? ''}
-                          onChange={(event) =>
-                            setModels(
-                              setModelDimensions(
-                                models,
-                                row.id,
-                                event.target.value,
-                              ),
-                            )
+                          value={
+                            dimensionsText[row.id] ?? model.dimensions ?? ''
                           }
+                          onChange={(event) => {
+                            const text = event.target.value;
+                            setDimensionsText((current) => ({
+                              ...current,
+                              [row.id]: text,
+                            }));
+                            if (validDimensions(text))
+                              setModels(
+                                setModelDimensions(models, row.id, text),
+                              );
+                          }}
                         />
                       ) : null}
                       {kinds.length > 1 && canManage ? (
@@ -629,7 +770,14 @@ function ServiceForm({
                             model: row.id,
                           })}
                           title={t('services.models.test', { model: row.id })}
-                          disabled={!provider || tested?.state === 'running'}
+                          disabled={
+                            !provider ||
+                            urlInvalid ||
+                            tested?.state === 'running' ||
+                            // A vector size being corrected would be tested as the one saved before.
+                            (model?.kind === 'embedding' &&
+                              dimensionsInvalid(row.id))
+                          }
                           onClick={() => void testModel(row.id, row.kind)}
                         >
                           {tested?.state === 'running' ? (
@@ -640,6 +788,16 @@ function ServiceForm({
                         </Button>
                       ) : null}
                     </div>
+                    {model?.kind === 'embedding' &&
+                    dimensionsInvalid(row.id) ? (
+                      <p
+                        id={id(`dimensions-${row.id}`)}
+                        role='alert'
+                        className='px-2 pb-1.5 text-xs text-destructive'
+                      >
+                        {t('services.models.dimensionsInvalid')}
+                      </p>
+                    ) : null}
                     {tested?.state === 'done' ? (
                       <ModelTestResult
                         kind={tested.kind}
@@ -725,7 +883,10 @@ function ServiceForm({
       </FieldGroup>
 
       <DialogFooter>
-        <DialogClose render={<Button type='button' variant='outline' />}>
+        <DialogClose
+          disabled={save.isPending}
+          render={<Button type='button' variant='outline' />}
+        >
           {t(canManage ? 'actions.cancel' : 'actions.close')}
         </DialogClose>
         {canManage ? (
@@ -747,7 +908,7 @@ function ModelTestResult({
   readonly kind: ModelKind;
   readonly check: ModelCheck;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const noun = (of: ModelKind) => t(`services.models.kindNouns.${of}`);
   return (
     <p

@@ -2,7 +2,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { PageBreadcrumbProvider } from '@nocobase/app-client';
+import {
+  NavigationGuardProvider,
+  PageBreadcrumbProvider,
+} from '@nocobase/app-client';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
 import { Elsewhere } from './elsewhere.js';
@@ -16,7 +19,9 @@ export function renderPage(
 ): RenderResult {
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/config']}>{element}</MemoryRouter>
+      <MemoryRouter initialEntries={['/config']}>
+        <NavigationGuardProvider>{element}</NavigationGuardProvider>
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -33,13 +38,16 @@ export function renderRoute(
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
-        <PageBreadcrumbProvider>
-          <HeaderTrail />
-          <Routes>
-            <Route path={path} element={element} />
-            <Route path='*' element={<Elsewhere />} />
-          </Routes>
-        </PageBreadcrumbProvider>
+        {/* The application's navigation boundary, which pages ask before leaving with unsaved input. */}
+        <NavigationGuardProvider>
+          <PageBreadcrumbProvider>
+            <HeaderTrail />
+            <Routes>
+              <Route path={path} element={element} />
+              <Route path='*' element={<Elsewhere />} />
+            </Routes>
+          </PageBreadcrumbProvider>
+        </NavigationGuardProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

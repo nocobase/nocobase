@@ -6,19 +6,26 @@
  * Agent, whose sandbox is always on; the three permission levels for a Coding Agent), whether it is enabled, and
  * the list menu shortcut for changing its status. Viewers can read those settings.
  */
+import {
+  useGuardedClose,
+  useUnsavedChanges,
+  useUnsavedChangesGuard,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { DEFAULT_TOOL_POLICY, type AgentView } from '../../../shared/agents.js';
 import type { ModelCheck } from '../../../shared/models.js';
 import { agentsKeys } from '../../api/keys.js';
+import { UnsavedChangesBoundary } from '../../components/unsaved-changes.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from '../../components/ui/field.js';
@@ -33,8 +40,10 @@ import {
 import { Switch } from '../../components/ui/switch.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { Textarea } from '../../components/ui/textarea.js';
+import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
-import { useNotify } from '../../hooks/use-notify.js';
+import { errorText, useNotify } from '../../hooks/use-notify.js';
+import { useWordSpace } from '../../hooks/use-word-space.js';
 import { ChatRolesField, EffortField } from './agent-fields.js';
 import { KindBadge } from './agent-kind.js';
 import {
@@ -61,22 +70,32 @@ export function AgentDialog({
   agent,
   onClose,
 }: AgentDialogProps): ReactElement {
+  // Escape, the backdrop, the close button and Cancel ask before dropping changes that were not saved.
+  const guard = useUnsavedChangesGuard();
+  const close = useGuardedClose(guard, onClose);
   return (
     <Sheet
       open={agent !== null}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
     >
       <SheetContent
         className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[640px]'
         data-testid='agent-dialog'
       >
-        {agent ? (
-          <AgentForm key={agent.id} agent={agent} onClose={onClose} />
-        ) : (
-          <SheetTitle className='sr-only'>Agent</SheetTitle>
-        )}
+        <UnsavedChangesBoundary guard={guard}>
+          {agent ? (
+            <AgentForm
+              key={agent.id}
+              agent={agent}
+              onCancel={close}
+              onClose={onClose}
+            />
+          ) : (
+            <SheetTitle className='sr-only'>Agent</SheetTitle>
+          )}
+        </UnsavedChangesBoundary>
       </SheetContent>
     </Sheet>
   );
@@ -98,12 +117,17 @@ function permissionOf(agent: AgentView): PermissionMode {
 /** The sheet's content for one agent, its fields starting from what the agent has. */
 function AgentForm({
   agent,
+  onCancel,
   onClose,
 }: {
   readonly agent: AgentView;
+  /** Closes after asking about unsaved changes. */
+  readonly onCancel: () => void;
+  /** Closes at once, after a save. */
   readonly onClose: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  const gap = useWordSpace();
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
@@ -121,9 +145,27 @@ function AgentForm({
     permissionOf(agent),
   );
   const [submitted, setSubmitted] = useState(false);
+  const webSearchSupported = useWebSearchSupport(agent);
+  const dirty =
+    !readOnly &&
+    (name !== agent.name ||
+      goodAt !== (agent.description ?? '') ||
+      effort !== (agent.effort ?? DEFAULT_EFFORT) ||
+      enabled !== (agent.status !== 'disabled') ||
+      JSON.stringify(roles) !==
+        JSON.stringify(chatRolesValue(agent.chatRoles)) ||
+      (kind === 'chat'
+        ? webSearch !== (agent.chat?.webSearch ?? true)
+        : permission !== permissionOf(agent)));
+  const markSaved = useUnsavedChanges(dirty);
+  const nameMissing = name.trim() === '';
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
+    // The add drawer's model lists mark the models that already have an agent.
+    void queryClient.invalidateQueries({
+      queryKey: agentsKeys.availableModelsAll,
+    });
     // The chat panel's lists of agents.
     void queryClient.invalidateQueries({ queryKey: ['agents', 'chat'] });
   };
@@ -137,7 +179,8 @@ function AgentForm({
         enabled,
         chatRoles: roles.audience === 'roles' ? [...roles.roles] : null,
         ...(kind === 'chat'
-          ? { webSearch }
+          ? // A model that cannot search the web saves it off, as the switch shows it.
+            { webSearch: webSearchSupported && webSearch }
           : permission !== permissionOf(target)
             ? { permissionMode: permission }
             : {}),
@@ -153,6 +196,7 @@ function AgentForm({
       );
       notify.success(t('agents.edit.done', { name: saved.name }));
       void refresh();
+      markSaved();
       onClose();
     },
     onError: (error) => notify.error(error),
@@ -180,7 +224,8 @@ function AgentForm({
           event.preventDefault();
           if (readOnly) return;
           setSubmitted(true);
-          if (rolesMissing) return;
+          // The server would quietly put back a generated name and still answer "Saved".
+          if (rolesMissing || nameMissing) return;
           save.mutate(agent);
         }}
       >
@@ -194,7 +239,7 @@ function AgentForm({
                 {t('agents.detail.readOnly')}
               </p>
             ) : null}
-            <Field>
+            <Field data-invalid={submitted && nameMissing ? true : undefined}>
               <FieldLabel htmlFor='agent-name'>
                 {t('agents.settings.name')}
               </FieldLabel>
@@ -202,9 +247,19 @@ function AgentForm({
                 id='agent-name'
                 value={name}
                 maxLength={200}
+                required
+                aria-invalid={submitted && nameMissing ? true : undefined}
+                aria-describedby={
+                  submitted && nameMissing ? 'agent-name-error' : undefined
+                }
                 onChange={(event) => setName(event.target.value)}
                 data-testid='agent-name'
               />
+              {submitted && nameMissing ? (
+                <FieldError id='agent-name-error'>
+                  {t('agents.settings.nameRequired')}
+                </FieldError>
+              ) : null}
             </Field>
             <Field>
               <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -269,13 +324,18 @@ function AgentForm({
                       <span className='block'>
                         {t('agents.settings.webSearch')}
                       </span>
-                      <span className='block text-xs text-muted-foreground'>
-                        {t('agents.settings.webSearchHint')}
+                      <span
+                        className='block text-xs text-muted-foreground'
+                        data-testid='agent-web-search-hint'
+                      >
+                        {webSearchSupported
+                          ? t('agents.settings.webSearchHint')
+                          : t('agents.settings.webSearchUnsupported')}
                       </span>
                     </span>
                     <Switch
-                      checked={webSearch}
-                      disabled={readOnly}
+                      checked={webSearchSupported && webSearch}
+                      disabled={readOnly || !webSearchSupported}
                       onCheckedChange={(checked: boolean) =>
                         setWebSearch(checked)
                       }
@@ -327,14 +387,16 @@ function AgentForm({
               </Field>
             )}
             <p className='text-sm text-muted-foreground'>
-              {t('agents.settings.actionsNote')}{' '}
+              {t('agents.settings.actionsNote')}
+              {gap}
               <Link
                 to={`${SYSTEM_SETTINGS_ROUTE_PATH}/roles`}
                 className='text-primary underline-offset-4 hover:underline'
               >
                 {t('agents.settings.rolesLink')}
               </Link>
-              {t('agents.settings.skillsNote')}{' '}
+              {t('agents.settings.skillsNote')}
+              {gap}
               <Link
                 to={`${SYSTEM_SETTINGS_ROUTE_PATH}/skills`}
                 className='text-primary underline-offset-4 hover:underline'
@@ -371,7 +433,12 @@ function AgentForm({
       </form>
       {readOnly ? null : (
         <div className='flex shrink-0 items-center justify-end gap-2 border-t p-4'>
-          <Button variant='outline' type='button' onClick={onClose}>
+          <Button
+            variant='outline'
+            type='button'
+            disabled={save.isPending}
+            onClick={onCancel}
+          >
             {t('actions.cancel')}
           </Button>
           <Button
@@ -421,9 +488,30 @@ function SourceBox({
   );
 }
 
-function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
-  const { t } = useTranslation();
+/**
+ * Whether a Chat Agent's model can search the web, from the model catalog every signed-in person reads; true while it
+ * loads or when the catalog does not know the model, so the switch is only held back on a known answer.
+ */
+function useWebSearchSupport(agent: AgentView): boolean {
   const api = useAgentsApi();
+  const catalog = useQuery({
+    queryKey: agentsKeys.models,
+    queryFn: () => api.models(),
+    enabled: !!agent.chat,
+    retry: false,
+  });
+  if (!agent.chat) return true;
+  const capabilities = catalog.data?.services
+    .find((service) => service.name === agent.chat?.modelService)
+    ?.models.find((model) => model.value === agent.chat?.model)?.capabilities;
+  return capabilities?.webSearch !== false;
+}
+
+function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  const api = useAgentsApi();
+  // The test calls the model through the service, which the server allows to who manages model services.
+  const canTest = useSetting('agents.services', 'manage');
   const [result, setResult] = useState<ModelCheck | null>(null);
   const check = useMutation({
     mutationFn: () =>
@@ -436,7 +524,7 @@ function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
     onError: (error) =>
       setResult({
         ok: false,
-        message: error instanceof Error ? error.message : String(error),
+        message: errorText(t, error, t('common.requestFailed')),
       }),
   });
   const unavailable = unusableReasonText(agent, sourceTitle(agent))?.short;
@@ -472,23 +560,25 @@ function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
             {state.text}
           </span>
         </span>
-        <Button
-          variant='outline'
-          size='sm'
-          type='button'
-          disabled={check.isPending || agent.serviceTitle === null}
-          onClick={() => check.mutate()}
-          data-testid='agent-test-connection'
-        >
-          {t('agents.source.test')}
-        </Button>
+        {canTest ? (
+          <Button
+            variant='outline'
+            size='sm'
+            type='button'
+            disabled={check.isPending || agent.serviceTitle === null}
+            onClick={() => check.mutate()}
+            data-testid='agent-test-connection'
+          >
+            {t('agents.source.test')}
+          </Button>
+        ) : null}
       </div>
     </SourceBox>
   );
 }
 
 function CodingSource({ agent }: { readonly agent: AgentView }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const where = useWhere();
   const { runners } = agent;
   const online = runners.team + runners.personal > 0;

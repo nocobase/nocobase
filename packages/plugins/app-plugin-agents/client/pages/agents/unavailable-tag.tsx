@@ -21,7 +21,7 @@ export function UnavailableTag({
 }: {
   readonly agent: AgentView;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [open, setOpen] = useState(false);
   const hint = unusableReasonText(agent, sourceTitle(agent))?.hint;
   const label = t('agents.unavailableNow');

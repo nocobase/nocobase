@@ -19,7 +19,11 @@ import {
  * 8628) or an API key kind fit for machines; the protocol does not change when they move.
  */
 import type { Agent } from '../../shared/agents.js';
-import { quotaBlocks, runnerTakesAgent } from '../../shared/runners.js';
+import {
+  mergeQuotaLimits,
+  quotaBlocks,
+  runnerTakesAgent,
+} from '../../shared/runners.js';
 
 import type { QuotaMarkTarget } from '../../shared/quota.js';
 
@@ -793,8 +797,19 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         const values: Record<string, unknown> = {
           updatedAt: clock.now().toISOString(),
         };
-        if (patch.quotaLimits !== undefined) {
-          values.quotaLimits = asJson(patch.quotaLimits);
+        // A change to some tools merges into the ceilings read here, under the same revision check as a replacement.
+        const quotaChanged =
+          patch.quotaLimits !== undefined ||
+          patch.quotaLimitsPatch !== undefined;
+        if (quotaChanged) {
+          values.quotaLimits = asJson(
+            patch.quotaLimits !== undefined
+              ? patch.quotaLimits
+              : mergeQuotaLimits(
+                  current.quotaLimits,
+                  patch.quotaLimitsPatch ?? {},
+                ),
+          );
           values.quotaRevision = current.quotaRevision + 1;
         }
         if (patch.name !== undefined) values.name = patch.name;
@@ -815,13 +830,12 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         if (patch.acceptJobs !== undefined)
           values.acceptJobs = patch.acceptJobs;
         const saved = await runnersRepo(conn).updateMany({
-          filter:
-            patch.quotaLimits === undefined
-              ? { id }
-              : { id, quotaRevision: current.quotaRevision },
+          filter: quotaChanged
+            ? { id, quotaRevision: current.quotaRevision }
+            : { id },
           values,
         });
-        if (patch.quotaLimits !== undefined && saved.updatedCount !== 1)
+        if (quotaChanged && saved.updatedCount !== 1)
           throw new ProtocolError(
             'REVISION_CONFLICT',
             'Quota changed; refresh and try again.',

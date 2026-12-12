@@ -211,6 +211,17 @@ function: Agent configuration and runs
     "expected": "In the section of a tool that needs sign-in, Check again names the runtimes it asks and, once they report it ready, leaves the tool open, marked Available, with its models to check.",
     "permission": true,
     "requires": ["runner"]
+  },
+  {
+    "key": "agents.team-default",
+    "title": "An administrator sets the team default Agent",
+    "expected": "The bar above the Agents table lists None and every enabled agent open to all members; after choosing one, a banner confirms it, its row shows a Team default tag, and a member's My default Agent reads System default (that agent). A viewer sees the bar but cannot change it. Choosing None or another agent first lets the former default be deleted or limited to roles.",
+    "permission": true
+  },
+  {
+    "key": "agents.open-row",
+    "title": "An administrator opens an agent by clicking its row",
+    "expected": "Clicking anywhere on a row opens its settings sheet; the row menu still opens on its own. Closing the sheet with unsaved changes asks Discard changes? first, and saving with an empty name shows Enter a name instead of saving."
   }
 ]
 ```

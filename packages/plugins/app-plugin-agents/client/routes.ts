@@ -90,6 +90,11 @@ export const skillsRoute: AppClientRoutePageDefinition = {
     {
       name: 'skillsNew',
       path: 'new',
+      // Creating a skill needs managing skills, as its API does.
+      authz: {
+        resource: { type: 'settings', id: 'agents.skills' },
+        action: 'manage',
+      },
       presentation: { kind: 'child-page' },
       componentLoader: () => import('./pages/skills/new.js'),
     },
@@ -134,22 +139,30 @@ const SETTINGS_MOUNT = settingsMount(`${SYSTEM_SETTINGS_ROUTE_PATH}/agents`);
  */
 export const agentsSettingsRoutes: AppClientSystemSettingsRoutesContribution =
   defineSystemSettingsRoutes([
-    settingsPage(agentsRoute, 'agents.title', Bot),
-    settingsPage(modelsRoute, 'models.title', BrainCircuit),
-    settingsPage(runtimesRoute, 'runtimes.title', Server),
-    settingsPage(skillsRoute, 'skills.title', Sparkles),
-    settingsPage(usageRoute, 'usage.title', ChartColumn),
+    settingsPage(agentsRoute, 'agents', Bot, 100, 'agents.pageDescription'),
+    settingsPage(modelsRoute, 'models', BrainCircuit, 200),
+    settingsPage(runtimesRoute, 'runtimes', Server, 300),
+    settingsPage(skillsRoute, 'skills', Sparkles, 400),
+    settingsPage(usageRoute, 'usage', ChartColumn, 500),
   ]);
 
+/**
+ * One AI settings page, titled and described by the `<keys>.title` and `<keys>.description` translations. Its order
+ * is explicit, spaced by a hundred, so an AI settings page another plugin adds (such as a knowledge base's index) can
+ * take a place between them rather than land wherever it registers.
+ */
 function settingsPage(
   route: AppClientRoutePageDefinition,
-  title: string,
+  keys: string,
   icon: typeof Bot,
+  order: number,
+  description = `${keys}.description`,
 ): AppClientRoutePageDefinition {
+  const title = `${keys}.title`;
   return {
     ...mounted(route),
     parent: SYSTEM_SETTINGS_CATEGORIES.ai,
-    navigation: { title, icon },
+    navigation: { title, icon, order, description },
     breadcrumb: { title },
   };
 }

@@ -19,7 +19,7 @@ export function KindBadge({
 }: {
   readonly kind: AgentKindName;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <AgTag tone={kind === 'chat' ? 'blue' : 'violet'} data-kind={kind}>
       {t(
@@ -35,7 +35,7 @@ export function AgentSource({
 }: {
   readonly agent: AgentView;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const where = useWhere();
   const title = sourceTitle(agent);
   let text: string;

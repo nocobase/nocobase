@@ -16,7 +16,6 @@ import type { SkillView as SkillViewData } from '../../../../shared/skills.js';
 import { agentsKeys } from '../../../api/keys.js';
 import { AgSection } from '../../../components/ag-section.js';
 import { AgListSkeleton, AgLoadError } from '../../../components/ag-states.js';
-import { AgTag } from '../../../components/ag-tag.js';
 import { PageContainer } from '../../../components/page-container.js';
 import { PageHeader } from '../../../components/page-header.js';
 import {
@@ -31,6 +30,7 @@ import {
 } from '../../../components/ui/alert-dialog.js';
 import { Badge } from '../../../components/ui/badge.js';
 import { Button } from '../../../components/ui/button.js';
+import { Spinner } from '../../../components/ui/spinner.js';
 import { useSetting } from '../../../hooks/use-access.js';
 import { useSkillsListPath } from '../paths.js';
 import {
@@ -92,8 +92,10 @@ export function SkillView({
       </PageContainer>
     );
   return (
+    // Mounted once per skill: a refresh that brings a newer version (a mount switched below, someone else's save) must
+    // not remount an open editor and drop its draft; the editor notices the newer version itself.
     <SkillBody
-      key={`${detail.data.id}:${detail.data.version}`}
+      key={detail.data.id}
       skill={detail.data}
       canEdit={detail.data.canEdit}
       canManage={canManage}
@@ -125,6 +127,7 @@ function SkillBody({
   const remove = useMutation({
     mutationFn: () => api.deleteSkill(skill.id),
     onSuccess: () => {
+      setConfirmingDelete(false);
       notify.success(t('skills.deleted', { name: skill.name }));
       void queryClient.invalidateQueries({ queryKey: agentsKeys.skills });
       void queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -139,9 +142,9 @@ function SkillBody({
         title={
           <span className='inline-flex flex-wrap items-center gap-3'>
             <span className='font-mono'>{skill.name}</span>
-            <AgTag tone='grey' className='font-mono'>
+            <Badge variant='secondary' className='font-mono'>
               v{skill.version}
-            </AgTag>
+            </Badge>
           </span>
         }
         description={skill.description}
@@ -200,11 +203,17 @@ function SkillBody({
           }}
         />
       ) : (
-        <SkillFiles skill={skill} />
+        <SkillFiles key={skill.version} skill={skill} />
       )}
       <SkillAttachments skill={skill} canManage={canManage} />
       <SkillVersions skill={skill} canEdit={canEdit} />
-      <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+      <AlertDialog
+        open={confirmingDelete}
+        onOpenChange={(open) => {
+          // The question stays until the answer arrives.
+          if (!remove.isPending) setConfirmingDelete(open);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -215,14 +224,15 @@ function SkillBody({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+            <AlertDialogCancel disabled={remove.isPending}>
+              {t('actions.cancel')}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant='destructive'
-              onClick={() => {
-                setConfirmingDelete(false);
-                remove.mutate();
-              }}
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
             >
+              {remove.isPending ? <Spinner data-icon='inline-start' /> : null}
               {t('skills.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -133,6 +133,18 @@ export function setModelKind(
   );
 }
 
+/** The largest vector size an embedding model may be asked for. */
+export const MAX_DIMENSIONS = 8192;
+
+/** Whether `text` is a vector size that can be saved: empty (the model's own) or a whole number from 1 to 8192. */
+export function validDimensions(text: string): boolean {
+  const value = text.trim();
+  if (!value) return true;
+  if (!/^\d+$/u.test(value)) return false;
+  const parsed = Number(value);
+  return parsed >= 1 && parsed <= MAX_DIMENSIONS;
+}
+
 /** The models with the embedding model `id` asking for vectors of `text` dimensions (empty: the model's own). */
 export function setModelDimensions(
   models: readonly ModelOption[],

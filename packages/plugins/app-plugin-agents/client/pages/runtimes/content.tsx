@@ -4,21 +4,25 @@
  * whether each is signed in and its quota, whether it is personal or shared with all users, whether its runner is the
  * latest version or upgradable, and when it was last seen. Clicking a row, or "Edit" in its menu, opens the runtime's sheet
  * (`runner-sheet.tsx`), which holds every setting; the menu also revokes it, or deletes it once revoked. Revoked
- * runtimes sit folded below until deleted.
+ * runtimes sit folded below until deleted. The list is read whole, then searched (name, machine, owner), filtered by
+ * state, sharing and coding tool, and paged in the browser. The open runtime is the `?runtime=` parameter, so the
+ * browser's back and forward open and close its sheet and a link opens it directly.
  *
  * Mirrors NocoProject's runtimes page (`nocoproject/client/pages/np/runtimes/index.tsx`): a runner is now both the
  * runtime and its key.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AgentTool } from '@nocobase/agent-protocol';
 import {
   ChevronRightIcon,
   MonitorIcon,
   MoreHorizontalIcon,
   PlusIcon,
+  SearchIcon,
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, useSearchParams } from 'react-router';
 
 import { WorkspaceDiskTag } from './workspace-diagnostics.js';
 import type { RunnerListItem } from '../../../shared/runners.js';
@@ -29,6 +33,21 @@ import {
   AgLoadError,
 } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
+import { ListPagination } from '../../components/list-pagination.js';
+import { useClientPage } from '../../hooks/use-client-page.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '../../components/ui/input-group.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select.js';
+import { Spinner } from '../../components/ui/spinner.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -75,6 +94,20 @@ interface Confirming {
   readonly runner: RunnerListItem;
 }
 
+const ALL = '__all';
+const STATUS_FILTERS = ['online', 'offline', 'upgrade_required'] as const;
+const TRUST_FILTERS = ['team', 'ownerOnly'] as const;
+
+/** The coding tools a runtime has: those it reports and those chosen for it. */
+function toolsOf(runner: RunnerListItem): readonly AgentTool[] {
+  return [
+    ...new Set([
+      ...runner.tools.map((tool) => tool.kind),
+      ...(runner.enabledTools ?? []),
+    ]),
+  ];
+}
+
 import type { PageLayoutComponent } from '../page-layout.js';
 
 /** Load and manage the runtimes displayed in the route layout. */
@@ -87,10 +120,22 @@ export function RuntimesContent({
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
-  const [openId, setOpenId] = useState<string | null>(() =>
-    new URLSearchParams(window.location.search).get('runtime'),
-  );
+  const [params, setParams] = useSearchParams();
+  const openId = params.get('runtime');
+  // Opening and closing a sheet are entries in the browser's history, so back closes it and forward opens it again.
+  const setOpenId = (id: string | null): void => {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id) next.set('runtime', id);
+      else next.delete('runtime');
+      return next;
+    });
+  };
   const [confirming, setConfirming] = useState<Confirming | null>(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>(ALL);
+  const [trustFilter, setTrustFilter] = useState<string>(ALL);
+  const [toolFilter, setToolFilter] = useState<string>(ALL);
 
   const runners = useQuery({
     queryKey: agentsKeys.runners,
@@ -102,8 +147,10 @@ export function RuntimesContent({
   };
   const revoke = useMutation({
     mutationFn: (runner: RunnerListItem) => api.revokeRunner(runner.id),
-    onSuccess: (runner) =>
-      notify.success(t('runtimes.revoke.done', { name: runner.name })),
+    onSuccess: (runner) => {
+      setConfirming(null);
+      notify.success(t('runtimes.revoke.done', { name: runner.name }));
+    },
     onError: (error) => notify.error(error),
     onSettled: settled,
   });
@@ -112,11 +159,68 @@ export function RuntimesContent({
       await api.deleteRunner(runner.id);
       return runner;
     },
-    onSuccess: (runner) =>
-      notify.success(t('runtimes.delete.done', { name: runner.name })),
+    onSuccess: (runner) => {
+      setConfirming(null);
+      if (openId === runner.id) setOpenId(null);
+      notify.success(t('runtimes.delete.done', { name: runner.name }));
+    },
     onError: (error) => notify.error(error),
     onSettled: settled,
   });
+  const confirmPending = revoke.isPending || remove.isPending;
+  const needle = search.trim().toLowerCase();
+  const filtered =
+    needle !== '' ||
+    statusFilter !== ALL ||
+    trustFilter !== ALL ||
+    toolFilter !== ALL;
+  const matches = (runner: RunnerListItem): boolean =>
+    (statusFilter === ALL || runner.status === statusFilter) &&
+    (trustFilter === ALL || runner.trust === trustFilter) &&
+    (toolFilter === ALL || toolsOf(runner).includes(toolFilter as AgentTool)) &&
+    (!needle ||
+      [runner.name, runner.hostname, runner.os, runner.ownerName ?? '']
+        .join('\n')
+        .toLowerCase()
+        .includes(needle));
+  const all = runners.data ?? [];
+  const current = all.filter(
+    (runner) => runner.status !== 'revoked' && matches(runner),
+  );
+  const revoked = all.filter(
+    (runner) => runner.status === 'revoked' && matches(runner),
+  );
+  const page = useClientPage(
+    current,
+    [needle, statusFilter, trustFilter, toolFilter].join('\u0000'),
+  );
+  const toolItems = [
+    { value: ALL, label: t('runtimes.filters.allTools') },
+    ...[...new Set(all.flatMap(toolsOf))].sort().map((tool) => ({
+      value: tool,
+      label: t(`tools.${tool}`, { defaultValue: tool }),
+    })),
+  ];
+  const statusItems = [
+    { value: ALL, label: t('runtimes.filters.allStatuses') },
+    ...STATUS_FILTERS.map((status) => ({
+      value: status,
+      label: t(`runtimes.status.${status}`),
+    })),
+  ];
+  const trustItems = [
+    { value: ALL, label: t('runtimes.filters.allSharing') },
+    ...TRUST_FILTERS.map((trust) => ({
+      value: trust,
+      label: t(`runtimes.trust.${trust}`),
+    })),
+  ];
+  const clearFilters = (): void => {
+    setSearch('');
+    setStatusFilter(ALL);
+    setTrustFilter(ALL);
+    setToolFilter(ALL);
+  };
 
   const addButton = (
     <Button nativeButton={false} render={<Link to='connect' />}>
@@ -145,12 +249,6 @@ export function RuntimesContent({
       />
     );
   else {
-    const current = runners.data.filter(
-      (runner) => runner.status !== 'revoked',
-    );
-    const revoked = runners.data.filter(
-      (runner) => runner.status === 'revoked',
-    );
     const table = (list: readonly RunnerListItem[]) => (
       <RunnerTable
         runners={list}
@@ -159,10 +257,87 @@ export function RuntimesContent({
         onDelete={(runner) => setConfirming({ kind: 'delete', runner })}
       />
     );
+    const filter = (
+      label: string,
+      testId: string,
+      items: readonly { readonly value: string; readonly label: string }[],
+      value: string,
+      onChange: (value: string) => void,
+    ) => (
+      <Select
+        items={items}
+        value={value}
+        onValueChange={(next: string | null) => onChange(next ?? ALL)}
+      >
+        <SelectTrigger
+          className='h-9 min-w-0 flex-1 sm:w-40 sm:flex-none'
+          aria-label={label}
+          data-testid={testId}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
     content = (
       <div className='space-y-3'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <InputGroup className='h-9 w-full sm:w-64'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('runtimes.search')}
+              aria-label={t('runtimes.search')}
+              data-testid='runtimes-search'
+            />
+          </InputGroup>
+          {filter(
+            t('runtimes.filters.status'),
+            'runtimes-status-filter',
+            statusItems,
+            statusFilter,
+            setStatusFilter,
+          )}
+          {filter(
+            t('runtimes.filters.sharing'),
+            'runtimes-trust-filter',
+            trustItems,
+            trustFilter,
+            setTrustFilter,
+          )}
+          {filter(
+            t('runtimes.filters.tool'),
+            'runtimes-tool-filter',
+            toolItems,
+            toolFilter,
+            setToolFilter,
+          )}
+        </div>
         {current.length > 0 ? (
-          table(current)
+          <>
+            {table(page.rows)}
+            <ListPagination page={page} label={t('runtimes.title')} />
+          </>
+        ) : filtered && revoked.length > 0 ? null : filtered ? (
+          // Matches only among the revoked runtimes below: those are the result, not "nothing matches".
+          <div
+            className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
+            data-testid='runtimes-no-match'
+          >
+            <p>{t('runtimes.noMatch')}</p>
+            <Button variant='outline' size='sm' onClick={clearFilters}>
+              {t('runtimes.filters.clear')}
+            </Button>
+          </div>
         ) : (
           <p className='text-sm text-muted-foreground'>
             {t('runtimes.noneConnected')}
@@ -205,7 +380,8 @@ export function RuntimesContent({
       <AlertDialog
         open={confirming !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirming(null);
+          // The question stays until the answer arrives, so its outcome is not missed.
+          if (!open && !confirmPending) setConfirming(null);
         }}
       >
         <AlertDialogContent>
@@ -222,19 +398,20 @@ export function RuntimesContent({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+            <AlertDialogCancel disabled={confirmPending}>
+              {t('actions.cancel')}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant='destructive'
+              disabled={confirmPending}
               onClick={() => {
                 if (confirming?.kind === 'revoke')
                   revoke.mutate(confirming.runner);
-                else if (confirming?.kind === 'delete') {
+                else if (confirming?.kind === 'delete')
                   remove.mutate(confirming.runner);
-                  if (openId === confirming.runner.id) setOpenId(null);
-                }
-                setConfirming(null);
               }}
             >
+              {confirmPending ? <Spinner data-icon='inline-start' /> : null}
               {confirming ? t(`runtimes.${confirming.kind}.confirm`) : null}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -259,7 +436,7 @@ function RunnerTable({
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const format = useFormatters();
   return (
-    <div className='rounded-lg border'>
+    <div className='min-w-0 overflow-x-auto rounded-lg border'>
       <Table>
         <TableHeader>
           <TableRow>

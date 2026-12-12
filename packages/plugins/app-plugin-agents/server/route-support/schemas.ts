@@ -840,6 +840,12 @@ export const RunnerPatchInput: z.ZodObject<
         z.ZodRecord<z.ZodType<AgentTool> & z.core.$partial, z.ZodNumber>
       >
     >;
+    quotaLimitsPatch: z.ZodOptional<
+      z.ZodRecord<
+        z.ZodType<AgentTool> & z.core.$partial,
+        z.ZodNullable<z.ZodNumber>
+      >
+    >;
     name: z.ZodOptional<z.ZodString>;
     trust: z.ZodOptional<
       z.ZodEnum<{
@@ -861,8 +867,16 @@ export const RunnerPatchInput: z.ZodObject<
 > = z
   .strictObject({
     quotaLimits: RunnerQuotaLimitsSchema.nullable().describe(
-      'Pause new runs when a reported quota window reaches this percentage used. Omitted tools have no ceiling. Running work is unaffected.',
+      'Pause new runs when a reported quota window reaches this percentage used. Replaces every ceiling: omitted tools have none. Running work is unaffected. Not sent together with `quotaLimitsPatch`.',
     ),
+    quotaLimitsPatch: z
+      .partialRecord(
+        AgentToolSchema,
+        z.number().int().min(1).max(100).nullable(),
+      )
+      .describe(
+        "Changes the ceilings of the tools named only, merged into the saved ones when the change is written; null removes a tool's ceiling. Not sent together with `quotaLimits`.",
+      ),
     name: z.string().trim().min(1).max(200).describe('The name to display.'),
     trust: z
       .enum(RUNNER_TRUST)
@@ -890,7 +904,15 @@ export const RunnerPatchInput: z.ZodObject<
       .describe('The agent tools this runner accepts.'),
     acceptJobs: z.boolean().describe('Whether the runner accepts new work.'),
   })
-  .partial() satisfies z.ZodType<RunnerPatch>;
+  .partial()
+  .refine(
+    (patch) =>
+      patch.quotaLimits === undefined || patch.quotaLimitsPatch === undefined,
+    {
+      message: 'Send either quotaLimits or quotaLimitsPatch, not both.',
+      path: ['quotaLimitsPatch'],
+    },
+  ) satisfies z.ZodType<RunnerPatch>;
 
 export const RegistrationTokenInputSchema: z.ZodObject<
   {

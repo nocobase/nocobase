@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SkillInput, SkillSave, SkillView } from '../../shared/skills.js';
@@ -655,5 +656,236 @@ describe('skill pages', () => {
     );
     const crumb = await screen.findByRole('link', { name: 'skills.title' });
     expect(crumb).toHaveAttribute('href', '/settings/skills');
+  });
+
+  it('keeps a draft when the skill is read again with a newer version while editing, and holds back saving', async () => {
+    let ids: string[] = [];
+    api.routes['agents/skillAttachments/global/default'] = () => ({
+      skillIds: ids,
+    });
+    api.routes['PUT agents/skillAttachments/global/default'] = (request) => {
+      ids = [...(request.json as { skillIds: string[] }).skillIds];
+      // Someone else saved a version meanwhile; the page reads the skill again after the switch.
+      current = { ...current, version: 3 };
+      return { skillIds: ids };
+    };
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    fireEvent.click(await screen.findByRole('button', { name: 'skills.edit' }));
+    const mine = `${CONTENT}\n\nMine`;
+    fireEvent.change(screen.getByLabelText('skills.content'), {
+      target: { value: mine },
+    });
+    const toggle = screen.getByRole('switch', { name: 'skills.globalMount' });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    fireEvent.click(toggle);
+    expect(await screen.findByText('v3')).toBeInTheDocument();
+    expect(screen.getByLabelText('skills.content')).toHaveValue(mine);
+    expect(screen.getByText('skills.conflictTitle')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'skills.saveVersion' }),
+    ).toBeDisabled();
+  });
+
+  it('asks before leaving an edited skill for another page', async () => {
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    fireEvent.click(await screen.findByRole('button', { name: 'skills.edit' }));
+    fireEvent.change(screen.getByLabelText('skills.content'), {
+      target: { value: `${CONTENT}\n\nMine` },
+    });
+    fireEvent.click(screen.getByRole('link', { name: 'Visible project' }));
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByLabelText('skills.content')).toHaveValue(
+      `${CONTENT}\n\nMine`,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Visible project' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'unsavedChanges.discard',
+      }),
+    );
+    expect(await screen.findByText('elsewhere')).toBeInTheDocument();
+  });
+
+  it('tells who only reads skills that creating one needs managing skills', async () => {
+    granted.delete('agents.skills/manage');
+    renderRoute(<NewSkillPage />, '/skills/new', '/skills/new');
+    expect(await screen.findByTestId('skill-new-forbidden')).toHaveTextContent(
+      'skills.newForbidden',
+    );
+    expect(screen.queryByLabelText('skills.content')).toBeNull();
+  });
+
+  it('offers retrying versions that could not be read', async () => {
+    let fail = true;
+    api.routes['agents/skills/s1/versions'] = () => {
+      if (fail) throw new FakeApiError(500);
+      return [];
+    };
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    expect(
+      await screen.findByText('skills.versions.loadFailed'),
+    ).toBeInTheDocument();
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
+    await waitFor(() =>
+      expect(screen.queryByText('skills.versions.loadFailed')).toBeNull(),
+    );
+  });
+
+  it('keeps the delete question open until the skill is deleted', async () => {
+    let finish!: () => void;
+    api.routes['DELETE agents/skills/s1'] = () =>
+      new Promise<undefined>((resolve) => {
+        finish = () => resolve(undefined);
+      });
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'skills.delete' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'skills.delete' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(confirm).getByRole('button', { name: 'actions.cancel' }),
+      ).toBeDisabled(),
+    );
+    finish();
+    expect(await screen.findByText('elsewhere')).toBeInTheDocument();
+  });
+
+  it('marks globally attached skills in the list, and searches and filters by it', async () => {
+    api.routes['agents/skills'] = () => [
+      skill('s1', { name: 'pr-etiquette', description: 'Pull requests' }),
+      skill('s2', { name: 'release-notes', description: 'Changelogs' }),
+    ];
+    api.routes['agents/skillAttachments/global/default'] = () => ({
+      skillIds: ['s2'],
+    });
+    renderPage(<SkillsPage />);
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('skill-s2')).getByTestId('skill-global'),
+      ).toHaveTextContent('skills.globalMounted'),
+    );
+    expect(
+      within(screen.getByTestId('skill-s1')).getByTestId('skill-global'),
+    ).not.toHaveTextContent('skills.globalMounted');
+    fireEvent.change(screen.getByTestId('skills-search'), {
+      target: { value: 'changelog' },
+    });
+    expect(screen.queryByTestId('skill-s1')).toBeNull();
+    expect(screen.getByTestId('skill-s2')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('skills-search'), {
+      target: { value: '' },
+    });
+    await userEvent.click(screen.getByTestId('skills-mount-filter'));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'skills.filters.notGlobal' }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('skill-s2')).toBeNull());
+    expect(screen.getByTestId('skill-s1')).toBeInTheDocument();
+  });
+
+  it('says when global attachments could not be read instead of listing every skill as not attached', async () => {
+    let fail = true;
+    api.routes['agents/skillAttachments/global/default'] = () => {
+      if (fail) throw new FakeApiError(500);
+      return { skillIds: ['s1'] };
+    };
+    renderPage(<SkillsPage />);
+    const error = await screen.findByTestId('skills-global-error');
+    expect(error).toHaveTextContent('skills.globalLoadFailed');
+    expect(
+      within(screen.getByTestId('skill-s1')).getByTestId('skill-global'),
+    ).toHaveTextContent('?');
+    expect(screen.getByTestId('skills-mount-filter')).toBeDisabled();
+    fail = false;
+    fireEvent.click(
+      within(error).getByRole('button', { name: 'common.retry' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('skill-s1')).getByTestId('skill-global'),
+      ).toHaveTextContent('skills.globalMounted'),
+    );
+    expect(screen.queryByTestId('skills-global-error')).toBeNull();
+  });
+
+  it('keeps the restore question open until the version is restored', async () => {
+    let finish!: () => void;
+    api.routes['POST agents/skills/s1/versions/1/restore'] = () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ ...current, version: 3 });
+      });
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    const old = await screen.findByTestId('skill-version-1');
+    fireEvent.click(
+      within(old).getByRole('button', { name: 'skills.versions.restore' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'skills.versions.restore' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(confirm).getByRole('button', { name: 'actions.cancel' }),
+      ).toBeDisabled(),
+    );
+    finish();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  it('offers retrying a version comparison that could not be read', async () => {
+    let fail = true;
+    const older = api.routes['agents/skills/s1/versions/1']!;
+    api.routes['agents/skills/s1/versions/1'] = (request) => {
+      if (fail) throw new FakeApiError(500);
+      return older(request);
+    };
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    const old = await screen.findByTestId('skill-version-1');
+    fireEvent.click(
+      within(old).getByRole('button', { name: 'skills.versions.compare' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('skills.versions.compareFailed'),
+    ).toBeInTheDocument();
+    fail = false;
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'common.retry' }),
+    );
+    expect(
+      await within(dialog).findByText('- Keep them tiny.'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before leaving a new skill draft', async () => {
+    renderRoute(<NewSkillPage />, '/skills/new', '/skills/new');
+    fireEvent.change(await screen.findByLabelText('skills.content'), {
+      target: { value: '---\nname: draft\n---\n' },
+    });
+    fireEvent.click(screen.getByRole('link', { name: 'skills.title' }));
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByLabelText('skills.content')).toHaveValue(
+      '---\nname: draft\n---\n',
+    );
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
   });
 });

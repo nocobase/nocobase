@@ -89,7 +89,7 @@ export function useCodingSources({
   readonly groups: readonly AvailableModelGroup[];
   readonly add: (keys: readonly string[]) => Promise<AddOutcome>;
 } {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const canManage = useSetting('agents.runners', 'manage');

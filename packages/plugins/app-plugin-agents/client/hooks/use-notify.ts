@@ -12,7 +12,7 @@ export interface Notify {
 /** Toasts through the application's toaster, with one reading of API errors for every page. */
 export function useNotify(): Notify {
   const toaster = useToaster();
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return useMemo(
     () => ({
       success: (title) => void toaster.show({ type: 'success', title }),
@@ -34,12 +34,13 @@ export function errorText(
 ): string {
   if (!(error instanceof ApiClientError)) return fallback;
   if (error.status === 403) return t('common.forbidden');
-  if (
-    error.reason === 'CONFLICT' &&
-    (error.payload as { error?: { metadata?: { reason?: unknown } } })?.error
-      ?.metadata?.reason === 'boundRunnerIncompatible'
-  )
+  const detail = (
+    error.payload as { error?: { metadata?: { reason?: unknown } } }
+  )?.error?.metadata?.reason;
+  if (error.reason === 'CONFLICT' && detail === 'boundRunnerIncompatible')
     return t('errors.boundRunnerIncompatible');
+  // The team default Agent cannot be deleted or limited to roles until another is chosen.
+  if (detail === 'AGENT_TEAM_DEFAULT') return t('errors.AGENT_TEAM_DEFAULT');
   if (error.reason)
     return t(`errors.${error.reason}`, {
       defaultValue: error.message || fallback,

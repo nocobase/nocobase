@@ -87,6 +87,22 @@ function: Agent runtime administration
     "title": "A member's coding run recovers after a temporary model service outage",
     "expected": "The run history shows the run completed on the same Runner after the temporary model service error cleared.",
     "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.find",
+    "title": "An administrator finds a runtime in a long list",
+    "expected": "Searching by name, machine or owner and filtering by status, usage scope and coding tool narrow the table, shown 20 per page; Clear filters brings every runtime back."
+  },
+  {
+    "key": "agent-runtimes.share-link",
+    "title": "An administrator shares a link to a runtime",
+    "expected": "Opening a runtime adds ?runtime=<id> to the address; opening that address shows the runtime's sheet directly, and the browser's Back closes it."
+  },
+  {
+    "key": "agent-runtimes.quota-ceiling",
+    "title": "Two administrators set different tools' pause thresholds at once",
+    "expected": "Each Apply shows a banner naming the tool and its threshold, and after a reload both tools keep the thresholds that were saved; a save that raced another is refused with a message instead of overwriting it.",
+    "permission": true
   }
 ]
 ```

@@ -205,7 +205,8 @@ describe('the Agent page', () => {
       within(screen.getByTestId('agent-sonnet')).getByTestId('agent-source'),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('agent-chat-roles-cell')).toBeNull();
-    expect(screen.queryByTestId('agents-team-default')).toBeNull();
+    // The team default Agent sits above the list, one row high.
+    expect(screen.getByTestId('agents-team-default')).toBeInTheDocument();
     // What an agent is good at is edited in its settings only: the list has no column for it.
     expect(
       screen.queryByRole('columnheader', { name: 'agents.columns.goodAt' }),
@@ -1675,6 +1676,7 @@ describe('the Agent page', () => {
     const dev = runner('r1', {
       name: 'dev-2',
       canManage: true,
+      canManageTools: true,
       tools: [{ kind: 'gemini', version: '1.4.0', authenticated: false }],
     });
     api.routes['agents/runners'] = () => [dev];
@@ -1826,7 +1828,12 @@ describe('the Agent page', () => {
     availableRows = {};
     granted.add('agents.runners/manage');
     const reported = () =>
-      runner('r9', { name: 'zhou-mbp', canManage: true, tools: tools() });
+      runner('r9', {
+        name: 'zhou-mbp',
+        canManage: true,
+        canManageTools: true,
+        tools: tools(),
+      });
     api.routes['agents/runners'] = () => (registered ? [reported()] : []);
     api.routes['agents/runners/r9'] = () => reported();
     api.routes['POST agents/runners/registrationTokens'] = (request) => {
@@ -2027,5 +2034,363 @@ describe('the Agent page', () => {
         expect.objectContaining({ description: null, enabled: true }),
       ]),
     );
+  });
+
+  it('sets and clears the team default Agent from the bar above the list, marking its row', async () => {
+    let defaultAgentId: string | null = 'sonnet';
+    api.routes['agents/chatSettings'] = () => ({ defaultAgentId });
+    api.routes['PATCH agents/chatSettings'] = (request) => {
+      defaultAgentId = (request.json as { defaultAgentId: string | null })
+        .defaultAgentId;
+      return { defaultAgentId };
+    };
+    agents = [
+      ...agents,
+      chatAgent('flash'),
+      chatAgent('limited', { chatRoles: ['admin'] }),
+    ];
+    renderPage(<AgentsPage />);
+    const row = await screen.findByTestId('agent-sonnet');
+    expect(
+      await within(row).findByTestId('agent-team-default'),
+    ).toHaveTextContent('agents.teamDefault.badge');
+    await userEvent.click(screen.getByTestId('agents-team-default-select'));
+    const listbox = await screen.findByRole('listbox');
+    // Only enabled agents every member may chat with: not the disabled one, nor the one limited to roles.
+    expect(
+      within(listbox)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([
+      'agents.teamDefault.none',
+      'Claude · Sonnet 5',
+      'OpenCode · Kimi K2',
+      'DeepSeek · flash',
+    ]);
+    await userEvent.click(
+      within(listbox).getByRole('option', { name: 'DeepSeek · flash' }),
+    );
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/chatSettings').map((call) => call.json),
+      ).toEqual([{ defaultAgentId: 'flash' }]),
+    );
+    expect(toasts.at(-1)?.title).toBe('agents.teamDefault.saved');
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('agent-flash')).getByTestId(
+          'agent-team-default',
+        ),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      within(screen.getByTestId('agent-sonnet')).queryByTestId(
+        'agent-team-default',
+      ),
+    ).toBeNull();
+    await userEvent.click(screen.getByTestId('agents-team-default-select'));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'agents.teamDefault.none' }),
+    );
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/chatSettings').at(-1)?.json).toEqual({
+        defaultAgentId: null,
+      }),
+    );
+  });
+
+  it('shows the team default Agent to who only reads agents, unchangeable', async () => {
+    granted.delete('agents.agents/manage');
+    api.routes['agents/chatSettings'] = () => ({ defaultAgentId: 'sonnet' });
+    renderPage(<AgentsPage />);
+    const select = await screen.findByTestId('agents-team-default-select');
+    expect(select).toHaveTextContent('Claude · Sonnet 5');
+    expect(select).toBeDisabled();
+  });
+
+  it('opens an agent’s settings by clicking its row, and asks before closing with changes', async () => {
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    fireEvent.click(await screen.findByText('Claude · Sonnet 5'));
+    const sheet = await screen.findByTestId('agent-dialog');
+    fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
+      target: { value: 'Something else' },
+    });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    expect(within(sheet).getByTestId('agent-good-at')).toHaveValue(
+      'Something else',
+    );
+  });
+
+  it('refuses to save an agent whose name was cleared', async () => {
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const sheet = await screen.findByTestId('agent-dialog');
+    fireEvent.change(within(sheet).getByTestId('agent-name'), {
+      target: { value: '  ' },
+    });
+    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    expect(
+      await within(sheet).findByText('agents.settings.nameRequired'),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByTestId('agent-name')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(callsTo('PATCH', 'agents/sonnet')).toHaveLength(0);
+  });
+
+  it('tests a Chat Agent’s connection only for who manages model services, in words on failure', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/chatRoles'] = () => [];
+    api.routes['POST agents/checkConnection'] = () => {
+      throw new FakeApiError(403);
+    };
+    const { unmount } = renderPage(<AgentsPage />);
+    await editAgent('flash');
+    let sheet = await screen.findByTestId('agent-dialog');
+    expect(within(sheet).queryByTestId('agent-test-connection')).toBeNull();
+    unmount();
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    await editAgent('flash');
+    sheet = await screen.findByTestId('agent-dialog');
+    fireEvent.click(within(sheet).getByTestId('agent-test-connection'));
+    expect(
+      await within(sheet).findByText(
+        'agents.source.testFailed(message=common.forbidden)',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('holds back web search for a Chat Agent whose model cannot search', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/chatRoles'] = () => [];
+    api.routes['agents/models'] = () => [
+      {
+        ...deepseek,
+        models: [
+          {
+            value: 'flash',
+            label: 'flash',
+            kind: 'chat',
+            dimensions: null,
+            capabilities: { webSearch: false },
+          },
+        ],
+      },
+    ];
+    renderPage(<AgentsPage />);
+    await editAgent('flash');
+    const sheet = await screen.findByTestId('agent-dialog');
+    await waitFor(() =>
+      expect(within(sheet).getByTestId('agent-web-search')).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    expect(
+      within(sheet).getByTestId('agent-web-search-hint'),
+    ).toHaveTextContent('agents.settings.webSearchUnsupported');
+    // Saving another change saves web search off, as the switch shows it, not the stored "on".
+    api.routes['PATCH agents/flash'] = () => chatAgent('flash');
+    fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
+      target: { value: 'Quick answers' },
+    });
+    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/flash')[0]?.json).toEqual(
+        expect.objectContaining({
+          description: 'Quick answers',
+          webSearch: false,
+        }),
+      ),
+    );
+  });
+
+  it('enables a disabled Chat Agent without changing its service for who cannot manage model services', async () => {
+    agents = [
+      ...agents,
+      chatAgent('gone', { status: 'disabled', revision: 2 }),
+      chatAgent('reasoner', { status: 'disabled', revision: 4 }),
+    ];
+    granted.add('agents.services/read');
+    api.routes['agents/services'] = () => [deepseek];
+    api.routes['PATCH agents/reasoner'] = () =>
+      chatAgent('reasoner', { revision: 5 });
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    fireEvent.click(
+      within(
+        await within(source).findByTestId('add-agent-disabled-gone'),
+      ).getByRole('checkbox'),
+    );
+    fireEvent.click(
+      within(
+        await within(source).findByTestId('add-agent-disabled-reasoner'),
+      ).getByRole('checkbox'),
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(toasts.at(-1)?.title).toContain(
+        'agents.add.serviceManageRequired',
+      ),
+    );
+    // The model the service still offers is enabled; the gone one is not offered again without the permission.
+    expect(callsTo('PATCH', 'agents/services/deepseek')).toHaveLength(0);
+    expect(
+      callsTo('PATCH', 'agents/reasoner').map((call) => call.json),
+    ).toEqual([{ enabled: true, expectedRevision: 4 }]);
+    expect(callsTo('PATCH', 'agents/gone')).toHaveLength(0);
+  });
+
+  it('offers detecting tools again only on runtimes whose tools the person manages', async () => {
+    availableGroups.push({
+      tool: 'gemini',
+      modelCount: 1,
+      runnerCount: 1,
+      status: 'needsSetup',
+      statusReason: 'notLoggedIn',
+      recommendedCount: 0,
+    });
+    availableRows.gemini = [
+      {
+        ...availableRows.claude![0]!,
+        tool: 'gemini',
+        model: 'gemini-3-pro',
+        suggestion: null,
+        availability: 'needsSetup',
+      },
+    ];
+    api.routes['agents/runners'] = () => [
+      runner('r1', {
+        name: 'dev-2',
+        canManage: true,
+        canManageTools: false,
+        tools: [{ kind: 'gemini', version: '1.4.0', authenticated: false }],
+      }),
+    ];
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    await within(sheet).findByTestId('add-agent-source-gemini');
+    expect(within(sheet).queryByTestId('add-agent-recheck-gemini')).toBeNull();
+  });
+
+  it('asks before closing Add agent with checked models, and keeps them on Keep editing', async () => {
+    api.routes['agents/services'] = () => [deepseek];
+    granted.add('agents.services/read');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    const model = await within(source).findByTestId('add-agent-model-reasoner');
+    fireEvent.click(within(model).getByRole('checkbox'));
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(within(model).getByRole('checkbox')).toBeChecked();
+    fireEvent.keyDown(document.activeElement ?? sheet, { key: 'Escape' });
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'unsavedChanges.discard',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('add-agent')).toBeNull());
+  });
+
+  it('asks before closing Add agent with a typed service key', async () => {
+    api.routes['agents/services'] = () => [];
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        defaultBaseUrl: 'https://api.deepseek.com',
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    fireEvent.change(within(form).getByTestId('add-agent-service-key'), {
+      target: { value: 'sk-typed' },
+    });
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.cancel' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'unsavedChanges.keepEditing',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(within(form).getByTestId('add-agent-service-key')).toHaveValue(
+      'sk-typed',
+    );
+  });
+
+  it('says the team default could not be read and offers retrying, instead of showing None', async () => {
+    let fail = true;
+    api.routes['agents/chatSettings'] = () => {
+      if (fail) throw new FakeApiError(500);
+      return { defaultAgentId: 'sonnet' };
+    };
+    renderPage(<AgentsPage />);
+    const error = await screen.findByTestId('agents-team-default-error');
+    expect(error).toHaveTextContent('agents.teamDefault.loadFailed');
+    expect(screen.queryByTestId('agents-team-default-select')).toBeNull();
+    fail = false;
+    fireEvent.click(
+      within(error).getByRole('button', { name: 'common.retry' }),
+    );
+    expect(
+      await screen.findByTestId('agents-team-default-select'),
+    ).toHaveTextContent('Claude · Sonnet 5');
+  });
+
+  it('says in words that the team default must be changed before it is deleted', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/chatSettings'] = () => ({ defaultAgentId: 'flash' });
+    api.routes['DELETE agents/flash'] = () => {
+      throw new FakeApiError(400, 'INVALID_REQUEST', {
+        error: { metadata: { reason: 'AGENT_TEAM_DEFAULT' } },
+      });
+    };
+    renderPage(<AgentsPage />);
+    const menu = await openMenu('flash');
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: 'agents.settings.delete' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'agents.settings.delete',
+      }),
+    );
+    await waitFor(() =>
+      expect(toasts.at(-1)?.title).toBe('errors.AGENT_TEAM_DEFAULT'),
+    );
+    expect(screen.getByTestId('agent-flash')).toBeInTheDocument();
   });
 });

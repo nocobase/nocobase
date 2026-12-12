@@ -38,7 +38,7 @@ export function AgentRowMenu({
   readonly agent: AgentView;
   readonly onEdit: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
@@ -86,6 +86,10 @@ export function AgentRowMenu({
       await updateList((current) =>
         current.filter((item) => item.id !== agent.id),
       );
+      // Its model can be added again from the add drawer.
+      void queryClient.invalidateQueries({
+        queryKey: agentsKeys.availableModelsAll,
+      });
       notify.success(t('agents.settings.deleted', { name: agent.name }));
     },
     onError: (error) => notify.error(error),

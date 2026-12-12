@@ -3,6 +3,7 @@
  * without an API key or turned off is fixed in place: save a key once it connects, or turn it on. `ServiceForm` adds a service in place: a provider, an API key and
  * an optional base URL, saved only once the provider lists its models.
  */
+import { useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactElement } from 'react';
@@ -47,10 +48,11 @@ export function SaveKey({
   readonly service: ModelServiceView;
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');
+  useUnsavedChanges(key.trim() !== '');
   const save = useMutation({
     mutationFn: async () => {
       const answer = await api.providerModels({
@@ -118,7 +120,7 @@ export function EnableService({
   readonly service: ModelServiceView;
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const enable = useMutation({
@@ -166,7 +168,7 @@ export function ServiceForm({
   readonly services: readonly ModelServiceView[];
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const providers = useModelProviders();
@@ -218,6 +220,10 @@ export function ServiceForm({
     },
   });
   const [modelId, setModelId] = useState('');
+  // Typed connection details are lost when the drawer closes, so closing asks first.
+  useUnsavedChanges(
+    key.trim() !== '' || url.trim() !== '' || modelId.trim() !== '',
+  );
   const connectById = useMutation({
     mutationFn: async (chosen: ModelProviderOption) => {
       const baseUrl = baseUrlOf(url, chosen);
@@ -438,7 +444,7 @@ function UrlField({
   readonly required?: boolean;
   readonly placeholder?: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const invalid = !validBaseUrl(url);
   return (
     <Field data-invalid={invalid || undefined}>
@@ -473,7 +479,7 @@ export function TestConnection({
   readonly service: string;
   readonly model: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const test = useMutation({

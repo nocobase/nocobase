@@ -1,5 +1,6 @@
 import { noCodingToolsFound } from '../../lib/runner-tools.js';
 /** Overview settings preserve drafts while the other tabs load independently. */
+import { useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { AGENT_TOOLS, type AgentTool } from '@nocobase/agent-protocol';
@@ -12,7 +13,7 @@ import {
   type RunnerTrust,
 } from '../../../shared/runners.js';
 import { AgSection } from '../../components/ag-section.js';
-import { AgTag } from '../../components/ag-tag.js';
+import { Badge } from '../../components/ui/badge.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -56,7 +57,7 @@ export function RunnerOverview({
   readonly onSave: (patch: RunnerPatch) => void;
   readonly now: number;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <div className='space-y-6'>
       <SettingsForm
@@ -102,7 +103,7 @@ function SettingsForm({
   readonly onSave: (patch: RunnerPatch) => void;
   readonly now: number;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [name, setName] = useState(runner.name);
   const [slots, setSlots] = useState(String(runner.slots));
   const [trust, setTrust] = useState<RunnerTrust>(runner.trust);
@@ -120,6 +121,29 @@ function SettingsForm({
   }>({});
   // Every supported tool stays selectable, including one that has not been installed yet.
   const limitTools = AGENT_TOOLS;
+  // Compared with the runtime as last read, so a save that comes back leaves nothing unsaved.
+  // Tool switches count for who manages the runtime's tools even without editing its other settings.
+  const canSwitchTools =
+    runner.status !== 'revoked' && (runner.canManageTools ?? editable);
+  // Read the way a save sends them (a trimmed name, numbers for the limits), so input that saves as what is already
+  // there (" Studio ", "04") is not unsaved.
+  const draftLimits = readToolSlots(toolSlots, limitTools);
+  const dirty =
+    (editable &&
+      (name.trim() !== runner.name ||
+        !(slots.trim() !== '' && Number(slots.trim()) === runner.slots) ||
+        trust !== runner.trust ||
+        acceptJobs !== runner.acceptJobs ||
+        (draftLimits === undefined
+          ? JSON.stringify(toolSlots) !==
+            JSON.stringify(toolSlotsDraft(runner.toolSlots ?? null))
+          : JSON.stringify(draftLimits) !==
+            JSON.stringify(runner.toolSlots ?? null)))) ||
+    (canSwitchTools &&
+      AGENT_TOOLS.some(
+        (tool) => switched.has(tool) !== toolEnabled(runner, tool),
+      ));
+  useUnsavedChanges(dirty);
   const [sharing, setSharing] = useState<RunnerPatch | null>(null);
   const jobKinds = jobKindsOf(runner);
 
@@ -316,7 +340,7 @@ function SettingsForm({
           if (!open) setSharing(null);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent nested>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t('runtimes.share.title', { name: runner.name })}
@@ -347,7 +371,7 @@ function PolicyView({
 }: {
   readonly runner: RunnerSummary;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const { policy } = runner;
   if (!policy)
     return (
@@ -367,9 +391,9 @@ function PolicyView({
             <dd className='flex min-w-0 flex-wrap gap-1'>
               {rule.kind === 'only' ? (
                 rule.patterns.map((pattern) => (
-                  <AgTag key={pattern} tone='grey' className='font-mono'>
+                  <Badge key={pattern} variant='outline' className='font-mono'>
                     {pattern}
-                  </AgTag>
+                  </Badge>
                 ))
               ) : (
                 <span
@@ -394,7 +418,7 @@ function VariablesView({
 }: {
   readonly runner: RunnerSummary;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const names = runner.variables;
   if (!names || names.length === 0)
     return (
@@ -405,9 +429,9 @@ function VariablesView({
   return (
     <div className='flex flex-wrap gap-1' data-runner-variables>
       {names.map((name) => (
-        <AgTag key={name} tone='grey' className='font-mono'>
+        <Badge key={name} variant='outline' className='font-mono'>
           {name}
-        </AgTag>
+        </Badge>
       ))}
     </div>
   );

@@ -11,6 +11,7 @@ import {
   type AgentTool,
   type ToolInfo,
 } from '@nocobase/agent-protocol';
+import { useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useMutation,
@@ -91,7 +92,7 @@ export function ToolFix({
   readonly group: AvailableModelGroup;
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const notify = useNotify();
@@ -183,7 +184,7 @@ function ProblemFix({
   readonly detail: string | undefined;
   readonly runOn: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const command = TOOL_SIGN_IN[tool];
   if (problem === 'signIn')
     return command ? (
@@ -228,7 +229,7 @@ export function RedetectTool({
   readonly onDone: () => void | Promise<void>;
   readonly variant?: 'button' | 'link';
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const runners = useQuery({
@@ -242,7 +243,8 @@ export function RedetectTool({
         : runner.tools.some((info) => info.kind === tool) ||
           !!runner.enabledTools?.includes(tool)) &&
       runner.status === 'online' &&
-      (runner.canManageTools || runner.canManage),
+      // Redetecting is a tool change, which the server allows only to who manages the runtime's tools.
+      runner.canManageTools === true,
   );
   const [waiting, setWaiting] = useState<{
     readonly since: number;
@@ -401,7 +403,7 @@ export function RuntimeForm({
   readonly groups: readonly AvailableModelGroup[];
   readonly events: SourceEvents;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const canShare = useSetting('agents.runners', 'manage');
   const [tools, setTools] = useState<readonly AgentTool[]>(DEFAULT_AGENT_TOOLS);
@@ -410,6 +412,13 @@ export function RuntimeForm({
   const [slots, setSlots] = useState('3');
   const [step, setStep] = useState<'choose' | 'install'>('choose');
   const [before, setBefore] = useState<Before | null>(null);
+  // Choices that differ from the defaults, and a registration command already made, are lost when the drawer closes.
+  useUnsavedChanges(
+    step === 'install' ||
+      trust !== 'ownerOnly' ||
+      slots !== '3' ||
+      tools.join() !== DEFAULT_AGENT_TOOLS.join(),
+  );
   const slotsInvalid = !(
     Number.isInteger(Number(slots)) &&
     Number(slots) >= 1 &&
@@ -617,7 +626,7 @@ function Step({
   readonly onEdit?: () => void;
   readonly children?: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <section
       className='overflow-hidden rounded-lg border'
@@ -715,7 +724,7 @@ function Connection({
   readonly events: SourceEvents;
   readonly onChooseAgain: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const queryClient = useQueryClient();
   const format = useFormatters();
@@ -972,7 +981,7 @@ function FoundRow({
   readonly runnerId: string;
   readonly onRechecked: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <div
       className='border-t px-3 py-2 text-sm'

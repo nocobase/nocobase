@@ -82,6 +82,8 @@ const koKR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '일부 값이 올바르지 않습니다.',
     SECRETS_KEY_MISSING:
       '서버에 비밀 키가 없어 변수를 저장하거나 표시할 수 없습니다. 관리자에게 애플리케이션 설정의 secrets.keys 설정을 요청하세요.',
+    AGENT_TEAM_DEFAULT:
+      '이 Agent는 팀 기본 Agent입니다. 먼저 위에서 다른 팀 기본값을 선택하세요.',
   },
   command: {
     copy: '복사',
@@ -523,6 +525,8 @@ const koKR: LocaleResource<typeof enUS> = {
       doneEnable_one: 'Agent {{count}}개를 활성화했습니다.',
       doneEnable_other: 'Agent {{count}}개를 활성화했습니다.',
       doneMixed: '{{create}}개를 추가하고 Agent {{enable}}개를 활성화했습니다.',
+      serviceManageRequired:
+        '서비스가 아직 제공하지 않는 모델을 추가하려면 모델 서비스 관리 권한이 필요합니다.',
     },
     menu: {
       label: '작업',
@@ -565,13 +569,23 @@ const koKR: LocaleResource<typeof enUS> = {
       deleteDescription:
         '이 작업은 되돌릴 수 없습니다. 에이전트 추가에서 모델을 다시 추가할 수 있습니다. 잠시 사용하지 않으려면 에이전트를 비활성화하세요.',
       deleted: '{{name}} 삭제됨',
+      nameRequired: '이름을 입력하세요.',
     },
     teamDefault: {
       label: '팀 기본 에이전트',
-      none: '없음',
+      none: '없음(사용 가능한 첫 번째 Chat Agent)',
       hint: '개인 기본값을 선택하지 않으면 이 에이전트와 새 대화를 시작합니다. 모든 구성원이 대화할 수 있는 활성 에이전트만 팀 기본값으로 지정할 수 있습니다.',
       saved: '팀 기본 에이전트를 저장했습니다',
+      badge: '팀 기본값',
+      stale: '더 이상 해당되지 않음',
+      loadFailed: '팀 기본 Agent를 불러올 수 없습니다',
     },
+    clearFilters: '필터 지우기',
+    emptyDescription:
+      '모델 서비스에서 Chat Agent를, 실행 환경이 보고한 코딩 도구에서 Coding Agent를 추가하세요.',
+    emptyReadOnly:
+      '아직 추가된 Agent가 없습니다. 관리자에게 추가를 요청하세요.',
+    noMatch: '검색 또는 필터와 일치하는 Agent가 없습니다.',
   },
   agentSkills: {
     title: '스킬',
@@ -1033,6 +1047,9 @@ const koKR: LocaleResource<typeof enUS> = {
       usedPercent: '{{percent}}% 사용',
       noUsage: '아직 할당량 데이터가 없습니다',
       hint: '표시는 알려진 초기화 시각이나 도구가 다시 남은 할당량을 보고하면 자동으로 해제됩니다. 할당량이 복구된 것을 확인한 뒤에만 직접 해제하세요. 실행 환경 소유자와 관리자만 표시를 해제할 수 있습니다.',
+      ceilingSaved:
+        '{{tool}}는 이제 사용률 {{value}}%에서 새 실행 접수를 중지합니다',
+      ceilingRemoved: '{{tool}}의 접수 중지 임계값을 제거했습니다',
     },
     workspaces: {
       paused:
@@ -1213,6 +1230,7 @@ const koKR: LocaleResource<typeof enUS> = {
       offHint: '끔: 이 도구의 작업은 이 실행 환경으로 보내지 않습니다.',
       enableLabel: '{{name}}에서 {{tool}} 실행',
       version: '버전 {{version}}',
+      redetectRequested: '{{name}}에 코딩 도구를 다시 감지하도록 요청했습니다',
     },
     trust: {
       isolationHint:
@@ -1267,6 +1285,17 @@ const koKR: LocaleResource<typeof enUS> = {
       confirm: '삭제',
       done: '{{name}}을(를) 삭제했습니다',
     },
+    filters: {
+      allSharing: '모든 사용 범위',
+      allStatuses: '모든 상태',
+      allTools: '모든 코딩 도구',
+      clear: '필터 지우기',
+      sharing: '사용 범위',
+      status: '상태',
+      tool: '코딩 도구',
+    },
+    noMatch: '검색 또는 필터와 일치하는 실행 환경이 없습니다.',
+    search: '이름, 머신 또는 소유자 검색',
   },
   connect: {
     title: '실행 환경 추가',
@@ -1926,6 +1955,7 @@ const koKR: LocaleResource<typeof enUS> = {
       testNeedsModel: '연결을 테스트하려면 모델을 체크하세요.',
       openCodeHint:
         'OpenCode는 모든 요청에 x-opencode-session을 보냅니다(대화마다 세션 ID 하나). 모델 계열마다 자체 API로 제공합니다: DeepSeek, GLM, Kimi, MiMo는 DeepSeek 또는 OpenAI 호환, Claude, MiniMax, Qwen은 Anthropic, GPT와 Grok은 OpenAI. 필요한 유형마다 이 기본 URL로 서비스를 추가하세요.',
+      baseUrlMissing: '제공업체 API 주소를 입력하세요.',
     },
     models: {
       title: '모델',
@@ -1966,7 +1996,17 @@ const koKR: LocaleResource<typeof enUS> = {
         embedding: '임베딩 {{count}}',
         rerank: '재순위 {{count}}',
       },
+      dimensionsInvalid: '1에서 8192 사이의 정수를 입력하거나 비워 두세요.',
     },
+    filters: {
+      allProviders: '모든 제공업체',
+      allStatuses: '모든 상태',
+      clear: '필터 지우기',
+      provider: '제공업체',
+      status: '상태',
+    },
+    noMatch: '검색 또는 필터와 일치하는 모델 서비스가 없습니다.',
+    search: '이름, 호스트 또는 제공업체 검색',
   },
   prices: {
     kinds: {
@@ -2197,6 +2237,7 @@ const koKR: LocaleResource<typeof enUS> = {
       version: '버전',
       agents: 'Agent',
       updated: '업데이트',
+      global: '전역',
     },
     versions: {
       title: '버전',
@@ -2213,7 +2254,26 @@ const koKR: LocaleResource<typeof enUS> = {
       restoreDescription:
         '최신 버전으로 다시 저장되며 Agent는 다음 실행에서 받습니다. 현재 버전은 기록에 남아 아무것도 잃지 않습니다.',
       restored: '버전 {{version}}을(를) 버전 {{current}}(으)로 복원했습니다.',
+      binaryFile: '[바이너리 · {{size}} · {{hash}}]',
+      executableFile: '[실행 파일]',
+      loadFailed: '버전을 불러올 수 없습니다',
+      compareFailed: '비교할 버전을 불러올 수 없습니다',
     },
+    filters: {
+      all: '모든 스킬',
+      global: '전역 연결됨',
+      notGlobal: '전역 연결 안 됨',
+      label: '전역 연결',
+      clear: '필터 지우기',
+    },
+    globalMounted: '전역',
+    newForbidden: '스킬을 만들 수 없습니다',
+    newForbiddenHint:
+      '스킬을 만들려면 스킬 관리 권한이 필요합니다. 관리자에게 요청하세요.',
+    noMatch: '검색 또는 필터와 일치하는 스킬이 없습니다.',
+    search: '이름 또는 설명 검색',
+    globalLoadFailed: '전역 연결된 스킬을 불러올 수 없습니다',
+    globalUnknown: '알 수 없음',
   },
   runWait: {
     capacity:
@@ -2367,6 +2427,21 @@ const koKR: LocaleResource<typeof enUS> = {
       none: '지난 30일 동안 실행이 없습니다.',
       loadFailed: '내 사용량을 불러올 수 없습니다',
     },
+  },
+  format: {
+    accountWindow: '계정',
+    days: '{{count}}일',
+    hours: '{{count}}시간',
+    minutes: '{{count}}분',
+    seconds: '{{count}}초',
+    hoursMinutes: '{{hours}}시간 {{minutes}}분',
+    minutesSeconds: '{{minutes}}분 {{seconds}}초',
+  },
+  pagination: {
+    previous: '이전',
+    next: '다음',
+    page: '{{page}}/{{pages}} 페이지',
+    total: '총 {{count}}개',
   },
 };
 

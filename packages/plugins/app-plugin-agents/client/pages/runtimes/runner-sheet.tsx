@@ -1,7 +1,14 @@
 /** Runtime details: shared header and independent tabs, with settings actions only on Overview. */
+import {
+  NavigationGuardContext,
+  useGuardedClose,
+  useNavigationGuard,
+  useUnsavedChangesGuard,
+  type UnsavedChangesGuard,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactElement } from 'react';
+import { useContext, useState, type ReactElement } from 'react';
 import {
   listedTools,
   type RunnerPatch,
@@ -10,7 +17,8 @@ import {
 } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgLoadError } from '../../components/ag-states.js';
-import { Badge } from '../../components/ui/badge.js';
+import { AgTag } from '../../components/ag-tag.js';
+import { UnsavedChangesBoundary } from '../../components/unsaved-changes.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Sheet,
@@ -45,36 +53,66 @@ export function RunnerSheet({
   readonly runner: RunnerListItem | null;
   readonly onClose: () => void;
 }): ReactElement {
+  // Escape, the backdrop, the close button and Cancel ask before dropping settings that were not saved. Inside the
+  // application the open runtime is in the address, so closing is navigation: one navigation guard asks for every way
+  // out, the browser's back and forward included; elsewhere the close asks itself.
+  const guard = useUnsavedChangesGuard();
+  const guarded = useContext(NavigationGuardContext) !== null;
+  const guardedClose = useGuardedClose(guard, onClose);
+  const close = guarded ? onClose : guardedClose;
   return (
     <Sheet
       open={runner !== null}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
     >
       <SheetContent
         className='w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[780px]'
         data-testid='runner-sheet'
       >
-        {runner ? (
-          <LoadRunnerDetail key={runner.id} runner={runner} onClose={onClose} />
-        ) : (
-          <SheetTitle className='sr-only'>Runtime</SheetTitle>
-        )}
+        <UnsavedChangesBoundary guard={guard}>
+          {guarded && runner ? <LeaveQuestion guard={guard} /> : null}
+          {runner ? (
+            <LoadRunnerDetail
+              key={runner.id}
+              runner={runner}
+              onCancel={close}
+              // Inside the application a run's link is the one navigation: the page it opens replaces this one, and
+              // the navigation guard asks about unsaved settings first. Closing here too would start a second
+              // navigation (clearing `?runtime=`) that holds the guard and drops the link's.
+              onClose={guarded ? undefined : onClose}
+            />
+          ) : (
+            <SheetTitle className='sr-only'>Runtime</SheetTitle>
+          )}
+        </UnsavedChangesBoundary>
       </SheetContent>
     </Sheet>
   );
 }
 
+/** Leaving the open runtime by any navigation asks about its unsaved settings first. */
+function LeaveQuestion({
+  guard,
+}: {
+  readonly guard: UnsavedChangesGuard;
+}): null {
+  useNavigationGuard(() => guard.confirmDiscard());
+  return null;
+}
+
 function LoadRunnerDetail({
   runner,
+  onCancel,
   onClose,
 }: {
   readonly runner: RunnerListItem;
-  readonly onClose: () => void;
+  readonly onCancel: () => void;
+  readonly onClose?: () => void;
 }): ReactElement {
   const api = useAgentsApi();
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const detail = useQuery({
     queryKey: agentsKeys.runner(runner.id),
     queryFn: () => api.runner(runner.id),
@@ -99,17 +137,23 @@ function LoadRunnerDetail({
         )}
       </>
     );
-  return <RunnerDetail runner={detail.data} onClose={onClose} />;
+  return (
+    <RunnerDetail runner={detail.data} onCancel={onCancel} onClose={onClose} />
+  );
 }
 
 function RunnerDetail({
   runner,
+  onCancel,
   onClose,
 }: {
   readonly runner: RunnerSummary;
-  readonly onClose: () => void;
+  /** Closes after asking about unsaved settings. */
+  readonly onCancel: () => void;
+  /** Closes at once when a run's link leaves the page; none when the link's own navigation closes it. */
+  readonly onClose?: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const query = useQueryClient();
@@ -125,12 +169,31 @@ function RunnerDetail({
   const editable = runner.canManage && runner.status !== 'revoked';
   const update = useMutation({
     mutationFn: (patch: RunnerPatch) => api.updateRunner(runner.id, patch),
-    onSuccess: (saved) =>
-      notify.success(t('runtimes.edit.saved', { name: saved.name })),
+    onSuccess: (saved) => {
+      // The settings form compares its input with this runtime: show what was saved at once, so closing right after
+      // "Saved" does not ask about changes that are no longer unsaved.
+      query.setQueryData<RunnerSummary>(
+        agentsKeys.runner(runner.id),
+        (current) => (current ? { ...current, ...saved } : current),
+      );
+      notify.success(t('runtimes.edit.saved', { name: saved.name }));
+    },
     onError: (error) => notify.error(error),
     onSettled: () => {
       void query.invalidateQueries({ queryKey: agentsKeys.runners });
       void query.invalidateQueries({ queryKey: agentsKeys.agents });
+    },
+  });
+  // Asking the runtime to look at its coding tools again changes no setting, and says so.
+  const redetect = useMutation({
+    mutationFn: () => api.updateRunner(runner.id, { redetectTools: true }),
+    onSuccess: () =>
+      notify.success(
+        t('runtimes.tool.redetectRequested', { name: runner.name }),
+      ),
+    onError: (error) => notify.error(error),
+    onSettled: () => {
+      void query.invalidateQueries({ queryKey: agentsKeys.runners });
     },
   });
   return (
@@ -157,22 +220,19 @@ function RunnerDetail({
           ) : null}
         </SheetDescription>
         <div className='flex flex-wrap items-center gap-1.5'>
-          <RunnerStatusCell runner={runner} badgeOnly />
+          <RunnerStatusCell runner={runner} />
           {marks.length ? (
-            <Badge
-              variant='secondary'
-              data-size='sm'
-              className='bg-amber-500/10 text-amber-700 dark:text-amber-300'
-            >
+            <AgTag tone='amber' dot>
               {t('runtimes.quota.marks', { count: marks.length })}
-            </Badge>
+            </AgTag>
           ) : null}
         </div>
         <div className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
           {listedTools(runner).map((tool) => (
             <span key={tool}>
               {t(`tools.${tool}`)} {runner.activeByTool?.[tool] ?? 0}/
-              {runner.toolSlots?.[tool] ?? runner.slots}
+              {/* A tool's own limit never exceeds the runtime's, as the list shows it. */}
+              {Math.min(runner.toolSlots?.[tool] ?? runner.slots, runner.slots)}
             </span>
           ))}
         </div>
@@ -210,13 +270,15 @@ function RunnerDetail({
               {t('runtimes.detail.readOnly')}
             </p>
           ) : null}
-          {(editable || runner.canManageTools) && runner.status === 'online' ? (
+          {runner.canManageTools && runner.status === 'online' ? (
             <Button
               type='button'
               variant='outline'
-              disabled={update.isPending}
-              onClick={() => update.mutate({ redetectTools: true })}
+              disabled={redetect.isPending}
+              onClick={() => redetect.mutate()}
+              data-testid='runner-redetect'
             >
+              {redetect.isPending ? <Spinner data-icon='inline-start' /> : null}
               {t('runtimes.tool.redetect')}
             </Button>
           ) : null}
@@ -244,7 +306,8 @@ function RunnerDetail({
               type='button'
               variant='outline'
               className='max-sm:flex-1'
-              onClick={onClose}
+              disabled={update.isPending}
+              onClick={onCancel}
             >
               {t('actions.cancel')}
             </Button>

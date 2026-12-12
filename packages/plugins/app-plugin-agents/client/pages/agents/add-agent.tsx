@@ -10,7 +10,12 @@
  * once. Who manages model services may also add a chat model by its id, below a service's models or from a search that
  * matched nothing; it joins the service only once it is checked and added. Chat models come from `add-agent-chat.tsx`, coding tools from `add-agent-coding.tsx`.
  */
-import { useToaster } from '@nocobase/app-client';
+import {
+  useGuardedClose,
+  useToaster,
+  useUnsavedChanges,
+  useUnsavedChangesGuard,
+} from '@nocobase/app-client';
 import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,6 +35,7 @@ import { agentsKeys } from '../../api/keys.js';
 import { useChatPanel } from '../../chat/provider.js';
 import { AgLoadError } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
+import { UnsavedChangesBoundary } from '../../components/unsaved-changes.js';
 import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import { Input } from '../../components/ui/input.js';
@@ -51,12 +57,14 @@ import { ServiceForm } from './add-agent-chat.js';
 import { RuntimeForm } from './add-agent-coding.js';
 import { useChatSources } from './use-chat-sources.js';
 import { useCodingSources } from './use-coding-sources.js';
+import { useWordSpace } from '../../hooks/use-word-space.js';
 import {
   ADD_SOURCE_ID,
   addableModels,
   defaultOpen,
   enablesAgent,
   NotOfferedNow,
+  ServiceManageRequired,
   matchById,
   matchesModel,
   matchingSources,
@@ -84,12 +92,16 @@ export function AddAgent({
   /** Opens an added agent's settings. */
   readonly onEdit: (agent: AgentView) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  // Checked models and the add-source forms' input are lost on close: Escape, the backdrop, the close button and
+  // Cancel ask first.
+  const guard = useUnsavedChangesGuard();
+  const close = useGuardedClose(guard, onClose);
   return (
     <Sheet
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next) close();
       }}
     >
       <SheetContent
@@ -99,16 +111,22 @@ export function AddAgent({
         <SheetHeader className='shrink-0 border-b'>
           <SheetTitle>{t('agents.add.title')}</SheetTitle>
         </SheetHeader>
-        {open ? (
-          <AddFlow
-            agents={agents}
-            onClose={onClose}
-            onEdit={(agent) => {
-              onClose();
-              onEdit(agent);
-            }}
-          />
-        ) : null}
+        <UnsavedChangesBoundary guard={guard}>
+          {open ? (
+            <AddFlow
+              agents={agents}
+              onCancel={close}
+              onClose={onClose}
+              onEdit={(agent) => {
+                void guard.confirmDiscard().then((discard) => {
+                  if (!discard) return;
+                  onClose();
+                  onEdit(agent);
+                });
+              }}
+            />
+          ) : null}
+        </UnsavedChangesBoundary>
       </SheetContent>
     </Sheet>
   );
@@ -116,14 +134,18 @@ export function AddAgent({
 
 function AddFlow({
   agents,
+  onCancel,
   onClose,
   onEdit,
 }: {
   readonly agents: readonly AgentView[];
+  /** Closes after asking about checked models and typed input. */
+  readonly onCancel: () => void;
+  /** Closes at once, after adding. */
   readonly onClose: () => void;
   readonly onEdit: (agent: AgentView) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const notify = useNotify();
   const toaster = useToaster();
   const panel = useChatPanel();
@@ -147,6 +169,9 @@ function AddFlow({
   // Remounting the add-source form clears it.
   const [formKey, setFormKey] = useState(0);
   const [adding, setAdding] = useState(false);
+  const markAdded = useUnsavedChanges(
+    selected.chat.size + selected.coding.size > 0,
+  );
 
   const flashTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(flashTimer.current), []);
@@ -321,6 +346,7 @@ function AddFlow({
             : {}),
         });
         setPicked(new Set());
+        markAdded();
         onClose();
         return;
       }
@@ -335,7 +361,9 @@ function AddFlow({
         })} ${
           reason instanceof NotOfferedNow
             ? t('agents.add.notOfferedNow')
-            : errorText(t, reason, '')
+            : reason instanceof ServiceManageRequired
+              ? t('agents.add.serviceManageRequired')
+              : errorText(t, reason, '')
         }`.trim(),
       );
     } finally {
@@ -598,7 +626,12 @@ function AddFlow({
               : t('agents.add.hint')}
           {typed > 0 ? t('agents.add.byId.count', { n: typed }) : null}
         </span>
-        <Button variant='outline' type='button' onClick={onClose}>
+        <Button
+          variant='outline'
+          type='button'
+          disabled={adding}
+          onClick={onCancel}
+        >
           {t('actions.cancel')}
         </Button>
         <Button
@@ -656,7 +689,8 @@ function SourceSection({
   readonly onAddById: (id: string) => ByIdNote | null;
   readonly onRemoveById: (key: string) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  const gap = useWordSpace();
   const searching = query.trim() !== '';
   const models = source.models.filter((model) => matchesModel(model, query));
   const shown = showAll ? models : models.slice(0, MODELS_SHOWN);
@@ -825,7 +859,8 @@ function SourceSection({
               <span className='min-w-0 flex-1'>
                 {name}
                 <span className='mt-0.5 block text-xs text-muted-foreground'>
-                  {t('agents.add.addedAs')}{' '}
+                  {t('agents.add.addedAs')}
+                  {gap}
                   <button
                     type='button'
                     className='text-primary hover:underline'
@@ -865,7 +900,8 @@ function SourceSection({
                 {name}
                 {model.agent ? (
                   <span className='mt-0.5 block text-xs'>
-                    {t('agents.add.existingAgent')}{' '}
+                    {t('agents.add.existingAgent')}
+                    {gap}
                     <button
                       type='button'
                       className='text-primary hover:underline'
@@ -954,7 +990,8 @@ function SourceSection({
                       : 'text-muted-foreground',
                   )}
                 >
-                  {t(on ? 'agents.add.willEnable' : 'agents.add.existingAgent')}{' '}
+                  {t(on ? 'agents.add.willEnable' : 'agents.add.existingAgent')}
+                  {gap}
                   <button
                     type='button'
                     className='text-primary hover:underline'
@@ -1039,7 +1076,7 @@ function AddById({
   readonly startOpen: boolean;
   readonly onAdd: (id: string) => ByIdNote | null;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [open, setOpen] = useState(startOpen);
   const [value, setValue] = useState('');
   const [note, setNote] = useState<ByIdNote | null>(null);
@@ -1145,7 +1182,7 @@ function NoMatch({
   readonly ask: boolean;
   readonly onAdd: (source: Source) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   if (targets.length === 0)
     return (
       <p
@@ -1200,7 +1237,7 @@ function DefaultsHeader({
 }: {
   readonly kind: AgentKindName;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const rows = kind === 'chat' ? CHAT_DEFAULTS : CODING_DEFAULTS;
   return (
     <>
@@ -1223,7 +1260,7 @@ function DefaultsHeader({
 }
 
 function Defaults({ kind }: { readonly kind: AgentKindName }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const rows = kind === 'chat' ? CHAT_DEFAULTS : CODING_DEFAULTS;
   return (
     <dl className='grid grid-cols-1 gap-x-3 gap-y-1.5 px-3 py-3 text-sm sm:grid-cols-[8rem_1fr] sm:pl-9'>

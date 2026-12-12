@@ -1,20 +1,26 @@
 /**
- * The agents, Chat Agents and Coding Agents in one table: a search box, the type filter (all, Chat Agent, Coding
- * Agent), the state filter (enabled or disabled) and "Add agent" (`add-agent.tsx`). A row shows the agent's name with
- * its kind badge and model id, its source (the model service, or the coding tool and where it can
- * run now), its default reasoning effort and its state. Managers act from the row menu and viewers can open settings.
+ * The agents, Chat Agents and Coding Agents in one table, below the team default Agent (`team-default.tsx`): a search
+ * box, the type filter (all, Chat Agent, Coding Agent), the state filter (enabled or disabled), and "Add agent"
+ * (`add-agent.tsx`) among the page's actions. A row shows the agent's name with its kind badge, a "Team default" tag
+ * on the team default, and its model id, its source (the model service, or the coding tool and where it can run now),
+ * its default reasoning effort and its state. Clicking a row opens its settings; managers also act from the row menu.
  */
 import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
-import { SearchIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { BotIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { Fragment, useState, type ReactElement } from 'react';
 
 import type { AgentView } from '../../../shared/agents.js';
 import { agentsKeys } from '../../api/keys.js';
-import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
+import {
+  AgEmpty,
+  AgListSkeleton,
+  AgLoadError,
+} from '../../components/ag-states.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
+import { cn } from 'cn';
 import { Button } from '../../components/ui/button.js';
 import {
   InputGroup,
@@ -45,6 +51,23 @@ import {
 } from './agent-kind-utils.js';
 import { ordered, stateOf, type AgentState } from './agent-state.js';
 import { UnavailableTag } from './unavailable-tag.js';
+import { TeamDefaultBar } from './team-default.js';
+import { useTeamDefaultAgentId } from './team-default-state.js';
+import type { PageLayoutComponent, PageLayoutProps } from '../page-layout.js';
+
+const NAMESPACE = '@nocobase/app-plugin-agents';
+
+/** For a copy of the page from before it passed a layout: the actions above the list. */
+function InlineLayout({ actions, children }: PageLayoutProps): ReactElement {
+  return (
+    <Fragment>
+      {actions ? (
+        <div className='flex flex-wrap justify-end gap-2'>{actions}</div>
+      ) : null}
+      {children}
+    </Fragment>
+  );
+}
 
 const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
   enabled: 'green',
@@ -54,8 +77,13 @@ const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
 
 type KindFilter = 'all' | AgentKindName;
 
-export function RunnerAgentsSection(): ReactElement {
-  const { t } = useTranslation();
+export function RunnerAgentsSection({
+  layout: Layout = InlineLayout,
+}: {
+  /** The page frame, given "Add agent" for its header. */
+  readonly layout?: PageLayoutComponent;
+} = {}): ReactElement {
+  const { t } = useTranslation(NAMESPACE);
   const api = useAgentsApi();
   const canManage = useSetting('agents.agents', 'manage');
   const [shown, setShown] = useState<'enabled' | 'disabled'>('enabled');
@@ -68,7 +96,9 @@ export function RunnerAgentsSection(): ReactElement {
     queryFn: () => api.agents(),
   });
   useQuotaExpiry(agents.data ?? []);
+  const teamDefaultId = useTeamDefaultAgentId() ?? null;
   const needle = query.trim().toLowerCase();
+  const filtered = needle !== '' || kind !== 'all';
   const visible = (agents.data ?? []).filter(
     (agent) =>
       agent.status === shown &&
@@ -79,109 +109,149 @@ export function RunnerAgentsSection(): ReactElement {
           .toLowerCase()
           .includes(needle)),
   );
+  const addButton = canManage ? (
+    <Button onClick={() => setAdding(true)} data-testid='agents-available-open'>
+      <PlusIcon data-icon='inline-start' />
+      {t('agents.available.open')}
+    </Button>
+  ) : null;
+  const empty = agents.data?.length === 0;
   return (
-    <section className='min-w-0 space-y-3' aria-label={t('agents.title')}>
-      <div className='flex flex-wrap items-center gap-2'>
-        <InputGroup className='h-9 w-full sm:w-64'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('agents.search')}
-            aria-label={t('agents.search')}
-            data-testid='agents-search'
-          />
-        </InputGroup>
-        <Tabs
-          value={kind}
-          onValueChange={(value) =>
-            setKind(
-              value === 'chat' ? 'chat' : value === 'coding' ? 'coding' : 'all',
-            )
-          }
-        >
-          <TabsList aria-label={t('agents.kinds.filterLabel')}>
-            {(['all', 'chat', 'coding'] as const).map((value) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                data-testid={`agents-kind-${value}`}
-              >
-                {t(`agents.kinds.${value}`)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <div className='ml-auto flex flex-wrap items-center gap-2'>
-          <Tabs
-            value={shown}
-            onValueChange={(value) =>
-              setShown(value === 'disabled' ? 'disabled' : 'enabled')
-            }
-          >
-            <TabsList aria-label={t('agents.filterLabel')}>
-              <TabsTrigger value='enabled' data-testid='agents-filter-enabled'>
-                {t('agents.filters.enabledOnly')}
-              </TabsTrigger>
-              <TabsTrigger
-                value='disabled'
-                data-testid='agents-filter-disabled'
-              >
-                {t('agents.filters.disabled')}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {canManage ? (
-            <Button
-              onClick={() => setAdding(true)}
-              data-testid='agents-available-open'
+    <Layout actions={empty ? null : addButton}>
+      <section className='min-w-0 space-y-3' aria-label={t('agents.title')}>
+        {agents.data && !empty ? <TeamDefaultBar agents={agents.data} /> : null}
+        {empty ? null : (
+          <div className='flex flex-wrap items-center gap-2'>
+            <InputGroup className='h-9 w-full sm:w-64'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('agents.search')}
+                aria-label={t('agents.search')}
+                data-testid='agents-search'
+              />
+            </InputGroup>
+            <Tabs
+              value={kind}
+              onValueChange={(value) =>
+                setKind(
+                  value === 'chat'
+                    ? 'chat'
+                    : value === 'coding'
+                      ? 'coding'
+                      : 'all',
+                )
+              }
             >
-              {t('agents.available.open')}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-      {agents.isError && !agents.data ? (
-        <AgLoadError
-          title={t('agents.loadFailed')}
-          error={agents.error}
-          onRetry={() => void agents.refetch()}
-        />
-      ) : !agents.data ? (
-        <AgListSkeleton />
-      ) : visible.length === 0 ? (
-        <p
-          className='rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
-          data-testid='agents-none'
-        >
-          {t('agents.noneInFilter')}
-        </p>
-      ) : (
-        <AgentTable agents={ordered(visible)} onEdit={setEditing} />
-      )}
-      <AgentDialog agent={editing} onClose={() => setEditing(null)} />
-      {canManage ? (
-        <AddAgent
-          open={adding}
-          onClose={() => setAdding(false)}
-          agents={agents.data ?? []}
-          onEdit={setEditing}
-        />
-      ) : null}
-    </section>
+              <TabsList aria-label={t('agents.kinds.filterLabel')}>
+                {(['all', 'chat', 'coding'] as const).map((value) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    data-testid={`agents-kind-${value}`}
+                  >
+                    {t(`agents.kinds.${value}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            <div className='ml-auto flex flex-wrap items-center gap-2'>
+              <Tabs
+                value={shown}
+                onValueChange={(value) =>
+                  setShown(value === 'disabled' ? 'disabled' : 'enabled')
+                }
+              >
+                <TabsList aria-label={t('agents.filterLabel')}>
+                  <TabsTrigger
+                    value='enabled'
+                    data-testid='agents-filter-enabled'
+                  >
+                    {t('agents.filters.enabledOnly')}
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value='disabled'
+                    data-testid='agents-filter-disabled'
+                  >
+                    {t('agents.filters.disabled')}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+          </div>
+        )}
+        {agents.isError && !agents.data ? (
+          <AgLoadError
+            title={t('agents.loadFailed')}
+            error={agents.error}
+            onRetry={() => void agents.refetch()}
+          />
+        ) : !agents.data ? (
+          <AgListSkeleton />
+        ) : empty ? (
+          <AgEmpty
+            icon={<BotIcon />}
+            title={t('agents.emptyTitle')}
+            description={
+              canManage
+                ? t('agents.emptyDescription')
+                : t('agents.emptyReadOnly')
+            }
+            action={addButton}
+          />
+        ) : visible.length === 0 ? (
+          <div
+            className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
+            data-testid='agents-none'
+          >
+            <p>{filtered ? t('agents.noMatch') : t('agents.noneInFilter')}</p>
+            {filtered ? (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => {
+                  setQuery('');
+                  setKind('all');
+                }}
+              >
+                {t('agents.clearFilters')}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <AgentTable
+            agents={ordered(visible)}
+            teamDefaultId={teamDefaultId}
+            onEdit={setEditing}
+          />
+        )}
+        <AgentDialog agent={editing} onClose={() => setEditing(null)} />
+        {canManage ? (
+          <AddAgent
+            open={adding}
+            onClose={() => setAdding(false)}
+            agents={agents.data ?? []}
+            onEdit={setEditing}
+          />
+        ) : null}
+      </section>
+    </Layout>
   );
 }
 
 function AgentTable({
   agents,
+  teamDefaultId,
   onEdit,
 }: {
   readonly agents: readonly AgentView[];
+  readonly teamDefaultId: string | null;
   readonly onEdit: (agent: AgentView) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(NAMESPACE);
   return (
     <div className='min-w-0 max-w-full overflow-x-auto rounded-lg border'>
       <Table className='sm:min-w-[40rem]'>
@@ -202,7 +272,12 @@ function AgentTable({
         </TableHeader>
         <TableBody>
           {agents.map((agent) => (
-            <AgentRow key={agent.id} agent={agent} onEdit={onEdit} />
+            <AgentRow
+              key={agent.id}
+              agent={agent}
+              teamDefault={agent.id === teamDefaultId}
+              onEdit={onEdit}
+            />
           ))}
         </TableBody>
       </Table>
@@ -212,7 +287,7 @@ function AgentTable({
 
 /** What a row says of its reasoning effort: the level, or the model's or the tool's own default. */
 function useEffortLabel(): (agent: AgentView) => string {
-  const { t } = useTranslation();
+  const { t } = useTranslation(NAMESPACE);
   return (agent) =>
     agent.effort
       ? t(`agents.effort.${agent.effort}`, { defaultValue: agent.effort })
@@ -223,12 +298,14 @@ function useEffortLabel(): (agent: AgentView) => string {
 
 function AgentRow({
   agent,
+  teamDefault,
   onEdit,
 }: {
   readonly agent: AgentView;
+  readonly teamDefault: boolean;
   readonly onEdit: (agent: AgentView) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(NAMESPACE);
   const effortLabel = useEffortLabel();
   const state = stateOf(agent);
   const kind = kindOf(agent);
@@ -242,13 +319,30 @@ function AgentRow({
       data-testid={`agent-${agent.id}`}
       data-state={state}
       data-kind={kind}
-      className={quotaBlocked ? 'bg-destructive/5' : undefined}
+      className={cn('cursor-pointer', quotaBlocked && 'bg-destructive/5')}
+      onClick={(event) => {
+        // A button or link inside the row (the unavailable reason, a source link) does its own thing.
+        if (
+          event.target instanceof Element &&
+          event.target.closest('button, a') &&
+          event.currentTarget.contains(event.target.closest('button, a'))
+        )
+          return;
+        onEdit(agent);
+      }}
     >
       <TableCell className='w-full max-w-0 sm:w-auto sm:max-w-none'>
         <div className='min-w-0 leading-tight'>
-          <div className='flex min-w-0 items-center gap-2'>
-            <span className='truncate font-medium'>{agent.name}</span>
+          <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
+            <span className='max-w-full truncate font-medium'>
+              {agent.name}
+            </span>
             <KindBadge kind={kind} />
+            {teamDefault ? (
+              <AgTag tone='violet' data-testid='agent-team-default'>
+                {t('agents.teamDefault.badge')}
+              </AgTag>
+            ) : null}
           </div>
           {modelId ? (
             <div
@@ -292,7 +386,11 @@ function AgentRow({
           ) : null}
         </div>
       </TableCell>
-      <TableCell className='text-right'>
+      {/* The menu and its confirmation are portalled, but their clicks still bubble to the row through React. */}
+      <TableCell
+        className='text-right'
+        onClick={(event) => event.stopPropagation()}
+      >
         {agent.canEdit ? (
           <AgentRowMenu agent={agent} onEdit={() => onEdit(agent)} />
         ) : (

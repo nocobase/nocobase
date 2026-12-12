@@ -86,6 +86,8 @@ const zhCN: AgentsResource = {
     INVALID_INPUT: '部分内容无效。',
     SECRETS_KEY_MISSING:
       '无法保存或查看变量：服务器未配置密钥。请联系管理员在应用配置中设置 secrets.keys。',
+    AGENT_TEAM_DEFAULT:
+      '这个 Agent 是团队默认 Agent，请先在上方选择其他团队默认 Agent。',
   },
   command: {
     copy: '复制',
@@ -199,6 +201,11 @@ const zhCN: AgentsResource = {
       runners_one: '{{count}} 个运行环境',
       runners_other: '{{count}} 个运行环境',
     },
+    clearFilters: '清除筛选',
+    emptyDescription:
+      '从模型服务添加 Chat Agent，或从运行环境检测到的编码工具添加 Coding Agent。',
+    emptyReadOnly: '还没有添加 Agent，请联系管理员添加。',
+    noMatch: '没有符合搜索或筛选条件的 Agent。',
   },
   agentSkills: {
     title: '技能',
@@ -567,6 +574,21 @@ const zhCN: AgentsResource = {
   ...skillsZhCN,
   ...runWaitZhCN,
   access: accessZhCN.access,
+  format: {
+    accountWindow: '账户',
+    days: '{{count}}天',
+    hours: '{{count}}小时',
+    minutes: '{{count}}分钟',
+    seconds: '{{count}}秒',
+    hoursMinutes: '{{hours}}小时{{minutes}}分',
+    minutesSeconds: '{{minutes}}分{{seconds}}秒',
+  },
+  pagination: {
+    previous: '上一页',
+    next: '下一页',
+    page: '第 {{page}} / {{pages}} 页',
+    total: '共 {{count}} 项',
+  },
 };
 
 const withShell: AgentsResource & typeof shellZhCN = {

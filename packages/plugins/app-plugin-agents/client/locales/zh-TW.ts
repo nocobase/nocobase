@@ -80,6 +80,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '某些值無效。',
     SECRETS_KEY_MISSING:
       '無法儲存或顯示變數：伺服器沒有金鑰。要求管理員在應用程式設定中設定secrets.keys。',
+    AGENT_TEAM_DEFAULT:
+      '這個 Agent 是團隊預設 Agent，請先在上方選擇其他團隊預設 Agent。',
   },
   command: {
     copy: '複製指令',
@@ -490,6 +492,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       doneEnable_one: '已啟用 {{count}} 個 Agent。',
       doneEnable_other: '已啟用 {{count}} 個 Agent。',
       doneMixed: '已新增 {{create}} 個，已啟用 {{enable}} 個 Agent。',
+      serviceManageRequired:
+        '該模型服務尚未提供這個模型，新增它需要模型服務管理權限。',
     },
     menu: {
       label: '操作',
@@ -529,13 +533,22 @@ const zhTW: LocaleResource<typeof enUS> = {
       deleteDescription:
         '刪除後無法復原。之後可以在「新增 Agent」中重新新增此模型。如果只是暫時不用，建議改為停用。',
       deleted: '已刪除 {{name}}',
+      nameRequired: '請填寫名稱。',
     },
     teamDefault: {
       label: '團隊預設 Agent',
-      none: '無',
+      none: '不設定（自動使用第一個可用的 Chat Agent）',
       hint: '成員沒有選擇自己的預設 Agent 時，新會話交給它。只有已啟用、所有成員都能對話的 Agent 可以作為團隊預設。',
       saved: '已儲存團隊預設 Agent',
+      badge: '團隊預設',
+      stale: '已不符合條件',
+      loadFailed: '無法載入團隊預設 Agent',
     },
+    clearFilters: '清除篩選',
+    emptyDescription:
+      '從模型服務新增 Chat Agent，或從執行環境偵測到的編碼工具新增 Coding Agent。',
+    emptyReadOnly: '尚未新增 Agent，請聯絡管理員新增。',
+    noMatch: '沒有符合搜尋或篩選條件的 Agent。',
   },
   agentSkills: {
     title: '技能',
@@ -989,6 +1002,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       usedPercent: '{{percent}}% 使用',
       noUsage: '暫無額度資料',
       hint: '已知重置時間到點或工具回報額度未用完時自動解除；手動清除前請確認額度已恢復。只有執行環境擁有者和管理員才能清除標記。',
+      ceilingSaved: '已儲存：{{tool}} 使用率達到 {{value}}% 時暫停接單',
+      ceilingRemoved: '已移除 {{tool}} 的暫停接單門檻',
     },
     workspaces: {
       paused: '新工作暫停，直到磁碟空間恢復。現有執行仍在繼續。',
@@ -1163,6 +1178,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       offHint: '關閉：此工具的工作不會傳送到此執行環境。',
       enableLabel: '在 {{name}} 上執行 {{tool}}',
       version: '版本 {{version}}',
+      redetectRequested: '已請求 {{name}} 重新偵測編碼工具',
     },
     trust: {
       isolationHint:
@@ -1214,6 +1230,17 @@ const zhTW: LocaleResource<typeof enUS> = {
       confirm: '刪除',
       done: '已刪除 {{name}}',
     },
+    filters: {
+      allSharing: '全部使用範圍',
+      allStatuses: '全部狀態',
+      allTools: '全部編碼工具',
+      clear: '清除篩選',
+      sharing: '使用範圍',
+      status: '狀態',
+      tool: '編碼工具',
+    },
+    noMatch: '沒有符合搜尋或篩選條件的執行環境。',
+    search: '搜尋名稱、機器或擁有者',
   },
   connect: {
     manual: '或自行安裝',
@@ -1943,6 +1970,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       testNeedsModel: '檢查型號以測試連線。',
       openCodeHint:
         'OpenCode 會在每個請求中傳送 x-opencode-session（每段對話一個工作階段 ID）。它透過各模型系列專用的 API 提供服務：DeepSeek、GLM、Kimi 和 MiMo 使用 DeepSeek 或 OpenAI-compatible 介面；Claude、MiniMax 和 Qwen 使用 Anthropic；GPT 和 Grok 使用 OpenAI。請依需求新增各型別的服務，並全部使用此基底 URL。',
+      baseUrlMissing: '請填寫供應商 API 位址。',
     },
     models: {
       title: '模型',
@@ -1983,7 +2011,17 @@ const zhTW: LocaleResource<typeof enUS> = {
         embedding: '{{count}} 嵌入',
         rerank: '{{count}} 重新排名',
       },
+      dimensionsInvalid: '請輸入 1 到 8192 之間的整數，或留空。',
     },
+    filters: {
+      allProviders: '全部供應商',
+      allStatuses: '全部狀態',
+      clear: '清除篩選',
+      provider: '供應商',
+      status: '狀態',
+    },
+    noMatch: '沒有符合搜尋或篩選條件的模型服務。',
+    search: '搜尋名稱、位址或供應商',
   },
   prices: {
     kinds: {
@@ -2199,6 +2237,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       version: '版本',
       agents: '代理',
       updated: '已更新',
+      global: '全域附件',
     },
     versions: {
       title: '版本',
@@ -2213,7 +2252,25 @@ const zhTW: LocaleResource<typeof enUS> = {
       restoreDescription:
         '再次儲存為最新版本；Agents在下次執行環境會得到它。不會遺失任何內容：目前版本保留在歷史記錄中。',
       restored: '將版本 {{version}} 還原為版本 {{current}}。',
+      binaryFile: '[二進位檔案 · {{size}} · {{hash}}]',
+      executableFile: '[可執行]',
+      loadFailed: '無法載入版本',
+      compareFailed: '無法載入要比較的版本',
     },
+    filters: {
+      all: '全部技能',
+      global: '已全域附加',
+      notGlobal: '未全域附加',
+      label: '全域附件',
+      clear: '清除篩選',
+    },
+    globalMounted: '全域',
+    newForbidden: '你不能新增技能',
+    newForbiddenHint: '新增技能需要技能管理權限，請聯絡管理員。',
+    noMatch: '沒有符合搜尋或篩選條件的技能。',
+    search: '搜尋名稱或描述',
+    globalLoadFailed: '無法載入技能的全域附加狀態',
+    globalUnknown: '未知',
   },
   runWait: {
     capacity:
@@ -2363,6 +2420,21 @@ const zhTW: LocaleResource<typeof enUS> = {
       none: '你最近 30 天沒有執行。',
       loadFailed: '無法載入你的用量',
     },
+  },
+  format: {
+    accountWindow: '帳戶',
+    days: '{{count}}天',
+    hours: '{{count}}小時',
+    minutes: '{{count}}分鐘',
+    seconds: '{{count}}秒',
+    hoursMinutes: '{{hours}}小時{{minutes}}分',
+    minutesSeconds: '{{minutes}}分{{seconds}}秒',
+  },
+  pagination: {
+    previous: '上一頁',
+    next: '下一頁',
+    page: '第 {{page}} / {{pages}} 頁',
+    total: '共 {{count}} 項',
   },
 };
 

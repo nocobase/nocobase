@@ -149,6 +149,7 @@ const skillsEnUS = {
       version: 'Version',
       agents: 'Agents',
       updated: 'Updated',
+      global: 'Global',
     },
     versions: {
       title: 'Versions',
@@ -163,7 +164,26 @@ const skillsEnUS = {
       restoreDescription:
         'It is saved again as the newest version; agents get it on their next run. Nothing is lost: the current version stays in the history.',
       restored: 'Restored version {{version}} as version {{current}}.',
+      binaryFile: '[binary · {{size}} · {{hash}}]',
+      executableFile: '[executable]',
+      loadFailed: 'Could not load the versions',
+      compareFailed: 'Could not load this version to compare',
     },
+    filters: {
+      all: 'All skills',
+      global: 'Attached globally',
+      notGlobal: 'Not attached globally',
+      label: 'Global attachment',
+      clear: 'Clear filters',
+    },
+    globalMounted: 'Global',
+    newForbidden: 'You cannot create skills',
+    newForbiddenHint:
+      'Creating a skill needs permission to manage skills. Ask an administrator.',
+    noMatch: 'No skill matches the search or filters.',
+    search: 'Search name or description',
+    globalLoadFailed: 'Could not load which skills are attached globally',
+    globalUnknown: 'Unknown',
   },
 };
 

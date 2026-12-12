@@ -1,26 +1,36 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 /**
  * Route `/skills/new`: a new skill, written in the same workbench as an existing one, over the library. It starts from
  * a template: front matter naming (`name`, the skill's directory) and describing it, and the sections a skill usually
  * has. Files and folders can be added before it is created. "Create" saves version 1 and opens the skill's page; the
  * front matter's problems, the browser's and the server's (a name another skill has), are listed above the source.
+ * Creating needs managing skills, as the route itself does: who only reads skills is told so instead of a workbench
+ * whose "Create" would be refused. Leaving with a draft asks first (`leave-guard.tsx`).
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { LockIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import type { SkillFrontMatterProblem } from '../../../shared/skills.js';
 import { agentsKeys } from '../../api/keys.js';
 import { PageContainer } from '../../components/page-container.js';
 import { PageHeader } from '../../components/page-header.js';
+import { AgListSkeleton } from '../../components/ag-states.js';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '../../components/ui/alert.js';
+import { useLeaveGuard } from './leave-guard.js';
 import { Button } from '../../components/ui/button.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { useNotify } from '../../hooks/use-notify.js';
 import { useSkillsListPath } from './paths.js';
 import { filesInput, SKILL_MD, skillTemplate } from './workbench/model.js';
-import { DiscardDialog } from './workbench/discard-dialog.js';
 import { SkillWorkbench } from './workbench/skill-workbench.js';
 import {
   checkDraft,
@@ -30,6 +40,45 @@ import {
 
 /** Create a skill from its workbench draft and open the saved skill. */
 export function NewSkill(): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  const access = useCan({
+    resource: { type: 'settings', id: 'agents.skills' },
+    action: 'manage',
+  });
+  const listPath = useSkillsListPath();
+  usePageBreadcrumb([
+    { label: t('skills.title'), to: listPath },
+    { label: t('skills.newTitle') },
+  ]);
+  if (access.isPending)
+    return (
+      <PageContainer>
+        <AgListSkeleton rows={4} />
+      </PageContainer>
+    );
+  if (!access.can)
+    return (
+      <PageContainer>
+        <Alert data-testid='skill-new-forbidden'>
+          <LockIcon />
+          <AlertTitle>{t('skills.newForbidden')}</AlertTitle>
+          <AlertDescription>{t('skills.newForbiddenHint')}</AlertDescription>
+        </Alert>
+        <Button
+          variant='outline'
+          size='sm'
+          className='w-fit'
+          nativeButton={false}
+          render={<Link to={listPath} />}
+        >
+          {t('skills.backToList')}
+        </Button>
+      </PageContainer>
+    );
+  return <NewSkillWorkbench />;
+}
+
+function NewSkillWorkbench(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
@@ -53,8 +102,8 @@ export function NewSkill(): ReactElement {
     readonly content: string;
     readonly problems: readonly SkillFrontMatterProblem[];
   } | null>(null);
-  const [leaving, setLeaving] = useState(false);
   const listPath = useSkillsListPath();
+  const guard = useLeaveGuard(state.dirty);
   const leave = () => void navigate(listPath);
   const check = checkDraft(state.draft, state.uploading);
   const serverProblems =
@@ -66,6 +115,7 @@ export function NewSkill(): ReactElement {
         files: filesInput(state.draft),
       }),
     onSuccess: (skill) => {
+      guard.release();
       notify.success(t('skills.created', { name: skill.name }));
       void queryClient.invalidateQueries({ queryKey: agentsKeys.skills });
       void navigate(`${listPath}/${encodeURIComponent(skill.id)}`, {
@@ -82,10 +132,6 @@ export function NewSkill(): ReactElement {
       notify.error(error);
     },
   });
-  usePageBreadcrumb([
-    { label: t('skills.title'), to: listPath },
-    { label: t('skills.newTitle') },
-  ]);
   return (
     <PageContainer>
       <PageHeader
@@ -96,7 +142,7 @@ export function NewSkill(): ReactElement {
             <Button
               variant='outline'
               disabled={create.isPending}
-              onClick={() => (state.dirty ? setLeaving(true) : leave())}
+              onClick={leave}
             >
               {t('actions.cancel')}
             </Button>
@@ -118,11 +164,7 @@ export function NewSkill(): ReactElement {
         saved={null}
         serverProblems={serverProblems}
       />
-      <DiscardDialog
-        open={leaving}
-        onKeep={() => setLeaving(false)}
-        onDiscard={leave}
-      />
+      {guard.dialog}
     </PageContainer>
   );
 }
