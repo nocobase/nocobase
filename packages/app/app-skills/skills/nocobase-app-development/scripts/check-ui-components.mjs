@@ -84,7 +84,7 @@ const widgetRoles = new Set([
 // Unsaved input in a create or edit form (T3.9 in references/frontend/ui-rules.md): the route overlay asks "Discard changes?" before every way
 // out. A FeedbackForm with values and savedValues lets it compare with what is saved, a restored draft included.
 const formReplacement =
-  "FeedbackForm (#components/feedback-form) with values={form.getValues} and savedValues={the stored or blank values}, so its route overlay asks before discarding the input, a restored draft included (T3.9 in references/frontend/ui-rules.md); a search form takes role='search'";
+  "FeedbackForm (#components/feedback-form) with values={form.getValues} and savedValues={the stored or blank values}, so its route overlay asks before discarding the input, a restored draft included (T3.9 in references/frontend/ui-rules.md); a search form takes role='search'. See ui-reference/form-dialog.tsx, wizard.tsx for multi-step forms and master-detail.tsx for detail rows";
 const feedbackFormValues =
   'values={form.getValues} (or values={() => values} for a form kept in useState) and savedValues={the stored or blank values, never the restored draft} on this FeedbackForm, so its route overlay asks before discarding the input, a restored draft or a changed Select included (T3.9 in references/frontend/ui-rules.md)';
 const feedbackFormSpread =
@@ -203,9 +203,12 @@ export function inspectSource(parser, text, file, root) {
     }
   }
   const parents = new WeakMap();
+  const tableComponents = new Set();
   const emptyExpressions = new Map();
   const parentOf = (node) => parents.get(node);
   (function index(node) {
+    if (node.type === 'JSXOpeningElement' && node.name.name === 'DataTable')
+      tableComponents.add(containingComponent(node));
     if (
       node.type === 'JSXExpressionContainer' &&
       node.expression.type === 'JSXEmptyExpression'
@@ -227,21 +230,30 @@ export function inspectSource(parser, text, file, root) {
   // Namespace imports of @nocobase/app-client, for `App.useNavigationGuard(...)`.
   const guardNamespaces = new Set();
   const leaveHooks = new Set();
-  // A plain <form> is a create or edit form when it holds React Hook Form fields or renders in a route overlay; a chat
-  // composer or a filter bar elsewhere is left alone.
+  // Overlay and hook forms also require the non-waivable unsaved-input check.
   let usesOverlay = false;
   // A tool form on a page of its own (an extraction prompt, a calculator) has nothing saved to compare with.
   let rendersPage = false;
   // FeedbackForm's own implementation renders the one plain <form> the rule points everyone else to.
-  const definesFeedbackForm = /\bfunction FeedbackForm\b/.test(text);
+  const definesFeedbackForm = program.body.some(
+    (statement) => statementDeclaration(statement)?.id?.name === 'FeedbackForm',
+  );
   // Local names bound to an input primitive, including aliases.
   const inputs = new Set();
   // Local names of the Badge primitive and of input primitives that render a native field (T1.4, V1).
   const badges = new Set();
   const validatingInputs = new Set();
   // A business page: under a `pages` directory. Shared components (StatusBadge itself) may use Badge.
-  const onPage = relative(root, file).split(sep).includes('pages');
-  const definesStatusBadge = /\bfunction StatusBadge\b/.test(text);
+  const localPath = relative(root, file).split(sep).join('/');
+  const onPage = localPath.split('/').includes('pages');
+  // The registry's own table, attachment previews, prerequisite checklist and diagram nodes render their parts.
+  const rendersParts =
+    /\/components\/(?:data-table\/data-table|attachment-list|file-(?:upload|preview)-field|flow-diagram|setup-readiness)\.tsx$/.test(
+      localPath,
+    );
+  const definesStatusBadge = program.body.some(
+    (statement) => statementDeclaration(statement)?.id?.name === 'StatusBadge',
+  );
   for (const statement of program.body) {
     if (statement.type !== 'ImportDeclaration') continue;
     const specifier = statement.source.value;
@@ -492,19 +504,339 @@ export function inspectSource(parser, text, file, root) {
       return null;
     return objectKeys(declaration.init, seen);
   }
+  // Restrict a repeated item to JSX returned by the map callback itself, including block returns.
+  // A menu, a list of labels or a set of field definitions can have ids just like records.
+  function recordList(node) {
+    let returned = parentOf(node);
+    while (
+      [
+        'ParenthesizedExpression',
+        'ConditionalExpression',
+        'LogicalExpression',
+      ].includes(parentOf(returned)?.type)
+    )
+      returned = parentOf(returned);
+    let fn = parentOf(returned);
+    if (fn?.type === 'ReturnStatement') {
+      while (fn && !isFunction(fn)) fn = parentOf(fn);
+    }
+    if (!fn || !isFunction(fn)) return;
+    const call = parentOf(fn);
+    if (
+      call?.type !== 'CallExpression' ||
+      !isMember(call.callee) ||
+      call.callee.property.name !== 'map' ||
+      call.arguments[0] !== fn
+    )
+      return;
+    const [item] = fn.params;
+    if (!item) return;
+    const collection = call.callee.object;
+    const name = isMember(collection)
+      ? collection.property.name
+      : collection.name;
+    const words = name?.replace(/([a-z])([A-Z])/g, '$1_$2');
+    if (
+      /(?:^|_)(?:nav|navigation|links|menus?|options|tabs|tags|chips|labels|steps|filters|metrics|columns|fields|actions|breadcrumbs|shortcuts|features|checks)(?:_?items)?$/i.test(
+        words,
+      )
+    )
+      return;
+    for (
+      let ancestor = parentOf(call);
+      ancestor;
+      ancestor = parentOf(ancestor)
+    ) {
+      if (ancestor.type !== 'JSXElement') continue;
+      const opening = ancestor.openingElement;
+      if (
+        /^(nav|dl|select|datalist|FeedbackForm|.*(?:Menu|Tabs|Select|Combobox|Listbox).*)$/.test(
+          sourceText(opening.name),
+        ) ||
+        ['navigation', 'menu', 'listbox', 'tablist', 'status', 'tree'].includes(
+          literal(attribute(opening, 'role')?.value),
+        )
+      )
+        return;
+    }
+    const fields = new Set();
+    if (item.type === 'ObjectPattern') {
+      for (const property of item.properties)
+        if (property.type === 'Property') fields.add(propertyName(property));
+    } else if (isIdentifier(item)) {
+      (function read(child) {
+        if (isMember(child) && child.object.name === item.name)
+          fields.add(child.property.name);
+        forEachChild(child, read);
+      })(fn.body);
+    }
+    // Links, state transitions, file previews and schema metadata are embedded UI, not record collections.
+    const hasField = (...names) => names.some((key) => fields.has(key));
+    const onlyFields = (...keys) =>
+      fields.size === keys.length && keys.every((key) => fields.has(key));
+    // Action availability, transition timelines and relation definitions describe one record.
+    if (
+      (node.name.name === 'li' &&
+        (onlyFields('name', 'title', 'blockers') ||
+          onlyFields('name', 'allowed', 'blockers') ||
+          onlyFields('key', 'node') ||
+          onlyFields('id', 'actorId', 'at', 'from', 'event'))) ||
+      (node.name.name === 'section' && onlyFields('name', 'target', 'many'))
+    )
+      return;
+    // Static action panels have labels and buttons even when there is no underlying record.
+    if (
+      node.name.name === 'Card' &&
+      onlyFields('id', 'title', 'hint', 'actions') &&
+      isIdentifier(collection)
+    ) {
+      const init = lexicalDeclaration(collection)?.init;
+      const value = init?.type === 'TSAsExpression' ? init.expression : init;
+      if (value?.type === 'ArrayExpression') return;
+    }
+    // Unsaved detail lines use the map index as their key and bind an input to the line.
+    const index = fn.params[1];
+    if (
+      isIdentifier(item) &&
+      isIdentifier(index) &&
+      attribute(node, 'key')?.value?.expression?.name === index.name &&
+      !hasField('id', 'title', 'status') &&
+      parentOf(node).children.some((child) => {
+        const input = child.openingElement;
+        if (input?.name.name !== 'Input' || !attribute(input, 'onChange'))
+          return false;
+        const value = attribute(input, 'value')?.value?.expression;
+        return isMember(value) && value.object.name === item.name;
+      })
+    )
+      return;
+    // A conversation interleaves event text with authored messages in the same map.
+    if (
+      name === 'thread' &&
+      node.name.name === 'li' &&
+      ['kind', 'text', 'author', 'body'].every((key) => fields.has(key)) &&
+      !hasField('title', 'status')
+    )
+      return;
+    if (
+      hasField(
+        'href',
+        'to',
+        'path',
+        'pathname',
+        'fromStatus',
+        'toStatus',
+        'filename',
+        'tableName',
+        'references',
+      )
+    )
+      return;
+    if (
+      parentOf(node).children.some(
+        (child) =>
+          child.type === 'JSXElement' &&
+          /Tree$/.test(child.openingElement.name.name),
+      )
+    )
+      return;
+    if (
+      fields.has('label') &&
+      [...fields].every((key) =>
+        ['id', 'key', 'label', 'value', 'icon', 'disabled'].includes(key),
+      )
+    )
+      return;
+    // Plain metadata tables can also iterate rows with keys. Require a business field for table rows.
+    if (
+      ['tr', 'TableRow'].includes(node.name.name) &&
+      !hasField(
+        'title',
+        'orderNo',
+        'amount',
+        'price',
+        'createdAt',
+        'updatedAt',
+      ) &&
+      !(fields.has('id') && fields.has('name'))
+    )
+      return;
+    if (
+      hasField('id', 'title', 'status') ||
+      (fields.has('name') &&
+        isMember(attribute(node, 'key')?.value?.expression)) ||
+      (fields.size &&
+        /(?:records|rows|results|entries|notes|orders|items|data)$/i.test(name))
+    )
+      report(
+        node,
+        sourceText(node.name),
+        'DataTable with renderCard for record lists (see ui-reference/list.tsx)',
+      );
+  }
+
+  // Pair a controlled field with a submit action in the same component. A footer can submit a FeedbackForm
+  // by id from outside it, so it is the field that must be outside the form.
+  const controlled = new Map();
+  const submits = new Set();
+  const inferredSubmits = new Set();
+  function insideForm(node) {
+    for (let p = parentOf(node); p; p = parentOf(p)) {
+      if (p.type !== 'JSXElement') continue;
+      const opening = p.openingElement;
+      if (opening === node) continue;
+      if (
+        ['form', 'FeedbackForm'].includes(sourceText(opening.name)) ||
+        literal(attribute(opening, 'role')?.value) === 'search' ||
+        literal(attribute(opening, 'data-slot')?.value) ===
+          'data-table-condition-form'
+      )
+        return true;
+    }
+    return false;
+  }
+
+  function containingComponent(node) {
+    let component = node;
+    while (parentOf(component)) {
+      const parent = parentOf(component);
+      if (
+        isFunction(component) &&
+        !(
+          parent.type === 'CallExpression' &&
+          isMember(parent.callee) &&
+          parent.callee.property.name === 'map'
+        )
+      )
+        break;
+      component = parent;
+    }
+    return component;
+  }
+
+  // Inspect the handler or the calls it makes directly. Passing a save callback to a dialog,
+  // opening a create page and confirming a deletion do not submit the current input.
+  function clickTargets(handler) {
+    if (!handler) return [];
+    if (!isFunction(handler)) return [handler];
+    const expressions =
+      handler.body.type === 'BlockStatement'
+        ? handler.body.body.map((statement) =>
+            statement.type === 'ReturnStatement'
+              ? statement.argument
+              : statement.expression,
+          )
+        : [handler.body];
+    const targets = [];
+    for (let expression of expressions) {
+      while (
+        expression?.type === 'AwaitExpression' ||
+        expression?.type === 'UnaryExpression'
+      )
+        expression = expression.argument;
+      if (expression?.type === 'CallExpression')
+        targets.push(expression.callee);
+    }
+    return targets;
+  }
+
+  function impliesSubmit(node) {
+    const targets = clickTargets(attribute(node, 'onClick')?.value?.expression);
+    const names = targets.map((target) =>
+      isMember(target) ? target.property.name : target.name,
+    );
+    if (
+      names.some((name) =>
+        /^(?:submit|save|finish|(?:on|handle)(?:Submit|Save|Finish))(?:$|[A-Z_])/.test(
+          name,
+        ),
+      )
+    )
+      return true;
+    if (names.some((name) => /^(?:open|confirm)(?:$|[A-Z_])/.test(name)))
+      return false;
+    if (
+      targets.some(
+        (target) =>
+          isMember(target) &&
+          target.object.name === 'mutation' &&
+          target.property.name === 'mutate',
+      )
+    )
+      return true;
+
+    // Match the full static caption. A partial label or a translation key cannot establish submission.
+    const caption = parentOf(node).children.map((child) =>
+      child.type === 'JSXText' ? child.value : literal(child),
+    );
+    return (
+      caption.every((part) => part !== undefined) &&
+      /^(?:Save|Submit|Finish|Create|提交|保存|完成|创建)$/.test(
+        caption.join('').trim(),
+      )
+    );
+  }
+
+  function inspectFormControl(node, tag, type) {
+    const input =
+      /^(input|textarea|select|Input|Textarea|InputGroupInput|InputGroupTextarea|Select|NativeSelect|Checkbox|Switch|RadioGroup|DatePicker)$/.test(
+        tag,
+      ) || validatingInputs.has(tag);
+    const button = /^(button|Button|PendingButton|SubmitButton)$/.test(tag);
+    if ((!input && !button) || insideForm(node) || type === 'search') return;
+    const component = containingComponent(node);
+    if (
+      input &&
+      (attribute(node, 'value') || attribute(node, 'checked')) &&
+      ['onChange', 'onValueChange', 'onCheckedChange'].some((name) =>
+        attribute(node, name),
+      )
+    ) {
+      // List filters, search queries and instant toggles need an explicit submit.
+      const standalone =
+        tag === 'Switch' ||
+        (attribute(node, 'value')?.value?.expression?.name === 'query' &&
+          attribute(node, 'onChange')?.value?.expression?.name ===
+            'setQuery') ||
+        (tableComponents.has(component) &&
+          /^(?:select|Select|NativeSelect)$/.test(tag));
+      if (
+        !controlled.has(component) ||
+        (controlled.get(component).standalone && !standalone)
+      )
+        controlled.set(component, { node, standalone });
+    }
+    if (!button) return;
+    if (type === 'submit' || tag === 'SubmitButton') submits.add(component);
+    else if (impliesSubmit(node)) inferredSubmits.add(component);
+  }
+
   function visit(node) {
     if (node.type === 'JSXOpeningElement') {
       const tag = sourceText(node.name);
       // Only a statically known type is checked; `type={kind}` and spread props are left to source review.
       const type = literal(attribute(node, 'type')?.value)?.toLowerCase();
       const dateReplacement = dateTypes.get(type);
+      if (
+        !tableComponents.size &&
+        !rendersParts &&
+        /^(li|article|Card|div|section|tr|TableRow)$/.test(tag)
+      )
+        recordList(node);
+      inspectFormControl(node, tag, type);
       if (tag === 'form') {
         if (
           !definesFeedbackForm &&
-          (usesHookForm || usesOverlay) &&
+          !insideForm(node) &&
           literal(attribute(node, 'role')?.value) !== 'search'
         )
-          report(node, tag, formReplacement, undefined, false);
+          report(
+            node,
+            tag,
+            formReplacement,
+            undefined,
+            !(usesHookForm || usesOverlay),
+          );
       } else if (
         tag === 'FeedbackForm' &&
         !definesFeedbackForm &&
@@ -1018,6 +1350,7 @@ export function inspectSource(parser, text, file, root) {
         if (item.type === 'JSXOpeningElement') return item;
       return node;
     };
+    const classes = new Map();
     const checkString = (node, value, inStyle) => {
       if (inStyle) {
         if (literalColor.test(value))
@@ -1029,11 +1362,19 @@ export function inspectSource(parser, text, file, root) {
           );
         return;
       }
+      const element = at(node);
       for (const token of value.split(/\s+/u)) {
         if (!token) continue;
         const utility = token
           .slice(token.lastIndexOf(':') + 1)
           .replace(/^!/u, '');
+        if (
+          element.type === 'JSXOpeningElement' &&
+          ['span', 'div'].includes(element.name.name)
+        ) {
+          if (!classes.has(element)) classes.set(element, []);
+          classes.get(element).push(utility);
+        }
         if (
           fixedColorClass.test(utility) ||
           (utility.includes('[') && literalColor.test(utility))
@@ -1129,10 +1470,71 @@ export function inspectSource(parser, text, file, root) {
       }
       forEachChild(node, walk);
     })(program);
+    for (const [node, tokens] of classes) {
+      if (
+        definesStatusBadge ||
+        tokens.some((token) =>
+          /^(?:size-|w-(?:full|screen)|p[ytb]?-(?:[3-9]|\d{2,})(?:\.|$))/.test(
+            token,
+          ),
+        ) ||
+        !tokens.some((token) =>
+          /^bg-(?!(?:background|muted|card|popover|transparent)(?:\/|$))/.test(
+            token,
+          ),
+        ) ||
+        !tokens.some((token) =>
+          /^text-(?:xs|sm|\[(?:\d|1[0-4])px\])$/.test(token),
+        ) ||
+        !tokens.some((token) =>
+          /^text-(?!xs$|sm$|\[\d+px\]|center|left|right|wrap|nowrap|ellipsis|balance|pretty)/.test(
+            token,
+          ),
+        )
+      )
+        continue;
+      const children = parentOf(node).children;
+      if (children.some((child) => child.type === 'JSXElement')) continue;
+      const values = children
+        .filter((child) => child.type === 'JSXExpressionContainer')
+        .map((child) => identifiers(child.expression))
+        .join(' ');
+      if (/\b(?:map|filter)\b/.test(values)) continue;
+      // Split identifiers only. Hint text and empty-state helpers describe the surrounding UI.
+      const words = values
+        .split(' ')
+        .filter((name) => !/Hint$|^emptyState$/.test(name))
+        .join(' ')
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
+      const enumValue =
+        /\b(?:status|state|type|priority|stage|level|category|severity|kind|phase|role|enum|badge|tone)\b/i.test(
+          words,
+        );
+      const pill =
+        tokens.includes('rounded-full') &&
+        (children.some(
+          (child) => child.type === 'JSXText' && child.value.trim(),
+        ) ||
+          /\blabel\b/i.test(values));
+      if (enumValue || pill)
+        report(
+          node,
+          node.name.name,
+          'StatusBadge with a tone for an enumerated value (T1.4, see ui-reference/status-badge.tsx and list.tsx)',
+        );
+    }
   }
   inspectActionColumns();
   inspectStyling();
   visit(program);
+  for (const [component, { node: field, standalone }] of controlled) {
+    if (
+      submits.has(component) ||
+      (!standalone && inferredSubmits.has(component))
+    )
+      report(field, sourceText(field.name), formReplacement);
+  }
   for (const exception of exceptions.values()) {
     if (!exception.used)
       findings.push({
@@ -1147,10 +1549,11 @@ export function inspectSource(parser, text, file, root) {
   return { findings, accepted };
 }
 
-function collectFiles(root, requested) {
-  const files = new Set();
+function collectFiles(root, requested, packages) {
+  const files = new Map();
   let skipped = 0;
-  function visit(file) {
+  let hasPackages = false;
+  function visit(file, owner) {
     if (!inside(root, file)) throw new Error(`Path is outside --root: ${file}`);
     const stat = lstatSync(file);
     const parts = relative(root, file).split(sep);
@@ -1159,7 +1562,7 @@ function collectFiles(root, requested) {
       parts.some(
         (part) => ignoredDirectories.has(part) || part.startsWith('.'),
       ) ||
-      inside(resolve(root, 'client/components/ui'), file) ||
+      inside(resolve(owner, 'client/components/ui'), file) ||
       /\.(test|spec|stories)\.[jt]sx?$/.test(file) ||
       file.endsWith('.d.ts')
     ) {
@@ -1167,12 +1570,41 @@ function collectFiles(root, requested) {
       return;
     }
     if (stat.isDirectory()) {
-      for (const entry of readdirSync(file).sort()) visit(resolve(file, entry));
-    } else if (/\.[jt]sx?$/.test(extname(file))) files.add(file);
+      for (const entry of readdirSync(file).sort())
+        visit(resolve(file, entry), owner);
+    } else if (/\.[jt]sx?$/.test(extname(file))) files.set(file, owner);
   }
-  for (const file of requested.length ? requested : ['client'])
-    visit(resolve(root, file));
-  return { files: [...files].sort(), skipped };
+  if (packages && isDirectory(resolve(root, 'packages'))) {
+    for (const entry of readdirSync(resolve(root, 'packages'), {
+      withFileTypes: true,
+    })) {
+      if (
+        !entry.isDirectory() ||
+        entry.name.startsWith('.') ||
+        ignoredDirectories.has(entry.name)
+      )
+        continue;
+      const owner = resolve(root, 'packages', entry.name);
+      const client = resolve(owner, 'client');
+      if (isDirectory(client)) {
+        hasPackages = true;
+        visit(client, owner);
+      } else if (
+        lstatSync(resolve(owner, 'package.json'), {
+          throwIfNoEntry: false,
+        })?.isFile()
+      ) {
+        hasPackages = true;
+      }
+    }
+  }
+  for (const file of requested.length || packages ? requested : ['client'])
+    visit(resolve(root, file), root);
+  return { files, skipped, hasPackages };
+}
+
+function isDirectory(path) {
+  return lstatSync(path, { throwIfNoEntry: false })?.isDirectory();
 }
 
 function label(item) {
@@ -1183,10 +1615,11 @@ function label(item) {
 export function main(args) {
   let root = process.cwd();
   const requested = [];
+  let packages = false;
   for (let index = 0; index < args.length; index += 1) {
     if (args[index] === '--help') {
       console.log(
-        'Usage: node check-ui-components.mjs [--root <app-or-plugin>] [files-or-directories...]\nPaths are relative to --root; default: client/. Exit 1: findings; exit 2: incomplete scan.',
+        'Usage: node check-ui-components.mjs [--root <app-or-plugin>] [--packages] [files-or-directories...]\nPaths are relative to --root; default: client/. --packages scans packages/*/client plus any explicit paths. Exit 1: findings; exit 2: incomplete scan.',
       );
       return 0;
     }
@@ -1194,7 +1627,8 @@ export function main(args) {
       if (!args[index + 1] || args[index + 1].startsWith('--'))
         throw new Error('--root needs a directory');
       root = resolve(args[++index]);
-    } else if (args[index].startsWith('--'))
+    } else if (args[index] === '--packages') packages = true;
+    else if (args[index].startsWith('--'))
       throw new Error(`Unknown option: ${args[index]}`);
     else requested.push(args[index]);
   }
@@ -1221,15 +1655,37 @@ export function main(args) {
       );
     }
   }
-  const { files, skipped } = collectFiles(root, requested);
+  const { files, skipped, hasPackages } = collectFiles(
+    root,
+    requested,
+    packages,
+  );
+  const noPages =
+    packages &&
+    ![...files].some(
+      ([file, owner]) =>
+        /\.[jt]sx$/.test(file) &&
+        !inside(resolve(owner, 'client/components'), file),
+    );
+  if (noPages) {
+    if (hasPackages)
+      console.warn(
+        'UI component check warning: packages exist but no business pages were found under client/pages or packages/*/client. Check the page locations.',
+      );
+    else
+      console.log(
+        'UI component check: no business pages under client/pages yet.',
+      );
+    if (!files.size) return 0;
+  }
   let findings = 0;
   let accepted = 0;
-  for (const file of files) {
+  for (const file of [...files.keys()].sort()) {
     const result = inspectSource(
       parser,
       readFileSync(file, 'utf8'),
       file,
-      root,
+      files.get(file),
     );
     for (const item of result.findings) {
       console.log(
@@ -1244,9 +1700,10 @@ export function main(args) {
     findings += result.findings.length;
     accepted += result.accepted.length;
   }
-  console.log(
-    `Scanned ${files.length} source files; skipped ${skipped} paths; ${findings} findings; ${accepted} exceptions requiring review.`,
-  );
+  if (!noPages || findings || accepted)
+    console.log(
+      `Scanned ${files.size} source files; skipped ${skipped} paths; ${findings} findings; ${accepted} exceptions requiring review.`,
+    );
   return findings ? 1 : 0;
 }
 

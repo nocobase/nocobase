@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { DataTable } from './components/data-table/index.js';
 import metadata from '../package.json' with { type: 'json' };
 
 interface Entry {
@@ -44,11 +45,15 @@ export function ReadingList(): ReactElement {
         state.entries.length === 0 ? (
           <p>{t('empty')}</p>
         ) : (
-          <ul>
-            {state.entries.map((entry) => (
-              <li key={entry.id}>{entry.title}</li>
-            ))}
-          </ul>
+          <DataTable<Entry>
+            columns={[{ accessorKey: 'title', header: t('title') }]}
+            data={state.entries}
+            getRowId={(entry) => entry.id}
+            listState='ready'
+            pagination={false}
+            actionsColumnId={null}
+            renderCard={({ original }) => <span>{original.title}</span>}
+          />
         )
       ) : null}
     </section>

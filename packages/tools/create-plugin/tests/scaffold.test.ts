@@ -382,6 +382,7 @@ describe('createPlugin', () => {
         ),
       ) as {
         engines?: { node?: string };
+        scripts: { lint: string; check: string };
         devDependencies: Record<string, string>;
       };
       const tsconfig = JSON.parse(
@@ -400,6 +401,12 @@ describe('createPlugin', () => {
 
       expect(tsconfig.extends).toBe(tsconfigPreset);
       expect(oxlintConfig).toContain(oxlintFactory);
+      const client = oxlintFactory === 'createClientLibraryConfig';
+      expect(manifest.scripts.check).toContain('pnpm lint');
+      expect(manifest.scripts.lint.includes('check-ui-components.mjs')).toBe(
+        client,
+      );
+      expect('@nocobase/app-skills' in manifest.devDependencies).toBe(client);
       expect(manifest.engines?.node !== undefined).toBe(expectsNodeEngine);
       expect('@types/node' in manifest.devDependencies).toBe(expectsNodeTypes);
       if (_name === 'full-stack') {
