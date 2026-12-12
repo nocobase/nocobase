@@ -179,6 +179,10 @@ const viVN: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       'tham chiếu các bộ quyền không tồn tại: {{keys}}. Đăng nhập của người dùng sẽ nhận chúng bị từ chối cho đến khi chúng được tạo.',
     LABEL: 'phải ánh xạ ngôn ngữ ({{locales}}) sang văn bản không rỗng.',
+    ENDPOINT_FOREIGN:
+      'không thể áp dụng: auth.plugins chứa một ldap(runtime) không được tạo bằng runtime của ứng dụng này. Hãy tạo nó trong server/config/auth.ts của ứng dụng này dưới dạng ldap(runtime), với runtime mà defineAuthConfig({ defaults: (runtime) => … }) nhận được, và không dùng chung một thể hiện giữa các ứng dụng.',
+    ENDPOINT_NOT_SERVED:
+      'là true, nhưng dịch vụ xác thực không cung cấp đúng một endpoint ldap(runtime) được tạo cho ứng dụng này. Hãy thêm ldap(runtime) từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Máy chủ đã từ chối kết nối.',

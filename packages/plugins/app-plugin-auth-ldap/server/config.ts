@@ -528,6 +528,10 @@ export const LDAP_ISSUE_MESSAGES = {
     'is true, but auth.plugins has no ldap(runtime) plugin. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
   ENDPOINT_DUPLICATE:
     'is true, but auth.plugins holds more than one ldap(runtime).',
+  ENDPOINT_FOREIGN:
+    'cannot apply: auth.plugins holds an ldap(runtime) that was not made with this application’s runtime. Create it in this application’s server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given, and never share one instance between applications.',
+  ENDPOINT_NOT_SERVED:
+    'is true, but the authentication service serves no single ldap(runtime) endpoint made for this application. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
 } as const;
 
 /** What a configuration issue is about, as a stable code the settings page translates. */
@@ -966,6 +970,25 @@ export function readCertificateAuthority(
   return readFileSync(path.resolve(value), 'utf8');
 }
 
+/**
+ * The checks of the `ldap` section only the running application can make, such as whether the authorization plugin is
+ * there to assign permission sets. The LDAP service provides them; startup runs them, and the configuration validator
+ * runs them for every reload once the application has started.
+ */
+export interface LdapApplicationChecks {
+  applicationIssues(config: LdapConfig): readonly LdapConfigIssue[];
+}
+
+function applicationChecks(
+  service: unknown,
+): LdapApplicationChecks | undefined {
+  return typeof service === 'object' &&
+    service !== null &&
+    typeof Reflect.get(service, 'applicationIssues') === 'function'
+    ? (service as LdapApplicationChecks)
+    : undefined;
+}
+
 /** Reports the issues of a configuration to a validation context. */
 export function reportLdapConfigIssues(
   config: LdapConfig | undefined,
@@ -989,11 +1012,22 @@ export const validateLdapConfig: ConfigValidator<LdapConfig> = (
       ? Reflect.get(auth, 'plugins')
       : undefined;
   // An authentication section without `plugins` installs no ldap() either.
+  const authPlugins = Array.isArray(plugins) ? (plugins as unknown[]) : [];
   reportLdapConfigIssues(config, context, {
-    ...(typeof auth === 'object' && auth !== null
-      ? { authPlugins: Array.isArray(plugins) ? (plugins as unknown[]) : [] }
-      : {}),
+    ...(typeof auth === 'object' && auth !== null ? { authPlugins } : {}),
   });
+  // The running application's own checks, reached through the LDAP service its ldap(runtime) serves: what startup
+  // refuses, a reload refuses too. Before the application has started, and in `config check`, there is none.
+  const services = new Set(
+    authPlugins
+      .map((plugin) => applicationChecks(ldapPluginService(plugin)))
+      .filter((service) => service !== undefined),
+  );
+  for (const service of services)
+    for (const entry of service.applicationIssues(config ?? {})) {
+      if (entry.level === 'error') context.error(entry.path, entry.message);
+      else context.warning(entry.path, entry.message);
+    }
 };
 
 /**

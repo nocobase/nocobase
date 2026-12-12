@@ -182,6 +182,10 @@ const deDE: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       'nennt Berechtigungssätze, die nicht existieren: {{keys}}. Anmeldungen von Benutzern, die sie erhalten würden, werden abgelehnt, bis sie angelegt sind.',
     LABEL: 'muss Gebietsschemas ({{locales}}) nicht leerem Text zuordnen.',
+    ENDPOINT_FOREIGN:
+      'kann nicht angewendet werden: auth.plugins enthält ein ldap(runtime), das nicht mit der Runtime dieser Anwendung erstellt wurde. Erstellen Sie es in server/config/auth.ts dieser Anwendung als ldap(runtime) mit der Runtime, die defineAuthConfig({ defaults: (runtime) => … }) erhält, und teilen Sie eine Instanz nie zwischen Anwendungen.',
+    ENDPOINT_NOT_SERVED:
+      'ist true, aber der Authentifizierungsdienst stellt keinen einzelnen für diese Anwendung erstellten ldap(runtime)-Endpunkt bereit. Fügen Sie ldap(runtime) aus @nocobase/app-plugin-auth-ldap/server zu auth.plugins in server/config/auth.ts hinzu.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Der Server hat die Verbindung abgelehnt.',

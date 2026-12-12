@@ -178,6 +178,10 @@ const ruRU: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       'указывает несуществующие наборы разрешений: {{keys}}. Вход пользователей, которые получили бы их, отклоняется, пока они не созданы.',
     LABEL: 'должно сопоставлять локали ({{locales}}) с непустым текстом.',
+    ENDPOINT_FOREIGN:
+      'не может применяться: в auth.plugins есть ldap(runtime), созданный не с runtime этого приложения. Создайте его в server/config/auth.ts этого приложения как ldap(runtime) с runtime, который получает defineAuthConfig({ defaults: (runtime) => … }), и не используйте один экземпляр в нескольких приложениях.',
+    ENDPOINT_NOT_SERVED:
+      'имеет значение true, но служба аутентификации не обслуживает ровно одну конечную точку ldap(runtime), созданную для этого приложения. Добавьте ldap(runtime) из @nocobase/app-plugin-auth-ldap/server в auth.plugins в server/config/auth.ts.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'Сервер отклонил подключение.',

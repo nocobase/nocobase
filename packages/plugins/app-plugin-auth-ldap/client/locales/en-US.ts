@@ -176,6 +176,10 @@ const enUS = {
     PERMISSION_SET_MISSING:
       'names permission sets that do not exist: {{keys}}. Sign-ins of users who would get them are refused until they are created.',
     LABEL: 'must map locales ({{locales}}) to non-empty text.',
+    ENDPOINT_FOREIGN:
+      'cannot apply: auth.plugins holds an ldap(runtime) that was not made with this application’s runtime. Create it in this application’s server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given, and never share one instance between applications.',
+    ENDPOINT_NOT_SERVED:
+      'is true, but the authentication service serves no single ldap(runtime) endpoint made for this application. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'The server refused the connection.',

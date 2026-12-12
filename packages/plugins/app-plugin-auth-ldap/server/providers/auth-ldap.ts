@@ -12,7 +12,6 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import {
   LDAP_PLUGIN_ID,
   ldapPluginService,
-  ldapConfigIssues,
   type LdapConfig,
 } from '../config.js';
 import type { LdapLogger } from '../logger.js';
@@ -92,18 +91,6 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
   public override boot(): Promise<void> {
     const { container, config } = this.app;
     const service = container.resolve(authLdapServiceToken);
-    // Permission sets need the authorization plugin, which only the running application knows about; a
-    // configuration that assigns them without it cannot work, so the application does not start.
-    const missing = ldapConfigIssues(
-      config.get<LdapConfig>(LDAP_CONFIG_SECTION) ?? {},
-      {
-        authorizationAvailable: container.has(authorizationToken),
-      },
-    ).filter((issue) => issue.code === 'AUTHORIZATION_MISSING');
-    if (missing.length)
-      throw new Error(
-        missing.map((issue) => `ldap.${issue.path} ${issue.message}`).join(' '),
-      );
     this.releases.push(
       config.subscribe(LDAP_CONFIG_SECTION, () =>
         service.configurationChanged(),
@@ -166,19 +153,17 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
           },
         }),
       );
-    // An ldap() made for another application, or without a runtime, would serve sign-ins with another application's
-    // service: refused even while LDAP is off. No ldap() at all is fine while it is off.
-    const configured = container.has(authenticationToken)
-      ? container.resolve(authenticationToken).plugin(LDAP_PLUGIN_ID)
-      : undefined;
-    if (configured && ldapPluginService(configured) !== service)
+    // What only the running application knows: permission sets need the authorization plugin, every ldap(runtime) in
+    // auth.plugins must be this application's (even while LDAP is off; none at all is fine then), and an enabled LDAP
+    // needs its endpoint served. The application does not start otherwise, and from now on a reload that breaks one
+    // of them is refused.
+    service.startChecking();
+    const errors = service
+      .applicationIssues(config.get<LdapConfig>(LDAP_CONFIG_SECTION) ?? {})
+      .filter((issue) => issue.level === 'error');
+    if (errors.length)
       throw new Error(
-        'auth.plugins holds an ldap() that was not made with this application’s runtime. Create it in this application’s server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given, and never share one instance between applications.',
-      );
-    // A configuration validator sees only auth.plugins; the authentication service knows what it really serves.
-    if (service.settings().enabled && !service.endpointInstalled())
-      throw new Error(
-        'ldap.enabled is true, but the authentication service serves no single ldap(runtime) endpoint made for this application. Add ldap(runtime) from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
+        errors.map((issue) => `ldap.${issue.path} ${issue.message}`).join(' '),
       );
     return Promise.resolve();
   }

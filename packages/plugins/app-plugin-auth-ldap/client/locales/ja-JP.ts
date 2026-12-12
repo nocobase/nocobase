@@ -182,6 +182,10 @@ const jaJP: AuthLdapResource = {
       '存在しない権限セットを参照しています: {{keys}}。作成されるまで、それらを付与されるユーザーのサインインは拒否されます。',
     LABEL:
       'ロケール（{{locales}}）を空でないテキストに対応付ける必要があります。',
+    ENDPOINT_FOREIGN:
+      'を適用できません。auth.plugins に、このアプリケーションの runtime で作成されていない ldap(runtime) があります。このアプリケーションの server/config/auth.ts で、defineAuthConfig({ defaults: (runtime) => … }) が渡す runtime を使って ldap(runtime) を作成し、1 つのインスタンスを複数のアプリケーションで共有しないでください。',
+    ENDPOINT_NOT_SERVED:
+      'が true ですが、認証サービスはこのアプリケーション用に作成された ldap(runtime) エンドポイントを 1 つだけ提供していません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap(runtime) を追加してください。',
   },
   diagnostics: {
     CONNECTION_REFUSED: 'サーバーが接続を拒否しました。',

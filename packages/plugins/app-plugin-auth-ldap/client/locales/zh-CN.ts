@@ -168,6 +168,10 @@ const zhCN: AuthLdapResource = {
     PERMISSION_SET_MISSING:
       '引用了不存在的权限集：{{keys}}。在创建这些权限集之前，会获得它们的用户将无法登录。',
     LABEL: '必须将语言（{{locales}}）映射到非空文本。',
+    ENDPOINT_FOREIGN:
+      '无法生效：auth.plugins 中有一个不是用本应用的 runtime 创建的 ldap(runtime)。请在本应用的 server/config/auth.ts 中用 defineAuthConfig({ defaults: (runtime) => … }) 提供的 runtime 创建 ldap(runtime)，不要在多个应用之间共用同一个实例。',
+    ENDPOINT_NOT_SERVED:
+      '为 true，但认证服务没有提供唯一一个为本应用创建的 ldap(runtime) 端点。请在 server/config/auth.ts 的 auth.plugins 中添加来自 @nocobase/app-plugin-auth-ldap/server 的 ldap(runtime)。',
   },
   diagnostics: {
     CONNECTION_REFUSED: '服务器拒绝了连接。',

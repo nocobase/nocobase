@@ -1451,6 +1451,56 @@ describe('how the application composes ldap()', () => {
     ).rejects.toThrow(/auth\.plugins has no ldap\(runtime\)/u);
   });
 
+  test('refuses, at startup and on every reload, permission sets the application has no authorization plugin to assign', async () => {
+    const withSets: LdapConfig = {
+      users: { defaultPermissionSets: ['ldap_staff'] },
+    };
+    await expect(
+      createTestApp({
+        createServer: createLdapTestServer(
+          (app) => {
+            configureApp(app);
+            app.config.mergeDefaults({
+              ldap: withSets as Record<string, never>,
+            });
+          },
+          { withoutAuthorization: true },
+        ),
+      }),
+    ).rejects.toThrow(/needs the authorization plugin/u);
+    const testApp = await createTestApp(
+      options({ withoutAuthorization: true }),
+    );
+    try {
+      const service =
+        testApp.application.container.resolve(authLdapServiceToken);
+      for (const change of [
+        withSets,
+        {
+          groups: {
+            mappings: [
+              {
+                group: 'CN=Staff,OU=Groups,DC=example,DC=test',
+                permissionSets: ['ldap_staff'],
+              },
+            ],
+          },
+        },
+      ])
+        await expect(setLdapConfig(testApp, change)).rejects.toThrow(
+          /needs the authorization plugin/u,
+        );
+      expect(service.settings().users.defaultPermissionSets).toEqual([]);
+      expect(service.settings().groups.mappings).toEqual([]);
+      // What needs nothing more still applies.
+      await setLdapConfig(testApp, { label: 'Contoso AD' });
+      expect(service.settings().label).toBe('Contoso AD');
+      expect((await signInAs(testApp.request, person())).status).toBe(200);
+    } finally {
+      await testApp.close();
+    }
+  });
+
   test('refuses to turn LDAP on by a reload while the application serves no ldap()', async () => {
     const testApp = await createTestApp({
       createServer: createLdapTestServer(
@@ -1488,6 +1538,14 @@ describe('how the application composes ldap()', () => {
     await expect(
       createTestApp(disabled({ authPlugins: () => [ldap({})] })),
     ).rejects.toThrow(/not made with this application’s runtime/u);
+    // Every plugin with the id is checked, whichever comes first.
+    for (const order of [
+      (runtime: Parameters<typeof ldap>[0]) => [ldap(runtime), ldap({})],
+      (runtime: Parameters<typeof ldap>[0]) => [ldap({}), ldap(runtime)],
+    ])
+      await expect(
+        createTestApp(disabled({ authPlugins: order })),
+      ).rejects.toThrow(/not made with this application’s runtime/u);
     let shared: ReturnType<typeof ldap> | undefined;
     const sharing = {
       authPlugins: (runtime: Parameters<typeof ldap>[0]) => [

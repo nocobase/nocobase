@@ -12,7 +12,9 @@ import type {
 } from '../shared/types.js';
 import {
   countLdapPlugins,
+  LDAP_PLUGIN_ID,
   ldapConfigIssues,
+  ldapPluginService,
   readCertificateAuthority,
   resolveLdapSettings,
   type LdapConfig,
@@ -126,6 +128,7 @@ export class AuthLdapService {
   private readonly listeners = new Set<LdapSignInListener>();
   private readonly creations = new AsyncLocalStorage<PendingCreation>();
   private readonly tests = new Map<string, number[]>();
+  private checking = false;
   private certificate?: {
     readonly source: string;
     readonly revision: string;
@@ -160,6 +163,41 @@ export class AuthLdapService {
       count.installed === 1 &&
       (this.options.endpointServed?.() ?? true)
     );
+  }
+
+  /**
+   * The checks only the running application can make, for the `ldap` section `config`: every plugin with the id `ldap`
+   * in `auth.plugins` is an `ldap(runtime)` made for this application, the authorization plugin is there when
+   * permission sets are configured, and an enabled section has its endpoint served. The application does not start on
+   * an error here, and once it has started, `validateLdapConfig()` refuses a reload on one.
+   */
+  public applicationIssues(config: LdapConfig): LdapConfigIssue[] {
+    if (!this.checking) return [];
+    const issues = ldapConfigIssues(config, {
+      authorizationAvailable: Boolean(this.options.authorization?.()),
+    }).filter((issue) => issue.code === 'AUTHORIZATION_MISSING');
+    // Every one, not only the first: an ldap() made for another application, or without a runtime, would serve
+    // sign-ins with another application's service.
+    const foreign = (this.options.authPlugins?.() ?? []).some(
+      (plugin) =>
+        typeof plugin === 'object' &&
+        plugin !== null &&
+        Reflect.get(plugin, 'id') === LDAP_PLUGIN_ID &&
+        ldapPluginService(plugin) !== this,
+    );
+    if (foreign)
+      issues.push(ldapConfigIssue('error', 'enabled', 'ENDPOINT_FOREIGN'));
+    else if (resolveLdapSettings(config).enabled && !this.endpointInstalled())
+      issues.push(ldapConfigIssue('error', 'enabled', 'ENDPOINT_NOT_SERVED'));
+    return issues;
+  }
+
+  /**
+   * Turns on `applicationIssues()` once the application can answer them; the provider calls it while it boots. Until
+   * then a validation of the configuration leaves them out, and startup runs them itself.
+   */
+  public startChecking(): void {
+    this.checking = true;
   }
 
   /** What validation knows about the application: the installed endpoint and whether permission sets can be assigned. */
