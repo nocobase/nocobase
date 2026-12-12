@@ -76,6 +76,9 @@ const ALIYUN_CODES: Readonly<Record<string, SmsErrorCode>> = {
   'isv.MONTH_LIMIT_CONTROL': 'SMS_RATE_LIMITED',
   'isv.MOBILE_COUNT_OVER_LIMIT': 'SMS_RATE_LIMITED',
   'isv.SMS_TEST_SIGN_TEMPLATE_LIMIT': 'SMS_RATE_LIMITED',
+  // A template for international messages cannot send to a mainland number, and the reverse.
+  'isv.DOMESTIC_NUMBER_NOT_SUPPORTED': 'SMS_REGION_NOT_ALLOWED',
+  'isv.INTERNATIONAL_NUMBER_NOT_SUPPORTED': 'SMS_REGION_NOT_ALLOWED',
   'isv.ACCOUNT_NOT_EXISTS': 'SMS_AUTH_FAILED',
   'isv.ACCOUNT_ABNORMAL': 'SMS_AUTH_FAILED',
   'isp.RAM_PERMISSION_DENY': 'SMS_AUTH_FAILED',
@@ -96,6 +99,13 @@ export function aliyunErrorCode(code: string): SmsErrorCode {
     )
   )
     return 'SMS_AUTH_FAILED';
+  // A country or region the account or template may not send to: an account setting, not an invalid number.
+  if (
+    /(COUNTRY|REGION|INTERNATIONAL|DOMESTIC).*NOT_(SUPPORT|ALLOW|OPEN)/i.test(
+      code,
+    )
+  )
+    return 'SMS_REGION_NOT_ALLOWED';
   if (/^Throttling/.test(code)) return 'SMS_RATE_LIMITED';
   if (/^(ServiceUnavailable|InternalError)/.test(code))
     return 'SMS_PROVIDER_UNAVAILABLE';
@@ -188,6 +198,7 @@ export const aliyunSmsService: SmsProviderDefinition<AliyunSmsOptions> = {
         throw new Error('aliyun.endpoint must be a host name.');
       validateHttpUrl(`https://${record.endpoint}/`, {
         allowedHosts: ['aliyuncs.com'],
+        hostOnly: true,
       });
     }
   },

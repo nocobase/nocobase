@@ -14,6 +14,7 @@ export const SMS_ERROR_CODES = [
   'SMS_INSUFFICIENT_BALANCE',
   'SMS_RATE_LIMITED',
   'SMS_PROVIDER_UNAVAILABLE',
+  'SMS_ABORTED',
   'SMS_REJECTED',
 ] as const;
 export type SmsErrorCode = (typeof SMS_ERROR_CODES)[number];
@@ -84,6 +85,12 @@ const descriptions: Readonly<Record<SmsErrorCode, SmsErrorDescription>> = {
     outcome: 'unknown',
     message:
       'The provider is unavailable or did not answer. The message may or may not have been sent.',
+  },
+  SMS_ABORTED: {
+    category: 'timeout',
+    outcome: 'unknown',
+    message:
+      'The SMS request was aborted before the provider answered. The message may or may not have been sent.',
   },
   SMS_REJECTED: {
     category: 'provider',
@@ -190,14 +197,14 @@ export function smsFailureResult(
   signal: AbortSignal,
 ): ProviderSendResult {
   if (error instanceof SmsProviderError) return smsErrorResult(error);
+  if (signal.aborted)
+    return smsErrorResult(new SmsProviderError('SMS_ABORTED'));
   return {
     status: 'submission_unknown',
     error: {
-      code: signal.aborted ? 'SMS_ABORTED' : 'SMS_UNEXPECTED_ERROR',
-      category: signal.aborted ? 'timeout' : 'unknown',
-      message: signal.aborted
-        ? 'The SMS request was aborted before the provider answered.'
-        : 'The SMS could not be submitted because of an unexpected error.',
+      code: 'SMS_UNEXPECTED_ERROR',
+      category: 'unknown',
+      message: 'The SMS could not be submitted because of an unexpected error.',
     },
   };
 }

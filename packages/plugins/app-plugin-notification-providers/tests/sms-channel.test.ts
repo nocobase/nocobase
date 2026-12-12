@@ -191,13 +191,27 @@ describe('SMS messages', () => {
     expect(body.get('TemplateParam')).toBe('{"code":"246810"}');
   });
 
-  it('reports a message variable the template needs and the message lacks', async () => {
+  it('refuses a message without a variable its template needs before queueing it', () => {
+    expect(() =>
+      channel().validateMessage({
+        to: '+8613800138000',
+        template: 'code',
+        params: { other: '1' },
+      }),
+    ).toThrow('SMS template "code" needs the param "code".');
+  });
+
+  it('reports a stored message variable the template needs and the message lacks', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    const result = await deliver(channel(), {
-      to: '+8613800138000',
-      template: 'code',
-      params: { other: '1' },
+    const instance = channel();
+    const result = await instance.send({
+      ...identity,
+      message: {
+        phone: '+8613800138000',
+        template: 'code',
+        params: { other: '1' },
+      },
     });
     expect(result).toMatchObject({
       status: 'failed',

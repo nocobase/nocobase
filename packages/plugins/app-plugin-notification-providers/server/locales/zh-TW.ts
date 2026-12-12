@@ -4,6 +4,7 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   providers: {
+    email: '郵件',
     smtp: 'SMTP',
     resend: 'Resend',
     feishuWebhook: '飛書群組機器人',

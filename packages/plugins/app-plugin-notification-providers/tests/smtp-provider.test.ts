@@ -108,6 +108,7 @@ describe.each(['legacy', 'class'] as const)('Smtp %s', (mode) => {
         error: {
           code: 'EENVELOPE',
           category: 'recipient',
+          responseCode,
           message: 'SMTP delivery failed.',
         },
       });

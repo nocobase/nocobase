@@ -15,6 +15,31 @@ export function providerErrorCode(error: unknown): string | undefined {
 
 const MAX_PROVIDER_ERROR_MESSAGE_LENGTH = 512;
 
+/** Path segments that come right before a credential, such as Feishu's `/open-apis/bot/v2/hook/<token>`. */
+const TOKEN_PREFIXES = new Set([
+  'hook',
+  'hooks',
+  'webhook',
+  'webhooks',
+  'token',
+]);
+/** A segment long and opaque enough to be a token rather than a route name. */
+const OPAQUE_SEGMENT = /^(?=.*\d)[A-Za-z0-9._~%-]{16,}$/;
+
+/** A URL path without the segments that can carry a webhook token. */
+function redactUrlPath(path: string): string {
+  const segments = path.split('/');
+  return segments
+    .map((segment, index) =>
+      segment &&
+      (TOKEN_PREFIXES.has(segments[index - 1]?.toLowerCase() ?? '') ||
+        OPAQUE_SEGMENT.test(segment))
+        ? '[redacted]'
+        : segment,
+    )
+    .join('/');
+}
+
 export function sanitizeProviderErrorMessage(
   value: unknown,
   fallback: string,
@@ -30,7 +55,11 @@ export function sanitizeProviderErrorMessage(
         : '';
   const sanitized = message
     .replace(/[\r\n\t]+/g, ' ')
-    .replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/gi, '$1?[redacted]')
+    .replace(
+      /(https?:\/\/[^\s/?#]+)(\/[^\s?#]*)?([?#]\S*)?/gi,
+      (_url, origin: string, path: string | undefined, rest?: string) =>
+        `${origin}${redactUrlPath(path ?? '')}${rest ? '?[redacted]' : ''}`,
+    )
     .replace(
       /\b(authorization|api[-_ ]?key|access[-_ ]?token|secret|password)\s*[:=]\s*[^\s,;]+/gi,
       '$1=[redacted]',

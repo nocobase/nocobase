@@ -1,6 +1,7 @@
 import type { ProviderSendResult } from '@nocobase/app-plugin-notification';
 
 import { sanitizeProviderErrorMessage } from '../error.js';
+import { readProviderJson } from '../http.js';
 
 export async function evaluateJsonResult(
   response: Response,
@@ -10,7 +11,7 @@ export async function evaluateJsonResult(
     readonly success: (code: unknown) => boolean;
   },
 ): Promise<ProviderSendResult> {
-  const body: unknown = await response.json();
+  const body = await readProviderJson(response);
   const code = firstNestedValue(body, fields.code);
   if (fields.success(code)) return { status: 'accepted' };
   const message = firstNestedValue(body, fields.message);
@@ -67,9 +68,12 @@ function providerCategory(
   if (
     normalized === '429' ||
     normalized === '45009' ||
+    // DingTalk: the robot sent too many messages, "send too fast".
+    normalized === '130101' ||
     includesAny(detail, [
       'rate limit',
       'too many',
+      'too fast',
       'frequency',
       'frequent',
       '限流',

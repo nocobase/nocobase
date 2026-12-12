@@ -93,8 +93,16 @@ export function createEmailChannelDefinition(): NotificationChannelDefinition<
   };
 }
 
+const ADDRESS = /^[^\s@<>]+@[^\s@<>]+$/;
+/** A display name followed by an address in angle brackets, such as `Jane Doe <jane@example.com>`. */
+const NAMED_ADDRESS = /^[^<>\r\n]*<([^<>]+)>$/;
+
+/** A bare address or one with a display name, as SMTP and Resend both accept. */
 function isEmail(value: string): boolean {
-  return value.length <= 320 && /^[^\s@]+@[^\s@]+$/.test(value);
+  if (value.length > 320) return false;
+  const trimmed = value.trim();
+  if (trimmed !== value) return false;
+  return ADDRESS.test(NAMED_ADDRESS.exec(trimmed)?.[1] ?? trimmed);
 }
 
 /** Recipient and message of every email channel; the sending provider comes from configuration. */

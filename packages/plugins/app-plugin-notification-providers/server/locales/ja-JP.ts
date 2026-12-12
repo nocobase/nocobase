@@ -4,6 +4,7 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   providers: {
+    email: 'メール',
     smtp: 'SMTP',
     resend: 'Resend',
     feishuWebhook: 'Feishu グループボット',

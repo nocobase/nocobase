@@ -87,10 +87,43 @@ export async function postJson(
   }
 }
 
+/** The most of a provider's answer this package reads; a longer one is not a provider's API answer. */
+export const MAX_PROVIDER_RESPONSE_BYTES: number = 64 * 1024;
+
+/** Reads a provider's JSON answer, refusing one longer than `maxBytes` without reading the rest of it. */
+export async function readProviderJson(
+  response: Response,
+  maxBytes: number = MAX_PROVIDER_RESPONSE_BYTES,
+): Promise<unknown> {
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error('Provider response is too large.');
+  }
+  if (!response.body) return JSON.parse('') as unknown;
+  const reader: ReadableStreamDefaultReader<Uint8Array> =
+    response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('Provider response is too large.');
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+}
+
 export function validateHttpUrl(
   url: string,
   options: {
     readonly allowedHosts?: readonly string[];
+    /** An API host: no path, query or fragment beyond the root. */
+    readonly hostOnly?: boolean;
   } = {},
 ): void {
   const parsed = new URL(url);
@@ -98,6 +131,10 @@ export function validateHttpUrl(
     throw new Error('Provider URL must use HTTPS.');
   if (parsed.username || parsed.password)
     throw new Error('Provider URL must not contain embedded credentials.');
+  if (parsed.port) throw new Error('Provider URL must not set a port.');
+  if (parsed.hash) throw new Error('Provider URL must not contain a fragment.');
+  if (options.hostOnly && (parsed.pathname !== '/' || parsed.search))
+    throw new Error('Provider endpoint must be a host name only.');
   if (
     options.allowedHosts &&
     !options.allowedHosts.some(
@@ -109,6 +146,8 @@ export function validateHttpUrl(
 }
 
 function httpCategory(status: number): NotificationProviderErrorCategory {
+  // A webhook that redirects is not the provider's address: the configured URL is wrong.
+  if (status >= 300 && status < 400) return 'configuration';
   if (status === 401 || status === 403) return 'authentication';
   if (status === 404) return 'configuration';
   if (status === 429) return 'rate_limit';
@@ -138,7 +177,8 @@ const PRE_SUBMISSION_NETWORK_ERROR_CODES = new Set([
   'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
 ]);
 
-function isPreSubmissionNetworkError(code: string | undefined): boolean {
+/** A network or TLS failure before the request left this machine: nothing was submitted. */
+export function isPreSubmissionNetworkError(code: string | undefined): boolean {
   return Boolean(
     code &&
     (PRE_SUBMISSION_NETWORK_ERROR_CODES.has(code) ||

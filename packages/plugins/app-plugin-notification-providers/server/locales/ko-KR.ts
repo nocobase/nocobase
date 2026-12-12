@@ -4,6 +4,7 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   providers: {
+    email: '이메일',
     smtp: 'SMTP',
     resend: 'Resend',
     feishuWebhook: 'Feishu 그룹 봇',

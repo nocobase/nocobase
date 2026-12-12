@@ -73,11 +73,15 @@ export class SmsChannel implements ChannelInstance<
     'SMS',
   );
 
-  /** The service and signature, and each secret as set or not set. No part of a secret is shown. */
+  /**
+   * The service and signature, and each secret as set or not set. No part of a secret is shown. A service another
+   * package registered is summarized when `services` is the application's registry, as `forServices()` binds it.
+   */
   static summarize(
     config: SmsChannelConfig,
+    services: SmsProviderRegistry = createSmsProviderRegistry(),
   ): readonly ChannelConfigSummaryItem[] {
-    const service = createSmsProviderRegistry().get(config.service);
+    const service = services.get(config.service);
     const settings = config[config.service];
     return [
       settingItem('service', config.service),
@@ -93,6 +97,17 @@ export class SmsChannel implements ChannelInstance<
 
   static validateConfig(config: SmsChannelConfig): void {
     validateSmsChannelConfig(config);
+  }
+
+  /** The channel type summarizing with the application's service registry, the one its constructor sends through. */
+  static forServices(services: SmsProviderRegistry): typeof SmsChannel {
+    return class extends SmsChannel {
+      static override summarize(
+        config: SmsChannelConfig,
+      ): readonly ChannelConfigSummaryItem[] {
+        return SmsChannel.summarize(config, services);
+      }
+    };
   }
 
   public readonly capabilities?: ChannelCapabilities;
@@ -208,7 +223,7 @@ export class SmsChannel implements ChannelInstance<
       );
     if (typeof message.template !== 'string')
       throw new Error('SMS template is required.');
-    templateOf(this.config, message.template);
+    const template = templateOf(this.config, message.template);
     const params = message.params ?? {};
     if (!params || typeof params !== 'object' || Array.isArray(params))
       throw new Error('SMS params must be an object.');
@@ -216,6 +231,12 @@ export class SmsChannel implements ChannelInstance<
       if (typeof value !== 'string' || value.length > MAX_PARAM_LENGTH)
         throw new Error(
           `SMS param "${name}" must be a string of at most ${MAX_PARAM_LENGTH} characters.`,
+        );
+    // Refuse a message the provider would refuse, before a delivery is queued for it.
+    for (const name of Object.values(template.params ?? {}))
+      if (!Object.hasOwn(params, name))
+        throw new Error(
+          `SMS template "${message.template}" needs the param "${name}".`,
         );
     return {
       message: { to: message.to, template: message.template, params },

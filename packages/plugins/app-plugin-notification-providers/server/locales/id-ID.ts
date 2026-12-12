@@ -4,6 +4,7 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   providers: {
+    email: 'Email',
     smtp: 'SMTP',
     resend: 'Resend',
     feishuWebhook: 'Bot grup Feishu',
