@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AmbiguousGroupMappingError,
   AuthLdapService,
+  ConnectionTestLimitError,
   defineLdapConfig,
   ldapLabelFor,
   groupPermissionSets,
@@ -572,6 +573,36 @@ describe('the connection test', () => {
       { dn: 'CN=Staff,OU=Groups,DC=example,DC=com', permissionSets: [] },
     ]);
   });
+  it('limits connection tests per person across every instance that shares the counter', async () => {
+    const counts = new Map<string, number>();
+    const shared = async (key: string) => {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return counts.get(key)!;
+    };
+    const instance = () =>
+      new AuthLdapService({
+        config: () => ENABLED,
+        connectionTestsPerMinute: 2,
+        countConnectionTest: shared,
+      });
+    const [first, second] = [instance(), instance()];
+    await first.admitConnectionTest('alice');
+    await second.admitConnectionTest('alice');
+    await expect(first.admitConnectionTest('alice')).rejects.toBeInstanceOf(
+      ConnectionTestLimitError,
+    );
+    await second.admitConnectionTest('bob');
+    // Without a shared counter, each instance counts on its own.
+    const alone = new AuthLdapService({
+      config: () => ENABLED,
+      connectionTestsPerMinute: 1,
+    });
+    await alone.admitConnectionTest('alice');
+    await expect(alone.admitConnectionTest('alice')).rejects.toMatchObject({
+      retryAfter: 60,
+    });
+  });
+
   it('fails when a mapping by name matches two of the user’s groups, as sign-in would', async () => {
     const service = new AuthLdapService({
       config: () => ({

@@ -4,6 +4,7 @@ import {
   type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { cachingToken } from '@nocobase/app-server/caching';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
@@ -47,6 +48,16 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
           config: () => config.get<LdapConfig>(LDAP_CONFIG_SECTION),
           authPlugins: () => config.get<AuthConfig>('auth')?.plugins,
           providerIdsInUse: () => otherProviderIds(config.get('auth')),
+          // Counted in the application's caching service, so every instance that shares its store shares the limit.
+          ...(resolver.has(cachingToken)
+            ? {
+                countConnectionTest: (key: string, windowMs: number) =>
+                  resolver
+                    .resolve(cachingToken)
+                    .getCounter({ namespace: 'auth-ldap-connection-tests' })
+                    .increment(key, 1, windowMs),
+              }
+            : {}),
           writes: {
             transaction: (work) =>
               resolver

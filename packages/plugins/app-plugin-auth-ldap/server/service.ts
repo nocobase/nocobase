@@ -94,6 +94,15 @@ export interface AuthLdapServiceOptions {
   };
   /** Connection tests one person may run per minute. */
   readonly connectionTestsPerMinute?: number;
+  /**
+   * Counts an event under `key` in a window of `windowMs` milliseconds that starts with its first event, and returns
+   * the count so far. The provider counts in the application's caching service, so instances sharing its store share
+   * the limit; without it the count is this process's own.
+   */
+  readonly countConnectionTest?: (
+    key: string,
+    windowMs: number,
+  ) => Promise<number>;
 }
 
 /** A permission set mapping that names a group by name and matches more than one of the user's groups. */
@@ -129,7 +138,10 @@ export class AuthLdapService {
   private readonly beforeListeners = new Set<LdapBeforeSignInListener>();
   private readonly listeners = new Set<LdapSignInListener>();
   private readonly creations = new AsyncLocalStorage<PendingCreation>();
-  private readonly tests = new Map<string, number[]>();
+  private readonly tests = new Map<
+    string,
+    { count: number; readonly resetAt: number }
+  >();
   private checking = false;
   private certificate?: {
     readonly source: string;
@@ -283,24 +295,36 @@ export class AuthLdapService {
   }
 
   /**
-   * Counts a connection test by `actor`, refusing more than the allowed number a minute: each test binds the service
-   * account and searches the directory.
+   * Counts a connection test by `actor`, refusing more than the allowed number in a minute that starts with their first
+   * test: each test binds the service account and searches the directory.
    */
-  public admitConnectionTest(actor: string, now: number = Date.now()): void {
+  public async admitConnectionTest(actor: string): Promise<void> {
     const limit = this.options.connectionTestsPerMinute ?? 6;
-    const recent = (this.tests.get(actor) ?? []).filter(
-      (time) => time > now - 60_000,
+    const count = await (this.options.countConnectionTest ?? this.countHere)(
+      actor,
+      60_000,
     );
-    if (recent.length >= limit)
-      throw new ConnectionTestLimitError(
-        Math.max(1, Math.ceil((recent[0] + 60_000 - now) / 1000)),
-      );
-    recent.push(now);
-    this.tests.set(actor, recent);
-    if (this.tests.size > 1000)
-      for (const [key, times] of this.tests)
-        if (times.every((time) => time <= now - 60_000)) this.tests.delete(key);
+    // The window's start is not known here; a minute from now is when it has surely passed.
+    if (count > limit) throw new ConnectionTestLimitError(60);
   }
+
+  /** The count of `admitConnectionTest()` without a shared one: in this process only. */
+  private readonly countHere = (
+    key: string,
+    windowMs: number,
+  ): Promise<number> => {
+    const now = Date.now();
+    if (this.tests.size > 1000)
+      for (const [entry, { resetAt }] of this.tests)
+        if (resetAt <= now) this.tests.delete(entry);
+    const current = this.tests.get(key);
+    if (current && current.resetAt > now) {
+      current.count += 1;
+      return Promise.resolve(current.count);
+    }
+    this.tests.set(key, { count: 1, resetAt: now + windowMs });
+    return Promise.resolve(1);
+  };
 
   /** Checks the connection, TLS, the service account and the search base, and finds `username` when given one. */
   public async testConnection(
