@@ -52,7 +52,7 @@ const auth = defineAuthConfig({
 });
 ```
 
-Create `ldap(runtime)` in each application's own `server/config/auth.ts`, never once for several applications: the application refuses to start, even with LDAP off, when `auth.plugins` holds an `ldap(runtime)` made without its runtime or for another application, With `ldap.enabled` on, the application refuses to start while `auth.plugins` holds no `ldap(runtime)` or more than one. Without `ldap(runtime)`, the endpoint does not exist and System settings › Authentication shows the method as not configured.
+Create `ldap(runtime)` in each application's own `server/config/auth.ts`, never once for several applications. An `ldap(runtime)` only ever serves the application whose runtime it was given: an application with the LDAP server plugin refuses to start, even with LDAP off, when `auth.plugins` holds one made without its runtime or for another application, and any other application that is handed one, with or without the LDAP server plugin, cannot build its Better Auth, so its authentication requests fail with `500` before anything reaches a directory or its database. With `ldap.enabled` on, the application refuses to start while `auth.plugins` holds no `ldap(runtime)` or more than one. Without `ldap(runtime)`, the endpoint does not exist and System settings › Authentication shows the method as not configured.
 
 Offer the method on the sign-in page. The page belongs to the application; in the application templates it is `client/pages/auth/login.tsx`, where another entry in `methods` reuses the password form:
 

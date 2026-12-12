@@ -27,6 +27,7 @@ import {
 import { logText } from './logger.js';
 import type { AuthLdapService } from './service.js';
 import { authLdapServiceToken } from './tokens.js';
+import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import { LDAP_ERROR_CODES, ldapError, resolveLdapUser } from './users.js';
 
 export { LDAP_PLUGIN_ID };
@@ -79,7 +80,8 @@ function userOutput(
  * ```
  *
  * It answers according to the `ldap` configuration section of the application `runtime` belongs to, and `404` while
- * `ldap.enabled` is off or the plugin's server part is not registered.
+ * `ldap.enabled` is off or the plugin's server part is not registered there. Installed in any other application, it
+ * stops that application's Better Auth from being built.
  */
 export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
   const serviceOf = (): AuthLdapService | undefined => {
@@ -209,6 +211,25 @@ export function ldap(runtime: LdapPluginRuntime): BetterAuthPlugin {
   return {
     id: LDAP_PLUGIN_ID,
     endpoints: { signInLdap },
+    // Runs whenever a Better Auth instance is built with this plugin (not for the per-request copies of its context).
+    // The instance must be one of the application this plugin was made for: its authentication service was
+    // configured with this very plugin object. Any other application that was handed this plugin, with or without
+    // the LDAP server plugin, fails to build its Better Auth instead of serving another application's directory.
+    init: (context) => {
+      const container = runtime.app?.container;
+      const configured: unknown = container?.has(authenticationToken)
+        ? container.resolve(authenticationToken).plugin(LDAP_PLUGIN_ID)
+        : undefined;
+      const mine: unknown = (context.options.plugins ?? []).find(
+        (plugin) =>
+          (plugin.endpoints as Record<string, unknown> | undefined)
+            ?.signInLdap === signInLdap,
+      );
+      if (!configured || configured !== mine)
+        throw new Error(
+          'An ldap(runtime) plugin was installed in an application it was not made for. Create it in each application’s own server/config/auth.ts as ldap(runtime), with the runtime defineAuthConfig({ defaults: (runtime) => … }) is given.',
+        );
+    },
     $ERROR_CODES: LDAP_ERROR_CODES,
   } satisfies BetterAuthPlugin;
 }

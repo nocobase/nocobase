@@ -71,6 +71,8 @@ export interface LdapTestAppOptions {
    * URL from each request and gives every request its own context.
    */
   readonly withoutPublicOrigin?: boolean;
+  /** Leaves the LDAP server plugin out: only `auth.plugins` may then hold an `ldap(runtime)`. */
+  readonly withoutLdapServerPlugin?: boolean;
   /** Lists the LDAP server plugin before the authentication plugin. */
   readonly ldapFirst?: boolean;
 }
@@ -164,9 +166,11 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
       })),
     }),
     plugins: defineServerPlugins(
-      options.ldapFirst
-        ? [authLdap, authentication, authorization, users]
-        : [authentication, authorization, users, authLdap],
+      options.withoutLdapServerPlugin
+        ? [authentication, authorization, users]
+        : options.ldapFirst
+          ? [authLdap, authentication, authorization, users]
+          : [authentication, authorization, users, authLdap],
     ),
     serviceProviders: [],
     routes: [],

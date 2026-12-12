@@ -1378,6 +1378,56 @@ describe('how the application composes ldap()', () => {
     }
   });
 
+  for (const [setting, withoutPublicOrigin] of [
+    ['with publicOrigin', false],
+    ['without publicOrigin', true],
+  ] as const)
+    test(`never serves an ldap() made for another application from an application without the LDAP server plugin (${setting})`, async () => {
+      let shared: ReturnType<typeof ldap> | undefined;
+      const sharing = (runtime: Parameters<typeof ldap>[0]) => [
+        (shared ??= ldap(runtime)),
+      ];
+      const owner = await createTestApp(
+        options({ authPlugins: sharing, withoutPublicOrigin }),
+      );
+      try {
+        const entry = person();
+        const calls = directory.calls.length;
+        // It starts, but its Better Auth refuses to be built with the foreign plugin, so the first authentication
+        // request fails before anything reaches the directory or the database.
+        const receiving = await createTestApp(
+          options({
+            authPlugins: sharing,
+            withoutPublicOrigin,
+            withoutLdapServerPlugin: true,
+          }),
+        );
+        try {
+          const response = await signInAs(receiving.request, entry);
+          expect(response.status).toBe(500);
+          expect(response.headers.getSetCookie()).toEqual([]);
+          expect(
+            await userByEmail(receiving.application, entry.email!),
+          ).toBeUndefined();
+          const accounts = await receiving.application.container
+            .resolve(databaseManagerToken)
+            .connection()
+            .query.selectFrom('account')
+            .select('id')
+            .where('providerId', '=', 'ldap')
+            .execute();
+          expect(accounts).toEqual([]);
+        } finally {
+          await receiving.close();
+        }
+        expect(directory.calls.length).toBe(calls);
+        // The owner keeps working.
+        expect((await signInAs(owner.request, entry)).status).toBe(200);
+      } finally {
+        await owner.close();
+      }
+    });
+
   test('signs in end to end when Better Auth derives its base URL from each request, as an application without publicOrigin does', async () => {
     const testApp = await createTestApp(options({ withoutPublicOrigin: true }));
     try {
