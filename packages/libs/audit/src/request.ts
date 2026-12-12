@@ -506,7 +506,8 @@ export function auditMiddleware(options: {
             occurredAt,
             request:
               capture && !failedAuthentication ? snapshot(request) : undefined,
-            response: snapshot(response),
+            // The standard error fields are machine codes; redaction would hide `code`.
+            response: success ? snapshot(response) : response,
           });
         } catch {
           options.report();

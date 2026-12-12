@@ -147,7 +147,7 @@ describe('keys', () => {
 
 describe('sensitiveParameterName', () => {
   it('matches credential names without matching business fields', () => {
-    for (const name of [
+    const credentials = [
       'code',
       'State',
       'authCode',
@@ -163,9 +163,8 @@ describe('sensitiveParameterName', () => {
       'jwt',
       'accessToken',
       'apiKey',
-    ])
-      expect(sensitiveParameterName.test(name), name).toBe(true);
-    for (const name of [
+    ];
+    const business = [
       'statusCode',
       'countryCode',
       'orderCode',
@@ -174,7 +173,12 @@ describe('sensitiveParameterName', () => {
       'stateName',
       'opinion',
       'shipping',
-    ])
-      expect(sensitiveParameterName.test(name), name).toBe(false);
+    ];
+    expect(
+      credentials.filter((name) => !sensitiveParameterName.test(name)),
+    ).toEqual([]);
+    expect(
+      business.filter((name) => sensitiveParameterName.test(name)),
+    ).toEqual([]);
   });
 });

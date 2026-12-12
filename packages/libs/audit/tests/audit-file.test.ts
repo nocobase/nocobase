@@ -1,5 +1,6 @@
 import { chmodSync, unlinkSync } from 'node:fs';
 import { FileAuditOutput } from '../src/file-output.js';
+import { createFileAuditDriver } from '../src/file-transport.js';
 import { AuditProvider } from '../src/runtime.js';
 import {
   mkdtemp,
@@ -840,6 +841,35 @@ it.each([
     await expect(app.start()).rejects.toThrow('audit.transports.file.options.');
   } finally {
     await app.shutdown();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('keeps the size limit of one application from rotating the output of another', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'audit-file-'));
+  const file = path.join(root, 'audit.jsonl');
+  const context = { name: 'file', paths: { storageDir: root } };
+  const small = createFileAuditDriver();
+  const large = createFileAuditDriver();
+  const tiny = small.createTransport(
+    { path: file, maxFileSizeMB: 10 / 1024 ** 2 },
+    context,
+  );
+  const transport = large.createTransport({ path: file }, context);
+  await Promise.all([small.prepare(), large.prepare()]);
+  try {
+    const signal = new AbortController().signal;
+    for (const requestId of ['first', 'second'])
+      await transport.write({ requestId } as AuditEvent, { signal });
+    const segments = await segmentPaths(file);
+    expect(segments).toHaveLength(1);
+    expect(await lines(file)).toMatchObject([
+      { requestId: 'first' },
+      { requestId: 'second' },
+    ]);
+  } finally {
+    await tiny.close?.();
+    await transport.close?.();
     await rm(root, { recursive: true, force: true });
   }
 });

@@ -20,10 +20,17 @@ import {
 } from '@nocobase/app-server/i18n';
 import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
 import {
+  ApiError,
   defineApiRoutes,
   defineRepositoryApiRoutes,
   describeRoute,
+  getForwardedApiContextObserver,
+  matchForwardedApiRoute,
+  observeForwardedApiContext,
 } from '@nocobase/app-server/router';
+import { BlockList } from 'node:net';
+import { auditMiddleware } from '../src/request.js';
+import { AuditCoordinator } from '../src/service.js';
 
 async function appWithAudit(
   settings: AuditConfig = {},
@@ -591,6 +598,16 @@ it('honors explicit declarations before guards and uses inference only for suppo
     (context) => context.body(null, 204),
   );
   child.post(
+    '/shown',
+    describeRoute({ operationId: 'shown', hide: () => false }),
+    (context) => context.body(null, 204),
+  );
+  child.post(
+    '/hidden-dynamically',
+    describeRoute({ operationId: 'hiddenDynamically', hide: () => true }),
+    (context) => context.body(null, 204),
+  );
+  child.post(
     '/documented',
     describeRoute({ operationId: 'documented' }),
     (context) => context.body(null, 204),
@@ -610,6 +627,8 @@ it('honors explicit declarations before guards and uses inference only for suppo
           'dynamic',
           'opt-out',
           'hidden',
+          'shown',
+          'hidden-dynamically',
           'documented',
           'unsupported',
         ])
@@ -636,6 +655,7 @@ it('honors explicit declarations before guards and uses inference only for suppo
         operationName: 'Documented operation',
         outcome: 'success',
       },
+      { action: 'shown', operationName: 'shown', outcome: 'success' },
       { action: 'documented', operationName: 'documented', outcome: 'success' },
     ]);
     expect(second.events.map(({ action }) => action)).toEqual(['explicit']);
@@ -785,5 +805,231 @@ it('stores the same default operation name and descriptor across request languag
     ]);
   } finally {
     await app.shutdown();
+  }
+});
+
+it('records configuration changes redacted and only while audit is active', async () => {
+  const { app, events } = await appWithAudit({
+    redact: { fields: ['Scope'] },
+  });
+  const disabled = await appWithAudit({ enabled: false });
+  const fallback = vi.fn();
+  try {
+    for (const started of [app, disabled.app]) {
+      started.config.setLogger?.({ debug: vi.fn(), info: fallback });
+      await started.fetch(new Request('http://localhost/api/missing'));
+    }
+    await disabled.app.config.recordAudit?.({
+      action: 'update',
+      paths: ['app.name'],
+    });
+    expect(fallback).toHaveBeenCalledOnce();
+    await app.config.recordAudit?.({
+      action: 'restart',
+      paths: ['https://user:pass@example.com/hooks/abc'],
+      actor: 'user-1',
+      metadata: {
+        scope: 'all',
+        token: 'private-token',
+        source: 'Bearer abcDEF0123456789xyz',
+      },
+    });
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(events).toEqual([
+      expect.objectContaining({
+        resource: 'config',
+        action: 'restart',
+        operationName: 'Restart to apply configuration',
+        operationNameI18n: {
+          ns: '@nocobase/audit',
+          key: 'audit.operations.config.restart',
+        },
+        targets: [
+          {
+            collection: 'configEntries',
+            key: 'https://example.com/hooks/[redacted]',
+          },
+        ],
+        metadata: { scope: '******', token: '******', source: '******' },
+        actor: { type: 'user', userId: 'user-1' },
+      }),
+    ]);
+  } finally {
+    await app.shutdown();
+    await disabled.app.shutdown();
+  }
+  await app.config.recordAudit?.({ action: 'update', paths: ['app.name'] });
+  expect(fallback).toHaveBeenCalledTimes(2);
+  expect(events).toHaveLength(1);
+});
+
+it('merges stacked declarations and keeps auditing when a dynamic declaration throws', async () => {
+  const { app, events } = await appWithAudit({ captureBody: true });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  app.addRoutes(
+    defineApiRoutes(() => {
+      const router = new Hono();
+      router.post(
+        '/stacked',
+        describeAudit({
+          action: 'first',
+          resource: 'stacked',
+          redact: { fields: ['alpha'] },
+        }),
+        describeAudit({ action: 'second', redact: { paths: ['Nested.Beta'] } }),
+        describeAudit(() => {
+          throw new Error('private resolver data');
+        }),
+        async (context) => context.json(await context.req.json()),
+      );
+      return router;
+    }),
+  );
+  try {
+    const body = { ALPHA: 'a', nested: { beta: 'b', gamma: 'c' } };
+    await app.fetch(request('stacked', body));
+    expect(events).toMatchObject([
+      {
+        action: 'second',
+        resource: 'stacked',
+        request: { ALPHA: '******', nested: { beta: '******', gamma: 'c' } },
+        response: { ALPHA: '******', nested: { beta: '******', gamma: 'c' } },
+      },
+    ]);
+    expect(log.mock.calls).toEqual([['Could not collect audit event.']]);
+  } finally {
+    log.mockRestore();
+    await app.shutdown();
+  }
+});
+
+it('keeps only standard error fields of a failed response and does not wait for an unread body', async () => {
+  const { app, events } = await appWithAudit({ captureBody: true });
+  app.addRoutes(
+    defineApiRoutes(() => {
+      const router = new Hono();
+      router.post('/guarded', describeAudit({ action: 'guarded' }), (context) =>
+        context.json({ error: { message: 'Sign in first.' } }, 401),
+      );
+      router.post('/failing', describeAudit({ action: 'failing' }), () => {
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'ORDER_LOCKED',
+          domain: 'orders',
+          message: 'Order 42 of alice@example.com is locked.',
+          metadata: { owner: 'alice@example.com' },
+        });
+      });
+      return router;
+    }),
+  );
+  try {
+    const started = performance.now();
+    const response = await app.fetch(
+      new Request('http://localhost/api/guarded', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        // A client that never finishes sending its body.
+        body: new ReadableStream<Uint8Array>(),
+        duplex: 'half',
+      } as RequestInit),
+    );
+    expect(response.status).toBe(401);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect((await app.fetch(request('failing', {}))).status).toBe(400);
+    expect(events).toMatchObject([
+      { action: 'guarded', outcome: 'denied', response: undefined },
+      {
+        action: 'failing',
+        outcome: 'failure',
+        request: {},
+        response: {
+          error: {
+            code: 400,
+            status: 'FAILED_PRECONDITION',
+            reason: 'ORDER_LOCKED',
+            domain: 'orders',
+          },
+        },
+      },
+    ]);
+    expect(events[0]?.request).toBeUndefined();
+    expect(JSON.stringify(events)).not.toMatch(/alice|locked|Sign in/u);
+  } finally {
+    await app.shutdown();
+  }
+});
+
+it('records the roles of a forwarded route from the context that authorized it', async () => {
+  const events: AuditEvent[] = [];
+  const coordinator = new AuditCoordinator(() => undefined);
+  coordinator.registerDriver({
+    name: 'memory',
+    createTransport: () => ({ write: (event) => void events.push(event) }),
+  });
+  await coordinator.start(
+    { transports: { memory: { driver: 'memory' } } },
+    { storageDir: '/test/audit/storage' },
+  );
+  const child = new Hono();
+  child.post('/save', describeAudit({ action: 'portal:save' }), (context) => {
+    context.set('auth' as never, { user: { id: 'portal-user' } } as never);
+    context.set(
+      'authz' as never,
+      {
+        resolvedGrantSources: () => [
+          { plugin: 'permission-sets', id: 'editor' },
+          { plugin: 'other', id: 'ignored' },
+        ],
+      } as never,
+    );
+    return context.body(null, 204);
+  });
+  const routers = [{ owner: 'portal', prefix: '/portal', router: child }];
+  const router = new Hono();
+  router.use(
+    '*',
+    auditMiddleware({
+      host: {
+        declaredRouteOf: () => undefined,
+        declaredRouteActionOf: () => undefined,
+        matchForwardedRoute: (context) =>
+          matchForwardedApiRoute(context, routers),
+        observeForwardedContext: observeForwardedApiContext,
+        enableExecutionResult: () => undefined,
+        executionResultOf: () => undefined,
+        getClientAddress: () => undefined,
+        getRequestId: () => 'forwarded',
+      },
+      service: coordinator,
+      autoDetect: false,
+      proxies: new BlockList(),
+      ipAddressHeaders: [],
+      report: () => undefined,
+    }),
+  );
+  router.all('/portal/*', async (context) => {
+    const observe = getForwardedApiContextObserver(context);
+    const dispatch = new Hono();
+    dispatch.use('*', async (inner, next) => {
+      observe?.(inner);
+      await next();
+    });
+    dispatch.route('/', child);
+    return dispatch.request('/save', { method: 'POST' });
+  });
+  try {
+    expect(
+      (await router.request('/portal/save', { method: 'POST' })).status,
+    ).toBe(204);
+    expect(events).toMatchObject([
+      {
+        action: 'portal:save',
+        actor: { type: 'user', userId: 'portal-user' },
+        roles: ['editor'],
+      },
+    ]);
+  } finally {
+    await coordinator.close();
   }
 });
