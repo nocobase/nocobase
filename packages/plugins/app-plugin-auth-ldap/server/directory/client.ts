@@ -382,7 +382,7 @@ export class LdapDirectory {
       await this.bindAsUser(connection, entry.dn, password);
       const user = this.toUser(entry, login);
       // Groups belong to the entry that proved the password, read as the service account.
-      if (this.groupsNeedSearch() || this.rangedMembership(entry))
+      if (this.groupsNeedSearch() || this.rangedMembership(entry).length > 0)
         await this.bindService(connection);
       return {
         ...user,
@@ -910,14 +910,11 @@ export class LdapDirectory {
     );
   }
 
-  /** The attribute key of a ranged membership value (`memberOf;range=0-1499`), when the directory returned one. */
-  private rangedMembership(entry: Entry): string | undefined {
+  /** The attribute keys of ranged membership values (`memberOf;range=0-1499`) the directory returned; one at most. */
+  private rangedMembership(entry: Entry): string[] {
     const { groups } = this.settings;
-    if (groups.mode !== 'memberOf' || groups.nested) return undefined;
-    const prefix = `${groups.attribute.toLowerCase()};range=`;
-    return Object.keys(entry).find((key) =>
-      key.toLowerCase().startsWith(prefix),
-    );
+    if (groups.mode !== 'memberOf' || groups.nested) return [];
+    return rangedKeys(entry, groups.attribute);
   }
 
   /**
@@ -935,8 +932,11 @@ export class LdapDirectory {
     if (groups.mode === 'none') return [];
     if (!this.groupsNeedSearch()) {
       const ranged = this.rangedMembership(entry);
-      return ranged
-        ? this.rangedValues(connection, entry, ranged)
+      // Two ranges of one attribute in one answer cannot both be the start of the membership.
+      if (ranged.length > 1)
+        throw new DirectoryUnavailableError('groups', 'GROUPS_INCOMPLETE');
+      return ranged.length
+        ? this.rangedValues(connection, entry, ranged[0])
         : allText(raw, groups.attribute);
     }
     if (
@@ -976,7 +976,8 @@ export class LdapDirectory {
   /**
    * Reads every range of a ranged membership attribute (Active Directory returns 1500 values at a time). The ranges
    * must start at 0, follow each other without gap or overlap, hold exactly as many values as a numeric range names,
-   * and end with `*`; a response with continuation references, or anything else, means the membership is incomplete.
+   * none of them blank, and end with `*`; each answer must hold one range of the attribute. A response with
+   * continuation references, or anything else, means the membership is incomplete. Values are kept as returned.
    */
   private async rangedValues(
     connection: Connection,
@@ -984,7 +985,6 @@ export class LdapDirectory {
     key: string,
   ): Promise<string[]> {
     const attribute = this.settings.groups.attribute;
-    const prefix = `${attribute.toLowerCase()};range=`;
     const incomplete = (): DirectoryUnavailableError =>
       new DirectoryUnavailableError('groups', 'GROUPS_INCOMPLETE');
     const values: string[] = [];
@@ -997,18 +997,18 @@ export class LdapDirectory {
       const start = Number(range[1]);
       const end = range[2];
       if (start !== expectedStart) throw incomplete();
-      const pageValues = attributeValues(source, current);
+      const pageValues = attributeValues(source, current).map((value) =>
+        typeof value === 'string' ? value : value.toString('utf8'),
+      );
+      // A blank value names no group, so a page holding one does not hold the groups its range counts.
+      if (pageValues.some((value) => value.trim() === '')) throw incomplete();
       if (end !== '*') {
         const last = Number(end);
         if (last < start || pageValues.length !== last - start + 1)
           throw incomplete();
       }
-      values.push(
-        ...pageValues.map((value) =>
-          (typeof value === 'string' ? value : value.toString('utf8')).trim(),
-        ),
-      );
-      if (end === '*') return values.filter(Boolean);
+      values.push(...pageValues);
+      if (end === '*') return values;
       expectedStart = Number(end) + 1;
       const next = `${attribute};range=${expectedStart}-*`;
       let result: { searchEntries: Entry[]; searchReferences: string[] };
@@ -1025,17 +1025,21 @@ export class LdapDirectory {
       }
       if (result.searchReferences.length > 0) throw incomplete();
       const found = result.searchEntries[0];
-      const nextKey =
-        found &&
-        Object.keys(found).find((name) =>
-          name.toLowerCase().startsWith(prefix),
-        );
-      if (!found || !nextKey) throw incomplete();
+      const nextKeys = found ? rangedKeys(found, attribute) : [];
+      if (!found || nextKeys.length !== 1) throw incomplete();
       source = found;
-      current = nextKey;
+      current = nextKeys[0];
     }
     throw incomplete();
   }
+}
+
+/** The keys of an entry that hold a range of `attribute`, such as `memberOf;range=0-1499`. */
+function rangedKeys(entry: Entry, attribute: string): string[] {
+  const prefix = `${attribute.toLowerCase()};range=`;
+  return Object.keys(entry).filter((key) =>
+    key.toLowerCase().startsWith(prefix),
+  );
 }
 
 function unavailableOrRefused(error: unknown): Error {

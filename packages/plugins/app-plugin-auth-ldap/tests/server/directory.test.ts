@@ -667,6 +667,51 @@ describe('signing in', () => {
       [],
     ],
     [
+      'a numeric range whose count includes a blank value',
+      {
+        'memberOf;range=0-2': [
+          'CN=G0,DC=example,DC=test',
+          '',
+          'CN=G2,DC=example,DC=test',
+        ],
+      },
+      () => ({
+        dn: ALICE.dn,
+        'memberOf;range=3-*': ['CN=G3,DC=example,DC=test'],
+      }),
+      [],
+    ],
+    [
+      'two ranges of the attribute in one entry',
+      {
+        'memberOf;range=0-*': ['CN=G0,DC=example,DC=test'],
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      undefined,
+      [],
+    ],
+    [
+      'two ranges of the attribute in a range response',
+      {
+        'memberOf;range=0-1': [
+          'CN=G0,DC=example,DC=test',
+          'CN=G1,DC=example,DC=test',
+        ],
+      },
+      () => ({
+        dn: ALICE.dn,
+        'memberOf;range=2-*': ['CN=G2,DC=example,DC=test'],
+        'memberOf;range=2-3': [
+          'CN=G2,DC=example,DC=test',
+          'CN=G3,DC=example,DC=test',
+        ],
+      }),
+      [],
+    ],
+    [
       'a range response with continuation references',
       {
         'memberOf;range=0-1': [
