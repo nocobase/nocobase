@@ -1,6 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { statSync } from 'node:fs';
+import path from 'node:path';
 
+import { lockUserForAdministration } from '@nocobase/app-plugin-authentication';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
+import type { DatabaseConnection } from '@nocobase/db';
+import { runWithAdapter } from '@better-auth/core/context';
+import type { AuthContext } from 'better-auth';
+import { APIError } from 'better-auth/api';
 
 import type {
   LdapConnectionTestResult,
@@ -58,8 +65,10 @@ export interface LdapDirectoryAccess {
 export interface AuthLdapServiceOptions {
   /** The `ldap` configuration section, read each time it is needed so a reloaded configuration applies. */
   readonly config: () => LdapConfig | undefined;
-  /** The Better Auth plugins of the application, to tell whether `ldap()` is installed. */
+  /** The Better Auth plugins the application configures in `auth.plugins`; an omitted list is none. */
   readonly authPlugins?: () => readonly unknown[] | undefined;
+  /** Whether the authentication service really serves the `ldap()` endpoint, read from its effective plugins. */
+  readonly endpointServed?: () => boolean;
   /** The application's authorization, when the authorization plugin is installed. */
   readonly authorization?: () => AppAuthorization | undefined;
   readonly logger?: LdapLogger;
@@ -67,6 +76,16 @@ export interface AuthLdapServiceOptions {
     settings: LdapSettings,
     certificateAuthority: () => string | undefined,
   ) => LdapDirectoryAccess;
+  /**
+   * How sign-in writes to existing users in one transaction: the transaction, and Better Auth's context bound to it.
+   * Without it, those writes are refused.
+   */
+  readonly writes?: {
+    transaction<T>(
+      work: (connection: DatabaseConnection) => Promise<T>,
+    ): Promise<T>;
+    contextFor(connection: DatabaseConnection): Promise<AuthContext>;
+  };
   /** Connection tests one person may run per minute. */
   readonly connectionTestsPerMinute?: number;
 }
@@ -103,7 +122,11 @@ export class AuthLdapService {
   private readonly listeners = new Set<LdapSignInListener>();
   private readonly creations = new AsyncLocalStorage<PendingCreation>();
   private readonly tests = new Map<string, number[]>();
-  private certificate?: { readonly source: string; readonly pem: string };
+  private certificate?: {
+    readonly source: string;
+    readonly revision: string;
+    readonly pem: string;
+  };
   private readonly directoryFor: (
     settings: LdapSettings,
     certificateAuthority: () => string | undefined,
@@ -121,16 +144,23 @@ export class AuthLdapService {
     return resolveLdapSettings(this.options.config() ?? {});
   }
 
-  /** Whether the application's `auth.plugins` holds exactly one `ldap()`, so the sign-in endpoint is served. */
+  /**
+   * Whether the sign-in endpoint is served: the authentication service's effective plugin with the id `ldap` is one
+   * `ldap()` made, and `auth.plugins` holds no other plugin with that id.
+   */
   public endpointInstalled(): boolean {
-    return countLdapPlugins(this.options.authPlugins?.() ?? []) === 1;
+    const count = countLdapPlugins(this.options.authPlugins?.() ?? []);
+    return (
+      count.withId === 1 &&
+      count.installed === 1 &&
+      (this.options.endpointServed?.() ?? true)
+    );
   }
 
   /** What validation knows about the application: the installed endpoint and whether permission sets can be assigned. */
   public configContext(): LdapConfigContext {
-    const plugins = this.options.authPlugins?.();
     return {
-      ...(plugins ? { authPlugins: plugins } : {}),
+      authPlugins: this.options.authPlugins?.() ?? [],
       authorizationAvailable: Boolean(this.options.authorization?.()),
     };
   }
@@ -294,13 +324,10 @@ export class AuthLdapService {
     for (const listener of this.listeners) {
       try {
         await listener(event);
-      } catch (error) {
+      } catch {
         this.logger.error(
-          {
-            userId: event.user.id,
-            error: error instanceof Error ? error.name : typeof error,
-          },
-          'An LDAP sign-in listener failed after the sign-in.',
+          { userId: event.user.id },
+          'An LDAP onSignIn() listener failed after the sign-in.',
         );
       }
     }
@@ -310,18 +337,48 @@ export class AuthLdapService {
   public userHooks(settings: LdapSettings): LdapUserHooks {
     return {
       beforeWrite: async (decision) => {
-        for (const listener of this.beforeListeners) await listener(decision);
+        for (const listener of this.beforeListeners) {
+          try {
+            await listener(decision);
+          } catch (error) {
+            if (error instanceof APIError) throw error;
+            this.logger.info(
+              { action: decision.action, userId: decision.user?.id ?? null },
+              'An onBeforeSignIn() check refused the LDAP sign-in.',
+            );
+            throw ldapError('FORBIDDEN', 'LDAP_SIGN_IN_REFUSED');
+          }
+        }
         await this.checkPermissionSets(settings, decision);
       },
-      syncPermissionSets: async (userId, directoryUser) => {
-        const authorization = this.authorizationFor(settings);
-        if (!authorization) return;
-        await this.replaceGroupSets(
-          authorization.permissionSets,
-          settings,
-          userId,
-          directoryUser,
-        );
+      atomically: async (work) => {
+        const writes = this.options.writes;
+        if (!writes)
+          throw new Error(
+            'LDAP sign-in needs the database and authentication services to write to existing users.',
+          );
+        return writes.transaction(async (connection) => {
+          const context = await writes.contextFor(connection);
+          const authorization = this.authorizationFor(settings);
+          // The endpoint runs with the main adapter as Better Auth's current one; the work must use the transaction's.
+          return runWithAdapter(context.adapter, () =>
+            work({
+              internalAdapter: context.internalAdapter,
+              // The authentication plugin's row lock: FOR UPDATE, or the database's write lock on SQLite.
+              lockUser: (userId) =>
+                lockUserForAdministration(connection, userId),
+              syncPermissionSets: async (userId, directoryUser) => {
+                if (!authorization) return;
+                await this.replaceGroupSets(
+                  authorization.permissionSets.withTransaction(connection),
+                  settings,
+                  userId,
+                  directoryUser,
+                );
+              },
+            }),
+          );
+        });
       },
       creating: (directoryUser, work) =>
         this.creations.run({ directoryUser, settings }, work),
@@ -430,11 +487,27 @@ export class AuthLdapService {
   }
 
   /** The configured CA certificates, read from their file once per configuration. */
+  /**
+   * The configured CA certificates. A file is read again when its size or modification time changes, so replacing it
+   * at the same path takes effect without a configuration change.
+   */
   private certificateAuthority(settings: LdapSettings): string | undefined {
     const source = settings.tls.ca;
     if (!source) return undefined;
-    if (this.certificate?.source !== source)
-      this.certificate = { source, pem: readCertificateAuthority(source)! };
+    let revision = 'inline';
+    if (!source.includes('-----BEGIN')) {
+      const stat = statSync(path.resolve(source));
+      revision = `${stat.size}:${stat.mtimeMs}`;
+    }
+    if (
+      this.certificate?.source !== source ||
+      this.certificate.revision !== revision
+    )
+      this.certificate = {
+        source,
+        revision,
+        pem: readCertificateAuthority(source)!,
+      };
     return this.certificate.pem;
   }
 }

@@ -14,6 +14,7 @@ import {
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { describeAudit } from '@nocobase/audit';
 import {
+  apiErrorResponse,
   apiErrorResponses,
   apiValidator,
   cliRoute,
@@ -37,7 +38,7 @@ const authLdapTestConnection: AppApiRouteContribution<AppPluginApplication> =
         ...cliRoute(false),
         operationId: 'authLdapTestConnection',
         summary: 'Test the connection to the LDAP directory',
-        description: `Resolves the host names, connects with the configured TLS, binds the service account, reads the user search base and, when \`username\` is given, finds that user and counts their groups. Stops at the first step that fails and reports each step as a code. Signs nobody in and never returns the bind password. Requires the \`settings:${LDAP_DIRECTORY_SETTINGS}\` \`${LDAP_TEST_CONNECTION_ACTION}\` permission; a person may run a few tests a minute, and each is recorded in the audit log without the user name or the result.`,
+        description: `Resolves the host names, connects with the configured TLS, binds the service account, reads the user search base and, when \`username\` is given, finds that user and counts their groups. Stops at the first step that fails and reports each step as a code. Signs nobody in and never returns the bind password. Requires the \`settings:${LDAP_DIRECTORY_SETTINGS}\` \`${LDAP_TEST_CONNECTION_ACTION}\` permission; a person may run six tests a minute on each application instance (\`429\` beyond), and each is recorded in the audit log without the user name or the result.`,
         tags: AUTH_LDAP_TAGS,
         responses: {
           200: dataResponse(
@@ -45,6 +46,10 @@ const authLdapTestConnection: AppApiRouteContribution<AppPluginApplication> =
             'Each step of the test, in order.',
           ),
           ...apiErrorResponses,
+          429: apiErrorResponse(
+            429,
+            'More connection tests than the per-minute limit of this application instance.',
+          ),
         },
       }),
       apiValidator('json', LdapConnectionTestInputSchema),

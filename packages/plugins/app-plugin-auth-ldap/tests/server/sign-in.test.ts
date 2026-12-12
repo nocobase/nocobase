@@ -5,6 +5,7 @@ import {
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
 import {
+  authenticationToken,
   signInMethodsToken,
   userAdministrationServiceToken,
 } from '@nocobase/app-plugin-authentication/server';
@@ -29,6 +30,7 @@ import { afterEach, describe, expect, vi } from 'vitest';
 import metadata from '../../package.json' with { type: 'json' };
 import authLdap, {
   authLdapServiceToken,
+  DirectoryUnavailableError,
   ldap,
   ldapDirectoryFactoryToken,
   LDAP_DIRECTORY_SETTINGS,
@@ -535,7 +537,7 @@ describe('signing in with a directory account', () => {
     expect(await accountsOf(app, ids[0]!)).toHaveLength(1);
   });
 
-  test('never leaves two directory users linked to one local user when they link it at the same time', async ({
+  test('links exactly one of two directory users who link one local user at the same time, and gives the other no session', async ({
     app,
     request,
     testApp,
@@ -551,32 +553,45 @@ describe('signing in with a directory account', () => {
         name: 'Shared Local',
         password: 'local-only-password-123',
       });
-    await withLdapConfig(
-      testApp,
-      { users: { linkExistingBy: ['email'] } },
-      async () => {
-        directory.holdTogether(2);
-        const responses = await Promise.all([
-          signInAs(request, first),
-          signInAs(request, second),
-        ]);
-        const statuses = responses.map((response) => response.status);
-        const links = await accountsOf(app, local.id);
-        expect(links.length).toBeLessThanOrEqual(1);
-        expect(statuses.filter((status) => status === 200)).toHaveLength(
-          links.length,
-        );
-        expect(statuses.filter((status) => status === 403)).toHaveLength(
-          2 - links.length,
-        );
-        // Whoever is linked (or, when both withdrew, whoever signs in next) keeps signing in; the other stays refused.
-        const winner = links[0]?.accountId === second.id ? second : first;
-        const loser = winner === first ? second : first;
-        expect((await signInAs(request, winner)).status).toBe(200);
-        expect((await signInAs(request, loser)).status).toBe(403);
-        expect(await accountsOf(app, local.id)).toHaveLength(1);
-      },
-    );
+    // Both sign-ins have decided to link and wait for each other right before writing.
+    const waiting: (() => void)[] = [];
+    const service = app.container.resolve(authLdapServiceToken);
+    const stop = service.onBeforeSignIn(async (decision) => {
+      if (decision.action !== 'link' || waiting.length >= 2) return;
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+        if (waiting.length === 2) for (const release of waiting) release();
+      });
+    });
+    try {
+      await withLdapConfig(
+        testApp,
+        { users: { linkExistingBy: ['email'] } },
+        async () => {
+          const responses = await Promise.all([
+            signInAs(request, first),
+            signInAs(request, second),
+          ]);
+          expect(waiting).toHaveLength(2);
+          const statuses = responses.map((response) => response.status).sort();
+          expect(statuses).toEqual([200, 403]);
+          const loser = responses.find((response) => response.status === 403)!;
+          expect(await loser.json()).toMatchObject({
+            code: 'LDAP_ACCOUNT_CONFLICT',
+          });
+          expect(loser.headers.getSetCookie()).toEqual([]);
+          const links = await accountsOf(app, local.id);
+          expect(links).toHaveLength(1);
+          const owner = links[0]!.accountId === first.id ? first : second;
+          const other = owner === first ? second : first;
+          expect((await signInAs(request, owner)).status).toBe(200);
+          expect((await signInAs(request, other)).status).toBe(403);
+          expect(await accountsOf(app, local.id)).toEqual(links);
+        },
+      );
+    } finally {
+      stop();
+    }
   });
 });
 
@@ -761,6 +776,146 @@ describe('permission sets and the sign-in events', () => {
   });
 });
 
+describe('writing a sign-in', () => {
+  /** A local user, linked by username, and a mapped group whose set the sign-in would assign. */
+  async function linkable(app: App) {
+    await ensureSets(app, ['ldap_atomic']);
+    const group = 'CN=Atomic,OU=Groups,DC=example,DC=test';
+    const entry = person({ groups: [group] });
+    const local = await app.container
+      .resolve(userAdministrationServiceToken)
+      .create({
+        username: entry.username,
+        email: `local.${entry.email}`,
+        name: 'Local Name',
+        password: 'local-only-password-123',
+      });
+    return {
+      entry,
+      local,
+      config: {
+        users: { linkExistingBy: ['username'] },
+        groups: { mappings: [{ group, permissionSets: ['ldap_atomic'] }] },
+      } satisfies LdapConfig,
+    };
+  }
+
+  test('rolls the link back when assigning the permission sets fails', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    const { entry, local, config } = await linkable(app);
+    const sets = app.container.resolve(authorizationToken).permissionSets;
+    const withTransaction = sets.withTransaction.bind(sets);
+    const spy = vi
+      .spyOn(sets, 'withTransaction')
+      .mockImplementation((transaction) => {
+        const bound = withTransaction(transaction);
+        return Object.assign(Object.create(bound) as typeof bound, {
+          replaceSubjectAssignments: () =>
+            Promise.reject(new Error('injected')),
+        });
+      });
+    try {
+      await withLdapConfig(testApp, config, async () => {
+        const response = await signInAs(request, entry);
+        expect(response.status).toBe(500);
+        expect(response.headers.getSetCookie()).toEqual([]);
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await accountsOf(app, local.id)).toEqual([]);
+    expect(await setsOf(app, local.id)).toEqual(['member']);
+    expect(await userByEmail(app, `local.${entry.email}`)).toMatchObject({
+      name: 'Local Name',
+    });
+  });
+
+  test('rolls the link and the permission sets back when the profile update fails', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    const { entry, local, config } = await linkable(app);
+    const auth = app.container.resolve(authenticationToken);
+    const forConnection = auth.forConnection.bind(auth);
+    const spy = vi
+      .spyOn(auth, 'forConnection')
+      .mockImplementation((connection) => {
+        const bound = forConnection(connection);
+        const context = bound.administrationContext.bind(bound);
+        bound.administrationContext = (async () => {
+          const resolved = await context();
+          return {
+            ...resolved,
+            internalAdapter: {
+              ...resolved.internalAdapter,
+              updateUser: () => Promise.reject(new Error('injected')),
+            },
+          };
+        }) as unknown as typeof bound.administrationContext;
+        return bound;
+      });
+    try {
+      await withLdapConfig(testApp, config, async () => {
+        expect((await signInAs(request, entry)).status).toBe(500);
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await accountsOf(app, local.id)).toEqual([]);
+    expect(await setsOf(app, local.id)).toEqual(['member']);
+  });
+
+  test('keeps a committed user and link when the session hook then refuses, and sets no cookie', async () => {
+    const entry = person();
+    const testApp = await createTestApp({
+      createServer: createLdapTestServer(configureApp, {
+        refuseSession: () => true,
+      }),
+    });
+    try {
+      const response = await signInAs(testApp.request, entry);
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.headers.getSetCookie()).toEqual([]);
+      const user = await userByEmail(testApp.application, entry.email!);
+      expect(user).toBeDefined();
+      expect(await accountsOf(testApp.application, user!.id)).toEqual([
+        { providerId: 'ldap', accountId: entry.id },
+      ]);
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  test('changes no permission set when the directory returns an incomplete membership', async ({
+    app,
+    request,
+    testApp,
+  }) => {
+    await ensureSets(app, ['ldap_partial']);
+    const group = 'CN=Partial,OU=Groups,DC=example,DC=test';
+    const entry = person({ groups: [group] });
+    await withLdapConfig(
+      testApp,
+      { groups: { mappings: [{ group, permissionSets: ['ldap_partial'] }] } },
+      async () => {
+        const user = await userOf(await signInAs(request, entry));
+        expect(await setsOf(app, user.id)).toEqual(['ldap_partial', 'member']);
+        directory.failWith = new DirectoryUnavailableError(
+          'groups',
+          'GROUPS_INCOMPLETE',
+        );
+        const response = await signInAs(request, entry);
+        expect(response.status).toBe(503);
+        expect(await setsOf(app, user.id)).toEqual(['ldap_partial', 'member']);
+      },
+    );
+  });
+});
+
 describe('how the application composes ldap()', () => {
   const options = (extra: LdapTestAppOptions) => ({
     createServer: createLdapTestServer(configureApp, extra),
@@ -804,6 +959,71 @@ describe('how the application composes ldap()', () => {
       ).toBe(false);
     } finally {
       await testApp.close();
+    }
+  });
+
+  test('refuses to start when auth.plugins is left out, or holds a plugin that only borrows the id', async () => {
+    await expect(
+      createTestApp(options({ authPlugins: () => undefined })),
+    ).rejects.toThrow(/auth\.plugins has no ldap\(\)/u);
+    await expect(
+      createTestApp(options({ authPlugins: () => [{ id: 'ldap' }] })),
+    ).rejects.toThrow(/auth\.plugins has no ldap\(\)/u);
+  });
+
+  test('refuses to turn LDAP on by a reload while the application serves no ldap()', async () => {
+    const testApp = await createTestApp({
+      createServer: createLdapTestServer(
+        (app) => {
+          configureApp(app);
+          app.config.mergeDefaults({ ldap: { enabled: false } });
+        },
+        { authPlugins: () => undefined },
+      ),
+    });
+    try {
+      await expect(setLdapConfig(testApp, { enabled: true })).rejects.toThrow(
+        /auth\.plugins has no ldap\(\)/u,
+      );
+      expect(
+        testApp.application.container.resolve(authLdapServiceToken).settings()
+          .enabled,
+      ).toBe(false);
+      expect((await signInAs(testApp.request, person())).status).toBe(404);
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  test('keeps two applications in one process apart', async () => {
+    const other = await createTestApp({
+      createServer: createLdapTestServer((app) => {
+        configureApp(app);
+        app.config.mergeDefaults({ ldap: { providerId: 'ldap-b' } });
+      }),
+    });
+    const first = await createTestApp(options({}));
+    try {
+      const entry = person();
+      const inFirst = await userOf(await signInAs(first.request, entry));
+      const inOther = await userOf(await signInAs(other.request, entry));
+      expect(await accountsOf(first.application, inFirst.id)).toEqual([
+        { providerId: 'ldap', accountId: entry.id },
+      ]);
+      const otherLinks = await other.application.container
+        .resolve(databaseManagerToken)
+        .connection()
+        .query.selectFrom('account')
+        .select(['providerId'])
+        .where('userId', '=', inOther.id)
+        .execute();
+      expect(otherLinks).toEqual([{ providerId: 'ldap-b' }]);
+      await setLdapConfig(other, { enabled: false });
+      expect((await signInAs(other.request, entry)).status).toBe(404);
+      expect((await signInAs(first.request, entry)).status).toBe(200);
+    } finally {
+      await first.close();
+      await other.close();
     }
   });
 

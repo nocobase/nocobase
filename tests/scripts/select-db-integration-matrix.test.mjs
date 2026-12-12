@@ -305,6 +305,26 @@ test('receipt writes select PostgreSQL and MySQL concurrency checks without char
   );
 });
 
+const ldapLinkRace = ['postgres', 'mysql'].map((dialect) => ({
+  dialect,
+  filter: '@nocobase/app-plugin-auth-ldap',
+  tests: 'tests/server/sign-in.test.ts',
+}));
+
+test('LDAP account linking selects its row-lock race on both server dialects', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-auth-ldap/server/users.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
+  ])
+    assert.deepEqual(selectPackageSuites([file]), ldapLinkRace, file);
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-auth-ldap/client/index.ts',
+    ]),
+    [],
+  );
+});
+
 test('every package suite names tests that exist', () => {
   for (const suite of packageSuites) {
     const packageName = suite.filter.replace('@nocobase/', '');
@@ -410,6 +430,7 @@ test('missing or unavailable comparison commits conservatively select every data
     assert.deepEqual(plan.suites, [
       ...serverBackups,
       ...receiptConcurrency,
+      ...ldapLinkRace,
       claimConcurrency,
       chatRolesRace,
       servicesRace,

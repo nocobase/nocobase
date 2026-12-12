@@ -1,8 +1,14 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   AmbiguousGroupMappingError,
+  AuthLdapService,
   groupPermissionSets,
+  ldap,
   ldapConfigIssues,
   parseLdapUrl,
   resolveLdapSettings,
@@ -297,6 +303,19 @@ describe('configuration problems', () => {
     expect(JSON.stringify(issues)).not.toContain('Secret-In-Url');
   });
 
+  it('treats an authentication section without plugins as one without ldap()', () => {
+    const error = vi.fn();
+    validateLdapConfig(ENABLED, {
+      error,
+      warning: vi.fn(),
+      isUserProvided: () => true,
+      get: (key) => (key === 'auth' ? { secret: 'x' } : undefined),
+    });
+    expect(error.mock.calls.map(([path]) => path as string)).toEqual([
+      'enabled',
+    ]);
+  });
+
   it('needs the authorization plugin for permission sets, and exactly one ldap() in auth.plugins', () => {
     const codes = (config: LdapConfig, context: LdapConfigContext) =>
       ldapConfigIssues(config, context).map((issue) => issue.code);
@@ -306,16 +325,21 @@ describe('configuration problems', () => {
         { authorizationAvailable: false },
       ),
     ).toEqual(['AUTHORIZATION_MISSING']);
-    expect(codes(ENABLED, { authPlugins: [{ id: 'username' }] })).toEqual([
-      'ENDPOINT_MISSING',
-    ]);
+    const installed = ldap({});
+    expect(codes(ENABLED, { authPlugins: [] })).toEqual(['ENDPOINT_MISSING']);
+    // A plugin that only borrows the id serves no LDAP sign-in.
     expect(
-      codes(ENABLED, { authPlugins: [{ id: 'ldap' }, { id: 'ldap' }] }),
+      codes(ENABLED, {
+        authPlugins: [{ id: 'ldap', endpoints: { signInLdap: () => null } }],
+      }),
+    ).toEqual(['ENDPOINT_MISSING']);
+    expect(
+      codes(ENABLED, { authPlugins: [installed, { id: 'ldap' }] }),
     ).toEqual(['ENDPOINT_DUPLICATE']);
-    expect(codes(ENABLED, { authPlugins: [{ id: 'ldap' }] })).toEqual([]);
+    expect(codes(ENABLED, { authPlugins: [installed] })).toEqual([]);
   });
 
-  it('accepts clear text and unchecked certificates only with allowInsecureTransport, and warns about them, a DN identifier and name mappings', () => {
+  it('accepts clear text and unchecked certificates only with allowInsecureTransport, and warns about them and name mappings', () => {
     const error = vi.fn();
     const warning = vi.fn();
     validateLdapConfig(
@@ -324,7 +348,6 @@ describe('configuration problems', () => {
         url: 'ldap://dc.example.com',
         allowInsecureTransport: true,
         tls: { rejectUnauthorized: false },
-        attributes: { id: 'dn' },
         groups: {
           matchByName: true,
           mappings: [{ group: 'Sales', permissionSets: ['s'] }],
@@ -335,7 +358,6 @@ describe('configuration problems', () => {
     expect(error).not.toHaveBeenCalled();
     expect(warning.mock.calls.map(([path]) => path as string).sort()).toEqual([
       'allowInsecureTransport',
-      'attributes.id',
       'groups.matchByName',
     ]);
   });
@@ -403,5 +425,36 @@ describe('server URLs', () => {
     ['https://dc', 'scheme'],
   ])('refuses %j (%s)', (url, problem) => {
     expect(parseLdapUrl(url)).toEqual({ problem });
+  });
+});
+
+describe('the CA certificates', () => {
+  it('reads a replaced CA file again without a configuration change', async () => {
+    const file = path.join(
+      mkdtempSync(path.join(tmpdir(), 'ldap-ca-')),
+      'ca.pem',
+    );
+    writeFileSync(file, '-----BEGIN CERTIFICATE-----\nfirst\n');
+    const seen: (string | undefined)[] = [];
+    const service = new AuthLdapService({
+      config: () => ({ ...ENABLED, tls: { ca: file } }),
+      directory: (_settings, certificateAuthority) => ({
+        authenticate: async () => {
+          seen.push(certificateAuthority(), certificateAuthority());
+          throw new Error('not signing in');
+        },
+        probe: async () => ({ ok: true, stages: [] }),
+      }),
+    });
+    const settings = service.settings();
+    await service.authenticate(settings, 'alice', 'x').catch(() => undefined);
+    writeFileSync(file, '-----BEGIN CERTIFICATE-----\nthe replacement\n');
+    await service.authenticate(settings, 'alice', 'x').catch(() => undefined);
+    expect(seen.map((pem) => pem?.split('\n')[1])).toEqual([
+      'first',
+      'first',
+      'the replacement',
+      'the replacement',
+    ]);
   });
 });

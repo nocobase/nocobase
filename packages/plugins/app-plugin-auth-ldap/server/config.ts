@@ -23,7 +23,7 @@ export type LdapDirectoryType = 'activeDirectory' | 'openldap';
 export type LdapGroupMode = 'memberOf' | 'search' | 'none';
 
 /** The stable identifiers a directory user can be linked by. */
-export type LdapIdentifierAttribute = 'objectGUID' | 'entryUUID' | 'dn';
+export type LdapIdentifierAttribute = 'objectGUID' | 'entryUUID';
 
 /** One group and the permission sets its members hold. */
 export interface LdapGroupMapping {
@@ -83,7 +83,7 @@ export interface LdapConfig {
    */
   readonly userDnTemplate?: string;
   readonly attributes?: {
-    /** The stable identifier users are linked by: `objectGUID`, `entryUUID`, or `dn` (which changes on renames). */
+    /** The stable identifier users are linked by: `objectGUID` (Active Directory) or `entryUUID` (OpenLDAP). */
     readonly id?: string;
     readonly username?: string;
     readonly email?: string;
@@ -303,12 +303,10 @@ export const LDAP_ENVIRONMENT: Readonly<Record<string, EnvironmentMapping>> = {
 
 const PROVIDER_ID = /^[a-z][a-z0-9-]{0,63}$/u;
 const ATTRIBUTE = /^(?:[A-Za-z][A-Za-z0-9-]*|\d+(?:\.\d+)+)$/u;
-const IDENTIFIERS: Readonly<Record<string, LdapIdentifierAttribute>> = {
-  objectguid: 'objectGUID',
-  entryuuid: 'entryUUID',
-  dn: 'dn',
-  distinguishedname: 'dn',
-};
+const IDENTIFIERS: ReadonlyMap<string, LdapIdentifierAttribute> = new Map([
+  ['objectguid', 'objectGUID'],
+  ['entryuuid', 'entryUUID'],
+]);
 
 function asList(value: string | readonly string[] | undefined): string[] {
   if (value === undefined) return [];
@@ -326,7 +324,7 @@ function text(value: string | undefined): string | undefined {
 export function identifierAttribute(
   value: string,
 ): LdapIdentifierAttribute | undefined {
-  return IDENTIFIERS[value.trim().toLowerCase()];
+  return IDENTIFIERS.get(value.trim().toLowerCase());
 }
 
 /** Applies the defaults of the directory type to every setting left out. Does not validate. */
@@ -430,9 +428,7 @@ export const LDAP_ISSUE_MESSAGES = {
   FILTER_SHAPE: 'must be one parenthesized LDAP filter.',
   ATTRIBUTE_NAME: 'must be an attribute name.',
   IDENTIFIER_UNSUPPORTED:
-    'must be objectGUID, entryUUID or dn; other attributes, binary ones such as objectSid among them, are not supported identifiers.',
-  IDENTIFIER_MUTABLE:
-    'is dn: a DN changes when the entry is renamed or moved, and may later name another entry. Prefer objectGUID or entryUUID.',
+    'must be objectGUID or entryUUID; other attributes, the DN and binary ones such as objectSid among them, are not supported identifiers.',
   LINK_ATTRIBUTES: 'must be a list of username and email.',
   PERMISSION_SETS: 'must be a list of permission set keys.',
   MAPPINGS: 'must be a list of { group, permissionSets }.',
@@ -490,14 +486,40 @@ function issue(
   return { level, path, code, params, message };
 }
 
-/** The `ldap()` plugins in a list of Better Auth plugins. */
-export function countLdapPlugins(plugins: readonly unknown[]): number {
-  return plugins.filter(
-    (plugin) =>
-      typeof plugin === 'object' &&
-      plugin !== null &&
-      Reflect.get(plugin, 'id') === LDAP_PLUGIN_ID,
-  ).length;
+/** Marks the sign-in endpoint `ldap()` creates, so that a plugin that only borrows its id is not taken for it. */
+export const LDAP_ENDPOINT_MARK: unique symbol = Symbol.for(
+  '@nocobase/app-plugin-auth-ldap/sign-in-endpoint',
+);
+
+/** Whether a Better Auth plugin is one `ldap()` made: the id and the marked sign-in endpoint. */
+export function isLdapPlugin(plugin: unknown): boolean {
+  if (typeof plugin !== 'object' || plugin === null) return false;
+  if (Reflect.get(plugin, 'id') !== LDAP_PLUGIN_ID) return false;
+  const endpoints: unknown = Reflect.get(plugin, 'endpoints');
+  const endpoint: unknown =
+    typeof endpoints === 'object' && endpoints !== null
+      ? Reflect.get(endpoints, 'signInLdap')
+      : undefined;
+  return (
+    typeof endpoint === 'function' &&
+    Reflect.get(endpoint, LDAP_ENDPOINT_MARK) === true
+  );
+}
+
+/** How a list of Better Auth plugins installs LDAP sign-in: the plugins `ldap()` made, and all with its id. */
+export function countLdapPlugins(plugins: readonly unknown[]): {
+  readonly installed: number;
+  readonly withId: number;
+} {
+  return {
+    installed: plugins.filter(isLdapPlugin).length,
+    withId: plugins.filter(
+      (plugin) =>
+        typeof plugin === 'object' &&
+        plugin !== null &&
+        Reflect.get(plugin, 'id') === LDAP_PLUGIN_ID,
+    ).length,
+  };
 }
 
 /** The problems with a configuration, errors first. No error means it is usable. */
@@ -794,13 +816,11 @@ export function ldapConfigIssues(
   }
   if (context.authPlugins) {
     const count = countLdapPlugins(context.authPlugins);
-    error(count > 0, 'enabled', 'ENDPOINT_MISSING');
-    error(count <= 1, 'enabled', 'ENDPOINT_DUPLICATE');
+    error(count.installed > 0, 'enabled', 'ENDPOINT_MISSING');
+    error(count.withId <= 1, 'enabled', 'ENDPOINT_DUPLICATE');
   }
   if (settings.allowInsecureTransport)
     issues.push(issue('warning', 'allowInsecureTransport', 'INSECURE_ALLOWED'));
-  if (settings.attributes.id === 'dn')
-    issues.push(issue('warning', 'attributes.id', 'IDENTIFIER_MUTABLE'));
   if (settings.groups.matchByName && settings.groups.mappings.length)
     issues.push(issue('warning', 'groups.matchByName', 'MATCH_BY_NAME'));
   return issues;
@@ -864,8 +884,11 @@ export const validateLdapConfig: ConfigValidator<LdapConfig> = (
     typeof auth === 'object' && auth !== null
       ? Reflect.get(auth, 'plugins')
       : undefined;
+  // An authentication section without `plugins` installs no ldap() either.
   reportLdapConfigIssues(config, context, {
-    ...(Array.isArray(plugins) ? { authPlugins: plugins as unknown[] } : {}),
+    ...(typeof auth === 'object' && auth !== null
+      ? { authPlugins: Array.isArray(plugins) ? (plugins as unknown[]) : [] }
+      : {}),
   });
 };
 

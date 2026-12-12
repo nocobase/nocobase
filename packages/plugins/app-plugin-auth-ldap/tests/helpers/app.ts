@@ -60,8 +60,10 @@ export const auditEvents: AuditEvent[] = [];
 
 /** How a test application composes LDAP sign-in; the default is what the README tells an application to do. */
 export interface LdapTestAppOptions {
-  /** The Better Auth plugins in `auth.plugins`; `[ldap(runtime)]` by default. */
-  readonly authPlugins?: (runtime: LdapPluginRuntime) => unknown[];
+  /** The Better Auth plugins in `auth.plugins`, or `undefined` to leave the list out; `[ldap(runtime)]` by default. */
+  readonly authPlugins?: (runtime: LdapPluginRuntime) => unknown[] | undefined;
+  /** A Better Auth session hook that refuses to create the sessions of the users it answers `true` for. */
+  readonly refuseSession?: (userId: string) => boolean | Promise<boolean>;
   /** Lists the LDAP server plugin before the authentication plugin. */
   readonly ldapFirst?: boolean;
 }
@@ -87,9 +89,27 @@ const runtimeFor = (options: LdapTestAppOptions): AppRuntimeDefinition =>
       auth: defineAuthConfig({
         defaults: (runtime) => ({
           secret: 'auth-ldap-test-secret-of-at-least-32-characters',
-          plugins: (options.authPlugins?.(runtime) ?? [
-            ldap(runtime),
-          ]) as AuthConfig['plugins'],
+          ...(options.authPlugins
+            ? (() => {
+                const plugins = options.authPlugins(runtime);
+                return plugins
+                  ? { plugins: plugins as AuthConfig['plugins'] }
+                  : {};
+              })()
+            : { plugins: [ldap(runtime)] }),
+          ...(options.refuseSession
+            ? {
+                databaseHooks: {
+                  session: {
+                    create: {
+                      before: async (session: { userId: string }) =>
+                        !(await options.refuseSession!(session.userId)) &&
+                        undefined,
+                    },
+                  },
+                },
+              }
+            : {}),
           emailAndPassword: { enabled: true },
           session: { storeSessionInDatabase: true },
         }),

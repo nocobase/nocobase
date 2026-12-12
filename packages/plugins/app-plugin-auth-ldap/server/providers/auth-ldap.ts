@@ -6,9 +6,16 @@ import {
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
+import type { AuthContext } from 'better-auth';
 
-import { ldapConfigIssues, type LdapConfig } from '../config.js';
+import {
+  isLdapPlugin,
+  LDAP_PLUGIN_ID,
+  ldapConfigIssues,
+  type LdapConfig,
+} from '../config.js';
 import type { LdapLogger } from '../logger.js';
 import { AuthLdapService } from '../service.js';
 import { registerLdapSettings } from '../settings.js';
@@ -40,6 +47,23 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
         new AuthLdapService({
           config: () => config.get<LdapConfig>(LDAP_CONFIG_SECTION),
           authPlugins: () => config.get<AuthConfig>('auth')?.plugins,
+          writes: {
+            transaction: (work) =>
+              resolver
+                .resolve(databaseManagerToken)
+                .connection()
+                .transaction(work),
+            contextFor: async (connection) =>
+              (await resolver
+                .resolve(authenticationToken)
+                .forConnection(connection)
+                .administrationContext()) as unknown as AuthContext,
+          },
+          endpointServed: () =>
+            resolver.has(authenticationToken) &&
+            isLdapPlugin(
+              resolver.resolve(authenticationToken).plugin(LDAP_PLUGIN_ID),
+            ),
           authorization: () =>
             resolver.has(authorizationToken)
               ? resolver.resolve(authorizationToken)
@@ -108,10 +132,10 @@ export class AuthLdapProvider extends ServiceProvider<AppPluginApplication> {
               : { status: 'notConfigured' },
         }),
       );
+    // A configuration validator sees only auth.plugins; the authentication service knows what it really serves.
     if (service.settings().enabled && !service.endpointInstalled())
-      service.logger.warn(
-        {},
-        'ldap.enabled is on, but auth.plugins has no single ldap(); LDAP sign-in answers nothing until it is added.',
+      throw new Error(
+        'ldap.enabled is true, but the authentication service serves no single ldap() endpoint. Add ldap() from @nocobase/app-plugin-auth-ldap/server to auth.plugins in server/config/auth.ts.',
       );
     return Promise.resolve();
   }
