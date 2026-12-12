@@ -222,9 +222,10 @@ const reason = (error: unknown) =>
 
 /**
  * Turns push on for the signed-in person when they ask to: subscribes this browser and saves it on the server. This is
- * the only path that may add a device. When the browser's subscription belongs to another account that used this
- * browser before (`PUSH_OWNED`), it subscribes the browser afresh, which gives it a new endpoint the person owns; when
- * the device it replaces was removed meanwhile, the browser becomes a new device.
+ * the only path that may add a device. Each refusal the save can meet is handled once, in the order the server checks
+ * them: when the device it replaces was removed meanwhile (`PUSH_MISSING`), the browser becomes a new device; when the
+ * browser's subscription belongs to another account that used this browser before (`PUSH_OWNED`), it subscribes the
+ * browser afresh, which gives it a new endpoint the person owns, and still replaces the person's device when it exists.
  */
 export async function subscribeDevice(
   api: Pick<ApiClient, 'request'>,
@@ -239,36 +240,40 @@ export async function subscribeDevice(
     replaces?: string | null;
   },
 ): Promise<PushDevice> {
-  if (input.replaces)
+  let replaces = input.replaces ?? null;
+  if (replaces)
     await storeDevice(input.base, {
       userId: input.userId,
-      deviceId: input.replaces,
+      deviceId: replaces,
       name: input.name,
       locale: input.locale,
       key: input.publicKey,
       pending: true,
     });
   let subscription = await subscribeBrowser(registration, input.publicKey);
-  let device: PushDevice;
-  try {
-    device = await saveSubscription(api, subscription, input);
-  } catch (error) {
-    if (reason(error) === 'PUSH_MISSING' && input.replaces)
-      // The device was removed meanwhile: the person asked for push, so this browser becomes a new one.
+  let renewed = false;
+  let device: PushDevice | undefined;
+  while (!device) {
+    try {
       device = await saveSubscription(api, subscription, {
         ...input,
-        replaces: null,
+        replaces,
       });
-    else if (reason(error) === 'PUSH_OWNED') {
-      // Another account that used this browser owns its subscription: subscribe afresh for this person.
-      subscription = await subscribeBrowser(registration, input.publicKey, {
-        renew: true,
-      });
-      device = await saveSubscription(api, subscription, {
-        ...input,
-        replaces: null,
-      });
-    } else throw error;
+    } catch (error) {
+      if (reason(error) === 'PUSH_MISSING' && replaces) {
+        // The device was removed meanwhile: the person asked for push, so this browser becomes a new one, and there
+        // is no device left to send again.
+        replaces = null;
+        await storeDevice(input.base, null);
+        rememberDevice(input.base, input.userId, null);
+      } else if (reason(error) === 'PUSH_OWNED' && !renewed) {
+        // Another account that used this browser owns its subscription: subscribe afresh for this person.
+        renewed = true;
+        subscription = await subscribeBrowser(registration, input.publicKey, {
+          renew: true,
+        });
+      } else throw error;
+    }
   }
   rememberDevice(input.base, input.userId, device.id);
   await storeDevice(input.base, {
@@ -282,9 +287,9 @@ export async function subscribeDevice(
 }
 
 /**
- * Checks that this browser's push subscription still matches the server's key, exists and reached the server, and
- * renews the person's device in place when it does not, such as after the server's VAPID key changed or a save that
- * failed offline. It never asks for permission and never adds a device: without permission or a remembered device it
+ * Checks that this browser's push subscription still matches the server's key, exists, reached the server and was
+ * last made for this person's device, and renews the person's device in place when it does not, such as after the
+ * server's VAPID key changed, a save that failed offline, or another account turning push on in this browser. It never asks for permission and never adds a device: without permission or a remembered device it
  * does nothing, and when the server refuses the device as missing or not the caller's (`403`/`404`, such as after it
  * was removed elsewhere or another tab switched account) it stops and forgets the device on this browser. A save that
  * fails otherwise is rethrown and sent again by the next check. Answers whether it contacted the server.
@@ -311,17 +316,17 @@ export async function verifyDevice(
   );
   if (!registration) return false;
   const stored = await storedDevice(input.base);
-  const pending =
-    stored?.pending === true &&
-    stored.userId === input.userId &&
-    stored.deviceId === input.deviceId;
+  // The browser last subscribed for another account or device, such as when another person turned push on here
+  // without signing out first: its subscription may be theirs, so the server decides whose it is.
+  const mismatch =
+    stored !== undefined &&
+    (stored.userId !== input.userId || stored.deviceId !== input.deviceId);
+  const pending = stored?.pending === true && !mismatch;
   const existing = await registration.pushManager.getSubscription();
-  if (
-    !pending &&
-    existing &&
-    sameKey(existing.options.applicationServerKey, decodeKey(input.publicKey))
-  )
-    return false;
+  const keyMatches =
+    !!existing &&
+    sameKey(existing.options.applicationServerKey, decodeKey(input.publicKey));
+  if (!pending && !mismatch && keyMatches) return false;
   const details = {
     userId: input.userId,
     deviceId: input.deviceId,
@@ -329,11 +334,13 @@ export async function verifyDevice(
     locale: input.locale,
     key: input.publicKey,
   };
-  // Recorded before the browser's subscription changes, so a save that never arrives is sent again next time.
-  await storeDevice(input.base, { ...details, pending: true });
+  // Recorded before the browser's subscription changes, so a save that never arrives is sent again next time. While
+  // the subscription stays as it is, another account's details are left alone until the server settles who owns it.
+  if (!keyMatches) await storeDevice(input.base, { ...details, pending: true });
   const subscription = await subscribeBrowser(registration, input.publicKey);
+  let saved: PushDevice;
   try {
-    await saveSubscription(api, subscription, {
+    saved = await saveSubscription(api, subscription, {
       ...input,
       replaces: input.deviceId,
     });
@@ -350,7 +357,10 @@ export async function verifyDevice(
     }
     throw error;
   }
-  await storeDevice(input.base, details);
+  // The server keeps the person's other device that already has this endpoint, and answers with its ID.
+  await storeDevice(input.base, { ...details, deviceId: saved.id });
+  if (saved.id !== input.deviceId)
+    rememberDevice(input.base, input.userId, saved.id);
   return true;
 }
 

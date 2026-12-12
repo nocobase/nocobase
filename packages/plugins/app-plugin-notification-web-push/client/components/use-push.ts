@@ -1,11 +1,16 @@
 import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { useState, useSyncExternalStore } from 'react';
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useHref } from 'react-router';
 
 import {
   currentDevice,
+  deviceKey,
   notificationPermission,
   pushBase,
   subscribePermission,
@@ -86,7 +91,34 @@ export function usePush(): PushState {
           : permission === 'denied'
             ? 'denied'
             : null;
-  const current = currentDevice(base, userId);
+  const queryClient = useQueryClient();
+  // Follows this browser's device as it changes after the page rendered: the worker kept another device after renewing,
+  // a check forgot a device removed elsewhere, or another tab turned push on or off.
+  const followDevice = useCallback(
+    (changed: () => void) => {
+      const refresh = () => {
+        changed();
+        void queryClient.invalidateQueries({
+          queryKey: ['push-devices', userId],
+        });
+      };
+      const onStorage = (event: StorageEvent) => {
+        if (event.key === deviceKey(base, userId)) refresh();
+      };
+      window.addEventListener('nocobase:push-device', refresh);
+      window.addEventListener('storage', onStorage);
+      return () => {
+        window.removeEventListener('nocobase:push-device', refresh);
+        window.removeEventListener('storage', onStorage);
+      };
+    },
+    [base, queryClient, userId],
+  );
+  const current = useSyncExternalStore(
+    followDevice,
+    () => currentDevice(base, userId),
+    () => null,
+  );
   return {
     api,
     base,

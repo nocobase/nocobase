@@ -407,3 +407,110 @@ it('sends a renewal whose first save failed offline again when the settings open
   expect(await verifyDevice({ request } as never, device)).toBe(false);
   expect(request).not.toHaveBeenCalled();
 });
+
+it("checks with the server when another account turned push on in this browser, and leaves that account's details until it answers", async () => {
+  vi.stubGlobal('Notification', { permission: 'granted' });
+  vi.stubGlobal('indexedDB', memoryIndexedDB());
+  // Bob turned push on here without Alice signing out: the subscription, for the current key, is his.
+  const shared = browserPush([1, 0, 1]);
+  vi.stubGlobal('navigator', {
+    serviceWorker: { getRegistration: async () => shared.registration },
+  });
+  const { publicKey, base, name, locale } = input;
+  await subscribeDevice(
+    { request: async () => ({ data: { id: 'bob-device' } }) } as never,
+    shared.registration,
+    { base, publicKey, name, locale, userId: 'bob' },
+  );
+  rememberDevice('/app/', 'alice', 'alice-device');
+  let seen: unknown;
+  const request = vi.fn(async () => {
+    seen = await storedDevice('/app/');
+    throw refused(403, 'PUSH_OWNED');
+  });
+  // Alice opens the settings again.
+  expect(
+    await verifyDevice({ request } as never, {
+      ...input,
+      deviceId: 'alice-device',
+    }),
+  ).toBe(true);
+  expect(seen).toMatchObject({ userId: 'bob', deviceId: 'bob-device' });
+  expect(seen).not.toHaveProperty('pending');
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      json: expect.objectContaining({
+        replaces: 'alice-device',
+        subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/old' },
+      }),
+    }),
+  );
+  // This browser no longer receives Bob's pushes, and Alice's page shows it as not on.
+  expect(shared.existing.unsubscribe).toHaveBeenCalledOnce();
+  expect(currentDevice('/app/', 'alice')).toBeNull();
+  expect(await storedDevice('/app/')).toBeUndefined();
+});
+
+it('turns push on again after the device was removed elsewhere and another account took the subscription', async () => {
+  vi.stubGlobal('indexedDB', memoryIndexedDB());
+  const shared = browserPush([1, 0, 1]);
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(refused(404, 'PUSH_MISSING'))
+    .mockRejectedValueOnce(refused(403, 'PUSH_OWNED'))
+    .mockResolvedValue({ data: { id: 'fresh' } });
+  await subscribeDevice({ request } as never, shared.registration, {
+    ...input,
+    replaces: 'removed',
+  });
+  expect(
+    request.mock.calls.map(
+      ([call]) => (call as { json: { replaces?: string } }).json.replaces,
+    ),
+  ).toEqual(['removed', undefined, undefined]);
+  expect(endpoints(request)).toEqual([
+    'https://fcm.googleapis.com/fcm/send/old',
+    'https://fcm.googleapis.com/fcm/send/old',
+    'https://fcm.googleapis.com/fcm/send/new',
+  ]);
+  expect(currentDevice('/app/', 'alice')).toBe('fresh');
+  expect(await storedDevice('/app/')).toMatchObject({ deviceId: 'fresh' });
+  expect((await storedDevice('/app/'))?.pending).toBeUndefined();
+});
+
+it("keeps replacing the person's own device when another account owns the browser's subscription", async () => {
+  const shared = browserPush([1, 0, 1]);
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(refused(403, 'PUSH_OWNED'))
+    .mockResolvedValue({ data: { id: 'device' } });
+  await subscribeDevice({ request } as never, shared.registration, {
+    ...input,
+    replaces: 'device',
+  });
+  // Both saves replace the device, so the server never counts the browser as a new one.
+  expect(
+    request.mock.calls.map(
+      ([call]) => (call as { json: { replaces?: string } }).json.replaces,
+    ),
+  ).toEqual(['device', 'device']);
+  expect(currentDevice('/app/', 'alice')).toBe('device');
+});
+
+it('leaves nothing to send again when the replaced device was removed and the new save fails', async () => {
+  vi.stubGlobal('indexedDB', memoryIndexedDB());
+  const push = browserPush([1, 0, 1]);
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(refused(404, 'PUSH_MISSING'))
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  rememberDevice('/app/', 'alice', 'removed');
+  await expect(
+    subscribeDevice({ request } as never, push.registration, {
+      ...input,
+      replaces: 'removed',
+    }),
+  ).rejects.toThrow('Failed to fetch');
+  expect(await storedDevice('/app/')).toBeUndefined();
+  expect(currentDevice('/app/', 'alice')).toBeNull();
+});

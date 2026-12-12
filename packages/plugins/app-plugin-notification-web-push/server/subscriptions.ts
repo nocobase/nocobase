@@ -231,10 +231,12 @@ export function createSubscriptions(
       const renew = async (previous: SubscriptionRow): Promise<Device> => {
         if (previous.userId !== userId) throw new PushError('owned');
         const changed = values(previous.id, previous.enabled);
-        await rows().updateMany({
+        const { updatedCount } = await rows().updateMany({
           filter: { id: previous.id, userId },
           values: changed,
         });
+        // Removed by a concurrent request since it was read: answering it as saved would keep a device that is gone.
+        if (!updatedCount) throw new PushError('missing');
         return publicDevice({ ...previous, ...changed });
       };
       if (input.replaces) {
@@ -258,10 +260,11 @@ export function createSubscriptions(
             updatedAt: now,
             subscriptionSealed: sealed(target.id),
           };
-          await rows().updateMany({
+          const { updatedCount } = await rows().updateMany({
             filter: { id: target.id, userId },
             values: changed,
           });
+          if (!updatedCount) throw new PushError('missing');
           return publicDevice({ ...target, ...changed });
         };
         try {

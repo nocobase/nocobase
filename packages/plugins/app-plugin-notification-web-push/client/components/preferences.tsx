@@ -197,7 +197,8 @@ export function PushPreferences(): ReactElement {
       await subscribeDevice(api, registration, {
         base,
         userId,
-        replaces: current,
+        // A device removed elsewhere is no longer this browser's, so the form adds one instead of replacing it.
+        replaces: registered ? current : null,
         publicKey: key.data!,
         name: name.trim() || placeholder,
         locale,

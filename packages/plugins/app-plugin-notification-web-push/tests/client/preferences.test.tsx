@@ -16,7 +16,7 @@ import {
 import { ApiClientError } from '@nocobase/app-client';
 import webPushEn from '../../client/locales/en-US.js';
 import { PushPreferences } from '../../client/components/preferences.js';
-import { deviceKey } from '../../client/browser.js';
+import { deviceKey, rememberDevice } from '../../client/browser.js';
 
 const CHROME_MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -148,6 +148,37 @@ it('subscribes this browser from the inline form on Enter and clears the name', 
     type: 'success',
     title: webPushEn['push.subscribed'],
   });
+});
+
+it('turns push on as a new device when the one this browser remembers was removed elsewhere', async () => {
+  localStorage.setItem(deviceKey('/', 'alice'), 'removed');
+  await show({ granted: true });
+  fireEvent.submit(
+    (await screen.findByRole('textbox', { name: 'Device name' })).closest(
+      'form',
+    )!,
+  );
+  await waitFor(() =>
+    expect(mocks.request).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST' }),
+    ),
+  );
+  const save = mocks.request.mock.calls.find(
+    ([call]) => (call as { method?: string }).method === 'POST',
+  )![0] as { json: object };
+  expect(save.json).not.toHaveProperty('replaces');
+});
+
+it('follows the device the worker kept while the settings are open', async () => {
+  localStorage.setItem(deviceKey('/', 'alice'), 'merged-away');
+  await show({ rows: [device('kept', 'Work laptop')] });
+  await screen.findByText('Work laptop');
+  expect(screen.queryByText(webPushEn['push.current'])).toBeNull();
+  // The worker renewed the subscription and the server kept another of the person's devices.
+  rememberDevice('/', 'alice', 'kept');
+  expect(
+    await screen.findByText(webPushEn['push.current']),
+  ).toBeInTheDocument();
 });
 
 it('names an unnamed device after the browser and system, not navigator.platform', async () => {

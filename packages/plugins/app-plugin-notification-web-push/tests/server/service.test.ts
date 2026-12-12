@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createTestI18nRuntime } from '@nocobase/i18n/testing';
 import locales from '../../server/locales/index.js';
 import type { WebPushServerResource } from '../../server/locales/en-US.js';
@@ -260,3 +261,47 @@ it('lets one of two new browsers take the last device place', async () => {
     results.find((result) => result.status === 'rejected')?.reason,
   ).toMatchObject({ code: 'device_limit_reached' });
 });
+
+it.each([
+  ['renewed in place', { replaces: 'device' }, 'new'],
+  ['saved again', {}, 'old'],
+])(
+  'answers a device removed while it was %s as missing, not as saved',
+  async (_case, extra, endpoint) => {
+    const stored = {
+      id: 'device',
+      userId: 'alice',
+      enabled: true,
+      endpointHash: createHash('sha256')
+        .update('https://fcm.googleapis.com/fcm/send/old')
+        .digest('hex'),
+    };
+    const repository = {
+      findOne: async ({
+        filter,
+      }: {
+        filter: { id?: string; endpointHash?: string };
+      }) =>
+        filter.id === stored.id || filter.endpointHash === stored.endpointHash
+          ? stored
+          : undefined,
+      // Another request removed the device between the read and this update.
+      updateMany: async () => ({ updatedCount: 0 }),
+    };
+    const subscriptions = createSubscriptions(
+      () => ({ repository: () => repository }) as never,
+      { ready: true, seal: () => 'sealed', open: () => '{}' },
+    );
+    await expect(
+      subscriptions.save('alice', {
+        name: 'Browser',
+        locale: 'en-US',
+        ...extra,
+        subscription: {
+          endpoint: `https://fcm.googleapis.com/fcm/send/${endpoint}`,
+          keys: { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) },
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'missing' });
+  },
+);
