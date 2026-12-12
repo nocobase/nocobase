@@ -23,16 +23,19 @@ const jaJP: AuthLdapResource = {
   settings: {
     title: 'LDAP / Active Directory',
     description:
-      '読み取り専用です。設定の ldap セクションまたは LDAP_* 環境変数を変更し、アプリケーションを再起動してください。',
+      '読み取り専用です。設定の ldap セクションまたは LDAP_* 環境変数を変更し、設定を再読み込みするかアプリケーションを再起動してください。',
     enabled: '有効',
     disabled: '無効',
     issues: '修正が必要な設定',
+    warnings: '設定を確認',
+    endpointMissing:
+      'LDAP サインインは有効ですが、アプリケーションが提供していません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap() を追加してください。',
+    loading: '読み込み中',
     loadError: 'LDAP の設定を読み込めませんでした。',
     retry: '再試行',
     yes: 'はい',
     no: 'いいえ',
     none: 'なし',
-    loading: '読み込み中',
     connection: {
       title: '接続',
       servers: 'サーバー',
@@ -40,6 +43,8 @@ const jaJP: AuthLdapResource = {
       ldaps: 'LDAPS',
       startTls: 'StartTLS',
       unencrypted: 'なし（パスワードが平文で送信されます）',
+      insecureAllowed:
+        'allowInsecureTransport が有効です。パスワードが暗号化されずにネットワークを流れる可能性があります。テスト用ディレクトリでのみ使用してください。',
       certificate: 'サーバー証明書',
       verified: '検証する',
       verifiedWithCa: '設定した CA で検証',
@@ -49,7 +54,8 @@ const jaJP: AuthLdapResource = {
       passwordSet: 'パスワード設定済み',
       passwordMissing: 'パスワード未設定',
       timeouts: 'タイムアウト',
-      timeoutValue: '接続 {{connect}} ミリ秒、操作 {{operation}} ミリ秒',
+      timeoutValue:
+        '接続 {{connect}} ミリ秒、操作 {{operation}} ミリ秒、サインイン全体 {{deadline}} ミリ秒',
     },
     users: {
       title: 'ユーザー',
@@ -60,7 +66,8 @@ const jaJP: AuthLdapResource = {
       attributes: '属性',
       autoCreate: '初回サインイン時にユーザーを作成',
       linkExisting: '既存ユーザーを関連付ける項目',
-      updateOnSignIn: 'サインイン時に名前とメールを更新',
+      syncName: 'サインイン時に名前を更新',
+      syncEmail: 'サインイン時にメールを更新',
       defaultPermissionSets: '新規ユーザーの権限セット',
     },
     groups: {
@@ -72,12 +79,13 @@ const jaJP: AuthLdapResource = {
         none: '取得しない',
       },
       nested: 'ネストされたグループ',
+      matchByName: 'グループを名前で照合',
       mappings: 'グループのマッピング',
     },
     test: {
       title: '接続テスト',
       description:
-        '上記の設定で接続し、サービスアカウントでサインインします。ユーザー名を入力すると、そのユーザーも検索します。パスワードは送信されず、誰もサインインしません。',
+        '上記の設定で接続し、サービスアカウントでサインインします。ユーザー名を入力すると、そのユーザーも検索し、所属グループ数を数えます。パスワードは送信されず、誰もサインインしません。',
       username: 'ユーザー名（任意）',
       run: 'テスト',
       running: 'テスト中…',
@@ -99,6 +107,114 @@ const jaJP: AuthLdapResource = {
         skipped: 'スキップ',
       },
     },
+  },
+  permissions: {
+    directory: 'LDAP ディレクトリ',
+    testConnection: '接続テスト',
+    humanOnly:
+      'このテストはディレクトリのサービスアカウントをバインドするため、実行できるのは人のみです。',
+  },
+  audit: {
+    operations: {
+      testConnection: 'LDAP 接続をテスト',
+    },
+  },
+  issues: {
+    BOOLEAN: 'true または false である必要があります。',
+    TEXT: 'テキストである必要があります。',
+    ONE_OF: '次のいずれかである必要があります：{{values}}。',
+    PROVIDER_ID:
+      '小文字で始まり、小文字・数字・ハイフンのみ（最大 64 文字）で構成する必要があります。',
+    NUMBER_RANGE: '{{min}} から {{max}} までの整数である必要があります。',
+    URL_LIST: 'URL または URL のリストである必要があります。',
+    URL_INVALID:
+      'サーバー {{index}} は、ホストと任意のポートからなる ldap:// または ldaps:// の URL ではありません。ユーザー名、パスワード、パス、クエリ、フラグメントを含めることはできません。',
+    URL_TOO_MANY: 'サーバーが {{max}} 件を超えています。',
+    URL_INSECURE:
+      'サーバー {{index}} は暗号化されていない ldap:// で、startTls もないため、パスワードが平文でネットワークを流れます。ldaps:// または startTls を使用するか、テスト用ディレクトリでは allowInsecureTransport を設定してください。',
+    STARTTLS_WITH_LDAPS:
+      'ldap:// の URL にのみ適用されます。ldaps:// の URL はすでに暗号化されています。',
+    CERTIFICATE_UNCHECKED:
+      'false のため、アプリケーションとディレクトリの間にいる誰でもパスワードを読み取れます。代わりに tls.ca を設定するか、テスト用ディレクトリでは allowInsecureTransport を設定してください。',
+    INSECURE_ALLOWED:
+      '有効です。パスワードが暗号化されずに流れたり、検証されていないサーバーに届いたりする可能性があります。テスト用ディレクトリでのみ使用してください。',
+    PLACEHOLDER_UNKNOWN:
+      'プレースホルダー {{name}} を使用しています。使用できるのは {{allowed}} のみです。',
+    PLACEHOLDER_MISSING:
+      '{{placeholders}} を使用する必要があります。使用しないと、すべてのサインインが同じエントリに一致します。',
+    FILTER_SHAPE:
+      'かっこで囲まれた LDAP フィルターを 1 つ指定する必要があります。',
+    ATTRIBUTE_NAME: '属性名である必要があります。',
+    IDENTIFIER_UNSUPPORTED:
+      'objectGUID、entryUUID、dn のいずれかである必要があります。objectSid などのバイナリ属性を含む他の属性は、サポートされる識別子ではありません。',
+    IDENTIFIER_MUTABLE:
+      'dn です。DN はエントリの名前変更や移動で変わり、後で別のエントリを指す可能性があります。objectGUID または entryUUID を推奨します。',
+    LINK_ATTRIBUTES: 'username と email のリストである必要があります。',
+    PERMISSION_SETS: '権限セットのキーのリストである必要があります。',
+    MAPPINGS: '{ group, permissionSets } のリストである必要があります。',
+    MAPPING_NOT_DN:
+      'エントリ {{index}} はグループを名前で指定しています。グループの完全な DN を記述するか、groups.matchByName を有効にしてください。',
+    MAPPING_INVALID_DN: 'エントリ {{index}} は有効な DN ではありません。',
+    MATCH_BY_NAME:
+      '有効です。名前によるマッピングは、組織単位に関係なく同名のすべてのグループに一致します。完全な DN を推奨します。',
+    REQUIRED: 'LDAP が有効な場合は必須です。',
+    SEARCH_BASE_REQUIRED:
+      'LDAP が有効な場合は必須です（userDnTemplate を設定している場合を除く）。',
+    BIND_PASSWORD_REQUIRED:
+      'bindDn を使用する場合は必須です。LDAP_BIND_PASSWORD を設定してください。',
+    NESTED_NEEDS_AD:
+      'Active Directory が必要です。他のディレクトリには推移的なメンバーシップのルールがありません。',
+    CA_UNREADABLE: 'PEM テキストでも、読み取り可能なファイルでもありません。',
+    AUTHORIZATION_MISSING:
+      '権限セットを割り当てるには認可プラグインが必要です。プラグインを登録するか、この設定を削除してください。',
+    ENDPOINT_MISSING:
+      'true ですが、auth.plugins に ldap() プラグインがありません。server/config/auth.ts の auth.plugins に @nocobase/app-plugin-auth-ldap/server の ldap() を追加してください。',
+    ENDPOINT_DUPLICATE: 'true ですが、auth.plugins に ldap() が複数あります。',
+  },
+  diagnostics: {
+    CONNECTION_REFUSED: 'サーバーが接続を拒否しました。',
+    HOST_NOT_FOUND: 'ホスト名を解決できませんでした。',
+    HOST_UNREACHABLE: 'ホストに到達できません。',
+    CONNECTION_CLOSED: 'サーバーが接続を閉じました。',
+    TIMEOUT: 'サーバーが時間内に応答しませんでした。',
+    TLS_FAILED:
+      'TLS ハンドシェイクに失敗しました。サーバー証明書が信頼されていないか、ホスト名と一致しません。',
+    STARTTLS_FAILED:
+      'StartTLS に失敗しました。サーバーが拒否したか、証明書が信頼されていない、またはホスト名と一致しません。',
+    SERVICE_BIND_REFUSED:
+      'ディレクトリがサービスアカウント（bindDn / bindPassword）を拒否しました。',
+    BIND_FAILED: 'LDAP 結果 {{result}} でバインドに失敗しました。',
+    SEARCH_BASE_MISSING: 'ユーザー検索ベースが存在しません。',
+    SEARCH_FAILED: 'LDAP 結果 {{result}} で検索に失敗しました。',
+    GROUPS_FAILED:
+      'LDAP 結果 {{result}} でユーザーのグループの読み取りに失敗しました。',
+    CA_UNREADABLE: 'CA 証明書ファイルを読み取れません。',
+    INSECURE_TRANSPORT:
+      'サーバー {{index}} は暗号化されておらず、allowInsecureTransport も無効です。',
+    NO_SERVER: '使用可能なサーバー URL が設定されていません。',
+    DEADLINE_EXCEEDED: 'ディレクトリが制限時間内に完了しませんでした。',
+    LDAP_RESULT: 'サーバーが LDAP 結果 {{result}} を返しました。',
+    UNKNOWN: 'ディレクトリを利用できませんでした。',
+    USER_NOT_FOUND: 'フィルターに一致するユーザーがいません。',
+    USER_AMBIGUOUS:
+      'フィルターに複数のユーザーが一致しています。1 つのエントリだけに一致するようにしてください。',
+    USER_DISABLED: 'このユーザーはディレクトリで無効になっています。',
+    USER_NO_IDENTIFIER:
+      'このユーザーには使用可能な {{attribute}} 識別子がありません。',
+    USER_REFUSED: 'このユーザーはサインインできません。',
+    NOT_REACHED: '未到達です。',
+    RESOLVED: '解決しました。',
+    PARTLY_RESOLVED: '解決しました。未解決：{{hosts}}。',
+    CONNECTED: '{{url}} に接続しました。',
+    CONNECTED_STARTTLS: '{{url}} に接続し、TLS を開始しました。',
+    SERVICE_BOUND: 'サービスアカウントでサインインしました。',
+    ANONYMOUS_BOUND: '匿名でバインドしました。',
+    NO_SEARCH_BASE:
+      'ユーザー検索ベースがありません。ユーザーは DN テンプレートで直接バインドします。',
+    SEARCH_BASE_READABLE: 'ユーザー検索ベースを読み取れます。',
+    USER_FOUND: '{{dn}} が見つかりました。',
+    GROUPS_NOT_READ: 'グループは読み取っていません。',
+    GROUPS_COUNTED: '{{count}} 件のグループ。',
   },
 };
 

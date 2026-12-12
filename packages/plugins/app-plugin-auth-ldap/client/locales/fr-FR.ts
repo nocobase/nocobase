@@ -24,16 +24,19 @@ const frFR: AuthLdapResource = {
   settings: {
     title: 'LDAP / Active Directory',
     description:
-      'Lecture seule. Modifiez la section ldap de la configuration ou les variables d’environnement LDAP_*, puis redémarrez l’application.',
+      'Lecture seule. Modifiez la section ldap de la configuration ou les variables d’environnement LDAP_*, puis rechargez la configuration ou redémarrez l’application.',
     enabled: 'Activé',
     disabled: 'Désactivé',
     issues: 'Configuration à corriger',
+    warnings: 'Vérifier la configuration',
+    endpointMissing:
+      'La connexion LDAP est activée, mais l’application ne la propose pas : ajoutez ldap() de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
+    loading: 'Chargement',
     loadError: 'Impossible de charger les paramètres LDAP.',
     retry: 'Réessayer',
     yes: 'Oui',
     no: 'Non',
     none: 'Aucun',
-    loading: 'Chargement',
     connection: {
       title: 'Connexion',
       servers: 'Serveurs',
@@ -41,6 +44,8 @@ const frFR: AuthLdapResource = {
       ldaps: 'LDAPS',
       startTls: 'StartTLS',
       unencrypted: 'Aucun (les mots de passe circulent en clair)',
+      insecureAllowed:
+        'allowInsecureTransport est activé : les mots de passe peuvent circuler sur le réseau sans chiffrement. Ne l’utilisez qu’avec un annuaire de test.',
       certificate: 'Certificat du serveur',
       verified: 'Vérifié',
       verifiedWithCa: 'Vérifié avec l’AC configurée',
@@ -50,7 +55,8 @@ const frFR: AuthLdapResource = {
       passwordSet: 'mot de passe défini',
       passwordMissing: 'aucun mot de passe',
       timeouts: 'Délais',
-      timeoutValue: 'connexion {{connect}} ms, opération {{operation}} ms',
+      timeoutValue:
+        'connexion {{connect}} ms, opération {{operation}} ms, connexion complète {{deadline}} ms',
     },
     users: {
       title: 'Utilisateurs',
@@ -61,7 +67,8 @@ const frFR: AuthLdapResource = {
       attributes: 'Attributs',
       autoCreate: 'Créer les utilisateurs à la première connexion',
       linkExisting: 'Relier les utilisateurs existants par',
-      updateOnSignIn: 'Mettre à jour le nom et l’e-mail à la connexion',
+      syncName: 'Mettre à jour le nom à la connexion',
+      syncEmail: 'Mettre à jour l’e-mail à la connexion',
       defaultPermissionSets:
         'Ensembles d’autorisations des nouveaux utilisateurs',
     },
@@ -74,12 +81,13 @@ const frFR: AuthLdapResource = {
         none: 'Non lus',
       },
       nested: 'Groupes imbriqués',
+      matchByName: 'Associer les groupes par nom',
       mappings: 'Correspondances de groupes',
     },
     test: {
       title: 'Tester la connexion',
       description:
-        'Se connecte avec les paramètres ci-dessus et connecte le compte de service. Saisissez un nom d’utilisateur pour rechercher aussi cet utilisateur. Aucun mot de passe n’est envoyé et personne ne se connecte.',
+        'Se connecte avec les paramètres ci-dessus et connecte le compte de service. Saisissez un nom d’utilisateur pour rechercher aussi cet utilisateur et compter ses groupes. Aucun mot de passe n’est envoyé et personne ne se connecte.',
       username: 'Nom d’utilisateur (facultatif)',
       run: 'Tester',
       running: 'Test en cours…',
@@ -101,6 +109,114 @@ const frFR: AuthLdapResource = {
         skipped: 'Ignoré',
       },
     },
+  },
+  permissions: {
+    directory: 'Annuaire LDAP',
+    testConnection: 'Tester la connexion',
+    humanOnly:
+      'Le test lie le compte de service de l’annuaire ; seule une personne peut l’exécuter.',
+  },
+  audit: {
+    operations: {
+      testConnection: 'Tester la connexion LDAP',
+    },
+  },
+  issues: {
+    BOOLEAN: 'doit être true ou false.',
+    TEXT: 'doit être du texte.',
+    ONE_OF: 'doit être l’une de ces valeurs : {{values}}.',
+    PROVIDER_ID:
+      'doit commencer par une lettre minuscule et ne contenir que des minuscules, des chiffres et des tirets (64 au maximum).',
+    NUMBER_RANGE: 'doit être un entier de {{min}} à {{max}}.',
+    URL_LIST: 'doit être une URL ou une liste d’URL.',
+    URL_INVALID:
+      'le serveur {{index}} n’est pas une URL ldap:// ou ldaps:// composée d’un hôte et d’un port facultatif ; elle ne doit contenir ni nom d’utilisateur, ni mot de passe, ni chemin, ni requête, ni fragment.',
+    URL_TOO_MANY: 'contient plus de {{max}} serveurs.',
+    URL_INSECURE:
+      'le serveur {{index}} utilise ldap:// sans chiffrement et sans startTls, donc les mots de passe circuleraient en clair sur le réseau. Utilisez ldaps:// ou startTls, ou définissez allowInsecureTransport pour un annuaire de test.',
+    STARTTLS_WITH_LDAPS:
+      'ne s’applique qu’aux URL ldap:// ; une URL ldaps:// est déjà chiffrée.',
+    CERTIFICATE_UNCHECKED:
+      'est false : toute personne située entre l’application et l’annuaire peut lire les mots de passe. Configurez plutôt tls.ca, ou définissez allowInsecureTransport pour un annuaire de test.',
+    INSECURE_ALLOWED:
+      'est activé : les mots de passe peuvent circuler sans chiffrement ou parvenir à un serveur non vérifié. Ne l’utilisez qu’avec un annuaire de test.',
+    PLACEHOLDER_UNKNOWN:
+      'utilise l’espace réservé {{name}} ; seul {{allowed}} peut être utilisé.',
+    PLACEHOLDER_MISSING:
+      'doit utiliser {{placeholders}}, sinon chaque connexion correspond aux mêmes entrées.',
+    FILTER_SHAPE: 'doit être un seul filtre LDAP entre parenthèses.',
+    ATTRIBUTE_NAME: 'doit être un nom d’attribut.',
+    IDENTIFIER_UNSUPPORTED:
+      'doit être objectGUID, entryUUID ou dn ; les autres attributs, dont les attributs binaires comme objectSid, ne sont pas des identifiants pris en charge.',
+    IDENTIFIER_MUTABLE:
+      'est dn : un DN change quand l’entrée est renommée ou déplacée, et peut ensuite désigner une autre entrée. Préférez objectGUID ou entryUUID.',
+    LINK_ATTRIBUTES: 'doit être une liste de username et email.',
+    PERMISSION_SETS: 'doit être une liste de clés d’ensembles d’autorisations.',
+    MAPPINGS: 'doit être une liste de { group, permissionSets }.',
+    MAPPING_NOT_DN:
+      'l’entrée {{index}} désigne un groupe par son nom ; saisissez le DN complet du groupe ou activez groups.matchByName.',
+    MAPPING_INVALID_DN: 'l’entrée {{index}} n’est pas un DN valide.',
+    MATCH_BY_NAME:
+      'est activé : une correspondance par nom couvre tous les groupes portant ce nom, dans n’importe quelle unité d’organisation. Préférez les DN complets.',
+    REQUIRED: 'est obligatoire tant que LDAP est activé.',
+    SEARCH_BASE_REQUIRED:
+      'est obligatoire tant que LDAP est activé, sauf si userDnTemplate est défini.',
+    BIND_PASSWORD_REQUIRED:
+      'est obligatoire avec bindDn ; définissez LDAP_BIND_PASSWORD.',
+    NESTED_NEEDS_AD:
+      'nécessite Active Directory ; les autres annuaires n’ont pas de règle d’appartenance transitive.',
+    CA_UNREADABLE: 'n’est ni du texte PEM ni un fichier lisible.',
+    AUTHORIZATION_MISSING:
+      'nécessite le plugin d’autorisation pour attribuer des ensembles d’autorisations ; enregistrez-le ou supprimez ce paramètre.',
+    ENDPOINT_MISSING:
+      'est true, mais auth.plugins ne contient aucun plugin ldap(). Ajoutez ldap() de @nocobase/app-plugin-auth-ldap/server à auth.plugins dans server/config/auth.ts.',
+    ENDPOINT_DUPLICATE:
+      'est true, mais auth.plugins contient plusieurs ldap().',
+  },
+  diagnostics: {
+    CONNECTION_REFUSED: 'Le serveur a refusé la connexion.',
+    HOST_NOT_FOUND: 'Le nom d’hôte n’a pas pu être résolu.',
+    HOST_UNREACHABLE: 'L’hôte est injoignable.',
+    CONNECTION_CLOSED: 'Le serveur a fermé la connexion.',
+    TIMEOUT: 'Le serveur n’a pas répondu à temps.',
+    TLS_FAILED:
+      'Échec de la négociation TLS : le certificat du serveur n’est pas approuvé ou ne correspond pas au nom d’hôte.',
+    STARTTLS_FAILED:
+      'Échec de StartTLS : le serveur l’a refusé, ou son certificat n’est pas approuvé ou ne correspond pas au nom d’hôte.',
+    SERVICE_BIND_REFUSED:
+      'L’annuaire a refusé le compte de service (bindDn / bindPassword).',
+    BIND_FAILED: 'Le bind a échoué avec le résultat LDAP {{result}}.',
+    SEARCH_BASE_MISSING: 'La base de recherche des utilisateurs n’existe pas.',
+    SEARCH_FAILED: 'La recherche a échoué avec le résultat LDAP {{result}}.',
+    GROUPS_FAILED:
+      'La lecture des groupes de l’utilisateur a échoué avec le résultat LDAP {{result}}.',
+    CA_UNREADABLE: 'Le fichier du certificat CA est illisible.',
+    INSECURE_TRANSPORT:
+      'Le serveur {{index}} n’est pas chiffré et allowInsecureTransport est désactivé.',
+    NO_SERVER: 'Aucune URL de serveur utilisable n’est configurée.',
+    DEADLINE_EXCEEDED: 'L’annuaire n’a pas terminé dans le délai imparti.',
+    LDAP_RESULT: 'Le serveur a répondu avec le résultat LDAP {{result}}.',
+    UNKNOWN: 'L’annuaire n’a pas pu être utilisé.',
+    USER_NOT_FOUND: 'Aucun utilisateur ne correspond au filtre.',
+    USER_AMBIGUOUS:
+      'Plusieurs utilisateurs correspondent au filtre ; faites-le correspondre à une seule entrée.',
+    USER_DISABLED: 'L’utilisateur est désactivé dans l’annuaire.',
+    USER_NO_IDENTIFIER:
+      'L’utilisateur n’a pas d’identifiant {{attribute}} utilisable.',
+    USER_REFUSED: 'L’utilisateur ne peut pas se connecter.',
+    NOT_REACHED: 'Non atteint.',
+    RESOLVED: 'Résolu.',
+    PARTLY_RESOLVED: 'Résolu ; non résolus : {{hosts}}.',
+    CONNECTED: 'Connecté à {{url}}.',
+    CONNECTED_STARTTLS: 'Connecté à {{url}} et TLS démarré.',
+    SERVICE_BOUND: 'Le compte de service s’est connecté.',
+    ANONYMOUS_BOUND: 'Lié anonymement.',
+    NO_SEARCH_BASE:
+      'Aucune base de recherche des utilisateurs : les utilisateurs se lient directement via le modèle de DN.',
+    SEARCH_BASE_READABLE: 'La base de recherche des utilisateurs est lisible.',
+    USER_FOUND: '{{dn}} trouvé.',
+    GROUPS_NOT_READ: 'Les groupes ne sont pas lus.',
+    GROUPS_COUNTED: '{{count}} groupe(s).',
   },
 };
 

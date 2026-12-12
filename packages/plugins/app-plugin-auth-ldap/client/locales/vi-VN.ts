@@ -23,16 +23,19 @@ const viVN: AuthLdapResource = {
   settings: {
     title: 'LDAP / Active Directory',
     description:
-      'Chỉ đọc. Thay đổi phần ldap trong cấu hình hoặc các biến môi trường LDAP_*, sau đó khởi động lại ứng dụng.',
+      'Chỉ đọc. Thay đổi phần ldap trong cấu hình hoặc các biến môi trường LDAP_*, sau đó tải lại cấu hình hoặc khởi động lại ứng dụng.',
     enabled: 'Đang bật',
     disabled: 'Đang tắt',
     issues: 'Cấu hình cần sửa',
+    warnings: 'Kiểm tra cấu hình',
+    endpointMissing:
+      'Đăng nhập LDAP đã bật nhưng ứng dụng không cung cấp: hãy thêm ldap() từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
+    loading: 'Đang tải',
     loadError: 'Không thể tải cài đặt LDAP.',
     retry: 'Thử lại',
     yes: 'Có',
     no: 'Không',
     none: 'Không có',
-    loading: 'Đang tải',
     connection: {
       title: 'Kết nối',
       servers: 'Máy chủ',
@@ -40,6 +43,8 @@ const viVN: AuthLdapResource = {
       ldaps: 'LDAPS',
       startTls: 'StartTLS',
       unencrypted: 'Không (mật khẩu được truyền dưới dạng văn bản thuần)',
+      insecureAllowed:
+        'allowInsecureTransport đang bật: mật khẩu có thể đi qua mạng mà không được mã hóa. Chỉ dùng với thư mục thử nghiệm.',
       certificate: 'Chứng chỉ máy chủ',
       verified: 'Đã xác minh',
       verifiedWithCa: 'Xác minh bằng CA đã cấu hình',
@@ -49,7 +54,8 @@ const viVN: AuthLdapResource = {
       passwordSet: 'đã đặt mật khẩu',
       passwordMissing: 'chưa có mật khẩu',
       timeouts: 'Thời gian chờ',
-      timeoutValue: 'kết nối {{connect}} ms, thao tác {{operation}} ms',
+      timeoutValue:
+        'kết nối {{connect}} ms, thao tác {{operation}} ms, toàn bộ lần đăng nhập {{deadline}} ms',
     },
     users: {
       title: 'Người dùng',
@@ -60,7 +66,8 @@ const viVN: AuthLdapResource = {
       attributes: 'Thuộc tính',
       autoCreate: 'Tạo người dùng ở lần đăng nhập đầu tiên',
       linkExisting: 'Liên kết người dùng hiện có theo',
-      updateOnSignIn: 'Cập nhật tên và email khi đăng nhập',
+      syncName: 'Cập nhật tên khi đăng nhập',
+      syncEmail: 'Cập nhật email khi đăng nhập',
       defaultPermissionSets: 'Bộ quyền cho người dùng mới',
     },
     groups: {
@@ -72,12 +79,13 @@ const viVN: AuthLdapResource = {
         none: 'Không đọc',
       },
       nested: 'Nhóm lồng nhau',
+      matchByName: 'Khớp nhóm theo tên',
       mappings: 'Ánh xạ nhóm',
     },
     test: {
       title: 'Kiểm tra kết nối',
       description:
-        'Kết nối bằng các cài đặt ở trên và đăng nhập tài khoản dịch vụ. Nhập tên người dùng để tìm cả người dùng đó. Không gửi mật khẩu và không ai đăng nhập.',
+        'Kết nối bằng các cài đặt ở trên và đăng nhập tài khoản dịch vụ. Nhập tên người dùng để tìm cả người dùng đó và đếm số nhóm của họ. Không gửi mật khẩu và không ai đăng nhập.',
       username: 'Tên người dùng (không bắt buộc)',
       run: 'Kiểm tra',
       running: 'Đang kiểm tra…',
@@ -99,6 +107,113 @@ const viVN: AuthLdapResource = {
         skipped: 'Bỏ qua',
       },
     },
+  },
+  permissions: {
+    directory: 'Thư mục LDAP',
+    testConnection: 'Kiểm tra kết nối',
+    humanOnly:
+      'Phép kiểm tra này bind tài khoản dịch vụ của thư mục; chỉ con người mới có thể chạy.',
+  },
+  audit: {
+    operations: {
+      testConnection: 'Kiểm tra kết nối LDAP',
+    },
+  },
+  issues: {
+    BOOLEAN: 'phải là true hoặc false.',
+    TEXT: 'phải là văn bản.',
+    ONE_OF: 'phải là một trong các giá trị: {{values}}.',
+    PROVIDER_ID:
+      'phải bắt đầu bằng chữ thường và chỉ gồm chữ thường, chữ số và dấu gạch ngang (tối đa 64 ký tự).',
+    NUMBER_RANGE: 'phải là số nguyên từ {{min}} đến {{max}}.',
+    URL_LIST: 'phải là một URL hoặc danh sách URL.',
+    URL_INVALID:
+      'máy chủ {{index}} không phải URL ldap:// hoặc ldaps:// gồm máy chủ và cổng tùy chọn; URL không được chứa tên người dùng, mật khẩu, đường dẫn, truy vấn hoặc fragment.',
+    URL_TOO_MANY: 'có hơn {{max}} máy chủ.',
+    URL_INSECURE:
+      'máy chủ {{index}} dùng ldap:// không mã hóa và không có startTls, nên mật khẩu sẽ đi qua mạng dưới dạng văn bản thuần. Hãy dùng ldaps:// hoặc startTls, hoặc đặt allowInsecureTransport cho thư mục thử nghiệm.',
+    STARTTLS_WITH_LDAPS:
+      'chỉ áp dụng cho URL ldap://; URL ldaps:// đã được mã hóa.',
+    CERTIFICATE_UNCHECKED:
+      'là false, nên bất kỳ ai nằm giữa ứng dụng và thư mục đều có thể đọc mật khẩu. Hãy cấu hình tls.ca thay thế, hoặc đặt allowInsecureTransport cho thư mục thử nghiệm.',
+    INSECURE_ALLOWED:
+      'đang bật: mật khẩu có thể đi qua mạng không mã hóa hoặc đến một máy chủ chưa được xác minh. Chỉ dùng với thư mục thử nghiệm.',
+    PLACEHOLDER_UNKNOWN:
+      'dùng trình giữ chỗ {{name}}; chỉ có thể dùng {{allowed}}.',
+    PLACEHOLDER_MISSING:
+      'phải dùng {{placeholders}}, nếu không mọi lần đăng nhập sẽ khớp cùng các mục.',
+    FILTER_SHAPE: 'phải là một bộ lọc LDAP trong dấu ngoặc đơn.',
+    ATTRIBUTE_NAME: 'phải là tên thuộc tính.',
+    IDENTIFIER_UNSUPPORTED:
+      'phải là objectGUID, entryUUID hoặc dn; các thuộc tính khác, kể cả thuộc tính nhị phân như objectSid, không phải mã định danh được hỗ trợ.',
+    IDENTIFIER_MUTABLE:
+      'là dn: DN thay đổi khi mục được đổi tên hoặc di chuyển và sau này có thể trỏ đến mục khác. Nên dùng objectGUID hoặc entryUUID.',
+    LINK_ATTRIBUTES: 'phải là danh sách gồm username và email.',
+    PERMISSION_SETS: 'phải là danh sách khóa bộ quyền.',
+    MAPPINGS: 'phải là danh sách { group, permissionSets }.',
+    MAPPING_NOT_DN:
+      'mục {{index}} chỉ định nhóm theo tên; hãy nhập DN đầy đủ của nhóm hoặc bật groups.matchByName.',
+    MAPPING_INVALID_DN: 'mục {{index}} không phải DN hợp lệ.',
+    MATCH_BY_NAME:
+      'đang bật: ánh xạ theo tên khớp mọi nhóm cùng tên, ở bất kỳ đơn vị tổ chức nào. Nên dùng DN đầy đủ.',
+    REQUIRED: 'là bắt buộc khi LDAP được bật.',
+    SEARCH_BASE_REQUIRED:
+      'là bắt buộc khi LDAP được bật, trừ khi đã đặt userDnTemplate.',
+    BIND_PASSWORD_REQUIRED:
+      'là bắt buộc khi dùng bindDn; hãy đặt LDAP_BIND_PASSWORD.',
+    NESTED_NEEDS_AD:
+      'cần Active Directory; các thư mục khác không có quy tắc thành viên bắc cầu.',
+    CA_UNREADABLE: 'không phải văn bản PEM cũng không phải tệp đọc được.',
+    AUTHORIZATION_MISSING:
+      'cần plugin phân quyền để gán bộ quyền; hãy đăng ký plugin hoặc xóa cài đặt này.',
+    ENDPOINT_MISSING:
+      'là true, nhưng auth.plugins không có plugin ldap(). Hãy thêm ldap() từ @nocobase/app-plugin-auth-ldap/server vào auth.plugins trong server/config/auth.ts.',
+    ENDPOINT_DUPLICATE: 'là true, nhưng auth.plugins có nhiều hơn một ldap().',
+  },
+  diagnostics: {
+    CONNECTION_REFUSED: 'Máy chủ đã từ chối kết nối.',
+    HOST_NOT_FOUND: 'Không thể phân giải tên máy chủ.',
+    HOST_UNREACHABLE: 'Không thể truy cập máy chủ.',
+    CONNECTION_CLOSED: 'Máy chủ đã đóng kết nối.',
+    TIMEOUT: 'Máy chủ không phản hồi kịp thời.',
+    TLS_FAILED:
+      'Bắt tay TLS thất bại: chứng chỉ máy chủ không được tin cậy hoặc không khớp với tên máy chủ.',
+    STARTTLS_FAILED:
+      'StartTLS thất bại: máy chủ từ chối, hoặc chứng chỉ của máy chủ không được tin cậy hoặc không khớp với tên máy chủ.',
+    SERVICE_BIND_REFUSED:
+      'Thư mục đã từ chối tài khoản dịch vụ (bindDn / bindPassword).',
+    BIND_FAILED: 'Bind thất bại với kết quả LDAP {{result}}.',
+    SEARCH_BASE_MISSING: 'Gốc tìm kiếm người dùng không tồn tại.',
+    SEARCH_FAILED: 'Tìm kiếm thất bại với kết quả LDAP {{result}}.',
+    GROUPS_FAILED:
+      'Đọc nhóm của người dùng thất bại với kết quả LDAP {{result}}.',
+    CA_UNREADABLE: 'Không thể đọc tệp chứng chỉ CA.',
+    INSECURE_TRANSPORT:
+      'Máy chủ {{index}} không được mã hóa và allowInsecureTransport đang tắt.',
+    NO_SERVER: 'Chưa cấu hình URL máy chủ nào dùng được.',
+    DEADLINE_EXCEEDED: 'Thư mục không hoàn tất trong thời hạn.',
+    LDAP_RESULT: 'Máy chủ trả về kết quả LDAP {{result}}.',
+    UNKNOWN: 'Không thể sử dụng thư mục.',
+    USER_NOT_FOUND: 'Không có người dùng nào khớp với bộ lọc.',
+    USER_AMBIGUOUS:
+      'Có nhiều hơn một người dùng khớp với bộ lọc; hãy chỉnh để chỉ khớp một mục.',
+    USER_DISABLED: 'Người dùng đã bị vô hiệu hóa trong thư mục.',
+    USER_NO_IDENTIFIER:
+      'Người dùng không có mã định danh {{attribute}} dùng được.',
+    USER_REFUSED: 'Người dùng không thể đăng nhập.',
+    NOT_REACHED: 'Chưa thực hiện đến bước này.',
+    RESOLVED: 'Đã phân giải.',
+    PARTLY_RESOLVED: 'Đã phân giải; chưa phân giải: {{hosts}}.',
+    CONNECTED: 'Đã kết nối tới {{url}}.',
+    CONNECTED_STARTTLS: 'Đã kết nối tới {{url}} và bắt đầu TLS.',
+    SERVICE_BOUND: 'Tài khoản dịch vụ đã đăng nhập.',
+    ANONYMOUS_BOUND: 'Đã bind ẩn danh.',
+    NO_SEARCH_BASE:
+      'Không có gốc tìm kiếm người dùng: người dùng bind trực tiếp bằng mẫu DN.',
+    SEARCH_BASE_READABLE: 'Có thể đọc gốc tìm kiếm người dùng.',
+    USER_FOUND: 'Đã tìm thấy {{dn}}.',
+    GROUPS_NOT_READ: 'Không đọc nhóm.',
+    GROUPS_COUNTED: '{{count}} nhóm.',
   },
 };
 
