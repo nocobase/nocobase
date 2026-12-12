@@ -95,7 +95,7 @@ function: Application setup and operations
   {
     "key": "application-tools.lint-plugin-pages",
     "title": "An app developer checks a local plugin or portal for hand-written business UI",
-    "expected": "Application and plugin lint both identify the source of hand-written record lists, colored status labels and forms and name the components and examples to use."
+    "expected": "Application and plugin lint both identify the source of hand-written record lists, colored status labels and forms and name the components and examples to use. List filters with a new-record action, instant toggles with a delete action and translated hint panels pass these checks."
   },
   {
     "key": "application-tools.lint-empty-packages",

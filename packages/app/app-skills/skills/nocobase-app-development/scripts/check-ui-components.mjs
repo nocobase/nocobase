@@ -203,12 +203,12 @@ export function inspectSource(parser, text, file, root) {
     }
   }
   const parents = new WeakMap();
-  let rendersDataTable = false;
+  const tableComponents = new Set();
   const emptyExpressions = new Map();
   const parentOf = (node) => parents.get(node);
   (function index(node) {
     if (node.type === 'JSXOpeningElement' && node.name.name === 'DataTable')
-      rendersDataTable = true;
+      tableComponents.add(containingComponent(node));
     if (
       node.type === 'JSXExpressionContainer' &&
       node.expression.type === 'JSXEmptyExpression'
@@ -572,6 +572,14 @@ export function inspectSource(parser, text, file, root) {
     }
     // Links, state transitions, file previews and schema metadata are embedded UI, not record collections.
     const hasField = (...names) => names.some((key) => fields.has(key));
+    // A conversation interleaves event text with authored messages in the same map.
+    if (
+      name === 'thread' &&
+      node.name.name === 'li' &&
+      ['kind', 'text', 'author', 'body'].every((key) => fields.has(key)) &&
+      !hasField('title', 'status')
+    )
+      return;
     if (
       hasField(
         'href',
@@ -633,6 +641,7 @@ export function inspectSource(parser, text, file, root) {
   // by id from outside it, so it is the field that must be outside the form.
   const controlled = new Map();
   const submits = new Set();
+  const submitHandlers = new Set();
   function insideForm(node) {
     for (let p = parentOf(node); p; p = parentOf(p)) {
       if (p.type !== 'JSXElement') continue;
@@ -649,13 +658,7 @@ export function inspectSource(parser, text, file, root) {
     return false;
   }
 
-  function inspectFormControl(node, tag, type) {
-    const input =
-      /^(input|textarea|select|Input|Textarea|InputGroupInput|InputGroupTextarea|Select|NativeSelect|Checkbox|Switch|RadioGroup|DatePicker)$/.test(
-        tag,
-      ) || validatingInputs.has(tag);
-    const button = /^(button|Button|PendingButton|SubmitButton)$/.test(tag);
-    if ((!input && !button) || insideForm(node)) return;
+  function containingComponent(node) {
     let component = node;
     while (parentOf(component)) {
       const parent = parentOf(component);
@@ -670,6 +673,49 @@ export function inspectSource(parser, text, file, root) {
         break;
       component = parent;
     }
+    return component;
+  }
+
+  // Inspect the handler or the calls it makes directly. Passing a save callback to a dialog,
+  // opening a create page and confirming a deletion do not submit the current input.
+  function submitsOnClick(handler) {
+    if (!handler) return false;
+    function namedSubmit(target) {
+      const name = isMember(target) ? target.property.name : target?.name;
+      return /^(?:submit|save|finish|(?:on|handle)(?:Submit|Save|Finish))(?:$|[A-Z_])/.test(
+        name,
+      );
+    }
+    function invokesSubmit(expression) {
+      while (
+        expression?.type === 'AwaitExpression' ||
+        expression?.type === 'UnaryExpression'
+      )
+        expression = expression.argument;
+      return (
+        expression?.type === 'CallExpression' && namedSubmit(expression.callee)
+      );
+    }
+    if (!isFunction(handler)) return namedSubmit(handler);
+    if (handler.body.type !== 'BlockStatement')
+      return invokesSubmit(handler.body);
+    return handler.body.body.some((statement) =>
+      invokesSubmit(
+        statement.type === 'ReturnStatement'
+          ? statement.argument
+          : statement.expression,
+      ),
+    );
+  }
+
+  function inspectFormControl(node, tag, type) {
+    const input =
+      /^(input|textarea|select|Input|Textarea|InputGroupInput|InputGroupTextarea|Select|NativeSelect|Checkbox|Switch|RadioGroup|DatePicker)$/.test(
+        tag,
+      ) || validatingInputs.has(tag);
+    const button = /^(button|Button|PendingButton|SubmitButton)$/.test(tag);
+    if ((!input && !button) || insideForm(node) || type === 'search') return;
+    const component = containingComponent(node);
     if (
       input &&
       (attribute(node, 'value') || attribute(node, 'checked')) &&
@@ -677,29 +723,21 @@ export function inspectSource(parser, text, file, root) {
         attribute(node, name),
       )
     ) {
-      if (!controlled.has(component)) controlled.set(component, node);
+      // A list filter or instant toggle needs an explicit submit, not just a nearby save action.
+      const standalone =
+        tag === 'Switch' ||
+        (tableComponents.has(component) &&
+          /^(?:select|Select|NativeSelect)$/.test(tag));
+      if (
+        !controlled.has(component) ||
+        (controlled.get(component).standalone && !standalone)
+      )
+        controlled.set(component, { node, standalone });
     }
     if (!button) return;
-    const click = attribute(node, 'onClick');
-    const submitsByClick =
-      click &&
-      /\b(?:submit|save|finish|create|confirm)\b/i.test(
-        identifiers(click).replace(/([a-z])([A-Z])/g, '$1 $2'),
-      );
-    const caption = parentOf(node).children.some(
-      (child) =>
-        child.type === 'JSXText' &&
-        /^(save|submit|create|finish|confirm|提交|保存|完成|创建)$/i.test(
-          child.value.trim(),
-        ),
-    );
-    if (
-      type === 'submit' ||
-      tag === 'SubmitButton' ||
-      submitsByClick ||
-      caption
-    )
-      submits.add(component);
+    if (type === 'submit' || tag === 'SubmitButton') submits.add(component);
+    else if (submitsOnClick(attribute(node, 'onClick')?.value?.expression))
+      submitHandlers.add(component);
   }
 
   function visit(node) {
@@ -709,7 +747,7 @@ export function inspectSource(parser, text, file, root) {
       const type = literal(attribute(node, 'type')?.value)?.toLowerCase();
       const dateReplacement = dateTypes.get(type);
       if (
-        !rendersDataTable &&
+        !tableComponents.size &&
         !rendersParts &&
         /^(li|article|Card|div|section|tr|TableRow)$/.test(tag)
       )
@@ -1364,9 +1402,19 @@ export function inspectSource(parser, text, file, root) {
     for (const [node, tokens] of classes) {
       if (
         definesStatusBadge ||
-        tokens.some((token) => token.startsWith('size-')) ||
-        !tokens.some((token) => /^bg-/.test(token)) ||
-        !tokens.some((token) => /^text-(?:xs|sm|\[\d+px\])$/.test(token)) ||
+        tokens.some((token) =>
+          /^(?:size-|w-(?:full|screen)|p[ytb]?-(?:[3-9]|\d{2,})(?:\.|$))/.test(
+            token,
+          ),
+        ) ||
+        !tokens.some((token) =>
+          /^bg-(?!(?:background|muted|card|popover|transparent)(?:\/|$))/.test(
+            token,
+          ),
+        ) ||
+        !tokens.some((token) =>
+          /^text-(?:xs|sm|\[(?:\d|1[0-4])px\])$/.test(token),
+        ) ||
         !tokens.some((token) =>
           /^text-(?!xs$|sm$|\[\d+px\]|center|left|right|wrap|nowrap|ellipsis|balance|pretty)/.test(
             token,
@@ -1378,11 +1426,11 @@ export function inspectSource(parser, text, file, root) {
       if (children.some((child) => child.type === 'JSXElement')) continue;
       const values = children
         .filter((child) => child.type === 'JSXExpressionContainer')
-        .map((child) => sourceText(child.expression))
+        .map((child) => identifiers(child.expression))
         .join(' ');
-      if (/\.(?:map|filter)\s*\(/.test(values)) continue;
+      if (/\b(?:map|filter)\b/.test(values)) continue;
       const enumValue =
-        /status|state|type|priority|stage|level|category|severity|kind|phase|role|enum|badge|tone/i.test(
+        /\b(?:status|state|type|priority|stage|level|category|severity|kind|phase|role|enum|badge|tone)\b/i.test(
           values,
         );
       const pill =
@@ -1402,8 +1450,11 @@ export function inspectSource(parser, text, file, root) {
   inspectActionColumns();
   inspectStyling();
   visit(program);
-  for (const [component, field] of controlled) {
-    if (submits.has(component))
+  for (const [component, { node: field, standalone }] of controlled) {
+    if (
+      submits.has(component) ||
+      (!standalone && submitHandlers.has(component))
+    )
       report(field, sourceText(field.name), formReplacement);
   }
   for (const exception of exceptions.values()) {

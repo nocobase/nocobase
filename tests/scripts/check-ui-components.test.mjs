@@ -1206,6 +1206,19 @@ test('keeps navigation, choices, tags, field groups, detail lines and timelines 
   assert.deepEqual(result.findings, []);
 });
 
+test('distinguishes a conversation timeline from records with the same collection name', () => {
+  const result = inspect(`const Page = () => <>
+    <ol>{thread.map(item => item.kind === 'event'
+      ? <li key={item.id}>{item.text}</li>
+      : <li key={item.id}>{item.author}{item.body}</li>)}</ol>
+    <ol>{thread.map(item => <li key={item.id}>{item.title}{item.status}</li>)}</ol>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [5],
+  );
+});
+
 test('checks compact enum labels even with conditional classes or other StatusBadge uses', () => {
   const result = inspect(`const Page = () => <>
     <StatusBadge tone="info">{order.status}</StatusBadge>
@@ -1226,6 +1239,81 @@ test('checks compact enum labels even with conditional classes or other StatusBa
     result.findings.some((item) => item.tag === 'span'),
     false,
   );
+});
+
+test('distinguishes compact enum values from hint panels, translation keys and partial names', () => {
+  const result = inspect(`const Page = () => <>
+    <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{t('upload.typeNotAllowed')}</div>
+    <div className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">{t('orders.emptyStateHint')}</div>
+    <div className="bg-background text-sm text-foreground">{t('form.typeHint')}</div>
+    <div className="bg-destructive/10 p-3 text-sm text-destructive">{error.status}</div>
+    <div className="bg-primary/10 w-full text-xs text-primary">{state}</div>
+    <div className="bg-muted text-xs text-muted-foreground">{order.type}</div>
+    <span className="bg-background text-xs text-foreground">{status}</span>
+    <span className="bg-primary/10 text-xs text-primary">{t('orders.status')}</span>
+    <span className="bg-primary/10 text-xs text-primary">{prototype}{typeHint}{emptyState}</span>
+    <span className="bg-primary/10 text-xs text-primary px-2 py-0.5">{t(\`status.\${task.status}\`)}</span>
+    <div className="bg-primary/10 text-sm text-primary">{priority}</div>
+  </>`);
+  assert.deepEqual(
+    result.findings.map(({ tag, line }) => [tag, line]),
+    [
+      ['span', 11],
+      ['div', 12],
+    ],
+  );
+});
+
+test('keeps list filters, instant settings and unrelated actions out of forms', () => {
+  const result = inspect(`
+    function Orders() {
+      const [status, setStatus] = useState('all');
+      return <PageContainer>
+        <PageHeader actions={<Button onClick={() => openCreate()}>{t('New')}</Button>} />
+        <Select value={status} onValueChange={setStatus} />
+        <DataTable data={rows} columns={columns} />
+      </PageContainer>;
+    }
+    const Settings = () => <div>
+      <Switch checked={on} onCheckedChange={setOn} />
+      <Button onClick={() => confirmDelete()}>Delete</Button>
+    </div>;
+    const Toggles = () => <>
+      <Switch checked={on} onCheckedChange={setOn} />
+      <Button onClick={saveView}>Save</Button>
+    </>;
+    const Toolbar = () => <>
+      <Input value={query} onChange={setQuery} />
+      <Button onClick={handleCreate}>Create</Button>
+      <Button onClick={() => confirmDelete()}>Confirm</Button>
+      <Button onClick={() => openDialog(save)}>Open</Button>
+    </>;
+    const Filters = () => <>
+      <Input type="search" value={query} onChange={setQuery} />
+      <Select value={status} onValueChange={setStatus} />
+      <DataTable data={rows} columns={columns} />
+      <Button onClick={saveView}>Save</Button>
+    </>;
+  `);
+  assert.deepEqual(result.findings, []);
+});
+
+test('pairs controlled editors with explicit submits and directly invoked submit handlers', () => {
+  for (const action of [
+    '<SubmitButton/>',
+    '<Button onClick={saveDraft}/>',
+    '<Button onClick={() => submit(name)}/>',
+    '<Button onClick={async () => { await form.finishStep(); }}/>',
+  ]) {
+    const result = inspect(`const Edit = () => <>
+      <Select value={status} onValueChange={setStatus} />${action}
+    </>`);
+    assert.deepEqual(
+      result.findings.map((item) => item.tag),
+      ['Select'],
+      action,
+    );
+  }
 });
 
 test('reports plain forms and controlled wizards outside FeedbackForm without requiring a form library', () => {
