@@ -75,14 +75,16 @@ it('keeps an unrestricted grant when combined with an explicit empty selection',
 });
 
 it.each([
-  { roleFields: [], requestFields: ['title'] },
-  { roleFields: ['title'], requestFields: [] },
+  { roleFields: [], requestFields: ['title'], expected: [] },
+  { roleFields: ['title'], requestFields: [], expected: ['title'] },
+  { roleFields: [], requestFields: [], expected: [] },
+  { roleFields: ['title', 'body'], requestFields: ['body', 'status'], expected: ['body'] },
 ])(
-  'should retain the empty intersection of role and action whitelists ($roleFields, $requestFields)',
-  async ({ roleFields, requestFields }) => {
+  'resolves Create fields for role $roleFields and request $requestFields to $expected',
+  async ({ roleFields, requestFields, expected }) => {
     const acl = new ACL();
     acl.define({ role: 'A', actions: { 'notices:create': { fields: roleFields } } });
     const result = await acl.resolveActionParams({ state }, { ...action, params: { whitelist: requestFields } });
-    expect(result.mergedParams.whitelist).toEqual([]);
+    expect(result.mergedParams.whitelist).toEqual(expected);
   },
 );

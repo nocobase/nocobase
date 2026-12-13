@@ -668,8 +668,8 @@ function mergeActionParams(rawParams: any, parsedParams: any, actionName: string
   if (isEmptyFields) {
     mergedParams.fields = [];
   }
-  const isEmptyList = (list: unknown) => Array.isArray(list) && list.length === 0;
-  if (actionName === 'create' && (isEmptyList(rawParams.whitelist) || isEmptyList(parsedParams.whitelist))) {
+  // The default intersection treats an empty list as unrestricted. An empty Create grant allows no writable fields.
+  if (actionName === 'create' && Array.isArray(parsedParams.whitelist) && parsedParams.whitelist.length === 0) {
     mergedParams.whitelist = [];
   }
 
