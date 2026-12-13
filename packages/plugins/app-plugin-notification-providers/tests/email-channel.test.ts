@@ -8,7 +8,6 @@ import {
   createNotificationManager,
   createNotificationRegistry,
   type NotificationChannelConfigInput,
-  type NotificationChannelContext,
 } from '@nocobase/app-plugin-notification';
 import {
   MailSenderFactory,
@@ -21,10 +20,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import addressparser from 'nodemailer/lib/addressparser';
 
 import { registerBuiltInNotificationProviders } from '../server/bootstrap.js';
-import {
-  createEmailChannelDefinition,
-  emailMailbox,
-} from '../server/email/channel.js';
+import { emailMailbox, validateEmailMessage } from '../server/email/channel.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -33,11 +29,13 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
+/** The message validation of the `email`, `smtp` and `resend` channels, which accept a display name. */
+const builtInEmailValidation = {
+  validateMessage: (value: unknown) => validateEmailMessage(value),
+};
+
 it('validates native email addresses and accepts HTML-only messages', async () => {
-  const channel = await createEmailChannelDefinition().createChannel(
-    { logger: {} } as NotificationChannelContext,
-    { provider: 'smtp', host: 'localhost', port: 587 },
-  );
+  const channel = builtInEmailValidation;
   const input = {
     to: ['a@example.com', 'b@example.com'] as const,
     subject: 'Approved',
@@ -82,10 +80,7 @@ it('validates native email addresses and accepts HTML-only messages', async () =
 });
 
 it('accepts exactly one mailbox per address, so a parser never splits it into several recipients', async () => {
-  const channel = await createEmailChannelDefinition().createChannel(
-    { logger: {} } as NotificationChannelContext,
-    { provider: 'smtp', host: 'localhost', port: 587 },
-  );
+  const channel = builtInEmailValidation;
   const message = { subject: 'Approved', text: 'Approved' };
   for (const address of [
     'jane@example.com',
@@ -176,6 +171,47 @@ async function smtpServer() {
   return { port: address.port, messages };
 }
 
+/** A notification manager over a fresh database, with the built-in providers and whatever `register` adds. */
+async function notificationManager(
+  channels: Record<string, NotificationChannelConfigInput>,
+  container = new ServiceContainer(),
+  register?: (registry: ReturnType<typeof createNotificationRegistry>) => void,
+) {
+  const db = await createTestDatabase({
+    migrations: [
+      {
+        packageName: '@nocobase/app-plugin-notification',
+        directory: path.join(
+          path.dirname(
+            createRequire(import.meta.url).resolve(
+              '@nocobase/app-plugin-notification/package.json',
+            ),
+          ),
+          'database/migrations',
+        ),
+      },
+    ],
+  });
+  cleanups.push(() => db.destroy());
+  const registry = createNotificationRegistry();
+  registerBuiltInNotificationProviders(registry);
+  register?.(registry);
+  const manager = createNotificationManager({
+    database: db.database,
+    store: createDatabaseNotificationStore(db.database),
+    executor: new InlineJobExecutor(),
+    logger: createLogger({ level: 'silent' }),
+    registry,
+    kinds: new NotificationTemplateRegistry(),
+    container,
+    defaultLocale: () => 'en-US',
+    config: { channels },
+  });
+  cleanups.push(() => manager.close());
+
+  return manager;
+}
+
 const NAMED_RECIPIENTS = [
   'Alice Smith <alice@example.test>',
   '"Smith, Alice" <alice@example.test>',
@@ -193,22 +229,6 @@ it.each(NAMED_RECIPIENTS)(
         return Response.json({ id: 'resend-message-1' });
       }),
     );
-    const db = await createTestDatabase({
-      migrations: [
-        {
-          packageName: '@nocobase/app-plugin-notification',
-          directory: path.join(
-            path.dirname(
-              createRequire(import.meta.url).resolve(
-                '@nocobase/app-plugin-notification/package.json',
-              ),
-            ),
-            'database/migrations',
-          ),
-        },
-      ],
-    });
-    cleanups.push(() => db.destroy());
     const smtpConfig = {
       host: '127.0.0.1',
       port: smtp.port,
@@ -223,8 +243,6 @@ it.each(NAMED_RECIPIENTS)(
         shared: { provider: 'smtp', ...smtpConfig },
       } as never),
     );
-    const registry = createNotificationRegistry();
-    registerBuiltInNotificationProviders(registry);
     const channels: Record<string, NotificationChannelConfigInput> = {
       mail: { type: 'email' } as never,
       smtp: { type: 'smtp', ...smtpConfig } as never,
@@ -234,18 +252,7 @@ it.each(NAMED_RECIPIENTS)(
         from: 'sender@example.test',
       } as never,
     };
-    const manager = createNotificationManager({
-      database: db.database,
-      store: createDatabaseNotificationStore(db.database),
-      executor: new InlineJobExecutor(),
-      logger: createLogger({ level: 'silent' }),
-      registry,
-      kinds: new NotificationTemplateRegistry(),
-      container,
-      defaultLocale: () => 'en-US',
-      config: { channels },
-    });
-    cleanups.push(() => manager.close());
+    const manager = await notificationManager(channels, container);
 
     const message = { to, subject: 'Approved', text: 'Approved' };
     const sent = await manager.send({
@@ -293,5 +300,59 @@ it.each(NAMED_RECIPIENTS)(
     const visible = JSON.stringify([list, details]);
     expect(visible).not.toContain('alice@example.test');
     expect(visible).not.toContain('Alice');
+  },
+);
+
+it.each(['provider', 'type'] as const)(
+  'keeps a legacy email Provider configured by %s to bare addresses, so its delivery log never holds a display name',
+  async (key) => {
+    const sent: string[] = [];
+    const manager = await notificationManager(
+      { legacy: { [key]: 'custom-email' } as never },
+      undefined,
+      (registry) =>
+        registry.registerProvider({
+          type: 'custom-email',
+          messageType: 'email',
+          async createProvider() {
+            return {
+              type: 'custom-email',
+              async send(input) {
+                sent.push((input.message as { to: string }).to);
+                return { status: 'accepted' as const };
+              },
+            };
+          },
+        }),
+    );
+    const message = { subject: 'Approved', text: 'Approved' };
+    for (const to of NAMED_RECIPIENTS)
+      await expect(
+        manager.send({
+          idempotencyKey: `legacy-${key}-${NAMED_RECIPIENTS.indexOf(to)}`,
+          messages: { legacy: { ...message, to } } as never,
+        }),
+      ).rejects.toThrow('Email to must contain valid email addresses.');
+
+    const accepted = await manager.send({
+      idempotencyKey: `legacy-${key}-bare`,
+      messages: { legacy: { ...message, to: 'alice@example.test' } } as never,
+    });
+    await vi.waitFor(async () => {
+      const status = await manager.getNotification(accepted.notificationId);
+      expect(status!.deliveries.map((delivery) => delivery.status)).toEqual([
+        'accepted',
+      ]);
+    });
+    expect(sent).toEqual(['alice@example.test']);
+    const list = await manager.logs.listDeliveryLog(
+      { search: 'alice@example.test' },
+      10,
+    );
+    expect(list).toHaveLength(1);
+    const detail = await manager.logs.getDelivery(list[0]!.delivery.id);
+    expect(list[0]!.delivery.recipientKey).toBe('al***@example.test');
+    expect(detail!.delivery.recipientKey).toBe('al***@example.test');
+    expect(JSON.stringify([list, detail])).not.toContain('Alice');
   },
 );

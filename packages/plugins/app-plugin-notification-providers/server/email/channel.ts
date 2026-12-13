@@ -8,8 +8,13 @@ import type {
   PreparedEmailMessage,
 } from './types.js';
 
+/**
+ * Checks an email message. Every address names exactly one mailbox; `bareOnly` also refuses a display name, for the
+ * legacy handler, whose deliveries the log files under the whole address.
+ */
 export function validateEmailMessage(
   value: unknown,
+  bareOnly = false,
 ): ValidatedChannelMessage<EmailMessage, EmailRecipient> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Email message is required.');
@@ -33,7 +38,8 @@ export function validateEmailMessage(
     !Array.isArray(addresses) ||
     !addresses.length ||
     addresses.some(
-      (address: unknown) => typeof address !== 'string' || !isEmail(address),
+      (address: unknown) =>
+        typeof address !== 'string' || !isEmail(address, bareOnly),
     )
   )
     throw new Error('Email to must contain valid email addresses.');
@@ -48,7 +54,7 @@ export function validateEmailMessage(
   for (const key of ['from', 'replyTo'] as const)
     if (
       message[key] !== undefined &&
-      (typeof message[key] !== 'string' || !isEmail(message[key]))
+      (typeof message[key] !== 'string' || !isEmail(message[key], bareOnly))
     )
       throw new Error(`Email ${key} must be an email address.`);
   return {
@@ -86,7 +92,9 @@ export function createEmailChannelDefinition(): NotificationChannelDefinition<
     async createChannel() {
       return {
         type: 'email',
-        validateMessage: validateEmailMessage,
+        // The notification core files a legacy delivery under its whole address, so a display name would reach the
+        // delivery log unmasked; only bare addresses are accepted here, as before display names were supported.
+        validateMessage: (value: unknown) => validateEmailMessage(value, true),
         prepare: prepareEmailMessage,
       };
     },
@@ -106,9 +114,9 @@ const NAMED_ADDRESS =
  * Exactly one address, bare or with a display name, as SMTP and Resend both accept. A value an address-list parser
  * would read as several recipients, such as `a@example.com, Team <b@example.com>`, is refused.
  */
-function isEmail(value: string): boolean {
+function isEmail(value: string, bareOnly: boolean): boolean {
   if (value.length > 320 || value.trim() !== value) return false;
-  return ADDRESS.test(emailMailbox(value));
+  return ADDRESS.test(bareOnly ? value : emailMailbox(value));
 }
 
 /**
