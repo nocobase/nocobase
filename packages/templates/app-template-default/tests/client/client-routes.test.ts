@@ -31,14 +31,13 @@ describe('app client routes', () => {
     );
   });
 
-  it('keeps workflow and process pages in System settings in a fresh application', () => {
+  it('registers no workflow or process pages in a fresh application', () => {
+    // A fresh application has no workflow engine behind such pages; an application that develops a process registers
+    // its own Workflow management module from `client/extensions/nocobase-workflow-management/`.
     const processPages = pagePaths(resolveRoutes().routes).filter((path) =>
       /\/(?:workflows|processes)(?:\/|$)/.test(path),
     );
-    expect(processPages).toEqual([
-      '/settings/workflows/definitions',
-      '/settings/workflows/executions',
-    ]);
+    expect(processPages).toEqual([]);
   });
 
   it('loads every page component', async () => {
@@ -103,8 +102,6 @@ describe('app client routes', () => {
       },
       // Reading anyone's permissions is for an unrestricted role only.
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
-      { name: 'workflowDefinitions', authorizedAs: 'unrestricted' },
-      { name: 'workflowExecutions', authorizedAs: 'unrestricted' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
@@ -132,8 +129,6 @@ describe('app client routes', () => {
       '/settings/sharing-rules',
       '/settings/restriction-rules',
       '/settings/permission-check',
-      '/settings/workflows/definitions',
-      '/settings/workflows/executions',
       '/settings/database-explorer',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))

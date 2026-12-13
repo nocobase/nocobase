@@ -1,13 +1,4 @@
 const settings = {
-  workflows: {
-    title: '流程管理',
-    description: '查看流程定义和执行记录。',
-    definitions: '流程定义',
-    executions: '执行记录',
-    managementHint: '在项目仓库中向 Agent 描述需求，即可创建、修改或删除流程。',
-    documentation: '查看文档',
-    emptyExecutions: '暂无流程执行记录。',
-  },
   listChanged: '列表已变化，请重试。',
   setup: {
     title: '功能前置配置',
