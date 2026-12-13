@@ -241,6 +241,39 @@ async function announced(text: string): Promise<void> {
   );
 }
 
+/**
+ * Answers each disk check only when the test says so, and records what the list's status region reads after each
+ * change, so a repeated identical announcement can be told apart from one that never changed.
+ */
+function heldChecks() {
+  const waiting: (() => void)[] = [];
+  const answer = (name: string) =>
+    new Promise<Response>((resolve) =>
+      waiting.push(() => resolve(json({ data: checkResult(name) }))),
+    );
+  const release = async () => {
+    await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+    await act(async () => {
+      for (const resolve of waiting.splice(0)) resolve();
+    });
+  };
+  return { answer, release, waiting };
+}
+
+function watchStatus(region: Element): string[] {
+  const seen: string[] = [];
+  new MutationObserver(() => seen.push(region.textContent ?? '')).observe(
+    region,
+    { childList: true, characterData: true, subtree: true },
+  );
+  return seen;
+}
+
+/** The list's own status region, which stays in the page while checks come and go. */
+function listStatus(): Element {
+  return document.querySelector('p.sr-only[role="status"]')!;
+}
+
 describe('file storage page', () => {
   it('lists disks with a name link and a separate check button, and checks only that disk', async () => {
     const api = server({ storage: () => json({ data: storageView() }) });
@@ -282,6 +315,65 @@ describe('file storage page', () => {
     expect(await within(archive).findByText('Read and write OK')).toBeTruthy();
     expect(within(archive).queryByRole('alert')).toBeNull();
     await announced('All disks checked. OK: 1. Failed or not run: 1.');
+  });
+
+  it('announces a repeated single-disk check again, even with the same result', async () => {
+    const held = heldChecks();
+    const api = server({
+      storage: () => json({ data: storageView() }),
+      check: held.answer,
+    });
+    await renderPage('/', api.fetch);
+    const row = (await screen.findByRole('link', { name: 'archive' })).closest(
+      'li',
+    )!;
+    const button = within(row).getByRole('button', { name: 'Check archive' });
+    fireEvent.click(button);
+    await held.release();
+    const region = listStatus();
+    await waitFor(() =>
+      expect(region.textContent).toBe('archive: Read and write OK'),
+    );
+    const seen = watchStatus(region);
+    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(button);
+    // While the second check runs, the previous result is gone.
+    await waitFor(() => expect(api.checks).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(region.textContent).toBe(''));
+    expect(held.waiting).toHaveLength(1);
+    await held.release();
+    await waitFor(() =>
+      expect(region.textContent).toBe('archive: Read and write OK'),
+    );
+    expect(region).toBe(listStatus());
+    expect(seen).toEqual(['', 'archive: Read and write OK']);
+  });
+
+  it('announces a repeated "Check all disks" summary again, even when it is the same', async () => {
+    const held = heldChecks();
+    const api = server({
+      storage: () => json({ data: storageView() }),
+      check: held.answer,
+    });
+    await renderPage('/', api.fetch);
+    const button = await screen.findByRole('button', {
+      name: 'Check all disks',
+    });
+    const summary = 'All disks checked. OK: 2. Failed or not run: 0.';
+    fireEvent.click(button);
+    await waitFor(() => expect(held.waiting).toHaveLength(2));
+    await held.release();
+    const region = listStatus();
+    await waitFor(() => expect(region.textContent).toBe(summary));
+    const seen = watchStatus(region);
+    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(held.waiting).toHaveLength(2));
+    expect(region.textContent).toBe('');
+    await held.release();
+    await waitFor(() => expect(region.textContent).toBe(summary));
+    expect(region).toBe(listStatus());
+    expect(seen).toEqual(['', summary]);
   });
 
   it('keeps a check answered while an older refresh is still in flight', async () => {

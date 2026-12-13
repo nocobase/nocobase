@@ -317,6 +317,9 @@ function useDiskChecks(
   );
   const run = useCallback(
     async (disk: string) => {
+      if (!check) return;
+      // Clear the last message first, so the same result announced again is still a change a screen reader reads.
+      setAnnouncement('');
       const outcome = await runOne(disk);
       if (!outcome) return;
       setAnnouncement(
@@ -332,10 +335,12 @@ function useDiskChecks(
         }),
       );
     },
-    [runOne, t],
+    [check, runOne, t],
   );
   const runAll = useCallback(
     async (disks: readonly string[]) => {
+      if (!check || disks.length === 0) return;
+      setAnnouncement('');
       // Every disk is checked on its own: one failing does not stop the others.
       const outcomes = await Promise.all(disks.map((disk) => runOne(disk)));
       if (!mounted.current) return;
@@ -344,7 +349,7 @@ function useDiskChecks(
         t('storage.check.announceAll', { ok, failed: disks.length - ok }),
       );
     },
-    [runOne, t],
+    [check, runOne, t],
   );
   return { running, failed, announcement, run, runAll };
 }
