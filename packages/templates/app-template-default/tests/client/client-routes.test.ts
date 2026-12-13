@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import applicationRoutes from '../../client/routes.ts';
+import { buildSettingsCatalog } from '../../client/routing/route-navigation.js';
 
 describe('app client routes', () => {
   it('keeps the landing page and the authentication pages', () => {
@@ -31,13 +32,26 @@ describe('app client routes', () => {
     );
   });
 
-  it('registers no workflow or process pages in a fresh application', () => {
-    // A fresh application has no workflow engine behind such pages; an application that develops a process registers
-    // its own Workflow management module from `client/extensions/nocobase-workflow-management/`.
-    const processPages = pagePaths(resolveRoutes().routes).filter((path) =>
-      /\/(?:workflows|processes)(?:\/|$)/.test(path),
+  it('lists only Schedules in Workflows and automation in a fresh application', () => {
+    // A fresh application has no workflow engine, so it registers no Workflow management module; an application that
+    // develops a process adds its own from `client/extensions/nocobase-workflow-management/`.
+    const { routes } = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-template-default',
+        routes: applicationRoutes,
+        source: 'application',
+      },
+      registeredPluginRoutes('@nocobase/app-plugin-scheduler'),
+    ]);
+    const automation = buildSettingsCatalog(routes, new Set()).find(
+      (category) => category.route.name === 'systemSettings.automation',
     );
-    expect(processPages).toEqual([]);
+    expect(
+      automation?.modules.map((module) => [
+        module.route.name,
+        module.target.path,
+      ]),
+    ).toEqual([['schedules', '/settings/automation/schedules']]);
   });
 
   it('loads every page component', async () => {
