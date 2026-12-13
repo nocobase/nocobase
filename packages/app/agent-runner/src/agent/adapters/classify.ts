@@ -88,6 +88,13 @@ export function classifyProviderAvailability(
   }
 }
 
+// Providers can return the same 429 for a spent allowance and for a temporary throttle.
+export function usageExhausted(message: string): boolean {
+  return /\busage[ _-]limit[ _-](?:reached|exceeded|exhausted)\b|\b(?:hit|reached|exceeded) (?:your |the )?(?:free )?usage limit\b|\bsubscribe\b[^\n]{0,120}\bto keep going\b/i.test(
+    message,
+  );
+}
+
 const TEXT_RULES: readonly (readonly [RegExp, FailureReason])[] = [
   [
     /prompt is too long|context (window|length)|too many tokens/i,
@@ -98,7 +105,10 @@ const TEXT_RULES: readonly (readonly [RegExp, FailureReason])[] = [
     'toolAuth',
   ],
   [/credit balance|billing|usage limit|quota|out of credits/i, 'toolQuota'],
-  [/rate.?limit|\bstatus(?: code)? 429\b|too many requests/i, 'toolRateLimit'],
+  [
+    /rate.?limit|\b(?:status(?: code)?|HTTP) 429\b|^429\b|too many requests/i,
+    'toolRateLimit',
+  ],
   [
     /executable|native cli binary|failed to launch|ENOENT|EACCES|process exited|exited with code|killed by signal|spawn/i,
     'toolProcess',
@@ -155,6 +165,8 @@ export function classifyClaudeFailure(
   ) {
     return { reason: 'contextOverflow', message };
   }
+
+  if (usageExhausted(message)) return { reason: 'toolQuota', message };
 
   const status = signal.apiErrorStatus;
   const availability = classifyProviderAvailability(message, status);

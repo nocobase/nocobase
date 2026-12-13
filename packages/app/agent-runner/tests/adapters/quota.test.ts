@@ -1,6 +1,48 @@
 import { expect, it } from 'vitest';
 import { claudeQuota, codexQuota } from '../../src/agent/adapters/quota.ts';
 import { classifyCodexFailure } from '../../src/agent/adapters/codex/classify.ts';
+import { classifyClaudeFailure } from '../../src/agent/adapters/classify.ts';
+import { classifyOpencodeFailure } from '../../src/agent/adapters/opencode/classify.ts';
+import { classifyPiFailure } from '../../src/agent/adapters/pi/protocol.ts';
+
+it.each([
+  [
+    'Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.',
+    'toolQuota',
+  ],
+  ['Usage limit reached', 'toolQuota'],
+  ['Subscribe to Pro to keep going', 'toolQuota'],
+  ['HTTP 429', 'toolRateLimit'],
+  ['Too many requests', 'toolRateLimit'],
+])(
+  'distinguishes spent allowance from throttling for %s',
+  (message, reason) => {
+    const expected = { reason, message };
+    expect(classifyOpencodeFailure({ error: message })).toEqual(expected);
+    expect(
+      classifyOpencodeFailure({
+        error: message,
+        status: 429,
+        errorType: 'provider.rate-limit',
+      }),
+    ).toEqual(expected);
+    expect(
+      classifyClaudeFailure({
+        resultErrors: [message],
+        assistantError: 'rate_limit',
+        apiErrorStatus: 429,
+      }),
+    ).toEqual(expected);
+    expect(classifyPiFailure({ message })).toEqual(expected);
+    expect(
+      classifyCodexFailure({
+        message,
+        codexErrorInfo: { rateLimitExceeded: { httpStatusCode: 429 } },
+      }),
+    ).toEqual(expected);
+  },
+);
+
 it('reports allowed/warning usage but blocks rejected quota only, respecting overage', () => {
   for (const status of ['allowed', 'allowed_warning'])
     expect(
