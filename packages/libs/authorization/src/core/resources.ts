@@ -59,7 +59,7 @@ export interface ResourceScope {
 export interface ResourceAction extends ResourceActionMetadata {
   readonly requires?: readonly string[];
   readonly defaultFor?: readonly string[];
-  readonly on?: 'read' | 'update' | 'delete';
+  readonly on?: ResourceScope['on'];
   readonly scopes?: readonly ResourceScope[];
 }
 export interface LegacyAlias {
@@ -88,6 +88,12 @@ export interface ResourceReference {
   readonly id: string;
 }
 
+function defaultOperation(name: string): ResourceScope['on'] {
+  if (name === 'create' || name === 'delete') return name;
+  if (name === 'view' || name === 'read') return 'read';
+  return 'update';
+}
+
 function bindings(
   def: ResourceDefinition,
   name: string,
@@ -96,15 +102,7 @@ function bindings(
   if (def.collection) {
     if (action.scopes)
       throw new TypeError('Explicit scopes require collections');
-    const on =
-      name === 'create'
-        ? 'create'
-        : name === 'view' || name === 'read'
-          ? 'read'
-          : name === 'delete'
-            ? 'delete'
-            : (action.on ?? 'update');
-    return [{ slot: def.collection, on }];
+    return [{ slot: def.collection, on: action.on ?? defaultOperation(name) }];
   }
   if (action.on || (action.scopes && !def.collections))
     throw new TypeError('An action needs a matching collection binding');
