@@ -11,6 +11,9 @@
   "homepage": "https://docs.nocobase.com/handbook/data-source-manager",
   "homepage.ru-RU": "https://docs-ru.nocobase.com/handbook/data-source-manager",
   "homepage.zh-CN": "https://docs-cn.nocobase.com/handbook/data-source-manager",
+  "dependencies": {
+    "json5": "^2.2.3"
+  },
   "peerDependencies": {
     "@nocobase/client": "2.x",
     "@nocobase/client-v2": "2.x",
