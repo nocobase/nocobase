@@ -387,7 +387,7 @@ describe('system keys', () => {
       ]) {
         const response = await asKey(
           created.secret,
-          '/apiKeys/' + path + '?system=true',
+          '/api/apiKeys/' + path + '?system=true',
         );
         expect({ path, status: response.status }).toEqual({
           path,
