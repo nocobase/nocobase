@@ -242,7 +242,7 @@ function keyWorkspace(
     const missing: string[] = [];
     const actions = object.actions.flatMap((action): PermissionAction[] => {
       const binding = bindingOf(action);
-      if (!binding) return [];
+      if (!binding || binding.resource.type === 'page') return [];
       const key = `${resourceKey(binding.resource)}/${binding.action}`;
       // Read-only, a key shows the actions it has.
       if (options.shown) {

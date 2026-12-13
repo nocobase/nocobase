@@ -139,6 +139,7 @@ function personGrants(): AuthorizationGrantService {
     { resource: accounts, action: 'read' },
     { resource: accounts, action: 'manage' },
     { resource: ordersPage, action: 'access' },
+    { resource: { type: 'user', id: '*' }, action: 'read' },
     { resource: invoices, action: 'view' },
     { resource: { type: 'settings', id: 'personalApiKeys' }, action: 'create' },
   ].map((grant) => ({ ...grant, source: { plugin: 'test', id: 'person' } }));
@@ -277,6 +278,18 @@ describe('API key permissions in the shape of a permission set', () => {
               type: 'settings',
               items: settings,
               authorize: grantBacked(),
+            });
+            setup.resources.define({
+              id: 'users',
+              surface: 'settings',
+              title: 'Users',
+              actions: {
+                view: { risk: 'sensitive' },
+                edit: { humanOnly: 'People only' },
+              },
+              legacyAliases: [
+                { type: 'user', id: '*', actions: { read: 'view' } },
+              ],
             });
             const pages = new ResourceItems();
             pages.add({ id: 'orders', title: 'Orders', actions: ['access'] });
@@ -689,10 +702,7 @@ describe('API key permissions in the shape of a permission set', () => {
     ).toEqual({
       version: '2',
       permissions: {
-        grants: [
-          { resource: ordersPage, actions: [{ action: 'access' }] },
-          { resource: orders, actions: [{ action: 'read' }] },
-        ],
+        grants: [{ resource: orders, actions: [{ action: 'read' }] }],
       },
       legacy: scope,
     });
@@ -758,7 +768,6 @@ describe('API key permissions in the shape of a permission set', () => {
         permissions: {
           grants: [
             { resource: accounts, actions: [] },
-            { resource: ordersPage, actions: [{ action: 'access' }] },
             {
               resource: orders,
               actions: [{ action: 'read' }, { action: 'update' }],
@@ -1005,64 +1014,57 @@ describe('API key permissions in the shape of a permission set', () => {
     }
   });
 
-  it('takes the permissions of a type another plugin’s tab edits, only those its maker holds, and enforces them', async () => {
-    // `page` stands for a resource type a plugin registers and edits in its own role tab, declared for keys too.
-    const reportsPage = { type: 'page', id: 'reports' } as const;
-    const grantable = await keys.grantable(personId);
-    const pages = grantable.grants.filter(
-      (grant) => grant.resource.type === 'page',
-    );
-    expect(pages.map((grant) => grant.resource.id)).toEqual(['orders']);
+  it('rejects page grants even when the maker has access', async () => {
+    expect(
+      (await keys.grantable(personId)).grants.some(
+        (grant) => grant.resource.type === 'page',
+      ),
+    ).toBe(false);
     await expect(
-      keys.create(
-        personId,
+      keys.checkPermissions(
+        { grants: [{ resource: ordersPage, actions: [{ action: 'access' }] }] },
+        await identity(),
+      ),
+    ).rejects.toMatchObject({ code: 'KEY_ACTION_HUMAN_ONLY' });
+  });
+
+  it('offers sensitive directory reads explicitly and normalizes old imported grants', async () => {
+    const offered = await keys.grantable(personId);
+    expect(
+      offered.grants.find((grant) => grant.resource.id === 'users')?.actions,
+    ).toEqual([
+      expect.objectContaining({
+        action: 'view',
+        risk: 'sensitive',
+        humanOnly: null,
+      }),
+    ]);
+    const readOnly = offered.templates.find(
+      (template) => template.id === 'read-only',
+    );
+    expect(
+      readOnly?.permissions.grants.some((g) => g.resource.id === 'users'),
+    ).toBe(false);
+    expect(
+      await keys.checkPermissions(
         {
-          name: 'reports',
-          expiresInDays: 7,
-          permissions: {
-            grants: [
-              { resource: reportsPage, actions: [{ action: 'access' }] },
-            ],
-          },
+          grants: [
+            {
+              resource: { type: 'user', id: '*' },
+              actions: [{ action: 'read' }],
+            },
+          ],
         },
         await identity(),
       ),
-    ).rejects.toMatchObject({ status: 403, code: 'KEY_SCOPE_EXCEEDS_YOURS' });
-    const created = await keys.create(
-      personId,
-      {
-        name: 'pages',
-        expiresInDays: 7,
-        permissions: {
-          grants: [{ resource: ordersPage, actions: [{ action: 'access' }] }],
+    ).toEqual({
+      grants: [
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [{ action: 'view' }],
         },
-      },
-      await identity(),
-    );
-    for (const [path, status] of [
-      ['/resource/page/orders/access', 200],
-      ['/resource/page/reports/access', 403],
-      // Nothing outside the tab's grants: the key holds no settings.
-      ['/resource/settings/orders/read', 403],
-    ] as const)
-      expect({
-        path,
-        status: (await app.request(path, asKey(created.secret))).status,
-      }).toEqual({ path, status });
-    // Taking the page from its maker takes it from the key at once.
-    revoked.add('orders/access');
-    try {
-      expect(
-        (
-          await app.request(
-            '/resource/page/orders/access',
-            asKey(created.secret),
-          )
-        ).status,
-      ).toBe(403);
-    } finally {
-      revoked.delete('orders/access');
-    }
+      ],
+    });
   });
 
   it('offers what the person holds, human-only actions marked, and the templates resolved to it', async () => {
@@ -1085,7 +1087,6 @@ describe('API key permissions in the shape of a permission set', () => {
     expect(template('read-only')?.permissions.grants).toEqual([
       { resource: invoices, actions: [{ action: 'view' }] },
       { resource: quotes, actions: [{ action: 'view' }] },
-      { resource: ordersPage, actions: [{ action: 'access' }] },
       { resource: orders, actions: [{ action: 'read' }] },
       { resource: accounts, actions: [{ action: 'read' }] },
     ]);

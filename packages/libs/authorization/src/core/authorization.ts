@@ -310,13 +310,11 @@ export class Authorization {
         );
         return [
           ...direct,
-          ...legacy
-            .flat()
-            .map((grant) => ({
-              ...grant,
-              resource: input.resource,
-              action: input.action,
-            })),
+          ...legacy.flat().map((grant) => ({
+            ...grant,
+            resource: input.resource,
+            action: input.action,
+          })),
         ];
       },
       resolveAll: async (input) =>

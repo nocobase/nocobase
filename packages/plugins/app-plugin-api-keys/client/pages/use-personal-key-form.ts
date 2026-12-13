@@ -32,6 +32,12 @@ function everything(
   risky: ReadonlySet<string> = new Set(),
 ): KeyPermissionGrant[] {
   return grantable.grants.flatMap((grant) => {
+    if (
+      grant.resource.type === 'page' ||
+      grant.resource.type === 'user' ||
+      (grant.resource.type === 'resource' && grant.resource.id === 'users')
+    )
+      return [];
     const key = `${grant.resource.type}:${grant.resource.id}`;
     const actions = grant.actions
       .filter(

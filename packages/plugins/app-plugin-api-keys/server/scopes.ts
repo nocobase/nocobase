@@ -173,7 +173,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
         if (options.allObjects === false && unscopedOnly.has(refKey(ref)))
           continue;
         const mapped = mapping(ref);
-        if (mapped)
+        if (mapped && mapped.resource.type !== 'page')
           result.push({
             resource: mapped.resource,
             actions: 'actions' in mapped ? mapped.actions : [mapped.action],
@@ -361,6 +361,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
       const entries = new Map<string, Set<string>>();
       const policies = new Map<string, KeyPermissionPolicy>();
       for (const grant of permissions.grants) {
+        if (grant.resource.type === 'page') continue;
         const key = resourceKey(grant.resource);
         const actions = entries.get(key) ?? new Set<string>();
         for (const { action, policy } of grant.actions) {
@@ -383,7 +384,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
     unbounded(keyId) {
       return {
         keyId,
-        allows: () => true,
+        allows: (resource) => resource.type !== 'page',
         objects: () => 'all',
         permissions: null,
       };

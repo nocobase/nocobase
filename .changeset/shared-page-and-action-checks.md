@@ -2,6 +2,7 @@
 '@nocobase/authorization': minor
 '@nocobase/app-client': minor
 '@nocobase/app-plugin-authorization': minor
+'@nocobase/app-plugin-api-keys': patch
 '@nocobase/app-template-default': patch
 '@nocobase/app-skills': patch
 ---

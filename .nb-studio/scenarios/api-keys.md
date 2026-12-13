@@ -1,5 +1,5 @@
 ---
-function: 个人 API 密钥
+function: Personal API keys
 ---
 
 ```json
@@ -50,6 +50,12 @@ function: 个人 API 密钥
     "key": "api-keys.system-keys-admin",
     "title": "只有 API 密钥管理者能查看和管理系统密钥",
     "expected": "持有「API 密钥 · 查看」的身份能看到「系统设置 › API 密钥」及其中的密钥和规则，但没有创建、轮换或吊销操作；持有「API 密钥 · 管理」的身份还能创建、轮换和吊销：手机宽度（390px）下标题同一行显示只有加号的创建按钮，读屏名称为「新建系统密钥」，旁边保留「更多操作」按钮，桌面宽度显示加号和「新建系统密钥」文字，点击进入新建系统密钥页面。两者都没有的成员看不到该页面。任何 API 密钥（即使属于管理员）尝试创建、轮换或吊销密钥时都会被拒绝。",
+    "permission": true
+  },
+  {
+    "key": "api-keys.page-exclusion",
+    "title": "An administrator limits a key to business actions",
+    "expected": "The key editor offers no page access grants. A request that explicitly grants page access is rejected, including for a page the administrator can open.",
     "permission": true
   }
 ]
