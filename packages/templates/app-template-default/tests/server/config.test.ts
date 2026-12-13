@@ -127,6 +127,112 @@ describe('application config', () => {
     }
   });
 
+  it('applies only the selected scalar settings live and validates the next restart', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: {},
+    });
+    const { config } = runtime;
+    try {
+      await config.attachStore({
+        name: 'test',
+        shared: false,
+        read: async () => ({ revision: '0', entries: {} }),
+        write: async () => {
+          throw new Error('Unexpected write during preview');
+        },
+      });
+      const preview = (values: Record<string, string | boolean | number>) =>
+        config.update(
+          Object.entries(values).map(([path, value]) => ({
+            op: 'set',
+            path,
+            value,
+          })),
+          { dryRun: true, expectedRevision: '0' },
+        );
+      const live = {
+        'client.app.title': 'Example',
+        'client.app.defaultColorScheme': 'dark',
+        'client.app.defaultTheme': 'compact',
+        'client.app.favicon': '/icon.png',
+        'client.app.watermark': false,
+        'client.personalSettings.openMode': 'dialog',
+        'client.systemSettings.entry': 'header',
+        'logging.level': 'debug',
+        'agents.runs.retentionDays': 0,
+        'agents.conversations.archivedRetentionDays': 5,
+      };
+      const restart = {
+        'i18n.defaultLocale': 'ja-JP',
+        'logging.file.retentionDays': 20,
+        'logging.console.enabled': false,
+        'logging.file.enabled': false,
+        'logging.file.maxFileSizeMB': 4,
+        'logging.file.maxTotalSizeMB': 100,
+        'api.bodyLimit': '2mb',
+        'api.timeout': '2s',
+        'api.rateLimit.max': 20,
+        'api.rateLimit.window': '1m',
+        'auth.passwordReset.enabled': false,
+        'auth.emailAndPassword.disableSignUp': true,
+        'agents.runs.retryBaseDelayMs': 0,
+        'agents.runners.sweepIntervalMs': 10000,
+        'mail.automaticSyncIntervalMs': 60000,
+        'mail.syncBatchSize': 200,
+        'mail.logRetentionDays': 0,
+      };
+      expect((await preview(live)).applied).toEqual(Object.keys(live).sort());
+      expect((await preview(restart)).pendingRestart).toEqual(
+        Object.keys(restart).sort(),
+      );
+      for (const path of [
+        'client.systemSettings.enabled',
+        'client.app.logo',
+        'client.layout.sidebarFooter',
+        'auth.emailAndPassword.enabled',
+        'auth.secret',
+        'agents.app.id',
+        'agents.cli.name',
+        'agents.dist',
+        'agents.skills.disk',
+        'agents.uiRecovery',
+        'agents.modelServices',
+        'mail.jobs',
+        'mail.oauthCallbackUrl',
+        'concurrency.backends.memory.adapter',
+        'logging.file.name',
+        'app.publicOrigin',
+        'audit.enabled',
+        'jobs.backends.memory.adapter',
+      ])
+        expect(config.canWriteToStore(path)).toBe(false);
+      for (const [path, value] of Object.entries({
+        'client.app.watermark': 'no',
+        'client.app.defaultTheme': 'unknown',
+        'client.app.defaultColorScheme': 'unknown',
+        'client.systemSettings.entry': 'unknown',
+        'i18n.defaultLocale': 'bad tag',
+        'logging.file.retentionDays': 0,
+        'api.rateLimit.window': '30s',
+        'api.rateLimit.max': 1,
+        'auth.passwordReset.mailer': 'missing',
+        'auth.passwordReset.enabled': 1,
+        'agents.runners.sweepIntervalMs': 0,
+        'agents.runs.retentionDays': -1,
+        'mail.syncBatchSize': 201,
+        'mail.automaticSyncIntervalMs': 59999,
+        'mail.logRetentionDays': -1,
+      }))
+        await expect(preview({ [path]: value })).rejects.toMatchObject({
+          code: 'CONFIG_INVALID',
+        });
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
   it('assembles module defaults in the runtime', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,

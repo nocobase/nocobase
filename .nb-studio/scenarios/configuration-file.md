@@ -5,6 +5,16 @@ function: Application configuration file
 ```json
 [
   {
+    "key": "configuration-file.missing-section",
+    "title": "A developer checks a plugin that requires an unregistered configuration section",
+    "expected": "The offline check reports config-section-missing with the plugin name, section and registration instructions for server/config/index.ts."
+  },
+  {
+    "key": "configuration-file.auto-optional",
+    "title": "A developer sets an optional field without editing the deployment file",
+    "expected": "With the database store enabled, the automatic target saves the override in the store and leaves config.yml unchanged."
+  },
+  {
     "key": "configuration-file.read-effective",
     "title": "An operator identifies where an effective configuration value comes from",
     "expected": "The CLI lists the requested leaf values with their sources, including saved overrides and named deployment sources. When APP_LOG_LEVEL overrides logging.level, the probe identifies the environment as the target and agrees with the list and API that the effective value is read-only. It masks declared secrets, credentials in connection strings, and exact copies of secret values."

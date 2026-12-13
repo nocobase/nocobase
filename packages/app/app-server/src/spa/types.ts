@@ -24,7 +24,7 @@ export interface RegisterSpaRoutesOptions {
   handler?: SpaHandler;
   indexPath: string;
   assetsPath?: string;
-  clientConfig?: SpaClientConfigMap;
+  clientConfig?: SpaClientConfigMap | (() => SpaClientConfigMap);
   /**
    * Values the server publishes, sent beside `clientConfig` rather than merged into it and read in the browser through
    * `config.public`. A function is called for every page, so a configuration reload reaches the next page load.

@@ -960,6 +960,28 @@ describe('configuration file commands', () => {
     expect(output.stderr).not.toContain(secretKey);
   });
 
+  it('distinguishes unset fixed settings from unknown paths in config get', async () => {
+    const fixture = await createApplication({
+      sections: {
+        api: defineAppConfig({ defaults: {}, writable: ['timeout'] }),
+      },
+    });
+    const output = await runAppCommand(bindAppCommand(AppConfigGet, fixture), [
+      'api.timeout',
+      'api.unknown',
+      '--explain',
+      '--json',
+    ]);
+    expect(output.json()).toMatchObject({
+      result: {
+        data: {
+          items: [{ path: 'api.timeout', value: null, apply: 'restart' }],
+          missing: ['api.unknown'],
+        },
+      },
+    });
+  });
+
   it('unsets leaves with default, env and absent fallbacks and keeps surrounding text', async () => {
     const file =
       '# Settings\nlogging:\n  level: debug\n  # Keep formatting\n  format: pretty\nserver:\n  port: 13000\nunknown:\n  typo: null\n';

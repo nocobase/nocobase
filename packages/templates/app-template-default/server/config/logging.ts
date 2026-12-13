@@ -7,7 +7,16 @@ import {
 import type { AppLoggingConfig } from '@nocobase/app-server/logging';
 
 const logging: AppConfigFactory<AppLoggingConfig> = defineAppConfig({
-  writable: ['level'],
+  writable: [
+    'level',
+    'console.enabled',
+    'console.pretty',
+    'file.enabled',
+    'file.retentionDays',
+    'file.maxFileSizeMB',
+    'file.maxTotalSizeMB',
+  ],
+  liveMode: 'subscribe',
   env: {
     APP_LOG_LEVEL: envString('level', {
       description: 'Overrides the application log level.',
@@ -22,6 +31,23 @@ const logging: AppConfigFactory<AppLoggingConfig> = defineAppConfig({
   },
   apply: { '*': 'restart', level: 'live' },
   validate(value, context) {
+    for (const [path, option] of [
+      ['console.enabled', value.console?.enabled],
+      ['console.pretty', value.console?.pretty],
+      ['file.enabled', value.file?.enabled],
+    ] as const) {
+      if (option !== undefined && typeof option !== 'boolean')
+        context.error(path, 'must be true or false.');
+    }
+    for (const key of [
+      'retentionDays',
+      'maxFileSizeMB',
+      'maxTotalSizeMB',
+    ] as const) {
+      const limit = value.file?.[key];
+      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit <= 0))
+        context.error('file.' + key, 'must be a positive integer.');
+    }
     if (
       !isLoggerLevel(value.level) &&
       !(
