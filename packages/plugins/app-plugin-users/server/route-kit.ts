@@ -112,11 +112,16 @@ export function guardUsers(
     typeof action === 'string'
       ? USERS_ACTIONS[action]
       : action.map((name) => USERS_ACTIONS[name]);
-  return every(authz.guard(checks), async (context, next) => {
-    if ('resource' in checks)
-      context.set('userPolicies', [await context.get('authz').policy(checks)]);
-    await next();
-  });
+  return every(
+    authz.guard(checks),
+    async (context: Context<UsersApiEnv>, next) => {
+      if ('resource' in checks)
+        context.set('userPolicies', [
+          await context.get('authz').policy(checks),
+        ]);
+      await next();
+    },
+  );
 }
 
 /**
@@ -240,9 +245,7 @@ export async function submitUserChange<T>(
   options?: SubmitUserChangeOptions,
 ): Promise<T> {
   const service = container.resolve(userManagementServiceToken);
-  const users = context.req.param('userId')
-    ? service.withTargetPolicies(context.get('userPolicies'))
-    : service;
+  const users = service.withTargetPolicies(context.get('userPolicies'));
   const protection = container.has(repositoryIdempotencyToken)
     ? container.resolve(repositoryIdempotencyToken)
     : undefined;

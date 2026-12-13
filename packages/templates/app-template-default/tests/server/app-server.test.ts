@@ -772,7 +772,7 @@ describe('app server', () => {
     const {
       data: [admin],
     } = (await users.json()) as { data: { id: string }[] };
-    const issue = async (path: string, grants: unknown[]) => {
+    const requestKey = async (path: string, grants: unknown[]) => {
       const response = await requestApp(app, `${baseUrl}/api/${path}`, {
         method: 'POST',
         headers: {
@@ -786,6 +786,10 @@ describe('app server', () => {
           permissions: { grants },
         }),
       });
+      return response;
+    };
+    const issue = async (path: string, grants: unknown[]) => {
+      const response = await requestKey(path, grants);
       expect(response.status).toBe(201);
       return ((await response.json()) as { data: { secret: string } }).data
         .secret;
@@ -799,6 +803,35 @@ describe('app server', () => {
       ).status,
     ).toBe(403);
     for (const path of ['systemApiKeys', 'apiKeys']) {
+      const directory = { type: 'resource', id: 'users' };
+      expect(
+        (
+          await requestKey(path, [
+            { resource: directory, actions: [{ action: 'resetPassword' }] },
+          ])
+        ).status,
+      ).toBe(400);
+      const selected = await issue(path, [
+        {
+          resource: directory,
+          actions: [
+            {
+              action: 'view',
+              policy: {
+                type: 'composite',
+                scopes: { user: { type: 'records', ids: [admin.id] } },
+              },
+            },
+          ],
+        },
+      ]);
+      const limited = await requestApp(app, baseUrl + '/api/users', {
+        headers: { 'x-api-key': selected },
+      });
+      expect(await limited.json()).toMatchObject({
+        data: [{ id: admin.id }],
+        meta: { total: 1 },
+      });
       const legacy = await issue(path, [
         { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
       ]);
@@ -874,10 +907,7 @@ describe('app server', () => {
         ['PUT', '/me/preferences/theme'],
         ['DELETE', '/me/preferences/theme'],
       ]) {
-        expect(
-          (await call(suffix, method)).status,
-          path + ' ' + method + ' ' + suffix,
-        ).toBe(403);
+        expect((await call(suffix, method)).status).toBe(403);
       }
     }
     const revoked = await requestApp(

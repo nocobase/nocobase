@@ -378,12 +378,15 @@ const settings = {
   },
   keyPermissions: {
     missing: "You don't have: {{actions}}",
-    settingsVisible: 'The key opens in System settings: {{pages}}.',
-    settingsNoneVisible: 'The key opens no System settings pages.',
+    settingsEntryColumn: 'Read',
+    settingsGroupEnabled: '{{enabled}} of {{total}} enabled',
+    settingsVisible: 'The key can read settings for {{pages}}.',
+    settingsNoneVisible: 'The key has no settings read access.',
     selectedRecords: 'Selected records',
     recordsChosen: 'Records chosen: {{count}}',
   },
   permissionEditor: {
+    savedScope: 'Saved scope',
     menusTab: 'Page access',
     objectsTab: 'Operations',
     settingsTab: 'System settings',

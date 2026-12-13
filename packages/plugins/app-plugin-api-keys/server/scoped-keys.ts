@@ -373,6 +373,7 @@ interface PolicyRepository {
       filter?: (f: {
         and(nodes: readonly unknown[]): unknown;
         or(nodes: readonly unknown[]): unknown;
+        date(field: string): { empty(): unknown };
         string(field: string): {
           eq(value: string): unknown;
           includes(value: string, options?: { mode?: 'insensitive' }): unknown;
@@ -935,6 +936,10 @@ export class ScopedApiKeys {
           select: (select) => select.fields(...fields),
           filter: (f) =>
             f.and([
+              // A directory picker must not expose deleted or service accounts.
+              ...(unified?.id === 'users' && target.id === 'user'
+                ? [f.date('deletedAt').empty(), f.string('kind').eq('person')]
+                : []),
               ...(ids ? [f.or(ids.map((id) => f.string('id').eq(id)))] : []),
               ...(search
                 ? [

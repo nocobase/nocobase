@@ -1,5 +1,5 @@
 ---
-function: 用户管理
+function: User management
 ---
 
 ```json
@@ -7,7 +7,7 @@ function: 用户管理
   {
     "key": "users.list",
     "title": "An administrator finds a user",
-    "expected": "The Users page shows the matching account, its status as a compact label with a light background and no visible outline, and opens that account's details.",
+    "expected": "Search results and totals only include accounts in the allowed scope. The Users page shows the matching account, its status as a compact label with a light background and no visible outline, and opens that account's details.",
     "permission": true
   },
   {
@@ -22,14 +22,14 @@ function: 用户管理
   },
   {
     "key": "users.create",
-    "title": "管理员新建用户",
-    "expected": "指定名称的新账号出现在用户列表中。手机宽度（390px）下，用户页标题旁的新建入口只显示加号，读屏名称为「新建用户」；桌面宽度显示加号和文字。",
+    "title": "An administrator creates an account",
+    "expected": "The account appears in Users after creation. The New user button shows a plus and text on desktop and an accessible plus on a phone. A viewer without Create cannot open the form, even by URL.",
     "permission": true
   },
   {
     "key": "users.edit",
     "title": "An administrator edits a user",
-    "expected": "The user's details show the updated name after refresh.",
+    "expected": "The updated name persists after refresh. An edit outside the permitted accounts leaves the name unchanged, including when the same request also changes roles.",
     "permission": true
   },
   {
@@ -107,7 +107,7 @@ function: 用户管理
   {
     "key": "users.actions-follow-grants",
     "title": "What an administrator may do to members follows their user grants",
-    "expected": "An identity holding only Users · View sees the member list and member details but is offered no invite, create, edit, disable, delete, reset-password, revoke-sessions or assign-role controls, and each of those requests sent directly is refused with 403 and changes nothing. An identity that also holds Users · Invite can invite a member, still without the other controls. A member without any user grant does not see Users.",
+    "expected": "A member with page access and only Users · View sees the member list and member details but is offered no invite, create, edit, disable, delete, reset-password, revoke-sessions or assign-role controls, and each of those requests sent directly is refused with 403 and changes nothing. An identity that also holds Users · Invite can invite a member, still without the other controls. A member without page access cannot open Users, even with directory access.",
     "permission": true
   },
   {

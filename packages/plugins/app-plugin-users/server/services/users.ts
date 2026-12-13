@@ -100,6 +100,8 @@ class DefaultUserManagementService implements UserManagementService {
     userId: string,
   ): Promise<void> {
     for (const policy of this.targetPolicies) {
+      if (policy.read === true || (policy.read && policy.read.scope === true))
+        continue;
       const target = await connection
         .repository<ManagedUser>('user')
         .withPolicy(policy)
@@ -287,6 +289,10 @@ class DefaultUserManagementService implements UserManagementService {
     const user = await this.transaction(async (connection) => {
       const users = this.services.users.withConnection(connection);
       const created = await users.create(input);
+      // The create action has no record scope. Check the separate assignRole
+      // policy against the new account before committing any requested roles.
+      if (Object.keys(submitted).length)
+        await this.checkTarget(connection, created.id);
       for (const [key, value] of Object.entries(submitted)) {
         await this.requireScope(key, 400).replace(
           created.id,
@@ -357,6 +363,9 @@ class DefaultUserManagementService implements UserManagementService {
 
   async disable(userId: string, actorId?: string): Promise<ManagedUser> {
     const user = await this.transaction(async (connection) => {
+      // Do not reveal account protections outside the scope. Recheck after
+      // taking the account lock, preserving the permission-set lock order.
+      await this.checkTarget(connection, userId);
       await this.assertCanAdminister(userId, actorId, 'disable', connection);
       for (const scope of this.services.roleScopes.list()) {
         await scope.assertCanDisable?.(userId, connection);
@@ -405,6 +414,9 @@ class DefaultUserManagementService implements UserManagementService {
         409,
       );
     await this.transaction(async (connection) => {
+      // Do not reveal account protections outside the scope. Recheck after
+      // taking the account lock, preserving the permission-set lock order.
+      await this.checkTarget(connection, userId);
       for (const scope of this.services.roleScopes.list()) {
         await scope.assertCanDelete?.(userId, actorId, connection);
       }

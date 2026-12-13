@@ -20,9 +20,15 @@ users;
 
 The plugin contributes User management under System settings (`/settings/users`, with the New user dialog and the Edit user drawer) and the public invitation page at `/invite/:token`. The list's row menu offers Edit, Disable or Enable, Reset password, Revoke sessions and, when deletion is configured, Delete, each by the viewer's grants; holders of `invite` get an Invite users dialog and the open invitations under the list, with Copy new link (for the original inviter), Resend email and Revoke; `inviteComponentLoader` replaces the invitation page's implementation without changing its identity or path.
 
-The application must grant the required `user`
-actions on `{ type: 'user', id: '*' }`.
-Users does not create roles or grant access by itself.
+Grant `pageAccess('settings.users')` for the navigation entry and `actionAccess('users', 'view')` for the directory. The New user route checks `actionAccess('users', 'create')`. The inherited profile routes check the page and apply the relevant actions to their data. Users does not create roles or grant access by itself.
+
+`shared/access.ts` defines the page and all ten actions. The settings resource binds to Authentication's `user` collection. Choose a record scope for each bound action, for example `.grant(USERS_ACTIONS.view, { scope: 'allRecords' })`. A role without a positive scope relies on the application's data rules. Scope checks run before pagination and again inside account changes. A combined profile and role update must reach the account under both policies.
+
+## Upgrading existing grants
+
+Back up the database and stop every server, worker and scheduled writer. Keep them stopped until all migrations finish. Never mix old processes with converted grants. The migration maps a wildcard directory read to page access and directory view for roles. Named accounts stay limited to their IDs. Keys retain explicit read access only. The upgrade log lists keys that lost page or human-only actions. Resolve unsupported legacy policies offline before retrying.
+
+Keep the private `userAuthorizationJournal` through the rollback window. To downgrade, stop all writers and roll back the migration before starting the older application. Rollback refuses to overwrite grants edited since migration. Reconcile any conflicting edits offline.
 
 ## Customizing User management
 
@@ -42,9 +48,7 @@ Every page of User management and every API route of the plugin can be ejected i
   the plain label as a fallback.
 - Scopes backed by a shared assignment store should implement optional
   `getMany()` so one user-list page does not issue one role query per user.
-- All `/api/users/*` routes require an authenticated session and a matching
-  `user:<id>:<action>` grant. Creating a user requires both `create` and
-  `assign-role`.
+- Management routes require matching `users` actions. Creating a user requires both `create` and `assignRole`. Personal preferences require a sign-in session. Invitation lookup and acceptance use the invitation token.
 
 Authentication owns the `user`, `account`, and `session` tables. This plugin
 uses Authentication's public administration service and never duplicates or
@@ -56,9 +60,9 @@ a stable `409 ALREADY_EXISTS` instead of exposing a database error.
 
 ## HTTP API
 
-**View users** (`user:read` on `user:*`) is sensitive because the directory includes email addresses and role memberships. A holder can explicitly select it for a personal or system API key. The initial selection, **Everything I can do**, **Read only**, and keys that follow their owner without explicit grants all omit it. It is not an agent default.
+**View users** (`users/view`) is sensitive because the directory includes email addresses and role memberships. A holder can explicitly select it for a personal or system API key. The initial selection, **Everything I can do**, **Read only**, and keys that follow their owner without explicit grants all omit it. It is not an agent default.
 
-This permission covers the user list, individual profiles, options, scope types, scope candidates and scope resolution for the caller. Resolving for another subject requires `user:update`. Only signed-in people with the appropriate grants can invite, create, edit, disable, enable or delete accounts, assign roles, reset passwords or revoke sessions.
+This permission covers the user list, individual profiles, options, scope types, scope candidates and scope resolution for the caller. Resolving for another subject requires `users/edit`. Only signed-in people with the appropriate grants can invite, create, edit, disable, enable or delete accounts, assign roles, reset passwords or revoke sessions.
 
 | Method   | Path                                          | Success                                                        |
 | -------- | --------------------------------------------- | -------------------------------------------------------------- |
@@ -107,9 +111,9 @@ A role scope reports a refusal by throwing `UserRoleScopeError(reason, message, 
 
 ## User scopes
 
-A user scope is an ordered list of conditions, `[{ type, params }]`, that names people, such as the approvers of a step. `userScopeServiceToken` from `@nocobase/app-plugin-users/server` resolves one: `resolve(conditions, { connection? })` resolves each condition in order, merges the results without duplicates with each person where they first appear, and leaves out disabled accounts and service accounts. Two types are built in: `users` (`{ userIds }`) and `role` (`{ scope, roles, multiple? }`, the role scope's `findUserIds`; `roles` holds one role unless `multiple` is true, or unless the flag is absent from settings saved before it existed, and several roles resolve in their configured order). A plugin that owns other data, such as departments or a reporting line, registers its own type with `register({ key, title, params, resolve })` in its provider's `boot()`, where `params` is a zod schema and `resolve(params, { connection })` answers user ids. An unregistered type, invalid parameters or a reference that no longer exists, such as a deleted role, throws `UserScopeError` with `code`, the condition's `index` and the offending `field`. `resolve(conditions, { subjectId })` names the person the scope is resolved for, such as whoever starts an approval; a type relative to a person, such as a department leader, reads `subjectId` from its resolve context and throws `USER_SCOPE_SUBJECT_REQUIRED` without one. `POST /api/users/scopes/resolve` takes an optional `subjectId` and otherwise resolves for the signed-in user; naming someone else requires `update` on that user. The picker's `previewSubjectId` previews for someone else, and `previewUnavailable` keeps Preview off with a reason while that person is not known yet. `resolve(conditions, { connection })` reads everything, role existence included, through the caller's transaction.
+A user scope is an ordered list of conditions, `[{ type, params }]`, that names people, such as the approvers of a step. `userScopeServiceToken` from `@nocobase/app-plugin-users/server` resolves one: `resolve(conditions, { connection? })` resolves each condition in order, merges the results without duplicates with each person where they first appear, and leaves out disabled accounts and service accounts. Two types are built in: `users` (`{ userIds }`) and `role` (`{ scope, roles, multiple? }`, the role scope's `findUserIds`; `roles` holds one role unless `multiple` is true, or unless the flag is absent from settings saved before it existed, and several roles resolve in their configured order). A plugin that owns other data, such as departments or a reporting line, registers its own type with `register({ key, title, params, resolve })` in its provider's `boot()`, where `params` is a zod schema and `resolve(params, { connection })` answers user ids. An unregistered type, invalid parameters or a reference that no longer exists, such as a deleted role, throws `UserScopeError` with `code`, the condition's `index` and the offending `field`. `resolve(conditions, { subjectId })` names the person the scope is resolved for, such as whoever starts an approval; a type relative to a person, such as a department leader, reads `subjectId` from its resolve context and throws `USER_SCOPE_SUBJECT_REQUIRED` without one. `POST /api/users/scopes/resolve` takes an optional `subjectId` and otherwise resolves for the signed-in user; naming someone else requires `edit` on that user. The picker's `previewSubjectId` previews for someone else, and `previewUnavailable` keeps Preview off with a reason while that person is not known yet. `resolve(conditions, { connection })` reads everything, role existence included, through the caller's transaction.
 
-The routes under `/api/users/scopes` require `read` on `user`: `types` lists the registered types, `candidates` searches enabled people by `q` with `page` and `pageSize` (or looks up `ids`), and `resolve` takes `{ conditions, previewSize? }` and answers every resolved id with the first `previewSize` people named.
+The routes under `/api/users/scopes` require `users/view`: `types` lists the registered types, `candidates` searches enabled people by `q` with `page` and `pageSize` (or looks up `ids`), and `resolve` takes `{ conditions, previewSize? }` and answers every resolved id with the first `previewSize` people named.
 
 On the client, `UserScopePicker` from `@nocobase/app-plugin-users/client` edits a scope: conditions can be added, reordered and removed, each edited by its type's editor, and Preview shows whom the server resolves them to. The types it offers come from `userScopeTypesToken`, which holds the built-in `specificUsersScopeType` and `roleScopeType`; another plugin adds its own `{ key, title, defaultParams, validate?, isComplete?, Editor }` in its client service provider's `boot()`, with the same `key` as its server type. Drag a condition card or use the arrow keys on its handle to change the order. Pass `alwaysMultiple` to choose several roles or other records directly, with the mode switch hidden. By default the role editor chooses one role, or several once its Multiple roles switch is on; `UserScopeChoiceField` is that field, for a type that chooses one or several records such as departments.
 
@@ -142,7 +146,7 @@ pnpm --filter @nocobase/app-plugin-users build
 
 ## Authorization subject selector
 
-When authorization is installed, the plugin registers the `user` subject type with its active-account filter and an administration selector. Searches reuse the user administration service with server-side pagination and return enabled accounts. Name resolution queries the requested IDs, including disabled accounts already referenced by a saved rule. Both callbacks require `read` on `{ type: 'user', id: '*' }` before querying; the authorization plugin separately checks settings-page access and assignment writes.
+When authorization is installed, the plugin registers the `user` subject type with its active-account filter and an administration selector. Searches reuse the user administration service with server-side pagination and return enabled accounts. Name resolution queries the requested IDs, including disabled accounts already referenced by a saved rule. Both callbacks require `users/view` before querying; the authorization plugin separately checks settings-page access and assignment writes.
 
 ## Permission-set integration
 
@@ -152,7 +156,7 @@ When the authorization plugin is installed, Users automatically registers the `a
 
 Application role scopes can implement `assertCanAdminister(userId, actorId, action, connection)` to refuse an actor acting on a protected account, such as anyone but an owner changing an owner's profile or password. The routes call it with the authenticated principal for `update`, `disable`, `enable`, `reset-password`, `revoke-sessions` and `assign-role`, inside the action's transaction and before anything changes; a refusal answers `FAILED_PRECONDITION`. The service methods take the actor as an optional last argument; server-side calls that pass none are not checked.
 
-`DELETE /api/users/:userId?confirm=true` requires the `user/delete` action and the `confirm=true` query parameter, and answers `204`. The service also rejects deleting the acting user. Application role scopes can implement `assertCanDelete(userId, actorId, connection)` and `onDelete(userId, connection)` to protect owned resources and remove credentials in the same transaction. Users does not grant access by default. `GET /api/users/options` reports `deletionEnabled`, whether some scope implements both hooks, and the list offers Delete only then and never for the viewer's own account. Failed cleanup rolls back the deletion. Repeating a deletion changes nothing and answers `404 USER_NOT_FOUND`.
+`DELETE /api/users/:userId?confirm=true` requires the `users/delete` action and the `confirm=true` query parameter, and answers `204`. The service also rejects deleting the acting user. Application role scopes can implement `assertCanDelete(userId, actorId, connection)` and `onDelete(userId, connection)` to protect owned resources and remove credentials in the same transaction. Users does not grant access by default. `GET /api/users/options` reports `deletionEnabled`, whether some scope implements both hooks, and the list offers Delete only then and never for the viewer's own account. Failed cleanup rolls back the deletion. Repeating a deletion changes nothing and answers `404 USER_NOT_FOUND`.
 
 Deletion removes the user from management lists, revokes sessions and removes sign-in accounts. Authentication retains a disabled identity with `deletedAt` and `deletedBy` for historical attribution; it cannot be re-enabled through user management. Email and username remain reserved. The authenticated deletion route emits a structured `user.delete` security event without credentials. Revoking an invitation is audited as `usersRevokeInvitation` and emits `user.invitation.revoke` with the invitation id.
 
@@ -178,7 +182,7 @@ Delivery is best effort within the application instance that performed the opera
 
 ## Invitation links
 
-Authorized inviters receive `inviteUrl` on creation, regardless of email delivery. An invitation closed or rotated before its queued send returns `emailSent=false` without a link; other recipients still complete. The original inviter can renew with `POST /api/users/invitations/{invitationId}/resend?sendEmail=false`; choosing roles still requires `assign-role`. Plugin invitations must use their domain-authorized endpoint. Other managers can resend email but do not receive links. Invitation lists never expose tokens. Renewal invalidates the previous invitation token; acceptance applies only the supplied invitation.
+Authorized inviters receive `inviteUrl` on creation, regardless of email delivery. An invitation closed or rotated before its queued send returns `emailSent=false` without a link; other recipients still complete. The original inviter can renew with `POST /api/users/invitations/{invitationId}/resend?sendEmail=false`; choosing roles still requires `assignRole`. Plugin invitations must use their domain-authorized endpoint. Other managers can resend email but do not receive links. Invitation lists never expose tokens. Renewal invalidates the previous invitation token; acceptance applies only the supplied invitation.
 
 New accounts register directly from the invitation link with a name and password; acceptance leaves `emailVerified=false`. Email delivery is optional: authorized original inviters can privately forward the link when the email channel is absent or fails. Links use `app.publicOrigin` when configured, otherwise the invitation request origin. Existing accounts must sign in with the invited email. Acceptance consumes only the supplied invitation and applies only its grants; handlers run in its transaction and roll back account creation on failure.
 
@@ -186,9 +190,9 @@ Invitation emails use `notificationService.sendTransient()` so credentials never
 
 Batch invitations send at most five emails concurrently with a shared 30-second mail-delivery budget. Links are returned even when the budget is exhausted: `emailSent=false` also covers an unattempted or uncertain delivery. Timed-out providers may still complete delivery; no automatic retry is scheduled. Authorized inviters can copy the returned link or resend the invitation.
 
-Management clients can retrieve the latest account and role scopes with `UsersClient.get(userId)` (`GET /api/users/:userId`), protected by the same authenticated `user/read` boundary as the list. List requests accept `sort: 'name' | 'email' | 'createdAt'` and `order: 'asc' | 'desc'`; sorting occurs before pagination and IDs break ties. Omitting sorting lists the newest accounts first. `GET /api/users/options` also returns `passwordPolicy` (`minLength`, `maxLength`) when the account service reports it, which the New user and Reset password dialogs state.
+Management clients can retrieve the latest account and role scopes with `UsersClient.get(userId)` (`GET /api/users/:userId`), protected by the same authenticated `users/view` boundary as the list. List requests accept `sort: 'name' | 'email' | 'createdAt'` and `order: 'asc' | 'desc'`; sorting occurs before pagination and IDs break ties. Omitting sorting lists the newest accounts first. `GET /api/users/options` also returns `passwordPolicy` (`minLength`, `maxLength`) when the account service reports it, which the New user and Reset password dialogs state.
 
-A user editor can submit profile fields and `roleScopes` together through `PATCH /api/users/:userId`. Profile fields require `update`, scopes require `assign-role`, and a combined update requires both. Every submitted change commits in one transaction; any failure rolls the whole update back. Omitted scopes remain unchanged, and profile-only payloads retain their existing behavior.
+A user editor can submit profile fields and `roleScopes` together through `PATCH /api/users/:userId`. Profile fields require `edit`, scopes require `assignRole`, and a combined update requires both. Every submitted change commits in one transaction; any failure rolls the whole update back. Omitted scopes remain unchanged, and profile-only payloads retain their existing behavior.
 
 ## Explicit Member assignments
 
