@@ -64,7 +64,7 @@ test('the command line offers the user scope commands to whoever may read users,
   };
 
   const administrator = await manifestOf(admin);
-  expect(administrator.identity.actions).toContain('user/read');
+  expect(administrator.identity.actions).toContain('users/view');
   expect(scopeCommands(administrator)).toEqual({
     offered: USER_SCOPE_COMMANDS,
     withheld: [],
@@ -74,7 +74,15 @@ test('the command line offers the user scope commands to whoever may read users,
   await app.container.resolve(authorizationToken).permissionSets.create({
     key: 'user-reader',
     grants: [
-      { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
+      {
+        resource: { type: 'resource', id: 'users' },
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { user: 'allRecords' } },
+          },
+        ],
+      },
     ],
   });
   const create = async (name: string, roles: string[]) => {
@@ -100,14 +108,14 @@ test('the command line offers the user scope commands to whoever may read users,
   const reader = await manifestOf(
     await create('scopereader', ['member', 'user-reader']),
   );
-  expect(reader.identity.actions).toContain('user/read');
+  expect(reader.identity.actions).toContain('users/view');
   expect(scopeCommands(reader)).toEqual({
     offered: USER_SCOPE_COMMANDS,
     withheld: [],
   });
 
   const member = await manifestOf(await create('scopemember', ['member']));
-  expect(member.identity.actions).not.toContain('user/read');
+  expect(member.identity.actions).not.toContain('users/view');
   expect(scopeCommands(member)).toEqual({
     offered: [],
     withheld: USER_SCOPE_COMMANDS.map((id) => `${id}:action`),

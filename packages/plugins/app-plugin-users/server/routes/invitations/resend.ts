@@ -18,8 +18,8 @@ import {
   handleUsersApiError,
   InvitationParams,
   requireSignIn,
-  requireUserAction,
-  requireUserPermission,
+  USERS_ACTIONS,
+  guardUsers,
   ResendInvitationQuery,
   UserInvitationResultSchema,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -36,7 +36,7 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
       '/users/invitations/:invitationId/resend',
       requireSignIn(container),
       describeInvitationAudit('resendInvitation'),
-      requireUserPermission('invite', '*'),
+      guardUsers(container, 'invite'),
       describeRoute({
         tags: ['Users'],
         summary: 'Send an invitation again',
@@ -79,7 +79,7 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
               'Only the original inviter can retrieve a link through the originating application.',
           });
         if (own && Object.keys(invitation.roleScopes).length > 0)
-          await requireUserAction(context, '*', 'assign-role');
+          await context.get('authz').policy(USERS_ACTIONS.assignRole);
         // The inviter's interface language, when the application mounts the i18n middleware.
         const inviterLocale = getRequestLocale(context);
         const result = await users.resendInvitation(invitationId, {

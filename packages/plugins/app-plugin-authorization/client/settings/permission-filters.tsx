@@ -9,6 +9,7 @@ import {
 } from '#components/permission-filter';
 import {
   CUSTOM_FILTER,
+  PRESERVED_SCOPE,
   filterKey,
   type PermissionFilters,
   type PermissionWorkspace,
@@ -44,8 +45,22 @@ export function withPermissionFilters(
       return {
         ...action,
         scopes: action.scopes.map((slot) => {
-          if (draft[action.id]?.scopes?.[slot.id] !== CUSTOM_FILTER)
-            return slot;
+          const selected = draft[action.id]?.scopes?.[slot.id];
+          // A migrated list of account IDs has no editable rule in the role
+          // form. Label the retained value without making it a new choice.
+          if (selected === PRESERVED_SCOPE)
+            return {
+              ...slot,
+              options: [
+                ...(slot.options ?? []),
+                {
+                  value: PRESERVED_SCOPE,
+                  label: text('settings.permissionEditor.savedScope'),
+                  disabled: true,
+                },
+              ],
+            };
+          if (selected !== CUSTOM_FILTER) return slot;
           const key = filterKey(action.id, slot.id);
           const scope = binding.scopes.find((item) => item.key === slot.id);
           return {

@@ -3,6 +3,7 @@ import type {
   DatabaseConnection,
   FilterBuilder,
   FilterNode,
+  RepositoryPolicy,
 } from '@nocobase/db';
 import type { RealtimeService } from '@nocobase/app-server/realtime';
 
@@ -74,8 +75,14 @@ export interface UpdateAdministratedUserInput {
 export interface UserAdministrationService {
   withConnection(connection: DatabaseConnection): UserAdministrationService;
   /** People by default; `kind` lists service accounts instead, or both. */
-  list(input?: ListAdministratedUsersInput): Promise<AdministratedUserPage>;
-  get(userId: string): Promise<AdministratedUser | undefined>;
+  list(
+    input?: ListAdministratedUsersInput,
+    policy?: RepositoryPolicy,
+  ): Promise<AdministratedUserPage>;
+  get(
+    userId: string,
+    policy?: RepositoryPolicy,
+  ): Promise<AdministratedUser | undefined>;
   create(input: CreateAdministratedUserInput): Promise<AdministratedUser>;
   /**
    * Creates a service account: a user of kind `service` with no password and an unroutable address. It can never sign
@@ -146,6 +153,7 @@ class DefaultUserAdministrationService implements UserAdministrationService {
 
   async list(
     input: ListAdministratedUsersInput = {},
+    policy?: RepositoryPolicy,
   ): Promise<AdministratedUserPage> {
     const page = positiveInteger(input.page, 1);
     const pageSize = Math.min(positiveInteger(input.pageSize, 20), 100);
@@ -158,7 +166,8 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     // Read through the Repository rather than the Query API: its `includes`
     // matches the search term as literal text, so `%` and `_` typed into the
     // search box mean themselves instead of acting as SQL wildcards.
-    const users = this.options.connection.repository('user');
+    const accounts = this.options.connection.repository('user');
+    const users = policy ? accounts.withPolicy(policy) : accounts;
     const condition = (builder: FilterBuilder): FilterNode =>
       builder.and([
         builder.date('deletedAt').empty(),
@@ -216,7 +225,21 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     };
   }
 
-  async get(userId: string): Promise<AdministratedUser | undefined> {
+  async get(
+    userId: string,
+    policy?: RepositoryPolicy,
+  ): Promise<AdministratedUser | undefined> {
+    if (policy) {
+      const row = await this.options.connection
+        .repository('user')
+        .withPolicy(policy)
+        .findOne({
+          filter: (f) =>
+            f.and([f.string('id').eq(userId), f.date('deletedAt').empty()]),
+          select: (s) => s.fields(...userColumns),
+        });
+      return row ? toAdministratedUser(row) : undefined;
+    }
     const row = await this.options.connection.query
       .selectFrom('user')
       .select(userColumns)

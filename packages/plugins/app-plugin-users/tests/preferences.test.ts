@@ -236,6 +236,7 @@ describe('user preferences', () => {
       },
     } as Auth);
     container.instance(authorizationToken, {
+      guard: () => async (_context, next) => next(),
       middleware: () => async (_context: unknown, next: () => Promise<void>) =>
         next(),
     } as never);

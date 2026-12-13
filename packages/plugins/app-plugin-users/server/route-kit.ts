@@ -5,6 +5,12 @@
  *
  * @module
  */
+import {
+  USERS_ACTIONS,
+  userAction,
+  type UsersAction,
+} from '../shared/access.js';
+export { USERS_ACTIONS };
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
   authenticationToken,
@@ -23,7 +29,11 @@ import {
   repositoryIdempotencyToken,
 } from '@nocobase/app-server/router';
 import { AuthorizationDeniedError } from '@nocobase/authorization/core';
-import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import {
+  databaseManagerToken,
+  type DatabaseConnection,
+  type RepositoryPolicy,
+} from '@nocobase/db';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
@@ -31,7 +41,6 @@ import { every } from 'hono/combine';
 import { auditOperationName } from './audit-operation-name.js';
 import type { ManagedUserSchema, UserScopeUserView } from './routes/schemas.js';
 import {
-  requireUserAction,
   toInvitationTokenError,
   toUserScopeApiError,
   toUsersApiError,
@@ -52,7 +61,10 @@ export { requireUserAction } from './routes/support.js';
  * itself creates a plain `new Hono()`.
  */
 export interface UsersApiEnv {
-  Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
+  Variables: AuthEnv['Variables'] &
+    AuthorizationEnv['Variables'] & {
+      userPolicies: readonly RepositoryPolicy[];
+    };
 }
 
 /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
@@ -91,28 +103,58 @@ export function requireSignIn(
 }
 
 /**
- * Requires `action` on the user the path's `:userId` names, or on every user when `target` is `'*'`, before the request's
- * input is validated: a caller without permission learns nothing about what a valid request looks like or which users
- * exist. Given several actions, any one of them is enough; the handler then checks what the input actually needs.
+ * Check availability before validation. PATCH selects the policies it actually
+ * needs after parsing the body. Other handlers have exactly one operation.
+ */
+export function guardUsers(
+  container: ServiceContainer,
+  action: UsersAction | readonly UsersAction[],
+): MiddlewareHandler<UsersApiEnv> {
+  const authz = container.resolve(authorizationToken);
+  const checks =
+    typeof action === 'string'
+      ? USERS_ACTIONS[action]
+      : action.map((name) => USERS_ACTIONS[name]);
+  return every(
+    authz.guard(checks),
+    async (context: Context<UsersApiEnv>, next) => {
+      if ('resource' in checks)
+        context.set('userPolicies', [
+          await context.get('authz').policy(checks),
+        ]);
+      await next();
+    },
+  );
+}
+
+/**
+ * @deprecated Use guardUsers for new routes. Copies ejected before resource
+ * policies still call this without a container. A single write must bind its
+ * policy before submitUserChange, while PATCH selects the required policies
+ * in authorizeUserUpdate after parsing the request.
  */
 export function requireUserPermission(
   action: string | readonly string[],
-  target: 'path' | '*' = 'path',
+  _target: 'path' | '*' = 'path',
 ): MiddlewareHandler<UsersApiEnv> {
   const actions = typeof action === 'string' ? [action] : action;
+  const checks = actions.map((name) => USERS_ACTIONS[userAction(name)]);
+  // Legacy handlers query without a policy, even for a single account.
+  // Another action in the array must never bypass the full-directory check.
+  if (checks.includes(USERS_ACTIONS.view)) {
+    return async (context, next) => {
+      const { read } = await context.get('authz').policy(USERS_ACTIONS.view);
+      if (read !== true && (!read || read.scope !== true))
+        throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
+      await next();
+    };
+  }
   return async (context, next) => {
-    const userId = target === '*' ? '*' : (context.req.param('userId') ?? '');
-    for (const [index, each] of actions.entries()) {
-      try {
-        await requireUserAction(context, userId, each);
-        break;
-      } catch (error) {
-        if (
-          index === actions.length - 1 ||
-          !(error instanceof AuthorizationDeniedError)
-        )
-          throw error;
-      }
+    const authz = context.get('authz');
+    if (typeof action === 'string') {
+      context.set('userPolicies', [await authz.policy(checks[0])]);
+    } else if (!(await authz.can(checks))) {
+      throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
     }
     await next();
   };
@@ -123,17 +165,19 @@ export function requireUserPermission(
  * update), and `assign-role` to change `roleScopes`. A field an application adds to the update counts as a profile field.
  */
 export async function authorizeUserUpdate(
-  context: AuthorizedContext,
-  userId: string,
+  context: Context<UsersApiEnv>,
+  _userId: string,
   input: { readonly roleScopes?: unknown },
 ): Promise<void> {
+  const policies: RepositoryPolicy[] = [];
   if (
     input.roleScopes === undefined ||
     Object.keys(input).some((key) => key !== 'roleScopes')
   )
-    await requireUserAction(context, userId, 'update');
+    policies.push(await context.get('authz').policy(USERS_ACTIONS.edit));
   if (input.roleScopes !== undefined)
-    await requireUserAction(context, userId, 'assign-role');
+    policies.push(await context.get('authz').policy(USERS_ACTIONS.assignRole));
+  context.set('userPolicies', policies);
 }
 
 /**
@@ -207,7 +251,13 @@ export async function submitUserChange<T>(
   ) => Promise<T>,
   options?: SubmitUserChangeOptions,
 ): Promise<T> {
-  const users = container.resolve(userManagementServiceToken);
+  const service = container.resolve(userManagementServiceToken);
+  const users = service.withTargetPolicies(
+    context.get('userPolicies'),
+    context.req.param('userId')
+      ? () => context.get('authz').policy(USERS_ACTIONS.view)
+      : undefined,
+  );
   const protection = container.has(repositoryIdempotencyToken)
     ? container.resolve(repositoryIdempotencyToken)
     : undefined;
@@ -243,14 +293,14 @@ export async function submitUserChange<T>(
       reason: 'PRINCIPAL_REQUIRED',
       message: 'An authenticated principal is required.',
     });
-  const result = await executeIdempotentMutation({
+  const result = await executeIdempotentMutation<T>({
     connection: container.resolve(databaseManagerToken).connection(),
     key,
     principal,
     operation: `${context.req.method} ${new URL(context.req.url).pathname}`,
     input,
     authorize: () => undefined,
-    authorizeReplay: () => authorizeReplay(users, context, input),
+    authorizeReplay: (saved) => authorizeReplay(users, context, input, saved),
     execute: (transaction) =>
       execute(users.withConnection(transaction), transaction),
   });
@@ -263,10 +313,24 @@ async function authorizeReplay(
   users: UserManagementService,
   context: Context<UsersApiEnv>,
   input: unknown,
+  saved: unknown,
 ): Promise<void> {
-  const userId = context.req.param('userId');
-  await requireUserAction(context, userId ?? '*', 'read');
-  if (!userId || context.req.method === 'DELETE') return;
+  const target = context.req.param('userId');
+  const view = await context.get('authz').policy(USERS_ACTIONS.view);
+  if (context.req.method === 'DELETE') return;
+  // A create receipt names the account in the saved result, not in the URL.
+  // The caller may since have lost access to this particular account.
+  const userId =
+    target ??
+    (saved && typeof saved === 'object' && 'id' in saved
+      ? saved.id
+      : undefined);
+  if (typeof userId !== 'string' || !userId)
+    throw new Error('Missing account in user receipt');
+  await users.get(userId, view);
+  for (const policy of context.get('userPolicies'))
+    await users.get(userId, policy);
+  if (!target) return;
   if (context.req.method === 'PATCH') {
     if (
       !input ||
@@ -330,7 +394,10 @@ export const handleInvitationTokenError: ErrorHandler = (error, context) =>
 
 /** The `onError` handler of the user scope routes: a scope error names the condition it is about. */
 export const handleUserScopeApiError: ErrorHandler = (error, context) =>
-  apiErrorHandler(toUserScopeApiError(error) ?? error, context);
+  apiErrorHandler(
+    toUserScopeApiError(error) ?? toUsersApiError(error) ?? error,
+    context,
+  );
 
 /** Declares the audit event of a route that sends an invitation, keeping the invitation link out of the record. */
 export function describeInvitationAudit(
@@ -374,7 +441,7 @@ export function preferenceOwnerOf(
 
 /** The error responses every route that writes a preference documents. */
 export const preferenceErrorResponses: Record<
-  400 | 401 | 500,
+  400 | 401 | 403 | 500,
   ReturnType<typeof apiErrorResponse>
 > = {
   400: apiErrorResponse(
@@ -382,6 +449,7 @@ export const preferenceErrorResponses: Record<
     'A key or value is invalid or too large, or there are too many preferences (`INVALID_PREFERENCE_KEY`, `INVALID_PREFERENCE_VALUE`, `TOO_MANY_PREFERENCES`).',
   ),
   401: apiErrorResponse(401),
+  403: apiErrorResponse(403),
   500: apiErrorResponse(500),
 };
 

@@ -79,7 +79,7 @@ describe('System settings navigation', () => {
       [
         'settingsUsers',
         '/settings/users',
-        { resource: { type: 'user', id: '*' }, action: 'read' },
+        { resource: { type: 'page', id: 'settings.users' }, action: 'access' },
       ],
       [
         'settingsRoles',

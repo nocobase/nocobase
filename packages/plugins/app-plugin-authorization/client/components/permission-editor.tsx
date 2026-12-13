@@ -775,7 +775,6 @@ function OperationItem({
   labels,
   controlId,
   dimmed,
-  scoped = true,
   onToggle,
   onScope,
 }: {
@@ -787,8 +786,6 @@ function OperationItem({
   readonly labels: PermissionEditorLabels;
   readonly controlId: string;
   readonly dimmed: boolean;
-  /** Settings have no data scope: their actions show only the checkbox, whatever scopes they carry. */
-  readonly scoped?: boolean;
   readonly onToggle: (action: PermissionAction, enabled: boolean) => void;
   readonly onScope: (
     action: PermissionAction,
@@ -866,7 +863,7 @@ function OperationItem({
           {action.risk === 'high' ? labels.highRisk : labels.sensitive}
         </span>
       )}
-      {enabled && scoped && (
+      {enabled && !!action.scopes?.length && (
         <ScopeTag
           object={object}
           objects={objects}
@@ -1882,9 +1879,12 @@ export function PermissionEditor({
       labels={words}
       controlId={`${id}-${action.id}`}
       dimmed={dimmed}
-      scoped={false}
       onToggle={toggle}
-      onScope={() => undefined}
+      onScope={(target, slotId, scope) =>
+        commit(
+          setScopeValue(allObjects, value.grants, target.id, slotId, scope),
+        )
+      }
     />
   );
   // A settings object's notice explains what its actions allow: it shows once any of them is on, and before turning on

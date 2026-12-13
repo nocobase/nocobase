@@ -1,3 +1,4 @@
+import { USERS_ACTIONS } from '../../../shared/access.js';
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -138,10 +139,7 @@ function InviteUsersDialog({
   const { t } = useTranslation(USERS_NAMESPACE);
   const api = useApiClient();
   const client = useMemo(() => new UsersClient(api), [api]);
-  const assign = useCan({
-    resource: { type: 'user', id: '*' },
-    action: 'assign-role',
-  });
+  const assign = useCan(USERS_ACTIONS.assignRole);
   const canAssign = assign.can;
   const emailsId = useId();
   const scopes = canAssign ? (options.data?.roleScopes ?? []) : [];
@@ -343,7 +341,7 @@ function InvitationRow({
   // plugin's; anyone who may invite can still send the email again.
   const own = invitation.invitedBy.id === session?.user.id;
   // The original inviter of an invitation with roles needs to assign roles to send it again or renew its link.
-  const canAssign = useUserPermission('assign-role');
+  const canAssign = useUserPermission('assignRole');
   const canResend =
     !own || Object.keys(invitation.roleScopes).length === 0 || canAssign;
   const ownLink = own && canResend && Object.keys(invitation.data).length === 0;

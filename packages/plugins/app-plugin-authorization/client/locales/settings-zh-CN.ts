@@ -361,12 +361,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   },
   keyPermissions: {
     missing: '你没有：{{actions}}',
-    settingsVisible: '这把密钥能进入的系统设置页面：{{pages}}。',
-    settingsNoneVisible: '这把密钥不能进入任何系统设置页面。',
+    settingsEntryColumn: '读取',
+    settingsGroupEnabled: '已启用 {{enabled}}/{{total}} 项',
+    settingsVisible: '这把密钥可以读取以下设置中的数据。{{pages}}。',
+    settingsNoneVisible: '这把密钥没有系统设置读取权限。',
     selectedRecords: '选定记录',
     recordsChosen: '已选记录：{{count}} 条',
   },
   permissionEditor: {
+    savedScope: '已保存的范围',
     menusTab: '页面访问',
     objectsTab: '业务操作',
     settingsTab: '系统设置',

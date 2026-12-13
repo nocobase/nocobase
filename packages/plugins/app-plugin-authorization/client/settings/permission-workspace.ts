@@ -520,6 +520,33 @@ export function permissionWorkspace(
     const existing = settingsObjects.find((object) => object.id === key);
     if (existing) return existing;
     const catalogResource = catalog.get(key);
+    // A child route (for example Create) must not turn its own action into
+    // the directory's View. Keep the server's requirements and record scopes.
+    if (
+      catalogResource?.surface === 'settings' &&
+      resource.type === 'resource'
+    ) {
+      const object = businessObject(
+        {
+          type: resource.type,
+          id: resource.id,
+          actions: catalogResource.actions.map((action) => action.name),
+          requires: Object.fromEntries(
+            catalogResource.actions.flatMap((action) =>
+              action.requires ? [[action.name, action.requires]] : [],
+            ),
+          ),
+        },
+        catalogResource,
+      );
+      if (!object) return undefined;
+      const settings =
+        resource.id === 'users'
+          ? { ...object, notice: t('settings.escalation.users') }
+          : object;
+      settingsObjects.push(settings);
+      return settings;
+    }
     const available: CatalogResource['actions'] =
       resource.type === 'user'
         ? target === 'apiKey'
@@ -741,6 +768,17 @@ export function permissionWorkspace(
   // System settings: one page per settings module, grouped by the settings home's categories, in their own tab. A
   // settings page has no menu checkbox: it shows in the sidebar while the action that opens it is on.
   const settings: PermissionSettingsPage[] = [];
+  const settingsByPage = new Map<string, CatalogResource[]>();
+  for (const resource of catalog.values()) {
+    if (resource.type !== 'resource' || resource.surface !== 'settings')
+      continue;
+    for (const link of resource.pageLinks ?? []) {
+      const page = typeof link === 'string' ? link : link.page;
+      const linked = settingsByPage.get(page) ?? [];
+      linked.push(resource);
+      settingsByPage.set(page, linked);
+    }
+  }
   for (const category of pageCatalog.settings) {
     const group = text(
       navigationTitle(category.route, titles) ?? category.route.name,
@@ -776,7 +814,8 @@ export function permissionWorkspace(
           index === 0 ? label : text(pageTitles.get(page) ?? page),
         ),
       );
-      const used = resources
+      const linked = pages.flatMap((page) => settingsByPage.get(page) ?? []);
+      const used = [...resources, ...linked]
         .filter((resource) => resource.type !== 'page')
         .flatMap((resource) => {
           const object = settingsObject(resource);

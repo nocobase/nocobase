@@ -443,6 +443,33 @@ function KeyPermissionTable({
               binding.action === entry.action,
           )?.[0];
           const picked = id ? next.grants[id]?.scopes : undefined;
+          // A manual directory selection starts at the issuer's unrestricted
+          // scope. Never replace an existing grant or a narrower selection.
+          if (
+            id &&
+            !draft.draft.grants[id] &&
+            !picked &&
+            grant.resource.type === 'resource' &&
+            grant.resource.id === 'users' &&
+            entry.action === 'view'
+          ) {
+            const held = ceiling?.grants
+              .find(
+                (g) =>
+                  g.resource.type === 'resource' && g.resource.id === 'users',
+              )
+              ?.actions.find((a) => a.action === 'view');
+            const slot = workspace.bindings.get(id)?.scopes[0]?.key;
+            if (
+              slot &&
+              (ceiling?.unrestricted ||
+                held?.scopes?.[slot]?.includes(ALL_RECORDS))
+            )
+              return {
+                ...entry,
+                policy: { type: 'composite', scopes: { [slot]: ALL_RECORDS } },
+              };
+          }
           const scopes: unknown = entry.policy?.scopes;
           if (!id || !picked || !scopes || typeof scopes !== 'object')
             return entry;
@@ -466,7 +493,7 @@ function KeyPermissionTable({
         }),
       }));
     },
-    [workspace, draft, value],
+    [workspace, draft, value, ceiling],
   );
   const withRecords = useCallback(
     (objects: readonly PermissionObject[]): readonly PermissionObject[] =>
@@ -645,7 +672,10 @@ function KeyPermissionTable({
     <PermissionEditor
       menus={[]}
       objects={objects}
-      settings={limited.settings}
+      settings={limited.settings.map((page) => ({
+        ...page,
+        objects: withRecords(page.objects),
+      }))}
       value={draft.draft}
       onChange={change}
       readOnly={readOnly}
@@ -660,6 +690,9 @@ function KeyPermissionTable({
       header={header}
       labels={{
         ...labels,
+        settingsEntryColumn: t('settings.keyPermissions.settingsEntryColumn'),
+        settingsGroupEnabled: (enabled, total) =>
+          t('settings.keyPermissions.settingsGroupEnabled', { enabled, total }),
         settingsVisible: (pages) =>
           t('settings.keyPermissions.settingsVisible', {
             pages: new Intl.ListFormat(i18n.language, {

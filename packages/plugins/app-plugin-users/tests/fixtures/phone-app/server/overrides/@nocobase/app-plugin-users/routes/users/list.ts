@@ -18,7 +18,7 @@ import {
   ListUsersQuery,
   ManagedUserSchema,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   UsersPageMeta,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -35,7 +35,7 @@ const usersListUsers: AppApiRouteContribution<AppPluginApplication> =
     return new Hono().onError(handleUsersApiError).get(
       '/users',
       requireSignIn(container),
-      requireUserPermission('read', '*'),
+      guardUsers(container, 'view'),
       describeRoute({
         tags: ['Users'],
         summary: 'List users',
@@ -59,10 +59,13 @@ const usersListUsers: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('query', ListUsersQuery),
       async (context) => {
         const { q, ...filters } = context.req.valid('query');
-        const page = await users.list({
-          ...filters,
-          ...(q === undefined ? {} : { search: q }),
-        });
+        const page = await users.list(
+          {
+            ...filters,
+            ...(q === undefined ? {} : { search: q }),
+          },
+          context.get('userPolicies')[0],
+        );
         const ids = page.items.map((user) => user.id);
         const phones = ids.length
           ? await database

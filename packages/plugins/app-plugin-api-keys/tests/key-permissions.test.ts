@@ -1044,6 +1044,7 @@ describe('API key permissions in the shape of a permission set', () => {
         risk: 'sensitive',
         humanOnly: null,
       }),
+      expect.objectContaining({ action: 'edit', humanOnly: 'People only' }),
     ]);
     const readOnly = offered.templates.find(
       (template) => template.id === 'read-only',

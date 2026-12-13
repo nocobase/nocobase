@@ -352,7 +352,10 @@ describe('@nocobase/app-plugin-users API routes', () => {
         mode === 'anonymous' ? 401 : mode === 'forbidden' ? 403 : 200,
       );
       if (mode === 'allowed') {
-        expect(service.get).toHaveBeenCalledExactlyOnceWith('user-1');
+        expect(service.get).toHaveBeenCalledExactlyOnceWith(
+          'user-1',
+          expect.objectContaining({ read: true }),
+        );
         expect(await response.json()).toMatchObject({
           data: { id: 'user-1', name: 'Alice' },
         });
@@ -393,7 +396,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
             requireAction: async ({ action }) => {
               if (
                 (action === 'create' && !permissions.canCreateUsers) ||
-                (action === 'assign-role' && !permissions.canAssignRoles)
+                (action === 'assignRole' && !permissions.canAssignRoles)
               )
                 throw denied();
             },
@@ -534,7 +537,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         roleScopes: { app: ['editor'] },
       });
       const requireAction = vi.fn(async ({ action }: { action: string }) => {
-        if (action === 'assign-role') throw denied();
+        if (action === 'assignRole') throw denied();
       });
       const router = await createUsersRouter(
         createApplication('allowed', service, { requireAction }),
@@ -546,7 +549,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       expect(response.status).toBe(403);
       expect(
         requireAction.mock.calls.map(([request]) => request.action),
-      ).toEqual(['invite', 'assign-role']);
+      ).toEqual(['invite', 'assignRole']);
       expect(service.resendInvitation).not.toHaveBeenCalled();
     },
   );
@@ -683,7 +686,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
   it('requires assign-role before an invitation may carry roles', async () => {
     const service = userService();
     const requireAction = vi.fn(async (request: { action: string }) => {
-      if (request.action === 'assign-role') throw denied();
+      if (request.action === 'assignRole') throw denied();
     });
     const router = await createUsersRouter(
       createApplication('allowed', service, { requireAction }),
@@ -700,7 +703,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
     expect(response.status).toBe(403);
     expect(requireAction.mock.calls.map(([request]) => request.action)).toEqual(
-      ['invite', 'assign-role'],
+      ['invite', 'assignRole'],
     );
     expect(service.invite).not.toHaveBeenCalled();
   });
@@ -837,7 +840,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
   it('requires create and assign-role before creating an account', async () => {
     const service = userService();
     const requireAction = vi.fn(async (request: { action: string }) => {
-      if (request.action === 'assign-role') throw denied();
+      if (request.action === 'assignRole') throw denied();
     });
     const router = await createUsersRouter(
       createApplication('allowed', service, { requireAction }),
@@ -856,7 +859,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
     expect(response.status).toBe(403);
     expect(requireAction.mock.calls.map(([request]) => request.action)).toEqual(
-      ['create', 'assign-role'],
+      ['create', 'assignRole'],
     );
     expect(service.create).not.toHaveBeenCalled();
   });
@@ -1025,12 +1028,15 @@ describe('@nocobase/app-plugin-users API routes', () => {
       data: [{ id: 'user-1' }],
       meta: { page: 1, pageSize: 20, total: 1 },
     });
-    expect(service.list).toHaveBeenCalledWith({
-      page: 1,
-      pageSize: 20,
-      status: 'enabled',
-      search: 'ali',
-    });
+    expect(service.list).toHaveBeenCalledWith(
+      {
+        page: 1,
+        pageSize: 20,
+        status: 'enabled',
+        search: 'ali',
+      },
+      expect.objectContaining({ read: true }),
+    );
   });
 
   it.each(['asc', 'desc'] as const)(
@@ -1044,6 +1050,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       expect(response.status).toBe(200);
       expect(service.list).toHaveBeenCalledWith(
         expect.objectContaining({ sort: 'name', order }),
+        expect.objectContaining({ read: true }),
       );
     },
   );
@@ -1129,12 +1136,12 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it.each([
     ['DELETE', '/users/user-1?confirm=true', 'delete', 204],
-    ['PATCH', '/users/user-1', 'update', 200],
+    ['PATCH', '/users/user-1', 'edit', 200],
     ['POST', '/users/user-1/disable', 'disable', 200],
     ['POST', '/users/user-1/enable', 'enable', 200],
-    ['PUT', '/users/user-1/roleScopes/hub', 'assign-role', 200],
-    ['POST', '/users/user-1/resetPassword', 'reset-password', 204],
-    ['POST', '/users/user-1/revokeSessions', 'revoke-sessions', 204],
+    ['PUT', '/users/user-1/roleScopes/hub', 'assignRole', 200],
+    ['POST', '/users/user-1/resetPassword', 'resetPassword', 204],
+    ['POST', '/users/user-1/revokeSessions', 'revokeSessions', 204],
   ] as const)(
     'checks %s %s with user:%s',
     async (method, path, action, status) => {
@@ -1162,7 +1169,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
       expect(response.status).toBe(status);
       expect(requireAction).toHaveBeenCalledWith({
-        resource: { type: 'user', id: 'user-1' },
+        resource: { type: 'resource', id: 'users' },
         action,
       });
     },
@@ -1279,31 +1286,31 @@ describe('@nocobase/app-plugin-users API routes', () => {
   });
 
   it.each([
-    { input: { name: 'Alice' }, actions: ['update'], status: 200 },
-    { input: { name: 'Alice' }, actions: ['assign-role'], status: 403 },
+    { input: { name: 'Alice' }, actions: ['edit'], status: 200 },
+    { input: { name: 'Alice' }, actions: ['assignRole'], status: 403 },
     {
       input: { roleScopes: { hub: 'hub-viewer' } },
-      actions: ['assign-role'],
+      actions: ['assignRole'],
       status: 200,
     },
     {
       input: { roleScopes: { hub: 'hub-viewer' } },
-      actions: ['update'],
+      actions: ['edit'],
       status: 403,
     },
     {
       input: { name: 'Alice', roleScopes: { hub: 'hub-viewer' } },
-      actions: ['update'],
+      actions: ['edit'],
       status: 403,
     },
     {
       input: { name: 'Alice', roleScopes: { hub: 'hub-viewer' } },
-      actions: ['assign-role'],
+      actions: ['assignRole'],
       status: 403,
     },
     {
       input: { name: 'Alice', roleScopes: { hub: 'hub-viewer' } },
-      actions: ['update', 'assign-role'],
+      actions: ['edit', 'assignRole'],
       status: 200,
     },
   ])(
@@ -1515,15 +1522,17 @@ function createApplication(
     },
   } as Auth);
   container.instance(authorizationToken, {
+    guard: () => async (_context, next) => {
+      if (mode === 'forbidden') throw denied();
+      await next();
+    },
     middleware: () => async (context, next) => {
       context.set('authz', {
         identity: { principal: { type: 'user', id: 'admin-1' } },
-        require:
-          options.requireAction ??
-          (() =>
-            mode === 'forbidden'
-              ? Promise.reject(denied())
-              : Promise.resolve()),
+        policy: async (check) => {
+          await options.requireAction?.(check);
+          return { read: true, update: true, create: true, delete: true };
+        },
       });
       await next();
     },
@@ -1557,6 +1566,9 @@ function userService(): UserManagementService {
     roleScopes: { hub: 'hub-viewer' },
   } as const;
   return {
+    withTargetPolicies() {
+      return this;
+    },
     withConnection() {
       return this;
     },

@@ -5,6 +5,12 @@ function: Personal settings
 ```json
 [
   {
+    "key": "personal-settings.preferences",
+    "title": "A signed-in user saves a personal preference",
+    "expected": "The saved preference is restored for that account. Personal and system API keys cannot read, replace, or delete it.",
+    "permission": true
+  },
+  {
     "key": "personal-settings.profile",
     "title": "A user updates their profile",
     "expected": "The account menu and reopened profile show the saved display name.",

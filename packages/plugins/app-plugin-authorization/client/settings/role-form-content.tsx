@@ -586,34 +586,35 @@ export function useRoleForm(
     }
   };
 
-  const objects = workspace
-    ? withPermissionFilters(
-        workspace.objects,
-        workspace,
-        value.grants,
-        currentFilters,
-        (key, fallback) => t(key, { defaultValue: fallback ?? key }),
-        editingFilter,
-        setEditingFilter,
-        (actionId, slotId, filter) => {
-          const applied = applyFilter(
-            workspace.objects,
-            value,
-            currentFilters,
-            actionId,
-            slotId,
-            filter,
-          );
-          setFilters(applied.filters);
-          setEditingFilter(undefined);
-          if (applied.value !== value) setDraft(applied.value);
-          for (const notice of applied.notices)
-            toaster.show({ type: 'info', title: labels.notice(notice) });
-        },
-        readOnly,
-        settings.workspace,
-      )
-    : [];
+  const attachFilters = (items: Parameters<typeof withPermissionFilters>[0]) =>
+    workspace
+      ? withPermissionFilters(
+          items,
+          workspace,
+          value.grants,
+          currentFilters,
+          (key, fallback) => t(key, { defaultValue: fallback ?? key }),
+          editingFilter,
+          setEditingFilter,
+          (actionId, slotId, filter) => {
+            const applied = applyFilter(
+              items,
+              value,
+              currentFilters,
+              actionId,
+              slotId,
+              filter,
+            );
+            setFilters(applied.filters);
+            setEditingFilter(undefined);
+            if (applied.value !== value) setDraft(applied.value);
+            for (const notice of applied.notices)
+              toaster.show({ type: 'info', title: labels.notice(notice) });
+          },
+          readOnly,
+          settings.workspace,
+        )
+      : [];
 
   const keyInvalid = keyConflict || (submitted && !roleKey.trim());
   const nameInvalid = submitted && !name.trim();
@@ -651,8 +652,14 @@ export function useRoleForm(
     sourceKey,
     location,
     save,
-    workspace,
-    objects,
+    workspace: workspace && {
+      ...workspace,
+      settings: workspace.settings.map((page) => ({
+        ...page,
+        objects: attachFilters(page.objects),
+      })),
+    },
+    objects: workspace ? attachFilters(workspace.objects) : [],
     value,
     setDraft,
     labels,

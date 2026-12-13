@@ -228,6 +228,10 @@ describe('@nocobase/app-plugin-users service', () => {
       deletionEnabled: false,
       passwordPolicy: { minLength: 10, maxLength: 64 },
     });
+    await expect(service.remove('user-1', 'admin')).rejects.toMatchObject({
+      status: 409,
+      code: 'USER_DELETION_NOT_CONFIGURED',
+    });
     // Deletion is configured once a scope both vets and cleans up a deleted user.
     registry.register(
       roleScope({
@@ -316,11 +320,11 @@ describe('@nocobase/app-plugin-users service', () => {
 });
 
 describe('@nocobase/app-plugin-users resource authorization', () => {
-  it('does not treat a conditional grant as unconditional user access', async () => {
+  it('defines the directory and nine human-only management actions', async () => {
     const add = vi.fn();
     const container = new ServiceContainer();
     container.instance(authorizationToken, {
-      resourceTypes: { add },
+      resources: { define: add },
       subjects: { add: vi.fn() },
     } as unknown as Authorization);
     const provider = new UsersProvider({
@@ -336,52 +340,29 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
 
     await provider.boot();
 
-    const handler = add.mock.calls[0]?.[0] as {
-      authorize(
-        request: object,
-        context: object,
-      ): Promise<{ readonly effect: string }>;
-    };
-    await expect(
-      handler.authorize(
-        {
-          principal: { type: 'user', id: 'user-1' },
-          resource: { type: 'user', id: 'user-2' },
-          action: 'update',
-        },
-        {
-          grants: {
-            resolve: () =>
-              Promise.resolve([
-                {
-                  source: { plugin: 'permission-sets', id: 'conditional' },
-                  resource: { type: 'user', id: '*' },
-                  action: 'update',
-                  policy: { type: 'unsupported-user-filter' },
-                },
-              ]),
-          },
-        },
-      ),
-    ).resolves.toMatchObject({ effect: 'deny' });
-    const { actions } = handler as unknown as {
-      actions: readonly { name: string; humanOnly?: unknown }[];
-    };
-    expect(actions.find(({ name }) => name === 'read')).toStrictEqual({
-      name: 'read',
-      risk: 'sensitive',
+    const resource = add.mock
+      .calls[0]?.[0] as import('@nocobase/authorization/core').ResourceDefinition;
+    expect(resource).toMatchObject({
+      id: 'users',
+      collection: 'user',
+      surface: 'settings',
+      usedOn: ['settings.users'],
     });
-    const management = actions.filter(({ name }) => name !== 'read');
-    expect(management.map(({ name }) => name).sort()).toEqual([
-      'assign-role',
+    const { view, ...writes } = resource.actions;
+    expect(view.risk).toBe('sensitive');
+    expect(view.humanOnly).toBeUndefined();
+    expect(view.agentDefault).toBeUndefined();
+    const management = Object.values(writes);
+    expect(Object.keys(writes).sort()).toEqual([
+      'assignRole',
       'create',
       'delete',
       'disable',
+      'edit',
       'enable',
       'invite',
-      'reset-password',
-      'revoke-sessions',
-      'update',
+      'resetPassword',
+      'revokeSessions',
     ]);
     for (const action of management)
       expect(action.humanOnly).toEqual({

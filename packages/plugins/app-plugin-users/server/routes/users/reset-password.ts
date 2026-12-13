@@ -17,7 +17,7 @@ import {
   handleUsersApiError,
   logUserSecurityEvent,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   ResetUserPasswordInput,
   submitUserChange,
   UserParams,
@@ -30,7 +30,7 @@ const usersResetUserPassword: AppApiRouteContribution<AppPluginApplication> =
       '/users/:userId/resetPassword',
       requireSignIn(container),
       describeUserAudit('resetUserPassword'),
-      requireUserPermission('reset-password'),
+      guardUsers(container, 'resetPassword'),
       describeRoute({
         tags: ['Users'],
         summary: "Reset a user's password",

@@ -8,14 +8,25 @@ import {
 } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
-  type Authorization,
+  createAppAuthorization,
 } from '@nocobase/app-plugin-authorization';
 import usersPlugin, {
   createUserManagementService,
   createUserRoleScopeRegistry,
+  userRoleScopeRegistryToken,
   userManagementServiceToken,
 } from '@nocobase/app-plugin-users/server';
-import { Application } from '@nocobase/app-server/application';
+import {
+  actorOf,
+  handleUsersApiError,
+  requireSignIn,
+  requireUserPermission,
+  submitUserChange,
+} from '@nocobase/app-plugin-users/server/route-kit';
+import {
+  Application,
+  type ApplicationConfig,
+} from '@nocobase/app-server/application';
 import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
 import { defineServerPlugin } from '@nocobase/app-server/plugins';
 import { repositoryIdempotencyToken } from '@nocobase/app-server/router';
@@ -25,10 +36,14 @@ import {
   type TestDatabase,
 } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import type { MiddlewareHandler } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { authenticationMigrations } from './fixtures/migrations.js';
+import { UsersProvider } from '../server/providers/users.js';
+import {
+  authenticationMigrations,
+  authorizationMigrations,
+} from './fixtures/migrations.js';
 import usersCreateUser from './fixtures/phone-app/server/overrides/@nocobase/app-plugin-users/routes/users/create.js';
 import usersGetUser from './fixtures/phone-app/server/overrides/@nocobase/app-plugin-users/routes/users/get.js';
 import usersListUsers from './fixtures/phone-app/server/overrides/@nocobase/app-plugin-users/routes/users/list.js';
@@ -51,7 +66,7 @@ describe.each([
   beforeEach(async () => {
     fixture = await createTestDatabase({
       template: true,
-      migrations: [authenticationMigrations],
+      migrations: [authenticationMigrations, authorizationMigrations],
     });
     const database = fixture.database;
     const builder = database.builder();
@@ -70,7 +85,7 @@ describe.each([
     const connection = database.connection();
     const config = new AppConfig();
     await config.loadAll();
-    app = new Application({
+    app = new Application<ApplicationConfig>({
       config,
       paths: createAppPaths({ rootDir: packageRoot }),
     });
@@ -78,23 +93,36 @@ describe.each([
     container.instance(databaseManagerToken, database);
     container.instance(authenticationToken, {
       optional: (): MiddlewareHandler => (_context, next) => next(),
-      // Signed in as admin-1 when the request says so, as a session cookie would.
+      // Signed in as the user named by the request, as a session cookie would.
       required: (): MiddlewareHandler => async (context, next) => {
         if (!context.req.header('x-test-user'))
           return context.json({ error: { status: 'UNAUTHENTICATED' } }, 401);
-        context.set('auth', { user: { id: 'admin-1' } });
-        await next();
-      },
-    } as unknown as Auth);
-    container.instance(authorizationToken, {
-      middleware: (): MiddlewareHandler => async (context, next) => {
-        context.set('authz', {
-          identity: { principal: { type: 'user', id: 'admin-1' } },
-          require: () => Promise.resolve(),
+        context.set('auth', {
+          user: { id: context.req.header('x-test-user') },
         });
         await next();
       },
-    } as unknown as Authorization);
+    } as unknown as Auth);
+    const authz = createAppAuthorization({ connection });
+    container.instance(authorizationToken, authz);
+    const roleScopes = createUserRoleScopeRegistry();
+    container.instance(userRoleScopeRegistryToken, roleScopes);
+    await new UsersProvider(app).boot();
+    await authz.permissionSets.create({ key: 'root', grants: [] });
+    await authz.permissionSets.assign({
+      subject: { type: 'user', id: 'admin-1' },
+      permissionSet: 'root',
+    });
+    authz.use(async (request, next) => {
+      if (request.http.req.header('x-test-key'))
+        request.keyScope = {
+          keyId: 'admin-key',
+          permissions: null,
+          allows: () => true,
+          objects: () => 'all',
+        };
+      await next();
+    });
     container.instance(
       userManagementServiceToken,
       createUserManagementService({
@@ -107,7 +135,7 @@ describe.each([
             baseURL: 'http://example.test',
           }),
         }),
-        roleScopes: createUserRoleScopeRegistry(),
+        roleScopes,
       }),
     );
     if (receipts)
@@ -163,7 +191,7 @@ describe.each([
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  const request = (path: string, init?: RequestInit) =>
+  const request = async (path: string, init?: RequestInit) =>
     app.fetch(new Request(`http://localhost/api${path}`, init));
   const create = async (name: string, phone?: string) => {
     const response = await send('POST', '/users', {
@@ -217,6 +245,166 @@ describe.each([
     });
     expect(await (await send('GET', `/users/${ann.id}`)).json()).toMatchObject({
       data: { name: 'Ann Lee', phone: '+1 555 0199' },
+    });
+  });
+
+  it('only runs unfiltered legacy list and detail queries for full directory access', async () => {
+    const ann = await create('Ann');
+    await create('Bob');
+    const sets = app.container.resolve(authorizationToken).permissionSets;
+    for (const key of ['directory', 'limited']) {
+      const scope =
+        key === 'directory' ? 'allRecords' : { type: 'records', ids: [ann.id] };
+      await sets.create({
+        key,
+        grants: [
+          {
+            resource: { type: 'resource', id: 'users' },
+            actions: (key === 'directory' ? ['view'] : ['view', 'edit']).map(
+              (action) => ({
+                action,
+                policy: { type: 'composite', scopes: { user: scope } },
+              }),
+            ),
+          },
+        ],
+      });
+      await sets.assign({
+        subject: { type: 'user', id: key },
+        permissionSet: key,
+      });
+    }
+
+    // Old copies call the service without passing a repository policy.
+    const users = app.container.resolve(userManagementServiceToken);
+    for (const read of ['read', ['read'], ['update', 'read']]) {
+      let queries = 0;
+      const router = new Hono()
+        .onError(handleUsersApiError)
+        .get(
+          '/users',
+          requireSignIn(app.container, { scopedKeys: true }),
+          requireUserPermission(read, '*'),
+          async (context) => {
+            queries++;
+            return context.json({ data: (await users.list()).items });
+          },
+        )
+        .get(
+          '/users/:userId',
+          requireSignIn(app.container, { scopedKeys: true }),
+          requireUserPermission(read),
+          async (context) => {
+            queries++;
+            return context.json({
+              data: await users.get(context.req.param('userId')),
+            });
+          },
+        );
+      const get = (user: string, path: string) =>
+        router.request(path, { headers: { 'x-test-user': user } });
+      // Even the visible account must not reach the unfiltered detail handler.
+      for (const user of ['limited', 'no-access']) {
+        expect((await get(user, '/users')).status).toBe(403);
+        expect((await get(user, '/users/' + ann.id)).status).toBe(403);
+      }
+      expect(queries).toBe(0);
+      for (const user of ['admin-1', 'directory']) {
+        const list = await get(user, '/users');
+        const detail = await get(user, '/users/' + ann.id);
+        expect(list.status).toBe(200);
+        expect((await list.json()).data).toHaveLength(2);
+        expect(detail.status).toBe(200);
+        expect(await detail.json()).toMatchObject({
+          data: { id: ann.id, name: 'Ann' },
+        });
+      }
+    }
+  });
+
+  // The application's create and update copies still use requireUserPermission.
+  it('keeps the original ejected write guards scoped to the caller and target', async () => {
+    const ann = await create('Ann');
+    const bob = await create('Bob', '+1 555 0101');
+    const sets = app.container.resolve(authorizationToken).permissionSets;
+    await sets.create({
+      key: 'editor',
+      grants: [
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [
+            {
+              action: 'view',
+              policy: { type: 'composite', scopes: { user: 'allRecords' } },
+            },
+            ...['edit', 'disable'].map((action) => ({
+              action,
+              policy: {
+                type: 'composite',
+                scopes: { user: { type: 'records', ids: [ann.id] } },
+              },
+            })),
+          ],
+        },
+      ],
+    });
+    await sets.assign({
+      subject: { type: 'user', id: 'editor' },
+      permissionSet: 'editor',
+    });
+    const headers = (key = false) => ({
+      'content-type': 'application/json',
+      'x-test-user': key ? 'admin-1' : 'editor',
+      ...(key ? { 'x-test-key': 'yes' } : {}),
+      ...(receipts
+        ? { 'idempotency-key': Date.now() + '.' + randomUUID() }
+        : {}),
+    });
+    const patch = (id: string, key = false) =>
+      request('/users/' + id, {
+        method: 'PATCH',
+        headers: headers(key),
+        body: JSON.stringify({ name: 'Changed', phone: '+1 555 0199' }),
+      });
+    expect((await patch(bob.id)).status).toBe(403);
+    expect((await patch(bob.id, true)).status).toBe(403);
+    expect(await (await send('GET', '/users/' + bob.id)).json()).toMatchObject({
+      data: { name: 'Bob', phone: '+1 555 0101' },
+    });
+    const changed = await patch(ann.id);
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toMatchObject({
+      data: { name: 'Changed', phone: '+1 555 0199' },
+    });
+
+    // Single-action copies submit immediately, without authorizeUserUpdate.
+    const router = new Hono()
+      .onError(handleUsersApiError)
+      .post(
+        '/users/:userId/disable',
+        requireSignIn(app.container),
+        requireUserPermission('disable'),
+        async (context) => {
+          const user = await submitUserChange(
+            app.container,
+            context,
+            null,
+            (users) =>
+              users.disable(context.req.param('userId'), actorOf(context)),
+          );
+          return context.json({ data: user });
+        },
+      );
+    const disable = (id: string, key = false) =>
+      router.request('/users/' + id + '/disable', {
+        method: 'POST',
+        headers: headers(key),
+      });
+    expect((await disable(bob.id)).status).toBe(403);
+    expect((await disable(ann.id, true)).status).toBe(403);
+    expect((await disable(ann.id)).status).toBe(200);
+    expect(await (await send('GET', '/users/' + bob.id)).json()).toMatchObject({
+      data: { disabledAt: null },
     });
   });
 

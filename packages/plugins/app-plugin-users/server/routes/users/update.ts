@@ -19,7 +19,7 @@ import {
   logUserSecurityEvent,
   ManagedUserSchema,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   submitUserChange,
   UpdateUserInput,
   UserParams,
@@ -32,7 +32,7 @@ const usersUpdateUser: AppApiRouteContribution<AppPluginApplication> =
       '/users/:userId',
       requireSignIn(container),
       describeUserAudit('updateUser'),
-      requireUserPermission(['update', 'assign-role']),
+      guardUsers(container, ['edit', 'assignRole']),
       describeRoute({
         tags: ['Users'],
         summary: 'Update a user',
@@ -42,7 +42,7 @@ const usersUpdateUser: AppApiRouteContribution<AppPluginApplication> =
           flags: { userId: { name: 'user' } },
         }),
         description:
-          'Changes name, username or email with `update` permission. `username: null` removes the username. Optional `roleScopes` requires `assign-role`; all submitted profile fields and role scopes commit or roll back together, and omitted scopes stay unchanged.',
+          'Changes name, username or email with `edit` permission. `username: null` removes the username. Optional `roleScopes` requires `assignRole`; all submitted profile fields and role scopes commit or roll back together, and omitted scopes stay unchanged.',
         responses: {
           200: dataResponse(ManagedUserSchema),
           ...apiErrorResponses,

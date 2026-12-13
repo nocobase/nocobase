@@ -15,7 +15,7 @@ const CLI_ACTIONS: Readonly<
   >
 > = {
   // The Users plugin's user scope commands (`user scope types`, `candidates`, `resolve`): Users · View.
-  'user/read': { resource: { type: 'user', id: '*' }, action: 'read' },
+  'users/view': { resource: { type: 'resource', id: 'users' }, action: 'view' },
 };
 
 /**

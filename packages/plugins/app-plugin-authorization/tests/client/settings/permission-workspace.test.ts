@@ -336,6 +336,56 @@ const value = (
 ): PermissionValue => ({ menus, grants });
 
 describe('role permission workspace', () => {
+  it('keeps page access separate from linked settings actions and their scopes', async () => {
+    const directory = {
+      type: 'resource',
+      id: 'users',
+      surface: 'settings',
+      pageLinks: ['fixture-guide'],
+      title: 'Directory',
+      actions: [
+        {
+          name: 'create',
+          title: 'Create',
+          requires: ['view'],
+          humanOnly: 'Only people',
+        },
+        { name: 'view', title: 'View', risk: 'sensitive' as const },
+      ],
+      dataScopes: { view: [scope('user', 'user')] },
+    };
+    const { workspace: ws } = await workspace(selection, {
+      ...source,
+      sections: source.sections.map((section) => ({
+        ...section,
+        subsections: section.subsections.map((sub) =>
+          sub.name === 'authorization'
+            ? { ...sub, resources: [...sub.resources, directory] }
+            : sub,
+        ),
+      })),
+    });
+    const objects = ws.settings.find(
+      (item) => item.label === 'Fixture guide',
+    )!.objects;
+    expect(
+      objects.find((object) => object.label === 'Directory')?.actions,
+    ).toMatchObject([
+      { view: true, risk: 'sensitive', scopes: [{ id: 'user' }] },
+      {
+        requires: [permissionRowId(directory, 'view')],
+        humanOnly: 'Only people',
+      },
+    ]);
+    expect(
+      objects.some((object) =>
+        object.actions.some(
+          (action) =>
+            action.id === permissionRowId(GUIDE_ACCESS.resource, 'access'),
+        ),
+      ),
+    ).toBe(true);
+  });
   it('sets each business object once, with View first and the other scopes following it', async () => {
     const { workspace: ws } = await workspace();
     const contracts = objectOf(ws, 'Contracts')!;

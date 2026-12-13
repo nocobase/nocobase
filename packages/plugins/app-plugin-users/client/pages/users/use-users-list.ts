@@ -319,7 +319,7 @@ export function useUsersList<
     [pageData, replaceData, refreshUsers, location.pathname, listPath],
   );
   const canCreate = useUserPermission('create');
-  const canAssign = useUserPermission('assign-role');
+  const canAssign = useUserPermission('assignRole');
   const rows = request.data?.data ?? [];
   const filtered =
     Boolean(params.get('q') || roleScope || role) || status !== 'all';

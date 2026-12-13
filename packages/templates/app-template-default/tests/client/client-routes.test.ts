@@ -81,10 +81,10 @@ describe('app client routes', () => {
     expect(pageAuthorizations(resolved.routes)).toEqual([
       { name: 'home', authorizedAs: null },
       { name: 'settingsHome', authorizedAs: null },
-      { name: 'settingsUsers', authorizedAs: 'user:*' },
-      { name: 'settingsUserCreate', authorizedAs: 'user:*' },
-      { name: 'settingsUser', authorizedAs: 'user:*' },
-      { name: 'settingsUserEdit', authorizedAs: 'user:*' },
+      { name: 'settingsUsers', authorizedAs: 'settings.users' },
+      { name: 'settingsUserCreate', authorizedAs: 'resource:users' },
+      { name: 'settingsUser', authorizedAs: 'settings.users' },
+      { name: 'settingsUserEdit', authorizedAs: 'settings.users' },
       {
         name: 'settingsRoles',
         authorizedAs: 'settings:authorization.permission-sets',

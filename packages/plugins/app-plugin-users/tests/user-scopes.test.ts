@@ -568,25 +568,38 @@ describe('user scopes', () => {
         },
       } as Auth);
       container.instance(authorizationToken, {
+        guard: () => async (_context, next) => next(),
         middleware: () => async (context, next) => {
           context.set('authz', {
             identity: { principal: { type: 'user', id: ids.Alice } },
             // `allowed` may read users; `manager` may also update them. Anything else is unexpected.
-            require: (request: { resource: unknown; action: string }) =>
+            policy: (request: { resource: unknown; action: string }) =>
               mode === 'forbidden'
                 ? deny()
-                : request.action === 'read'
-                  ? Promise.resolve()
-                  : request.action === 'update'
+                : request.action === 'view'
+                  ? Promise.resolve({
+                      read: true,
+                      update: true,
+                      create: true,
+                      delete: true,
+                    })
+                  : request.action === 'edit'
                     ? mode === 'manager'
-                      ? Promise.resolve()
+                      ? Promise.resolve({
+                          read: true,
+                          update: true,
+                          create: true,
+                          delete: true,
+                        })
                       : deny()
                     : Promise.reject(new Error(`Unexpected ${request.action}`)),
           });
           await next();
         },
       } as unknown as Authorization);
-      container.instance(userManagementServiceToken, {} as never);
+      container.instance(userManagementServiceToken, {
+        get: users.get.bind(users),
+      } as never);
       container.instance(userAdministrationServiceToken, users);
       container.instance(userScopeServiceToken, scopes);
       return {
@@ -837,7 +850,7 @@ describe('user scopes', () => {
       ])
         expect(
           (operation as { 'x-cli'?: { action?: string } })['x-cli']?.action,
-        ).toBe('user/read');
+        ).toBe('users/view');
       const commandsOf = (actions: readonly string[]) =>
         deriveCliCommands(document, {
           kind: 'person',
@@ -849,7 +862,7 @@ describe('user scopes', () => {
           .filter((id) => id.startsWith('user:scope:'))
           .sort();
       expect(commandsOf([])).toEqual([]);
-      expect(commandsOf(['user/read'])).toEqual([
+      expect(commandsOf(['users/view'])).toEqual([
         'user:scope:candidates',
         'user:scope:resolve',
         'user:scope:types',
