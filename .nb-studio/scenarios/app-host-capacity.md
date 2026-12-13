@@ -35,6 +35,11 @@ function: App Host capacity policy
     "expected": "The host reports inactive loaded revisions and the current process identity. The controller recommends rotation only after three consecutive memory refusals in that process."
   },
   {
+    "key": "app-host-capacity.drain",
+    "title": "An operator drains a host with long-lived connections",
+    "expected": "After the connection grace period, the host closes remaining WebSockets as soon as pending HTTP responses finish or the drain deadline expires."
+  },
+  {
     "key": "app-host-capacity.cancel-drain",
     "title": "An operator cancels host maintenance after memory pressure clears",
     "expected": "The same host accepts requests and new application versions again."

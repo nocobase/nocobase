@@ -653,11 +653,16 @@ it('serves the packaged app-dist fixture', async () => {
   });
   const manager = host.management;
   expect(await manager.prepareRotation!({})).toBe(false);
+  // With no unfinished HTTP request, even a long drain window must finish on this turn.
+  const drain = manager.prepareRotation!({
+    ignoreConnections: true,
+    drainTimeoutMs: 3000,
+  });
   expect(
-    await manager.prepareRotation!({
-      ignoreConnections: true,
-      drainTimeoutMs: 20,
-    }),
+    await Promise.race([
+      drain,
+      new Promise<boolean>((resolve) => setImmediate(() => resolve(false))),
+    ]),
   ).toBe(true);
   await closed;
   const unavailable = await fetch(`http://127.0.0.1:${address.port}/demo/`);

@@ -206,6 +206,7 @@ export class AppRuntimeRegistry {
   private readonly inProcessRuntimes = new WeakSet<ActiveAppHandle>();
   private rotationPending = false;
   private rotationReady = false;
+  // Established sockets block an idle reservation, but only requests and handshakes need to finish during a forced drain.
   private ingress = 0;
   private upgraded = 0;
   private readonly ingressWaiters = new Set<() => void>();
@@ -938,17 +939,19 @@ export class AppRuntimeRegistry {
   /** The listener leases ingress before its first await, including assets and upgrade handshakes. */
   enterRequest(upgraded = false): (() => void) | null {
     if (this.rotationReady) return null;
-    this.ingress += 1;
     if (upgraded) this.upgraded++;
+    else this.ingress++;
     let released = false;
     return () => {
-      if (!released) {
-        released = true;
-        this.ingress -= 1;
-        if (upgraded) this.upgraded--;
-        if (this.ingress === 0 && this.rotationReady)
-          for (const resolve of this.ingressWaiters) resolve();
+      if (released) return;
+      released = true;
+      if (upgraded) {
+        this.upgraded--;
+        return;
       }
+      this.ingress--;
+      if (this.ingress === 0 && this.rotationReady)
+        for (const resolve of this.ingressWaiters) resolve();
     };
   }
 
@@ -994,8 +997,8 @@ export class AppRuntimeRegistry {
     drainRequests: boolean = false,
   ): boolean {
     if (
-      (!drainRequests &&
-        this.ingress > (ignoreConnections ? this.upgraded : 0)) ||
+      (!drainRequests && this.ingress > 0) ||
+      (!ignoreConnections && this.upgraded > 0) ||
       this.preparing > 0 ||
       this.operations.size > 0 ||
       this.pendingStarts > 0 ||

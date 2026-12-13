@@ -369,6 +369,23 @@ it('pauses only unloaded revisions while resident traffic and same-revision rest
   expect(host.getMetrics().capacityEvictions).toBe(1);
 });
 
+it('rejects rotation recovery without evicting an otherwise eligible App', async () => {
+  const host = registry({ maxActiveApps: 1 });
+  await host.create('healthy');
+  await host.register('recovering');
+  laterThanRecentUse();
+  await expect(
+    host.withoutCapacityEviction(() => host.ensureActive('recovering')),
+  ).rejects.toMatchObject({ code: 'APP_CAPACITY_EXCEEDED' });
+  expect(host.isActive('healthy')).toBe(true);
+  expect(host.getMetrics().capacityEvictions).toBe(0);
+
+  // Ordinary admission can reclaim the same idle App outside the recovery scope.
+  await host.ensureActive('recovering');
+  expect(host.isActive('healthy')).toBe(false);
+  expect(host.getMetrics().capacityEvictions).toBe(1);
+});
+
 it('does not reclaim an App with a live socket to admit another App', async () => {
   const host = registry({
     maxActiveApps: 1,
@@ -537,12 +554,17 @@ it('keeps ingress gated until existing responses complete or the configured drai
   expect(finished).toBe(true);
   release();
   host.resumeAfterRotationFailure();
+  const disconnect = host.enterRequest(true)!;
   const releaseNext = host.enterRequest()!;
+  expect(host.prepareRotation(false, true)).toBe(false);
   expect(host.prepareRotation(true, true)).toBe(true);
   const completes = host.drainIngress(100);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(vi.getTimerCount()).toBe(1);
   releaseNext();
-  await completes;
   expect(vi.getTimerCount()).toBe(0);
+  expect(await completes).toBe(true);
+  disconnect();
 });
 
 it.each([401, 403])(
