@@ -181,10 +181,11 @@ const Change = z.discriminatedUnion('op', [
         z.boolean(),
         z.null(),
         z.array(z.unknown()),
+        z.record(z.string(), z.unknown()),
       ])
       .meta({
         description:
-          'A leaf value of the existing type. `[redacted]` leaves a secret unchanged.',
+          'A leaf value of the existing type or a complete object at a declared dynamic entry path. `[redacted]` leaves a secret unchanged.',
       }),
   }),
   z.strictObject({

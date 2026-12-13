@@ -103,6 +103,9 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
 
   return {
     name: 'database',
+    get supportsSecrets() {
+      return options.secrets()?.ready === true;
+    },
     shared: true,
     read: () =>
       accessStore(async () => {

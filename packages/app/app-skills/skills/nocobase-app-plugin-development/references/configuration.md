@@ -78,7 +78,7 @@ Configuration and registration are separate contracts. A plugin being registered
 
 Inspect the source and revisions with `pnpm nocobase config get logging.level --explain --json`. Both `set` and `unset` default to `--target auto`. Writable, unlocked paths go to the enabled store, other paths go to the deployment YAML, and a disabled store routes all paths to the file. Split mixed batches (`CONFIG_MIXED_TARGET`). Pin `--target store` to require a runtime override or reset, or `--target file` to edit the deployment baseline.
 
-Preview one input format at a time. For secrets, `--from-env key=ENV_NAME` reads the variable's value once. Use `--json-value` for arrays or objects, targeting the file for whole maps. Supply a JSON batch as a dotted-path object or an array of `{ "path": "logging.level", "value": "debug" }` entries with either `--from-file` or `--stdin`.
+Preview one input format at a time. For secrets, `--from-env key=ENV_NAME` reads the variable's value once. Use `--json-value` for arrays or objects. Store object writes are limited to patterns listed under `dynamicEntries` in the configuration manifest. Declare the matching `variants` rule, writable leaf paths and wildcard secret paths together. Validate required fields in the section validator. Each named entry can be replaced or reset as a unit. Other maps require the file target. Supply a JSON batch as a dotted-path object or an array of `{ "path": "logging.level", "value": "debug" }` entries with either `--from-file` or `--stdin`.
 
 ```bash
 pnpm nocobase config set logging.level=debug --target auto --dry-run --fail-on-shadowed

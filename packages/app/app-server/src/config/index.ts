@@ -57,6 +57,9 @@ export type * from './types.js';
 export { resolveChannelType } from './channel-type.js';
 
 export {
+  dynamicEntryOf,
+  type DynamicEntry,
+  type ConfigDynamicEntryRule,
   isSecret,
   matchApply,
   matchesConfigPath,

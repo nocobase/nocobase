@@ -177,6 +177,71 @@ describe('notification email configuration migration', () => {
     },
   );
 
+  it('checks dynamic webhook and SMS entries while protecting inbox and jobs', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    const factory = defineMailChannelsConfig({
+      defaults: { channels: { inbox: { type: 'in-app' } } },
+    });
+    config.mergeDefaults({ notification: factory({} as never) });
+    config.defineSections(new Map([['notification', factory.rules!]]));
+    await config.attachStore({
+      name: 'preview',
+      shared: false,
+      read: async () => ({ revision: '0', entries: {} }),
+      write: async () => {
+        throw new Error('Unexpected write');
+      },
+    });
+    const preview = (path: string, value?: object | string) =>
+      config.update(
+        [
+          value === undefined
+            ? { op: 'unset', path }
+            : { op: 'set', path, value },
+        ],
+        { dryRun: true, expectedRevision: '0' },
+      );
+    const webhook = {
+      type: 'feishu-webhook',
+      webhookUrl: 'https://open.feishu.cn/hook/fixture',
+      secret: 'fixture-signature',
+    };
+    const channel = 'notification.channels.ops-feishu';
+    await expect(preview(channel, webhook)).resolves.toMatchObject({
+      takesEffect: 'restart',
+      pendingRestartAll: [],
+    });
+    await expect(
+      preview(channel, {
+        type: 'sms',
+        service: 'tencent',
+        signName: 'Example',
+        templates: { code: { templateId: '1' } },
+        tencent: {
+          secretId: 'fixture-id',
+          secretKey: 'fixture-key',
+          sdkAppId: '1',
+        },
+      }),
+    ).resolves.toMatchObject({ takesEffect: 'restart' });
+    await expect(
+      preview(channel, { type: 'dingtalk-webhook' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    await expect(
+      preview(channel, { ...webhook, apiKey: 'unexpected' }),
+    ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+    await expect(preview('notification.channels.inbox')).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+    });
+    await expect(
+      preview('notification.channels.inbox', webhook),
+    ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+    await expect(preview('notification.jobs', 'custom')).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+    });
+  });
+
   it('rejects SMTP authentication when its password is missing', async () => {
     const current = await snapshot(
       defineMailChannelsConfig({
