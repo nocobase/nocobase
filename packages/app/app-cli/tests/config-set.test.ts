@@ -2472,6 +2472,60 @@ describe('configuration store commands', () => {
     });
   });
 
+  it('expands only declared safe leaves of a secret-looking group in config get auth', async () => {
+    const context = await storeApplication({}, undefined, {
+      sections: {
+        auth: defineAppConfig({
+          defaults: {
+            emailAndPassword: {
+              enabled: true,
+              autoSignIn: true,
+              pepper: 'private-marker',
+              custom: 'private-custom',
+            },
+            displayKey: { 'private-key-name': true },
+          },
+          fields: {
+            displayKey: { type: 'string', secret: false },
+            'emailAndPassword.autoSignIn': { type: 'boolean', secret: false },
+            'emailAndPassword.disableSignUp': { type: 'boolean' },
+            'emailAndPassword.custom': { secret: false },
+          },
+          public: [
+            'emailAndPassword.enabled',
+            'emailAndPassword.disableSignUp',
+          ],
+          secret: ['emailAndPassword.custom'],
+          writable: [
+            'emailAndPassword.autoSignIn',
+            'emailAndPassword.disableSignUp',
+          ],
+        }),
+      },
+    });
+    const shown = await run(AppConfigGet, context, ['auth', '--explain']);
+    expect(shown.stdout).not.toMatch(
+      /private-|pepper|emailAndPassword\.custom/u,
+    );
+    expect(shown.json()).toMatchObject({
+      result: {
+        data: {
+          items: [
+            { path: 'auth.displayKey', value: '[redacted]' },
+            { path: 'auth.emailAndPassword.enabled', value: true },
+            {
+              path: 'auth.emailAndPassword.autoSignIn',
+              value: true,
+              baseValue: true,
+              editable: true,
+            },
+            { path: 'auth.emailAndPassword.disableSignUp', value: null },
+          ],
+        },
+      },
+    });
+  });
+
   it('shows published leaves below a secret-looking name and names stored keys of a section with secrets by their own path', async () => {
     const sections = {
       auth: defineAppConfig({

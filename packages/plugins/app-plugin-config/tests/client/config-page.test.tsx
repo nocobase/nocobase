@@ -297,6 +297,83 @@ it('shows where each value comes from, what waits for a restart, and never a sec
   ).toBeInTheDocument();
 });
 
+it('edits automatic sign-in and a token limit as a boolean and a number and shows both pending values', async () => {
+  const signIn = 'auth.emailAndPassword.autoSignIn';
+  const limit = 'ai.maxOutputTokens';
+  const paths = [signIn, limit];
+  let saved = false;
+  const api = await renderPage((call) => {
+    if (call.method === 'GET' && call.path === 'config') {
+      const setting = (
+        path: string,
+        value: boolean | number,
+        pendingValue: boolean | number,
+      ) =>
+        item(path, {
+          ...editable,
+          type: typeof value === 'boolean' ? 'boolean' : 'number',
+          value,
+          baseValue: value,
+          actions: saved ? ['set', 'reset'] : ['set'],
+          status: saved ? 'pendingRestart' : 'default',
+          ...(saved ? { pendingValue, source: 'store' as const } : {}),
+        });
+      return {
+        data: [setting(signIn, true, false), setting(limit, 8000, 16000)],
+        meta: meta({
+          pendingRestart: saved ? paths : [],
+          pendingRestartAll: [],
+        }),
+      };
+    }
+    if (call.method === 'PATCH' && call.path === 'config') {
+      saved = !isDryRun(call);
+      return {
+        data: {
+          ...UPDATE,
+          dryRun: !saved,
+          changedPaths: paths,
+          applied: [],
+          pendingRestart: paths,
+          takesEffect: 'restart',
+        },
+      };
+    }
+    return defaultHandler(call);
+  });
+  const toggle = await screen.findByRole('switch');
+  expect(toggle).toBeChecked();
+  await userEvent.click(toggle);
+  const count = within(row(limit)).getByRole('spinbutton');
+  expect(count).toHaveValue(8000);
+  fireEvent.change(count, { target: { value: '16000' } });
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Check and save (2)' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      method: 'PATCH',
+      json: {
+        expectedRevision: '14',
+        changes: expect.arrayContaining([
+          { op: 'set', path: signIn, value: false },
+          { op: 'set', path: limit, value: 16000 },
+        ]),
+      },
+    }),
+  );
+  expect(await screen.findByText('16000')).toBeInTheDocument();
+  for (const path of paths) {
+    const setting = within(row(path));
+    expect(setting.getByText('Waiting for restart')).toBeInTheDocument();
+    expect(
+      setting.getByRole('button', { name: 'Reset to default' }),
+    ).toBeInTheDocument();
+  }
+});
+
 it('saves a change after a dry run and reports that it applies now', async () => {
   const api = await renderPage(defaultHandler);
   await userEvent.selectOptions(

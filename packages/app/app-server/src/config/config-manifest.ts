@@ -11,12 +11,16 @@ import {
 import { redactConnection } from './credentials.js';
 import { configEntries } from './declaration-issues.js';
 import {
+  isVisibleConfigLeaf,
   normalizeAppConfigRules,
   type AppConfigRules,
   type AppConfigField,
 } from './define-app-config.js';
 
-export interface ConfigManifestPath extends Omit<AppConfigField, 'type'> {
+export interface ConfigManifestPath extends Omit<
+  AppConfigField,
+  'type' | 'secret'
+> {
   /** Dotted path relative to its section. */
   readonly path: string;
   readonly type:
@@ -59,9 +63,13 @@ export function buildConfigManifest(
     ...rulesBySection.keys(),
   ]);
   const emptyRules = normalizeAppConfigRules();
-  const sensitive = (section: string, path: string) =>
-    isSecretPath(`${section}.${path}`) ||
-    isSecret(rulesBySection.get(section) ?? emptyRules, path);
+  const sensitive = (section: string, path: string) => {
+    const rules = rulesBySection.get(section) ?? emptyRules;
+    return (
+      isSecret(rules, path) ||
+      (isSecretPath(path) && !isVisibleConfigLeaf(rules, path))
+    );
+  };
   const copies = new Set<string>();
   const collect = (value: unknown, section: string, path: string): void => {
     if (typeof value === 'string') {
@@ -134,12 +142,12 @@ export function buildConfigManifest(
               paths.set(path, field.type ?? 'unknown');
           }
           const visiblePath = (path: string) => {
+            if (isVisibleConfigLeaf(rules, path)) return true;
             const parts = path.split('.');
-            return !parts
-              .slice(1)
-              .some((_, index) =>
-                sensitive(section, parts.slice(0, index + 1).join('.')),
-              );
+            return !parts.slice(1).some((_, index) => {
+              const parent = parts.slice(0, index + 1).join('.');
+              return isSecretPath(parent) || isSecret(rules, parent);
+            });
           };
           const {
             bootstrap,
