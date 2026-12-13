@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import applicationRoutes from '../../client/routes.ts';
+import { buildSettingsCatalog } from '../../client/routing/route-navigation.js';
 
 describe('app client routes', () => {
   it('keeps the landing page and the authentication pages', () => {
@@ -31,14 +32,26 @@ describe('app client routes', () => {
     );
   });
 
-  it('keeps workflow and process pages in System settings in a fresh application', () => {
-    const processPages = pagePaths(resolveRoutes().routes).filter((path) =>
-      /\/(?:workflows|processes)(?:\/|$)/.test(path),
-    );
-    expect(processPages).toEqual([
-      '/settings/workflows/definitions',
-      '/settings/workflows/executions',
+  it('lists only Schedules in Workflows and automation in a fresh application', () => {
+    // A fresh application has no workflow engine, so it registers no Workflow management module; an application that
+    // develops a process adds its own from `client/extensions/nocobase-workflow-management/`.
+    const { routes } = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-template-default',
+        routes: applicationRoutes,
+        source: 'application',
+      },
+      registeredPluginRoutes('@nocobase/app-plugin-scheduler'),
     ]);
+    const automation = buildSettingsCatalog(routes, new Set()).find(
+      (category) => category.route.name === 'systemSettings.automation',
+    );
+    expect(
+      automation?.modules.map((module) => [
+        module.route.name,
+        module.target.path,
+      ]),
+    ).toEqual([['schedules', '/settings/automation/schedules']]);
   });
 
   it('loads every page component', async () => {
@@ -103,8 +116,6 @@ describe('app client routes', () => {
       },
       // Reading anyone's permissions is for an unrestricted role only.
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
-      { name: 'workflowDefinitions', authorizedAs: 'unrestricted' },
-      { name: 'workflowExecutions', authorizedAs: 'unrestricted' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
@@ -132,8 +143,6 @@ describe('app client routes', () => {
       '/settings/sharing-rules',
       '/settings/restriction-rules',
       '/settings/permission-check',
-      '/settings/workflows/definitions',
-      '/settings/workflows/executions',
       '/settings/database-explorer',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))
