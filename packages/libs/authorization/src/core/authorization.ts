@@ -193,6 +193,7 @@ export class Authorization {
         },
         middleware: (): MiddlewareHandler<AuthorizationEnv> =>
           this.middleware(),
+        guard: this.guard.bind(this),
       });
     }
   }
@@ -295,7 +296,18 @@ export class Authorization {
     );
     const provider = this.provider.for?.(identity) ?? this.provider;
     const base = composedGrants(
-      provider,
+      {
+        resolve: provider.resolve.bind(provider),
+        // A renamed composite must not also contribute its previous, ungated collection grants.
+        resolveAll: async (input) =>
+          (await provider.resolveAll(input)).map((grant) => ({
+            ...grant,
+            ...this.resources.normalize(grant),
+          })),
+        ...(provider.unrestricted
+          ? { unrestricted: provider.unrestricted.bind(provider) }
+          : {}),
+      },
       this.compositeResourceRegistry,
       constraints,
     );
@@ -317,11 +329,6 @@ export class Authorization {
           })),
         ];
       },
-      resolveAll: async (input) =>
-        (await base.resolveAll(input)).map((grant) => ({
-          ...grant,
-          ...this.resources.normalize(grant),
-        })),
     };
     const request = <TParams>(
       input: AuthorizationCheckRequest<TParams>,
@@ -496,8 +503,18 @@ export class Authorization {
           const exclusions: AuthorizationPermission[] = [];
           for (const def of this.resources.list()) {
             const resource = { type: 'resource', id: def.id };
-            if (await gate(def.surface ?? 'app'))
+            if (await gate(def.surface ?? 'app')) {
               exclusions.push({ resource, actions: Object.keys(def.actions) });
+              for (const action of Object.keys(def.actions))
+                for (const alias of this.resources.aliasesFor({
+                  resource,
+                  action,
+                }))
+                  exclusions.push({
+                    resource: alias.resource,
+                    actions: [alias.action],
+                  });
+            }
           }
           return {
             unrestricted: true,
@@ -649,7 +666,27 @@ export class Authorization {
       resolve: async (input) =>
         (await grants.resolve(input)).filter(fromThisAction),
     };
-    const policy = unrestrictedKey?.policy?.(request.resource, request.action);
+    const original = unrestrictedKey?.policy?.(
+      request.resource,
+      request.action,
+    );
+    const limits = unrestrictedKey?.objects(request.resource.id);
+    const scopes = original?.scopes;
+    const policy =
+      limits !== undefined && limits !== 'all'
+        ? {
+            type: 'composite',
+            scopes: {
+              ...Object.fromEntries(
+                (action.dataScopes ?? []).map(({ key }) => [
+                  key,
+                  { type: 'all' },
+                ]),
+              ),
+              ...(typeof scopes === 'object' && scopes !== null ? scopes : {}),
+            },
+          }
+        : original;
     const policyScopes: unknown = policy?.scopes;
     const setByKey = (scopeKey: string | undefined) =>
       scopeKey !== undefined &&
@@ -818,7 +855,9 @@ function aliasScope(
     },
     policy: (resource, action) => {
       const item = original(resource, action);
-      return item && scope.policy?.(item.resource, item.action);
+      const policy = item && scope.policy?.(item.resource, item.action);
+      if (!policy || resource.type !== 'resource') return policy;
+      return resources.normalizePolicy(resource.id, action, policy);
     },
   };
 }

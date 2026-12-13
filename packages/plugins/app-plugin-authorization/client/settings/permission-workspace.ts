@@ -667,7 +667,9 @@ export function permissionWorkspace(
     if (route.authz === 'skip') return { id, label, public: true };
     if (typeof route.authz !== 'object') return undefined;
     const resources = routeResources(route, true);
-    const pages = resources
+    // A child with a distinct page grant and no menu entry belongs in Pages outside navigation.
+    const pages = routeChecks(route)
+      .map((check) => check.resource)
       .filter((resource) => resource.type === 'page')
       .map((resource) => resource.id)
       .filter((page) => !seenPages.has(page));

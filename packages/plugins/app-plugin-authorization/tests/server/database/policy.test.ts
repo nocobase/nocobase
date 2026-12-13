@@ -162,7 +162,9 @@ describe('resource policies', () => {
     const policy = await ctx.policy(approve);
     expect(await ctx.policy(approve)).toBe(policy);
     await connection.transaction(async (tx) => {
-      const repo = tx.repository('authzOrders').withPolicy(policy);
+      const repo = tx
+        .repository<{ id: string; amount: number }>('authzOrders')
+        .withPolicy(policy);
       expect(await repo.findMany()).toMatchObject([{ id: 'order-1' }]);
       await repo.updateOne({
         filter: { id: 'order-1' },
@@ -861,14 +863,21 @@ const compositeOrders = defineCompositeResource('sales.orders', (resource) =>
 );
 
 async function compositeRoutes(
-  options: { collection?: string; authorize?: boolean } = {},
+  options: { collection?: string; authorize?: boolean; unified?: boolean } = {},
 ) {
   const authorization = appAuthorization();
   authorization.database.collections.add({
     name: 'authzOrders',
     title: 'Orders',
   });
-  authorization.compositeResources.define(compositeOrders);
+  const ref = options.unified
+    ? authorization.resources.define({
+        id: 'sales.orders',
+        title: 'Orders',
+        collection: 'authzOrders',
+        actions: { view: {}, edit: {} },
+      })
+    : authorization.compositeResources.define(compositeOrders);
   const container = new ServiceContainer();
   container.instance(databaseManagerToken, database);
   const router = new Hono();
@@ -882,7 +891,7 @@ async function compositeRoutes(
       '*',
       authorization.database.authorizeRepository({
         repository: 'salesOrders',
-        resource: compositeOrders.reference(),
+        resource: ref,
         actions: { findMany: 'view', count: 'view', updateOne: 'edit' },
       }),
     );
@@ -913,6 +922,21 @@ async function grantBusinessOrders() {
 }
 
 describe('business operation Repository middleware', () => {
+  it('binds repository endpoints to the unified operation and denies another account', async () => {
+    const set = definePermissionSet('unified')
+      .grant(actionAccess('sales.orders', 'view'), {
+        scope: { type: 'records', ids: ['order-1'] },
+      })
+      .build();
+    await createSet(set.key, set.grants);
+    await assign(set.key, signedInAs);
+    const router = await compositeRoutes({ unified: true });
+    const response = await post(router, '/salesOrders/findMany');
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toMatchObject([{ id: 'order-1' }]);
+    signedInAs = 'bob';
+    expect((await post(router, '/salesOrders/findMany')).status).toBe(403);
+  });
   it('does not accept collection grants in place of the bound business action', async () => {
     await grantOrders({ recordAccess: ['allRecords'] });
     expect(

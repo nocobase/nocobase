@@ -2106,7 +2106,22 @@ export function normalizeKeyPermissions(
       const prior = groups.get(key);
       groups.set(key, {
         resource,
-        actions: [...(prior?.actions ?? []), { ...entry, action }],
+        actions: [
+          ...(prior?.actions ?? []),
+          {
+            ...entry,
+            action,
+            ...(entry.policy && resource.type === 'resource'
+              ? {
+                  policy: authz.resources.normalizePolicy(
+                    resource.id,
+                    action,
+                    entry.policy,
+                  ),
+                }
+              : {}),
+          },
+        ],
       });
       const ids = targets.get(grant.resource.id) ?? new Set<string>();
       ids.add(resource.id);

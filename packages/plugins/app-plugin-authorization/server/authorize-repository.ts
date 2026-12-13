@@ -1,4 +1,5 @@
 import {
+  AuthorizationDeniedError,
   dataScopeTarget,
   type AuthorizationEnv,
   type CompositeResourceActions,
@@ -110,16 +111,22 @@ export function createCompositeRepositoryAuthorization<
 
     const authorize = async (): Promise<void> => {
       if (unified) {
-        const policy = await context.var.authz.policy({
-          resource: { type: 'resource', id: resource },
-          action: binding.action,
-        });
-        addRepositoryRequestConstraint(context, {
-          repository,
-          action: method as RepositoryApiAction,
-          collection: binding.collection,
-          policy,
-        });
+        try {
+          const policy = await context.var.authz.policy({
+            resource: { type: 'resource', id: resource },
+            action: binding.action,
+          });
+          addRepositoryRequestConstraint(context, {
+            repository,
+            action: method as RepositoryApiAction,
+            collection: binding.collection,
+            policy,
+          });
+        } catch (error) {
+          if (!(error instanceof AuthorizationDeniedError)) throw error;
+          context.res = denied(context, repository + '/' + method);
+          return;
+        }
         await next();
         return;
       }

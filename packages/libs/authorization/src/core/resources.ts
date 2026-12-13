@@ -19,7 +19,9 @@ export interface AuthorizationSurface {
   readonly agentDefaultVisible?: boolean;
   readonly beforeAuthorize?: (input: {
     actor: AuthorizationIdentity;
-    authz: AuthorizationContext;
+    authz: AuthorizationContext & {
+      can(check: AccessCheck, actor: AuthorizationIdentity): Promise<boolean>;
+    };
   }) =>
     | { allow: boolean; reason?: string }
     | Promise<{ allow: boolean; reason?: string }>;
@@ -256,6 +258,29 @@ export class ResourceRegistry {
   }
   getAction(id: string, action: string): CompositeResourceAction | undefined {
     return this.registry.getAction(id, action);
+  }
+  /** Resolve the one-slot grant builder shorthand before comparing or enforcing a credential scope. */
+  normalizePolicy(
+    id: string,
+    action: string,
+    policy: import('./grants.js').AuthorizationPolicy,
+  ): import('./grants.js').AuthorizationPolicy {
+    const bindings = this.getAction(id, action)?.dataScopes;
+    const scopes = policy.scopes;
+    if (
+      bindings?.length !== 1 ||
+      bindings[0].key === id ||
+      !scopes ||
+      typeof scopes !== 'object' ||
+      Array.isArray(scopes) ||
+      Object.keys(scopes).length !== 1 ||
+      !Object.hasOwn(scopes, id)
+    )
+      return policy;
+    return {
+      ...policy,
+      scopes: { [bindings[0].key]: Reflect.get(scopes, id) as unknown },
+    };
   }
   validateGrant(grant: CompositeResourceGrantInput): string | undefined {
     return this.registry.validateGrant(grant);

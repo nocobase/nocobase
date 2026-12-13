@@ -29,6 +29,7 @@ export interface AuthorizationPluginSetup<TConnection = unknown> {
   readonly routes: AuthorizationRouteRegistry;
   use(middleware: AuthorizationMiddleware): void;
   middleware(): MiddlewareHandler<AuthorizationEnv>;
+  guard: import('./authorization.js').Authorization['guard'];
 }
 
 export interface AuthorizationPlugin<
