@@ -382,7 +382,7 @@ export class ManagedScopes {
           .map(([appId]) => appId);
         const { deployments, rejected, removed } = await reconcile(
           set.deployments,
-          owned,
+          set.rotationRecovery === true ? [] : owned,
           (spec) =>
             this.ownershipIssue(scope.id, spec.appId) ??
             this.backendIssue(spec, scope),
@@ -614,6 +614,7 @@ export class ManagedScopes {
     );
     return {
       ...status,
+      hostId: this.hostId,
       deployments,
       ...(state
         ? { scope: { id: state.scope.id, revision: state.revision } }

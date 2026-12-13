@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   sampleHostMemory,
   type HostMemoryUsage,
@@ -200,6 +201,7 @@ export class AppRuntimeRegistry {
   private readonly startupTimeoutMs: number;
   private readonly maxPendingStarts: number;
   private pendingStarts = 0;
+  private readonly recovering = new AsyncLocalStorage<boolean>();
   private readonly loadedRevisions = new Set<string>();
   private rotationPending = false;
   private rotationReady = false;
@@ -896,6 +898,24 @@ export class AppRuntimeRegistry {
     };
   }
 
+  /** Count distinct module identities, including stopped Apps whose definition has been removed. */
+  inactiveRevisions(): number {
+    let count = this.loadedRevisions.size;
+    for (const id of this.runtimes.keys()) {
+      const definition = this.definitions.get(id);
+      if (
+        definition?.backend === 'in-process' &&
+        this.loadedRevisions.has(this.revisionKey(definition))
+      )
+        count--;
+    }
+    return count;
+  }
+
+  withoutCapacityEviction<T>(action: () => T): T {
+    return this.recovering.run(true, action);
+  }
+
   private revisionKey(definition: AppDefinition): string {
     const code = definition.code ?? definition.release;
     const server = definition.server ?? definition.api;
@@ -911,7 +931,8 @@ export class AppRuntimeRegistry {
   pauseNewRevisions(): void {
     this.rotationPending = true;
   }
-  resumeAfterRotationFailure(): void {
+  resumeAfterRotationFailure(clearPause: boolean = false): void {
+    if (clearPause) this.rotationPending = false;
     this.rotationReady = false;
   }
   isRotating(): boolean {
@@ -1362,6 +1383,7 @@ export class AppRuntimeRegistry {
     let waiting = fullReason();
     if (
       waiting &&
+      !this.recovering.getStore() &&
       this.evictIdleOnCapacity &&
       (!shared ||
         !this.rotationPending ||

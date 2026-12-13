@@ -5,6 +5,10 @@ import type { Logger } from '@nocobase/logging';
 import { AppRuntimeRegistry } from '../dist/app-registry.js';
 import { deploymentSignal } from '../dist/deployment-control.js';
 import { activateForRequest } from '../dist/on-demand.js';
+import {
+  rotationLimit,
+  sampleRotationPressure,
+} from '../dist/management/index.js';
 import type { IncomingMessage } from 'node:http';
 
 const registries: AppRuntimeRegistry[] = [];
@@ -660,4 +664,68 @@ it('reports why running Apps hold capacity and why a refused start waits, until 
   expect(host.lifecycle('fresh')?.waiting).toBe('recycle');
   vi.setSystemTime(Date.now() + 61_000);
   expect(host.lifecycle('fresh')?.waiting).toBeUndefined();
+});
+
+it('counts only inactive in-process revisions and requires sustained memory pressure in the same process', async () => {
+  const host = registry();
+  await host.create('a');
+  expect(host.inactiveRevisions()).toBe(0);
+  await host.evict('a');
+  expect(host.inactiveRevisions()).toBe(1);
+  const counters = {
+    ...host.getMetrics(),
+    inactiveRevisions: host.inactiveRevisions(),
+    startCapacity: {
+      canStart: false,
+      reason: 'memory' as const,
+      availableMemoryBytes: 0,
+    },
+  };
+  const enabled = { enabled: true, revision: 1 };
+  const sample = (
+    now: number,
+    previous?: ReturnType<typeof sampleRotationPressure>,
+  ) => sampleRotationPressure(enabled, 'a', counters, now, previous);
+  const first = sample(0);
+  expect(sample(9999, first)?.count).toBe(1);
+  const second = sample(10000, first);
+  expect(sample(20000, second)?.count).toBe(3);
+  expect(
+    sampleRotationPressure(enabled, 'b', counters, 20000, second)?.count,
+  ).toBe(1);
+  expect(
+    sampleRotationPressure(
+      { ...enabled, enabled: false },
+      'a',
+      counters,
+      20000,
+      second,
+    ),
+  ).toBeUndefined();
+  for (const override of [
+    { inactiveRevisions: 0 },
+    { rotationPending: true },
+    { startCapacity: host.startCapacity() },
+    {
+      startCapacity: {
+        ...counters.startCapacity,
+        reason: 'maxActiveApps' as const,
+      },
+    },
+  ])
+    expect(
+      sampleRotationPressure(
+        enabled,
+        'a',
+        { ...counters, ...override },
+        20000,
+        second,
+      ),
+    ).toBeUndefined();
+  await host.ensureActive('a');
+  expect(host.inactiveRevisions()).toBe(0);
+  expect(rotationLimit([0], 899999)).toBe('cooldown');
+  expect(rotationLimit([0], 900000)).toBeUndefined();
+  expect(rotationLimit([0, 900000], 3599999)).toBe('limit');
+  expect(rotationLimit([0, 900000], 3600000)).toBeUndefined();
 });

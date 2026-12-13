@@ -114,6 +114,8 @@ export interface HostDeploymentSet {
   scope?: HostScope;
   /** Opt in to per-deployment preflight failures on restore. Apply ignores this option. */
   partial?: boolean;
+  /** Scoped partial recovery only. Preserve omitted Apps and never evict another runtime to admit a start. */
+  rotationRecovery?: boolean;
 }
 
 export type HostRejectedDeploymentCode =
@@ -172,6 +174,7 @@ export interface HostRuntimeCounters {
   memory?: import('../memory.js').HostMemoryUsage;
   /** Capacity for one additional cold in-process App, when reported by the Host. */
   startCapacity?: import('../memory.js').HostStartCapacity;
+  inactiveRevisions?: number;
   rotationPending?: boolean;
   /** How many Apps may run or start at once (`maxActiveApps`); null when nothing limits it. */
   maxActiveApps?: number | null;
@@ -196,6 +199,8 @@ export interface HostRuntime {
 }
 
 export interface HostStatus {
+  /** Process identity on a managed status query. */
+  hostId?: string;
   mode: AppHostMode;
   runtime: HostRuntime;
   ready: boolean;

@@ -205,7 +205,10 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
   };
   const rejectedWake = new RejectedWakeGuard();
   const manager = new HostManager({
-    closeRequests: () => server.closeAllConnections(),
+    closeRequests: () => {
+      server.closeAllConnections();
+      for (const socket of upgrades) socket.destroy();
+    },
     logger,
     mode,
     registry,
@@ -314,6 +317,7 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
     }
   };
 
+  const upgrades = new Set<Duplex>();
   const server = createServer((req, res) => {
     const release = registry.enterRequest();
     if (!release) {
@@ -338,6 +342,11 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
       rejectWebSocketUpgrade(socket, 503, new Headers({ 'retry-after': '2' }));
       return;
     }
+    upgrades.add(socket);
+    socket.once('close', () => {
+      upgrades.delete(socket);
+      release();
+    });
     const upgradePromise = dispatchAppWebSocket(
       req,
       socket,
@@ -346,7 +355,7 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
       onDemand,
       rejectedWake,
     );
-    void upgradePromise.finally(release).catch((error: unknown) => {
+    void upgradePromise.catch((error: unknown) => {
       logger.error({ err: error }, 'WebSocket upgrade failed');
       rejectWebSocketUpgrade(
         socket,
