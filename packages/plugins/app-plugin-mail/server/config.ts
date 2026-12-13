@@ -99,6 +99,28 @@ export const mailEnvironmentMappings: Readonly<
 export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
   defaults: DEFAULT_MAIL_CONFIG,
   env: mailSectionEnvironmentMappings,
+  writable: ['automaticSyncIntervalMs', 'syncBatchSize', 'logRetentionDays'],
+  apply: 'restart',
+  validate(value, context) {
+    for (const [path, resolve] of [
+      ['automaticSyncIntervalMs', resolveMailAutomaticSyncIntervalFromMs],
+      ['syncBatchSize', resolveMailSyncBatchSize],
+      ['logRetentionDays', resolveLogRetentionDays],
+    ] as const) {
+      try {
+        if (typeof value[path] !== 'number') {
+          context.error(path, 'must be a number.');
+          continue;
+        }
+        resolve(value[path]);
+      } catch (error) {
+        context.error(
+          path,
+          error instanceof Error ? error.message : 'Invalid integer.',
+        );
+      }
+    }
+  },
 });
 
 /**
@@ -245,19 +267,7 @@ export function resolveMailConfig(value: unknown): MailConfig {
     configuredSyncBatchSize ?? DEFAULT_MAIL_CONFIG.syncBatchSize;
   resolveMailSyncBatchSize(syncBatchSize);
 
-  const configuredLogRetentionDays = value.logRetentionDays;
-  if (
-    configuredLogRetentionDays !== undefined &&
-    (typeof configuredLogRetentionDays !== 'number' ||
-      !Number.isSafeInteger(configuredLogRetentionDays) ||
-      configuredLogRetentionDays < 0)
-  ) {
-    throw new TypeError(
-      'Mail configuration at "mail.logRetentionDays" must be a non-negative integer.',
-    );
-  }
-  const logRetentionDays =
-    configuredLogRetentionDays ?? DEFAULT_MAIL_CONFIG.logRetentionDays;
+  const logRetentionDays = resolveLogRetentionDays(value.logRetentionDays);
 
   return {
     oauthCallbackUrl,
@@ -410,6 +420,20 @@ function isMailLoopbackHost(hostname: string): boolean {
   return MAIL_LOOPBACK_HOSTS.has(
     hostname.replace(/^\[|\]$/g, '').toLowerCase(),
   );
+}
+
+function resolveLogRetentionDays(configuredLogRetentionDays: unknown): number {
+  if (
+    configuredLogRetentionDays !== undefined &&
+    (typeof configuredLogRetentionDays !== 'number' ||
+      !Number.isSafeInteger(configuredLogRetentionDays) ||
+      configuredLogRetentionDays < 0)
+  ) {
+    throw new TypeError(
+      'Mail configuration at "mail.logRetentionDays" must be a non-negative integer.',
+    );
+  }
+  return configuredLogRetentionDays ?? DEFAULT_MAIL_CONFIG.logRetentionDays;
 }
 
 export function resolveMailSyncBatchSize(value?: number): number {

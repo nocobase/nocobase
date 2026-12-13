@@ -44,11 +44,12 @@ export class I18nProvider<
   public readonly name: string = 'i18n';
 
   public override register(): void {
-    const config = this.app.config.get<AppI18nConfig>('i18n');
-    this.app.container.instance(
-      i18nToken,
-      new I18nRuntime({ defaultLocale: config?.defaultLocale ?? 'en-US' }),
-    );
+    this.app.container.singleton(i18nToken, () => {
+      const config = this.app.config.get<AppI18nConfig>('i18n');
+      return new I18nRuntime({
+        defaultLocale: config?.defaultLocale ?? 'en-US',
+      });
+    });
   }
 }
 

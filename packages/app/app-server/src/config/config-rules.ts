@@ -220,7 +220,11 @@ export function variantOf(
   return fallback;
 }
 
-/** Explain why an existing configuration leaf cannot be changed through runtime configuration. */
+export function isFixedPath(path: string): boolean {
+  return path.length > 0 && !path.includes('*');
+}
+
+/** Explain why a configuration leaf cannot be changed through runtime configuration. */
 export function readonlyReason(
   rules: ConfigRules,
   path: string,
@@ -229,7 +233,15 @@ export function readonlyReason(
   const variant = variantOf(rules, context.value, path);
   const value = configValueAt(context.value, path);
   if (
-    value === undefined ||
+    (value === undefined &&
+      (!isFixedPath(path) ||
+        !rules.writable.includes(path) ||
+        variant?.status === 'entry' ||
+        prefixes(path, false).some((parent) => {
+          const ancestor = configValueAt(context.value, parent);
+          return ancestor !== undefined && !isConfigMapping(ancestor);
+        }))) ||
+    variant?.status === 'unknown' ||
     typeof value === 'function' ||
     isConfigMapping(value) ||
     variant?.status === 'residual'

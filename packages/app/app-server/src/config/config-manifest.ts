@@ -16,7 +16,7 @@ import {
   type AppConfigField,
 } from './define-app-config.js';
 
-export interface ConfigManifestPath extends AppConfigField {
+export interface ConfigManifestPath extends Omit<AppConfigField, 'type'> {
   /** Dotted path relative to its section. */
   readonly path: string;
   readonly type:
@@ -129,8 +129,9 @@ export function buildConfigManifest(
             envByPath.set(path, entries);
             if (!paths.has(path)) paths.set(path, 'unknown');
           }
-          for (const path of Object.keys(rules.fields ?? {})) {
-            if (!paths.has(path)) paths.set(path, 'unknown');
+          for (const [path, field] of Object.entries(rules.fields ?? {})) {
+            if (!paths.has(path) || paths.get(path) === 'unknown')
+              paths.set(path, field.type ?? 'unknown');
           }
           const visiblePath = (path: string) => {
             const parts = path.split('.');

@@ -38,6 +38,8 @@ export type ConfigValidator<T> = (
 
 /** Documentation for a dotted field path relative to its section. */
 export interface AppConfigField {
+  /** Editor type for a scalar without a default value. Validation still belongs to the section. */
+  readonly type?: 'string' | 'number' | 'boolean';
   readonly description?: string;
   readonly enum?: readonly unknown[];
   readonly examples?: readonly unknown[];

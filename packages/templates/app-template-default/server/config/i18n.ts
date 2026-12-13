@@ -7,6 +7,23 @@ import type { AppI18nConfig } from '@nocobase/app-server/i18n';
 
 const i18n: AppConfigFactory<AppI18nConfig> = defineAppConfig({
   defaults: { defaultLocale: 'en-US' },
+  writable: ['defaultLocale'],
+  apply: 'restart',
+  validate({ defaultLocale }, context) {
+    try {
+      if (
+        typeof defaultLocale === 'string' &&
+        Intl.getCanonicalLocales(defaultLocale).length === 1
+      )
+        return;
+    } catch {
+      // Invalid language tags throw a RangeError.
+    }
+    context.error(
+      'defaultLocale',
+      'Use a valid locale such as en-US or zh-CN.',
+    );
+  },
   fields: {
     defaultLocale: {
       description:

@@ -142,9 +142,18 @@ export async function runConfigGet(
   } else {
     for (const key of options.paths) {
       const value = valueAt(config.effective, key);
-      if (value === undefined) missing.add(key);
-      else visit(key, value);
+      if (value === undefined && !described.has(key)) missing.add(key);
+      else visit(key, value ?? null);
     }
+  }
+  // Optional leaves have no entry in the effective tree until their first write.
+  for (const [key, item] of described) {
+    if (item.value !== null || items.has(key)) continue;
+    if (
+      !options.paths.length ||
+      options.paths.some((path) => key === path || key.startsWith(path + '.'))
+    )
+      visit(key, null);
   }
   const explain =
     options.explain && config.layers

@@ -290,6 +290,7 @@ it('denies real subscriptions and revokes delivery after subject visibility chan
     for: () => ({ can: async () => true }),
   } as never);
   const provider = new AgentsProvider({
+    config: { get: () => undefined },
     container,
     consoleLogStream: 'stderr',
   } as unknown as AppPluginApplication);

@@ -63,6 +63,7 @@ import { buildConfigManifest, type ConfigManifest } from './config-manifest.js';
 import {
   configValueAt,
   isConfigMapping,
+  isFixedPath,
   isSecret,
   matchApply,
   matchesConfigPath,
@@ -888,13 +889,17 @@ export class AppConfig {
       const knownValue = configValueAt(knownValues, key);
       const [section, ...parts] = key.split('.');
       const rules = this.sections.get(section) ?? noRules;
+      const relative = parts.join('.');
+      const sectionValue = configValueAt(knownValues, section);
+      // Existing overrides survive a deployment lock. An absent leaf needs an explicit declaration.
       if (
-        knownValue === undefined ||
+        (knownValue === undefined &&
+          readonlyReason(rules, relative, { value: sectionValue }) !==
+            undefined) ||
         isConfigMapping(knownValue) ||
         typeof knownValue === 'function' ||
         rules.bootstrap ||
-        variantOf(rules, configValueAt(knownValues, section), parts.join('.'))
-          ?.status === 'selector'
+        variantOf(rules, sectionValue, relative)?.status === 'selector'
       ) {
         warnings.push(
           warning(
@@ -1221,10 +1226,12 @@ export class AppConfig {
       const value = configStoreValue(change.value);
       const original = configValueAt(known, change.path);
       if (
-        original !== null &&
-        (value === null ||
-          typeof original !== typeof value ||
-          Array.isArray(original) !== Array.isArray(value))
+        (original === undefined && Array.isArray(value)) ||
+        (original !== undefined &&
+          original !== null &&
+          (value === null ||
+            typeof original !== typeof value ||
+            Array.isArray(original) !== Array.isArray(value)))
       ) {
         throw new ConfigStoreError(
           'CONFIG_TYPE_MISMATCH',
@@ -1437,9 +1444,6 @@ export class AppConfig {
     );
     return (
       readonlyReason(rules, relative, { value: sectionValue }) ??
-      (variantOf(rules, sectionValue, relative)?.status === 'unknown'
-        ? 'unknownPath'
-        : undefined) ??
       (lockedPaths.some(
         (pattern) =>
           matchesConfigPath(pattern, path) ||
@@ -1494,14 +1498,39 @@ export class AppConfig {
                 Object.entries(value).map(([key, entry]) => [key, mask(entry)]),
               )
             : value;
-    const paths = [
-      ...new Set(
-        [...leafEntries(shown), ...leafEntries(shownRunning)].map(
-          ([path]) => path,
-        ),
+    const paths = new Set(
+      [...leafEntries(shown), ...leafEntries(shownRunning)].map(
+        ([path]) => path,
       ),
-    ];
-    return paths.map((path): AppConfigItem => {
+    );
+    // Only literal declarations can add paths to the redacted trees. Never expand a wildcard from raw keys.
+    for (const [section, rules] of this.sections) {
+      for (const relative of [
+        ...Object.keys(rules.fields ?? {}),
+        ...rules.writable,
+      ]) {
+        if (!isFixedPath(relative)) continue;
+        const path = `${section}.${relative}`;
+        if (paths.has(path)) continue;
+        const variant = variantOf(
+          rules,
+          configValueAt(knownValues, section),
+          relative,
+        );
+        if (variant && variant.status !== 'field' && variant.status !== 'alias')
+          continue;
+        const value = configValueAt(desiredValues, path);
+        if (
+          value === undefined ||
+          (rules.writable.includes(relative) &&
+            (typeof value === 'boolean' ||
+              typeof value === 'number' ||
+              typeof value === 'string'))
+        )
+          paths.add(path);
+      }
+    }
+    return [...paths].map((path): AppConfigItem => {
       const [section, ...parts] = path.split('.');
       const rules = this.sections.get(section) ?? noRules;
       const desiredRaw = configValueAt(desiredValues, path);
@@ -1531,21 +1560,23 @@ export class AppConfig {
         (hidden && variable !== 'hostedPolicy' ? 'shadowedByEnv' : undefined);
       // A setting waiting for a restart keeps its running value until then; the value after the restart is separate.
       const waiting =
-        pending.has(path) &&
-        runningRaw !== undefined &&
-        !isDeepStrictEqual(runningRaw, desiredRaw);
+        pending.has(path) && !isDeepStrictEqual(runningRaw, desiredRaw);
       return {
         path,
         type:
-          raw === null
-            ? 'null'
-            : Array.isArray(raw)
-              ? 'array'
-              : isConfigMapping(raw)
-                ? 'object'
-                : (typeof raw as 'string' | 'number' | 'boolean'),
-        value: reveal(runningRaw === undefined ? shown : shownRunning),
-        ...(waiting ? { pendingValue: reveal(shown) } : {}),
+          raw === undefined
+            ? (rules.fields?.[parts.join('.')]?.type ?? 'null')
+            : raw === null
+              ? 'null'
+              : Array.isArray(raw)
+                ? 'array'
+                : isConfigMapping(raw)
+                  ? 'object'
+                  : (typeof raw as 'string' | 'number' | 'boolean'),
+        value: runningRaw === undefined ? null : reveal(shownRunning),
+        ...(waiting
+          ? { pendingValue: desiredRaw === undefined ? null : reveal(shown) }
+          : {}),
         source: origin.source,
         ...(origin.source === 'deployment'
           ? { sourceName: origin.sourceName }

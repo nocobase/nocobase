@@ -5,6 +5,41 @@ function: Runtime configuration API and store commands
 ```json
 [
   {
+    "key": "configuration-api.optional-scalar",
+    "title": "An administrator sets and resets an optional API timeout",
+    "expected": "The unset timeout appears with a null value. Saving a valid duration shows it as pending restart and resetting it removes the override."
+  },
+  {
+    "key": "configuration-api.live-branding",
+    "title": "An administrator changes the application title and tab icon",
+    "expected": "The next page load uses the new title and icon without restarting the server."
+  },
+  {
+    "key": "configuration-api.rate-limit-pair",
+    "title": "An administrator sets an API rate limit",
+    "expected": "A partial limit identifies the missing field. Saving both the maximum and window schedules the limit for restart."
+  },
+  {
+    "key": "configuration-api.deployment-policy",
+    "title": "An administrator tries to override a deployment setting",
+    "expected": "The store refuses changes to backend connections, sign-in availability, system settings availability and locked paths."
+  },
+  {
+    "key": "configuration-api.retention",
+    "title": "An administrator changes retention for completed agent runs and archived conversations",
+    "expected": "Both retention settings take effect immediately. The next cleanup uses the new retention periods."
+  },
+  {
+    "key": "configuration-api.logging-types",
+    "title": "An administrator identifies which unset logging options can be edited",
+    "expected": "The configuration list shows the console and file switches as editable booleans and the retention and size limits as editable numbers, even when their values are null."
+  },
+  {
+    "key": "configuration-api.restart-settings",
+    "title": "An administrator updates logging outputs, the default locale, sign-up policy and mail sync limits",
+    "expected": "The saved settings are listed as pending until restart and appear as current values after restart."
+  },
+  {
     "key": "configuration-api.list-items",
     "title": "An administrator reviews the application configuration and where each value comes from",
     "expected": "`GET /api/config` lists every value with its source, deployment source name or environment variable, default value and status; secrets read [redacted] and read-only values give a reason."

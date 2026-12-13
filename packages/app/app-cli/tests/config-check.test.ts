@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { defineServerPlugin } from '@nocobase/app-server/plugins';
 import { Application } from '@nocobase/app-server/application';
 import {
   AppConfig,
@@ -157,6 +158,66 @@ async function check(
 }
 
 describe('runConfigCheck', () => {
+  it('checks plugin and provider requirements once without creating services', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS,
+      sections: { configured: defineAppConfig({ defaults: {} }) },
+    });
+    class Provider extends ServiceProvider {
+      static readonly requiredConfigSections = [
+        'readingList',
+        'configured',
+        'books',
+      ];
+      readonly name = 'reader';
+      override register() {
+        throw new Error('unexpected registration');
+      }
+    }
+    const definition = defineServerPlugin({
+      baseDir: rootDir,
+      packageName: '@example/reader',
+      requiredConfigSections: ['readingList'],
+      serviceProviders: [Provider],
+    });
+    const createApp = vi.fn();
+    const result = await runConfigCheck({
+      rootDir,
+      createApp,
+      loadRuntime: async () => ({
+        ...runtime,
+        plugins: {
+          appPackageName: 'fixture',
+          plugins: [
+            {
+              definition,
+              metadata: {
+                packageName: definition.packageName,
+                rootDir,
+                baseDir: rootDir,
+                version: '1.0.0',
+                jobLocations: [],
+              },
+            },
+          ],
+        },
+      }),
+      connect: 'never',
+    });
+    expect(createApp).not.toHaveBeenCalled();
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      ['readingList', 'books'].map((section) =>
+        expect.objectContaining({
+          code: 'config-section-missing',
+          plugin: '@example/reader',
+          section,
+          fix: expect.stringContaining('server/config/index.ts'),
+        }),
+      ),
+    );
+  });
+
   it('reports what the sections declare and what the browser receives', async () => {
     const { result } = await check({
       file: `${SECRETS}billing:\n  trialDays: -1\n`,

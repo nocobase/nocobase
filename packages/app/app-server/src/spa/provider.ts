@@ -49,10 +49,11 @@ export const spaRootRoutes: AppRootRouteContribution<SpaRoutesApplication> =
             })
           : undefined,
       indexPath: spa.indexPath,
-      clientConfig: createClientConfig(
-        app.config.get<SpaClientConfigMap>('client') ?? {},
-        { appBasePath: app.publicBasePath, apiUrl },
-      ),
+      clientConfig: () =>
+        createClientConfig(app.config.get<SpaClientConfigMap>('client') ?? {}, {
+          appBasePath: app.publicBasePath,
+          apiUrl,
+        }),
       // Computed per page so a configuration reload reaches the next page load.
       publicConfig: () =>
         createPublicConfig(
