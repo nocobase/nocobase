@@ -72,6 +72,8 @@ export interface ResourceDefinition {
   readonly description?: AuthorizationTitle;
   readonly collection?: string;
   readonly collections?: Readonly<Record<string, string>>;
+  /** Slot whose records are picked by KeyScope.objects(id). Defaults to a unique collection named id. */
+  readonly objectSlot?: string;
   readonly recordAccess?: readonly string[];
   readonly humanOnly?: AuthorizationTitle;
   readonly usedOn?: readonly (string | { page: string; linkPage?: boolean })[];
@@ -145,6 +147,19 @@ export class ResourceRegistry {
       (collections && !Object.keys(collections).length)
     )
       throw new TypeError('Declare either collection or collections');
+    if (def.objectSlot !== undefined) {
+      if (
+        !def.objectSlot.trim() ||
+        !collections ||
+        !Object.hasOwn(collections, def.objectSlot)
+      )
+        throw new TypeError(`Unknown object slot: ${id}.${def.objectSlot}`);
+    } else if (collections) {
+      const matches = Object.keys(collections).filter(
+        (slot) => collections[slot] === id,
+      );
+      if (matches.length === 1) def.objectSlot = matches[0];
+    }
     const validating = new Set<string>();
     const complete = new Set<string>();
     const validate = (name: string): void => {

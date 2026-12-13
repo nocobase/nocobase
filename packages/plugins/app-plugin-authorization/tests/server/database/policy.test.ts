@@ -2,6 +2,7 @@ import revisionMigration from '../../../database/migrations/202610150001_authori
 import {
   actionAccess,
   pageAccess,
+  type KeyScope,
   defineCompositeResource,
   defineRecordAccess,
 } from '@nocobase/authorization/core';
@@ -176,6 +177,134 @@ describe('resource policies', () => {
     });
     expect((await ctx.policy(actionAccess(ref.id, 'create'))).read).toBe(false);
   });
+
+  async function orderKey(resourceId: string): Promise<KeyScope> {
+    // A customer and the selected order have the same primary key.
+    await connection.repository('authzCustomers').createOne({
+      values: { id: 'order-1', name: 'Unrelated customer' },
+    });
+    return {
+      keyId: 'key',
+      permissions: null,
+      allows: () => true,
+      objects: (business) => (business === resourceId ? ['order-1'] : 'all'),
+      policy: () => ({
+        type: 'composite',
+        scopes: { buyer: { type: 'records', ids: ['acme'] } },
+      }),
+    };
+  }
+
+  it.each([
+    { id: 'sales.orders', objectSlot: 'order' },
+    { id: 'authzOrders', objectSlot: undefined },
+  ])(
+    'applies picked order IDs only to the order slot of $id and preserves the buyer scope',
+    async ({ id, objectSlot }) => {
+      const authz = appAuthorization();
+      const orders = authz.resources.define({
+        id,
+        title: 'Orders',
+        collections: { buyer: 'authzCustomers', order: 'authzOrders' },
+        ...(objectSlot ? { objectSlot } : {}),
+        actions: {
+          submit: {
+            scopes: [
+              { slot: 'buyer', on: 'read' },
+              { slot: 'order', on: 'update' },
+            ],
+          },
+        },
+      });
+      await createSet('submit', [
+        {
+          resource: orders,
+          actions: [
+            {
+              action: 'submit',
+              policy: {
+                type: 'composite',
+                scopes: { order: 'allRecords', buyer: 'allRecords' },
+              },
+            },
+          ],
+        },
+      ]);
+      await assign('submit', principal.id);
+      const ctx = authz.for({
+        principal,
+        keyScope: await orderKey(id),
+      });
+      const policies = await ctx.policies(actionAccess(orders.id, 'submit'));
+      const order = database
+        .repository('authzOrders')
+        .withPolicy(policies.order);
+      expect(await order.findMany()).toMatchObject([{ id: 'order-1' }]);
+      await expect(
+        order.updateOne({ filter: { id: 'order-2' }, values: { amount: 99 } }),
+      ).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
+      expect(
+        await database
+          .repository('authzCustomers')
+          .withPolicy(policies.buyer)
+          .findMany(),
+      ).toMatchObject([{ id: 'acme' }]);
+    },
+  );
+
+  it('does not infer record ownership from a legacy composite name, including for unrestricted holders', async () => {
+    const authz = appAuthorization();
+    const keyScope = await orderKey('sales.orders');
+    for (const name of ['authzOrders', 'authzCustomers'])
+      authz.database.collections.add({ name, title: name });
+    const report = authz.compositeResources.define(
+      defineCompositeResource('sales.orders', (resource) =>
+        resource.action('view', (action) =>
+          action.grant('order', quoteAccess).grant(
+            'buyer',
+            defineDatabasePermission((p) =>
+              p.collection('authzCustomers').read(['id']),
+            ),
+          ),
+        ),
+      ),
+    );
+    await createSet('report', [
+      report.grant({ view: { order: 'allRecords', buyer: 'allRecords' } }),
+    ]);
+    await assign('report', principal.id);
+    authz.permissionSets.protect({
+      owner: '@nocobase/test',
+      keys: ['superuser'],
+      unrestricted: true,
+    });
+    await createSet('superuser', []);
+    await assign('superuser', 'root');
+    for (const id of [principal.id, 'root']) {
+      const ctx = authz.for({
+        principal: { type: 'user', id },
+        keyScope,
+      });
+      const decision = await ctx.authorize({
+        resource: { type: 'composite', id: 'sales.orders' },
+        action: 'view',
+      });
+      const policies = decision.conditions!.database!;
+      expect(
+        await database
+          .repository('authzCustomers')
+          .withPolicy(policies.authzCustomers)
+          .findMany(),
+      ).toEqual([{ id: 'acme' }]);
+      expect(
+        await database
+          .repository('authzOrders')
+          .withPolicy(policies.authzOrders)
+          .count(),
+      ).toBe(2);
+    }
+  });
+
   it('composes multiple slots with field and relation permissions and branch rules', async () => {
     const authz = appAuthorization();
     const ref = authz.resources.define({
@@ -222,6 +351,18 @@ describe('resource policies', () => {
       },
     ]);
     await assign('quotes', 'alice');
+    const picked = authz.for({
+      principal,
+      keyScope: {
+        keyId: 'ambiguous',
+        permissions: null,
+        allows: () => true,
+        objects: () => ['order-1'],
+      },
+    });
+    await expect(
+      picked.policies(actionAccess(ref.id, 'submit')),
+    ).rejects.toMatchObject({ status: 403 });
     authz.constraints.add({
       id: 'rules',
       resolve: async (input) =>

@@ -268,6 +268,16 @@ export class Authorization {
     action: string,
   ): boolean {
     if (!scope.allows(resource, action)) return false;
+    if (resource.type === 'resource') {
+      const def = this.resources.get(resource.id);
+      // A picked record cannot safely be assigned to an arbitrary table.
+      if (
+        def?.collections &&
+        !def.objectSlot &&
+        scope.objects(resource.id) !== 'all'
+      )
+        return false;
+    }
     if (!scope.policy) return true;
     if (resource.type === 'resource')
       return !this.resources.validateGrant({
@@ -292,6 +302,7 @@ export class Authorization {
     const constraints = keyScopeConstraints(
       this.constraints.for(identity),
       scope,
+      this.resources,
       this.recordAccess,
     );
     const provider = this.provider.for?.(identity) ?? this.provider;
@@ -666,27 +677,7 @@ export class Authorization {
       resolve: async (input) =>
         (await grants.resolve(input)).filter(fromThisAction),
     };
-    const original = unrestrictedKey?.policy?.(
-      request.resource,
-      request.action,
-    );
-    const limits = unrestrictedKey?.objects(request.resource.id);
-    const scopes = original?.scopes;
-    const policy =
-      limits !== undefined && limits !== 'all'
-        ? {
-            type: 'composite',
-            scopes: {
-              ...Object.fromEntries(
-                (action.dataScopes ?? []).map(({ key }) => [
-                  key,
-                  { type: 'all' },
-                ]),
-              ),
-              ...(typeof scopes === 'object' && scopes !== null ? scopes : {}),
-            },
-          }
-        : original;
+    const policy = unrestrictedKey?.policy?.(request.resource, request.action);
     const policyScopes: unknown = policy?.scopes;
     const setByKey = (scopeKey: string | undefined) =>
       scopeKey !== undefined &&
@@ -865,6 +856,7 @@ function aliasScope(
 function keyScopeConstraints(
   base: AccessConstraintService,
   scope: KeyScope | undefined,
+  resources: ResourceRegistry,
   recordAccess: Pick<RecordAccessRegistry, 'get'>,
 ): AccessConstraintService {
   const policyOf = scope?.policy?.bind(scope);
@@ -881,7 +873,6 @@ function keyScopeConstraints(
         ? resolved.filter((constraint) => !counted(constraint))
         : resolved;
       if (input.scopeKey === undefined) return own;
-      const objects = scope.objects(input.resource.id);
       const selection = keyScopeSelection(
         policyOf?.(input.resource, input.action),
         input.scopeKey,
@@ -894,7 +885,14 @@ function keyScopeConstraints(
           selection: value,
         });
       if (selection) restrict(selection);
-      if (objects !== 'all') restrict({ type: 'records', ids: objects });
+      // Legacy composites have no binding between a business record source and a slot.
+      if (input.resource.type === 'resource') {
+        const def = resources.get(input.resource.id);
+        if ((def?.collection ?? def?.objectSlot) === input.scopeKey) {
+          const objects = scope.objects(input.resource.id);
+          if (objects !== 'all') restrict({ type: 'records', ids: objects });
+        }
+      }
       return [...own, ...restrictions];
     },
   };
