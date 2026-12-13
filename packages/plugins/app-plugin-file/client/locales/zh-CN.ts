@@ -39,7 +39,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     justNow: '刚刚',
     back: '返回文件存储',
     emptyDisks:
-      '尚未配置任何磁盘。请在 `config.yml` 的 `drive.disks` 下添加磁盘并重新部署。',
+      '尚未配置任何磁盘。请在 `drive.disks`（位于 `config.yml`）下添加磁盘并重新部署。',
     tabs: { disks: '存储', usages: '使用方' },
     hints: {
       title_one: '{{count}} 条提示',
@@ -147,6 +147,8 @@ const zhCN: LocaleResource<typeof enUS> = {
       all: '检查全部磁盘',
       allRunning: '正在检查磁盘…',
       runDisk: '检查 {{disk}}',
+      announce: '{{disk}}：{{result}}',
+      announceAll: '全部磁盘已检查。正常：{{ok}}；失败或未能执行：{{failed}}。',
       leftBehind: '临时文件 {{key}} 仍留在磁盘上，请手动删除。',
       stepStatus: {
         passed: '通过',

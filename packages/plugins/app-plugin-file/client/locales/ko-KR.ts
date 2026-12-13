@@ -42,7 +42,7 @@ const koKR: LocaleResource<typeof enUS> = {
     justNow: '방금',
     back: '파일 스토리지로 돌아가기',
     emptyDisks:
-      '구성된 디스크가 없습니다. `config.yml`의 `drive.disks`에 디스크를 추가하고 다시 배포하세요.',
+      '구성된 디스크가 없습니다. `drive.disks`(`config.yml` 내)에 디스크를 추가하고 다시 배포하세요.',
     tabs: { disks: '저장소', usages: '사용 기능' },
     hints: {
       title_one: '알림 {{count}}개',
@@ -151,6 +151,9 @@ const koKR: LocaleResource<typeof enUS> = {
       all: '모든 디스크 점검',
       allRunning: '디스크 점검 중…',
       runDisk: '{{disk}} 점검',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        '모든 디스크를 점검했습니다. 정상: {{ok}}, 실패 또는 실행 안 됨: {{failed}}.',
       leftBehind:
         '임시 파일 {{key}}이(가) 디스크에 남아 있습니다. 직접 삭제하세요.',
       stepStatus: {

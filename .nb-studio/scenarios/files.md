@@ -57,7 +57,8 @@ function: File upload and storage
   {
     "key": "files.check-all-disks",
     "title": "An administrator checks every storage disk at once",
-    "expected": "Each storage row shows its own check result; a disk whose check fails or cannot run shows that on its own row, and the other rows still show their results."
+    "expected": "Each storage row shows its own check result; a disk whose check fails or cannot run shows that on its own row, and the other rows still show their results. Without File storage · Check, neither Check all disks nor the row Check buttons are offered.",
+    "permission": true
   },
   {
     "key": "files.storage-refresh-failed",

@@ -151,6 +151,9 @@ const viVN: LocaleResource<typeof enUS> = {
       all: 'Kiểm tra tất cả ổ đĩa',
       allRunning: 'Đang kiểm tra ổ đĩa…',
       runDisk: 'Kiểm tra {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Đã kiểm tra tất cả ổ đĩa. Đạt: {{ok}}. Không đạt hoặc không chạy được: {{failed}}.',
       leftBehind: 'Tệp tạm {{key}} vẫn còn trên ổ đĩa. Hãy xóa thủ công.',
       stepStatus: {
         passed: 'Đạt',

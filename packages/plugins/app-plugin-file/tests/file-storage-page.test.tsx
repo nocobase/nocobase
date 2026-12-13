@@ -232,6 +232,15 @@ describe('formatting', () => {
   });
 });
 
+/** Waits until a status region, which a screen reader announces, reads `text`. */
+async function announced(text: string): Promise<void> {
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole('status').map((element) => element.textContent),
+    ).toContain(text),
+  );
+}
+
 describe('file storage page', () => {
   it('lists disks with a name link and a separate check button, and checks only that disk', async () => {
     const api = server({ storage: () => json({ data: storageView() }) });
@@ -247,6 +256,7 @@ describe('file storage page', () => {
     await waitFor(() => expect(api.checks).toHaveBeenCalledTimes(1));
     expect(api.checks).toHaveBeenCalledWith('archive');
     expect(await within(row).findByText('Read and write OK')).toBeTruthy();
+    await announced('archive: Read and write OK');
   });
 
   it('checks every disk on "Check all disks", and one failure stays on its own row', async () => {
@@ -271,6 +281,36 @@ describe('file storage page', () => {
     );
     expect(await within(archive).findByText('Read and write OK')).toBeTruthy();
     expect(within(archive).queryByRole('alert')).toBeNull();
+    await announced('All disks checked. OK: 1. Failed or not run: 1.');
+  });
+
+  it('keeps a check answered while an older refresh is still in flight', async () => {
+    let refresh: ((value: Response) => void) | undefined;
+    let reads = 0;
+    const api = server({
+      storage: () => {
+        reads += 1;
+        if (reads === 1) return json({ data: storageView() });
+        // The refresh answers last, with what the server knew before the check.
+        return new Promise<Response>((resolve) => (refresh = resolve));
+      },
+    });
+    await renderPage('/', api.fetch);
+    const row = (await screen.findByRole('link', { name: 'local' })).closest(
+      'li',
+    )!;
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(refresh).toBeDefined());
+    fireEvent.click(within(row).getByRole('button', { name: 'Check local' }));
+    expect(await within(row).findByText('Read and write OK')).toBeTruthy();
+    await act(async () => refresh!(json({ data: storageView() })));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Refresh' }),
+      ).not.toBeDisabled(),
+    );
+    expect(within(row).getByText('Read and write OK')).toBeTruthy();
+    expect(within(row).queryByText('Not checked')).toBeNull();
   });
 
   it('offers no check actions without the check grant', async () => {
@@ -447,6 +487,28 @@ describe('disk check panel', () => {
     expect(button).not.toBeDisabled();
     await act(async () => fail(new Error('timeout')));
     expect(screen.queryByText('The check could not be run.')).toBeNull();
+  });
+
+  it('announces the result of a check that ran and found a problem', async () => {
+    const check = vi.fn(() => Promise.resolve(checkResult('local', false)));
+    function Detail(): ReactElement {
+      const { t } = useTranslation(NAMESPACE);
+      return (
+        <FileStorageDiskDetail
+          name='local'
+          view={storageView()}
+          check={check}
+          t={t}
+          locale='en-US'
+        />
+      );
+    }
+    await renderWithApp(<Detail />, {
+      plugins: [file()],
+      namespace: NAMESPACE,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await announced('local: Check failed');
   });
 });
 

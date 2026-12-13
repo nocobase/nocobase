@@ -164,6 +164,9 @@ const frFR: LocaleResource<typeof enUS> = {
       all: 'Vérifier tous les disques',
       allRunning: 'Vérification des disques…',
       runDisk: 'Vérifier {{disk}}',
+      announce: '{{disk}} : {{result}}',
+      announceAll:
+        'Tous les disques ont été vérifiés. OK : {{ok}}. En échec ou non exécutés : {{failed}}.',
       leftBehind:
         'Le fichier temporaire {{key}} est toujours sur le disque. Supprimez-le manuellement.',
       stepStatus: {

@@ -270,17 +270,26 @@ function Hints({
   );
 }
 
+type CheckOutcome = 'ok' | 'failed' | 'error';
+
 /**
  * The state of the checks started from the list, by disk name, so one disk's answer never shows on another. A check
- * that fails to run marks only its own disk; an answer arriving after the list left the page is dropped.
+ * that fails to run marks only its own disk; an answer arriving after the list left the page is dropped. Each answer
+ * is announced in a status region: a single check by its disk and result, a batch by a summary once every disk answered.
  */
-function useDiskChecks(check: RunCheck | undefined): {
+function useDiskChecks(
+  check: RunCheck | undefined,
+  t: Translate,
+): {
   readonly running: ReadonlySet<string>;
   readonly failed: ReadonlySet<string>;
+  readonly announcement: string;
   readonly run: (disk: string) => Promise<void>;
+  readonly runAll: (disks: readonly string[]) => Promise<void>;
 } {
   const [running, setRunning] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [announcement, setAnnouncement] = useState('');
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -288,24 +297,56 @@ function useDiskChecks(check: RunCheck | undefined): {
       mounted.current = false;
     };
   }, []);
-  const run = useCallback(
-    async (disk: string) => {
-      if (!check) return;
+  const runOne = useCallback(
+    async (disk: string): Promise<CheckOutcome | undefined> => {
+      if (!check) return undefined;
       setRunning((set) => withItem(set, disk, true));
       setFailed((set) => withItem(set, disk, false));
-      let ok = true;
+      let outcome: CheckOutcome;
       try {
-        await check(disk);
+        outcome = (await check(disk)).ok ? 'ok' : 'failed';
       } catch {
-        ok = false;
+        outcome = 'error';
       }
-      if (!mounted.current) return;
+      if (!mounted.current) return undefined;
       setRunning((set) => withItem(set, disk, false));
-      if (!ok) setFailed((set) => withItem(set, disk, true));
+      if (outcome === 'error') setFailed((set) => withItem(set, disk, true));
+      return outcome;
     },
     [check],
   );
-  return { running, failed, run };
+  const run = useCallback(
+    async (disk: string) => {
+      const outcome = await runOne(disk);
+      if (!outcome) return;
+      setAnnouncement(
+        t('storage.check.announce', {
+          disk,
+          result: t(
+            outcome === 'ok'
+              ? 'storage.status.ok'
+              : outcome === 'failed'
+                ? 'storage.status.failed'
+                : 'storage.check.failed',
+          ),
+        }),
+      );
+    },
+    [runOne, t],
+  );
+  const runAll = useCallback(
+    async (disks: readonly string[]) => {
+      // Every disk is checked on its own: one failing does not stop the others.
+      const outcomes = await Promise.all(disks.map((disk) => runOne(disk)));
+      if (!mounted.current) return;
+      const ok = outcomes.filter((outcome) => outcome === 'ok').length;
+      setAnnouncement(
+        t('storage.check.announceAll', { ok, failed: disks.length - ok }),
+      );
+    },
+    [runOne, t],
+  );
+  return { running, failed, announcement, run, runAll };
 }
 
 function withItem(
@@ -321,8 +362,12 @@ function withItem(
 }
 
 // Columns use fractions of the card's own width, so the table never outgrows it; below that width the rows stack.
+// The table, its header and its rows share one set of columns (subgrid), so the action column is as wide as the widest
+// button in any language and every row lines up.
 const gridDisks =
-  '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_7rem] @4xl:items-center @4xl:gap-3';
+  '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.3fr)_auto] @4xl:gap-x-3';
+const gridDiskRow =
+  '@4xl:col-span-full @4xl:grid @4xl:grid-cols-subgrid @4xl:items-center';
 
 function DiskList({
   view,
@@ -335,7 +380,7 @@ function DiskList({
   readonly locale: string;
   readonly check: RunCheck | undefined;
 }): ReactElement {
-  const checks = useDiskChecks(check);
+  const checks = useDiskChecks(check, t);
   const state = resolveListState({ data: view }, view.disks.length);
   const checkingAll = view.disks.some((disk) => checks.running.has(disk.name));
   return (
@@ -346,10 +391,9 @@ function DiskList({
             variant='outline'
             busy={checkingAll}
             pendingLabel={t('storage.check.allRunning')}
-            onClick={() => {
-              // Every disk is checked on its own: one failing does not stop the others.
-              for (const disk of view.disks) void checks.run(disk.name);
-            }}
+            onClick={() =>
+              void checks.runAll(view.disks.map((disk) => disk.name))
+            }
           >
             {t('storage.check.all')}
           </PendingButton>
@@ -362,9 +406,9 @@ function DiskList({
             empty={<CodeText text={t('storage.emptyDisks')} />}
           />
         ) : (
-          <>
+          <div className={gridDisks}>
             <div
-              className={`hidden rounded-t-xl border-b bg-muted/50 px-4 py-2 text-xs font-semibold text-muted-foreground ${gridDisks}`}
+              className={`hidden rounded-t-xl border-b bg-muted/50 px-4 py-2 text-xs font-semibold text-muted-foreground ${gridDiskRow}`}
             >
               <div>{t('storage.columns.name')}</div>
               <div>{t('storage.columns.type')}</div>
@@ -376,7 +420,7 @@ function DiskList({
                 <span className='sr-only'>{t('storage.columns.actions')}</span>
               </div>
             </div>
-            <ul className='divide-y'>
+            <ul className={`divide-y ${gridDiskRow}`}>
               {view.disks.map((disk) => {
                 const count = view.usages.filter(
                   (usage) => usage.disk === disk.name,
@@ -386,7 +430,7 @@ function DiskList({
                   <li
                     key={disk.name}
                     data-disk={disk.name}
-                    className={`grid gap-1.5 px-4 py-3 text-sm last:rounded-b-xl hover:bg-muted/50 ${gridDisks}`}
+                    className={`grid gap-1.5 px-4 py-3 text-sm last:rounded-b-xl hover:bg-muted/50 ${gridDiskRow}`}
                   >
                     <div className='flex min-w-0 flex-wrap items-center gap-2'>
                       <Link
@@ -445,9 +489,12 @@ function DiskList({
                 );
               })}
             </ul>
-          </>
+          </div>
         )}
       </div>
+      <p role='status' className='sr-only'>
+        {checks.announcement}
+      </p>
     </div>
   );
 }
@@ -482,7 +529,7 @@ function DiskStatus({
   if (!disk.complete)
     return (
       <div className='space-y-0.5'>
-        <StatusBadge tone='warning'>
+        <StatusBadge tone='warning' className={cellBadge}>
           <X aria-hidden='true' />
           {t('storage.status.incomplete')}
         </StatusBadge>
@@ -493,17 +540,19 @@ function DiskStatus({
     );
   if (!disk.lastCheck)
     return (
-      <StatusBadge tone='neutral'>{t('storage.status.unchecked')}</StatusBadge>
+      <StatusBadge tone='neutral' className={cellBadge}>
+        {t('storage.status.unchecked')}
+      </StatusBadge>
     );
   return (
     <div className='space-y-0.5'>
       {disk.lastCheck.ok ? (
-        <StatusBadge tone='success'>
+        <StatusBadge tone='success' className={cellBadge}>
           <Check aria-hidden='true' />
           {t('storage.status.ok')}
         </StatusBadge>
       ) : (
-        <StatusBadge tone='warning'>
+        <StatusBadge tone='warning' className={cellBadge}>
           <X aria-hidden='true' />
           {t('storage.status.failed')}
         </StatusBadge>
@@ -574,11 +623,11 @@ function UsageList({
             </UsageCell>
             <div>
               {usage.download === 'public' ? (
-                <StatusBadge tone='warning'>
+                <StatusBadge tone='warning' className={cellBadge}>
                   {t('storage.download.public')}
                 </StatusBadge>
               ) : (
-                <StatusBadge tone='success'>
+                <StatusBadge tone='success' className={cellBadge}>
                   {t('storage.download.authenticated')}
                 </StatusBadge>
               )}
@@ -866,6 +915,7 @@ function CheckPanel({
   // left the page is dropped instead of showing on the next disk.
   const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -878,9 +928,19 @@ function CheckPanel({
   const run = () => {
     setRunning(true);
     setFailed(false);
+    setAnnouncement('');
     check(disk.name).then(
-      () => {
-        if (mounted.current) setRunning(false);
+      (answer) => {
+        if (!mounted.current) return;
+        setRunning(false);
+        setAnnouncement(
+          t('storage.check.announce', {
+            disk: disk.name,
+            result: t(
+              answer.ok ? 'storage.status.ok' : 'storage.status.failed',
+            ),
+          }),
+        );
       },
       () => {
         if (!mounted.current) return;
@@ -923,6 +983,9 @@ function CheckPanel({
           {t('storage.check.failed')}
         </p>
       )}
+      <p role='status' className='sr-only'>
+        {announcement}
+      </p>
       {result ? (
         <ol className='space-y-2' aria-live='polite'>
           {result.steps.map((step) => (
@@ -1086,6 +1149,9 @@ function CodeText({ text }: { readonly text: string }): ReactElement {
 }
 
 const codeClass = 'rounded bg-muted px-1 py-px font-mono text-xs';
+// A status inside a table cell wraps within its column instead of running into the next one.
+const cellBadge =
+  'h-auto min-h-5 max-w-full justify-start text-left whitespace-normal';
 
 function locationText(disk: StorageDisk, t: Translate): string {
   const { location } = disk;

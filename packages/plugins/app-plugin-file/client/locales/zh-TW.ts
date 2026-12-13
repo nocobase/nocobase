@@ -40,7 +40,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     justNow: '剛剛',
     back: '返回檔案儲存',
     emptyDisks:
-      '尚未設定任何磁碟。請在 `config.yml` 的 `drive.disks` 下新增磁碟並重新部署。',
+      '尚未設定任何磁碟。請在 `drive.disks`（位於 `config.yml`）下新增磁碟並重新部署。',
     tabs: { disks: '儲存', usages: '使用方' },
     hints: {
       title_one: '{{count}} 則提示',
@@ -148,6 +148,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       all: '檢查全部磁碟',
       allRunning: '正在檢查磁碟…',
       runDisk: '檢查 {{disk}}',
+      announce: '{{disk}}：{{result}}',
+      announceAll: '全部磁碟已檢查。正常：{{ok}}；失敗或未能執行：{{failed}}。',
       leftBehind: '暫存檔 {{key}} 仍留在磁碟上，請手動刪除。',
       stepStatus: {
         passed: '通過',

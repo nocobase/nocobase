@@ -1,5 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { CheckResult, DiskDescription } from '../../../server/storage.js';
 import type { FileStorageView } from '../../../server/storage-schemas.js';
@@ -31,11 +31,19 @@ export function useFileStorage(): FileStorageState {
     readonly data?: FileStorageView;
     readonly error?: unknown;
   }>();
+  // Checks answered while the latest read is in flight: that read may have been answered before them, so their
+  // results are kept over what it says about the same disks.
+  const checkedDuringRead = useRef(new Map<string, CheckResult>());
   useEffect(() => {
     let active = true;
+    checkedDuringRead.current = new Map();
     api.request<{ data: FileStorageView }>({ path: '/file/storage' }).then(
       (response) => {
-        if (active) setResult({ reads, data: response.data });
+        if (active)
+          setResult({
+            reads,
+            data: keepNewerChecks(response.data, checkedDuringRead.current),
+          });
       },
       (cause: unknown) => {
         if (active)
@@ -62,6 +70,7 @@ export function useFileStorage(): FileStorageState {
       });
       // The answer is this disk's new latest check: put it in place instead of reading the whole page again.
       const checked = response.data;
+      checkedDuringRead.current.set(checked.disk, checked);
       setResult((previous) =>
         previous?.data
           ? {
@@ -82,6 +91,27 @@ export function useFileStorage(): FileStorageState {
     [api],
   );
   return { data, error, loading, reload, check };
+}
+
+/** Puts each check answered during a read in place of the read's own latest check, unless the read's is newer. */
+function keepNewerChecks(
+  view: FileStorageView,
+  checks: ReadonlyMap<string, CheckResult>,
+): FileStorageView {
+  if (checks.size === 0) return view;
+  return {
+    ...view,
+    disks: view.disks.map((disk) => {
+      const checked = checks.get(disk.name);
+      if (!checked) return disk;
+      if (
+        disk.lastCheck &&
+        Date.parse(disk.lastCheck.checkedAt) > Date.parse(checked.checkedAt)
+      )
+        return disk;
+      return { ...disk, lastCheck: checked };
+    }),
+  };
 }
 
 /** `1,284`, in the reader's locale. */

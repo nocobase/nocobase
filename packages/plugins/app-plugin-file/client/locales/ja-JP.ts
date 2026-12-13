@@ -42,7 +42,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     justNow: 'たった今',
     back: 'ファイルストレージに戻る',
     emptyDisks:
-      'ディスクが設定されていません。`config.yml` の `drive.disks` にディスクを追加して再デプロイしてください。',
+      'ディスクが設定されていません。`drive.disks`（`config.yml` 内）にディスクを追加して再デプロイしてください。',
     tabs: { disks: 'ストレージ', usages: '利用機能' },
     hints: {
       title_one: '{{count}} 件のお知らせ',
@@ -152,6 +152,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       all: 'すべてのディスクを確認',
       allRunning: 'ディスクを確認中…',
       runDisk: '{{disk}} を確認',
+      announce: '{{disk}}：{{result}}',
+      announceAll:
+        'すべてのディスクを確認しました。正常: {{ok}}、失敗または未実行: {{failed}}。',
       leftBehind:
         '一時ファイル {{key}} がディスクに残っています。手動で削除してください。',
       stepStatus: {
