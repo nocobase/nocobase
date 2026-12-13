@@ -15,6 +15,7 @@ import {
   DEFAULT_FILE_UPLOAD_LIMIT,
   serverFileRepositoryManagerToken,
 } from '@nocobase/app-plugin-file/server';
+import { resolveConfigStoreType } from '@nocobase/app-server/config';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -153,7 +154,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     })();
   }
 
-  public override register(): void {
+  private validateSettings(): void {
     // Read untyped configuration too: YAML and JavaScript callers can still carry an active legacy store.
     const vectors: unknown =
       this.app.config.get<AgentsConfig>('agents')?.vectors;
@@ -177,6 +178,11 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     retryBaseDelayMs(
       this.app.config.get<AgentsConfig>('agents')?.runs?.retryBaseDelayMs,
     );
+  }
+
+  public override register(): void {
+    if (resolveConfigStoreType(this.app.config) === 'none')
+      this.validateSettings();
     this.app.container.singleton(
       onlineAgentCredentialsToken,
       () => new OnlineAgentCredentials(),
@@ -284,6 +290,8 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override async boot(): Promise<void> {
+    if (resolveConfigStoreType(this.app.config) !== 'none')
+      this.validateSettings();
     // Listed on the file storage settings page, with the disk its files go to and how many it holds.
     if (this.app.container.has(serverFileRepositoryManagerToken))
       this.app.container

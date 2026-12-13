@@ -472,12 +472,16 @@ export class Application<
       this.releaseStorage = await enterRunningApplication(this.paths);
     }
     this.registerProviders();
-    await this.registerLocales();
+    if (!this.config.attachStore) await this.registerLocales();
     await this.providerRegistry.bootAll(
       this.config.attachStore
         ? {
             first: '@nocobase/app-server/database',
-            afterFirst: () => this.attachConfigStore(),
+            afterFirst: async () => {
+              await this.attachConfigStore();
+              // The locale runtime captures the default language once, before business providers boot.
+              await this.registerLocales();
+            },
           }
         : undefined,
     );

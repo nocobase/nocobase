@@ -5,7 +5,11 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { type Caching } from '@nocobase/caching';
 import { cachingToken } from '@nocobase/app-server/caching';
 import { loggingToken } from '@nocobase/app-server/logging';
-import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
+import {
+  AppConfig,
+  createAppPaths,
+  defaultAppConfigs,
+} from '@nocobase/app-server/config';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
 import { realtimePrincipalResolverToken } from '@nocobase/app-server/realtime';
 import { Hono } from 'hono';
@@ -30,6 +34,7 @@ import {
   resolvePublicPath,
   toPublicRequest,
 } from '../../providers/authentication.js';
+import { defineAuthConfig } from '../../config.js';
 import { authenticationToken } from '../../tokens.js';
 
 describe('authentication provider', () => {
@@ -194,6 +199,43 @@ describe('authentication provider', () => {
     );
     await expect(response.text()).resolves.toBe(
       'http://localhost/main/api/auth/get-session',
+    );
+  });
+
+  it('selects password reset settings from the attached store before creating Auth', async () => {
+    const container = createDependencies();
+    const config = await createConfig();
+    config.mergeDefaults({ config: { store: { type: 'database' } } });
+    config.defineSections(
+      defaultAppConfigs({ auth: defineAuthConfig({ defaults: {} }) }).sections!,
+    );
+    const provider = new AuthenticationProvider({
+      appName: 'main',
+      publicBasePath: '/main',
+      config,
+      container,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+      router: new Hono(),
+    });
+    provider.register();
+    await config.attachStore({
+      name: 'database',
+      shared: false,
+      read: async () => ({
+        revision: '1',
+        entries: { 'auth.passwordReset.enabled': true },
+      }),
+      write: async () => {
+        throw new Error('Unexpected write');
+      },
+    });
+    await provider.boot();
+    container.resolve(authenticationToken);
+    expect(createAuthentication.mock.lastCall?.[0]?.passwordReset).toEqual({
+      enabled: true,
+    });
+    expect(config.status().warnings).not.toContainEqual(
+      expect.objectContaining({ code: 'CONFIG_READ_BEFORE_STORE' }),
     );
   });
 
