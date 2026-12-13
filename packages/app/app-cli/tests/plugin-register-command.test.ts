@@ -1,4 +1,5 @@
 import type { Config } from '@oclif/core';
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import {
   chmod,
@@ -15,7 +16,7 @@ import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { runCommand as runPackageManager } from '../src/lib/run-command.ts';
-import { loadTestConfig, runCommand } from './helpers.ts';
+import { loadTestConfig, packageRoot, runCommand } from './helpers.ts';
 
 const created: string[] = [];
 const require = createRequire(import.meta.url);
@@ -162,15 +163,23 @@ describe('app plugin register command', () => {
       appRoot,
       '--no-install',
     ]);
-    const unregistered = await runCommand(config, 'plugin:remove', [
-      'audit-log',
-      '--dir',
-      appRoot,
-      '--no-install',
-      '--dry-run',
-      '--json',
-    ]);
-    const unregisterResponse = JSON.parse(unregistered.stdout) as {
+    // Run outside the application without Vitest's module loader, as a workspace caller does.
+    const unregistered = execFileSync(
+      process.execPath,
+      [
+        path.join(packageRoot, 'bin/run.js'),
+        'plugin',
+        'remove',
+        'audit-log',
+        '--dir',
+        appRoot,
+        '--no-install',
+        '--dry-run',
+        '--json',
+      ],
+      { cwd: packageRoot, encoding: 'utf8' },
+    );
+    const unregisterResponse = JSON.parse(unregistered) as {
       result: { skillRemovals: string[]; plan: { removedFrom: string[] } };
     };
     expect(unregisterResponse).toMatchObject({

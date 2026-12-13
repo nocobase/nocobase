@@ -22,12 +22,15 @@ import type {
   UploadOneResult,
   UploadManyResult,
 } from '../shared/types.js';
+import type {
+  FileUsageDescription,
+  FileUsageStats,
+} from '../shared/storage.js';
 import { listCollectionMetadata } from './collection-metadata.js';
 import {
   FileUsageRegistry,
   type FileUsageConfig,
   type FileUsageDefinition,
-  type FileUsageDescription,
 } from './usages.js';
 
 // Resolve the Drive type through the application peer that owns the service.
@@ -202,24 +205,6 @@ export interface LocalDiskUsage {
 export interface FileDriveConfig {
   readonly default: string;
   readonly disks: Readonly<Record<string, unknown>>;
-}
-
-/** How many file records name one disk, and the sum of their `size`. */
-export interface FileDiskUsageStats {
-  readonly disk: string;
-  readonly files: number;
-  readonly bytes: number;
-}
-
-/**
- * What a file Collection holds on the disk asked about: how many records, and the sum of their `size`. `disks` breaks
- * the whole Collection down by the disk each record names, so files left on a disk the feature no longer writes to
- * stay visible instead of being counted on the new one.
- */
-export interface FileUsageStats {
-  readonly files: number;
-  readonly bytes: number;
-  readonly disks: readonly FileDiskUsageStats[];
 }
 
 /** The part of the database configuration that names its connections. */

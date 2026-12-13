@@ -34,6 +34,11 @@ function: Application setup and operations
     "permission": true
   },
   {
+    "key": "application-tools.remove-plugin",
+    "title": "开发者从应用目录外移除指定应用中不再使用的插件",
+    "expected": "命令报告已移除该插件，指定应用的依赖和注册列表中不再包含它，其他插件保持注册。"
+  },
+  {
     "key": "application-tools.eject-auth-page",
     "title": "An app developer replaces an authentication or access settings page",
     "expected": "The original settings address displays the application's customized fields while loading the plugin's settings data.",

@@ -1,8 +1,6 @@
 import { z } from 'zod';
 
-import type { CheckResult, DiskDescription } from './storage.js';
-import type { FileUsageStats } from './repository.js';
-import type { FileUsageDescription } from './usages.js';
+import type { CheckResult, FileStorageView } from '../shared/storage.js';
 
 // Schemas of the file storage routes in the API document at `/api/swagger/docs`. The responses are annotated with the
 // types the handlers build, so the document cannot drift from what is sent.
@@ -57,9 +55,7 @@ export const CheckResultSchema: z.ZodType<CheckResult> = z
   })
   .meta({ ref: 'FileStorageCheckResult' });
 
-const diskSchema: z.ZodType<
-  DiskDescription & { readonly lastCheck: CheckResult | null }
-> = z.object({
+const diskSchema: z.ZodType<FileStorageView['disks'][number]> = z.object({
   name: z.string(),
   driver: z.enum(['fs', 's3', 'oss', 'custom']),
   location: z
@@ -115,9 +111,7 @@ const diskSchema: z.ZodType<
 
 const count = z.number().int().nonnegative();
 
-const usageSchema: z.ZodType<
-  FileUsageDescription & { readonly stats: FileUsageStats | null }
-> = z.object({
+const usageSchema: z.ZodType<FileStorageView['usages'][number]> = z.object({
   id: z.string(),
   title: text,
   plugin: z.string().nullable(),
@@ -148,18 +142,6 @@ const usageSchema: z.ZodType<
         "How many of the file Collection's records are on `disk` and their total size in bytes; null when they could not be counted.",
     }),
 });
-
-export interface FileStorageView {
-  readonly defaultDisk: string;
-  /** Whether the caller holds the grant to check a disk. */
-  readonly canCheck: boolean;
-  readonly disks: readonly (DiskDescription & {
-    readonly lastCheck: CheckResult | null;
-  })[];
-  readonly usages: readonly (FileUsageDescription & {
-    readonly stats: FileUsageStats | null;
-  })[];
-}
 
 export const FileStorageSchema: z.ZodType<FileStorageView> = z
   .object({

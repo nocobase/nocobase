@@ -6,13 +6,8 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ApiError } from '@nocobase/app-server/router';
 import type { AppDriveConfig, NocoBaseDriveDisk } from '@nocobase/drive';
 import { FILE_STORAGE_PAGE } from '../shared/storage-access.js';
-import {
-  describeDisks,
-  runCheck,
-  type CheckResult,
-  type ConfigProvenance,
-  type DiskDescription,
-} from './storage.js';
+import type { CheckResult, DiskDescription } from '../shared/storage.js';
+import { describeDisks, runCheck, type ConfigProvenance } from './storage.js';
 import { type MiddlewareHandler } from 'hono';
 /** The plugin's namespace: the first segment of its routes and the `domain` of its errors. */
 export const DOMAIN = 'file';

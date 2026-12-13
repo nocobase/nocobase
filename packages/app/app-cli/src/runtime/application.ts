@@ -16,7 +16,7 @@ import type { AppLocation } from './location.ts';
 let typeScriptLoaderRegistered = false;
 
 /**
- * Registers the application's `tsx` in this process, so its TypeScript can be imported.
+ * Registers the application's `tsx`, or the workspace CLI's own loader when running outside an application.
  *
  * Returns whether a loader is in place. `tsx` is an optional peer that a source application provides; when it is
  * missing this does nothing, and the import that needed it fails with Node's own error naming the file.
@@ -24,13 +24,18 @@ let typeScriptLoaderRegistered = false;
 export async function registerTypeScriptLoader(
   location: AppLocation,
 ): Promise<boolean> {
-  if (location.kind !== 'source') return false;
+  // Flag-targeted commands also run outside an application. In a workspace their server imports
+  // use .js specifiers for .ts sources, so resolve the loader from the CLI itself in that case.
+  const workspace =
+    location.kind === 'none' && import.meta.filename.endsWith('.ts');
+  if (location.kind !== 'source' && !workspace) return false;
   if (typeScriptLoaderRegistered) return true;
   let entry: string;
   try {
-    entry = createRequire(path.join(location.root, 'package.json')).resolve(
-      'tsx/esm/api',
+    const require = createRequire(
+      workspace ? import.meta.url : path.join(location.root, 'package.json'),
     );
+    entry = require.resolve('tsx/esm/api');
   } catch {
     return false;
   }

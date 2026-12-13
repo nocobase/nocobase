@@ -6,6 +6,18 @@ import type {
   AppDriveDiskDefinition,
   NocoBaseDriveDisk,
 } from '@nocobase/drive';
+import type {
+  CheckResult,
+  CheckStep,
+  CheckStepName,
+  CheckStepStatus,
+  DiskDescription,
+  DiskLocation,
+  DiskProblem,
+  DiskUrls,
+  DiskVisibility,
+  SettingSource,
+} from '../shared/storage.js';
 
 /**
  * The file storage settings: what the application's `drive` configuration says about each disk, and a check that a
@@ -16,82 +28,9 @@ import type {
  * code plus the error's own `name` or `code`, never its message, which a storage SDK may fill with request details.
  */
 
-export type DiskDriver = 'fs' | 's3' | 'oss' | 'custom';
-export type DiskVisibility = 'public' | 'private';
-/** Where a setting's current value comes from. */
-export type SettingSource = 'code' | 'config' | 'default';
-/** How files on the disk are downloaded. */
-export type DiskUrls = 'application' | 'public' | 'signed';
 /** The part of `AppConfigProvenance` the description reads. */
 export interface ConfigProvenance {
   readonly source: string;
-}
-
-/** Why a disk cannot be used as configured. */
-export type DiskProblem =
-  | 'LOCATION_MISSING'
-  | 'BUCKET_MISSING'
-  | 'REGION_MISSING'
-  | 'REGION_INVALID'
-  | 'CREDENTIALS_MISSING'
-  | 'CREDENTIALS_INVALID'
-  | 'SETTINGS_INVALID'
-  | 'NOT_LOADED';
-
-export interface DiskLocation {
-  /** fs: the directory relative to the application directory; null when it lies outside it. */
-  readonly path: string | null;
-  /** fs: whether the directory lies outside the application directory. */
-  readonly outsideApp: boolean;
-  /** s3 and oss: the bucket; null when it is empty. */
-  readonly bucket: string | null;
-  readonly region: string | null;
-  /** s3: the host of a custom endpoint; oss: the host of its custom domain. Never any user information. */
-  readonly endpointHost: string | null;
-}
-
-export interface DiskDescription {
-  readonly name: string;
-  readonly driver: DiskDriver;
-  readonly location: DiskLocation;
-  readonly visibility: DiskVisibility | null;
-  readonly maxFileSizeMb: number;
-  readonly urls: DiskUrls;
-  readonly isDefault: boolean;
-  readonly complete: boolean;
-  readonly problems: readonly DiskProblem[];
-  readonly sources: {
-    readonly driver: SettingSource;
-    readonly location: SettingSource;
-    readonly visibility: SettingSource;
-    readonly maxFileSizeMb: SettingSource;
-    /** Where the settings deciding `urls` come from: the visibility and, for a local disk, its public URL. */
-    readonly urls: SettingSource;
-  };
-}
-
-export type CheckStepName = 'write' | 'read' | 'url' | 'delete';
-export type CheckStepStatus = 'passed' | 'failed' | 'skipped';
-
-export interface CheckStep {
-  readonly step: CheckStepName;
-  readonly status: CheckStepStatus;
-  /**
-   * What the step found. `write`: the temporary file's key; `read`: the bytes compared; `url`: `APPLICATION` (the
-   * application serves the file), `PUBLIC` or `SIGNED`; `delete`: nothing.
-   */
-  readonly detail: string | null;
-  /** A fixed code naming what failed, such as `WRITE_FAILED` or `CONFIG_INCOMPLETE`. */
-  readonly reason: string | null;
-  /** The failing error's own `name` or `code`, such as `AccessDenied`, when it is a plain identifier. */
-  readonly errorName: string | null;
-}
-
-export interface CheckResult {
-  readonly disk: string;
-  readonly ok: boolean;
-  readonly checkedAt: string;
-  readonly steps: readonly CheckStep[];
 }
 
 export interface DescribeDisksInput {
