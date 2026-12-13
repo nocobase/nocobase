@@ -56,6 +56,46 @@ describe('target collection', () => {
     expect((await asset.reload()).get('title')).toBe('Desk');
   });
 
+  it('allows omitted selectors but rejects explicit empty values', async () => {
+    const assets = app.agent().resource('assets');
+    const repository = app.db.getRepository('assets');
+    const asset = await repository.create({ values: { title: 'Desk' } });
+    const key = { filterByTk: asset.id };
+    expect((await assets.get(key)).status).toBe(200);
+    expect((await assets.update({ ...key, values: { title: 'Chair' } })).status).toBe(200);
+
+    expectInvalidTarget(await assets.get({ ...key, targetCollection: '' }));
+    // The HTTP test client serializes null as an empty query value.
+    await expect(repository.findOne({ ...key, targetCollection: null })).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'INVALID_TARGET_COLLECTION',
+    });
+    for (const empty of ['', null]) {
+      expectInvalidTarget(await assets.update({ ...key, values: { __collection: empty, title: 'Changed' } }));
+    }
+    expect((await asset.reload()).get('title')).toBe('Chair');
+  });
+
+  it('rejects empty row selectors before any batch update event', async () => {
+    const assets = app.db.getRepository('assets');
+    const first = await assets.create({ values: { title: 'Desk' } });
+    const second = await assets.create({ values: { title: 'Chair' } });
+    const updated = vi.fn();
+    app.db.on('assets.afterUpdateWithAssociations', updated);
+    for (const empty of ['', null]) {
+      await expect(
+        assets.updateMany({
+          records: [
+            { id: first.id, title: 'Edited' },
+            { id: second.id, __collection: empty, title: 'Changed' },
+          ],
+        }),
+      ).rejects.toMatchObject({ statusCode: 400, code: 'INVALID_TARGET_COLLECTION' });
+    }
+    expect(updated).not.toHaveBeenCalled();
+    expect((await first.reload()).get('title')).toBe('Desk');
+  });
+
   it('preserves the row results and events of ordinary array updates', async () => {
     const assets = app.db.getRepository('assets');
     const item = await assets.create({ values: { title: 'Desk' } });
@@ -127,6 +167,41 @@ describe('target collection', () => {
       ).rejects.toMatchObject({ code: 'INVALID_TARGET_COLLECTION' });
       expect(updated).not.toHaveBeenCalled();
       expect((await first.reload()).get('title')).toBe('First');
+    });
+
+    it('allows either child selector alone and rejects conflicting or empty pairs', async () => {
+      const owner = await app.db.getRepository('owners').create({ values: {} });
+      const car = await app.db.getRepository('cars').create({ values: { ownerId: owner.id, plate: 'A' } });
+      const assets = app.agent().resource('owners.assets', owner.id);
+      const key = { filterByTk: car.id };
+      const byTarget = await assets.update({ ...key, targetCollection: 'cars', values: { plate: 'B' } });
+      expect(byTarget.status).toBe(200);
+      expect((await car.reload()).get('plate')).toBe('B');
+      const byRecord = await assets.update({ ...key, values: { __collection: 'cars', plate: 'C' } });
+      expect(byRecord.status).toBe(200);
+      expect((await car.reload()).get('plate')).toBe('C');
+
+      const updated = vi.fn();
+      app.db.on('assets.afterUpdateWithAssociations', updated);
+      for (const [targetCollection, __collection] of [
+        ['assets', 'cars'],
+        ['cars', 'assets'],
+        ['', ''],
+        ['', 'cars'],
+        ['cars', ''],
+        ['cars', null],
+      ]) {
+        expectInvalidTarget(await assets.update({ ...key, targetCollection, values: { __collection, plate: 'D' } }));
+      }
+      await expect(
+        app.db.getRepository('owners.assets', owner.id).update({
+          ...key,
+          targetCollection: null,
+          values: { __collection: 'cars', plate: 'D' },
+        }),
+      ).rejects.toMatchObject({ statusCode: 400, code: 'INVALID_TARGET_COLLECTION' });
+      expect(updated).not.toHaveBeenCalled();
+      expect((await car.reload()).get('plate')).toBe('C');
     });
 
     it('uses the association target hierarchy and keeps the owner filter', async () => {
