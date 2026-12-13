@@ -100,7 +100,7 @@ export default function RolesPage(): ReactElement {
           aria-label={t('settings.roles')}
           className='flex min-w-0 flex-col gap-2 border-b p-3 lg:border-r lg:border-b-0'
         >
-          <div className='flex min-w-0 items-center gap-2'>
+          <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <div className='min-w-0 flex-1 lg:hidden'>
               <Select
                 items={roles.map((role) => ({
@@ -131,7 +131,7 @@ export default function RolesPage(): ReactElement {
                 </SelectContent>
               </Select>
             </div>
-            <InputGroup className='hidden min-w-0 flex-1 lg:flex'>
+            <InputGroup className='order-last min-w-0 basis-full lg:order-none lg:flex-1 lg:basis-auto'>
               <InputGroupAddon>
                 <SearchIcon />
               </InputGroupAddon>
@@ -154,27 +154,7 @@ export default function RolesPage(): ReactElement {
             )}
             {current && <div className='lg:hidden'>{rowActions(current)}</div>}
           </div>
-          <div className='flex min-w-0 flex-col gap-2 lg:hidden'>
-            <InputGroup className='min-w-0'>
-              <InputGroupAddon>
-                <SearchIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                value={search}
-                placeholder={t('settings.roleSearch')}
-                aria-label={t('settings.roleSearch')}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </InputGroup>
-            <ListFeedbackActions
-              state={listState}
-              onClear={() => setSearch('')}
-              onRetry={request.reload}
-              busy={request.loading}
-            />
-            {listState !== 'ready' && <ListFeedback state={listState} />}
-          </div>
-          <div className='hidden lg:block'>
+          <div>
             <ListFeedbackActions
               state={listState}
               onClear={() => setSearch('')}
@@ -182,7 +162,7 @@ export default function RolesPage(): ReactElement {
               busy={request.loading}
             />
             <ListFeedback state={listState}>
-              <nav className='flex max-h-[60svh] flex-col gap-0.5 overflow-y-auto lg:max-h-[calc(100svh-14rem)]'>
+              <nav className='hidden max-h-[60svh] flex-col gap-0.5 overflow-y-auto lg:flex lg:max-h-[calc(100svh-14rem)]'>
                 {rows.map((role) => (
                   <div
                     key={role.key}

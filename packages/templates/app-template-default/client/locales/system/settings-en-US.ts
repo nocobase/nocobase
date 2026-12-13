@@ -51,6 +51,9 @@ const settings = {
   },
   permissionManagementDescription:
     'Set what each role can open and do, and the data it can see.',
+  roles: 'Roles',
+  newRole: 'New role',
+  editRole: 'Edit role',
   users: 'Users',
   newUser: 'New user',
   name: 'Name',

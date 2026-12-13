@@ -55,7 +55,7 @@ export interface PermissionWorkspaceSelection {
       }
     >
   >;
-  /** Composite management resources owned by each settings route, including operations without a route of their own. An initial record access applies only when a role newly enables an action. */
+  /** @deprecated Ignored: a resource names the settings pages it is used on with `usedOn`. */
   readonly settingsComposites?: Readonly<
     Record<
       string,

@@ -132,10 +132,12 @@ it('preserves the role draft on a conditional save conflict and submits the orig
                   title: 'Settings',
                   resources: [
                     {
-                      type: 'settings',
-                      id: 'authorization.permission-sets',
+                      type: 'resource',
+                      id: 'authorization.roles',
+                      surface: 'settings',
+                      pageLinks: ['settings.roles'],
                       title: 'Roles',
-                      actions: [{ name: 'read', title: 'Read roles' }],
+                      actions: [{ name: 'view', title: 'Read roles' }],
                     },
                   ],
                 },

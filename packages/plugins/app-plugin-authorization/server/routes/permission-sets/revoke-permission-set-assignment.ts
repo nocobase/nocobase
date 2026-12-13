@@ -8,7 +8,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
-  ROLES_RESOURCE_ID,
+  PERMISSION_SETS_SETTINGS,
   settingsRouteError,
   setsCollection,
   assignmentsCollection,
@@ -38,7 +38,8 @@ const authorizationRevokePermissionSetAssignment: AppApiRouteContribution<AppPlu
       describeAudit({
         operationName: auditOperationName('unassignPermissionSet'),
         action: 'assign',
-        resource: `resource:${ROLES_RESOURCE_ID}`,
+        // Audit entries keep the name they have always had, so their history reads as one.
+        resource: `settings:${PERMISSION_SETS_SETTINGS}`,
         target: (context) => ({
           source: { collection: setsCollection, key: context.req.param('key') },
           targets: [

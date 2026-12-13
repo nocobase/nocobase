@@ -10,7 +10,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
-  ROLES_RESOURCE_ID,
+  PERMISSION_SETS_SETTINGS,
   ROLE_ACTIONS,
   settingsRouteError,
   settingsSubmission,
@@ -47,7 +47,8 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
       describeAudit({
         operationName: auditOperationName('updatePermissionSet'),
         action: 'update',
-        resource: `resource:${ROLES_RESOURCE_ID}`,
+        // Audit entries keep the name they have always had, so their history reads as one.
+        resource: `settings:${PERMISSION_SETS_SETTINGS}`,
         target: (context) => ({
           collection: setsCollection,
           key: context.req.param('key'),
@@ -142,8 +143,7 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
               await bound.update(key, input, changes.expectedRevision),
             );
           },
-          () =>
-            context.var.authz.require(ROLE_ACTIONS.view),
+          () => context.var.authz.require(ROLE_ACTIONS.view),
         );
         return context.json({ data });
       },

@@ -195,15 +195,13 @@ export function RoleMembers({
     (checkHref && member.assignment.subject.type === 'user') || editable ? (
       <div className='flex shrink-0 flex-wrap items-center gap-2'>
         {checkHref && member.assignment.subject.type === 'user' && (
-          <Button
-            variant='outline'
-            size='sm'
-            render={<Link to={checkHref(member.assignment.subject.id)} />}
-            nativeButton={false}
+          <Link
+            to={checkHref(member.assignment.subject.id)}
+            className='inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-2.5 text-sm font-medium shadow-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4'
           >
             <SearchCheckIcon aria-hidden />
             {t('settings.members.checkPermissions')}
-          </Button>
+          </Link>
         )}
         {editable && (
           <Button
@@ -262,6 +260,7 @@ export function RoleMembers({
             {members.map((member) => (
               <li
                 key={member.assignment.id}
+                aria-label={member.title}
                 data-slot='role-member'
                 className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5'
               >

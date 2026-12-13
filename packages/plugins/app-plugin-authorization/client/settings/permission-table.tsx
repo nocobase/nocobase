@@ -26,7 +26,9 @@ export function PermissionTable({
   readonly empty?: ReactNode;
   readonly className?: string;
 }): ReactElement {
-  const rows = Array.isArray(children) ? children.length > 0 : Boolean(children);
+  const rows = Array.isArray(children)
+    ? children.length > 0
+    : Boolean(children);
   return (
     <div
       data-slot='permission-table'
@@ -42,9 +44,9 @@ export function PermissionTable({
           'hidden bg-muted/40 py-2 text-xs font-medium text-muted-foreground @min-[44rem]/permission-table:grid',
         )}
       >
-        {columns.map((column, index) => (
-          <span key={index}>{column}</span>
-        ))}
+        <span>{columns[0]}</span>
+        <span>{columns[1]}</span>
+        <span>{columns[2]}</span>
       </div>
       {rows ? (
         children
@@ -85,10 +87,10 @@ export function PermissionTableRow({
         )}
       </div>
       <div className='min-w-0'>{view}</div>
-      <div className='flex min-w-0 flex-wrap gap-x-5 gap-y-2'>
-        {operations}
-      </div>
-      {footer && <div className='col-span-full grid min-w-0 gap-1.5'>{footer}</div>}
+      <div className='flex min-w-0 flex-wrap gap-x-5 gap-y-2'>{operations}</div>
+      {footer && (
+        <div className='col-span-full grid min-w-0 gap-1.5'>{footer}</div>
+      )}
     </section>
   );
 }

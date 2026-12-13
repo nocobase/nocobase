@@ -45,7 +45,14 @@ function useRules(kind: DataRuleKind): readonly StoredRule[] {
       })
       .then(
         (response) => {
-          if (!request.signal.aborted) setRules(response.data);
+          if (!request.signal.aborted)
+            setRules(
+              Array.isArray(response?.data)
+                ? response.data.filter(
+                    (rule: StoredRule | undefined) => rule?.resource,
+                  )
+                : [],
+            );
         },
         () => undefined,
       );

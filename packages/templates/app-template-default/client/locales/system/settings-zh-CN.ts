@@ -49,6 +49,9 @@ const settings = {
   },
   permissionManagementDescription:
     '设置每个角色能打开的页面、能做的操作和能看到的数据。',
+  roles: '角色',
+  newRole: '新建角色',
+  editRole: '编辑角色',
   users: '用户管理',
   newUser: '新建用户',
   name: '姓名',

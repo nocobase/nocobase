@@ -482,7 +482,6 @@ export function permissionWorkspace(
     type: string;
     id: string;
     action?: string;
-    initialRecordAccess?: string;
   }): PermissionObject | undefined => {
     const key = resourceKey(resource);
     const existing = settingsObjects.find((object) => object.id === key);
@@ -535,19 +534,13 @@ export function permissionWorkspace(
         action: action.name,
         view: isView,
         scopes: (catalogResource?.dataScopes?.[action.name] ?? []).map(
-          (scope) => {
-            const initial = resource.initialRecordAccess;
-            return {
-              key: scope.key,
-              collection: scope.collection,
-              fields: scope.fields,
-              visible: false,
-              defaultValue:
-                initial && scope.recordAccess.includes(initial)
-                  ? initial
-                  : (scope.defaultValue ?? ''),
-            };
-          },
+          (scope) => ({
+            key: scope.key,
+            collection: scope.collection,
+            fields: scope.fields,
+            visible: false,
+            defaultValue: scope.defaultValue ?? '',
+          }),
         ),
       });
     }

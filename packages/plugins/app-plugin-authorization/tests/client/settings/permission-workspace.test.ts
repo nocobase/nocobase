@@ -39,6 +39,10 @@ import {
   type PermissionValue,
 } from '../../../client/components/permission-editor-model.js';
 import pluginEnUS from '../../../client/locales/en-US.js';
+import {
+  lapsedGrants,
+  withoutLapsed,
+} from '../../../client/settings/lapsed-grants.js';
 import { appWords, settingsRoutes } from '../../helpers/settings-fixture.js';
 
 // The words of this plugin's pages and of the application's own routes, as one lookup.
@@ -71,10 +75,7 @@ const guide = defineSystemSettingsRoutes([
     path: '/guide',
     auth: 'required',
     authz: GUIDE_ACCESS,
-    navigation: {
-      title: 'Fixture guide',
-      relatedSettings: ['fixture-personal', 'uninstalled-plugin'],
-    },
+    navigation: { title: 'Fixture guide' },
     componentLoader: async () => ({ default: () => null }),
   },
 ]);
@@ -185,12 +186,35 @@ const source = {
               ],
             },
             {
-              type: 'settings',
-              id: 'authorization.permission-sets',
-              title: 'Permission sets',
+              type: 'resource',
+              id: 'authorization.roles',
+              surface: 'settings',
+              pageLinks: ['settings.roles'],
+              title: 'Roles',
               actions: [
-                { name: 'read', title: 'Read' },
-                { name: 'update', title: 'Update' },
+                { name: 'view', title: 'View' },
+                {
+                  name: 'edit',
+                  title: 'Edit',
+                  risk: 'high',
+                  requires: ['view'],
+                },
+              ],
+            },
+            {
+              type: 'resource',
+              id: 'users',
+              surface: 'settings',
+              pageLinks: ['settings.users'],
+              title: 'Users',
+              actions: [
+                { name: 'view', title: 'View users', risk: 'sensitive' },
+                {
+                  name: 'assignRole',
+                  title: 'Assign roles',
+                  risk: 'high',
+                  requires: ['view'],
+                },
               ],
             },
           ],
@@ -339,7 +363,7 @@ describe('role permission workspace', () => {
   it('keeps page access separate from linked settings actions and their scopes', async () => {
     const directory = {
       type: 'resource',
-      id: 'users',
+      id: 'directory',
       surface: 'settings',
       pageLinks: ['fixture-guide'],
       title: 'Directory',
@@ -456,7 +480,7 @@ describe('role permission workspace', () => {
                     },
                   ],
                 },
-                // A composite the application does not select stays out: it selects its own with their scopes.
+                // A composite the application does not select is listed too: the server declares what there is.
                 {
                   type: 'composite',
                   id: 'unselected',
@@ -482,7 +506,9 @@ describe('role permission workspace', () => {
       risk: 'sensitive',
       humanOnly: 'Publishing is a person’s decision.',
     });
-    expect(objectOf(ws, 'Unselected')).toBeUndefined();
+    expect(objectOf(ws, 'Unselected')?.actions.map((a) => a.label)).toEqual([
+      'View',
+    ]);
     // Selecting it still decides: the application's entry is used, not the plugin's full list.
     const { workspace: selected } = await workspace(
       {
@@ -593,7 +619,7 @@ describe('role permission workspace', () => {
       ws.settings.find((item) => item.label === label);
     const roles = page(enUS.settings.permissionManagement)!;
     const sets = roles.objects.find(
-      (object) => object.id === 'settings:authorization.permission-sets',
+      (object) => object.id === 'resource:authorization.roles',
     )!;
     // Settings menus and objects appear only here, never among the business menus and objects.
     expect(
@@ -603,10 +629,9 @@ describe('role permission workspace', () => {
         ),
       ),
     ).toBe(false);
-    expect(ws.objects.some((object) => object.id.startsWith('settings:'))).toBe(
+    expect(ws.objects.some((object) => object.id.startsWith('resource:'))).toBe(
       false,
     );
-    expect(ws.objects.some((object) => object.id === 'user:*')).toBe(false);
     // Grouped by the settings home's categories; no data scopes.
     expect(roles.group).toBe('Accounts & permissions');
     expect(
@@ -616,10 +641,12 @@ describe('role permission workspace', () => {
         ),
       ),
     ).toEqual([]);
+    // The page opens Roles; the resource its `usedOn` names joins it, with the server's risks and requirements.
+    expect(roles.objects[0]?.id).toBe('page:settings.roles');
     expect(sets.actions[0]).toMatchObject({
       id: permissionRowId(
-        { type: 'settings', id: 'authorization.permission-sets' },
-        'read',
+        { type: 'resource', id: 'authorization.roles' },
+        'view',
       ),
       view: true,
     });
@@ -628,20 +655,20 @@ describe('role permission workspace', () => {
         (action) =>
           action.id ===
           permissionRowId(
-            { type: 'settings', id: 'authorization.permission-sets' },
-            'update',
+            { type: 'resource', id: 'authorization.roles' },
+            'edit',
           ),
       ),
     ).toMatchObject({ risk: 'high' });
     expect(sets.notice).toBe(enUS.settings.escalation.roles);
-    const users = page(enUS.settings.users)!.objects[0]!;
+    const users = page(enUS.settings.users)!.objects[1]!;
     expect(users.actions[0]).toMatchObject({
-      label: enUS.settings.readUsers,
+      label: 'View users',
       risk: 'sensitive',
       view: true,
     });
     expect(
-      users.actions.find((action) => action.label === enUS.settings.assignRole),
+      users.actions.find((action) => action.label === 'Assign roles'),
     ).toMatchObject({ risk: 'high' });
     // A page guarded by a page grant opens with one action, stored as that page's access and not as a menu.
     const guide = ws.settings.find((item) =>
@@ -656,14 +683,23 @@ describe('role permission workspace', () => {
         ),
       ),
     )!;
-    const personalAction = guide.objects[1]!.actions[0]!;
-    expect(guide.objects).toHaveLength(2);
+    expect(guide.objects).toHaveLength(1);
+    // A capability no settings page uses is listed last, with its actions only.
+    const personal = ws.settings.find(
+      (item) => item.id === 'standalone:settings:fixture-personal',
+    )!;
+    expect(personal).toMatchObject({
+      standalone: true,
+      group: enUS.settings.permissionEditor.noSettingsPage,
+    });
+    expect(ws.settings.at(-1)).toBe(personal);
+    const personalAction = personal.objects[0]!.actions[0]!;
     expect(personalAction).toMatchObject({
       label: 'Create personal tool',
       risk: 'high',
     });
     const personalOnly = setActionEnabled(
-      guide.objects,
+      personal.objects,
       {},
       personalAction.id,
       true,
@@ -712,6 +748,44 @@ describe('role permission workspace', () => {
         .filter((action) => action.risk)
         .some((action) => enabled[action.id]),
     ).toBe(false);
+  });
+
+  it('marks resources shown with a page only for reference, so they need not open it', async () => {
+    const { workspace: ws } = await workspace(selection, {
+      ...source,
+      sections: source.sections.map((section) =>
+        section.name !== 'administration'
+          ? section
+          : {
+              ...section,
+              subsections: section.subsections.map((sub) => ({
+                ...sub,
+                resources: [
+                  ...sub.resources,
+                  {
+                    type: 'resource',
+                    id: 'fixture.personalKeys',
+                    surface: 'settings',
+                    pageLinks: [{ page: 'settings.users', linkPage: false }],
+                    title: 'Personal keys',
+                    actions: [
+                      { name: 'create', title: 'Create a personal key' },
+                    ],
+                  },
+                ],
+              })),
+            },
+      ),
+    } as AuthorizationOptionsResponse);
+    const users = ws.settings.find(
+      (item) => item.label === enUS.settings.users,
+    )!;
+    expect(users.objects.map((object) => object.id)).toEqual([
+      'page:settings.users',
+      'resource:users',
+      'resource:fixture.personalKeys',
+    ]);
+    expect(users.unlinked).toEqual(['resource:fixture.personalKeys']);
   });
 
   it('stores what the editor shows and keeps what it does not', async () => {
@@ -1480,83 +1554,48 @@ describe('role permission workspace', () => {
   });
 });
 
-it('stores the configured record scope for a new management grant and preserves existing narrower grants', () => {
-  const resource = { type: 'composite', id: 'contracts' };
-  const detailResource = { type: 'composite', id: 'contract-contacts' };
-  const manager = defineSystemSettingsRoutes([
+it('lists stored actions nothing declares any more, and removes only the chosen ones', () => {
+  const grants: PermissionGrant[] = [
     {
-      name: 'contractsAdmin',
-      parent: SYSTEM_SETTINGS_CATEGORIES.system,
-      path: '/contracts',
-      navigation: { title: 'Contracts' },
-      authz: { resource, action: 'view' },
-      componentLoader: async () => ({ default: () => null }),
-      children: [
-        {
-          name: 'contractContactsLink',
-          path: ':id/contacts',
-          authz: { resource: detailResource, action: 'view' },
-          componentLoader: async () => ({ default: () => null }),
-        },
-      ],
+      resource: { type: 'composite', id: 'contracts' },
+      actions: [{ action: 'view' }, { action: 'legacyExport' }],
     },
     {
-      name: 'contactsAdmin',
-      parent: SYSTEM_SETTINGS_CATEGORIES.system,
-      path: '/contacts',
-      navigation: { title: 'Contacts' },
-      authz: { resource: detailResource, action: 'view' },
-      componentLoader: async () => ({ default: () => null }),
+      resource: { type: 'resource', id: 'gone' },
+      actions: [{ action: 'view' }],
     },
-  ]);
-  const { routes } = resolveAppClientContributions([
-    { source: 'application', packageName: 'fixture', routes: [manager] },
-  ]);
-  const ws = permissionWorkspace(
-    source,
-    defaultPermissionPageCatalog(routes),
-    {},
-    words,
+    // A type the catalog does not list here is not judged.
     {
-      business: [],
-      settingsComposites: {
-        contractsAdmin: [
-          { id: 'contracts', initialRecordAccess: 'allRecords' },
-        ],
-      },
-    },
-  );
-  const initial: PermissionGrant[] = [
-    {
-      resource,
-      actions: [
-        {
-          action: 'view',
-          policy: { type: 'composite', scopes: { records: 'own' } },
-        },
-      ],
+      resource: { type: 'page', id: 'elsewhere' },
+      actions: [{ action: 'access' }],
     },
   ];
-  const { draft, filters } = draftFromGrants(initial, ws);
-  const next = {
-    ...draft,
-    grants: { ...draft.grants, [contract('update')]: { scopes: {} } },
-  };
-  expect(grantsFromDraft(next, filters, initial, ws)).toEqual([
-    {
-      resource,
-      actions: [
-        ...initial[0]!.actions,
-        {
-          action: 'update',
-          policy: { type: 'composite', scopes: { records: 'allRecords' } },
-        },
-      ],
-    },
-  ]);
+  const lapsed = lapsedGrants(
+    grants,
+    source,
+    (resource) => resource.id === 'gone',
+  );
   expect(
-    ws.settings
-      .find((page) => page.label === 'Contracts')
-      ?.objects.map((object) => object.id),
-  ).toEqual(['composite:contracts']);
+    lapsed.map(({ id, label, tabOwned }) => ({ id, label, tabOwned })),
+  ).toEqual([
+    {
+      id: 'composite:contracts/legacyExport',
+      label: 'legacyExport',
+      tabOwned: false,
+    },
+    { id: 'resource:gone/view', label: 'view', tabOwned: true },
+  ]);
+  expect(lapsed[0]?.object).toBe('Contracts');
+  expect(
+    withoutLapsed(
+      grants,
+      new Set(['composite:contracts/legacyExport', 'resource:gone/view']),
+    ),
+  ).toEqual([
+    {
+      resource: { type: 'composite', id: 'contracts' },
+      actions: [{ action: 'view' }],
+    },
+    grants[2],
+  ]);
 });

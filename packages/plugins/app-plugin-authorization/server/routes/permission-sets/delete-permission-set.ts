@@ -8,7 +8,7 @@ import {
   authorizationToken,
   requireRoleAuthorization,
   roleGuard,
-  ROLES_RESOURCE_ID,
+  PERMISSION_SETS_SETTINGS,
   ROLE_ACTIONS,
   settingsRouteError,
   settingsSubmission,
@@ -40,7 +40,8 @@ const authorizationDeletePermissionSet: AppApiRouteContribution<AppPluginApplica
       describeAudit({
         operationName: auditOperationName('deletePermissionSet'),
         action: 'delete',
-        resource: `resource:${ROLES_RESOURCE_ID}`,
+        // Audit entries keep the name they have always had, so their history reads as one.
+        resource: `settings:${PERMISSION_SETS_SETTINGS}`,
         target: (context) => ({
           collection: setsCollection,
           key: context.req.param('key'),
@@ -81,8 +82,7 @@ const authorizationDeletePermissionSet: AppApiRouteContribution<AppPluginApplica
             await bound.delete(key);
             return null;
           },
-          () =>
-            context.var.authz.require(ROLE_ACTIONS.view),
+          () => context.var.authz.require(ROLE_ACTIONS.view),
         );
         return context.body(null, 204);
       },

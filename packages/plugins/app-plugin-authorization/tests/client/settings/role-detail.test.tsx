@@ -96,12 +96,19 @@ const options = {
           title: 'Authorization',
           resources: [
             {
-              type: 'settings',
-              id: 'authorization.permission-sets',
-              title: 'Permission sets',
+              type: 'resource',
+              id: 'authorization.roles',
+              surface: 'settings',
+              pageLinks: ['settings.roles'],
+              title: 'Roles',
               actions: [
-                { name: 'read', title: 'Read roles' },
-                { name: 'update', title: 'Change roles' },
+                { name: 'view', title: 'Read roles' },
+                {
+                  name: 'edit',
+                  title: 'Change roles',
+                  risk: 'high',
+                  requires: ['view'],
+                },
               ],
             },
           ],
@@ -129,6 +136,7 @@ const people = [
 function api(
   roles: PermissionSet[],
   assignments: PermissionSetAssignment[] = [],
+  session: object = { unrestricted: true, permissions: [] },
 ) {
   return vi.fn(
     ({
@@ -144,8 +152,7 @@ function api(
         ids?: readonly string[];
       };
     }) => {
-      if (path === 'authorization/permissions')
-        return { data: { unrestricted: true, permissions: [] } };
+      if (path === 'authorization/permissions') return { data: session };
       if (path === 'authorization/permissionSets/options')
         return { data: options };
       if (path === 'authorization/permissionSets') return { data: roles };
@@ -252,7 +259,9 @@ it('turns on the operations a page declares when it is checked and lists where e
   );
   expect(usedOn).toHaveTextContent(crmTitle);
   // Reports are used on no page, so they are listed last, under Other operations.
-  expect(screen.getByText(editor.otherOperations)).toBeVisible();
+  expect(
+    screen.getByRole('group', { name: editor.otherOperations }),
+  ).toBeVisible();
   // Checking the page left Customers at View only: its checkbox is partly checked.
   const customers = screen.getByRole('checkbox', {
     name: editor.selectObject.replace('{{object}}', 'Customers'),
@@ -367,11 +376,9 @@ it('adds and removes members at once and keeps the last one', async () => {
   await user.click(
     await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
   );
-  expect(await screen.findByRole('cell', { name: /Alice/ })).toBeVisible();
-  // With users only, a Type column would repeat the same word on every row.
-  expect(
-    screen.queryByRole('columnheader', { name: words.members.type }),
-  ).not.toBeInTheDocument();
+  expect(await screen.findByRole('listitem', { name: /Alice/ })).toBeVisible();
+  // With users only, the type would repeat the same word on every row.
+  expect(screen.queryByText('Users')).not.toBeInTheDocument();
   // A user member's permissions open in Permission check with the user picked.
   expect(
     screen.getByRole('link', { name: words.members.checkPermissions }),
@@ -397,24 +404,37 @@ it('adds and removes members at once and keeps the last one', async () => {
   ).toBeVisible();
   expect(assignments.map((item) => item.subject.id)).toEqual(['u1', 'u2']);
   await user.keyboard('{Escape}');
-  expect(await screen.findByRole('cell', { name: /Bob/ })).toBeVisible();
+  expect(await screen.findByRole('listitem', { name: /Bob/ })).toBeVisible();
   // Members change apart from the role's draft, which stays unchanged, so there is nothing to save.
   expect(
     screen.queryByRole('button', { name: words.reviewAndSave, exact: true }),
   ).not.toBeInTheDocument();
 
+  // Removing a member takes effect at once, so it is confirmed first.
   await user.click(
     screen.getByRole('button', {
       name: words.members.removeMember.replace('{{name}}', 'Bob'),
     }),
   );
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: words.members.remove,
+    }),
+  );
   await waitFor(() => expect(assignments).toHaveLength(1));
   await waitFor(() =>
-    expect(screen.queryByRole('cell', { name: /Bob/ })).not.toBeInTheDocument(),
+    expect(
+      screen.queryByRole('listitem', { name: /Bob/ }),
+    ).not.toBeInTheDocument(),
   );
   await user.click(
     screen.getByRole('button', {
       name: words.members.removeMember.replace('{{name}}', 'Alice'),
+    }),
+  );
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: words.members.remove,
     }),
   );
   expect(await screen.findByText(words.members.keepOne)).toBeVisible();
@@ -439,4 +459,47 @@ it('shows a tab another package registers for a role', async () => {
   });
   await user.click(await screen.findByRole('tab', { name: 'Audit' }));
   expect(await screen.findByText('Audit for sales (editable)')).toBeVisible();
+});
+
+it('offers Permission check only to a person who may open it', async () => {
+  const user = userEvent.setup();
+  const roleAction = (action: string) => ({
+    resource: { type: 'resource', id: 'authorization.roles' },
+    actions: [action],
+  });
+  const calls = api(
+    role(),
+    [
+      {
+        id: 'a-u1',
+        subject: { type: 'user', id: 'u1' },
+        permissionSet: 'sales',
+      },
+    ],
+    {
+      unrestricted: false,
+      permissions: [
+        {
+          resource: { type: 'page', id: 'settings.roles' },
+          actions: ['access'],
+        },
+        roleAction('view'),
+        roleAction('assign'),
+      ],
+    },
+  );
+  await mount(calls);
+  await user.click(
+    await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
+  );
+  expect(await screen.findByRole('listitem', { name: /Alice/ })).toBeVisible();
+  // Permission check opens to an unrestricted role only, so nobody else is sent to a page that refuses them.
+  expect(
+    screen.queryByRole('link', { name: words.members.checkPermissions }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', {
+      name: words.members.removeMember.replace('{{name}}', 'Alice'),
+    }),
+  ).toBeVisible();
 });
