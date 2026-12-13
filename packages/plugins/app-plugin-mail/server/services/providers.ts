@@ -1,4 +1,8 @@
-import { type MailProviderView } from '../../shared/mail.js';
+import {
+  type MailListProvidersOptions,
+  type MailProviderView,
+} from '../../shared/mail.js';
+import { isMailProviderEnabled } from '../config.js';
 import { type DefaultMailServiceDependencies } from './dependencies.js';
 
 export class MailProvidersService {
@@ -9,16 +13,21 @@ export class MailProvidersService {
     >,
   ) {}
 
-  public listProviders(): Promise<readonly MailProviderView[]> {
+  public listProviders(
+    options: MailListProvidersOptions = {},
+  ): Promise<readonly MailProviderView[]> {
     const registry = this.dependencies.registry;
     const listConfigs = this.dependencies.listProviderConfigs;
     if (!registry || !listConfigs) return Promise.resolve([]);
     return Promise.resolve().then(() => {
       const configuredTypes = new Set<string>();
       const providers = listConfigs().flatMap((config) => {
+        const enabled = isMailProviderEnabled(config);
+        // A switched-off entry is as good as absent, unless the overview asks for it: its type is then still to set up.
+        if (!enabled && !options.includeDisabled) return [];
         configuredTypes.add(config.type);
         const definition = registry.definition(config.type);
-        if (!definition || config.enabled === false) return [];
+        if (!definition) return [];
         try {
           return [
             {
@@ -32,6 +41,7 @@ export class MailProvidersService {
                   ? { connection: 'oauth' as const }
                   : {}),
               configured: true,
+              ...(options.includeDisabled ? { enabled } : {}),
             },
           ];
         } catch {

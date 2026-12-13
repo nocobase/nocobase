@@ -49,7 +49,8 @@ const mailGetSettingsOverview: AppApiRouteContribution<AppPluginApplication> =
         const mailConfig = config.get<MailConfig>('mail')!;
         const identity = config.get<AppIdentityConfig>('app');
         const [providers, accountCounts] = await Promise.all([
-          mail.listProviders(),
+          // Switched-off services too, so the overview shows them as such rather than leaving them out.
+          mail.listProviders({ includeDisabled: true }),
           mail.countAccountsByProvider(operationContext(context)),
         ]);
         return context.json({

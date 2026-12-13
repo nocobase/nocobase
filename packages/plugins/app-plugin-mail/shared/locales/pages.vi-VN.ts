@@ -136,6 +136,7 @@ const pagesViVN: MailPagesResource = {
         accounts: 'Tài khoản',
         source: 'Nguồn',
         attention: '{{count}} cần ủy quyền lại',
+        disabled: 'Đã tắt',
         howTo: 'Cách thêm nhà cung cấp',
         howToDescription:
           'Thêm một mục trong mail.providers của cấu hình ứng dụng và lưu các bí mật trong biến môi trường. Khởi động lại ứng dụng để áp dụng.',

@@ -83,6 +83,51 @@ const isPluginPackageName = (name) =>
     name,
   );
 
+/** The largest icon or prompt file an integration card snapshot carries, as the running application reads them. */
+const INTEGRATION_FILE_LIMIT = 64 * 1024;
+
+/** A file inside the package directory, read only while it stays there and below the size limit. */
+const readPackageFile = (packageDir, relative) => {
+  if (typeof relative !== 'string' || relative === '') return undefined;
+  try {
+    const root = fs.realpathSync(packageDir);
+    const file = fs.realpathSync(path.resolve(packageDir, relative));
+    if (!file.startsWith(root + path.sep)) return undefined;
+    if (fs.statSync(file).size > INTEGRATION_FILE_LIMIT) return undefined;
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The integration cards a plugin declares (`nocobase.integrations`), with the icon and the enable prompts it points to
+ * read now, while the package is available: a deployment does not install a development plugin, yet its card still
+ * says how to enable it.
+ */
+const integrationSnapshot = (manifest, packageDir) => {
+  const entries = manifest.nocobase?.integrations;
+  if (!Array.isArray(entries)) return undefined;
+  return entries
+    .filter((entry) => entry && typeof entry === 'object')
+    .map(({ icon, enable, ...entry }) => {
+      const iconSvg = readPackageFile(packageDir, icon);
+      const prompts = Object.entries(enable?.prompt ?? {}).flatMap(
+        ([locale, file]) => {
+          const text = readPackageFile(packageDir, file);
+          return text === undefined ? [] : [[locale, text]];
+        },
+      );
+      return {
+        ...entry,
+        ...(iconSvg === undefined ? {} : { iconSvg }),
+        ...(prompts.length > 0
+          ? { enable: { promptText: Object.fromEntries(prompts) } }
+          : {}),
+      };
+    });
+};
+
 /**
  * The other application plugins a plugin builds on, kept so a deployment can still tell which plugin another one
  * needs, with the ones marked optional still marked so. The range is `*`: a `workspace:` range means nothing outside
@@ -446,10 +491,14 @@ for (const name of Object.keys(rootPackage.devDependencies ?? {})
   const manifest = readJson(manifestPath);
   const { title, description, docs, edition, pluginPolicy } =
     manifest.nocobase ?? {};
+  const integrations = integrationSnapshot(
+    manifest,
+    path.dirname(manifestPath),
+  );
   const entries = manifest.publishConfig?.exports ?? manifest.exports ?? {};
   developmentPlugins[name] = {
     version: manifest.version,
-    nocobase: { title, description, docs, edition, pluginPolicy },
+    nocobase: { title, description, docs, edition, pluginPolicy, integrations },
     exports: Object.fromEntries(
       ['./client', './server', './cli']
         // `null` excludes a subpath, so `{ './client': null }` has no client entry.

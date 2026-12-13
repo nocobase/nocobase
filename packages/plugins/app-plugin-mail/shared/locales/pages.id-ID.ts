@@ -137,6 +137,7 @@ const pagesIdID: MailPagesResource = {
         accounts: 'Akun',
         source: 'Sumber',
         attention: '{{count}} perlu otorisasi ulang',
+        disabled: 'Dinonaktifkan',
         howTo: 'Cara menambahkan penyedia',
         howToDescription:
           'Tambahkan entri di bawah mail.providers dalam konfigurasi aplikasi dan simpan rahasia di variabel lingkungan. Mulai ulang aplikasi untuk menerapkannya.',

@@ -8,6 +8,11 @@ import {
 import { joinBasePath, normalizeBasePath } from '@nocobase/app-server/support';
 
 import { MAIL_ACCOUNTS_PAGE_PATH } from '../shared/paths.js';
+import type {
+  MailProviderConfig,
+  MailProviderIdentity,
+} from '../shared/mail.js';
+import { mailFailedPrecondition } from './services/errors.js';
 
 export interface MailProviderConfigEntry {
   readonly type: string;
@@ -99,6 +104,9 @@ export const mailEnvironmentMappings: Readonly<
 export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
   defaults: DEFAULT_MAIL_CONFIG,
   env: mailSectionEnvironmentMappings,
+  // Mail reads its services on every use, so a service the Integrations page saves, enables or disables applies at
+  // once; every other Mail setting waits for a restart.
+  apply: { 'providers.**': 'live' },
 });
 
 /**
@@ -109,6 +117,34 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
  * defaults. Once the namespace exists, malformed values are rejected with a
  * path-specific error instead of becoming an unrelated startup exception.
  */
+/**
+ * Whether an entry of `mail.providers` is in use: one written `enabled: false`, by hand or by the Integrations page,
+ * which keeps a disabled service's whole entry, is as good as absent; one without `enabled` is in use.
+ */
+export function isMailProviderEnabled(
+  entry: Pick<MailProviderConfigEntry, 'enabled'>,
+): boolean {
+  return entry.enabled !== false;
+}
+
+/**
+ * The configuration of the service an account or a new connection names, as everything that talks to the provider reads
+ * it: starting and completing an authorization, and every account's adapter. A service that is missing, of another type
+ * or switched off is unavailable, until it is there and switched on again.
+ */
+export function resolveMailProviderConfig(
+  config: Pick<MailConfig, 'providers'>,
+  provider: MailProviderIdentity,
+): MailProviderConfig {
+  const entry = config.providers[provider.name];
+  if (!entry || entry.type !== provider.type || !isMailProviderEnabled(entry))
+    throw mailFailedPrecondition(
+      'MAIL_PROVIDER_UNAVAILABLE',
+      `Mail Provider configuration "${provider.name}" is unavailable.`,
+    );
+  return { ...entry, name: provider.name };
+}
+
 export function resolveMailConfig(value: unknown): MailConfig {
   if (value === undefined) return DEFAULT_MAIL_CONFIG;
   if (!isRecord(value)) {

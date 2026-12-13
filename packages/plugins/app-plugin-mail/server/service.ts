@@ -35,6 +35,7 @@ import {
   type MailOperationContext,
   type MailOutboundAttachmentView,
   type MailPage,
+  type MailListProvidersOptions,
   type MailProviderView,
   type MailResolveDraftConflictInput,
   type MailSaveLabelInput,
@@ -87,8 +88,10 @@ export class DefaultMailService implements MailService {
     this.management = new MailManagementService(dependencies);
   }
 
-  public listProviders(): Promise<readonly MailProviderView[]> {
-    return this.providers.listProviders();
+  public listProviders(
+    options?: MailListProvidersOptions,
+  ): Promise<readonly MailProviderView[]> {
+    return this.providers.listProviders(options);
   }
 
   public async connectAccount(

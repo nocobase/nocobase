@@ -51,6 +51,45 @@ describe('Mail Provider listing', () => {
   });
 });
 
+describe('Mail Provider listing with a service switched off', () => {
+  // As the Integrations page keeps a disabled service: its whole entry, switched off.
+  const service = () =>
+    new DefaultMailService({
+      store: {} as MailStore,
+      adapters: {} as MailProviderAdapterResolver,
+      outbox: { kick: vi.fn() },
+      registry: createMailProviderRegistry().register(
+        providerDefinition('gmail', 'Gmail', 'oauth'),
+      ),
+      listProviderConfigs: () => [
+        { type: 'gmail', name: 'google', enabled: false },
+      ],
+    });
+
+  it('offers members its type to set up, as if it were not configured', async () => {
+    await expect(service().listProviders()).resolves.toEqual([
+      expect.objectContaining({
+        type: 'gmail',
+        name: 'gmail',
+        configured: false,
+      }),
+    ]);
+  });
+
+  it('lists it switched off for the settings overview, in place of its type', async () => {
+    await expect(
+      service().listProviders({ includeDisabled: true }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        type: 'gmail',
+        name: 'google',
+        configured: true,
+        enabled: false,
+      }),
+    ]);
+  });
+});
+
 function providerDefinition(
   type: string,
   label: string,

@@ -6,6 +6,47 @@ import pagesPtBR from '../../shared/locales/pages.pt-BR.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   ...pagesPtBR,
+  integrations: {
+    gmail: 'E-mail do Gmail',
+    microsoft: 'E-mail do Microsoft 365',
+    imapSmtp: 'IMAP / SMTP',
+    services: 'Services',
+    servicesCount_one: '{{count}} service',
+    servicesCount_other: '{{count}} services',
+    connectMailbox: 'Conectar minha caixa de correio',
+    servicesCount_many: '{{count}} services',
+    accounts: 'Accounts',
+    accountsCount_one: '{{count}} connected',
+    accountsCount_other: '{{count}} connected',
+    accountsCount_many: '{{count}} connected',
+    disableWarning_one:
+      '{{count}} mail account is connected through this service and stops working until it is enabled again.',
+    disableWarning_other:
+      '{{count}} mail accounts are connected through this service and stop working until it is enabled again.',
+    disableWarning_many:
+      '{{count}} mail accounts are connected through this service and stop working until it is enabled again.',
+    clientId: 'Client ID',
+    clientSecret: 'Client secret',
+    callbackUrl: 'OAuth redirect URI',
+    callbackHint:
+      "Enter this address as an authorized redirect URI in the provider's console.",
+    tenant: 'Tenant',
+    tenantHint:
+      'Leave empty to accept work, school and personal accounts (common).',
+    projectId: 'Google Cloud project ID',
+    quotaHint:
+      'Optional. Set the quota of the Cloud project when it differs from the defaults.',
+    unitsPerUser: 'Quota units per user per minute',
+    unitsPerProject: 'Quota units per project per minute',
+    incoming: 'Incoming server (IMAP)',
+    outgoing: 'Outgoing server (SMTP)',
+    host: 'Host',
+    port: 'Port',
+    secure: 'Use TLS from the start',
+    lockedBy: 'Set by the environment variable {{variable}}',
+    manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
+  },
   content: {
     tooLarge:
       'O corpo excede o limite de visualização de 16 MiB. Abra-o em sua caixa de correio original. Os anexos ainda podem ser baixados.',

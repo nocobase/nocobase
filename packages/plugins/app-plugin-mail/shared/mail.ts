@@ -942,8 +942,22 @@ export interface MailProviderView {
   readonly label: string;
   readonly capabilities: MailProviderCapabilities;
   readonly connection?: 'oauth' | 'credentials';
-  /** False when the Provider is registered but has no mail.providers entry. */
+  /** False when the Provider is registered but has no mail.providers entry in use. */
   readonly configured?: boolean;
+  /**
+   * False for an entry switched off with `enabled: false`, listed only when switched-off entries are asked for (the
+   * settings overview); members never see one among the services they can connect.
+   */
+  readonly enabled?: boolean;
+}
+
+/** What `listProviders` lists. */
+export interface MailListProvidersOptions {
+  /**
+   * Lists the entries switched off with `enabled: false` too, as `enabled: false`, for the settings overview. Without
+   * it a switched-off entry is left out as if it were not configured, so its type is offered as one to set up.
+   */
+  readonly includeDisabled?: boolean;
 }
 
 export interface NormalizedMailAttachment {
@@ -980,6 +994,8 @@ export interface MailSettingsProviderView {
   readonly capabilities: MailProviderCapabilities;
   /** `config` when `mail.providers` names it; `code` when it is only registered with `mailProviderRegistryToken`. */
   readonly source: 'config' | 'code';
+  /** False for an entry `mail.providers` keeps switched off (`enabled: false`): nobody can connect it or use it. */
+  readonly enabled: boolean;
   readonly accountCount: number;
   /** Accounts that need their owner's attention: reauthorization required or revoked. */
   readonly attentionCount: number;

@@ -1,5 +1,6 @@
 import { useRealtimeRefresh, ApiClientError } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
+import { MAIL_ACCOUNTS_CONNECT_PARAM } from '../../shared/paths.js';
 import { PageContainer } from '../components/page-container.js';
 import { FileText, Link2, Mail, PenLine, RefreshCw, Tag } from 'lucide-react';
 import {
@@ -103,6 +104,10 @@ export function MailAccountsView({
     receivedAfter: mailSyncDateMonthsAgo(1),
   }));
   const [showConnector, setShowConnector] = useState(false);
+  // Arriving with `?connect=<type>:<name>`, such as from a service's card on the Integrations page: Connect account
+  // opens on that service once the services are known, unless it is not there or cannot be connected.
+  const [connectRequest, setConnectRequest] = useState(readConnectRequest);
+  const [defaultProviderKey, setDefaultProviderKey] = useState<string>();
   const [showTemplates, setShowTemplates] = useState(false);
   const [showLabels, setShowLabels] = useState(false);
   const [showSignatures, setShowSignatures] = useState(false);
@@ -148,6 +153,23 @@ export function MailAccountsView({
   useEffect(() => {
     void Promise.resolve().then(refresh);
   }, [refresh]);
+
+  // Read once and dropped from the address at once, so a reload does not open Connect account again.
+  useEffect(dropConnectParam, []);
+  useEffect(() => {
+    if (connectRequest === undefined || loading) return;
+    const requested = providers.find(
+      (provider) =>
+        providerKey(provider) === connectRequest &&
+        provider.configured !== false,
+    );
+    void Promise.resolve().then(() => {
+      setConnectRequest(undefined);
+      if (!requested) return;
+      setDefaultProviderKey(providerKey(requested));
+      setShowConnector(true);
+    });
+  }, [connectRequest, loading, providers]);
 
   // Returning from an OAuth Provider: continue with the folder selection of the account it connected.
   const [offerFolderSelection, setOfferFolderSelection] = useState(
@@ -714,7 +736,14 @@ export function MailAccountsView({
           }
         />
       </Card>
-      <Sheet open={showConnector} onOpenChange={setShowConnector}>
+      <Sheet
+        open={showConnector}
+        onOpenChange={(open) => {
+          setShowConnector(open);
+          // Opened again from its button, it starts with nothing chosen.
+          if (!open) setDefaultProviderKey(undefined);
+        }}
+      >
         <SheetContent
           className='overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl'
           closeLabel={t('dev.closePanel', { defaultValue: 'Close' })}
@@ -788,6 +817,7 @@ export function MailAccountsView({
               ) : (
                 <MailAccountConnector
                   credentialDefaults={credentialDefaults}
+                  {...(defaultProviderKey ? { defaultProviderKey } : {})}
                   connectedAccountCount={(provider) =>
                     accounts.filter(
                       (account) =>
@@ -1327,6 +1357,24 @@ function matchesProvider(
   return (
     providerKeys === undefined || providerKeys.includes(providerKey(provider))
   );
+}
+
+/** The service the address asks Connect account to open on, as `<type>:<name>`. */
+function readConnectRequest(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (
+    new URL(window.location.href).searchParams.get(
+      MAIL_ACCOUNTS_CONNECT_PARAM,
+    ) ?? undefined
+  );
+}
+
+function dropConnectParam(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(MAIL_ACCOUNTS_CONNECT_PARAM)) return;
+  url.searchParams.delete(MAIL_ACCOUNTS_CONNECT_PARAM);
+  window.history.replaceState(window.history.state, '', url);
 }
 
 function readAuthorizationNotice(): 'success' | 'failure' | undefined {

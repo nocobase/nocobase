@@ -134,6 +134,7 @@ const pagesZhTW: MailPagesResource = {
         accounts: '帳戶',
         source: '來源',
         attention: '{{count}} 個需要重新授權',
+        disabled: '已停用',
         howTo: '如何新增提供者',
         howToDescription:
           '在應用程式設定的 mail.providers 下新增一個項目，並將密鑰保存在環境變數中。重新啟動應用程式後生效。',

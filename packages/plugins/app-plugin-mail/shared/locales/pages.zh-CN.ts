@@ -134,6 +134,7 @@ const pagesZhCN: MailPagesResource = {
         accounts: '账号',
         source: '来源',
         attention: '{{count}} 个需要重新授权',
+        disabled: '已停用',
         howTo: '如何添加服务商',
         howToDescription:
           '在应用配置的 mail.providers 下添加一项，并将密钥保存在环境变量中。重启应用后生效。',

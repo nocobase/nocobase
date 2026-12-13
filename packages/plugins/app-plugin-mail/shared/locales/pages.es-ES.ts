@@ -137,6 +137,7 @@ const pagesEsES: MailPagesResource = {
         accounts: 'Cuentas',
         source: 'Origen',
         attention: '{{count}} requieren reautorización',
+        disabled: 'Desactivado',
         howTo: 'Cómo añadir un proveedor',
         howToDescription:
           'Añade una entrada en mail.providers de la configuración de la aplicación y guarda los secretos en variables de entorno. Reinicia la aplicación para aplicarla.',

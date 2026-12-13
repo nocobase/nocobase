@@ -30,6 +30,7 @@ import type {
   MailOperationContext,
   MailOutboundAttachmentView,
   MailPage,
+  MailListProvidersOptions,
   MailProviderView,
   MailResolveDraftConflictInput,
   MailSaveLabelInput,
@@ -59,7 +60,9 @@ import type {
  * `MailProviderDefinition` rather than implementing this service.
  */
 export interface MailService {
-  listProviders(): Promise<readonly MailProviderView[]>;
+  listProviders(
+    options?: MailListProvidersOptions,
+  ): Promise<readonly MailProviderView[]>;
   startAuthorization(
     context: MailOperationContext,
     input: MailStartAuthorizationInput,

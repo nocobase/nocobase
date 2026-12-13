@@ -141,6 +141,7 @@ const pagesEnUS = {
         accounts: 'Accounts',
         source: 'Source',
         attention: '{{count}} need reauthorization',
+        disabled: 'Disabled',
         howTo: 'How to add a Provider',
         howToDescription:
           'Add an entry under mail.providers in the application configuration and keep secrets in environment variables. Restart the application to apply it.',

@@ -137,6 +137,7 @@ const pagesDeDE: MailPagesResource = {
         accounts: 'Konten',
         source: 'Quelle',
         attention: '{{count}} erfordern erneute Autorisierung',
+        disabled: 'Deaktiviert',
         howTo: 'Anbieter hinzufügen',
         howToDescription:
           'Fügen Sie in der Anwendungskonfiguration unter mail.providers einen Eintrag hinzu und bewahren Sie Geheimnisse in Umgebungsvariablen auf. Starten Sie die Anwendung neu, damit er wirksam wird.',

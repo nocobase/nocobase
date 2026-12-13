@@ -6,6 +6,43 @@ import pagesJaJP from '../../shared/locales/pages.ja-JP.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   ...pagesJaJP,
+  integrations: {
+    gmail: 'Gmail メール',
+    microsoft: 'Microsoft 365 メール',
+    imapSmtp: 'IMAP / SMTP',
+    services: 'Services',
+    servicesCount_one: '{{count}} service',
+    servicesCount_other: '{{count}} services',
+    connectMailbox: '自分のメールボックスを接続',
+    accounts: 'Accounts',
+    accountsCount_one: '{{count}} connected',
+    accountsCount_other: '{{count}} connected',
+    disableWarning_one:
+      '{{count}} mail account is connected through this service and stops working until it is enabled again.',
+    disableWarning_other:
+      '{{count}} mail accounts are connected through this service and stop working until it is enabled again.',
+    clientId: 'Client ID',
+    clientSecret: 'Client secret',
+    callbackUrl: 'OAuth redirect URI',
+    callbackHint:
+      "Enter this address as an authorized redirect URI in the provider's console.",
+    tenant: 'Tenant',
+    tenantHint:
+      'Leave empty to accept work, school and personal accounts (common).',
+    projectId: 'Google Cloud project ID',
+    quotaHint:
+      'Optional. Set the quota of the Cloud project when it differs from the defaults.',
+    unitsPerUser: 'Quota units per user per minute',
+    unitsPerProject: 'Quota units per project per minute',
+    incoming: 'Incoming server (IMAP)',
+    outgoing: 'Outgoing server (SMTP)',
+    host: 'Host',
+    port: 'Port',
+    secure: 'Use TLS from the start',
+    lockedBy: 'Set by the environment variable {{variable}}',
+    manageLink: 'Set up mail services under Integrations',
+    serviceLink: 'Open {{name}} under Integrations',
+  },
   content: {
     tooLarge:
       '本文が16 MiBの閲覧制限を超えています。元のメールボックスで開きます。添付ファイルは引き続きダウンロードできます。',

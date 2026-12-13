@@ -136,6 +136,7 @@ const pagesJaJP: MailPagesResource = {
         accounts: 'アカウント',
         source: 'ソース',
         attention: '{{count}} 件が再認証を必要としています',
+        disabled: '無効',
         howTo: 'プロバイダーの追加方法',
         howToDescription:
           'アプリケーション設定の mail.providers にエントリを追加し、シークレットは環境変数に保存します。アプリケーションを再起動すると反映されます。',

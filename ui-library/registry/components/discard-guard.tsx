@@ -74,6 +74,13 @@ function nearestScope(form: Element): Element | null {
 
 export const FORM_SUBMIT_EVENT = 'nocobase:form-submit';
 
+/**
+ * Dispatched, bubbling, by a plain `<form>` on itself once its save has succeeded and it stays open, such as the
+ * Integrations plugin's connection forms: what it shows now is saved, so it counts as unsaved again only after the
+ * user's next change. A form that never dispatches it still asks after its save, failed or not.
+ */
+export const FORM_SAVED_EVENT = 'nocobase:form-saved';
+
 const DiscardOwnerContext = createContext<{
   readonly claim: () => () => void;
 } | null>(null);
@@ -147,6 +154,13 @@ function DiscardGuard({
       const form = tracked(event.target);
       if (form && !baselinesRef.current.has(form)) editedRef.current.add(form);
     };
+    // A plain form that says it saved: forget how it was before, so the next touch takes what is saved as its start.
+    const saved = (event: Event): void => {
+      const form = tracked(event.target);
+      if (!form) return;
+      baselinesRef.current.delete(form);
+      editedRef.current.delete(form);
+    };
     const submit = (event: Event): void => {
       // Only this layer's own forms: a nested layer's save is that layer's business.
       const form = event.target;
@@ -162,18 +176,21 @@ function DiscardGuard({
     popup.addEventListener('input', edit, true);
     popup.addEventListener('change', edit, true);
     popup.addEventListener(FORM_SUBMIT_EVENT, submit);
+    popup.addEventListener(FORM_SAVED_EVENT, saved);
     return () => {
       popup.removeEventListener('keydown', touch, true);
       popup.removeEventListener('pointerdown', touch, true);
       popup.removeEventListener('input', edit, true);
       popup.removeEventListener('change', edit, true);
       popup.removeEventListener(FORM_SUBMIT_EVENT, submit);
+      popup.removeEventListener(FORM_SAVED_EVENT, saved);
     };
   }, [containerRef]);
   const isDirty = useCallback((): boolean => {
     // The save's own navigation — only a FeedbackForm reports one: leaving while its onSubmit runs. A plain `<form>`
-    // tells nobody whether its save succeeded, and no way of leaving tells it either, so after a plain form's save it
-    // still asks: one question too many rather than input lost after a failed save. Or a form inside asks its own.
+    // tells nobody whether its save succeeded unless it dispatches `FORM_SAVED_EVENT`, and no way of leaving tells it
+    // either, so after such a form's save it still asks: one question too many rather than input lost after a failed
+    // save. Or a form inside asks its own.
     if (
       [...savingRef.current].some((form) => form.isConnected) ||
       ownersRef.current > 0
