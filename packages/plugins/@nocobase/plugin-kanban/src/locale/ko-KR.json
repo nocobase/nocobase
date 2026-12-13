@@ -1,4 +1,5 @@
 {
+  "Actions": "작업",
   "Convert the following integer fields to sorting fields": "다음 정수 필드를 정렬 필드로 변환",
   "Create sort field": "정렬 필드 생성",
   "Enable drag and drop sorting": "드래그 앤 드롭 정렬 활성화",
