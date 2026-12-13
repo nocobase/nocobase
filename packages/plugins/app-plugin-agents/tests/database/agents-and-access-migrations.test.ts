@@ -564,25 +564,23 @@ describeMigration('202612130003_agent_access', {
         })
         .execute();
 
-    await connection
-      .repository('agAgents')
-      .createOne({
-        values: {
-          id: 'assistant',
-          name: 'Assistant',
-          type: 'runner',
-          source: 'runner',
-          ownerUserId: 'owner',
-          actions: [
-            'agents.agents/edit.related',
-            'agents.services/manage',
-            'agents.skills/manage',
-            'other/read',
-          ],
-          createdAt: NOW,
-          updatedAt: NOW,
-        },
-      });
+    await connection.repository('agAgents').createOne({
+      values: {
+        id: 'assistant',
+        name: 'Assistant',
+        type: 'runner',
+        source: 'runner',
+        ownerUserId: 'owner',
+        actions: [
+          'agents.agents/edit.related',
+          'agents.services/manage',
+          'agents.skills/manage',
+          'other/read',
+        ],
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    });
   },
   up: async ({ connection }) => {
     const sets = await grantsOf(connection);

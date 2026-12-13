@@ -13,10 +13,13 @@ import {
 import { type Context } from 'hono';
 import { type SettingsAction, type SettingsItem } from '../../shared/access.js';
 import {
+  runnerListItem,
+  type RunnerListItem,
   type Runner,
   type RunnerSummary,
   type RunnerWorkTarget,
 } from '../../shared/runners.js';
+import { ACTIVE, runsRepo } from '../core/runs/run.store.js';
 import { type Agents } from '../composition.js';
 import { runnerForViewer } from '../core/runs/runner-view.js';
 import { upgradeFor } from '../distribution/index.js';
@@ -258,6 +261,59 @@ export function runnerAdminRequestHelpers(services: Agents): {
     revocableRunner,
     visibleRunner,
   };
+}
+
+// Both list routes have already selected the authorized runners. Batch all lookups for the selected rows.
+export async function runnerList(
+  services: Agents,
+  context: Context<AdminEnv>,
+  all: readonly Runner[],
+): Promise<RunnerListItem[]> {
+  if (!all.length) return [];
+  const { takesOf, summarizeRunner } = runnerAdminRequestHelpers(services);
+  const conn = services.tx.read();
+  const inactive = await services.people.inactive(conn, [
+    ...new Set(
+      all.flatMap((runner) => (runner.ownerUserId ? [runner.ownerUserId] : [])),
+    ),
+  ]);
+  const jobs = await services.slots.jobsByRunner(conn);
+  const runs = await runsRepo(conn).findMany({
+    filter: (f) =>
+      f.or([...ACTIVE.map((status) => f.string('status').eq(status))]),
+    select: (s) => s.fields('runnerId', 'tool'),
+  });
+  const held = new Map<
+    string,
+    { runs: number; jobs: number; byTool: Record<string, number> }
+  >(
+    all.map((runner) => [
+      runner.id,
+      {
+        runs: 0,
+        jobs: jobs.get(runner.id) ?? 0,
+        byTool: {},
+      },
+    ]),
+  );
+  for (const run of runs) {
+    const item = run.runnerId ? held.get(run.runnerId) : undefined;
+    if (item) {
+      item.runs++;
+      if (run.tool) item.byTool[run.tool] = (item.byTool[run.tool] ?? 0) + 1;
+    }
+  }
+  const takes = await takesOf(all);
+  const now = services.clock.now().getTime();
+  return Promise.all(
+    all.map(async (runner): Promise<RunnerListItem> => {
+      const summary = await summarizeRunner(context, runner, takes, {
+        held,
+        inactive,
+      });
+      return runnerListItem(summary, now);
+    }),
+  );
 }
 
 export { requestToolDetection } from '../runners/tool-detection.js';

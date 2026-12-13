@@ -24,30 +24,28 @@ const agentsListSkills: AppApiRouteContribution<AppPluginApplication> =
     const services = container.resolve(agentsToken);
     const { can } = adminRoutes.adminRequestHelpers(services, container);
 
-    return new Hono()
-      .onError(errorHandler)
-      .get(
-        '/agents/skills',
-        agentsGuards(container).personOrScopedKey,
-        can('agents.skills', 'read'),
-        describeRoute({
-          security: personOrRunSecurity,
-          tags,
-          summary: 'List skills',
-          operationId: 'agentsListSkills',
-          ...cliRoute({
-            action: 'agents.skills/read',
-            command: 'skill list',
-            columns: ['id', 'name', 'version', 'updatedAt'],
-          }),
-          description: 'The skill library. Needs `agents.skills` read.',
-          responses: { 200: listResponse(SkillSchema), ...apiErrorResponses },
+    return new Hono().onError(errorHandler).get(
+      '/agents/skills',
+      agentsGuards(container).personOrScopedKey,
+      can('agents.skills', 'read'),
+      describeRoute({
+        security: personOrRunSecurity,
+        tags,
+        summary: 'List skills',
+        operationId: 'agentsListSkills',
+        ...cliRoute({
+          action: 'agents.skills/read',
+          command: 'skill list',
+          columns: ['id', 'name', 'version', 'updatedAt'],
         }),
-        async (context) => {
-          const data = await services.skills.list();
-          return context.json({ data, meta: { total: data.length } });
-        },
-      );
+        description: 'The skill library. Needs `agents.skills` read.',
+        responses: { 200: listResponse(SkillSchema), ...apiErrorResponses },
+      }),
+      async (context) => {
+        const data = await services.skills.list();
+        return context.json({ data, meta: { total: data.length } });
+      },
+    );
   });
 
 export default agentsListSkills;

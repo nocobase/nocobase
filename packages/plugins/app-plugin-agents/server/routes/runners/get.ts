@@ -16,18 +16,11 @@ import {
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const { runnerListItem, ACTIVE, runsRepo, tags, RunnerListItemSchema } =
-  runnerAdminRoutes;
-type Runner = runnerAdminRoutes.Runner;
-type RunnerListItem = runnerAdminRoutes.RunnerListItem;
-
+const { runnerList, tags, RunnerListItemSchema } = runnerAdminRoutes;
 /** GET /api/settings/agents/runners. */
 const agentsListRunners: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
-    const { runnerRights, takesOf, summarizeRunner } =
-      runnerAdminRoutes.runnerAdminRequestHelpers(services);
-
     return new Hono().onError(errorHandler).get(
       '/settings/agents/runners',
       requireRunnerAdmin(container, 'read'),
@@ -59,57 +52,10 @@ const agentsListRunners: AppApiRouteContribution<AppPluginApplication> =
         },
       }),
       async (context) => {
-        const all = await services.runners.list({ workspaceDetails: false });
-        const conn = services.tx.read();
-        const inactive = await services.people.inactive(conn, [
-          ...new Set(
-            all.flatMap((runner) =>
-              runner.ownerUserId ? [runner.ownerUserId] : [],
-            ),
-          ),
-        ]);
-        const jobs = await services.slots.jobsByRunner(conn);
-        const runs = await runsRepo(conn).findMany({
-          filter: (f) =>
-            f.or([...ACTIVE.map((status) => f.string('status').eq(status))]),
-          select: (s) => s.fields('runnerId', 'tool'),
+        const runners = await services.runners.list({
+          workspaceDetails: false,
         });
-        const held = new Map<
-          string,
-          { runs: number; jobs: number; byTool: Record<string, number> }
-        >(
-          all.map((runner) => [
-            runner.id,
-            {
-              runs: 0,
-              jobs: jobs.get(runner.id) ?? 0,
-              byTool: {},
-            },
-          ]),
-        );
-        for (const run of runs) {
-          const item = run.runnerId ? held.get(run.runnerId) : undefined;
-          if (item) {
-            item.runs++;
-            if (run.tool)
-              item.byTool[run.tool] = (item.byTool[run.tool] ?? 0) + 1;
-          }
-        }
-        const visible: Runner[] = [];
-        for (const runner of all)
-          if ((await runnerRights(context, runner, inactive)).see)
-            visible.push(runner);
-        const takes = await takesOf(visible);
-        const now = services.clock.now().getTime();
-        const data = await Promise.all(
-          visible.map(async (runner): Promise<RunnerListItem> => {
-            const summary = await summarizeRunner(context, runner, takes, {
-              held,
-              inactive,
-            });
-            return runnerListItem(summary, now);
-          }),
-        );
+        const data = await runnerList(services, context, runners);
         return context.json({ data, meta: { total: data.length } });
       },
     );
