@@ -1,5 +1,6 @@
 import {
   configValueAt,
+  dynamicEntryOf,
   isConfigMapping,
   isFixedPath,
   overlapsSecret,
@@ -62,6 +63,13 @@ export function declarationIssues(
     return issues;
   const entries = [...configEntries(value)];
   for (const pattern of rules.writable) {
+    // A named collection may be empty and each variant has its own optional fields.
+    if (
+      Object.keys(rules.dynamicEntries ?? {}).some((entry) =>
+        pattern.startsWith(entry + '.'),
+      )
+    )
+      continue;
     const matches = entries.filter(([path]) =>
       matchesConfigPath(pattern, path),
     );
@@ -97,6 +105,17 @@ export function declarationIssues(
       )
         continue;
       if (variantOf(rules, value, fieldPath)?.status === 'residual') {
+        // Legacy deployments can map credentials for several providers to the same channel.
+        // Dynamic writes are checked independently against the selected variant.
+        if (
+          dynamicEntryOf(rules, path) &&
+          Object.values(rules.env ?? {}).some(
+            (mapping) =>
+              mapping.path === fieldPath ||
+              mapping.path.startsWith(fieldPath + '.'),
+          )
+        )
+          continue;
         add(
           'warning',
           fieldPath,

@@ -71,6 +71,69 @@ async function configuration(
 }
 
 describe('Mail section environment integration', () => {
+  it('limits runtime provider writes to supported fields and checks OAuth, quota and endpoint requirements', async () => {
+    const config = await configuration();
+    await config.attachStore({
+      name: 'preview',
+      shared: false,
+      read: async () => ({ revision: '0', entries: {} }),
+      write: async () => {
+        throw new Error('Unexpected write');
+      },
+    });
+    const preview = (value: object | string, path = 'mail.providers.primary') =>
+      config.update([{ op: 'set', path, value }], {
+        dryRun: true,
+        expectedRevision: '0',
+      });
+    const oauth = {
+      clientId: 'fixture-client',
+      clientSecret: 'fixture-private',
+    };
+    const endpoint = { host: 'example.org', secure: true, port: 993 };
+    for (const entry of [
+      {
+        type: 'gmail',
+        ...oauth,
+        quota: { unitsPerUserPerMinute: 10 },
+        scopes: ['mail'],
+      },
+      { type: 'microsoft', ...oauth, tenant: 'common' },
+      { type: 'imap-smtp', imap: endpoint, smtp: { ...endpoint, port: 465 } },
+    ]) {
+      await expect(preview(entry)).resolves.toMatchObject({
+        takesEffect: 'restart',
+        pendingRestartAll: [],
+      });
+    }
+    for (const entry of [
+      { type: 'gmail' },
+      { type: 'gmail', ...oauth, quota: { unitsPerUserPerMinute: 0 } },
+      { type: 'microsoft', ...oauth, quota: { projectId: 'test' } },
+      { type: 'imap-smtp', imap: endpoint },
+      { type: 'other' },
+    ]) {
+      await expect(preview(entry)).rejects.toMatchObject({
+        code: expect.stringMatching(/^CONFIG_/u),
+      });
+    }
+    for (const field of [
+      'jobs',
+      'oauthCallbackUrl',
+      'oauthReturnUrl',
+      'pushWebhookUrl',
+      'pushWebhookSecret',
+    ]) {
+      await expect(preview('test', 'mail.' + field)).rejects.toMatchObject({
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+      });
+    }
+    for (const field of ['clientSecret', 'password', 'apiKey', 'secret'])
+      expect(
+        config.requiresSealing('mail.providers.primary.' + field, 'fixture'),
+      ).toBe(true);
+  });
+
   it('composes the actual factory, parses all eight variables and retains providers above file defaults', async () => {
     const providers = {
       google: {

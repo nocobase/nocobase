@@ -400,7 +400,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             action: 'config.application/update',
           }),
           description:
-            'Writes up to 100 changes to the configuration store in one revision, or previews them with `dryRun`. A `set` whose value is `[redacted]` leaves that secret unchanged; `unset` removes the stored value so the default applies again. Read `takesEffect` in the result: only `now` means the running instance uses the new values; `shadowed` means a higher layer, such as an environment variable named in `hint`, keeps its value. Other instances apply the change when notified, or at their next poll. Requires `settings:config.application` `update`.',
+            'Writes up to 100 changes to the configuration store in one revision, or previews them with `dryRun`. A `set` whose value is `[redacted]` leaves that secret unchanged; Set a declared named entry as a complete object to replace its variant. Unset the entry to remove all its stored fields and restore deployment values. Read `takesEffect` in the result: only `now` means the running instance uses the new values; `shadowed` means a higher layer, such as an environment variable named in `hint`, keeps its value. Other instances apply the change when notified, or at their next poll. Requires `settings:config.application` `update`.',
           responses: {
             200: dataResponse(ConfigUpdateSchema),
             ...apiErrorResponses,

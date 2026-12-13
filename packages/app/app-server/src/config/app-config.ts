@@ -6,7 +6,6 @@ import { isDeepStrictEqual } from 'node:util';
 
 import {
   applyConfigStoreChanges,
-  checkConfigStorePath,
   Config,
   ConfigRevisionConflictError,
   ConfigStoreError,
@@ -63,6 +62,7 @@ import { missingSubscriptionIssues } from './declaration-issues.js';
 import { buildConfigManifest, type ConfigManifest } from './config-manifest.js';
 import {
   configValueAt,
+  dynamicEntryOf,
   isConfigMapping,
   isFixedPath,
   isSecret,
@@ -81,6 +81,7 @@ import {
   provenanceFor,
   type LoadedConfigSources,
 } from './config-sources.js';
+import { acceptsEntryLeaf, expandEntryChanges } from './dynamic-entries.js';
 import { normalizeNotificationChannelAliases } from './channel-type.js';
 import { redactConnection } from './credentials.js';
 import {
@@ -889,6 +890,7 @@ export class AppConfig {
     const beforeEnv = mergedConfig(this.defaults, sources.deployed);
     const store = new Config();
     const warnings: AppConfigWarning[] = [];
+    normalizeNotificationChannelAliases(known);
     const knownValues = known.raw();
     for (const [key, value] of Object.entries(snapshot.entries)) {
       const knownValue = configValueAt(knownValues, key);
@@ -896,8 +898,32 @@ export class AppConfig {
       const rules = this.sections.get(section) ?? noRules;
       const relative = parts.join('.');
       const sectionValue = configValueAt(knownValues, section);
+      const entry = dynamicEntryOf(rules, relative);
+      if (entry) {
+        const root = section + '.' + entry.path;
+        const selector = root + '.' + entry.variant.by;
+        const stored = snapshot.entries[selector];
+        if (
+          acceptsEntryLeaf(
+            rules,
+            entry,
+            stored ?? configValueAt(knownValues, selector),
+          ) &&
+          !(entry.protected && entry.field === entry.variant.by)
+        ) {
+          // A discriminator belongs to a whole entry write. Never merge the old variant's deployment fields into it.
+          if (
+            entry.field === entry.variant.by &&
+            beforeEnv.get(selector) !== value
+          )
+            beforeEnv.delete(root);
+          store.set(key, value);
+          continue;
+        }
+      }
       // Existing overrides survive a deployment lock. An absent leaf needs an explicit declaration.
       if (
+        entry ||
         (knownValue === undefined &&
           readonlyReason(rules, relative, { value: sectionValue }) !==
             undefined) ||
@@ -958,6 +984,7 @@ export class AppConfig {
       this.defaults.raw(),
       this.sections,
       explicitValues,
+      store.raw(),
     );
     // Validator messages are developer-authored and may quote values. Never echo a secret in diagnostics.
     const secrets = new Map<string, SecretMatch>();
@@ -1178,20 +1205,18 @@ export class AppConfig {
     options: AppConfigUpdateOptions,
   ): Promise<AppConfigUpdateResult> {
     const { store } = this;
-    for (const { path } of changes) checkConfigStorePath(path);
-    const requested = [
-      ...new Map(
-        changes
-          .filter(
-            (change) => change.op === 'unset' || change.value !== redacted,
-          )
-          .map((change) => [change.path, change]),
-      ).values(),
-    ];
     const sources = await loadConfigSources(this.sources);
     const snapshot = store ? await this.readStore(store) : this.snapshot;
     const previous = this.compose(sources, snapshot);
     const known = previous.known.raw();
+    const desired = previous.desired.raw();
+    const { changes: requested, expanded } = expandEntryChanges(
+      changes,
+      this.sections,
+      snapshot,
+      desired,
+      (path) => this.isLocked(path, known),
+    );
     // An entry the configuration ignores, or one it could not decrypt, can always be removed, so a store copied from
     // another environment can be cleaned up even where its paths are no longer writable.
     const ignored = new Set([
@@ -1204,9 +1229,9 @@ export class AppConfig {
     const shadowedByEnv = new Map<string, string | undefined>();
     for (const { path, op } of requested) {
       const reason =
-        op === 'unset' && ignored.has(path)
+        expanded.has(path) || (op === 'unset' && ignored.has(path))
           ? undefined
-          : this.refusalFor(path, known, Boolean(store));
+          : this.refusalFor(path, known, Boolean(store), desired);
       // A refusal echoes the path the caller sent.
       if (reason) refusals.push({ path, reason });
       else if (configValueAt(sources.env, path) !== undefined) {
@@ -1232,9 +1257,10 @@ export class AppConfig {
     for (const change of requested) {
       if (change.op === 'unset') continue;
       const value = configStoreValue(change.value);
-      const original = configValueAt(known, change.path);
+      const dynamic = this.dynamicPath(change.path);
+      const original = configValueAt(dynamic ? desired : known, change.path);
       if (
-        (original === undefined && Array.isArray(value)) ||
+        (original === undefined && Array.isArray(value) && !dynamic) ||
         (original !== undefined &&
           original !== null &&
           (value === null ||
@@ -1425,11 +1451,18 @@ export class AppConfig {
     }
   }
 
+  private dynamicPath(path: string) {
+    const [section, ...parts] = path.split('.');
+    const rules = this.sections.get(section);
+    return rules && dynamicEntryOf(rules, parts.join('.'));
+  }
+
   /** Whether deployment policy permits a store write, without consulting the backend. */
   public canWriteToStore(path: string): boolean {
-    return (
-      this.refusalFor(path, this.candidate.known.raw(), true) === undefined
-    );
+    const known = this.candidate.known.raw();
+    // Auto selection runs before the store opens. Route dynamic edits to the store for authoritative validation.
+    if (this.dynamicPath(path)) return !this.isLocked(path, known);
+    return this.refusalFor(path, known, true) === undefined;
   }
 
   /** Why a store write to `path` is refused, leaving out an environment variable, which only hides the stored value. */
@@ -1437,11 +1470,23 @@ export class AppConfig {
     path: string,
     known: ConfigMap,
     hasStore: boolean,
+    desired: ConfigMap = known,
   ): ConfigReadonlyReason | undefined {
     const [section, ...parts] = path.split('.');
     const rules = this.sections.get(section) ?? noRules;
     const relative = parts.join('.');
-    const sectionValue = configValueAt(known, section);
+    const sectionValue = configValueAt(
+      dynamicEntryOf(rules, relative) ? desired : known,
+      section,
+    );
+    return (
+      readonlyReason(rules, relative, { value: sectionValue }) ??
+      (this.isLocked(path, known) ? 'locked' : undefined) ??
+      (hasStore ? undefined : 'storeDisabled')
+    );
+  }
+
+  private isLocked(path: string, known: ConfigMap): boolean {
     const lockedPaths = [
       this.requireCurrent().get('config.locked'),
       configValueAt(known, 'config.locked'),
@@ -1450,16 +1495,10 @@ export class AppConfig {
         ? paths.filter((entry): entry is string => typeof entry === 'string')
         : [],
     );
-    return (
-      readonlyReason(rules, relative, { value: sectionValue }) ??
-      (lockedPaths.some(
-        (pattern) =>
-          matchesConfigPath(pattern, path) ||
-          matchesConfigPath(`${pattern}.**`, path),
-      )
-        ? 'locked'
-        : undefined) ??
-      (hasStore ? undefined : 'storeDisabled')
+    return lockedPaths.some(
+      (pattern) =>
+        matchesConfigPath(pattern, path) ||
+        matchesConfigPath(pattern + '.**', path),
     );
   }
 
@@ -1556,7 +1595,12 @@ export class AppConfig {
         origin.source === 'env' ||
         origin.source === 'runtime' ||
         variable === 'hostedPolicy';
-      const refusal = this.refusalFor(path, knownValues, Boolean(this.store));
+      const refusal = this.refusalFor(
+        path,
+        knownValues,
+        Boolean(this.store),
+        desiredValues,
+      );
       const storedValue = configValueAt(stored, path);
       const baseValue = configValueAt(baseValues, path);
       const secret = this.isSensitive(path, raw);
