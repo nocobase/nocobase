@@ -16,6 +16,7 @@ import { STORAGE_TYPE_ALI_OSS } from '../../constants';
 import { cloudFilenameGetter, getFileKey } from '../utils';
 
 const ERROR_NO_CLIENT = new Error('oss client undefined');
+const MAX_V4_URL_EXPIRES = 7 * 24 * 60 * 60;
 
 // keep same signature as multer native
 function getRandomFilename(req, file, cb) {
@@ -106,8 +107,14 @@ export default class extends StorageType {
   }
 
   make() {
+    const options = { ...this.storage.options };
+    // Older configurations may include the internal endpoint suffix in the region. V4 signs the region alone.
+    if (options.region?.endsWith('-internal')) {
+      options.region = options.region.replace(/-internal$/, '');
+      options.internal = true;
+    }
     return new AliYunOssStorage({
-      config: { timeout: 600_000, ...this.storage.options },
+      config: { timeout: 600_000, ...options, authorizationV4: true },
       filename: cloudFilenameGetter(this.storage),
     });
   }
@@ -117,12 +124,15 @@ export default class extends StorageType {
       return super.getFileURL(file, preview, options);
     }
     const { client } = this.make();
-    return client.signatureUrl(getFileKey(file), {
-      expires: this.storage.options.signedUrlExpires || 900,
-      response: {
-        'content-disposition': getDownloadContentDisposition(file.filename),
+    const expires = Math.floor(Number(this.storage.options.signedUrlExpires));
+    return client.signatureUrlV4(
+      'GET',
+      expires > 0 ? Math.min(expires, MAX_V4_URL_EXPIRES) : 900,
+      {
+        queries: { 'response-content-disposition': getDownloadContentDisposition(file.filename) },
       },
-    });
+      getFileKey(file),
+    );
   }
 
   async exists(record: AttachmentModel): Promise<boolean> {
