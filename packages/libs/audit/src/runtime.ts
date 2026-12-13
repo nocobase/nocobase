@@ -3,7 +3,6 @@ import type {
   Application,
   ApplicationConfig,
 } from '@nocobase/app-server/application';
-import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   apiExecutionResultOf,
@@ -104,9 +103,7 @@ export class AuditProvider<
   }
 
   public override register(): void {
-    this.app.container
-      .resolveIfCreated(i18nToken)
-      ?.registerNamespace(namespace, locales);
+    this.app.addLocaleNamespace(namespace, locales);
   }
 
   public override async shutdown(): Promise<void> {

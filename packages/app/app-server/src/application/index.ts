@@ -354,10 +354,10 @@ export class Application<
         this.queueJobPlugins.push(plugin.definition.packageName);
       }
       if (plugin.definition.locales) {
-        this.localeContributions.push({
-          packageName: plugin.definition.packageName,
-          locales: plugin.definition.locales,
-        });
+        this.addLocaleNamespace(
+          plugin.definition.packageName,
+          plugin.definition.locales,
+        );
       }
     }
   }
@@ -378,6 +378,14 @@ export class Application<
     for (const overrides of runtime.apiRouteOverrides ?? []) {
       this.addApiRouteOverride(overrides, { owner });
     }
+  }
+
+  /** Queue package translations before startup without resolving the runtime ahead of the configuration store. */
+  public addLocaleNamespace(
+    packageName: string,
+    locales: AppServerPluginLocales,
+  ): void {
+    this.localeContributions.push({ packageName, locales });
   }
 
   public addApplicationLocales(locales: AppServerPluginLocales): void {

@@ -18,7 +18,12 @@ import {
   i18nHttpMiddleware,
   i18nToken,
 } from '@nocobase/app-server/i18n';
-import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
+import {
+  AppConfig,
+  configStoreRegistryToken,
+  createAppPaths,
+  defineAppConfig,
+} from '@nocobase/app-server/config';
 import {
   ApiError,
   defineApiRoutes,
@@ -39,7 +44,7 @@ async function appWithAudit(
     readonly ipAddressHeaders?: readonly string[];
   },
 ): Promise<{
-  app: Application;
+  app: Application<AppConfig>;
   events: AuditEvent[];
 }> {
   const config = new AppConfig();
@@ -668,6 +673,46 @@ it('honors explicit declarations before guards and uses inference only for suppo
       disabled.app.shutdown(),
       noDestinations.app.shutdown(),
     ]);
+  }
+});
+
+it('loads audit translations in the stored default language at startup', async () => {
+  const { app } = await appWithAudit();
+  const i18n = defineAppConfig({
+    defaults: { defaultLocale: 'en-US' },
+    writable: ['defaultLocale'],
+    apply: 'restart',
+  });
+  app.config.defineSections(new Map([['i18n', i18n.rules!]]));
+  app.config.mergeDefaults({
+    config: { store: { type: 'memory' } },
+    i18n: { defaultLocale: 'en-US' },
+  });
+  app.addServiceProvider(I18nProvider);
+  app.registerProviders();
+  app.container.resolve(configStoreRegistryToken).register('memory', () => ({
+    name: 'memory',
+    shared: false,
+    read: async () => ({
+      revision: '1',
+      entries: { 'i18n.defaultLocale': 'zh-CN' },
+    }),
+    write: async () => {
+      throw new Error('Unexpected configuration write');
+    },
+  }));
+  try {
+    await app.start();
+    const runtime = app.container.resolve(i18nToken);
+    expect(runtime.getDefaultLocale()).toBe('zh-CN');
+    expect(
+      runtime.getFixedT('@nocobase/audit')('audit.operations.createOne'),
+    ).toBe('创建记录');
+    expect(app.config.status().warnings).not.toContainEqual(
+      expect.objectContaining({ code: 'CONFIG_READ_BEFORE_STORE' }),
+    );
+  } finally {
+    await app.shutdown();
   }
 });
 

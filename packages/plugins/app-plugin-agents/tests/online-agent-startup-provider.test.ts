@@ -13,6 +13,7 @@ it.each([undefined, 'stderr'] as const)(
     const container = new ServiceContainer();
     container.instance(agentsToken, h.services);
     const provider = new AgentsProvider({
+      config: { get: () => undefined },
       consoleLogStream,
       container,
     } as AppPluginApplication);

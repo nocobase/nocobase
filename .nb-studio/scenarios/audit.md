@@ -5,6 +5,11 @@ function: Audit logs
 ```json
 [
   {
+    "key": "audit.localized-operation",
+    "title": "An operator reads audit operation names in the stored default language",
+    "expected": "After the application restarts with Simplified Chinese as its stored default language, the localized audit label for creating a record reads 创建记录."
+  },
+  {
     "key": "audit.config-change",
     "title": "An operator traces a configuration change in the audit log",
     "expected": "With an audit destination configured, updating a setting adds an audit entry with resource config, action update, the operation name Update configuration, the operator's user id and the changed setting paths. Credentials in its details, such as a token value or a password inside a URL, read ******."
