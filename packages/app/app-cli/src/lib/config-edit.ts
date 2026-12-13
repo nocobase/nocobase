@@ -14,7 +14,7 @@ import path from 'node:path';
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 import {
   isSecret,
-  matchesConfigPath,
+  isVisibleConfigLeaf,
   resolveConfigStoreType,
   type AppConfigRules,
   type AppConfigItem,
@@ -371,13 +371,19 @@ const SENSITIVE =
 export function sensitivePath(
   key: string,
   config: Pick<ConfigSnapshot, 'rules'> | undefined,
+  value?: ConfigValue,
 ): boolean {
   const [section, ...parts] = key.split('.');
   const rules = config?.rules.get(section);
   const relative = parts.join('.');
   if (rules !== undefined && isSecret(rules, relative)) return true;
-  // A leaf the section publishes, such as `auth.emailAndPassword.enabled`, is not secret for its parent's name alone.
-  if (rules?.public.some((pattern) => matchesConfigPath(pattern, relative)))
+  // A malformed object in a scalar field must never make its raw keys visible.
+  if (
+    rules &&
+    !isMapping(value) &&
+    !Array.isArray(value) &&
+    isVisibleConfigLeaf(rules, relative)
+  )
     return false;
   return [section, ...parts].some(
     (part) => SENSITIVE.test(part) || isSecretPath(part),

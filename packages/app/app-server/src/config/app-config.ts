@@ -53,6 +53,7 @@ import type {
 import type { AppPaths } from './types.js';
 import { diffConfig, type ConfigDiff } from './config-diff.js';
 import {
+  isVisibleConfigLeaf,
   mergeAppConfigRules,
   normalizeAppConfigRules,
   type AppConfigRuleInput,
@@ -571,26 +572,24 @@ export class AppConfig {
     // `channels.*.**.secret` passes through, such as a channel's `templates` or a list of recipients. Only a path
     // whose value is unknown is sensitive when a secret could be below it.
     if (
-      (value === undefined
+      value === undefined
         ? overlapsSecret(rules, relative)
-        : isSecret(rules, relative)) ||
-      isSecretPath(key)
+        : isSecret(rules, relative)
     )
       return true;
+    if (
+      !Array.isArray(value) &&
+      !isConfigMapping(value) &&
+      isVisibleConfigLeaf(rules, relative)
+    )
+      return false;
+    if (isSecretPath(key)) return true;
     if (Array.isArray(value) || isConfigMapping(value))
       return Object.entries(value).some(
         ([part, child]) =>
           child !== undefined && this.isSensitive(`${key}.${part}`, child),
       );
-    // Below a parent whose name only looks secret, such as `emailAndPassword`, only a published leaf is not sensitive.
-    return (
-      key
-        .split('.')
-        .slice(0, -1)
-        .some((_part, index, all) =>
-          isSecretPath(all.slice(0, index + 1).join('.')),
-        ) && !this.isPublicPath(key)
-    );
+    return key.split('.').slice(0, -1).some(isSecretPath);
   }
 
   /** Whether a public or secret pattern of the section names `key`'s last part literally, as `keys.*.key` does. */
@@ -606,11 +605,11 @@ export class AppConfig {
     );
   }
 
-  private isPublicPath(key: string): boolean {
+  private isVisibleLeaf(key: string): boolean {
     const [section, ...parts] = key.split('.');
-    const relative = parts.join('.');
-    return (this.sections.get(section)?.public ?? []).some((pattern) =>
-      matchesConfigPath(pattern, relative),
+    return isVisibleConfigLeaf(
+      this.sections.get(section) ?? noRules,
+      parts.join('.'),
     );
   }
 
@@ -621,9 +620,15 @@ export class AppConfig {
    * issues name paths this way, as the items do.
    */
   public publicPath(key: string): string {
-    if (this.isPublicPath(key)) return key;
     const parts = key.split('.');
     const rules = this.sections.get(parts[0]);
+    const relative = parts.slice(1).join('.');
+    // A contradictory public declaration must still name the offending field in diagnostics.
+    if (
+      rules &&
+      (rules.public.includes(relative) || isVisibleConfigLeaf(rules, relative))
+    )
+      return key;
     for (let length = 1; length < parts.length; length += 1) {
       const prefix = parts.slice(0, length).join('.');
       if (
@@ -976,11 +981,11 @@ export class AppConfig {
         sensitive ||
         (declared && isSecret(declared, parts.join('.'))) ||
         isSecretPath(key);
-      // A published leaf reaches the browser anyway, so its value stays readable in messages.
+      // A declared non-secret scalar stays readable in messages.
       if (
         !isConfigMapping(entry) &&
         !Array.isArray(entry) &&
-        this.isPublicPath(key)
+        this.isVisibleLeaf(key)
       )
         return;
       if (isConfigMapping(entry) || Array.isArray(entry)) {
@@ -1100,12 +1105,10 @@ export class AppConfig {
 
   private redact(values: ConfigMap): ConfigMap {
     /**
-     * Inside a mapping whose name only looks secret, such as `emailAndPassword`, only the paths a section publishes
-     * are shown. Every other key is left out rather than masked, because a key may itself be a credential, such as
-     * `apiKeys['sk-…']: true`, whether it came from code defaults or a deployment source. With nothing published, the
-     * whole mapping is masked.
+     * Only explicitly visible leaves survive a secret-looking parent such as `emailAndPassword`.
+     * Other keys may themselves be credentials, as in `apiKeys['sk-…']: true`.
      */
-    const published = (
+    const visible = (
       value: ConfigValue,
       key: string,
     ): ConfigValue | undefined => {
@@ -1113,9 +1116,11 @@ export class AppConfig {
       const rules = this.sections.get(section);
       if (rules && isSecret(rules, parts.join('.'))) return undefined;
       if (!isConfigMapping(value))
-        return this.isPublicPath(key) ? value : undefined;
+        return this.isVisibleLeaf(key) && !Array.isArray(value)
+          ? mask(value)
+          : undefined;
       const entries = Object.entries(value).flatMap(([part, child]) => {
-        const shown = published(child, `${key}.${part}`);
+        const shown = visible(child, `${key}.${part}`);
         return shown === undefined ? [] : [[part, shown] as const];
       });
       return entries.length ? Object.fromEntries(entries) : undefined;
@@ -1125,7 +1130,7 @@ export class AppConfig {
       const rules = this.sections.get(section);
       if (key && rules && isSecret(rules, parts.join('.'))) return redacted;
       if (key !== '' && isSecretPath(key))
-        return published(value, key) ?? redacted;
+        return visible(value, key) ?? redacted;
       if (isConfigMapping(value)) {
         return Object.fromEntries(
           Object.entries(value).map(([part, child]) => [
@@ -1138,6 +1143,9 @@ export class AppConfig {
         return (value as readonly ConfigValue[]).map((entry, index) =>
           visit(entry, `${key}.${index}`),
         );
+      return mask(value);
+    };
+    const mask = (value: ConfigValue): ConfigValue => {
       // A copy of a secret in an ordinary field stays hidden, and a connection string loses its credentials.
       if (typeof value === 'string')
         return copies().has(value) ? redacted : redactConnection(value);

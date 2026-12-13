@@ -10,6 +10,12 @@ function: Application configuration settings page
     "expected": "System settings › Application configuration lists the setting in its group with its value, its source (config.yml, an environment variable, an online change or the default) and, under Source and CLI, the value without the store and the equivalent CLI command; a stored value an environment variable overrides shows beside the value in use and the variable's name; secrets show only as dots."
   },
   {
+    "key": "configuration-page.automatic-sign-in",
+    "title": "An administrator turns off automatic sign-in after registration",
+    "expected": "The switch starts on when automatic sign-in is enabled. Saving shows the change from On to Off under Waiting for restart and offers Reset to default. The public configuration still omits autoSignIn.",
+    "permission": true
+  },
+  {
     "key": "configuration-page.change-live",
     "title": "An administrator changes the log level on the page",
     "expected": "After Check and save the dialog says the change takes effect immediately; once saved the store revision goes up, the setting shows Changed online with its default, and the application logs at the new level."
