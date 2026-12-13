@@ -138,15 +138,23 @@ export class ACL {
   parseField(options: CheckOptions) {
     const { fields } = options;
     const params = this.parseAction(options);
-    const whitelist = []
-      .concat(params?.whitelist || [])
-      .concat(params?.fields || [])
-      .concat(params?.appends || []);
-    if (params && !Object.keys(params).length) {
+    if (!params) {
+      return false;
+    }
+    const keys = Object.keys(params);
+    if (!keys.length) {
       return true;
     }
-    const allowed = whitelist.includes(fields[0]);
-    return allowed;
+    // An inherited own-record scope limits rows without restricting form fields.
+    const action = this.getActionAlias(options.actionName);
+    if ((action === 'view' || action === 'update') && keys.every((key) => key === 'filter' || key === 'own')) {
+      return true;
+    }
+    const whitelist = []
+      .concat(params.whitelist || [])
+      .concat(params.fields || [])
+      .concat(params.appends || []);
+    return whitelist.includes(fields[0]);
   }
 
   can(options: CheckOptions): boolean {
