@@ -381,7 +381,14 @@ test('limits directory queries and account changes to the records of each action
   const patch = (id: string, body: unknown) =>
     operator.fetch('/users/' + id, json(body, 'PATCH'));
   expect((await patch(editable, { name: 'Allowed edit' })).status).toBe(200);
-  expect((await patch(visible, { name: 'Forbidden edit' })).status).toBe(404);
+  expect((await patch(visible, { name: 'Forbidden edit' })).status).toBe(403);
+  const hidden = await patch(admin.user.id, { name: 'Hidden' });
+  const missing = await patch(randomUUID(), { name: 'Missing' });
+  expect(hidden.status).toBe(404);
+  expect(missing.status).toBe(404);
+  expect((await hidden.json()).error.reason).toBe(
+    (await missing.json()).error.reason,
+  );
   expect(
     (
       await patch(editable, {
@@ -389,7 +396,7 @@ test('limits directory queries and account changes to the records of each action
         roleScopes: { app: ['member'] },
       })
     ).status,
-  ).toBe(404);
+  ).toBe(403);
   expect(
     (await patch(visible, { roleScopes: { app: ['member'] } })).status,
   ).toBe(200);

@@ -22,7 +22,7 @@ import {
   logUserSecurityEvent,
   ManagedUserSchema,
   requireSignIn,
-  guardUsers,
+  requireUserPermission,
   submitUserChange,
 } from '@nocobase/app-plugin-users/server/route-kit';
 
@@ -40,8 +40,8 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
       '/users',
       requireSignIn(container),
       describeUserAudit('createUser'),
-      guardUsers(container, 'create'),
-      guardUsers(container, 'assignRole'),
+      requireUserPermission('create', '*'),
+      requireUserPermission('assign-role', '*'),
       describeRoute({
         tags: ['Users'],
         summary: 'Create a user',
@@ -54,7 +54,7 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
           ],
         }),
         description:
-          'Requires both the `create` and the `assignRole` actions. A role scope marked `requiredOnCreate` must be given in `roleScopes`.',
+          'Requires both the `create` and the `assign-role` actions. A role scope marked `requiredOnCreate` must be given in `roleScopes`.',
         responses: {
           201: dataResponse(PhoneUserSchema, 'The created user.'),
           ...apiErrorResponses,

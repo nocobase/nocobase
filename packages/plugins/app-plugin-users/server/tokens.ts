@@ -306,6 +306,8 @@ export interface UserManagementService {
   /** Check each supplied policy against the locked target in the mutation transaction. */
   withTargetPolicies(
     policies: readonly RepositoryPolicy[],
+    /** Only resolved on a denied target to distinguish a visible account from a missing one. */
+    viewPolicy?: () => Promise<RepositoryPolicy>,
   ): UserManagementService;
   get(userId: string, policy?: RepositoryPolicy): Promise<ManagedUser>;
   options(): Promise<UserManagementOptions>;

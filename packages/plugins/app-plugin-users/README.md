@@ -34,6 +34,10 @@ Keep the private `userAuthorizationJournal` through the rollback window. To down
 
 Every page of User management and every API route of the plugin can be ejected into an application and changed there: `pnpm nocobase plugin eject users --list` names them. The plugin Skill's "Customize the User management pages" says what a copy is changed through.
 
+Previously ejected account writes that use `requireUserPermission` and `submitUserChange` keep their original action names. Keep the call to `authorizeUserUpdate` in the update handler so profile edits and role assignments each enforce their own scope. A visible account outside the action scope returns 403. A hidden or missing account returns 404.
+
+For new routes, use `guardUsers`. When upgrading an ejected read handler, apply the view policy to the query before counting or paging. The legacy read guard rejects conditional access to an unfiltered query.
+
 ## Server contracts
 
 - `userManagementServiceToken` provides list, create, update, enable, disable,

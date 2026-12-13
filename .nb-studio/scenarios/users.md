@@ -29,7 +29,7 @@ function: User management
   {
     "key": "users.edit",
     "title": "An administrator edits a user",
-    "expected": "The updated name persists after refresh. An edit outside the permitted accounts leaves the name unchanged, including when the same request also changes roles.",
+    "expected": "The updated name persists after refresh. A visible account outside the edit scope shows an access denial. Hidden accounts look the same as missing accounts. A denied edit leaves the profile and roles unchanged, including in an application that took over the user update route before upgrading.",
     "permission": true
   },
   {

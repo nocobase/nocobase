@@ -7,6 +7,7 @@ import type {
   DatabaseManager,
   RepositoryPolicy,
 } from '@nocobase/db';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import type { PermissionSetsApi } from '@nocobase/authorization/permission-sets';
 import type {
   AdministratedUser,
@@ -90,19 +91,22 @@ class DefaultUserManagementService implements UserManagementService {
 
   withTargetPolicies(
     policies: readonly RepositoryPolicy[],
+    viewPolicy?: () => Promise<RepositoryPolicy>,
   ): UserManagementService {
     if (!policies?.length) throw new Error('Missing user target policy');
-    return new DefaultUserManagementService(this.services, policies);
+    return new DefaultUserManagementService(
+      this.services,
+      policies,
+      viewPolicy,
+    );
   }
 
   private async checkTarget(
     connection: DatabaseConnection,
     userId: string,
   ): Promise<void> {
-    for (const policy of this.targetPolicies) {
-      if (policy.read === true || (policy.read && policy.read.scope === true))
-        continue;
-      const target = await connection
+    const find = (policy: RepositoryPolicy) =>
+      connection
         .repository<ManagedUser>('user')
         .withPolicy(policy)
         .findOne({
@@ -110,8 +114,22 @@ class DefaultUserManagementService implements UserManagementService {
           filter: (f) =>
             f.and([f.string('id').eq(userId), f.date('deletedAt').empty()]),
         });
-      if (!target)
-        throw new UserManagementError('USER_NOT_FOUND', 'User not found.', 404);
+    for (const policy of this.targetPolicies) {
+      if (policy.read === true || (policy.read && policy.read.scope === true))
+        continue;
+      if (await find(policy)) continue;
+      // Only distinguish a denied write if the caller can see this account.
+      if (this.viewPolicy && (await find(await this.viewPolicy())))
+        throw new AuthorizationDeniedError({
+          effect: 'deny',
+          reasons: [
+            {
+              code: 'USER_ACTION_DENIED',
+              message: 'You cannot perform this action on this account.',
+            },
+          ],
+        });
+      throw new UserManagementError('USER_NOT_FOUND', 'User not found.', 404);
     }
   }
 
@@ -123,6 +141,7 @@ class DefaultUserManagementService implements UserManagementService {
         users: this.services.users.withConnection(connection),
       },
       this.targetPolicies,
+      this.viewPolicy,
     );
   }
   private connection(): DatabaseConnection {
@@ -139,6 +158,7 @@ class DefaultUserManagementService implements UserManagementService {
   constructor(
     private readonly services: CreateUserManagementServiceOptions,
     private readonly targetPolicies: readonly RepositoryPolicy[] = [],
+    private readonly viewPolicy?: () => Promise<RepositoryPolicy>,
   ) {
     this.invitations = createInvitationManager({
       database: services.database,

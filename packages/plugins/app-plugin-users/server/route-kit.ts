@@ -5,7 +5,11 @@
  *
  * @module
  */
-import { USERS_ACTIONS, type UsersAction } from '../shared/access.js';
+import {
+  USERS_ACTIONS,
+  userAction,
+  type UsersAction,
+} from '../shared/access.js';
 export { USERS_ACTIONS };
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
@@ -125,29 +129,37 @@ export function guardUsers(
 }
 
 /**
- * @deprecated Ejected routes should use guardUsers and pass the resulting policies to their queries.
- * Requires `action` on the user the path's `:userId` names, or on every user when `target` is `'*'`, before the request's
- * input is validated: a caller without permission learns nothing about what a valid request looks like or which users
- * exist. Given several actions, any one of them is enough; the handler then checks what the input actually needs.
+ * @deprecated Use guardUsers for new routes. Copies ejected before resource
+ * policies still call this without a container. A single write must bind its
+ * policy before submitUserChange, while PATCH selects the required policies
+ * in authorizeUserUpdate after parsing the request.
  */
 export function requireUserPermission(
   action: string | readonly string[],
   target: 'path' | '*' = 'path',
 ): MiddlewareHandler<UsersApiEnv> {
-  const actions = typeof action === 'string' ? [action] : action;
+  if (typeof action !== 'string') {
+    const checks = action.map((name) => USERS_ACTIONS[userAction(name)]);
+    return async (context, next) => {
+      const authz = context.get('authz');
+      // A legacy read may run without a policy, including one guarded by an array.
+      if (checks.includes(USERS_ACTIONS.view)) await authz.require(checks);
+      else if (!(await authz.can(checks)))
+        throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
+      await next();
+    };
+  }
+  const name = userAction(action);
   return async (context, next) => {
-    const userId = target === '*' ? '*' : (context.req.param('userId') ?? '');
-    for (const [index, each] of actions.entries()) {
-      try {
-        await requireUserAction(context, userId, each);
-        break;
-      } catch (error) {
-        if (
-          index === actions.length - 1 ||
-          !(error instanceof AuthorizationDeniedError)
-        )
-          throw error;
-      }
+    if (name === 'view') {
+      // Old read handlers do not pass a policy to their queries. Never treat
+      // a conditional grant as permission to run an unfiltered query.
+      const id = target === '*' ? '*' : (context.req.param('userId') ?? '');
+      await requireUserAction(context, id, 'read');
+    } else {
+      context.set('userPolicies', [
+        await context.get('authz').policy(USERS_ACTIONS[name]),
+      ]);
     }
     await next();
   };
@@ -245,7 +257,12 @@ export async function submitUserChange<T>(
   options?: SubmitUserChangeOptions,
 ): Promise<T> {
   const service = container.resolve(userManagementServiceToken);
-  const users = service.withTargetPolicies(context.get('userPolicies'));
+  const users = service.withTargetPolicies(
+    context.get('userPolicies'),
+    context.req.param('userId')
+      ? () => context.get('authz').policy(USERS_ACTIONS.view)
+      : undefined,
+  );
   const protection = container.has(repositoryIdempotencyToken)
     ? container.resolve(repositoryIdempotencyToken)
     : undefined;
