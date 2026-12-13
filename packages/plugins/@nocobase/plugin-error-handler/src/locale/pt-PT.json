@@ -1,0 +1,6 @@
+{
+  "Validation error": "Erro de validação de {{field}}",
+  "notNull Violation": "{{field}} não pode ser nulo",
+  "notNull violation": "{{field}} não pode ser nulo",
+  "unique violation": "{{field}} já existe"
+}

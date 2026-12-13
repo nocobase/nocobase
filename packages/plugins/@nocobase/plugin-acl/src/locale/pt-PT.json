@@ -1,0 +1,22 @@
+{
+  "Allow roles union": "Permitir união de funções",
+  "Allow users to use role union, which means they can use permissions from all their roles simultaneously, or switch between individual roles.": "Permitir que os utilizadores usem a união de funções, o que significa que podem usar permissões de todas as suas funções simultaneamente, ou alternar entre funções individuais.",
+  "Data sources": "Fontes de dados",
+  "Desktop menu": "Menu de desktop",
+  "Do not use role union. Users need to switch between their roles individually.": "Não usar união de funções. Os utilizadores precisam de alternar entre as suas funções individualmente.",
+  "Force users to use only role union. They cannot switch between individual roles.": "Forçar os utilizadores a usar apenas a união de funções. Não podem alternar entre funções individuais.",
+  "Full permissions": "Permissões totais",
+  "General": "Geral",
+  "Independent roles": "Funções independentes",
+  "New role": "Nova função",
+  "Permissions": "Permissões",
+  "Please select role mode": "Por favor, selecione o modo de função",
+  "Plugin settings": "Definições do plugin",
+  "Role mode": "Modo de função",
+  "Role mode doc": "https://nocode.docs.nocobase.com/handbook/acl/manual",
+  "Roles & Permissions": "Funções e Permissões",
+  "Roles union only": "Apenas união de funções",
+  "Saved successfully": "Guardado com sucesso",
+  "The current user has no roles. Please try another account.": "O utilizador atual não tem funções. Por favor, tente outra conta.",
+  "The user role does not exist. Please try signing in again": "A função do utilizador não existe. Por favor, tente iniciar sessão novamente"
+}

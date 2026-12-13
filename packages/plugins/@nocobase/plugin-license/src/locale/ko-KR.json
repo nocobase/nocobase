@@ -1,13 +1,13 @@
 {
-  "Change key": "Change key",
-  "Copied": "Copied",
-  "Copy": "Copy",
-  "Enter license key": "Enter license key",
-  "Failed to copy, please open ./storage/.license/instance-id and copy it": "Failed to copy, please open ./storage/.license/instance-id and copy it",
-  "Instance ID": "Instance ID",
-  "Invalid license key": "Invalid license key",
-  "License key": "License key",
-  "License key has been set": "License key has been set",
-  "License key saved successfully, please re-run the plugin installation.": "License key saved successfully, please re-run the plugin installation.",
-  "License settings": "License settings"
+  "Change key": "키 변경",
+  "Copied": "복사됨",
+  "Copy": "복사",
+  "Enter license key": "라이선스 키 입력",
+  "Failed to copy, please open ./storage/.license/instance-id and copy it": "복사 실패, ./storage/.license/instance-id를 열어 복사하세요",
+  "Instance ID": "인스턴스 ID",
+  "Invalid license key": "유효하지 않은 라이선스 키",
+  "License key": "라이선스 키",
+  "License key has been set": "라이선스 키가 설정되었습니다",
+  "License key saved successfully, please re-run the plugin installation.": "라이선스 키가 저장되었습니다. 플러그인 설치를 다시 실행하세요.",
+  "License settings": "라이선스 설정"
 }

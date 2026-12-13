@@ -1,0 +1,10 @@
+{
+  "Block UID": "UID do bloco",
+  "Block UID is already set and cannot be modified": "O UID do bloco já está definido e não pode ser modificado",
+  "Other blocks": "Outros blocos",
+  "Please configure target block": "Por favor, configure o bloco de destino",
+  "Reference": "Referência",
+  "Some configurations using uid may need to be reconfigured": "Algumas configurações que usam uid podem precisar de ser reconfiguradas",
+  "Target UID": "UID de destino",
+  "Target block is invalid": "O bloco de destino é inválido"
+}

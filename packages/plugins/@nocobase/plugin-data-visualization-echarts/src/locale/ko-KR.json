@@ -1,5 +1,5 @@
 {
-  "100% stack": "100% stack",
+  "100% stack": "100% 스택",
   "Abscissa": "X축",
   "Bar category gap": "막대 범주 간격",
   "Bar gap": "막대 간격",
@@ -70,7 +70,7 @@
   "Word cloud": "워드 클라우드",
   "X-Axis label rotate": "X축 레이블 회전",
   "X-Axis title": "X-축 제목",
-  "Y-Axis inverse": "Y-Axis inverse",
+  "Y-Axis inverse": "Y축 반전",
   "Y-Axis label rotate": "Y축 레이블 회전",
   "Y-Axis title": "Y-축 제목",
   "posRight": "오른쪽",

@@ -1,0 +1,17 @@
+{
+  "Connect to foreign data": "Ligar a dados externos",
+  "Connection successful": "Ligação bem-sucedida",
+  "Create database server": "Criar servidor de base de dados",
+  "Database": "Base de dados",
+  "Database server": "Servidor de base de dados",
+  "Display name": "Nome de exibição",
+  "Edit database server": "Editar servidor de base de dados",
+  "Host": "Anfitrião",
+  "Password": "Palavra-passe",
+  "Port": "Porta",
+  "Remote table": "Tabela remota",
+  "Server name": "Nome do servidor",
+  "Sync from remote table": "Sincronizar da tabela remota",
+  "Test Connection": "Testar Ligação",
+  "Username": "Nome de utilizador"
+}

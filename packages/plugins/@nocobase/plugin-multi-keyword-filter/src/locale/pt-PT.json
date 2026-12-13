@@ -1,0 +1,18 @@
+{
+  "cancel": "Cancelar",
+  "confirm": "Confirmar",
+  "equalsAny": "é qualquer um de",
+  "errorParsingExcel": "Erro ao analisar o ficheiro Excel:",
+  "excelFileEmpty": "O ficheiro Excel está vazio",
+  "failedToParseExcel": "Falha ao analisar o ficheiro Excel",
+  "importExcel": "Importar palavras-chave em massa do Excel",
+  "importSuccess": "{{count}} palavras-chave importadas com sucesso",
+  "keywordsInputPlaceholder": "Múltiplas palavras-chave separadas por quebras de linha",
+  "noValidKeywords": "Nenhuma palavra-chave válida encontrada",
+  "notEqualsAny": "não é nenhum de",
+  "providedByPlugin": "Fornecido pelo plugin @nocobase/plugin-multi-keyword-filter",
+  "selectAtLeastOneColumn": "Por favor, selecione pelo menos uma coluna",
+  "selectColumnsPlaceholder": "Por favor, selecione as colunas para importar",
+  "selectExcelColumns": "Selecionar colunas do Excel para importar",
+  "tips": "Efeito de selecionar uma única coluna: Todos os valores não vazios nessa coluna serão importados como palavras-chave.\nEfeito de selecionar múltiplas colunas: Valores não vazios de múltiplas colunas serão combinados como palavras-chave, valores duplicados serão removidos."
+}

@@ -1,15 +1,15 @@
 {
-  "CC": "CC",
-  "CC to me": "CC to me",
-  "Configure user interface": "Configure user interface",
-  "Mark all as read": "Mark all as read",
-  "Mark as read": "Mark as read",
-  "Mark as unread": "Mark as unread",
-  "Provide a CC (carbon copy) feature in workflows to send approvals, or any other type of information to specified users.": "Provide a CC (carbon copy) feature in workflows to send approvals, or any other type of information to specified users.",
-  "Read": "Read",
-  "Recipients": "Recipients",
-  "Title of each CC item in tasks center. Could use variables in string template. Default to node title.": "Title of each CC item in tasks center. Could use variables in string template. Default to node title.",
-  "Unread": "Unread",
-  "User interface": "User interface",
-  "View user interface": "View user interface"
+  "CC": "참조",
+  "CC to me": "나에게 참조",
+  "Configure user interface": "사용자 인터페이스 구성",
+  "Mark all as read": "모두 읽음으로 표시",
+  "Mark as read": "읽음으로 표시",
+  "Mark as unread": "읽지 않음으로 표시",
+  "Provide a CC (carbon copy) feature in workflows to send approvals, or any other type of information to specified users.": "워크플로에서 참조(CC) 기능을 제공하여 승인 또는 기타 유형의 정보를 지정된 사용자에게 보냅니다.",
+  "Read": "읽음",
+  "Recipients": "수신자",
+  "Title of each CC item in tasks center. Could use variables in string template. Default to node title.": "작업 센터의 각 참조 항목 제목입니다. 문자열 템플릿에서 변수를 사용할 수 있습니다. 기본값은 노드 제목입니다.",
+  "Unread": "읽지 않음",
+  "User interface": "사용자 인터페이스",
+  "View user interface": "사용자 인터페이스 보기"
 }

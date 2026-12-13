@@ -1,6 +1,6 @@
 {
-  "Locale": "Locale",
-  "Locale tester": "Locale tester",
-  "Please go to <a target=\"_blank\" href=\"https://github.com/nocobase/locales\">nocobase/locales</a> to get the language file that needs translation, then paste it below and provide the translation.": "Please go to <a target=\"_blank\" href=\"https://github.com/nocobase/locales\">nocobase/locales</a> to get the language file that needs translation, then paste it below and provide the translation.",
-  "Translations": "Translations"
+  "Locale": "로케일",
+  "Locale tester": "번역 테스트",
+  "Please go to <a target=\"_blank\" href=\"https://github.com/nocobase/locales\">nocobase/locales</a> to get the language file that needs translation, then paste it below and provide the translation.": "<a target=\"_blank\" href=\"https://github.com/nocobase/locales\">nocobase/locales</a>로 이동하여 번역이 필요한 언어 파일을 가져온 다음 아래에 붙여넣고 번역을 제공하세요.",
+  "Translations": "번역"
 }

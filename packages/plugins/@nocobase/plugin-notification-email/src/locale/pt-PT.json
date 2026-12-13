@@ -1,0 +1,23 @@
+{
+  "Account": "Conta",
+  "Add email address": "Adicionar endereço de email",
+  "BCC": "BCC",
+  "CC": "CC",
+  "Configure": "Configurar",
+  "Content": "Conteúdo",
+  "Content type": "Tipo de conteúdo",
+  "Email": "Email",
+  "From": "De",
+  "Host": "Anfitrião",
+  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "Na maioria dos casos, se usar a porta 465, defina como verdadeiro; caso contrário, defina como falso.",
+  "Password": "Palavra-passe",
+  "Plain text": "Texto simples",
+  "Port": "Porta",
+  "SMTP mail": "Correio SMTP",
+  "SMTP server host": "Anfitrião do servidor SMTP",
+  "Secure": "Seguro",
+  "Subject": "Assunto",
+  "The email address that will be used as the sender": "O endereço de email que será usado como remetente",
+  "To": "Para",
+  "Transport": "Transporte"
+}
