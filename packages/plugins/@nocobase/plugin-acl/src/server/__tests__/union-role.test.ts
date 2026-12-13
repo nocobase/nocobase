@@ -68,6 +68,41 @@ describe('union role: full permissions', async () => {
     expect(data.roles).include(role2.name);
   });
 
+  it('should create records with only the fields granted by either role', async () => {
+    const collection = app.collection({
+      name: 'notices',
+      fields: [
+        { type: 'string', name: 'title' },
+        { type: 'string', name: 'body' },
+        { type: 'string', name: 'notes' },
+      ],
+    });
+    await db.sync();
+    const rootAgent = await app.agent().login(rootUser);
+    for (const [role, fields] of [
+      [role1, ['body']],
+      [role2, ['title']],
+    ] as const) {
+      const response = await rootAgent.resource('roles.dataSourceResources', role.name).create({
+        values: {
+          name: 'notices',
+          dataSourceKey: 'main',
+          usingActionsConfig: true,
+          actions: [{ name: 'create', fields }],
+        },
+      });
+      expect(response.status).toBe(200);
+    }
+    const { body, status } = await agent.resource('notices').create({
+      values: { title: 'Hello', body: 'Draft', notes: 'Private' },
+    });
+    expect(status).toBe(200);
+    const saved = await collection.repository.findOne({ filterByTk: body.data.id });
+    expect(saved.get('title')).toBe('Hello');
+    expect(saved.get('body')).toBe('Draft');
+    expect(saved.get('notes')).toBeNull();
+  });
+
   it('System -> Allows to configure interface: update snippets ui.*, expect: include ui.*', async () => {
     let rolesResponse = await agent.resource('roles').check();
     expect(rolesResponse.statusCode).toBe(200);
@@ -677,5 +712,37 @@ describe('union role: full permissions', async () => {
     expect(rolesResponse.body.data.actions['users:create']).toHaveProperty('filter');
     expect(rolesResponse.body.data.actions['users:create']).toHaveProperty('whitelist');
     expect(rolesResponse.body.data.actions['users:update']).toStrictEqual({});
+
+    // A collection override on the role supplying the general grant must only affect that collection.
+    const override = await rootAgent.resource('roles.dataSourceResources', role1.name).create({
+      values: {
+        name: 'roles',
+        dataSourceKey: 'main',
+        usingActionsConfig: true,
+        actions: [{ name: 'view', fields: ['name'] }],
+      },
+    });
+    expect(override.status).toBe(200);
+    const afterOverride = await agent.resource('roles').check();
+    expect(afterOverride.status).toBe(200);
+    const actions = afterOverride.body.data.actions;
+    expect(actions['users:update']).toEqual({});
+    expect(actions['roles:update']).toBeUndefined();
+
+    const ownUpdate = await rootAgent
+      .post('/dataSources/main/roles:update')
+      .query({ filterByTk: role1.name })
+      .send({
+        roleName: role1.name,
+        dataSourceKey: 'main',
+        strategy: { actions: ['update:own'] },
+      });
+    expect(ownUpdate.status).toBe(200);
+    const scoped = await agent.resource('roles').check();
+    expect(scoped.status).toBe(200);
+    expect(scoped.body.data.actions['users:update']).toEqual({
+      filter: { createdById: '{{ ctx.state.currentUser.id }}' },
+    });
+    expect(scoped.body.data.actions['roles:update']).toBeUndefined();
   });
 });
