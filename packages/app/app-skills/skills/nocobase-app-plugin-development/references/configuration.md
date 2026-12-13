@@ -8,6 +8,8 @@ The complete [reading-list configuration factory](../assets/testing-example/serv
 
 Keep paths in `env`, `public` and validation errors relative to the section: `pageSize`, not `readingList.pageSize`. The application supplies the `readingList` section name. Validation receives the merged value, which originates in user input even though the callback is typed. Report issues with `context.error()` or `context.warning()`; validate without network calls or writes, because validation also runs during reload and configuration checks. Never include secret values in issue messages.
 
+Document section-relative dotted paths in the top-level `fields` option of `defineAppConfig`. For example, add `fields: { pageSize: { description: 'Items per page', examples: [10, 20] } }` alongside `defaults`. For a field with fixed choices, add an `enum` array. These are manifest hints. Keep validation in `validate` and secrets out of the metadata. After registration, inspect `sections.readingList.knownPaths` with `pnpm nocobase config manifest --section readingList`.
+
 Mark an optional environment mapping with `required: false` when it has no code default; otherwise the build's variables manifest can require deployment to supply it. `APP_CONFIG_NODE_ID` is optional because the configuration plugin generates an instance ID when it is unset. Leave it unset to use that generated ID.
 
 Publish the factory through a documented package export, such as `@example/app-plugin-reading-list/config`. Its consumer is the application's Server composition; importing it must not start a service or read process-wide environment variables. The example [manifest](../assets/testing-example/package.json) shows the source export, while a release must also have the corresponding compiled export and declaration files described in [package contracts](plugin-foundation.md).
@@ -67,6 +69,22 @@ Read Server-published fields through `app.config.public.get()`. `app.config.get(
 The executable [Server configuration tests](../assets/testing-example/tests/server/config.test.ts) start the registered plugin, prove environment-over-file precedence, inspect the public projection for secret exclusion, and reject an invalid final value. The [Client configuration test](../assets/testing-example/tests/client/public-config.test.tsx) verifies the typed accessor against a runtime public payload. Run them with the [complete example's validation command](testing-example.md#run-the-example-checks).
 
 Configuration and registration are separate contracts. A plugin being registered does not automatically install its exported configuration factory, and a valid configuration does not prove the plugin is enabled. Document both in the plugin's App-facing Skill; keep interactive administration in [settings items and APIs](system-settings.md).
+
+### Check CLI writes from the App root
+
+Inspect the source and revisions with `pnpm nocobase config get logging.level --explain --json`. Both `set` and `unset` default to `--target auto`. Writable, unlocked paths go to the enabled store, other paths go to the deployment YAML, and a disabled store routes all paths to the file. Split mixed batches (`CONFIG_MIXED_TARGET`). Pin `--target store` to require a runtime override or reset, or `--target file` to edit the deployment baseline.
+
+Preview one input format at a time. For secrets, `--from-env key=ENV_NAME` reads the variable's value once. Use `--json-value` for arrays or objects, targeting the file for whole maps. Supply a JSON batch as a dotted-path object or an array of `{ "path": "logging.level", "value": "debug" }` entries with either `--from-file` or `--stdin`.
+
+```bash
+pnpm nocobase config set logging.level=debug --target auto --dry-run --fail-on-shadowed
+pnpm nocobase config set --from-env readingList.integrationKey=INTEGRATION_KEY --target file --dry-run
+pnpm nocobase config set --json-value 'config.locked=["logging.level"]' --target file --dry-run
+pnpm nocobase config set --from-file patch.json --dry-run
+pnpm nocobase config set --stdin --dry-run < patch.json
+```
+
+Use `--fail-on-shadowed` with `set` or `unset` to exit 2 (`CONFIG_SHADOWED`) when a higher layer wins. Without `--dry-run`, the edit may already be saved. Check `config get --explain` and run `pnpm nocobase config check` after writing. For the full workflow, see `references/cli.md` in `nocobase-app-development`.
 
 ## Consume application-owned concurrency
 
