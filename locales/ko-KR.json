@@ -1886,7 +1886,7 @@
     "AI is thinking": "{{ nickname }} is thinking...",
     "About me": "About me",
     "About me placeholder": "Define the AI employee’s role, guide its work, and instruct it complete user-assigned tasks. This will be part of the prompt of this AI employee.",
-    "Actions": "Actions",
+    "Actions": "작업",
     "Add collection": "Add collection",
     "Add content": "콘텐츠 추가",
     "Add datasource": "Add data source",
@@ -2736,6 +2736,7 @@
     "Whether to delete this step": "이 단계를 삭제하시겠습니까?"
   },
   "@nocobase/plugin-ui-templates": {
+    "Actions": "작업",
     "Block UID": "Block UID",
     "Block UID is already set and cannot be modified": "Block UID is already set and cannot be modified",
     "Copy": "Copy",
@@ -3683,6 +3684,7 @@
     "posTop": "상단"
   },
   "@nocobase/plugin-departments": {
+    "Actions": "작업",
     "Add department": "부서 추가",
     "Add departments": "부서 추가",
     "Add members": "구성원 추가",
@@ -3721,6 +3723,7 @@
   },
   "@nocobase/plugin-developer-platform": {},
   "@nocobase/plugin-email-manager": {
+    "Actions": "작업",
     "(no subject)": "(제목 없음)",
     "A draft email exists for the current recipient, do you want to use it?": "A draft email exists for the current recipient, do you want to use it?",
     "Account": "계정",
@@ -4183,6 +4186,7 @@
     "Your draft has been saved. You can continue editing and submit it, or click “Delete Draft” to start over.": "Your draft has been saved. You can continue editing and submit it, or click “Delete Draft” to start over."
   },
   "@nocobase/plugin-gantt": {
+    "Actions": "작업",
     "End date field": "종료 날짜 필드",
     "Progress field": "진행률 필드",
     "Start date field": "시작 날짜 필드",
@@ -4224,6 +4228,7 @@
     "Whitelist": "화이트리스트"
   },
   "@nocobase/plugin-kanban": {
+    "Actions": "작업",
     "Convert the following integer fields to sorting fields": "다음 정수 필드를 정렬 필드로 변환",
     "Create sort field": "정렬 필드 생성",
     "Enable drag and drop sorting": "드래그 앤 드롭 정렬 활성화",
@@ -4481,7 +4486,7 @@
     "Untitled": "제목 없음"
   },
   "@nocobase/plugin-multi-app": {
-    "Actions": "Actions",
+    "Actions": "작업",
     "Allow upgrade if the application already exists": "Allow upgrade if the application already exists",
     "Application center": "Application center",
     "Application management": "Application management",
@@ -4772,6 +4777,7 @@
     "Your password will expire in {{days}} days, please reset your password.": "비밀번호가 {{days}}일 후 만료됩니다. 비밀번호를 재설정해 주세요."
   },
   "@nocobase/plugin-public-forms": {
+    "Actions": "작업",
     "# Submitted successfully!\nThis is a demo text, **supports Markdown syntax**.": "# 제출이 완료되었습니다!\n이것은 예시 문구입니다. **마크다운 문법을 지원합니다.**",
     "Add New": "새로 추가",
     "After successful submission": "제출 성공 후",
@@ -6205,7 +6211,7 @@
     "When migrate data, the system automatically assigns an incrementing port number to each application based on this port number. You can also manually modify port number after the migrate.": "When migrate data, the system automatically assigns an incrementing port number to each application based on this port number. You can also manually modify port number after the migrate."
   },
   "@nocobase/plugin-version-control": {
-    "Actions": "Actions",
+    "Actions": "작업",
     "Are you sure you want to delete the selected {{count}} versions?": "Are you sure you want to delete the selected {{count}} versions?",
     "Are you sure you want to delete this version?": "Are you sure you want to delete this version?",
     "Are you sure you want to restore this version?": "Are you sure you want to restore this version?",
@@ -6241,5 +6247,11 @@
     "Versions": "Versions",
     "Versions do not include data from user-created collections by default. Select the collections to include in saved versions.": "Versions do not include data from user-created collections by default. Select the collections to include in saved versions.",
     "Versions to keep": "Versions to keep"
+  },
+  "@nocobase/plugin-block-comment": {
+    "Actions": "작업"
+  },
+  "@nocobase/plugin-ui-layout": {
+    "Actions": "작업"
   }
 }
