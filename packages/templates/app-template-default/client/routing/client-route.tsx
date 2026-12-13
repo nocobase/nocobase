@@ -210,6 +210,10 @@ function ClientPageDenied({
   region,
 }: ClientRouteStateProps): ReactElement {
   const { t } = useTranslation();
+  const title = route.navigation?.title ?? route.breadcrumb?.title;
+  const label = title
+    ? t(title, { ns: route.packageName, defaultValue: route.name })
+    : route.name;
 
   return (
     <section
@@ -221,8 +225,8 @@ function ClientPageDenied({
         </h1>
         <p className='text-sm text-muted-foreground'>
           {t('status.deniedDescription', {
-            label: route.name,
-            defaultValue: `You do not have permission to access ${route.name}.`,
+            label,
+            defaultValue: `You do not have permission to access ${label}.`,
           })}
         </p>
       </section>

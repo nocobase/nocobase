@@ -32,8 +32,12 @@ export function everything(
   risky: ReadonlySet<string> = new Set(),
 ): KeyPermissionGrant[] {
   return grantable.grants.flatMap((grant) => {
-    // Reading the user directory always requires an explicit choice.
-    if (grant.resource.type === 'user') return [];
+    if (
+      grant.resource.type === 'page' ||
+      grant.resource.type === 'user' ||
+      (grant.resource.type === 'resource' && grant.resource.id === 'users')
+    )
+      return [];
     const key = `${grant.resource.type}:${grant.resource.id}`;
     const actions = grant.actions
       .filter(

@@ -84,23 +84,37 @@ export function summarize(
 
 export function validateGrants(
   host: {
+    resources?: AuthorizationExtensionHost['resources'];
     compositeResources: CompositeResourceApi;
     recordAccess: RecordAccessRegistry;
   },
   input: CreatePermissionSetInput,
 ): void {
   for (const grant of input.grants) {
-    if (grant.resource.type !== 'composite') continue;
+    const registry =
+      grant.resource.type === 'resource'
+        ? host.resources
+        : host.compositeResources;
+    if (
+      !registry ||
+      (grant.resource.type !== 'composite' &&
+        grant.resource.type !== 'resource')
+    )
+      continue;
     for (const entry of grant.actions) {
-      const action = host.compositeResources.getAction(
-        grant.resource.id,
-        entry.action,
-      );
+      const action = registry.getAction(grant.resource.id, entry.action);
       if (!action)
         throw new TypeError(
           `Unknown composite resource action: ${grant.resource.id}.${entry.action}`,
         );
-      const scopes: unknown = entry.policy?.scopes;
+      const scopes: unknown =
+        grant.resource.type === 'resource' && host.resources && entry.policy
+          ? host.resources.normalizePolicy(
+              grant.resource.id,
+              entry.action,
+              entry.policy,
+            ).scopes
+          : entry.policy?.scopes;
       if (entry.policy === undefined) continue;
       if (
         entry.policy.type !== 'composite' ||
@@ -140,20 +154,35 @@ export function validateGrants(
 }
 
 export async function validateWriteGrants(
-  host: Pick<AuthorizationExtensionHost, 'database' | 'compositeResources'>,
+  host: Pick<
+    AuthorizationExtensionHost,
+    'resources' | 'database' | 'compositeResources'
+  >,
   grants: readonly PermissionGrant[],
 ): Promise<void> {
   const checker = databaseHost(host.database);
   if (!checker) return;
   for (const grant of grants) {
-    if (grant.resource.type !== 'composite') continue;
+    const registry =
+      grant.resource.type === 'resource'
+        ? host.resources
+        : host.compositeResources;
+    if (
+      !registry ||
+      (grant.resource.type !== 'composite' &&
+        grant.resource.type !== 'resource')
+    )
+      continue;
     for (const entry of grant.actions) {
-      const action = host.compositeResources.getAction(
-        grant.resource.id,
-        entry.action,
-      );
+      const action = registry.getAction(grant.resource.id, entry.action);
       for (const [key, selection] of Object.entries(
-        entry.policy?.scopes ?? {},
+        (grant.resource.type === 'resource' && host.resources && entry.policy
+          ? host.resources.normalizePolicy(
+              grant.resource.id,
+              entry.action,
+              entry.policy,
+            ).scopes
+          : entry.policy?.scopes) ?? {},
       )) {
         const record =
           selection && typeof selection === 'object'
@@ -258,13 +287,17 @@ export async function decide(
   action: string,
 ): Promise<InspectedDecision> {
   const decision = await context.authorize({ resource, action });
-  if (resource.type !== 'composite') return decision;
+  if (resource.type !== 'composite' && resource.type !== 'resource')
+    return decision;
   const checks: unknown = decision.conditions?.checks;
   return { ...decision, checks: Array.isArray(checks) ? checks : [] };
 }
 
 export async function reachedRecords(
-  host: Pick<AuthorizationExtensionHost, 'compositeResources' | 'database'>,
+  host: Pick<
+    AuthorizationExtensionHost,
+    'resources' | 'compositeResources' | 'database'
+  >,
   context: AuthorizationContext,
   input: {
     readonly resource: { readonly type: string; readonly id: string };
@@ -273,10 +306,10 @@ export async function reachedRecords(
     readonly ids: readonly string[];
   },
 ): Promise<string[]> {
-  const declared = host.compositeResources.getAction(
-    input.resource.id,
-    input.action,
-  );
+  const unified = input.resource.type === 'resource';
+  const declared = (
+    unified ? host.resources : host.compositeResources
+  )?.getAction(input.resource.id, input.action);
   const connection = databaseHost(host.database)?.connection;
   if (!declared || !input.ids.length || !connection) return [];
   let target: { type: string; id: string };
@@ -287,16 +320,16 @@ export async function reachedRecords(
   }
   if (target.type !== 'database.collection') return [];
   const decision = await context.authorize({
-    resource: { type: 'composite', id: input.resource.id },
+    resource: input.resource,
     action: input.action,
   });
   const policies: unknown =
     decision.conditions && typeof decision.conditions === 'object'
-      ? Reflect.get(decision.conditions, 'database')
+      ? Reflect.get(decision.conditions, unified ? 'policies' : 'database')
       : undefined;
   const policy: unknown =
     policies && typeof policies === 'object'
-      ? Reflect.get(policies, target.id)
+      ? Reflect.get(policies, unified ? input.scope : target.id)
       : undefined;
   if (decision.effect === 'deny' || !policy || typeof policy !== 'object')
     return [];

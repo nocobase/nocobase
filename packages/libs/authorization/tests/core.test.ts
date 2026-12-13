@@ -57,6 +57,35 @@ const check = (type: string) => ({
 });
 
 describe('Authorization Core', () => {
+  it('uses explicit single-collection operations before inferring them from action names', () => {
+    const { resources } = createAuthorization({ plugins: [] });
+    resources.define({
+      id: 'orders',
+      title: 'Orders',
+      collection: 'orders',
+      actions: {
+        duplicate: { on: 'create' },
+        create: { on: 'read' },
+        delete: { on: 'update' },
+      },
+    });
+
+    const duplicate = resources.getAction('orders', 'duplicate');
+    expect(duplicate?.dataScopes).toEqual([]);
+    const grant = duplicate?.grants[0].actions[0];
+    expect(grant?.action).toBe('create');
+    expect(grant?.scopeKey).toBeUndefined();
+    expect(
+      resources.getAction('orders', 'create')?.grants[0].actions[0],
+    ).toMatchObject({
+      action: 'read',
+      scopeKey: 'orders',
+    });
+    expect(
+      resources.getAction('orders', 'delete')?.grants[0].actions[0].action,
+    ).toBe('update');
+  });
+
   it('lets applications register a resource type directly', async () => {
     const authorization = createAuthorization({ plugins: [] });
     authorization.resourceTypes.add<{ userId: string }>({
@@ -172,6 +201,28 @@ describe('Authorization Core', () => {
         ],
       }),
     ).toThrow(/multiple Grant Providers/);
+  });
+
+  it('shares grant normalization across concurrent snapshots only within one context', async () => {
+    const reads: string[] = [];
+    const authz = createAuthorization({
+      plugins: [
+        {
+          id: 'provider',
+          grants: {
+            ...emptyGrants,
+            resolveAll: async ({ principal }) => {
+              reads.push(principal.id);
+              return [];
+            },
+          },
+        },
+      ],
+    });
+    const ctx = authz.for(alice);
+    await Promise.all([ctx.snapshot(), ctx.snapshot()]);
+    await authz.for({ principal: { type: 'user', id: 'bob' } }).snapshot();
+    expect(reads).toEqual(['alice', 'bob']);
   });
 
   it('denies unknown resource types and handler failures', async () => {

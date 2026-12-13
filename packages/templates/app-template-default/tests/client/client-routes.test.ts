@@ -207,9 +207,11 @@ function pageAuthorizations(
                 ? null
                 : route.authz === 'unrestricted'
                   ? 'unrestricted'
-                  : route.authz.resource.type === 'page'
-                    ? route.authz.resource.id
-                    : `${route.authz.resource.type}:${route.authz.resource.id}`,
+                  : !('resource' in route.authz)
+                    ? JSON.stringify(route.authz)
+                    : route.authz.resource.type === 'page'
+                      ? route.authz.resource.id
+                      : `${route.authz.resource.type}:${route.authz.resource.id}`,
           },
         ]
       : []),

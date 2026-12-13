@@ -1,4 +1,15 @@
 export {
+  ResourceRegistry,
+  SurfaceRegistry,
+  type ResourceDefinition,
+  type ResourceAction,
+  type ResourceScope,
+  type LegacyAlias,
+  type AuthorizationSurface,
+  type ResourceReference,
+} from './resources.js';
+export { actionAccess, pageAccess, type AccessCheck } from './access.js';
+export {
   Authorization,
   createAuthorization,
   type AuthorizationCheckRequest,

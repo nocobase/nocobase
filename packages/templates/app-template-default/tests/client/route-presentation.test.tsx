@@ -197,7 +197,10 @@ describe('route presentations', () => {
     const user = await renderItems(
       [
         page('create', '/items/create', async () => ({ default: CreateForm }), {
-          authz: { resource: { type: 'user', id: '*' }, action: 'create' },
+          authz: [
+            { resource: { type: 'user', id: '*' }, action: 'create' },
+            'unrestricted',
+          ],
           presentation: { kind: 'dialog', title: 'settings.newUser' },
         }),
       ],
@@ -224,7 +227,10 @@ describe('route presentations', () => {
     const user = await renderItems(
       [
         page('create', '/items/create', load, {
-          authz: { resource: { type: 'user', id: '*' }, action: 'create' },
+          authz: [
+            { resource: { type: 'user', id: '*' }, action: 'create' },
+            { resource: { type: 'resource', id: 'users' }, action: 'create' },
+          ],
           presentation: { kind: 'dialog', title: 'settings.newUser' },
         }),
       ],

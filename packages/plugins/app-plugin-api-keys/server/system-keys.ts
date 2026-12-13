@@ -24,7 +24,11 @@ import {
   type CreatedApiKey,
   type KeyPermissions,
 } from '../shared/scopes.js';
-import { ApiKeyRequestError, type ScopedApiKeys } from './scoped-keys.js';
+import {
+  ApiKeyRequestError,
+  normalizeKeyPermissions,
+  type ScopedApiKeys,
+} from './scoped-keys.js';
 import { unchangedIdleKey, type IdleKeySnapshot } from './idle.js';
 import { ApiKeyScopeError } from './scopes.js';
 
@@ -1301,6 +1305,8 @@ export class SystemApiKeys {
    */
   async adopt(input: AdoptSystemKeyInput): Promise<SystemKeyView> {
     const authz = this.requireAuthorization();
+    const requested =
+      input.permissions && normalizeKeyPermissions(authz, input.permissions);
     const registered = await this.db.query
       .selectFrom('apiKeySystemKeys')
       .select(['keyId', 'importRequest'])
@@ -1311,7 +1317,8 @@ export class SystemApiKeys {
       // its own row records it — never the activity it brought along, which may hold imports of its own.
       if (
         String(registered.keyId) !== input.keyId ||
-        registered.importRequest !== importRequest(input.permissions)
+        (registered.importRequest !== importRequest(requested) &&
+          registered.importRequest !== importRequest(input.permissions))
       )
         throw new ApiKeyRequestError(
           400,
@@ -1358,9 +1365,18 @@ export class SystemApiKeys {
         }),
         systemKeySet(input.identityId),
       );
-      const permissions = input.permissions
-        ? onlyHeld(input.permissions, held)
-        : { grants: held };
+      const grantable = normalizeKeyPermissions(authz, {
+        grants: held,
+      }).grants.flatMap((grant) => {
+        const actions = grant.actions.filter(
+          (entry) =>
+            authz.humanOnly(grant.resource, entry.action) === undefined,
+        );
+        return actions.length ? [{ ...grant, actions }] : [];
+      });
+      const permissions = requested
+        ? onlyHeld(requested, grantable)
+        : { grants: grantable };
       const row: SystemRow = {
         identityId: input.identityId,
         keyId: key.id,
@@ -1386,7 +1402,7 @@ export class SystemApiKeys {
         input.identityId,
         'adopt',
         null,
-        { keyId: key.id, request: importRequest(input.permissions) },
+        { keyId: key.id, request: importRequest(requested) },
         now,
         connection,
       );
@@ -1395,7 +1411,7 @@ export class SystemApiKeys {
         .values({
           ...row,
           remindedAt: null,
-          importRequest: importRequest(input.permissions),
+          importRequest: importRequest(requested),
           createdAt: now,
           updatedAt: now,
         })

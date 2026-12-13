@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import {
+  actionAccess,
   createAuthorization,
   defineCompositeResource,
   grantBacked,
@@ -113,6 +114,119 @@ const staffGrants: readonly PermissionGrant[] = [
   { resource: { type: 'page', id: 'orders' }, actions: [{ action: 'access' }] },
 ];
 
+describe('resource surfaces', () => {
+  it('checks a disabled surface once, including for root, keys and snapshots', async () => {
+    const authz = setup([], true);
+    let calls = 0;
+    authz.surfaces.register({
+      id: 'external',
+      beforeAuthorize: async () => {
+        calls++;
+        return { allow: false, reason: 'DISABLED' };
+      },
+    });
+    const check = actionAccess('one', 'view');
+    for (const id of ['one', 'two'])
+      authz.resources.define({
+        id,
+        surface: 'external',
+        title: id,
+        actions: { view: {}, edit: {} },
+      });
+    expect(() =>
+      authz.resources.define({
+        id: 'one',
+        surface: 'settings',
+        title: 'duplicate',
+        actions: { view: {} },
+      }),
+    ).toThrow(/duplicate/);
+    const root = authz.for({ principal: alice });
+    expect(await root.authorize(check)).toMatchObject({
+      effect: 'deny',
+      reasons: [{ code: 'DISABLED' }],
+    });
+    expect(await root.can(check)).toBe(false);
+    await expect(root.require(check)).rejects.toMatchObject({ status: 403 });
+    await expect(root.policies(check)).rejects.toMatchObject({ status: 403 });
+    expect((await root.snapshot()).denied).toHaveLength(2);
+    expect(calls).toBe(1);
+    const keyed = authz.for({
+      principal: alice,
+      keyScope: scope([
+        { resource: check.resource, actions: ['view', 'edit'] },
+      ]),
+    });
+    expect(await keyed.snapshot()).toEqual({
+      unrestricted: false,
+      permissions: [],
+    });
+    expect(calls).toBe(2);
+  });
+  it('checks another surface for the same actor and rejects reentry through an alias', async () => {
+    const authz = setup([], true);
+    const check = actionAccess('invoices', 'view');
+    authz.surfaces.register({
+      id: 'external',
+      beforeAuthorize: async ({ authz: gate, actor }) => ({
+        allow: await gate.can(billingRead, actor),
+      }),
+    });
+    authz.resources.define({
+      id: 'invoices',
+      surface: 'external',
+      title: 'Invoices',
+      actions: { view: {} },
+    });
+    expect(await authz.for({ principal: alice }).can(check)).toBe(true);
+    authz.resources.define({
+      id: 'billing',
+      surface: 'external',
+      title: 'Billing',
+      legacyAliases: [{ ...billingRead.resource, actions: { read: 'view' } }],
+      actions: { view: {} },
+    });
+    await expect(authz.for({ principal: alice }).can(check)).rejects.toThrow(
+      /Circular.*external/,
+    );
+  });
+
+  it('maps stored and requested aliases and runs an OR guard before input validation', async () => {
+    const authz = setup(staffGrants);
+    authz.resources.define({
+      id: 'invoices',
+      surface: 'settings',
+      title: 'Invoices',
+      legacyAliases: [{ ...billingRead.resource, actions: { read: 'view' } }],
+      usedOn: [{ page: 'billing', linkPage: false }],
+      actions: {
+        view: { risk: 'sensitive' },
+        edit: { requires: ['view'], humanOnly: 'Administrators' },
+      },
+    });
+    const check = actionAccess('invoices', 'view');
+    const missing = actionAccess('invoices', 'edit');
+    const ctx = authz.for({ principal: alice });
+    expect(await ctx.can([missing, check])).toBe(true);
+    await ctx.require([missing, check]);
+    await expect(ctx.require([])).rejects.toMatchObject({ status: 403 });
+    expect(await ctx.can(billingRead)).toBe(true);
+    expect((await ctx.snapshot()).permissions).toContainEqual({
+      resource: check.resource,
+      actions: ['view'],
+    });
+    authz.use(async (req, next) => {
+      req.principal = alice;
+      await next();
+    });
+    const app = new Hono();
+    app.get('/protected', authz.guard(missing), (c) => c.text('invalid', 400));
+    app.get('/either', authz.guard([missing, check]), (c) => c.text('allowed'));
+    expect((await app.request('/protected')).status).toBe(403);
+    expect((await app.request('/either')).status).toBe(200);
+  });
+});
+
 describe('key scopes', () => {
   it('denies a check outside the scope with KEY_SCOPE, whatever the grants allow', async () => {
     const authz = setup(staffGrants).for({
@@ -147,27 +261,26 @@ describe('key scopes', () => {
     ).resolves.toBe(false);
   });
 
-  it('narrows a superuser to the scope', async () => {
-    const authz = setup([], true).for({
-      principal: alice,
-      keyScope: scope([
-        { resource: { type: 'page', id: 'reports' }, actions: ['access'] },
-      ]),
-    });
-
+  it('denies pages even to a scoped or unscoped root key or an agent', async () => {
+    const authz = setup([], true);
+    const page = {
+      resource: { type: 'page', id: 'reports' },
+      action: 'access',
+    };
+    const allowed = scope([{ resource: page.resource, actions: ['access'] }]);
+    for (const identity of [
+      { principal: alice, keyScope: allowed },
+      { principal: alice, keyScope: { ...allowed, permissions: null } },
+      { principal: { type: 'agent', id: 'agent' } },
+    ]) {
+      await expect(authz.for(identity).authorize(page)).resolves.toMatchObject({
+        effect: 'deny',
+        reasons: [{ code: 'KEY_HUMAN_ONLY' }],
+      });
+    }
     await expect(
-      authz.can({
-        resource: { type: 'page', id: 'reports' },
-        action: 'access',
-      }),
-    ).resolves.toBe(true);
-    await expect(authz.can(billingRead)).resolves.toBe(false);
-    await expect(authz.snapshot()).resolves.toEqual({
-      unrestricted: false,
-      permissions: [
-        { resource: { type: 'page', id: 'reports' }, actions: ['access'] },
-      ],
-    });
+      authz.for({ principal: alice, keyScope: allowed }).snapshot(),
+    ).resolves.toEqual({ unrestricted: false, permissions: [] });
   });
 
   it('keeps only the covered actions in the snapshot', async () => {

@@ -175,6 +175,7 @@ export type {
   AppClientRegisteredServiceProvider,
   AppClientRouteAuth,
   AppClientRouteAuthz,
+  AppClientRouteAuthzCheck,
   AppClientRouteComponentLoader,
   AppClientRouteComponentModule,
   AppClientRouteComponentOverrideDefinition,

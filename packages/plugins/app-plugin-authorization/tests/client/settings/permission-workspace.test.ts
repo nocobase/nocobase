@@ -229,6 +229,10 @@ const business = defineAppRoutes([
         children: [
           {
             name: 'fixtureContractDetails',
+            authz: {
+              resource: { type: 'page', id: 'contract-detail' },
+              action: 'access',
+            },
             path: ':id',
             componentLoader: async () => ({ default: () => null }),
           },
@@ -488,6 +492,12 @@ describe('role permission workspace', () => {
       related: ['composite:contracts'],
     });
     expect(ws.menuPages.get(contracts.id)).toEqual(['contracts']);
+    expect(ws.menus.at(-1)).toMatchObject({
+      id: 'group:outside-navigation',
+      children: expect.arrayContaining([
+        expect.objectContaining({ id: 'page:contract-detail' }),
+      ]),
+    });
     expect(menuOf(ws, 'Fixture help')).toMatchObject({ public: true });
     // One object, used by two menus.
     expect(

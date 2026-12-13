@@ -27,16 +27,18 @@ const COLLECTION_ACTIONS: readonly string[] = [
 export function validateDataScopeRule(
   authz: Pick<
     AuthorizationExtensionHost,
-    'compositeResources' | 'database' | 'recordAccess'
+    'resources' | 'compositeResources' | 'database' | 'recordAccess'
   >,
   rule: DataScopeRuleInput,
 ): void {
   const composite =
-    rule.resource.type === 'composite'
-      ? authz.compositeResources
-          .list()
-          .find((item) => item.name === rule.resource.id)
-      : undefined;
+    rule.resource.type === 'resource'
+      ? authz.resources?.projection(rule.resource.id)
+      : rule.resource.type === 'composite'
+        ? authz.compositeResources
+            .list()
+            .find((item) => item.name === rule.resource.id)
+        : undefined;
   if (rule.resource.type === 'composite' && !composite)
     throw new AuthorizationInputError('Unknown composite', 'resource.id');
   if (!composite && rule.resource.type !== 'database.collection')

@@ -173,7 +173,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
         if (options.allObjects === false && unscopedOnly.has(refKey(ref)))
           continue;
         const mapped = mapping(ref);
-        if (mapped)
+        if (mapped && mapped.resource.type !== 'page')
           result.push({
             resource: mapped.resource,
             actions: 'actions' in mapped ? mapped.actions : [mapped.action],
@@ -365,6 +365,7 @@ export function createApiKeyScopes(): ApiKeyScopes {
       const entries = new Map<string, Set<string>>();
       const policies = new Map<string, KeyPermissionPolicy>();
       for (const grant of permissions.grants) {
+        if (grant.resource.type === 'page') continue;
         const key = resourceKey(grant.resource);
         const actions = entries.get(key) ?? new Set<string>();
         for (const { action, policy } of grant.actions) {
@@ -389,7 +390,13 @@ export function createApiKeyScopes(): ApiKeyScopes {
         keyId,
         // Existing keys that follow their owner have no explicit directory grant.
         allows: (resource, action) =>
-          resource.type !== 'user' || action !== 'read',
+          resource.type !== 'page' &&
+          (resource.type !== 'user' || action !== 'read') &&
+          !(
+            resource.type === 'resource' &&
+            resource.id === 'users' &&
+            action === 'view'
+          ),
         objects: () => 'all',
         permissions: null,
       };

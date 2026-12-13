@@ -167,6 +167,7 @@ const READ_ONLY_ACTIONS = new Set(['access', 'read', 'view']);
 
 /** What a user holds today, to bound what they may give a key. */
 interface Ceiling {
+  readonly denied?: ReadonlyMap<string, ReadonlySet<string>>;
   readonly unrestricted: boolean;
   readonly held: ReadonlyMap<string, ReadonlySet<string>>;
   /**
@@ -645,7 +646,7 @@ export class ScopedApiKeys {
         'INVALID_SCOPE',
         'Permissions need the authorization plugin.',
       );
-    const shape = permissionsShape(input);
+    const shape = normalizeKeyPermissions(authz, permissionsShape(input));
     const ceiling = await this.ceiling(identity);
     const merged = new Map<
       string,
@@ -653,6 +654,11 @@ export class ScopedApiKeys {
     >();
     const resources = new Map<string, KeyResourceRef>();
     for (const grant of shape.grants) {
+      if (grant.resource.type === 'page')
+        throw new ApiKeyScopeError(
+          'KEY_ACTION_HUMAN_ONLY',
+          'Page access requires a person.',
+        );
       const key = resourceKey(grant.resource);
       resources.set(key, grant.resource);
       const actions =
@@ -676,8 +682,12 @@ export class ScopedApiKeys {
           );
         if (entry.policy) {
           const problem =
-            grant.resource.type === 'composite'
-              ? authz.compositeResources.validateGrant({
+            grant.resource.type === 'composite' ||
+            grant.resource.type === 'resource'
+              ? (grant.resource.type === 'resource'
+                  ? authz.resources
+                  : authz.compositeResources
+                ).validateGrant({
                   resource: grant.resource,
                   action: entry.action,
                   policy: entry.policy,
@@ -748,7 +758,11 @@ export class ScopedApiKeys {
               }
             : entry;
         if (filled !== entry) {
-          const problem = authz.compositeResources.validateGrant({
+          const problem = (
+            grant.resource.type === 'resource'
+              ? authz.resources
+              : authz.compositeResources
+          ).validateGrant({
             resource: grant.resource,
             action: entry.action,
             policy: filled.policy,
@@ -768,7 +782,7 @@ export class ScopedApiKeys {
       actions: [...actions.values()],
     }));
     const objects: Record<string, readonly string[]> = {};
-    for (const [business, ids] of Object.entries(shape.objects)) {
+    for (const [business, ids] of Object.entries(shape.objects ?? {})) {
       const source = this.objectSource(business);
       if (!source)
         throw new ApiKeyScopeError(
@@ -858,10 +872,10 @@ export class ScopedApiKeys {
   ): Promise<{ records: { id: string; title: string }[]; hasMore: boolean }> {
     const none = { records: [], hasMore: false };
     const authz = this.options.authorization?.();
-    const declared = authz?.compositeResources.getAction(
-      input.resource,
-      input.action,
-    );
+    const unified = authz?.resources.get(input.resource);
+    const declared = (
+      unified ? authz?.resources : authz?.compositeResources
+    )?.getAction(input.resource, input.action);
     if (!authz || !declared) return none;
     let target: { type: string; id: string };
     try {
@@ -875,14 +889,19 @@ export class ScopedApiKeys {
     try {
       // The repository policy the composite action composes for its collection, as a composite repository reads it.
       const decision = await authz.for(identity).authorize({
-        resource: { type: 'composite', id: input.resource },
+        resource: {
+          type: unified ? 'resource' : 'composite',
+          id: input.resource,
+        },
         action: input.action,
       });
       const policies: unknown = isRecord(decision.conditions)
-        ? decision.conditions.database
+        ? unified
+          ? decision.conditions.policies
+          : decision.conditions.database
         : undefined;
       const policy: unknown = isRecord(policies)
-        ? policies[target.id]
+        ? policies[unified ? input.scope : target.id]
         : undefined;
       if (decision.effect === 'deny' || !isRecord(policy)) return none;
       const repository = (
@@ -1613,7 +1632,9 @@ export class ScopedApiKeys {
    */
   private pickableType(type: string): boolean {
     const types = this.options.authorization?.()?.resourceTypes;
-    return Boolean(types?.has(type) && !types.get(type).recordAccess);
+    return Boolean(
+      type !== 'page' && types?.has(type) && !types.get(type).recordAccess,
+    );
   }
 
   /** What `identity` holds today, by its own grants: never a credential's scope. */
@@ -1631,6 +1652,12 @@ export class ScopedApiKeys {
     for (const permission of snapshot.permissions)
       held.set(resourceKey(permission.resource), new Set(permission.actions));
     return {
+      denied: new Map(
+        snapshot.denied?.map((entry) => [
+          resourceKey(entry.resource),
+          new Set(entry.actions),
+        ]),
+      ),
       unrestricted: snapshot.unrestricted,
       held,
       scopes: snapshot.unrestricted
@@ -1657,13 +1684,19 @@ export class ScopedApiKeys {
       ...(identity.subjects ? { subjects: identity.subjects } : {}),
     });
     for (const set of held)
-      for (const grant of set.grants) {
-        if (grant.resource.type !== 'composite') continue;
+      for (const grant of normalizeKeyPermissions(authz, { grants: set.grants })
+        .grants) {
+        if (
+          grant.resource.type !== 'composite' &&
+          grant.resource.type !== 'resource'
+        )
+          continue;
         for (const { action, policy } of grant.actions) {
-          const declared = authz.compositeResources.getAction(
-            grant.resource.id,
-            action,
-          );
+          const declared = (
+            grant.resource.type === 'resource'
+              ? authz.resources
+              : authz.compositeResources
+          ).getAction(grant.resource.id, action);
           if (!declared?.dataScopes?.length) continue;
           const stored: unknown = policy?.scopes;
           const key = scopeActionKey(grant.resource, action);
@@ -1712,7 +1745,7 @@ export class ScopedApiKeys {
     const authz = this.options.authorization?.();
     if (!authz) return [];
     return authz.resourceTypes.list().flatMap((type) =>
-      (type.items?.list() ?? []).map((item) => ({
+      (type.type === 'page' ? [] : (type.items?.list() ?? [])).map((item) => ({
         resource: { type: type.type, id: item.id },
         title: item.title,
         actions: item.actions.map((action): GrantableAction => ({
@@ -1795,7 +1828,11 @@ export class ScopedApiKeys {
     if (template.grants === null) {
       // Directory access is sensitive and must be selected explicitly.
       for (const entry of catalog) {
-        if (entry.resource.type === 'user') continue;
+        if (
+          entry.resource.type === 'user' ||
+          (entry.resource.type === 'resource' && entry.resource.id === 'users')
+        )
+          continue;
         const actions = entry.actions.filter(
           (action) =>
             READ_ONLY_ACTIONS.has(action.action.split('.')[0]) &&
@@ -2039,10 +2076,75 @@ function holds(
   resource: KeyResourceRef,
   action: string,
 ): boolean {
+  if (
+    resource.type === 'page' ||
+    ceiling.denied?.get(resourceKey(resource))?.has(action)
+  )
+    return false;
   return (
     ceiling.unrestricted ||
     (ceiling.held.get(resourceKey(resource))?.has(action) ?? false)
   );
+}
+
+/**
+ * Import old action names before validating the maker's ceiling. Keep object limits under the new name too.
+ * Conflicting limits can only narrow one another.
+ */
+export function normalizeKeyPermissions(
+  authz: Authorization,
+  input: KeyPermissions,
+): KeyPermissions {
+  const grants: KeyPermissionGrant[] = [];
+  const objects = new Map<string, readonly string[]>();
+  const targets = new Map<string, Set<string>>();
+  for (const grant of input.grants) {
+    const groups = new Map<string, KeyPermissionGrant>();
+    for (const entry of grant.actions) {
+      const { resource, action } = authz.resources.normalize({
+        resource: grant.resource,
+        action: entry.action,
+      });
+      const key = resourceKey(resource);
+      const prior = groups.get(key);
+      groups.set(key, {
+        resource,
+        actions: [
+          ...(prior?.actions ?? []),
+          {
+            ...entry,
+            action,
+            ...(entry.policy && resource.type === 'resource'
+              ? {
+                  policy: authz.resources.normalizePolicy(
+                    resource.id,
+                    action,
+                    entry.policy,
+                  ),
+                }
+              : {}),
+          },
+        ],
+      });
+      const ids = targets.get(grant.resource.id) ?? new Set<string>();
+      ids.add(resource.id);
+      targets.set(grant.resource.id, ids);
+    }
+    grants.push(...groups.values());
+  }
+  for (const [id, ids] of Object.entries(input.objects ?? {})) {
+    for (const target of targets.get(id) ?? [id]) {
+      const existing = objects.get(target);
+      objects.set(
+        target,
+        existing ? existing.filter((value) => ids.includes(value)) : ids,
+      );
+    }
+  }
+  return {
+    grants,
+    ...(objects.size ? { objects: Object.fromEntries(objects) } : {}),
+  };
 }
 
 /** The shape of format-`2` permissions, untrusted: throws `INVALID_SCOPE` or `EMPTY_SCOPE`. */

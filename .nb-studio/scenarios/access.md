@@ -71,6 +71,18 @@ function: Sign-in and account recovery
     "title": "A member opening a page they may not see by its URL is refused",
     "expected": "Typing the URL of a settings page the member's roles do not grant (for example /settings/users or /settings/plugins) shows \"Access denied\" and \"You do not have permission to access <page>.\" without any of the page's data, and the API behind it answers 403 PERMISSION_DENIED. The same URL opens normally for an identity that holds the page's grant.",
     "permission": true
+  },
+  {
+    "key": "access.alternative-page-grants",
+    "title": "A member opens a page shared by several roles",
+    "expected": "The page opens with any one of its accepted grants. Without any of them, the menu entry disappears and a direct link shows Access denied.",
+    "permission": true
+  },
+  {
+    "key": "access.child-action",
+    "title": "A member opens a protected action from a page",
+    "expected": "The action form opens only when the member can open the parent page and perform the action. Otherwise a direct link shows Access denied.",
+    "permission": true
   }
 ]
 ```
