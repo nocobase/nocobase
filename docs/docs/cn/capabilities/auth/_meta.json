@@ -21,6 +21,11 @@
   },
   {
     "type": "file",
+    "name": "ldap",
+    "label": "目录账号登录（LDAP / AD）"
+  },
+  {
+    "type": "file",
     "name": "protecting-access",
     "label": "保护页面和接口"
   },
@@ -28,5 +33,10 @@
     "type": "file",
     "name": "login-pages",
     "label": "定制登录页面"
+  },
+  {
+    "type": "file",
+    "name": "development",
+    "label": "开发参考"
   }
 ]

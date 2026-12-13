@@ -10,20 +10,21 @@ Northstar employees can use the company identity provider to enter the transport
 
 > This guide uses OIDC as an example. Prepare an independent identity provider and account-linking rules first. Company sign-in is not enabled in the default application.
 
-[Supported integration approaches](#supported-integration-approaches) · [Prepare the integration](#prepare-the-integration) · [Corporate sign-in example](#corporate-sign-in-example) · [Other integration needs](#other-integration-needs)
+[Supported integration approaches](#supported-integration-approaches) · [Prepare the integration](#prepare-the-integration) · [Corporate sign-in example](#corporate-sign-in-example) · [Other integration needs](#other-integration-needs) · [Declare what the sign-in page shows](#declare-what-the-sign-in-page-shows)
 
 ## Supported integration approaches
 
 Authentication is built on Better Auth and can use provider configuration or authentication extensions. These approaches require configuration; they are not all enabled in a new application.
 
-| Need                                  | Approach                                         | Preparation                                               |
-| ------------------------------------- | ------------------------------------------------ | --------------------------------------------------------- |
-| GitHub or Google accounts             | Provider sign-in configuration                   | Provider application, credentials, callback               |
-| Corporate identity                    | OAuth 2.0 or OpenID Connect (OIDC)               | Identity provider, application information, account rules |
-| Feishu or DingTalk accounts           | Platform authorization and user information APIs | Platform application, permissions, callback               |
-| Email codes or sign-in links          | Authentication extension                         | Mail service, pages, storage                              |
-| Passkeys or two-factor authentication | Authentication extension                         | Pages, configuration, data structures                     |
-| Internal tickets or signatures        | Custom authentication extension                  | Protocol, verification API, stable identity               |
+| Need                                         | Approach                                         | Preparation                                                        |
+| -------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------ |
+| GitHub or Google accounts                    | Provider sign-in configuration                   | Provider application, credentials, callback                        |
+| Corporate identity                           | OAuth 2.0 or OpenID Connect (OIDC)               | Identity provider, application information, account rules          |
+| Company directory (LDAP or Active Directory) | [Directory sign-in](./ldap.md) plugin            | Directory servers, CA certificate, service account, group mappings |
+| Feishu or DingTalk accounts                  | Platform authorization and user information APIs | Platform application, permissions, callback                        |
+| Email codes or sign-in links                 | Authentication extension                         | Mail service, pages, storage                                       |
+| Passkeys or two-factor authentication        | Authentication extension                         | Pages, configuration, data structures                              |
+| Internal tickets or signatures               | Custom authentication extension                  | Protocol, verification API, stable identity                        |
 
 ## Prepare the integration
 
@@ -90,6 +91,18 @@ Keep password sign-in and enter the transport workspace after success.
 ```
 
 Also specify whether sign-out leaves the identity provider, how existing employees link accounts, and role-specific landing pages. The integration includes any required binding pages, authentication extensions, and data structures.
+
+## Declare what the sign-in page shows
+
+The sign-in page is application code: enabling a method on the server does not add it to the page. When the Agent adds a button or tab for a method, it also declares it where the application registers the authentication plugin, in `client/plugins.ts`:
+
+```ts
+authentication({ signInButtons: ['github'], signInMethods: ['ldap'] }),
+```
+
+`signInButtons` names the single sign-on and social providers the page shows a button for. `signInMethods` names the methods other plugins add, by the id each plugin registers its method under (`ldap` for [Directory sign-in](./ldap.md)). **System settings › Authentication** then lists the declared, enabled methods under **What the sign-in page shows**, and marks any other enabled plugin method that has a sign-in entry as enabled but not shown on the sign-in page, together with the id to declare. `[]` declares that the page shows none; the default template starts with `authentication({ signInButtons: [], signInMethods: [] })`. An application that leaves `signInMethods` out counts every enabled method with a sign-in entry as shown.
+
+Authors of custom authentication extensions can write users, accounts and their own data in one transaction with `Auth.withTransaction()`; see the [Developer reference](./development.md#write-users-in-one-transaction).
 
 ## Verify the result
 
