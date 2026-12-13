@@ -11,6 +11,7 @@ export {
 } from './repository.js';
 export type {
   FileColumn,
+  FileDiskUsageStats,
   FileUsageStats,
   ServerFileRepository,
   FileRepositoryOptions,

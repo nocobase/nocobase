@@ -12,6 +12,7 @@ export type {
   AuthenticationSignInMethod,
   ConfigOrigin,
   SettingValue,
+  SignInEntryLabel,
 } from '../../shared/settings.js';
 
 export interface Query<TData> {

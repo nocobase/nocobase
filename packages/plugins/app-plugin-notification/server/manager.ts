@@ -3,8 +3,6 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { randomUUID } from 'node:crypto';
 import { legacyChannelConfig } from './channel-type-adapter.js';
 
-import { Hono } from 'hono';
-
 import {
   ChannelManager,
   DEFAULT_MAX_ATTEMPTS,
@@ -41,7 +39,6 @@ import {
   createNotificationRegistry,
   type NotificationRegistry,
 } from './registry.js';
-import { createNotificationRouter } from './router.js';
 import { NOTIFICATION_NAMESPACE } from './types.js';
 import {
   createDatabaseNotificationStore,
@@ -217,7 +214,6 @@ export class NotificationManager<
     ]: import('./types.js').NotificationChannelSchema;
   },
 > {
-  readonly router: Hono;
   readonly logs: NotificationLogs;
   readonly store: NotificationStore;
   readonly registry: NotificationRegistry;
@@ -240,8 +236,15 @@ export class NotificationManager<
   private startPromise?: Promise<void>;
   private closePromise?: Promise<void>;
   private readonly requests = new Set<Promise<unknown>>();
+  /** Deliveries this instance queued and no worker has started yet, with when they were queued. */
+  private readonly queued = new Map<string, number>();
 
   constructor(private readonly options: NotificationManagerOptions<TChannels>) {
+    for (const key of ['reconcileBatchSize', 'reconcileIntervalMs'] as const) {
+      const value = options[key];
+      if (value !== undefined && (!Number.isInteger(value) || value < 1))
+        throw new Error(`Notification ${key} must be a positive integer.`);
+    }
     this.container = options.container ?? new ServiceContainer();
     this.registry = options.registry ?? createNotificationRegistry();
     this.store =
@@ -250,7 +253,6 @@ export class NotificationManager<
     this.preferences =
       options.preferences ??
       new DatabaseNotificationPreferenceStore(options.database);
-    this.router = createNotificationRouter({ logs: this.logs });
     this.channelManager = new ChannelManager({
       logger: options.logger,
       store: this.store,
@@ -263,7 +265,9 @@ export class NotificationManager<
         this.scheduleRetry(delivery);
       },
     });
-    this.deliveryJob = createDeliveryJob(this.channelManager);
+    this.deliveryJob = createDeliveryJob(this.channelManager, (deliveryId) => {
+      this.queued.delete(deliveryId);
+    });
     this.reconcileJob = new NotificationReconcileJob({
       intervalMs: options.reconcileIntervalMs ?? 30_000,
       logger: options.logger,
@@ -271,14 +275,14 @@ export class NotificationManager<
     });
   }
 
+  /**
+   * Registers the delivery job and starts reconciliation, unless no channel is configured at all. It runs with every
+   * channel disabled: deliveries an earlier run left waiting then end as failed with the channel unavailable, instead
+   * of waiting forever.
+   */
   async activate(): Promise<void> {
     this.registry.validate(this.options.config);
-    if (
-      !Object.values(this.options.config.channels).some(
-        (config) => config.enabled !== false,
-      )
-    )
-      return;
+    if (Object.keys(this.options.config.channels).length === 0) return;
     this.activation ??= this.activateInternal().catch((error: unknown) => {
       this.activation = undefined;
       throw error;
@@ -319,7 +323,7 @@ export class NotificationManager<
       },
       'Starting Notification Manager.',
     );
-    if (enabledConfigs.length === 0) {
+    if (Object.keys(this.options.config.channels).length === 0) {
       this.started = true;
       this.options.logger.info(
         {
@@ -756,7 +760,6 @@ export class NotificationManager<
     };
     const recipients: ExpandedRecipient[] = [];
     let unavailableRequiredType: string | undefined;
-    let hasRequiredDelivery = false;
     for (const { type, policy } of policies) {
       const receivers = userIds.filter((userId) => {
         if (policy === 'sender' || policy === 'required') return true;
@@ -794,12 +797,11 @@ export class NotificationManager<
           addressed,
         );
         const expanded = await this.expandMessage(channel.name, composed);
-        if (policy === 'required' && expanded.recipients.length)
-          hasRequiredDelivery = true;
         recipients.push(...expanded.recipients);
       }
     }
-    if (unavailableRequiredType !== undefined && !hasRequiredDelivery)
+    // Every required channel type must be reachable: one that is not fails the send, even when another one is.
+    if (unavailableRequiredType !== undefined)
       throw new NotificationTransportUnavailableError(
         `Required notification channel type "${unavailableRequiredType}" is unavailable.`,
       );
@@ -913,8 +915,16 @@ export class NotificationManager<
           await this.ensureRuntime(name);
           audience = this.channelManager.audience(name);
           issues.push(...this.channelManager.diagnose(name));
-        } catch {
+        } catch (error) {
           audience = undefined;
+          this.options.logger.warn(
+            {
+              event: 'notification.channel.start_failed',
+              err: error,
+              channel: name,
+            },
+            'A notification channel could not start; the settings page reports it.',
+          );
           issues.push({
             message: issueText('channelIssues.startFailed'),
             blocksTest: true,
@@ -1125,7 +1135,14 @@ export class NotificationManager<
           `Notification kind "${change.kind}" cannot be turned off or on for "${change.channelType}".`,
         );
     });
-    await this.preferences.save(userId, changes);
+    // A repeated kind and channel type keeps its last choice: the store writes each pair once.
+    const unique = new Map(
+      changes.map((change) => [
+        `${change.kind}\u0000${change.channelType}`,
+        change,
+      ]),
+    );
+    await this.preferences.save(userId, [...unique.values()]);
     return this.preferencesFor(userId);
   }
 
@@ -1192,6 +1209,7 @@ export class NotificationManager<
         'A retry reason is required.',
       );
     }
+    await this.activate();
     const delivery = await this.store.getDelivery(input.deliveryId);
     if (!delivery) {
       throw new NotificationDeliveryRetryError(
@@ -1201,7 +1219,8 @@ export class NotificationManager<
     }
     await this.ensureRuntime(delivery.channelName);
     if (this.channelManager.type(delivery.channelName) !== delivery.channelType)
-      throw new Error(
+      throw new NotificationDeliveryRetryError(
+        delivery.id,
         `Notification Channel "${delivery.channelName}" type has changed.`,
       );
     if (delivery.status !== 'failed') {
@@ -1227,6 +1246,7 @@ export class NotificationManager<
       type: 'terminal_failure',
       reason,
       requestedAt: await this.store.now(),
+      ...(input.requestedBy ? { requestedBy: input.requestedBy } : {}),
     };
     const retried = await this.store.retryDelivery(delivery.id, resolution);
     if (!retried) {
@@ -1258,6 +1278,7 @@ export class NotificationManager<
     this.activated = false;
     this.activation = undefined;
     this.clearRetryTimers();
+    this.queued.clear();
     await this.reconcileJob.stop();
     // Running Deliveries finish before the Channels they send through close.
     if (activation) await this.options.executor.shutdown();
@@ -1276,8 +1297,10 @@ export class NotificationManager<
 
   private async dispatch(deliveryId: string): Promise<void> {
     try {
+      this.queued.set(deliveryId, Date.now());
       await this.options.executor.addJob(new this.deliveryJob({ deliveryId }));
     } catch (error) {
+      this.queued.delete(deliveryId);
       this.options.logger.warn(
         {
           event: 'notification.delivery.enqueue_failed',
@@ -1308,9 +1331,22 @@ export class NotificationManager<
       () => {
         this.retryTimers.delete(delivery.id);
         if (delay > MAX_RETRY_TIMER_MS) {
-          void this.store.getDelivery(delivery.id).then((current) => {
-            if (current) this.scheduleRetry(current);
-          });
+          void this.store.getDelivery(delivery.id).then(
+            (current) => {
+              if (current) this.scheduleRetry(current);
+            },
+            (error: unknown) => {
+              // Reconciliation still finds the delivery once it is due.
+              this.options.logger.warn(
+                {
+                  event: 'notification.delivery.retry_schedule_failed',
+                  err: error,
+                  deliveryId: delivery.id,
+                },
+                'Failed to reschedule a notification Delivery retry.',
+              );
+            },
+          );
           return;
         }
         void this.dispatch(delivery.id);
@@ -1326,25 +1362,39 @@ export class NotificationManager<
     this.retryTimers.clear();
   }
 
+  /**
+   * Recovers deliveries whose worker stopped, in batches of `reconcileBatchSize`, and queues the ready ones this
+   * instance has not queued recently. A delivery still waiting in the queue is not queued again on every pass, which
+   * would grow a backlog by one job per pass; one queued longer ago than ten passes is, in case its job was lost.
+   */
   private async reconcile(): Promise<void> {
+    const batchSize = this.options.reconcileBatchSize ?? 100;
     const now = await this.store.now();
-    const recovered = await this.store.recoverExpired(now);
-    for (const delivery of recovered)
-      this.scheduleStatusChanged(delivery.notificationId);
-    const deliveries = await this.store.listReady(
-      now,
-      this.options.reconcileBatchSize ?? 100,
+    let recoveredCount = 0;
+    for (;;) {
+      const recovered = await this.store.recoverExpired(now, batchSize);
+      for (const delivery of recovered)
+        this.scheduleStatusChanged(delivery.notificationId);
+      recoveredCount += recovered.length;
+      if (recovered.length < batchSize) break;
+    }
+    const requeueBefore =
+      Date.now() - 10 * (this.options.reconcileIntervalMs ?? 30_000);
+    for (const [deliveryId, queuedAt] of this.queued)
+      if (queuedAt <= requeueBefore) this.queued.delete(deliveryId);
+    const deliveries = (await this.store.listReady(now, batchSize)).filter(
+      (delivery) => !this.queued.has(delivery.id),
     );
     await Promise.all(
       deliveries.map(async (delivery): Promise<void> =>
         this.dispatch(delivery.id),
       ),
     );
-    if (recovered.length > 0 || deliveries.length > 0) {
+    if (recoveredCount > 0 || deliveries.length > 0) {
       this.options.logger.info(
         {
           event: 'notification.reconciled',
-          recoveredDeliveryCount: recovered.length,
+          recoveredDeliveryCount: recoveredCount,
           pendingDeliveryCount: deliveries.length,
         },
         'Notification deliveries reconciled.',

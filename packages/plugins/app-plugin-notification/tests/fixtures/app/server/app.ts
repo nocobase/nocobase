@@ -1,3 +1,4 @@
+import { AuditProvider } from '@nocobase/audit/runtime';
 import { SecretsProvider } from '@nocobase/app-server/secrets';
 import { LoggingProvider } from '@nocobase/app-server/logging';
 import { I18nProvider, i18nHttpMiddleware } from '@nocobase/app-server/i18n';
@@ -22,6 +23,8 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addServiceProvider(SecretsProvider);
   app.addServiceProvider(QueueServiceProvider, { nodeEnv: 'test' });
   app.addServiceProvider(JobExecutorServiceProvider, { nodeEnv: 'test' });
+  // Records audited routes into `fixtureAudit`, through the memory driver the fixture channel provider registers.
+  app.addServiceProvider(AuditProvider);
   // Resolves each request's language, which the settings routes show channel type text in.
   app.addHttpMiddleware(i18nHttpMiddleware);
   app.addRuntimeContributions(runtime);

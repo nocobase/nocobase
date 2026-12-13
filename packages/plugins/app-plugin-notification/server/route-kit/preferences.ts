@@ -59,3 +59,6 @@ export { notificationApiError } from '../http-errors.js';
 
 /** Reusable NotificationPreferenceError for this plugin's API routes. */
 export { NotificationPreferenceError } from '../manager.js';
+
+/** Limits a route per signed-in user; `notification.rateLimits` overrides the defaults. */
+export { notificationRateLimit, rateLimitedResponse } from '../rate-limit.js';

@@ -155,6 +155,7 @@ const koKR: LocaleResource<typeof enUS> = {
       providers: '{{names}}(으)로 로그인',
       noProviders: '외부 서비스 로그인 버튼',
       noButton: '설정됨, 로그인 페이지에 버튼 없음',
+      notRendered: '사용 중이지만 로그인 페이지에 표시되지 않음',
       hidden: '표시 안 함',
     },
     registration: {

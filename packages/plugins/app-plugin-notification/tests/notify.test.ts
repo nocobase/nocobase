@@ -68,6 +68,7 @@ function harness(
   options: {
     readonly emailOnly?: boolean;
     readonly senderManaged?: boolean;
+    readonly policies?: Record<string, NotificationChannelPolicy>;
     readonly database?: DatabaseManager;
     readonly initializeInbox?: () => Promise<void>;
     /** Each person's chosen language. */
@@ -135,9 +136,11 @@ function harness(
     (recipient) => (recipient as { id: string }).id,
   );
   const kinds = new NotificationTemplateRegistry();
-  const policies: Record<string, NotificationChannelPolicy> = options.emailOnly
-    ? { email: 'on' }
-    : { 'in-app': 'on', email: 'on', 'web-push': 'off' };
+  const policies: Record<string, NotificationChannelPolicy> =
+    options.policies ??
+    (options.emailOnly
+      ? { email: 'on' }
+      : { 'in-app': 'on', email: 'on', 'web-push': 'off' });
   kinds.register({
     id: 'approval.requested',
     contributor: '@example/approvals',
@@ -336,6 +339,39 @@ describe('notify()', () => {
       reason: 'no_channel',
     });
     expect(h.preferences.listForKind).not.toHaveBeenCalled();
+  });
+
+  it('fails when any required channel type is unavailable, even with another one reachable', async () => {
+    const h = harness({
+      policies: { 'in-app': 'required', email: 'required' },
+    });
+    try {
+      h.channels.mail.enabled = false;
+
+      await expect(
+        h.manager.notify('approval.requested', { to: ['alice'] }),
+      ).rejects.toMatchObject({ code: 'NOTIFICATION_TRANSPORT_UNAVAILABLE' });
+      expect(h.sent).not.toHaveBeenCalled();
+    } finally {
+      await h.manager.close();
+    }
+  });
+
+  it('saves a repeated preference once, with its last choice', async () => {
+    const h = harness();
+    try {
+      const save = vi.spyOn(h.preferences, 'save');
+      await h.manager.savePreferences('alice', [
+        { kind: 'approval.requested', channelType: 'email', enabled: true },
+        { kind: 'approval.requested', channelType: 'email', enabled: false },
+      ]);
+
+      expect(save).toHaveBeenCalledWith('alice', [
+        { kind: 'approval.requested', channelType: 'email', enabled: false },
+      ]);
+    } finally {
+      await h.manager.close();
+    }
   });
 
   it('honours a turned-off adjustable channel and never drops a required one', async () => {

@@ -157,6 +157,8 @@ const idID: LocaleResource<typeof enUS> = {
       providers: 'Masuk dengan {{names}}',
       noProviders: 'Tombol masuk pihak ketiga',
       noButton: 'sudah dikonfigurasi, tidak ada tombol di halaman masuk',
+      notRendered:
+        'sudah diaktifkan, tetapi halaman masuk Anda tidak menampilkannya',
       hidden: 'tidak ditampilkan',
     },
     registration: {

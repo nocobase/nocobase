@@ -1,12 +1,16 @@
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
+import { describeAudit } from '@nocobase/audit';
 import { driveManagerToken } from '@nocobase/app-server/drive';
+import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ApiError } from '@nocobase/app-server/router';
 import type { AppDriveConfig, NocoBaseDriveDisk } from '@nocobase/drive';
 import { FILE_STORAGE_PAGE } from '../shared/storage-access.js';
 import {
   describeDisks,
+  runCheck,
   type CheckResult,
+  type ConfigProvenance,
   type DiskDescription,
 } from './storage.js';
 import { type MiddlewareHandler } from 'hono';
@@ -21,6 +25,7 @@ export const accessDescription =
   'Requires the `page:file-storage/access` grant; without it the route answers 403 `FILE_STORAGE_ACCESS_REQUIRED`.';
 
 interface LayeredConfig {
+  provenance?(key: string): ConfigProvenance | undefined;
   layers?(): {
     readonly defaults: Record<string, unknown>;
     readonly overrides: Record<string, unknown>;
@@ -48,24 +53,35 @@ export const requireStorageAccess: MiddlewareHandler<AuthorizationEnv> = async (
 };
 const instanceChecks = new WeakMap<
   AppPluginApplication,
-  Map<string, CheckResult>
+  {
+    checks: Map<string, CheckResult>;
+    running: Map<string, Promise<CheckResult>>;
+  }
 >();
 /** Storage inventory and most recent checks, shared by both routes for the lifetime of the app. */
 export function storageRouteState(app: AppPluginApplication): {
   checks: Map<string, CheckResult>;
   disks: () => DiskDescription[];
+  /**
+   * Checks a disk and remembers the result. A check of a disk that is already being checked on this instance joins
+   * it instead of writing a second temporary file, so repeated clicks cannot pile requests up on a slow storage.
+   */
+  check: (disk: DiskDescription) => Promise<CheckResult>;
 } {
   const { container } = app;
-  let checks = instanceChecks.get(app);
-  if (!checks) {
-    checks = new Map();
-    instanceChecks.set(app, checks);
+  let state = instanceChecks.get(app);
+  if (!state) {
+    state = { checks: new Map(), running: new Map() };
+    instanceChecks.set(app, state);
   }
+  const { checks, running } = state;
+  const config = app.config as LayeredConfig;
   const disks = (): DiskDescription[] => {
     const drive = app.config.get<AppDriveConfig>('drive');
     return describeDisks({
       drive,
-      layers: (app.config as LayeredConfig).layers?.(),
+      provenance: config.provenance?.bind(config),
+      layers: config.layers?.(),
       rootDir: app.paths.rootDir,
       loaded: loadedDisks(),
     });
@@ -81,8 +97,78 @@ export function storageRouteState(app: AppPluginApplication): {
     }
   };
 
-  return { checks, disks };
+  const check = (disk: DiskDescription): Promise<CheckResult> => {
+    const current = running.get(disk.name);
+    if (current) return current;
+    let cleanup: Promise<void> | undefined;
+    const started = runCheck({
+      disk,
+      // Resolved only for a complete disk, so an incomplete one answers CONFIG_INCOMPLETE even when Drive cannot be
+      // created.
+      drive: { use: (name) => selectStorageDisk(app, name) },
+      log: (message, failure) => warnFile(app, message, { ...failure }),
+      track: (pending) => {
+        cleanup = pending;
+      },
+    }).then((result) => {
+      checks.set(disk.name, result);
+      return result;
+    });
+    running.set(disk.name, started);
+    // The disk stays busy until a write that outlived its timeout has finished and been cleaned up: a check asked for
+    // meanwhile answers with this result instead of writing next to a write that is still landing.
+    void started
+      .then(
+        () => cleanup,
+        () => cleanup,
+      )
+      .finally(() => {
+        if (running.get(disk.name) === started) running.delete(disk.name);
+      });
+    return started;
+  };
+
+  return { checks, disks, check };
 }
+
+/**
+ * Logs a warning through the application's `file` logger, resolved when there is something to log so a route that
+ * never fails never touches the logging service; the console when the application has none.
+ */
+export function warnFile(
+  app: Pick<AppPluginApplication, 'container'>,
+  message: string,
+  details: Record<string, unknown>,
+): void {
+  if (app.container.has(loggingToken))
+    app.container
+      .resolve(loggingToken)
+      .getLogger('file')
+      .warn(details, message);
+  else console.warn(message, details);
+}
+
+/** Marks a disk check in the audit log, with the disk it checked as its target. */
+export const checkDiskAudit: MiddlewareHandler = describeAudit({
+  action: 'file:checkDisk',
+  resource: 'file',
+  operationName: {
+    ns: '@nocobase/app-plugin-file',
+    key: 'audit.operations.checkDisk',
+    defaultValue: 'Check a disk',
+  },
+  target: (context) => ({
+    collection: 'drive.disks',
+    key: context.req.param('disk'),
+  }),
+  captureBody: false,
+});
+
+/** Management responses describe the server's storage; no browser or proxy may keep a copy. */
+export const noStore: MiddlewareHandler = async (context, next) => {
+  await next();
+  context.header('Cache-Control', 'private, no-store');
+};
 
 /** Reusable FILE_STORAGE_CHECK for this plugin's API routes. */
 export { FILE_STORAGE_CHECK } from '../shared/storage-access.js';

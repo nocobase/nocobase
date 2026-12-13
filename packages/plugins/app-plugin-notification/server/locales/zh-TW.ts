@@ -15,6 +15,14 @@ const zhTW: NotificationServerResource = {
     retryReasonRequired: '請填寫重試原因。',
     preferenceUnknown: '這種通知沒有這個管道。',
     preferenceRequired: '這種通知一律透過這個管道傳送，無法關閉。',
+    channelUnavailable:
+      '「{{name}}」管道已停用或無法啟動。請檢查 config.yml 中的設定和伺服器日誌。',
+    deliveryChannelUnavailable:
+      '這筆投遞的管道已停用或無法啟動，暫時無法重試。',
+    rateLimited: '請求過於頻繁，請在 {{retryAfterSeconds}} 秒後重試。',
+  },
+  audit: {
+    updateKindTemplate: '修改通知類型文案',
   },
   test: {
     title: '測試通知',

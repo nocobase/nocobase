@@ -123,7 +123,8 @@
     "remark-gfm": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "typescript6": "catalog:"
+    "typescript6": "catalog:",
+    "@nocobase/audit": "workspace:*"
   },
   "dependencies": {
     "@nocobase/drive": "workspace:^",
@@ -135,6 +136,7 @@
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/service-provider": "workspace:^",

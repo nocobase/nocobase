@@ -23,6 +23,8 @@ This document shows how to write overlays. How they are judged is in [the rules]
 
 Component locations: `#components/route-dialog`, `#components/route-drawer`, `#components/use-route-overlay`, `#components/ui/alert-dialog`, `#components/ui/sheet`; the template ships all of them.
 
+A temporary panel held in component state that browser Back should close (a full-screen phone panel, for example) pushes an entry at the current URL when the user opens it: `navigate(location, { state: overlayEntryState(location, depth) })` from `@nocobase/app-client`, passing the current location so a nested overlay inherits the key of the entry below every overlay. The navigation boundary lets a move that changes only this depth over the same entry through without the page's unsaved-changes prompt, while another record at the same URL is another entry and is still asked; keep the page's state a plain object so the entry can carry it; read the depth back with `overlayEntryDepth(location.state)` and close the layers above it when Back arrives. Closing by the panel's own controls steps back over its entries with `navigate(-n)`, except when the close came with a navigation to another URL. Never push on load or when restoring an open panel: browsers skip entries pushed without a user action.
+
 ## 2. Overlays as child routes
 
 1. Declare the child routes in `client/routes.ts`, each with its `presentation`.

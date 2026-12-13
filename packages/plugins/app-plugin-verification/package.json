@@ -9,7 +9,7 @@
     "node": ">=24.0.0"
   },
   "nocobase": {
-    "pluginPolicy": "preinstall-only",
+    "pluginPolicy": "do-not-preinstall",
     "title": {
       "en-US": "Verification",
       "zh-CN": "身份验证"

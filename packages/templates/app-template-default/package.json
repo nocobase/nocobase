@@ -31,7 +31,6 @@
     "@nocobase/app-plugin-notification-web-push": "workspace:*",
     "@nocobase/app-plugin-template-print": "workspace:*",
     "@nocobase/app-plugin-table-views": "workspace:*",
-    "@nocobase/app-plugin-verification": "workspace:*",
     "@nocobase/app-skills": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/app-websocket": "workspace:*",

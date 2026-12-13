@@ -9,6 +9,11 @@ export const authenticationClientToken: ServiceToken<unknown> =
 export interface AuthenticationClientSettings {
   /** The providers the application's sign-in page shows a button for, by provider id. */
   readonly signInButtons: readonly string[];
+  /**
+   * The sign-in methods other plugins add whose entry the application's sign-in page renders, by method id, such as
+   * `ldap`; `undefined` when the application declares none.
+   */
+  readonly signInMethods?: readonly string[];
 }
 
 export const authenticationClientSettingsToken: ServiceToken<AuthenticationClientSettings> =

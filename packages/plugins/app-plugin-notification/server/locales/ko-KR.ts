@@ -16,6 +16,15 @@ const koKR: NotificationServerResource = {
     retryReasonRequired: '다시 시도하는 이유를 입력하세요.',
     preferenceUnknown: '이 알림에는 해당 채널이 없습니다.',
     preferenceRequired: '이 알림은 항상 이 채널로 보내지며 끌 수 없습니다.',
+    channelUnavailable:
+      '"{{name}}" 채널이 비활성화되었거나 시작할 수 없습니다. config.yml의 설정과 서버 로그를 확인하세요.',
+    deliveryChannelUnavailable:
+      '이 전송의 채널이 비활성화되었거나 시작할 수 없어 지금은 다시 시도할 수 없습니다.',
+    rateLimited:
+      '요청이 너무 많습니다. {{retryAfterSeconds}}초 후에 다시 시도하세요.',
+  },
+  audit: {
+    updateKindTemplate: '알림 종류의 문구 수정',
   },
   test: {
     title: '테스트 알림',

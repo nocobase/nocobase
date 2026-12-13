@@ -183,7 +183,8 @@
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "react-router": "catalog:",
-    "@tanstack/react-table": "catalog:"
+    "@tanstack/react-table": "catalog:",
+    "@nocobase/audit": "workspace:^"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",

@@ -1,6 +1,10 @@
 // @vitest-environment node
 import path from 'node:path';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { createServer, request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
+import { mkdtemp, rm, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
@@ -20,6 +24,8 @@ import {
 import { ServiceContainer } from '@nocobase/service-provider';
 import { createApiClient } from '@nocobase/api-client';
 import {
+  attachmentDisposition,
+  sanitizeFilename,
   ServerFileRepositoryManager,
   uploadPolicy,
 } from '../server/repository.js';
@@ -136,6 +142,16 @@ async function fixture(
         visibility: 'public',
         url: storageUrl,
         maxFileSizeMb: diskLimits.public,
+      },
+      // Object storage is never contacted: a test stubs the requests it needs, and signing is computed locally.
+      s3: {
+        driver: 's3',
+        bucket: 'files',
+        region: 'us-east-1',
+        endpoint: 'http://127.0.0.1:9',
+        forcePathStyle: true,
+        credentials: { accessKeyId: 'test-id', secretAccessKey: 'test-secret' },
+        visibility: 'private',
       },
       ...(createCustomDriver ? { custom: () => createCustomDriver(root) } : {}),
     },
@@ -317,7 +333,7 @@ describe('storage directories', () => {
   );
 
   it.each(['stream', 'redirect'] as const)(
-    'keeps old keys accessible after changing the prefix in %s mode',
+    'keeps old records on the server but serves only the current prefix in %s mode',
     async (accessMode) => {
       const { client, container, files, manager } = await fixture({
         disk: 'public',
@@ -370,46 +386,322 @@ describe('storage directories', () => {
         );
         expect(current.getUrl(record)).toBe(files.getUrl(record));
         const response = await router.request(`/main${current.getUrl(record)}`);
-        expect(response.status).toBe(accessMode === 'stream' ? 200 : 302);
-        if (accessMode === 'stream')
-          expect(await response.text()).toBe('hello');
-        else
-          expect(response.headers.get('location')).toBe(
-            await current.getStorageUrl(record),
-          );
+        // The content route serves exactly the key the exposure's uploads compose, so an object written under an
+        // earlier prefix is no longer reachable through it.
+        if (record.id === old.id) {
+          expect(response.status).toBe(404);
+          continue;
+        }
+        // A local disk never hands a download to a storage URL, so both modes stream the file.
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe('hello');
       }
     },
   );
 });
 
 describe('upload policy boundaries', () => {
-  it('leaves direct repository uploads unrestricted and preserves public HTTP body limits', async () => {
+  it("leaves direct repository uploads unrestricted and holds HTTP uploads to the disk's limit", async () => {
     const f = await fixture({}, { diskLimits: { local: 1 } });
-    const bytes = new Uint8Array(2 * 1024 * 1024);
-    const uploaded = new File([bytes], 'limit.bin');
+    const mib = 1024 * 1024;
+    const uploaded = new File([new Uint8Array(2 * mib)], 'limit.bin');
     const repository = f.manager.repository('attachments', {
       disk: 'local',
       accessPath: '/uploads/attachments',
       policy: openPolicy,
     });
     expect((await repository.uploadOne({ file: uploaded })).record.size).toBe(
-      bytes.length,
+      2 * mib,
     );
     expect(
       (await repository.uploadMany({ files: [uploaded] })).createdCount,
     ).toBe(1);
-    expect((await f.client.uploadOne({ file: uploaded })).record.size).toBe(
-      bytes.length,
-    );
-    await expect(
-      f.client.uploadOne({
-        file: new File([new Uint8Array(5 * 1024 * 1024)], 'body.bin'),
-      }),
-    ).rejects.toMatchObject({
+    // Without an explicit maxSize the disk's maxFileSizeMb applies to every file.
+    expect(
+      (
+        await f.client.uploadOne({
+          file: new File([new Uint8Array(mib)], 'exact.bin'),
+        })
+      ).record.size,
+    ).toBe(mib);
+    await expect(f.client.uploadOne({ file: uploaded })).rejects.toMatchObject({
       status: 413,
       reason: 'BODY_TOO_LARGE',
       domain: 'file',
     });
+    const justOver = new File([new Uint8Array(mib + 1)], 'over.bin');
+    await expect(f.client.uploadOne({ file: justOver })).rejects.toMatchObject({
+      status: 413,
+      reason: 'FILE_TOO_LARGE',
+      domain: 'file',
+    });
+    await expect(
+      f.client.uploadMany({
+        files: [new File([new Uint8Array(10)], 'small.bin'), justOver],
+      }),
+    ).rejects.toMatchObject({ status: 413, reason: 'FILE_TOO_LARGE' });
+    // The limit is read per request, so the files a batch may carry follow the disk too.
+    expect(
+      (
+        await f.client.uploadMany({
+          files: [
+            new File([new Uint8Array(mib)], 'a.bin'),
+            new File([new Uint8Array(mib)], 'b.bin'),
+          ],
+        })
+      ).createdCount,
+    ).toBe(2);
+  });
+
+  it('counts and measures file parts in every field while the body streams, refusing the whole batch', async () => {
+    const f = await fixture({
+      actions: { uploadMany: { maxSize: 700, maxFiles: 2 } },
+    });
+    const put = vi.spyOn(f.drive.use('local'), 'putStream');
+    const send = async (parts: [string, File][]) => {
+      const body = new FormData();
+      for (const [name, value] of parts) body.append(name, value);
+      return f.router.request('/main/api/attachments/uploadMany', {
+        method: 'POST',
+        body,
+      });
+    };
+    // A third file under another field name is still a third file.
+    const hidden = await send([
+      ['file', file('a', 'x')],
+      ['file', file('b', 'x')],
+      ['other', file('c', 'x')],
+    ]);
+    expect(hidden.status).toBe(400);
+    expect(await hidden.json()).toMatchObject({
+      error: { reason: 'TOO_MANY_FILES' },
+    });
+    // Within the count, a file outside `file` is refused rather than silently dropped.
+    const stray = await send([
+      ['file', file('a', 'x')],
+      ['other', file('b', 'x')],
+    ]);
+    expect(stray.status).toBe(400);
+    expect(await stray.json()).toMatchObject({
+      error: { reason: 'INVALID_FILES' },
+    });
+    const large = await send([
+      ['file', file('a', 'x')],
+      ['other', file('b', 'x'.repeat(701))],
+    ]);
+    expect(large.status).toBe(413);
+    expect(await large.json()).toMatchObject({
+      error: { reason: 'FILE_TOO_LARGE' },
+    });
+    expect(put).not.toHaveBeenCalled();
+    expect(await f.files.count()).toBe(0);
+  });
+  describe('a body without a declared length', () => {
+    const boundary = 'test-boundary';
+    const filePart = (index: number, content = 'x') =>
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${index}.txt"\r\nContent-Type: text/plain\r\n\r\n${content}\r\n`;
+    const textPart = (content: string) =>
+      `--${boundary}\r\nContent-Disposition: form-data; name="note"\r\n\r\n${content}\r\n`;
+    const end = `--${boundary}--\r\n`;
+    /** The body in 256-byte chunks. */
+    const chunks = (body: string): Buffer[] => {
+      const bytes = Buffer.from(body);
+      const result: Buffer[] = [];
+      for (let offset = 0; offset < bytes.length; offset += 256)
+        result.push(bytes.subarray(offset, offset + 256));
+      return result;
+    };
+    const cases: [string, string, number, string][] = [
+      [
+        'more files than maxFiles',
+        Array.from({ length: 40 }, (_item, index) => filePart(index)).join('') +
+          end,
+        400,
+        'TOO_MANY_FILES',
+      ],
+      [
+        'a file over maxSize',
+        filePart(0, 'x'.repeat(8 * 1024)) + end,
+        413,
+        'FILE_TOO_LARGE',
+      ],
+      [
+        'more bytes than the body may hold',
+        textPart('x'.repeat(100 * 1024)) + end,
+        413,
+        'BODY_TOO_LARGE',
+      ],
+    ];
+    const exposure = { actions: { uploadMany: { maxSize: 700, maxFiles: 2 } } };
+
+    it.each(cases)(
+      'stops reading a streamed body with %s',
+      async (_name, body, status, reason) => {
+        const f = await fixture(exposure);
+        const put = vi.spyOn(f.drive.use('local'), 'putStream');
+        const parts = chunks(body);
+        let read = 0;
+        let index = 0;
+        const response = await f.router.request(
+          '/main/api/attachments/uploadMany',
+          {
+            method: 'POST',
+            headers: {
+              'content-type': `multipart/form-data; boundary=${boundary}`,
+            },
+            body: new ReadableStream<Uint8Array>({
+              pull(controller) {
+                const next = parts[index++];
+                if (!next) return controller.close();
+                read += next.length;
+                controller.enqueue(next);
+              },
+            }),
+            duplex: 'half',
+          } as RequestInit,
+        );
+        expect(response.status).toBe(status);
+        expect(await response.json()).toMatchObject({ error: { reason } });
+        // Refused at the part that broke the limit, long before the end of the body.
+        expect(read).toBeLessThan(Buffer.byteLength(body) / 2);
+        expect(put).not.toHaveBeenCalled();
+        expect(await f.files.count()).toBe(0);
+      },
+    );
+
+    it.each(cases)(
+      'stops reading a chunked HTTP request with %s',
+      async (_name, body, status, reason) => {
+        const f = await fixture(exposure);
+        const put = vi.spyOn(f.drive.use('local'), 'putStream');
+        let read = 0;
+        // A real HTTP server, so the request arrives with `Transfer-Encoding: chunked` and no length.
+        const server = createServer((request, reply) => {
+          let encoding = request.headers['transfer-encoding'];
+          // Pulled one chunk at a time, so `read` is what the route actually consumed.
+          const incoming = request[
+            Symbol.asyncIterator
+          ]() as AsyncIterator<Buffer>;
+          const counted = new ReadableStream<Uint8Array>({
+            async pull(controller) {
+              const next = await incoming.next();
+              if (next.done) return controller.close();
+              read += next.value.byteLength;
+              controller.enqueue(new Uint8Array(next.value));
+            },
+            async cancel() {
+              await incoming.return?.();
+            },
+          });
+          void f.router
+            .fetch(
+              new Request(`http://example.test${request.url}`, {
+                method: request.method,
+                headers: request.headers as Record<string, string>,
+                body: counted,
+                duplex: 'half',
+              } as RequestInit),
+            )
+            .then(async (response) => {
+              reply.writeHead(response.status, {
+                'content-type': 'application/json',
+                'x-request-encoding': String(encoding),
+              });
+              reply.end(Buffer.from(await response.arrayBuffer()));
+              encoding = undefined;
+            });
+        });
+        await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+        cleanup.push(
+          () => new Promise<void>((done) => server.close(() => done())),
+        );
+        const { port } = server.address() as AddressInfo;
+        const answer = await new Promise<{
+          status: number;
+          encoding: string;
+          body: string;
+        }>((resolve, reject) => {
+          const request = httpRequest(
+            {
+              host: '127.0.0.1',
+              port,
+              method: 'POST',
+              path: '/main/api/attachments/uploadMany',
+              headers: {
+                'content-type': `multipart/form-data; boundary=${boundary}`,
+              },
+            },
+            (response) => {
+              let text = '';
+              response.on('data', (chunk: Buffer) => (text += chunk));
+              response.on('end', () =>
+                resolve({
+                  status: response.statusCode!,
+                  encoding: String(response.headers['x-request-encoding']),
+                  body: text,
+                }),
+              );
+            },
+          );
+          // The server answers early and stops reading, which may reset the upload mid-write.
+          request.on('error', () => {});
+          request.on('close', () => {});
+          for (const part of chunks(body)) request.write(part);
+          request.end();
+          request.on('error', reject);
+        });
+        expect(answer.encoding).toBe('chunked');
+        expect(answer.status).toBe(status);
+        expect(JSON.parse(answer.body)).toMatchObject({ error: { reason } });
+        expect(read).toBeLessThan(Buffer.byteLength(body) / 2);
+        expect(put).not.toHaveBeenCalled();
+        expect(await f.files.count()).toBe(0);
+      },
+    );
+
+    it('accepts a streamed body within every limit', async () => {
+      const f = await fixture(exposure);
+      const body = filePart(0, 'x'.repeat(700)) + filePart(1, 'y') + end;
+      const response = await f.router.request(
+        '/main/api/attachments/uploadMany',
+        {
+          method: 'POST',
+          headers: {
+            'content-type': `multipart/form-data; boundary=${boundary}`,
+          },
+          body: Readable.toWeb(Readable.from(chunks(body))),
+          duplex: 'half',
+        } as RequestInit,
+      );
+      expect(response.status).toBe(201);
+      expect(await f.files.count()).toBe(2);
+    });
+  });
+  it('caps the files of one batch at 20 unless the exposure sets maxFiles', async () => {
+    const small = (count: number) =>
+      Array.from({ length: count }, (_item, index) => file(`${index}.txt`));
+    const f = await fixture();
+    expect((await f.client.uploadMany({ files: small(20) })).createdCount).toBe(
+      20,
+    );
+    const put = vi.spyOn(f.drive.use('local'), 'putStream');
+    await expect(
+      f.client.uploadMany({ files: small(21) }),
+    ).rejects.toMatchObject({
+      status: 400,
+      reason: 'TOO_MANY_FILES',
+      domain: 'file',
+    });
+    expect(put).not.toHaveBeenCalled();
+    const limited = await fixture({
+      actions: { uploadMany: { maxFiles: 2 } },
+    });
+    expect(
+      (await limited.client.uploadMany({ files: small(2) })).createdCount,
+    ).toBe(2);
+    await expect(
+      limited.client.uploadMany({ files: small(3) }),
+    ).rejects.toMatchObject({ status: 400, reason: 'TOO_MANY_FILES' });
   });
 });
 
@@ -704,6 +996,20 @@ describe('server repository and Client API', () => {
     expect(await drive.use('local').exists(record.key)).toBe(true);
     expect((await router.request(record.contentUrl!)).status).toBe(404);
   });
+  it.each([
+    ['evil\u202Efdp.exe', 'evilfdp.exe'],
+    ['a\u2066b\u2069\u200Fc.txt', 'abc.txt'],
+    ['c1\u0085\u009Bname.txt', 'c1name.txt'],
+    ['dir\\nested/  tab\tname.txt ', 'tabname.txt'],
+    ['\u202E', 'file'],
+    [`${'长'.repeat(300)}.pdf`, `${'长'.repeat(251)}.pdf`],
+    ['x'.repeat(300), 'x'.repeat(255)],
+  ])('stores the client filename %j as %j', (name, expected) => {
+    expect(sanitizeFilename(name)).toBe(expected);
+    expect(attachmentDisposition(name)).toBe(
+      `attachment; filename*=UTF-8''${encodeURIComponent(expected)}`,
+    );
+  });
   it('uploads many in one createMany and supports extensionless files', async () => {
     const { client, router } = await fixture();
     const result = await client.uploadMany({
@@ -891,24 +1197,57 @@ describe('server repository and Client API', () => {
 });
 
 describe('upload boundary and access modes', () => {
-  it('rejects oversized multipart before storage and accepts only File fields', async () => {
+  it('holds every file to an explicit maxSize and the body to maxFiles such files, before storage', async () => {
     const { client, router, drive } = await fixture({
-      actions: { uploadOne: { maxSize: 512 }, uploadMany: { maxSize: 700 } },
+      actions: {
+        uploadOne: { maxSize: 512 },
+        uploadMany: { maxSize: 700, maxFiles: 2 },
+      },
     });
     const put = vi.spyOn(drive.use('local'), 'putStream');
+    // maxSize replaces the disk's limit for each file.
     await expect(
       client.uploadOne({ file: file('large.txt', 'x'.repeat(1024)) }),
     ).rejects.toMatchObject({
       status: 413,
-      reason: 'BODY_TOO_LARGE',
+      reason: 'FILE_TOO_LARGE',
       domain: 'file',
+      payload: { error: { metadata: { maxSize: 512 } } },
     });
     await expect(
       client.uploadMany({
-        files: [file('a', 'x'.repeat(400)), file('b', 'x'.repeat(400))],
+        files: [file('a', 'x'.repeat(400)), file('b', 'x'.repeat(701))],
+      }),
+    ).rejects.toMatchObject({ status: 413, reason: 'FILE_TOO_LARGE' });
+    // The body may carry maxFiles files of that size plus their multipart envelope (16 KiB per file) and no more,
+    // refused before it is parsed.
+    await expect(
+      client.uploadOne({ file: file('huge.txt', 'x'.repeat(20 * 1024)) }),
+    ).rejects.toMatchObject({ status: 413, reason: 'BODY_TOO_LARGE' });
+    await expect(
+      client.uploadMany({
+        files: [file('huge.txt', 'x'.repeat(40 * 1024))],
       }),
     ).rejects.toMatchObject({ status: 413, reason: 'BODY_TOO_LARGE' });
+    await expect(
+      client.uploadMany({
+        files: [file('a', 'x'), file('b', 'x'), file('c', 'x')],
+      }),
+    ).rejects.toMatchObject({ status: 400, reason: 'TOO_MANY_FILES' });
     expect(put).not.toHaveBeenCalled();
+    // Two files of 400 bytes together exceed maxSize, but neither alone does.
+    expect(
+      (
+        await client.uploadMany({
+          files: [file('a', 'x'.repeat(400)), file('b', 'x'.repeat(400))],
+        })
+      ).createdCount,
+    ).toBe(2);
+    expect(
+      (await client.uploadOne({ file: file('ok.txt', 'x'.repeat(512)) })).record
+        .size,
+    ).toBe(512);
+    put.mockClear();
     const body = new FormData();
     body.append('file', file());
     body.append('file', file());
@@ -956,73 +1295,197 @@ describe('upload boundary and access modes', () => {
       },
     });
   });
-  it('redirects public objects and fails explicitly for unavailable private URLs', async () => {
-    const { files, client, router } = await fixture({
-      accessMode: 'redirect',
-      disk: 'public',
+  it.each(['public', 'local'])(
+    'streams a file on the %s fs disk as an attachment in redirect mode, since no storage URL forces a download',
+    async (disk) => {
+      const { client, router, drive } = await fixture({
+        accessMode: 'redirect',
+        disk,
+      });
+      const { record } = await client.uploadOne({
+        file: new File(['<script>alert(1)</script>'], 'page.html', {
+          type: 'text/html',
+        }),
+      });
+      const signed = vi.spyOn(drive.use(disk), 'getSignedUrl');
+      const publicUrl = vi.spyOn(drive.use(disk), 'getUrl');
+      const response = await router.request(record.contentUrl!);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('content-disposition')).toBe(
+        "attachment; filename*=UTF-8''page.html",
+      );
+      expect(response.headers.get('content-security-policy')).toBe(
+        "sandbox; default-src 'none'",
+      );
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(await response.text()).toBe('<script>alert(1)</script>');
+      expect(signed).not.toHaveBeenCalled();
+      expect(publicUrl).not.toHaveBeenCalled();
+      await drive.use(disk).delete(record.key);
+      expect((await router.request(record.contentUrl!)).status).toBe(404);
+    },
+  );
+  it('stores every upload as an attachment so a direct storage URL never renders it', async () => {
+    const { client, drive } = await fixture({ accessMode: 'redirect' });
+    const put = vi.spyOn(drive.use('local'), 'putStream');
+    await client.uploadOne({
+      file: new File(['<script>alert(1)</script>'], 'page.html', {
+        type: 'text/html',
+      }),
     });
-    const { record } = await client.uploadOne({ file: file() });
-    const response = await router.request(record.contentUrl!);
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe(
-      await files.getStorageUrl(record),
-    );
-    expect(response.headers.get('location')).toContain(
-      'https://cdn.example.test/storage/objects/',
-    );
-    const privateFixture = await fixture({ accessMode: 'redirect' });
-    const privateUpload = await privateFixture.client.uploadOne({
-      file: file(),
-    });
-    const failure = await privateFixture.router.request(
-      privateUpload.record.contentUrl!,
-    );
-    expect(failure.status).toBe(503);
-    expect(await failure.json()).toMatchObject({
-      error: {
-        status: 'UNAVAILABLE',
-        reason: 'STORAGE_URL_UNAVAILABLE',
-        domain: 'file',
-      },
+    expect(put).toHaveBeenCalledWith(expect.any(String), expect.anything(), {
+      contentType: 'text/html',
+      contentLength: 25,
+      contentDisposition: "attachment; filename*=UTF-8''page.html",
     });
   });
-  it('uses record.disk and signed URLs, with no-store and no redirect loops', async () => {
-    const { files, client, router, drive } = await fixture({
-      accessMode: 'redirect',
-      storagePrefix: 'expenses/receipts',
+  it.each<[string, string | undefined]>([
+    ['the objects directory', undefined],
+    ['the disk root', ''],
+  ])(
+    'serves only records whose disk and key an upload to %s composes',
+    async (_name, storagePrefix) => {
+      const { client, files, router, root, drive } = await fixture({
+        storagePrefix,
+      });
+      const { record } = await client.uploadOne({ file: file() });
+      expect((await router.request(record.contentUrl!)).status).toBe(200);
+      await writeFile(path.join(root, 'config-store.yml'), 'secret: value');
+      // The other disk holds an object under the very same key, so only the disk check can refuse it.
+      await drive.use('public').put(record.key, 'other disk');
+      const prefix = storagePrefix === '' ? '' : 'objects/';
+      const original = { disk: 'local', key: record.key };
+      // Each forged record differs from the real one in exactly one column.
+      for (const forged of [
+        { key: 'config-store.yml' },
+        { key: `../${record.key}` },
+        { key: `other/${record.id}.txt` },
+        { key: `${prefix}${randomUUID()}.txt` },
+        { disk: 'public' },
+      ]) {
+        await files.updateOne({
+          filter: { id: record.id },
+          values: { ...original, ...forged },
+        });
+        const response = await router.request(record.contentUrl!);
+        expect(response.status).toBe(404);
+        expect(await response.text()).not.toMatch(/secret|other disk/);
+      }
+      await files.updateOne({ filter: { id: record.id }, values: original });
+      expect(await (await router.request(record.contentUrl!)).text()).toBe(
+        'hello',
+      );
+    },
+  );
+  /** A record on the S3 disk, written as an upload would; the bucket is never contacted. */
+  async function s3Record(
+    files: Awaited<ReturnType<typeof fixture>>['files'],
+    filename = 'page.html',
+  ) {
+    const id = randomUUID();
+    const now = new Date().toISOString().slice(0, -1);
+    await files.createOne({
+      values: {
+        id,
+        disk: 's3',
+        key: `objects/${id}.html`,
+        filename,
+        ext: 'html',
+        mimeType: 'text/html',
+        size: 5,
+        createdAt: now,
+        updatedAt: now,
+      },
     });
-    const { record } = await client.uploadOne({ file: file() });
+    return {
+      id,
+      key: `objects/${id}.html`,
+      contentUrl: `/main/uploads/attachments/${id}.html`,
+    };
+  }
+  it('redirects to a signed S3 URL that forces a download, and answers 404 for a missing object', async () => {
+    const { files, router, drive } = await fixture({
+      accessMode: 'redirect',
+      disk: 's3',
+    });
+    const record = await s3Record(files, 'report <1>.html');
+    const driver = drive.use('s3').driver;
+    const exists = vi.spyOn(driver, 'exists').mockResolvedValue(true);
+    const response = await router.request(record.contentUrl);
+    expect(response.status).toBe(302);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const location = new URL(response.headers.get('location')!);
+    expect(location.origin).toBe('http://127.0.0.1:9');
+    expect(location.pathname).toBe(`/files/${record.key}`);
+    // The storage itself answers with the attachment header, whatever was stored with the object.
+    expect(location.searchParams.get('response-content-disposition')).toBe(
+      "attachment; filename*=UTF-8''report%20%3C1%3E.html",
+    );
+    expect(location.searchParams.get('X-Amz-Expires')).toBe('300');
+    exists.mockResolvedValue(false);
+    const missing = await router.request(record.contentUrl);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('location')).toBeNull();
+  });
+  it('signs a storage URL for a bare disk and key as an attachment named after the key', async () => {
+    const { files, drive } = await fixture();
     const signed = vi
       .spyOn(drive.use('local'), 'getSignedUrl')
       .mockResolvedValue('https://storage.example.test/private?signature=test');
+    vi.spyOn(drive.use('local'), 'getVisibility').mockResolvedValue('private');
     expect(
-      (await router.request(record.contentUrl!)).headers.get('cache-control'),
-    ).toBe('private, no-store');
-    expect(signed).toHaveBeenCalledWith(record.key, { expiresIn: '5 mins' });
-    signed.mockResolvedValue(`http://localhost${record.contentUrl}`);
-    expect((await router.request(record.contentUrl!)).status).toBe(503);
-    const publicUrl = vi
-      .spyOn(drive.use('public'), 'getUrl')
-      .mockResolvedValue('https://cdn.example.test/file');
-    vi.spyOn(drive.use('public'), 'getVisibility').mockResolvedValue('public');
-    expect(await files.getStorageUrl({ ...record, disk: 'public' })).toBe(
-      'https://cdn.example.test/file',
+      await files.getStorageUrl({ disk: 'local', key: 'objects/a b.pdf' }),
+    ).toBe('https://storage.example.test/private?signature=test');
+    expect(signed).toHaveBeenCalledWith('objects/a b.pdf', {
+      expiresIn: '5 mins',
+      contentDisposition: "attachment; filename*=UTF-8''a%20b.pdf",
+    });
+  });
+  it('streams an S3 object by opening it once, and answers 404 when the bucket has no such object', async () => {
+    const { files, router, drive } = await fixture({ disk: 's3' });
+    const record = await s3Record(files);
+    const driver = drive.use('s3').driver;
+    const exists = vi.spyOn(driver, 'exists');
+    const stream = vi
+      .spyOn(driver, 'getStream')
+      .mockResolvedValue(Readable.from([Buffer.from('hello')]));
+    const response = await router.request(record.contentUrl);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-disposition')).toBe(
+      "attachment; filename*=UTF-8''page.html",
     );
-    expect(publicUrl).toHaveBeenCalledWith(record.key);
+    expect(await response.text()).toBe('hello');
+    stream.mockRejectedValue(
+      Object.assign(new Error('The specified key does not exist.'), {
+        name: 'NoSuchKey',
+        $metadata: { httpStatusCode: 404 },
+      }),
+    );
+    expect((await router.request(record.contentUrl)).status).toBe(404);
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(exists).not.toHaveBeenCalled();
   });
   it.each(['', '/review-files'])(
     'rejects a storage URL that redirects into the file route with base path "%s"',
     async (publicBasePath) => {
-      const { client, router } = await fixture(
+      const { files, router, drive } = await fixture(
         {
           accessMode: 'redirect',
-          accessPath: '/uploads/objects',
-          disk: 'public',
+          accessPath: '/uploads/attachments',
+          disk: 's3',
         },
-        { publicBasePath, storageUrl: '/uploads' },
+        { publicBasePath },
       );
-      const { record } = await client.uploadOne({ file: file() });
-      const response = await router.request(record.contentUrl!);
+      const record = await s3Record(files);
+      vi.spyOn(drive.use('s3').driver, 'exists').mockResolvedValue(true);
+      vi.spyOn(drive.use('s3').driver, 'getSignedUrl').mockResolvedValue(
+        '/uploads/attachments/other.txt',
+      );
+      const response = await router.request(
+        `${publicBasePath}/uploads/attachments/${record.id}.html`,
+      );
       expect(response.status).toBe(503);
       expect(response.headers.get('location')).toBeNull();
       expect(response.headers.get('cache-control')).toBe('private, no-store');
@@ -1045,16 +1508,22 @@ describe('upload boundary and access modes', () => {
   ])(
     'checks the final hosted redirect target for storage URL %s',
     async (storageUrl, expectedBase) => {
-      const { client, router } = await fixture(
+      const { files, router, drive } = await fixture(
         {
           accessMode: 'redirect',
           accessPath: '/uploads/objects',
-          disk: 'public',
+          disk: 's3',
         },
-        { publicBasePath: '/review-files', storageUrl },
+        { publicBasePath: '/review-files' },
       );
-      const { record } = await client.uploadOne({ file: file() });
-      const response = await router.request(record.contentUrl!);
+      const record = await s3Record(files);
+      vi.spyOn(drive.use('s3').driver, 'exists').mockResolvedValue(true);
+      vi.spyOn(drive.use('s3').driver, 'getSignedUrl').mockImplementation(
+        async (key) => `${storageUrl}/${key}`,
+      );
+      const response = await router.request(
+        `/review-files/uploads/objects/${record.id}.html`,
+      );
       if (expectedBase === null) {
         expect(response.status).toBe(503);
         expect(response.headers.get('location')).toBeNull();
@@ -1094,6 +1563,21 @@ describe('upload boundary and access modes', () => {
         repositories: [{ ...entry, actions: { uploadOne: { maxSize: 0 } } }],
       }),
     ).toThrow('maxSize');
+    expect(() =>
+      defineFileRepositoryApiRoutes({
+        repositories: [{ ...entry, actions: { uploadMany: { maxFiles: 0 } } }],
+      }),
+    ).toThrow('maxFiles');
+    expect(() =>
+      defineFileRepositoryApiRoutes({
+        repositories: [
+          {
+            ...entry,
+            actions: { uploadOne: { maxFiles: 2 } as { maxSize?: number } },
+          },
+        ],
+      }),
+    ).toThrow('Invalid upload action configuration.');
   });
 });
 

@@ -83,15 +83,28 @@ const route: AppApiRouteContribution<
         ...(to ? { to: new Date(to).toISOString() } : {}),
       };
       const logs = runtime().logs;
-      const [rows, counts] = await Promise.all([
+      const list = (): ReturnType<typeof logs.listDeliveryLog> =>
         logs.listDeliveryLog(
           filter,
           pageSize + 1,
           before,
           page === undefined ? undefined : (page - 1) * pageSize,
-        ),
-        logs.countDeliveryStatuses(filter),
-      ]);
+        );
+      let rows: Awaited<ReturnType<typeof list>>;
+      let counts: Partial<Record<NotificationDeliveryStatus, number>>;
+      if (!status && !before && (page ?? 1) === 1) {
+        // The first unfiltered page: when every match fits on it, the page itself gives the counts, and the count
+        // query, which reads every matching delivery, is not run.
+        rows = await list();
+        counts =
+          rows.length <= pageSize
+            ? tally(rows.map(({ delivery }) => delivery.status))
+            : await logs.countDeliveryStatuses(filter);
+      } else
+        [rows, counts] = await Promise.all([
+          list(),
+          logs.countDeliveryStatuses(filter),
+        ]);
       const data = await withRecipientNames(container, rows.slice(0, pageSize));
       const last = data.at(-1);
       const statusCounts = Object.fromEntries(
@@ -124,3 +137,11 @@ const route: AppApiRouteContribution<
   return new Hono().route('/', router);
 });
 export default route;
+
+function tally(
+  statuses: readonly NotificationDeliveryStatus[],
+): Partial<Record<NotificationDeliveryStatus, number>> {
+  const counts: Partial<Record<NotificationDeliveryStatus, number>> = {};
+  for (const status of statuses) counts[status] = (counts[status] ?? 0) + 1;
+  return counts;
+}

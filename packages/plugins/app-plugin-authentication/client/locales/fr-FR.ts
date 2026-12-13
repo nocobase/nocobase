@@ -166,6 +166,7 @@ const frFR: LocaleResource<typeof enUS> = {
       providers: 'Se connecter avec {{names}}',
       noProviders: 'Boutons de connexion tierce',
       noButton: 'configuré, aucun bouton sur la page de connexion',
+      notRendered: 'activé, mais votre page de connexion ne l’affiche pas',
       hidden: 'non affiché',
     },
     registration: {

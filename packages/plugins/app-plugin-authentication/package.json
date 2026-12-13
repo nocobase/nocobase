@@ -182,6 +182,7 @@
     "lucide-react": "catalog:"
   },
   "dependencies": {
+    "@better-auth/core": "1.7.21",
     "@nocobase/snowflake": "workspace:^",
     "@sinclair/typebox": "catalog:",
     "better-auth": "catalog:",

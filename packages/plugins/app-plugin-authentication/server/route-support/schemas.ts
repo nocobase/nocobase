@@ -71,6 +71,13 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         status: z.enum(['enabled', 'notConfigured']),
         origin: ConfigOriginSchema.optional(),
         signInEntry: z.boolean(),
+        entryLabel: z
+          .object({
+            label: z.string().optional(),
+            labels: z.record(z.string(), z.string()).optional(),
+          })
+          .optional(),
+        entryTitle: TextSchema.optional(),
         detailsPath: z.string().optional(),
         providers: z.array(z.string()),
         guide: z.enum(['sso', 'social', 'twoFactor', 'passkey']).optional(),

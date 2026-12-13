@@ -163,6 +163,7 @@ const deDE: LocaleResource<typeof enUS> = {
       providers: 'Mit {{names}} anmelden',
       noProviders: 'Schaltflächen für die Anmeldung über Drittanbieter',
       noButton: 'konfiguriert, keine Schaltfläche auf der Anmeldeseite',
+      notRendered: 'aktiviert, aber deine Anmeldeseite zeigt es nicht an',
       hidden: 'nicht angezeigt',
     },
     registration: {

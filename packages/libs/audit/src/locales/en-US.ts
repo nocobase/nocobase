@@ -6,6 +6,10 @@ const enUS = {
       createOne: 'Create a record',
       updateOne: 'Update a record',
       deleteOne: 'Delete a record',
+      config: {
+        update: 'Update configuration',
+        restart: 'Restart to apply configuration',
+      },
     },
   },
 };

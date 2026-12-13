@@ -28,7 +28,8 @@ export interface S3DriveDiskConfig extends DriveUploadOptions {
   /** Omitted, the S3 driver's default applies. */
   supportsACL?: boolean;
   encryption?: string;
-  credentials: {
+  /** Omitted, or without both keys, the AWS SDK's default credential chain applies, such as an IAM role. */
+  credentials?: {
     accessKeyId?: string;
     secretAccessKey?: string;
   };

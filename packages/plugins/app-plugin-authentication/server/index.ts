@@ -1,5 +1,13 @@
 export { default } from './plugin.js';
 export * from './auth.js';
+export type {
+  AuthAccountKey,
+  AuthAccountRecord,
+  AuthTransaction,
+  AuthUserChanges,
+  AuthUserRecord,
+  NewAuthUser,
+} from './auth-transaction.js';
 export * from './auth-storage.js';
 export {
   AUTH_PUBLIC_PATHS,
@@ -34,6 +42,7 @@ export type {
   ConfigSource,
   PasswordResetSenderDescription,
   SettingValue,
+  SignInEntryLabel,
   SignInMethodText,
 } from '../shared/settings.js';
 export {

@@ -17,6 +17,10 @@
     "./upload-limits": {
       "types": "./src/upload-limits.ts",
       "import": "./src/upload-limits.ts"
+    },
+    "./validate": {
+      "types": "./src/validate.ts",
+      "import": "./src/validate.ts"
     }
   },
   "files": [
@@ -32,6 +36,10 @@
       "./upload-limits": {
         "types": "./dist/upload-limits.d.ts",
         "import": "./dist/upload-limits.js"
+      },
+      "./validate": {
+        "types": "./dist/validate.d.ts",
+        "import": "./dist/validate.js"
       }
     },
     "access": "public"

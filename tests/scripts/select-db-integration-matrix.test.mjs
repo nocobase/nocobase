@@ -305,6 +305,65 @@ test('receipt writes select PostgreSQL and MySQL concurrency checks without char
   );
 });
 
+const ldapLinkRace = ['postgres', 'mysql'].map((dialect) => ({
+  dialect,
+  filter: '@nocobase/app-plugin-auth-ldap',
+  tests: 'tests/server/sign-in.test.ts',
+}));
+
+test('LDAP account linking selects its row-lock race on both server dialects', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-auth-ldap/server/users.ts',
+    'packages/plugins/app-plugin-auth-ldap/server/service.ts',
+    'packages/plugins/app-plugin-auth-ldap/server/providers/auth-ldap.ts',
+    'packages/plugins/app-plugin-authentication/server/user-administration.ts',
+    'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/helpers/app.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/helpers/fake-directory.ts',
+  ])
+    assert.deepEqual(
+      // The authentication plugin's own suites may guard a file too.
+      selectPackageSuites([file]).filter(
+        (suite) => suite.filter === '@nocobase/app-plugin-auth-ldap',
+      ),
+      ldapLinkRace,
+      file,
+    );
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-auth-ldap/client/index.ts',
+    ]),
+    [],
+  );
+});
+
+const authTransaction = ['postgres', 'mysql'].map((dialect) => ({
+  dialect,
+  filter: '@nocobase/app-plugin-authentication',
+  tests: 'server/tests/integration/auth-transaction-connection.test.ts',
+}));
+
+test('Auth.withTransaction() selects its own suite and the LDAP linking race on both server dialects', () => {
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
+    ]),
+    [...authTransaction, ...ldapLinkRace],
+  );
+  for (const file of [
+    'packages/plugins/app-plugin-authentication/server/auth.ts',
+    'packages/plugins/app-plugin-authentication/server/better-auth/database-adapter.ts',
+  ])
+    assert.deepEqual(selectPackageSuites([file]), authTransaction, file);
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-authentication/client/index.ts',
+    ]),
+    [],
+  );
+});
+
 test('every package suite names tests that exist', () => {
   for (const suite of packageSuites) {
     const packageName = suite.filter.replace('@nocobase/', '');
@@ -410,6 +469,8 @@ test('missing or unavailable comparison commits conservatively select every data
     assert.deepEqual(plan.suites, [
       ...serverBackups,
       ...receiptConcurrency,
+      ...authTransaction,
+      ...ldapLinkRace,
       claimConcurrency,
       chatRolesRace,
       servicesRace,

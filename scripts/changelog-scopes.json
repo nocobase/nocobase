@@ -48,6 +48,7 @@
   "authentication": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "auth": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "session": { "en": "Authentication", "zh": "认证", "ja": "認証" },
+  "auth-ldap": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "api-keys": { "en": "API keys", "zh": "API 密钥", "ja": "API キー" },
   "table-views": {
     "en": "Table settings",

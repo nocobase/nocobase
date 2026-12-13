@@ -13,6 +13,12 @@ export const logsAccess =
 
 export interface NotificationRouterOptions {
   readonly logs: Pick<NotificationLogs, 'get' | 'listDetails'>;
+  /** Signs the request in, such as the authentication plugin's `required()`. Required: the log is never anonymous. */
+  readonly authenticate: MiddlewareHandler<AuthEnv>;
+  /** Sets up `authz` for the request, such as the authorization plugin's `middleware()`. */
+  readonly authorize: MiddlewareHandler<AuthorizationEnv>;
+  /** Checks the grant; defaults to the `read` action of the `notification` settings item. */
+  readonly access?: MiddlewareHandler<NotificationLogsEnv>;
 }
 export type NotificationLogsEnv = {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];

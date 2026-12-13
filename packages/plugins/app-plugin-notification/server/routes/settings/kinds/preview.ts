@@ -22,6 +22,8 @@ import {
   kindParams,
   access,
   NotificationTemplateInvalidError,
+  notificationRateLimit,
+  rateLimitedResponse,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
   defineApiRoutes,
@@ -32,7 +34,7 @@ const route: AppApiRouteContribution<
   AppPluginApplication<NotificationProviderApplicationConfig>
 > = defineApiRoutes<
   AppPluginApplication<NotificationProviderApplicationConfig>
->(({ container }) => {
+>(({ container, config }) => {
   const router = new Hono<SettingsEnv>();
 
   const kinds = () => container.resolve(notificationTemplateRegistryToken);
@@ -48,6 +50,7 @@ const route: AppApiRouteContribution<
     container.resolve(authenticationToken).required(),
     container.resolve(authorizationToken).middleware(),
     access('read'),
+    notificationRateLimit('kindPreview', config),
     describeRoute({
       tags,
       summary: 'Preview a notification kind',
@@ -63,6 +66,7 @@ const route: AppApiRouteContribution<
           404,
           'No kind has this id (`NOTIFICATION_KIND_NOT_FOUND`).',
         ),
+        429: rateLimitedResponse,
         ...apiErrorResponses,
       },
     }),

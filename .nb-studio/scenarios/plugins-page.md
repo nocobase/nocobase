@@ -7,7 +7,7 @@ function: Plugins settings page
   {
     "key": "plugins-page.browse",
     "title": "An administrator reviews which plugins the application uses",
-    "expected": "System settings › Plugins lists enabled and not-enabled plugins with their versions and states, plugins needing attention first with the reason in plain words; a preinstalled development dependency shows as \"Not enabled · Preinstalled\" and a commercial plugin shows the edition it needs."
+    "expected": "System settings › Plugins lists enabled and not-enabled plugins with their versions and states, plugins needing attention first with the reason in plain words; a preinstalled development dependency shows as \"Not enabled · Preinstalled\" and a commercial plugin shows the edition it needs; in a newly created Default application, Verification is not listed because it is not preinstalled."
   },
   {
     "key": "plugins-page.filter",

@@ -28,7 +28,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ServerFileRepositoryManager } from '../server/repository.js';
 import { defineFileRepositoryApiRoutes } from '../server/routes.js';
 import storageRoutes from '../server/routes/index.js';
-import { describeDisks, runCheck } from '../server/storage.js';
+import { storageRouteState } from '../server/route-kit.js';
+import {
+  CHECK_STEP_TIMEOUT_MS,
+  describeDisks,
+  runCheck,
+} from '../server/storage.js';
 import { serverFileRepositoryManagerToken } from '../server/token.js';
 import { FileUsageRegistry } from '../server/usages.js';
 
@@ -41,7 +46,7 @@ afterEach(async () => {
   for (const fn of cleanup.splice(0).reverse()) await fn();
 });
 
-/** The default template's two disks, with credentials filled in so a leak would be visible. */
+/** A local default disk and an S3 disk without a bucket, with credentials filled in so a leak would be visible. */
 function templateDrive(root: string): AppDriveConfig {
   return {
     default: 'local',
@@ -155,7 +160,7 @@ async function fixture(
   } as unknown as AppPluginApplication;
   for (const route of storageRoutes)
     router.route('/', await route.createRouter(app));
-  return { root, db, manager, router, can };
+  return { root, db, manager, router, can, container };
 }
 
 async function json(response: Response): Promise<any> {
@@ -261,7 +266,7 @@ describe('file usages', () => {
 });
 
 describe('describeDisks', () => {
-  it('summarizes the default template: local is the default, s3 is incomplete, nothing secret or absolute', () => {
+  it('summarizes a local default disk and an incomplete S3 disk, nothing secret or absolute', () => {
     const root = '/srv/apps/acme';
     const drive = templateDrive(root);
     const disks = describeDisks({
@@ -290,6 +295,7 @@ describe('describeDisks', () => {
           location: 'code',
           visibility: 'code',
           maxFileSizeMb: 'config',
+          urls: 'code',
         },
       }),
       expect.objectContaining({
@@ -329,6 +335,98 @@ describe('describeDisks', () => {
     });
     expect(disk.location).toMatchObject({ path: null, outsideApp: true });
     expect(JSON.stringify(disk)).not.toContain('/var/lib');
+    const [inside] = describeDisks({
+      drive: {
+        default: 'local',
+        disks: {
+          local: { driver: 'fs', location: '..files', visibility: 'private' },
+        },
+      },
+      rootDir: '/srv/apps/acme',
+      loaded: ['local'],
+    });
+    expect(inside.location).toMatchObject({
+      path: '..files/',
+      outsideApp: false,
+    });
+  });
+
+  it("reads each setting's source from the configuration's provenance, keeping the three public values", () => {
+    const origins: Record<string, string> = {
+      'drive.disks.oss.driver': 'store',
+      'drive.disks.oss.region': 'env',
+      'drive.disks.oss.visibility': 'deployment',
+      'drive.disks.local.driver': 'defaults',
+      'drive.disks.local.location': 'runtime',
+      'drive.disks.local.visibility': 'defaults',
+      'drive.disks.local.url': 'store',
+    };
+    const disks = describeDisks({
+      drive: {
+        default: 'local',
+        disks: {
+          local: {
+            driver: 'fs',
+            location: 'storage',
+            visibility: 'public',
+            url: '/files',
+          },
+          oss: {
+            driver: 'oss',
+            bucket: 'assets',
+            region: 'oss-cn-hangzhou',
+            domain: 'https://files.example.com',
+            credentials: { provider: 'aliyun-ecs-ram-role' },
+            visibility: 'private',
+          },
+        },
+      },
+      provenance: (key) =>
+        origins[key] === undefined ? undefined : { source: origins[key] },
+      // Ignored when provenance is available: layers cannot see the store.
+      layers: { defaults: {}, overrides: {} },
+      rootDir: '/srv/apps/acme',
+      loaded: ['local', 'oss'],
+    });
+    expect(disks.map((disk) => disk.sources)).toEqual([
+      {
+        driver: 'code',
+        location: 'code',
+        visibility: 'code',
+        maxFileSizeMb: 'default',
+        urls: 'config',
+      },
+      {
+        driver: 'config',
+        location: 'config',
+        visibility: 'config',
+        maxFileSizeMb: 'default',
+        urls: 'config',
+      },
+    ]);
+    expect(disks[1].location.endpointHost).toBe('files.example.com');
+    // The OSS domain is part of the location: configuring it alone makes the location configured.
+    const [domainOnly] = describeDisks({
+      drive: {
+        default: 'oss',
+        disks: {
+          oss: {
+            driver: 'oss',
+            bucket: 'assets',
+            region: 'oss-cn-hangzhou',
+            domain: 'https://files.example.com',
+            credentials: { provider: 'aliyun-ecs-ram-role' },
+            visibility: 'private',
+          },
+        },
+      },
+      provenance: (key) => ({
+        source: key === 'drive.disks.oss.domain' ? 'store' : 'defaults',
+      }),
+      rootDir: '/srv/apps/acme',
+      loaded: ['oss'],
+    });
+    expect(domainOnly.sources.location).toBe('config');
   });
 });
 
@@ -412,7 +510,11 @@ describe('file storage routes', () => {
         configPath: 'knowledge.disk',
         followsDefault: true,
         download: 'authenticated',
-        stats: { files: 2, bytes: 350 },
+        stats: {
+          files: 2,
+          bytes: 350,
+          disks: [{ disk: 'local', files: 2, bytes: 350 }],
+        },
       }),
       expect.objectContaining({ id: 'broken', stats: null }),
     ]);
@@ -537,6 +639,81 @@ describe('file storage routes', () => {
     expect((await json(missing)).error.reason).toBe('DISK_NOT_FOUND');
   });
 
+  it('marks both answers, including refusals, as never to be cached', async () => {
+    for (const options of [{}, { page: false }, { authenticated: false }]) {
+      const { router } = await fixture(options);
+      for (const [method, url] of [
+        ['GET', '/file/storage'],
+        ['POST', '/file/disks/local/check'],
+      ])
+        expect(
+          (await router.request(url, { method })).headers.get('cache-control'),
+        ).toBe('private, no-store');
+    }
+  });
+
+  it('joins a check of a disk that is already being checked instead of writing again', async () => {
+    const { router, container } = await fixture();
+    const put = vi.spyOn(
+      container.resolve(driveManagerToken).use('local'),
+      'put',
+    );
+    const [first, second] = await Promise.all(
+      [1, 2].map(() =>
+        router.request('/file/disks/local/check', { method: 'POST' }),
+      ),
+    );
+    const [a, b] = [await json(first), await json(second)];
+    expect(a.data.ok).toBe(true);
+    expect(b.data).toEqual(a.data);
+    expect(put).toHaveBeenCalledTimes(1);
+    // Once it has finished, the next request checks again.
+    await router.request('/file/disks/local/check', { method: 'POST' });
+    expect(put).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts a feature's files on the disk it uses and lists files left on others", async () => {
+    const { router, manager, db } = await fixture();
+    await createFileTable(db, 'attachments');
+    const now = new Date();
+    await db.repository('attachments').createMany({
+      values: [
+        ['local', 100],
+        ['archive', 40],
+        ['archive', 2],
+      ].map(([disk, size], index) => ({
+        id: `00000000-0000-4000-8000-00000000000${index}`,
+        disk,
+        key: `objects/${index}`,
+        filename: `${index}.txt`,
+        ext: 'txt',
+        mimeType: 'text/plain',
+        size,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    });
+    manager.registerUsage({
+      id: 'attachments',
+      title: 'Attachments',
+      collection: 'attachments',
+      disk: { default: true },
+      download: 'public',
+    });
+    const { data } = await json(await router.request('/file/storage'));
+    expect(data.usages[0]).toMatchObject({
+      disk: 'local',
+      stats: {
+        files: 1,
+        bytes: 100,
+        disks: [
+          { disk: 'archive', files: 2, bytes: 42 },
+          { disk: 'local', files: 1, bytes: 100 },
+        ],
+      },
+    });
+  });
+
   it('declares both routes in the API document', async () => {
     const { router } = await fixture();
     expect(findUndeclaredApiRoutes(router)).toEqual([]);
@@ -604,9 +781,14 @@ describe('runCheck', () => {
     });
     expect(JSON.stringify(result)).not.toContain(SECRET);
     expect(log).toHaveBeenCalledTimes(1);
-    expect(log.mock.calls[0]).toHaveLength(1);
     expect(log.mock.calls[0][0]).toContain('WRITE_FAILED (AccessDenied)');
-    expect(log.mock.calls[0][0]).not.toContain(SECRET);
+    expect(log.mock.calls[0][1]).toEqual({
+      disk: 'local',
+      step: 'write',
+      reason: 'WRITE_FAILED',
+      errorName: 'AccessDenied',
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(SECRET);
   });
 
   it('reports no code from nested causes that are not known ones, however they look', async () => {
@@ -666,6 +848,111 @@ describe('runCheck', () => {
     ]);
     expect(result.steps[0].errorName).toBe('ENOSPC');
     expect(files.size).toBe(0);
+  });
+
+  it('fails a step that takes too long and still removes the file', async () => {
+    const deleted: string[] = [];
+    const result = await runCheck({
+      disk: localDisk(),
+      drive: scriptedDrive({
+        put: () => new Promise(() => {}),
+        delete: async (key: string) => {
+          deleted.push(key);
+        },
+      }),
+      timeoutMs: 20,
+    });
+    expect(result.steps.map((step) => [step.step, step.status])).toEqual([
+      ['write', 'failed'],
+      ['read', 'skipped'],
+      ['url', 'skipped'],
+      ['delete', 'passed'],
+    ]);
+    expect(result.steps[0]).toMatchObject({
+      reason: 'WRITE_FAILED',
+      errorName: 'TimeoutError',
+    });
+    expect(deleted).toEqual([result.steps[0].detail]);
+  });
+
+  it('removes the file again once a write that outlived its timeout lands', async () => {
+    const files = new Map<string, string>();
+    let finishWrite!: () => void;
+    let cleanup: Promise<void> | undefined;
+    const result = await runCheck({
+      disk: localDisk(),
+      drive: scriptedDrive({
+        put: (key: string, content: string) =>
+          new Promise<void>((resolve) => {
+            finishWrite = () => {
+              files.set(key, content);
+              resolve();
+            };
+          }),
+        delete: async (key: string) => {
+          files.delete(key);
+        },
+      }),
+      timeoutMs: 20,
+      track: (pending) => {
+        cleanup = pending;
+      },
+    });
+    expect(result.steps[0]).toMatchObject({ errorName: 'TimeoutError' });
+    expect(result.steps[3]).toMatchObject({ status: 'passed' });
+    // The slow write lands after the check answered and its delete ran.
+    finishWrite();
+    expect(files.size).toBe(1);
+    expect(cleanup).toBeDefined();
+    await cleanup;
+    expect(files.size).toBe(0);
+  });
+
+  it('keeps a disk busy until a late write has been cleaned up, so a second check cannot write beside it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    cleanup.push(async () => vi.useRealTimers());
+    const files = new Map<string, string>();
+    const pendingWrites: (() => void)[] = [];
+    const put = vi.fn(
+      (key: string, content: string) =>
+        new Promise<void>((resolve) => {
+          pendingWrites.push(() => {
+            files.set(key, content);
+            resolve();
+          });
+        }),
+    );
+    const container = new ServiceContainer();
+    container.instance(
+      driveManagerToken,
+      scriptedDrive({
+        put,
+        get: async (key: string) => files.get(key),
+        delete: async (key: string) => {
+          files.delete(key);
+        },
+      }),
+    );
+    const { check } = storageRouteState({
+      container,
+      config: { get: () => undefined },
+      paths: { rootDir: '/tmp' },
+    } as unknown as AppPluginApplication);
+    const first = check(localDisk());
+    await vi.advanceTimersByTimeAsync(CHECK_STEP_TIMEOUT_MS);
+    const result = await first;
+    expect(result.steps[0]).toMatchObject({ errorName: 'TimeoutError' });
+    // While the write is still running, another check joins the finished one instead of writing again.
+    expect(await check(localDisk())).toBe(result);
+    expect(put).toHaveBeenCalledTimes(1);
+    pendingWrites[0]();
+    await vi.waitFor(() => expect(files.size).toBe(0));
+    await vi.advanceTimersByTimeAsync(0);
+    const next = check(localDisk());
+    expect(put).toHaveBeenCalledTimes(2);
+    pendingWrites[1]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await next).ok).toBe(true);
   });
 
   it('reports DELETE_FAILED when the cleanup after a partial write fails too', async () => {

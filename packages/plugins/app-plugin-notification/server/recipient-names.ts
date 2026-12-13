@@ -2,6 +2,7 @@ import { userAdministrationServiceToken } from '@nocobase/app-plugin-authenticat
 import type { ServiceContainer } from '@nocobase/service-provider';
 
 import type { NotificationDeliveryLogEntry } from './logs.js';
+import { maskRecipientKey } from './redaction.js';
 
 /** The message families whose deliveries are filed under the recipient's user id. */
 const USER_RECIPIENT_TYPES: ReadonlySet<string> = new Set(['in-app']);
@@ -44,7 +45,11 @@ export async function withRecipientNames<
     return entries;
   }
   const names = new Map(
-    items.map((user) => [user.id, user.name || user.username || user.email]),
+    // An account without a name falls back to its username, then its masked email: the log never shows a whole address.
+    items.map((user) => [
+      user.id,
+      user.name || user.username || maskRecipientKey(user.email),
+    ]),
   );
   return entries.map((entry) => {
     const name =

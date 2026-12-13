@@ -156,6 +156,7 @@ const messages = {
       providers: 'Sign in with {{names}}',
       noProviders: 'Third-party sign-in buttons',
       noButton: 'configured, no button on the sign-in page',
+      notRendered: 'enabled, but your sign-in page doesn’t show it',
       hidden: 'not shown',
     },
     registration: {
