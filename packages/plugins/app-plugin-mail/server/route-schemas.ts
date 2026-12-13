@@ -218,6 +218,19 @@ export const SubmissionParams: z.ZodObject<
   z.core.$strip
 > = z.object({ submissionId: id });
 
+export const AdminSyncRunParams: z.ZodObject<
+  {
+    syncRunId: z.ZodString;
+  },
+  z.core.$strip
+> = z.object({ syncRunId: id });
+export const AdminSubmissionParams: z.ZodObject<
+  {
+    submissionId: z.ZodString;
+  },
+  z.core.$strip
+> = z.object({ submissionId: id });
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Queries
 
@@ -1184,46 +1197,52 @@ export const MailSyncFolderPreviewSchema: z.ZodType<MailSyncFolderPreview> = z
   })
   .meta({ ref: 'MailSyncFolderPreview' });
 
+const syncRunFields = {
+  historyComplete: z.boolean().optional(),
+  recovering: z.boolean().optional(),
+  pendingMessages: z.number().optional(),
+  id: z.string(),
+  accountId: z.string(),
+  mode: z.enum(['initial', 'incremental']),
+  phase: z.string().meta({
+    description:
+      'One of `preparing`, `history`, `catchUp`, `incremental` or `completed`; a newer server may report another.',
+  }),
+  status: z.string().meta({
+    description:
+      'One of `pending`, `running`, `completed`, `partial`, `failed` or `cancelled`; a newer server may report another.',
+  }),
+  policy: z.object({
+    receivedAfter: timestamp.optional(),
+    maxMessages: z
+      .number()
+      .optional()
+      .meta({ description: 'Deprecated and ignored.' }),
+    batchSize: z.number(),
+    syncFolderIds: z.array(z.string()).optional().meta({
+      description:
+        'The folders the run synchronizes, copied from the account when it was created; absent for every folder.',
+    }),
+  }),
+  processedMessages: z.number(),
+  processedPages: z.number(),
+  error: MailPublicErrorSchema.optional(),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  completedAt: timestamp.optional(),
+};
 export const MailSyncRunSchema: z.ZodType<MailSyncRunView> = z
+  .object(syncRunFields)
+  .meta({ ref: 'MailSyncRun' });
+export const MailAdminSyncRunSchema: z.ZodType<MailSyncRunView> = z
   .object({
-    historyComplete: z.boolean().optional(),
-    recovering: z.boolean().optional(),
-    pendingMessages: z.number().optional(),
-    id: z.string(),
-    accountId: z.string(),
-    mode: z.enum(['initial', 'incremental']),
-    phase: z.string().meta({
-      description:
-        'One of `preparing`, `history`, `catchUp`, `incremental` or `completed`; a newer server may report another.',
-    }),
-    status: z.string().meta({
-      description:
-        'One of `pending`, `running`, `completed`, `partial`, `failed` or `cancelled`; a newer server may report another.',
-    }),
-    policy: z.object({
-      receivedAfter: timestamp.optional(),
-      maxMessages: z
-        .number()
-        .optional()
-        .meta({ description: 'Deprecated and ignored.' }),
-      batchSize: z.number(),
-      syncFolderIds: z.array(z.string()).optional().meta({
-        description:
-          'The folders the run synchronizes, copied from the account when it was created; absent for every folder.',
-      }),
-    }),
-    processedMessages: z.number(),
-    processedPages: z.number(),
-    error: MailPublicErrorSchema.optional(),
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    completedAt: timestamp.optional(),
+    ...syncRunFields,
     canManage: z
       .boolean()
       .optional()
       .meta({ description: 'Whether the caller may retry or cancel the run.' }),
   })
-  .meta({ ref: 'MailSyncRun' });
+  .meta({ ref: 'MailAdminSyncRun' });
 
 export const MailUpdatedAccountSchema: z.ZodType<MailUpdatedAccountView> = z
   .object({
@@ -1330,11 +1349,11 @@ export const MailManagedSubmissionSchema: z.ZodType<MailManagedSubmissionView> =
       error: MailPublicErrorSchema.optional(),
       canRetry: z.boolean().optional().meta({
         description:
-          'Whether the caller may retry it now: it failed and the caller holds `settings:mail.admin/manage` or owns it.',
+          'Whether the caller may retry it now: it failed and the caller holds `mail.admin/manage`.',
       }),
       canCancel: z.boolean().optional().meta({
         description:
-          'Whether the caller may cancel it now: it is pending or failed and the caller holds `settings:mail.admin/manage` or owns it.',
+          'Whether the caller may cancel it now: it is pending or failed and the caller holds `mail.admin/manage`.',
       }),
       createdAt: timestamp,
       updatedAt: timestamp,

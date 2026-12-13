@@ -63,7 +63,7 @@ async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
           ),
         );
       if (path.includes('/messages/')) return detail();
-      if (path === 'mail/accounts')
+      if (path === 'me/mail/accounts')
         return {
           data: [
             {

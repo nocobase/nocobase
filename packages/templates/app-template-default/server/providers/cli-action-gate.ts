@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import type { Application } from '@nocobase/app-server/application';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -14,6 +15,11 @@ const CLI_ACTIONS: Readonly<
     { readonly resource: { type: string; id: string }; readonly action: string }
   >
 > = {
+  'mail.workspace/use': actionAccess('mail.workspace', 'use'),
+  'mail.workspace/send': actionAccess('mail.workspace', 'send'),
+  'mail.team/view': actionAccess('mail.team', 'view'),
+  'mail.team/process': actionAccess('mail.team', 'process'),
+  'mail.admin/read': actionAccess('mail.admin', 'read'),
   // The Users plugin's user scope commands (`user scope types`, `candidates`, `resolve`): Users · View.
   'users/view': { resource: { type: 'resource', id: 'users' }, action: 'view' },
 };

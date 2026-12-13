@@ -29,7 +29,7 @@ import {
 import { type MailServiceDependencies } from './dependencies.js';
 import { mailAccountNotFound, toManagementActionError } from './errors.js';
 
-/** Trusted management entry: callers must authorize mail.management access. */
+/** Trusted management entry: callers must authorize mail.team access. */
 export class MailManagementService {
   private readonly mutations: MailMessageMutations;
   public constructor(
@@ -125,7 +125,7 @@ export class MailManagementService {
 
   /**
    * Every member's sync runs, newest first, continuing after `pageToken`. `canManage` is whether the caller holds
-   * `settings:mail.admin/manage`, the permission the settings retry and cancel routes require; a run of the caller's own
+   * `mail.admin/manage`, the permission the settings retry and cancel routes require; a run of the caller's own
    * is managed from their Mail accounts page instead. Failures carry only their code and category.
    */
   public async listManagedSyncRunsPage(

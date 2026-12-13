@@ -29,10 +29,10 @@ const mailSaveDraft: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).post(
       '/mail/messages/saveDraft',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailSaveDraft',

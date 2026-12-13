@@ -17,6 +17,11 @@ const pagesEnUS = {
       'Mail Providers, every account’s status, sync and send logs.',
   },
   access: {
+    denied: 'You do not have permission to view this mail data.',
+    workspace: {
+      title: 'Mail workspace',
+      actions: { use: 'Use mailbox', send: 'Send mail' },
+    },
     section: 'Mail',
     team: {
       title: 'Team mail',
@@ -27,6 +32,7 @@ const pagesEnUS = {
       },
     },
     settings: {
+      sessionRequired: 'Managing mail jobs requires a sign-in session.',
       title: 'Mailbox connections',
       actions: {
         read: 'View',

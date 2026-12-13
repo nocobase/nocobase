@@ -30,7 +30,6 @@ import { MailAuthorizationProvider } from '../../server/providers/authorization.
 import { mailApiRoutes } from '../helpers/api-routes.js';
 import { mailServiceToken } from '../../server/tokens.js';
 import type { MailService } from '../../server/types.js';
-import { MAIL_ACCESS } from '../../shared/access.js';
 
 /** One role's grants, as the permission workspace would store them. */
 class RoleStore implements PermissionSetStore {
@@ -102,7 +101,10 @@ async function roleRouter(
   const container = new ServiceContainer();
   container.instance(authenticationToken, {
     required: () => async (context, next) => {
-      context.set('auth', { user: { id: 'member' }, session: {} });
+      context.set('auth', {
+        user: { id: 'member' },
+        session: { token: 'test-session' },
+      });
       await next();
     },
   } as Auth);
@@ -175,7 +177,7 @@ const grant = (type: string, id: string, ...actions: string[]) => ({
 });
 
 describe('[SEC] Mail permissions registered with the authorization plugin', () => {
-  it('registers Team mail and Mail settings with their levels in their own sections', async () => {
+  it('registers workspace, team and admin actions on their respective surfaces', async () => {
     const authorization = createAuthorization({
       plugins: [pagesPlugin(), settingsPlugin(), uiPlugin()],
     }) as unknown as AppAuthorization;
@@ -184,43 +186,64 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     await new MailAuthorizationProvider({
       container,
     } as AppPluginApplication).boot();
-    expect(
-      authorization.resourceTypes.get('mail').items?.get('mail.management'),
-    ).toMatchObject({
-      actions: [
-        expect.objectContaining({ name: 'view' }),
-        expect.objectContaining({ name: 'process' }),
-      ],
+    expect(authorization.resources.get('mail.workspace')).toMatchObject({
+      surface: 'app',
+      usedOn: ['mail.workspace'],
+      actions: { use: { agentDefault: true }, send: { risk: 'sensitive' } },
     });
-    expect(
-      authorization.ui.placementOf({ type: 'mail', id: 'mail.management' }),
-    ).toEqual({ section: 'pages.mail' });
-    expect(
-      authorization.settings.grant('mail.admin', ['read', 'manage']),
-    ).toEqual(grant('settings', 'mail.admin', 'read', 'manage'));
-    expect(
-      authorization.ui.placementOf({ type: 'settings', id: 'mail.admin' }),
-    ).toEqual({ section: 'mail' });
+    expect(authorization.resources.get('mail.team')).toMatchObject({
+      surface: 'app',
+      usedOn: ['mail.team'],
+      actions: { view: { agentDefault: true }, process: expect.anything() },
+    });
+    expect(authorization.resources.get('mail.admin')).toMatchObject({
+      surface: 'settings',
+      usedOn: ['settings.mail'],
+      actions: {
+        read: expect.anything(),
+        manage: { humanOnly: expect.anything() },
+      },
+    });
   });
 
-  it('rejects every restricted route for a role that only holds the former page grants', async () => {
+  it('rejects every restricted route for a role that only holds page grants', async () => {
     const router = await roleRouter([
       grant('page', 'mail.workspace', 'access'),
-      grant('page', 'mail.management', 'access'),
-      grant('page', 'mail.admin', 'access'),
+      grant('page', 'mail.team', 'access'),
+      grant('page', 'settings.mail', 'access'),
     ]);
     for (const [path, init] of RESTRICTED) {
       const response = await router.request(path, init);
       expect({ path, status: response.status }).toEqual({ path, status: 403 });
     }
-    // The workspace grant is unchanged.
-    expect((await router.request('/api/mail/accounts')).status).toBe(200);
+    expect((await router.request('/api/mail/messages')).status).toBe(403);
+    expect((await router.request('/api/me/mail/accounts')).status).toBe(200);
+  });
+
+  it('blocks a personal API key before handling credentials or administrative changes', async () => {
+    const router = await roleRouter([
+      grant('resource', 'mail.admin', 'manage'),
+    ]);
+    for (const path of [
+      '/api/me/mail/accounts/connect',
+      '/api/me/mail/authorizations',
+      '/api/mail/settings/syncRuns/run/retry',
+    ]) {
+      const response = await router.request(path, {
+        method: 'POST',
+        headers: { 'x-api-key': 'test-session' },
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
+      });
+    }
   });
 
   it('lets a role re-granted read only view, while batch actions, retries and cancellations stay 403', async () => {
     const router = await roleRouter([
-      grant('mail', 'mail.management', 'view'),
-      grant('settings', 'mail.admin', 'read'),
+      grant('resource', 'mail.team', 'view'),
+      grant('resource', 'mail.admin', 'read'),
     ]);
     for (const [path, init, level] of RESTRICTED) {
       const response = await router.request(path, init);
@@ -229,7 +252,7 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
         status: level === 'read' ? 'allowed' : 403,
       });
     }
-    expect((await router.request('/api/mail/accounts')).status).toBe(403);
+    expect((await router.request('/api/mail/messages')).status).toBe(403);
   });
 
   it('lets process and manage act, but not see, without the read level', async () => {
@@ -238,8 +261,8 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     >(async () => submission());
     const router = await roleRouter(
       [
-        grant('mail', 'mail.management', 'process'),
-        grant('settings', 'mail.admin', 'manage'),
+        grant('resource', 'mail.team', 'process'),
+        grant('resource', 'mail.admin', 'manage'),
       ],
       { retryManagedSubmission: manageManagedSubmission },
     );
@@ -262,7 +285,7 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     >(async () => ({ items: [], total: 0 }));
     for (const actions of [['read'], ['read', 'manage']]) {
       const router = await roleRouter(
-        [grant('settings', 'mail.admin', ...actions)],
+        [grant('resource', 'mail.admin', ...actions)],
         { listManagedSyncRunsPage },
       );
       await router.request('/api/mail/settings/syncRuns');
@@ -276,20 +299,32 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     }
   });
 
-  it('uses the same requirements as the client pages', () => {
-    expect(MAIL_ACCESS).toEqual({
-      workspace: grantRequest('page', 'mail.workspace', 'access'),
-      teamView: grantRequest('mail', 'mail.management', 'view'),
-      teamProcess: grantRequest('mail', 'mail.management', 'process'),
-      settingsRead: grantRequest('settings', 'mail.admin', 'read'),
-      settingsManage: grantRequest('settings', 'mail.admin', 'manage'),
-    });
+  it('separates workspace access and sending before input validation', async () => {
+    const use = await roleRouter([grant('resource', 'mail.workspace', 'use')]);
+    const send = await roleRouter([
+      grant('resource', 'mail.workspace', 'send'),
+    ]);
+    expect((await use.request('/api/mail/messages')).status).toBe(200);
+    expect((await send.request('/api/mail/messages')).status).toBe(403);
+    for (const path of [
+      '/api/mail/messages/send',
+      '/api/mail/messages/sendBulk',
+    ]) {
+      const invalid = {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      };
+      expect((await use.request(path, invalid)).status).toBe(403);
+      expect((await send.request(path, invalid)).status).toBe(400);
+    }
+    for (const action of ['retry', 'cancel']) {
+      expect(
+        (await use.request('/api/mail/submissions/id/' + action, post)).status,
+      ).toBe(403);
+    }
   });
 });
-
-function grantRequest(type: string, id: string, action: string) {
-  return { resource: { type, id }, action };
-}
 
 function submission(): import('../../shared/mail.js').MailManagedSubmissionView {
   return {
@@ -321,6 +356,7 @@ function service(overrides: Partial<MailService>): MailService {
   return new Proxy(
     {
       listAccounts: async () => [],
+      listMessages: async () => ({ items: [], total: 0 }),
       listProviders: async () => [],
       countAccountsByProvider: async () => [],
       listAdminAccounts: async () => [],

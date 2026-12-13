@@ -12,6 +12,11 @@ const pagesViVN: MailPagesResource = {
       'Nhà cung cấp thư, trạng thái của từng tài khoản, nhật ký đồng bộ và nhật ký gửi.',
   },
   access: {
+    denied: 'Bạn không có quyền xem dữ liệu thư này.',
+    workspace: {
+      title: 'Không gian thư',
+      actions: { use: 'Sử dụng hộp thư', send: 'Gửi thư' },
+    },
     section: 'Thư',
     team: {
       title: 'Thư nhóm',
@@ -22,6 +27,7 @@ const pagesViVN: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired: 'Cần đăng nhập để quản lý tác vụ thư.',
       title: 'Kết nối hộp thư',
       actions: {
         read: 'Xem',

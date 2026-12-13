@@ -15,6 +15,7 @@ import {
 } from '../helpers/database.js';
 
 const COLLECTIONS = [
+  'mailAuthorizationJournal',
   'mailDraftStates',
   'mailCredentials',
   'mailOutboundAttachments',
@@ -48,6 +49,7 @@ const MIGRATIONS = [
   '202610250001_mail_imap_message_locations',
   '202611180001_mail_account_sync_folders',
   '202611210001_mail_log_created_indexes',
+  '202612130002_mail_grants',
 ] as const;
 const sources = [
   {
@@ -56,7 +58,7 @@ const sources = [
   },
 ];
 
-for (const name of MIGRATIONS) {
+for (const name of MIGRATIONS.slice(0, -1)) {
   describeMigration(name, {
     sources,
     up: async ({ expectCollection }) => {
@@ -444,3 +446,74 @@ async function migrateUp(database: DatabaseManager) {
 async function migrateDown(database: DatabaseManager) {
   return database.createMigrator(sources[0]).rollback();
 }
+
+const grant = (type: string, id: string, ...actions: string[]) => ({
+  resource: { type, id },
+  actions: actions.map((action) => ({ action })),
+});
+const legacy = [
+  grant('page', 'mail.workspace', 'access'),
+  grant('mail', 'mail.management', 'view', 'process'),
+  grant('settings', 'mail.admin', 'read', 'manage'),
+];
+const table = 'authorizationPermissionSets';
+
+describeMigration('202612130002_mail_grants', {
+  sources: [
+    ...sources,
+    {
+      directory: resolve(
+        process.cwd(),
+        '../app-plugin-authorization/database/migrations',
+      ),
+      packageName: '@nocobase/app-plugin-authorization',
+    },
+  ],
+  before: async ({ connection }) => {
+    for (const key of ['member', 'system-key-mail']) {
+      await connection.query
+        .insertInto(table)
+        .values({
+          key,
+          id: key,
+          grants: JSON.stringify(legacy),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+    }
+  },
+  up: async ({ connection }) => {
+    const read = async (key: string) => {
+      const { grants } = await connection.query
+        .selectFrom(table)
+        .select('grants')
+        .where('key', '=', key)
+        .executeTakeFirstOrThrow();
+      return typeof grants === 'string' ? JSON.parse(grants) : grants;
+    };
+    expect(await read('member')).toEqual([
+      legacy[0],
+      grant('resource', 'mail.workspace', 'use', 'send'),
+      grant('page', 'mail.team', 'access'),
+      grant('resource', 'mail.team', 'view', 'process'),
+      grant('page', 'settings.mail', 'access'),
+      grant('resource', 'mail.admin', 'read', 'manage'),
+    ]);
+    expect(await read('system-key-mail')).toEqual([
+      grant('resource', 'mail.team', 'view', 'process'),
+      grant('resource', 'mail.admin', 'read'),
+    ]);
+  },
+  down: async ({ connection }) => {
+    const rows = await connection.query
+      .selectFrom(table)
+      .select('grants')
+      .execute();
+    expect(rows).toHaveLength(2);
+    for (const { grants } of rows)
+      expect(typeof grants === 'string' ? JSON.parse(grants) : grants).toEqual(
+        legacy,
+      );
+  },
+});

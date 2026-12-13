@@ -65,6 +65,16 @@ test('the command line offers the user scope commands to whoever may read users,
 
   const administrator = await manifestOf(admin);
   expect(administrator.identity.actions).toContain('users/view');
+  expect(administrator.identity.actions).toEqual(
+    expect.arrayContaining([
+      'mail.workspace/use',
+      'mail.workspace/send',
+      'mail.team/view',
+      'mail.team/process',
+      'mail.admin/read',
+    ]),
+  );
+  expect(administrator.identity.actions).not.toContain('mail.admin/manage');
   expect(scopeCommands(administrator)).toEqual({
     offered: USER_SCOPE_COMMANDS,
     withheld: [],
@@ -116,6 +126,7 @@ test('the command line offers the user scope commands to whoever may read users,
 
   const member = await manifestOf(await create('scopemember', ['member']));
   expect(member.identity.actions).not.toContain('users/view');
+  expect(member.identity.actions).not.toContain('mail.workspace/use');
   expect(scopeCommands(member)).toEqual({
     offered: [],
     withheld: USER_SCOPE_COMMANDS.map((id) => `${id}:action`),
