@@ -126,7 +126,8 @@ function formatUnit(
   const options: Intl.NumberFormatOptions = {
     style: 'unit',
     unit,
-    unitDisplay: 'short',
+    // `0 bytes`: the short form of a byte is `byte` whatever the count in several locales.
+    unitDisplay: unit === 'byte' ? 'long' : 'short',
     maximumFractionDigits: digits,
   };
   try {

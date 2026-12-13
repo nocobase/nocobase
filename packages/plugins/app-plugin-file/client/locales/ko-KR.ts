@@ -151,7 +151,6 @@ const koKR: LocaleResource<typeof enUS> = {
       all: '모든 디스크 점검',
       allRunning: '디스크 점검 중…',
       runDisk: '{{disk}} 점검',
-      runningDisk: '{{disk}} 점검 중…',
       leftBehind:
         '임시 파일 {{key}}이(가) 디스크에 남아 있습니다. 직접 삭제하세요.',
       stepStatus: {

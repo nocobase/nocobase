@@ -161,7 +161,6 @@ const esES: LocaleResource<typeof enUS> = {
       all: 'Comprobar todos los discos',
       allRunning: 'Comprobando discos…',
       runDisk: 'Comprobar {{disk}}',
-      runningDisk: 'Comprobando {{disk}}…',
       leftBehind:
         'El archivo temporal {{key}} sigue en el disco. Elimínalo manualmente.',
       stepStatus: {

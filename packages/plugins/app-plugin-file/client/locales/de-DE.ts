@@ -157,7 +157,6 @@ const deDE: LocaleResource<typeof enUS> = {
       all: 'Alle Datenträger prüfen',
       allRunning: 'Datenträger werden geprüft…',
       runDisk: '{{disk}} prüfen',
-      runningDisk: '{{disk}} wird geprüft…',
       leftBehind:
         'Die temporäre Datei {{key}} liegt noch auf dem Datenträger. Löschen Sie sie manuell.',
       stepStatus: {

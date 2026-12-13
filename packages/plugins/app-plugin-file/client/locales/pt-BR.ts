@@ -160,7 +160,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       all: 'Verificar todos os discos',
       allRunning: 'Verificando discos…',
       runDisk: 'Verificar {{disk}}',
-      runningDisk: 'Verificando {{disk}}…',
       leftBehind:
         'O arquivo temporário {{key}} ainda está no disco. Remova-o manualmente.',
       stepStatus: {

@@ -154,7 +154,6 @@ const idID: LocaleResource<typeof enUS> = {
       all: 'Periksa semua disk',
       allRunning: 'Memeriksa disk…',
       runDisk: 'Periksa {{disk}}',
-      runningDisk: 'Memeriksa {{disk}}…',
       leftBehind:
         'File sementara {{key}} masih ada di disk. Hapus secara manual.',
       stepStatus: {

@@ -161,7 +161,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       all: 'Проверить все диски',
       allRunning: 'Проверка дисков…',
       runDisk: 'Проверить {{disk}}',
-      runningDisk: 'Проверка {{disk}}…',
       leftBehind:
         'Временный файл {{key}} остался на диске. Удалите его вручную.',
       stepStatus: {

@@ -36,7 +36,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from '../../components/ui/alert.js';
-import { Button } from '../../components/ui/button.js';
+import { Button, buttonVariants } from '../../components/ui/button.js';
 import {
   Tabs,
   TabsContent,
@@ -322,7 +322,7 @@ function withItem(
 
 // Columns use fractions of the card's own width, so the table never outgrows it; below that width the rows stack.
 const gridDisks =
-  '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_auto] @4xl:items-center @4xl:gap-3';
+  '@4xl:grid @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_7rem] @4xl:items-center @4xl:gap-3';
 
 function DiskList({
   view,
@@ -431,9 +431,7 @@ function DiskList({
                           variant='outline'
                           size='sm'
                           busy={running}
-                          pendingLabel={t('storage.check.runningDisk', {
-                            disk: disk.name,
-                          })}
+                          pendingLabel={t('storage.check.running')}
                           aria-label={t('storage.check.runDisk', {
                             disk: disk.name,
                           })}
@@ -646,19 +644,20 @@ function EmptyUsages({
   );
 }
 
-/** A way back from a disk's details to the list of disks. */
+/** A way back from a disk's details to the list of disks: a link, drawn as a quiet button. */
 function BackToList({ t }: { readonly t: Translate }): ReactElement {
   return (
-    <Button
-      variant='ghost'
-      size='sm'
-      className='-ml-2'
-      nativeButton={false}
-      render={<Link to={{ search: '' }} />}
+    <Link
+      to={{ search: '' }}
+      className={buttonVariants({
+        variant: 'ghost',
+        size: 'sm',
+        className: '-ml-2',
+      })}
     >
       <ArrowLeft aria-hidden='true' />
       {t('storage.back')}
-    </Button>
+    </Link>
   );
 }
 

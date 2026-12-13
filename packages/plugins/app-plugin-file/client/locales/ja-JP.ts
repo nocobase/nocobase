@@ -152,7 +152,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       all: 'すべてのディスクを確認',
       allRunning: 'ディスクを確認中…',
       runDisk: '{{disk}} を確認',
-      runningDisk: '{{disk}} を確認中…',
       leftBehind:
         '一時ファイル {{key}} がディスクに残っています。手動で削除してください。',
       stepStatus: {

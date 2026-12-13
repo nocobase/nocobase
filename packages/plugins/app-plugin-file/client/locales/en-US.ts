@@ -151,7 +151,6 @@ export default {
       all: 'Check all disks',
       allRunning: 'Checking disks…',
       runDisk: 'Check {{disk}}',
-      runningDisk: 'Checking {{disk}}…',
       leftBehind:
         'The temporary file {{key}} is still on the disk. Remove it by hand.',
       stepStatus: {

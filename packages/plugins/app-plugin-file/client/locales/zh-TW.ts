@@ -148,7 +148,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       all: '檢查全部磁碟',
       allRunning: '正在檢查磁碟…',
       runDisk: '檢查 {{disk}}',
-      runningDisk: '正在檢查 {{disk}}…',
       leftBehind: '暫存檔 {{key}} 仍留在磁碟上，請手動刪除。',
       stepStatus: {
         passed: '通過',

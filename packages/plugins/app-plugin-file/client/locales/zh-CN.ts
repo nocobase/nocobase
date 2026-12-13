@@ -147,7 +147,6 @@ const zhCN: LocaleResource<typeof enUS> = {
       all: '检查全部磁盘',
       allRunning: '正在检查磁盘…',
       runDisk: '检查 {{disk}}',
-      runningDisk: '正在检查 {{disk}}…',
       leftBehind: '临时文件 {{key}} 仍留在磁盘上，请手动删除。',
       stepStatus: {
         passed: '通过',
