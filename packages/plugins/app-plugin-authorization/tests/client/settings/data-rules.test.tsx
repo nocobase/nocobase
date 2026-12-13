@@ -304,6 +304,7 @@ it('deletes a restriction rule from its sheet after confirmation', async () => {
     }),
   );
   const confirm = await screen.findByRole('alertdialog');
+  expect(confirm).toHaveAccessibleName(/Interns see their own projects/);
   expect(writes).toEqual([]);
   await user.click(
     within(confirm).getByRole('button', { name: words.defaultAccess.delete }),

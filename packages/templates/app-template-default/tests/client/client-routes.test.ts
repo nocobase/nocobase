@@ -97,7 +97,6 @@ describe('app client routes', () => {
         name: 'settingsRoleEdit',
         authorizedAs: 'settings:authorization.permission-sets',
       },
-      { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       { name: 'settingsDefaultAccess', authorizedAs: 'settings.defaultAccess' },
       {
         name: 'settingsDefaultAccessCreate',
@@ -112,6 +111,7 @@ describe('app client routes', () => {
         name: 'settingsRestrictionRules',
         authorizedAs: 'settings.restrictionRules',
       },
+      { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
@@ -133,12 +133,12 @@ describe('app client routes', () => {
       '/settings/roles',
       '/settings/roles/create',
       '/settings/roles/:key/edit',
-      '/settings/permission-check',
       '/settings/default-access',
       '/settings/default-access/create',
       '/settings/default-access/:key/edit',
       '/settings/sharing-rules',
       '/settings/restriction-rules',
+      '/settings/permission-check',
       '/settings/database-explorer',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))

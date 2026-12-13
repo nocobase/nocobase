@@ -293,6 +293,26 @@ describe.each([
         .scope('view', 'user', selection.recordAccess('users.self'))
         .build();
       await rules.defaultAccess.create(defaults);
+      const system = () =>
+        authz.for({
+          principal,
+          keyScope: {
+            keyId: 'service',
+            personless: true,
+            permissions: null,
+            allows: () => true,
+            objects: () => 'all',
+          },
+        });
+      // Neither a personal role scope nor a personal default supplies a system key with a positive scope.
+      await expect(system().policy(USERS_ACTIONS.view)).rejects.toMatchObject({
+        status: 403,
+        decision: {
+          reasons: expect.arrayContaining([
+            expect.objectContaining({ code: 'NO_RECORD_ACCESS' }),
+          ]),
+        },
+      });
       expect(await (await list()).json()).toMatchObject({
         data: [{ id: actor.id }],
       });
@@ -336,17 +356,7 @@ describe.each([
       );
       expect((await reset(blocked.id)).status).toBe(404);
       expect((await reset(peer.id)).status).toBe(204);
-      const system = authz.for({
-        principal,
-        keyScope: {
-          keyId: 'service',
-          personless: true,
-          permissions: null,
-          allows: () => true,
-          objects: () => 'all',
-        },
-      });
-      const policy = await system.policy(USERS_ACTIONS.view);
+      const policy = await system().policy(USERS_ACTIONS.view);
       const matches = await fixture.connection
         .repository('user')
         .withPolicy(policy)
