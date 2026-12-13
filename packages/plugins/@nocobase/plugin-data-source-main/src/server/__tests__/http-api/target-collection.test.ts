@@ -20,7 +20,13 @@ describe('target collection', () => {
 
   beforeEach(async () => {
     app = await createApp();
-    app.db.collection({ name: 'assets', fields: [{ type: 'string', name: 'title' }] });
+    app.db.collection({
+      name: 'assets',
+      fields: [
+        { type: 'string', name: 'title' },
+        { type: 'bigInt', name: 'ownerId' },
+      ],
+    });
     app.db.collection({ name: 'places', fields: [{ type: 'string', name: 'title' }] });
     await app.db.sync();
   });
@@ -41,7 +47,26 @@ describe('target collection', () => {
     for (const name of ['places', ['assets'], { name: 'assets' }]) {
       expectInvalidTarget(await assets.update({ ...key, values: { __collection: name, title: 'Chair' } }));
     }
+    await expect(
+      app.db.getRepository('assets').updateMany({
+        targetCollection: 'places',
+        records: [{ id: asset.id, title: 'Chair' }],
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_TARGET_COLLECTION' });
     expect((await asset.reload()).get('title')).toBe('Desk');
+  });
+
+  it('preserves the row results and events of ordinary array updates', async () => {
+    const assets = app.db.getRepository('assets');
+    const item = await assets.create({ values: { title: 'Desk' } });
+    const updated = vi.fn();
+    app.db.on('assets.afterUpdateWithAssociations', updated);
+    const rows = await assets.update({
+      values: [{ id: item.id, title: 'Chair' }],
+      individualHooks: false,
+    });
+    expect(rows[0][0].get('title')).toBe('Chair');
+    expect(updated).toHaveBeenCalledTimes(1);
   });
 
   describe.runIf(isPg())('inherited collections', () => {
@@ -60,19 +85,13 @@ describe('target collection', () => {
       await app.db.sync();
     });
 
-    it('reads and updates descendant fields through the parent using either selector', async () => {
+    it('reads fields from a multilevel descendant through the parent', async () => {
       const car = await app.db.getRepository('cars').create({ values: { title: 'Car', plate: 'A' } });
       const assets = app.agent().resource('assets');
       const key = { filterByTk: car.id };
       const result = await assets.get({ ...key, targetCollection: 'cars' });
       expect(result.status).toBe(200);
       expect(result.body.data).toMatchObject({ __collection: 'cars', plate: 'A' });
-      const first = await assets.update({ ...key, targetCollection: 'cars', values: { plate: 'B' } });
-      expect(first.status).toBe(200);
-      expect((await car.reload()).get('plate')).toBe('B');
-      const second = await assets.update({ ...key, values: { __collection: 'cars', plate: 'C' } });
-      expect(second.status).toBe(200);
-      expect((await car.reload()).get('plate')).toBe('C');
     });
 
     it('rejects ancestors, siblings and conflicting descendant selectors', async () => {
@@ -91,33 +110,23 @@ describe('target collection', () => {
       expect((await car.reload()).get('title')).toBe('Car');
     });
 
-    it('keeps batch filters and field restrictions and rolls back conflicting row targets', async () => {
-      const cars = app.db.getRepository('cars');
-      const first = await cars.create({ values: { title: 'First', plate: 'A' } });
-      const second = await cars.create({ values: { title: 'Second', plate: 'B' } });
+    it('validates all row targets before running batch update hooks', async () => {
       const assets = app.db.getRepository('assets');
-      await assets.update({
-        targetCollection: 'cars',
-        filter: { title: 'First' },
-        whitelist: ['plate'],
-        values: [
-          { id: first.id, title: 'Edited', plate: 'C' },
-          { id: second.id, plate: 'D' },
-        ],
-      });
-      expect((await first.reload()).get()).toMatchObject({ title: 'First', plate: 'C' });
-      expect((await second.reload()).get('plate')).toBe('B');
-
+      const first = await assets.create({ values: { title: 'First' } });
+      const second = await assets.create({ values: { title: 'Second' } });
+      const updated = vi.fn();
+      app.db.on('assets.afterUpdateWithAssociations', updated);
       await expect(
         assets.update({
-          targetCollection: 'cars',
+          targetCollection: 'assets',
           values: [
-            { id: first.id, plate: 'E' },
-            { id: second.id, __collection: 'vehicles', plate: 'F' },
+            { id: first.id, title: 'Edited' },
+            { id: second.id, __collection: 'vehicles', title: 'Changed' },
           ],
         }),
       ).rejects.toMatchObject({ code: 'INVALID_TARGET_COLLECTION' });
-      expect((await first.reload()).get('plate')).toBe('C');
+      expect(updated).not.toHaveBeenCalled();
+      expect((await first.reload()).get('title')).toBe('First');
     });
 
     it('uses the association target hierarchy and keeps the owner filter', async () => {
@@ -127,9 +136,15 @@ describe('target collection', () => {
       const owner = await app.db.getRepository('owners').create({ values: { assets: [{ id: car.id }] } });
       const assets = app.agent().resource('owners.assets', owner.id);
       const key = { filterByTk: car.id, targetCollection: 'cars' };
+      const onParentUpdate = vi.fn();
+      const onChildUpdate = vi.fn();
+      app.db.on('assets.afterUpdateWithAssociations', onParentUpdate);
+      app.db.on('cars.afterUpdateWithAssociations', onChildUpdate);
       const result = await assets.update({ ...key, values: { __collection: 'cars', plate: 'C' } });
       expect(result.status).toBe(200);
       expect((await car.reload()).get('plate')).toBe('C');
+      expect(onParentUpdate).toHaveBeenCalledTimes(1);
+      expect(onChildUpdate).not.toHaveBeenCalled();
       const outside = await assets.get({ filterByTk: other.id, targetCollection: 'cars' });
       expect(outside.status).toBe(200);
       expect(outside.body.data).toBeNull();

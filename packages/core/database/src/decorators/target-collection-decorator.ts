@@ -15,7 +15,16 @@ class InvalidTargetCollectionError extends Error {
   readonly code = 'INVALID_TARGET_COLLECTION';
 }
 
-export function resolveTargetCollection(collection: Collection, name: unknown): Collection {
+export function resolveTargetCollection(
+  collection: Collection,
+  targetCollection: unknown,
+  recordCollection?: unknown,
+): Collection {
+  if (targetCollection !== undefined && recordCollection !== undefined && targetCollection !== recordCollection) {
+    throw new InvalidTargetCollectionError('Conflicting target collections');
+  }
+
+  const name = targetCollection === undefined ? recordCollection : targetCollection;
   if (name === undefined || name === collection.name) {
     return collection;
   }
@@ -34,13 +43,11 @@ const injectTargetCollection = (target: any, propertyKey: string, descriptor: Pr
 
   descriptor.value = function (...args: any[]) {
     const options = args[0];
-    const values = options.values;
+    const recordCollection = lodash.isPlainObject(options.values) ? options.values.__collection : undefined;
 
-    if (lodash.isPlainObject(values) && values.__collection !== undefined) {
-      if (options.targetCollection !== undefined && options.targetCollection !== values.__collection) {
-        throw new InvalidTargetCollectionError('Conflicting target collections');
-      }
-      args[0] = { ...options, targetCollection: values.__collection };
+    if (recordCollection !== undefined) {
+      const target = resolveTargetCollection(this.collection, options.targetCollection, recordCollection);
+      options.targetCollection = target.name;
     }
 
     return oldValue.apply(this, args);
