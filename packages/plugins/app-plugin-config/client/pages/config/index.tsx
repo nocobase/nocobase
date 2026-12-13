@@ -82,7 +82,8 @@ export default function ConfigPage(): ReactElement {
   const storeOn = storeName !== 'none';
   const revision = meta?.revision.store ?? '0';
   // Node status loaded before a refresh failed or the store was turned off no longer decides what a restart does.
-  const nodes = status.error || !storeOn ? undefined : status.data;
+  // A failed request keeps its earlier answer out until a retry succeeds, also while that retry is under way.
+  const nodes = status.failed || !storeOn ? undefined : status.data;
   // One set of waiting settings for the banner, the filter, the rows and the restart dialog.
   const pending = restartTargets(
     items,
@@ -91,9 +92,6 @@ export default function ConfigPage(): ReactElement {
       pendingRestartAll: meta?.status.pendingRestartAll ?? [],
     },
     nodes,
-  );
-  const pendingPaths: ReadonlySet<string> = new Set(
-    pending.map((target) => target.path),
   );
   const pendingAll = pending.some((target) => target.all);
   const canEdit = canUpdate && storeOn;
@@ -415,7 +413,7 @@ export default function ConfigPage(): ReactElement {
                 onFilters={setFilters}
                 drafts={drafts}
                 stale={draftEval.staleByPath}
-                pending={pendingPaths}
+                pendingTargets={pending}
                 onDraft={setDraft}
                 canEdit={canEdit}
                 lockedReason={storeOn ? 'noPermission' : 'storeDisabled'}

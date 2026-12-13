@@ -954,44 +954,77 @@ it('never puts a typed secret into an editor once the setting stops being secret
   );
 });
 
-it('stops an open review from saving once a refresh at the same revision withdraws the change', async () => {
-  const refreshed = deferred<unknown>();
-  let refreshing = false;
-  const api = await renderPage((call) => {
-    if (call.method === 'GET' && call.path === 'config' && refreshing)
-      return refreshed.promise;
-    return defaultHandler(call);
-  });
-  await userEvent.selectOptions(
-    within(row('logging.level')).getByRole('combobox'),
-    'debug',
-  );
-  // A refresh is under way when the dry run is asked for.
-  refreshing = true;
-  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Check and save (1)' }),
-  );
-  const dialog = await screen.findByRole('dialog');
-  await vi.waitFor(() =>
-    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled(),
-  );
-  // It comes back at the same revision, without `set` on the drafted setting.
-  refreshed.resolve({
-    data: ITEMS.map((entry) =>
-      entry.path === 'logging.level' ? { ...entry, actions: [] } : entry,
-    ),
-    meta: meta(),
-  });
-  expect(
-    await within(dialog).findByText(/can no longer be saved as they are/u),
-  ).toBeInTheDocument();
-  expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-  expect(
-    api.mock.calls.some(([call]) => call.method === 'PATCH' && !isDryRun(call)),
-  ).toBe(false);
-});
+it.each([
+  {
+    name: 'withdraws the change',
+    list: () =>
+      ITEMS.map((entry) =>
+        entry.path === 'logging.level' ? { ...entry, actions: [] } : entry,
+      ),
+  },
+  {
+    name: 'changes the setting type',
+    list: () =>
+      ITEMS.map((entry) =>
+        entry.path === 'logging.level'
+          ? { ...entry, type: 'array' as const, value: ['info'] }
+          : entry,
+      ),
+  },
+  {
+    name: 'takes away the update permission',
+    list: () => {
+      permission.canUpdate = false;
+      return ITEMS;
+    },
+  },
+])(
+  'stops an open review from saving or checking again once a refresh at the same revision $name',
+  async ({ list }) => {
+    const refreshed = deferred<unknown>();
+    let refreshing = false;
+    const api = await renderPage((call) => {
+      if (call.method === 'GET' && call.path === 'config' && refreshing)
+        return refreshed.promise;
+      return defaultHandler(call);
+    });
+    const select = within(row('logging.level')).getByRole('combobox');
+    await userEvent.selectOptions(select, 'debug');
+    // A refresh is under way when the dry run is asked for.
+    refreshing = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Check and save (1)' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await vi.waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Save' }),
+      ).toBeEnabled(),
+    );
+    // The draft changes after the check, so the dialog offers to check again.
+    fireEvent.change(select, { target: { value: 'warn' } });
+    expect(
+      within(dialog).getByRole('button', { name: 'Check again' }),
+    ).toBeEnabled();
+    const dryRuns = api.mock.calls.filter(
+      ([call]) => call.method === 'PATCH' && isDryRun(call),
+    ).length;
+    // It comes back at the same revision, and the draft no longer fits.
+    refreshed.resolve({ data: list(), meta: meta() });
+    expect(
+      await within(dialog).findByText(/can no longer be saved as they are/u),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Check again' }),
+    ).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const patches = api.mock.calls.filter(([call]) => call.method === 'PATCH');
+    expect(patches.some(([call]) => !isDryRun(call))).toBe(false);
+    expect(patches).toHaveLength(dryRuns);
+  },
+);
 
 it('blocks drafts whose setting changed type or that the caller may no longer make', async () => {
   let listed = ITEMS;
@@ -1170,4 +1203,187 @@ it('agrees on what waits for a restart across the banner, the filter and the dia
       .map((element) => element.dataset.path)
       .sort(),
   ).toEqual(expected);
+});
+
+it('keeps failed instance status out until a retry succeeds', async () => {
+  const settled = ITEMS.map((entry) =>
+    entry.status === 'pendingRestart'
+      ? { ...entry, status: 'customized' as const, pendingValue: undefined }
+      : entry,
+  );
+  let mode: 'ok' | 'failing' | 'held' = 'ok';
+  const retried = deferred<unknown>();
+  const waiting: ConfigClusterStatus = {
+    ...STATUS,
+    items: [
+      { ...NODE, nodeId: 'web-1' },
+      { ...NODE, nodeId: 'web-2', pendingRestartAll: ['jobs.default'] },
+    ],
+  };
+  await renderPage((call) => {
+    if (call.path === 'config')
+      return {
+        data: settled,
+        meta: meta({ pendingRestart: [], pendingRestartAll: [] }),
+      };
+    if (call.path === 'config/status') {
+      if (mode === 'failing') return new Response(null, { status: 500 });
+      if (mode === 'held') return retried.promise;
+      return { data: waiting };
+    }
+    return defaultHandler(call);
+  }, '/?tab=nodes');
+  const tab = screen.getByRole('tab', { name: /Instance sync/u });
+  await screen.findByText('web-2');
+  expect(tab).toHaveTextContent('2/2');
+  expect(
+    screen.getByRole('button', { name: 'Restart to apply' }),
+  ).toBeEnabled();
+  mode = 'failing';
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await screen.findByText('The instance status could not be loaded.'),
+  ).toBeInTheDocument();
+  // While the retry is under way, nothing from before the failure comes back.
+  mode = 'held';
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Loading')).toBeInTheDocument();
+  expect(tab).not.toHaveTextContent('2/2');
+  expect(screen.queryByText('web-2')).toBeNull();
+  expect(screen.queryByText(/take effect after a restart/u)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Restart to apply' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Restart waiting instances' }),
+  ).toBeNull();
+  // Once it succeeds, the status is back.
+  await act(async () => {
+    retried.resolve({ data: waiting });
+    await retried.promise;
+  });
+  expect(await screen.findByText('web-2')).toBeInTheDocument();
+  expect(tab).toHaveTextContent('2/2');
+  expect(
+    screen.getByText(/1 setting is saved and takes effect after a restart/u),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Restart waiting instances' }),
+  ).toBeEnabled();
+});
+
+it('lists a setting only another instance has, and opens startup settings when showing what waits', async () => {
+  const local = ITEMS.filter((entry) => entry.path !== 'jobs.default').map(
+    (entry) =>
+      entry.status === 'pendingRestart'
+        ? { ...entry, status: 'customized' as const, pendingValue: undefined }
+        : entry,
+  );
+  await renderPage((call) => {
+    if (call.path === 'config')
+      return {
+        data: local,
+        // A startup setting waits here too; its group is folded by default.
+        meta: meta({ pendingRestart: ['server.port'], pendingRestartAll: [] }),
+      };
+    if (call.path === 'config/status')
+      return {
+        data: {
+          ...STATUS,
+          items: [
+            { ...NODE, nodeId: 'web-1' },
+            { ...NODE, nodeId: 'web-2', pendingRestartAll: ['jobs.default'] },
+          ],
+        },
+      };
+    return defaultHandler(call);
+  });
+  const expected = ['jobs.default', 'server.port'];
+  expect(
+    await screen.findByText(
+      /2 settings are saved and take effect after a restart/u,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: /^Waiting for restart/u }),
+  ).toHaveTextContent('2');
+  expect(row('jobs.default')).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Show only these' }),
+  );
+  const shown = [
+    ...document.querySelectorAll<HTMLElement>('section [data-path]'),
+  ].map((element) => element.dataset.path);
+  expect(shown.sort()).toEqual(expected);
+  const remote = within(row('jobs.default'));
+  expect(remote.getByText('Jobs backend')).toBeInTheDocument();
+  expect(
+    remote.getByText('Needs every instance restarted'),
+  ).toBeInTheDocument();
+  expect(
+    remote.getByText(/known only to the other instances/u),
+  ).toBeInTheDocument();
+  expect(remote.queryByRole('combobox')).toBeNull();
+  // A search over every setting finds it as well.
+  await userEvent.click(screen.getByRole('button', { name: /^All\b/u }));
+  await userEvent.type(screen.getByRole('searchbox'), 'jobs.default');
+  expect(row('jobs.default')).not.toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Restart to apply' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(
+    [...dialog.querySelectorAll<HTMLElement>('[data-path]')]
+      .map((element) => element.dataset.path)
+      .sort(),
+  ).toEqual(expected);
+});
+
+it('shows the running and after-restart values on a read-only waiting row, beside an override', async () => {
+  const listed = ITEMS.map((entry) => {
+    if (entry.path === 'jobs.backends.redis.adapter')
+      return { ...entry, pendingValue: 'redis-cluster' };
+    if (entry.path === 'api.bodyLimit')
+      return { ...entry, pendingValue: '30mb' };
+    if (entry.path === 'mailers.system.auth.password')
+      return {
+        ...entry,
+        actions: [],
+        editable: false,
+        readonlyReason: 'notWritable' as const,
+        pendingValue: '[redacted]',
+      };
+    return entry;
+  });
+  await renderPage((call) =>
+    call.method === 'GET' && call.path === 'config'
+      ? {
+          data: listed,
+          meta: meta({
+            pendingRestart: [
+              'api.timeout',
+              'jobs.backends.redis.adapter',
+              'api.bodyLimit',
+              'mailers.system.auth.password',
+            ],
+          }),
+        }
+      : defaultHandler(call),
+  );
+  const adapter = within(row('jobs.backends.redis.adapter'));
+  expect(adapter.getByText('Waiting for restart')).toBeInTheDocument();
+  expect(adapter.getAllByText('redis').at(-1)).toHaveClass('line-through');
+  expect(adapter.getByText('redis-cluster')).toBeInTheDocument();
+  // An overridden setting keeps both: the restart, and what the variable sets.
+  const limit = within(row('api.bodyLimit'));
+  expect(limit.getByText('20mb')).toHaveClass('line-through');
+  expect(limit.getByText('30mb')).toBeInTheDocument();
+  expect(
+    limit.getByText('In use: 20mb from API_BODY_LIMIT'),
+  ).toBeInTheDocument();
+  // A secret is masked on both sides.
+  const secret = within(row('mailers.system.auth.password'));
+  expect(
+    secret.getByText('after restart', { exact: false }),
+  ).toBeInTheDocument();
+  expect(secret.getAllByText('••••••••').length).toBeGreaterThanOrEqual(2);
+  expect(document.body.textContent).not.toContain('[redacted]');
 });

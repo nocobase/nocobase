@@ -7,7 +7,7 @@ import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 
 import type { ConfigItem } from '../../lib/api.js';
-import type { StaleReason } from './review.js';
+import type { RestartTarget, StaleReason } from './review.js';
 import {
   baseSourceText,
   cliCommand,
@@ -70,8 +70,8 @@ export function ItemRow({
   readonly draft: Draft | undefined;
   /** Why the draft can no longer be sent; such a draft is never put into an editor, only undone. */
   readonly stale: StaleReason | undefined;
-  /** Whether a restart would apply this setting, on this or another online instance. */
-  readonly pending: boolean;
+  /** The restart that would apply this setting, on this or another online instance. */
+  readonly pending: RestartTarget | undefined;
   readonly options: readonly string[] | undefined;
   readonly expanded: boolean;
   /** Whether the caller may change settings at all: update permission and an enabled store. */
@@ -170,7 +170,9 @@ export function ItemRow({
         )}
         <div className='flex flex-wrap items-start justify-between gap-2 text-xs text-muted-foreground'>
           <div className='min-w-0 break-words'>
-            {draft?.op === 'unset' ? null : <SubInfo item={item} t={t} />}
+            {draft?.op === 'unset' ? null : (
+              <SubInfo item={item} pending={pending} t={t} />
+            )}
           </div>
           <button
             type='button'
@@ -300,15 +302,67 @@ function StaleDraft({
   );
 }
 
+/** A setting only other instances wait for: what it is, what the restart reaches, and that its new value is theirs. */
+export function RemoteRow({
+  target,
+  t,
+}: {
+  readonly target: RestartTarget;
+  readonly t: Translate;
+}): ReactElement {
+  const title = titleOf(target.path, t);
+  return (
+    <div
+      data-path={target.path}
+      className='grid gap-3 border-b border-l-2 border-l-amber-500 px-3 py-3 last:border-b-0 sm:px-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-6'
+    >
+      <div className='min-w-0 space-y-1'>
+        <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+          {title !== target.path && (
+            <span className='text-sm font-semibold'>{title}</span>
+          )}
+          <code
+            className={`max-w-full rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all ${
+              title === target.path
+                ? 'font-semibold text-foreground'
+                : 'text-muted-foreground'
+            }`}
+          >
+            {target.path}
+          </code>
+        </div>
+        <div className='flex flex-wrap gap-1'>
+          <Badge
+            variant='outline'
+            className='border-amber-500/40 text-amber-700 dark:text-amber-400'
+          >
+            {t('item.pendingRestart')}
+          </Badge>
+          <Badge variant='outline' className='text-muted-foreground'>
+            {target.all ? t('item.needsRestartAll') : t('item.needsRestart')}
+          </Badge>
+        </div>
+      </div>
+      <div className='flex min-h-8 items-center gap-1 rounded-lg border border-dashed bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground'>
+        <Lock className='size-3 shrink-0' aria-hidden />
+        {t('restart.remote')}
+      </div>
+    </div>
+  );
+}
+
 function SubInfo({
   item,
+  pending,
   t,
 }: {
   readonly item: ConfigItem;
+  readonly pending: RestartTarget | undefined;
   readonly t: Translate;
 }): ReactNode {
-  if (item.status === 'pendingRestart' && item.pendingValue !== undefined)
-    return (
+  // A waiting setting shows the restart first, whether or not it is editable, then any override as well.
+  const restart =
+    pending && item.pendingValue !== undefined ? (
       <span className='inline-flex flex-wrap items-center gap-1'>
         <span>{t('item.running')}</span>
         <span className='font-mono line-through'>
@@ -319,11 +373,14 @@ function SubInfo({
           {formatValue(item.pendingValue, item.secret, t)}
         </span>
       </span>
-    );
+    ) : pending && !pending.local ? (
+      <span>{t('restart.remote')}</span>
+    ) : null;
   if (item.shadowedBy)
     // The editor starts from the stored value; the value in use is the variable's, so both are named.
     return (
       <span className='flex flex-col gap-0.5'>
+        {restart}
         <span>
           {t('item.shadowedRunning', {
             value: formatValue(item.value, item.secret, t),
@@ -340,6 +397,7 @@ function SubInfo({
         )}
       </span>
     );
+  if (restart) return restart;
   if (item.secret) return t('item.secretNote');
   if (item.status === 'customized' && item.baseValue !== undefined)
     return t('item.defaultValue', {

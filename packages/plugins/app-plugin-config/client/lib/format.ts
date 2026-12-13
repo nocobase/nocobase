@@ -79,6 +79,8 @@ export interface Loaded<T> {
   readonly data: T | undefined;
   readonly error: unknown;
   readonly loading: boolean;
+  /** The last answer was a failure: stays true through a retry until one succeeds, so stale data is never trusted. */
+  readonly failed: boolean;
   readonly reload: () => void;
 }
 
@@ -115,6 +117,7 @@ export function useLoad<T>(load: () => Promise<T>): Loaded<T> {
     data: state.data,
     error: state.tick === tick ? state.error : undefined,
     loading: state.tick !== tick,
+    failed: state.error !== undefined,
     reload,
   };
 }

@@ -20,8 +20,13 @@ import {
   type ItemFilters,
   type StatusFilter,
 } from './filters.js';
-import { ItemRow, type Draft, type DraftChange } from './item-row.js';
-import type { StaleReason } from './review.js';
+import {
+  ItemRow,
+  RemoteRow,
+  type Draft,
+  type DraftChange,
+} from './item-row.js';
+import type { RestartTarget, StaleReason } from './review.js';
 
 /** Within a group: what the caller can change first, then the settings the catalog describes, then by path. */
 function byRelevance(a: ConfigItem, b: ConfigItem): number {
@@ -37,7 +42,7 @@ export function ItemsTab({
   onFilters,
   drafts,
   stale,
-  pending,
+  pendingTargets,
   onDraft,
   canEdit,
   lockedReason,
@@ -48,8 +53,8 @@ export function ItemsTab({
   readonly onFilters: (filters: ItemFilters) => void;
   readonly drafts: Readonly<Record<string, Draft>>;
   readonly stale: ReadonlyMap<string, StaleReason>;
-  /** The paths a restart would apply, shared with the banner and the restart dialog. */
-  readonly pending: ReadonlySet<string>;
+  /** Every setting a restart would apply, shared with the banner and the restart dialog, including ones only other instances list. */
+  readonly pendingTargets: readonly RestartTarget[];
   readonly onDraft: (path: string, draft: DraftChange | undefined) => void;
   readonly canEdit: boolean;
   readonly lockedReason: 'noPermission' | 'storeDisabled';
@@ -58,6 +63,21 @@ export function ItemsTab({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [bootstrapOpen, setBootstrapOpen] = useState(false);
   const query = filters.query.trim().toLowerCase();
+  const byPath = new Map(items.map((item) => [item.path, item] as const));
+  const targets = new Map(
+    pendingTargets.map((target) => [target.path, target] as const),
+  );
+  const pending: ReadonlySet<string> = new Set(targets.keys());
+  // Settings only other instances wait for: counted and listed too, as read-only rows.
+  const remoteOnly = pendingTargets.filter(
+    (target) => !byPath.has(target.path),
+  );
+  const matchesQuery = (path: string, extra: readonly string[] = []) =>
+    !query ||
+    [path, titleOf(path, t), descriptionOf(path, t) ?? '', ...extra]
+      .join(' ')
+      .toLowerCase()
+      .includes(query);
   const counts: Record<StatusFilter, number> = {
     all: items.length,
     editable: items.filter((item) => matchesStatus(item, 'editable', pending))
@@ -65,9 +85,9 @@ export function ItemsTab({
     customized: items.filter((item) =>
       matchesStatus(item, 'customized', pending),
     ).length,
-    pendingRestart: items.filter((item) =>
-      matchesStatus(item, 'pendingRestart', pending),
-    ).length,
+    pendingRestart:
+      items.filter((item) => matchesStatus(item, 'pendingRestart', pending))
+        .length + remoteOnly.length,
     lockedByEnv: items.filter((item) =>
       matchesStatus(item, 'lockedByEnv', pending),
     ).length,
@@ -85,30 +105,33 @@ export function ItemsTab({
     if (filters.group !== 'all' && groupOf(item) !== filters.group)
       return false;
     if (!matchesStatus(item, filters.status, pending)) return false;
-    if (!query) return true;
-    const text = [
-      item.path,
-      titleOf(item.path, t),
-      descriptionOf(item.path, t) ?? '',
+    return matchesQuery(item.path, [
       item.variable ?? '',
       item.shadowedBy ?? '',
-    ]
-      .join(' ')
-      .toLowerCase();
-    return text.includes(query);
+    ]);
   });
+  // Shown with the waiting filter, or when a search over every setting finds them.
+  const visibleRemote = remoteOnly.filter(
+    (target) =>
+      (filters.status === 'pendingRestart' ||
+        (filters.status === 'all' && query !== '')) &&
+      (filters.group === 'all' || groupOf(target) === filters.group) &&
+      matchesQuery(target.path),
+  );
   const groupCounts = new Map<ConfigGroup, number>();
   for (const item of items)
     groupCounts.set(groupOf(item), (groupCounts.get(groupOf(item)) ?? 0) + 1);
   const sections = CONFIG_GROUPS.map((group) => ({
     group,
     rows: visible.filter((item) => groupOf(item) === group),
-  })).filter((section) => section.rows.length > 0);
+    remote: visibleRemote.filter((target) => groupOf(target) === group),
+  })).filter((section) => section.rows.length + section.remote.length > 0);
   // Startup settings open by themselves when asked for: their group, a search, or the environment filter.
   const bootstrapAuto =
     filters.group === 'bootstrap' ||
     query !== '' ||
-    filters.status === 'lockedByEnv';
+    filters.status === 'lockedByEnv' ||
+    filters.status === 'pendingRestart';
   const toggle = (path: string) =>
     setExpanded((previous) => {
       const next = new Set(previous);
@@ -201,7 +224,7 @@ export function ItemsTab({
           </Button>
         </div>
       ) : (
-        sections.map(({ group, rows }) => {
+        sections.map(({ group, rows, remote }) => {
           const bootstrap = group === 'bootstrap';
           const collapsed = bootstrap && !bootstrapAuto && !bootstrapOpen;
           const heading = (
@@ -211,7 +234,7 @@ export function ItemsTab({
                   {t(`groups.${group}`)}
                 </span>
                 <Badge variant='outline' className='text-muted-foreground'>
-                  {t('groups.count', { count: rows.length })}
+                  {t('groups.count', { count: rows.length + remote.length })}
                 </Badge>
                 {bootstrap && (
                   <Badge variant='outline' className='text-muted-foreground'>
@@ -260,7 +283,7 @@ export function ItemsTab({
                     item={item}
                     draft={drafts[item.path]}
                     stale={stale.get(item.path)}
-                    pending={pending.has(item.path)}
+                    pending={targets.get(item.path)}
                     options={optionsOf(item, items)}
                     expanded={expanded.has(item.path)}
                     canEdit={canEdit}
@@ -271,6 +294,10 @@ export function ItemsTab({
                     onReset={() => onDraft(item.path, { op: 'unset' })}
                     t={t}
                   />
+                ))}
+              {!collapsed &&
+                remote.map((target) => (
+                  <RemoteRow key={target.path} target={target} t={t} />
                 ))}
             </section>
           );
