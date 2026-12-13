@@ -84,7 +84,10 @@ describe('@nocobase/app-plugin-users Client routes', () => {
     expect(list).toMatchObject({
       path: '/settings/users',
       auth: 'required',
-      authz: { resource: { type: 'user', id: '*' }, action: 'read' },
+      authz: {
+        resource: { type: 'page', id: 'settings.users' },
+        action: 'access',
+      },
       navigation: {
         title: 'management.users',
         description: 'management.usersDescription',
@@ -93,7 +96,7 @@ describe('@nocobase/app-plugin-users Client routes', () => {
     });
     expect(byId(routes, USER_CREATE_ROUTE_ID)).toMatchObject({
       path: '/settings/users/create',
-      authz: { resource: { type: 'user', id: '*' }, action: 'create' },
+      authz: { resource: { type: 'resource', id: 'users' }, action: 'create' },
       presentation: { kind: 'dialog', title: 'management.newUser' },
     });
     expect(byId(routes, USER_EDIT_ROUTE_ID)).toMatchObject({

@@ -16,7 +16,7 @@ import {
   handleUsersApiError,
   ManagedUserSchema,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -33,7 +33,7 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
     return new Hono().onError(handleUsersApiError).get(
       '/users/:userId',
       requireSignIn(container),
-      requireUserPermission('read'),
+      guardUsers(container, 'view'),
       describeRoute({
         tags: ['Users'],
         summary: 'Get a user',
@@ -49,7 +49,10 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
       }),
       apiValidator('param', UserParams),
       async (context) => {
-        const user = await users.get(context.req.valid('param').userId);
+        const user = await users.get(
+          context.req.valid('param').userId,
+          context.get('userPolicies')[0],
+        );
         const row = await database
           .connection()
           .query.selectFrom<{ phone: string | null }>('userProfiles')

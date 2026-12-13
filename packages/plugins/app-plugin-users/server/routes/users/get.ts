@@ -13,7 +13,7 @@ import {
   handleUsersApiError,
   ManagedUserSchema,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   toDirectoryUser,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -26,7 +26,7 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
     return new Hono().onError(handleUsersApiError).get(
       '/users/:userId',
       requireSignIn(container, { scopedKeys: true }),
-      requireUserPermission('read'),
+      guardUsers(container, 'view'),
       describeRoute({
         tags: ['Users'],
         summary: 'Get a user',
@@ -42,7 +42,10 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
       }),
       apiValidator('param', UserParams),
       async (context) => {
-        const user = await users.get(context.req.valid('param').userId);
+        const user = await users.get(
+          context.req.valid('param').userId,
+          context.get('userPolicies')[0],
+        );
         return context.json({
           data: context.get('authz').identity.keyScope
             ? toDirectoryUser(user)

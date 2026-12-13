@@ -11,7 +11,7 @@ import { Hono } from 'hono';
 import {
   handleUsersApiError,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   UserManagementOptionsSchema,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -23,7 +23,7 @@ const usersListUserOptions: AppApiRouteContribution<AppPluginApplication> =
     return new Hono().onError(handleUsersApiError).get(
       '/users/options',
       requireSignIn(container, { scopedKeys: true }),
-      requireUserPermission('read', '*'),
+      guardUsers(container, 'view'),
       describeRoute({
         tags: ['Users'],
         summary: 'List the role scopes and roles a user can be assigned',

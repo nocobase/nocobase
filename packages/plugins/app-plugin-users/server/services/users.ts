@@ -2,7 +2,11 @@ import type { I18nRuntime } from '@nocobase/i18n';
 import type { UserPreferencesService } from '../preferences/service.js';
 import type { InvitationWork } from '../invitations/lifecycle.js';
 import { lockUserForAdministration } from '@nocobase/app-plugin-authentication';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type {
+  DatabaseConnection,
+  DatabaseManager,
+  RepositoryPolicy,
+} from '@nocobase/db';
 import type { PermissionSetsApi } from '@nocobase/authorization/permission-sets';
 import type {
   AdministratedUser,
@@ -83,12 +87,40 @@ export function createUserManagementService(
 
 class DefaultUserManagementService implements UserManagementService {
   private readonly invitations: InvitationManager;
+
+  withTargetPolicies(
+    policies: readonly RepositoryPolicy[],
+  ): UserManagementService {
+    return new DefaultUserManagementService(this.services, policies);
+  }
+
+  private async checkTarget(
+    connection: DatabaseConnection,
+    userId: string,
+  ): Promise<void> {
+    for (const policy of this.targetPolicies) {
+      const target = await connection
+        .repository<ManagedUser>('user')
+        .withPolicy(policy)
+        .findOne({
+          select: (s) => s.fields('id'),
+          filter: (f) =>
+            f.and([f.string('id').eq(userId), f.date('deletedAt').empty()]),
+        });
+      if (!target)
+        throw new UserManagementError('USER_NOT_FOUND', 'User not found.', 404);
+    }
+  }
+
   withConnection(connection: DatabaseConnection): UserManagementService {
-    return new DefaultUserManagementService({
-      ...this.services,
-      connection,
-      users: this.services.users.withConnection(connection),
-    });
+    return new DefaultUserManagementService(
+      {
+        ...this.services,
+        connection,
+        users: this.services.users.withConnection(connection),
+      },
+      this.targetPolicies,
+    );
   }
   private connection(): DatabaseConnection {
     return this.services.connection ?? this.services.database.connection();
@@ -101,7 +133,10 @@ class DefaultUserManagementService implements UserManagementService {
       : this.services.database.transaction(execute);
   }
 
-  constructor(private readonly services: CreateUserManagementServiceOptions) {
+  constructor(
+    private readonly services: CreateUserManagementServiceOptions,
+    private readonly targetPolicies: readonly RepositoryPolicy[] = [],
+  ) {
     this.invitations = createInvitationManager({
       database: services.database,
       users: services.users,
@@ -143,8 +178,8 @@ class DefaultUserManagementService implements UserManagementService {
   onInvitationAccepted: InvitationManager['onInvitationAccepted'] = (handler) =>
     this.invitations.onInvitationAccepted(handler);
 
-  async get(userId: string): Promise<ManagedUser> {
-    const user = await this.services.users.get(userId);
+  async get(userId: string, policy?: RepositoryPolicy): Promise<ManagedUser> {
+    const user = await this.services.users.get(userId, policy);
     if (!user)
       throw new UserManagementError(
         'USER_NOT_FOUND',
@@ -185,7 +220,7 @@ class DefaultUserManagementService implements UserManagementService {
     };
   }
 
-  async list(input: ListManagedUsersInput = {}) {
+  async list(input: ListManagedUsersInput = {}, policy?: RepositoryPolicy) {
     const connection = this.connection();
     let userIds: readonly string[] | undefined;
     if (input.roleScope || input.role) {
@@ -198,15 +233,18 @@ class DefaultUserManagementService implements UserManagementService {
       const scope = this.requireScope(input.roleScope, 400);
       userIds = await scope.findUserIds(input.role, connection);
     }
-    const page = await this.services.users.list({
-      page: input.page,
-      pageSize: input.pageSize,
-      search: input.search,
-      sort: input.sort,
-      order: input.order,
-      status: input.status,
-      userIds,
-    });
+    const page = await this.services.users.list(
+      {
+        page: input.page,
+        pageSize: input.pageSize,
+        search: input.search,
+        sort: input.sort,
+        order: input.order,
+        status: input.status,
+        userIds,
+      },
+      policy,
+    );
     return {
       ...page,
       items: await this.withRoleScopesForUsers(page.items, connection),
@@ -288,6 +326,7 @@ class DefaultUserManagementService implements UserManagementService {
       this.validateRoleScopeValue(this.requireScope(key, 400), value);
     const user = await this.transaction(async (connection) => {
       await lockUserForAdministration(connection, userId);
+      await this.checkTarget(connection, userId);
       if (hasProfile)
         await this.assertCanAdminister(userId, actorId, 'update', connection);
       if (submitted.length > 0)
@@ -327,6 +366,7 @@ class DefaultUserManagementService implements UserManagementService {
         ?.withTransaction(connection)
         .assertSubjectRemovable({ type: 'user', id: userId });
       await lockUserForAdministration(connection, userId);
+      await this.checkTarget(connection, userId);
       const users = this.services.users.withConnection(connection);
       const previous = this.services.publishUserAccountEvent
         ? await users.get(userId)
@@ -371,6 +411,7 @@ class DefaultUserManagementService implements UserManagementService {
         ?.withTransaction(connection)
         .assertSubjectRemovable({ type: 'user', id: userId });
       await lockUserForAdministration(connection, userId);
+      await this.checkTarget(connection, userId);
       const users = this.services.users.withConnection(connection);
       if (!(await users.get(userId)))
         throw new UserManagementError(
@@ -389,6 +430,7 @@ class DefaultUserManagementService implements UserManagementService {
   async enable(userId: string, actorId?: string): Promise<ManagedUser> {
     const user = await this.transaction(async (connection) => {
       await lockUserForAdministration(connection, userId);
+      await this.checkTarget(connection, userId);
       await this.assertCanAdminister(userId, actorId, 'enable', connection);
       const users = this.services.users.withConnection(connection);
       const previous = this.services.publishUserAccountEvent
@@ -411,6 +453,10 @@ class DefaultUserManagementService implements UserManagementService {
     const scope = this.requireScope(scopeKey);
     this.validateRoleScopeValue(scope, value);
     await this.transaction(async (connection) => {
+      if (this.targetPolicies.length) {
+        await lockUserForAdministration(connection, userId);
+        await this.checkTarget(connection, userId);
+      }
       const user = await this.services.users
         .withConnection(connection)
         .get(userId);
@@ -448,6 +494,7 @@ class DefaultUserManagementService implements UserManagementService {
   ): Promise<void> {
     await this.transaction(async (connection) => {
       await lockUserForAdministration(connection, userId);
+      await this.checkTarget(connection, userId);
       await this.assertCanAdminister(
         userId,
         actorId,
@@ -461,6 +508,21 @@ class DefaultUserManagementService implements UserManagementService {
   }
 
   async revokeSessions(userId: string, actorId?: string): Promise<void> {
+    if (this.targetPolicies.length) {
+      return this.transaction(async (connection) => {
+        await lockUserForAdministration(connection, userId);
+        await this.checkTarget(connection, userId);
+        await this.assertCanAdminister(
+          userId,
+          actorId,
+          'revoke-sessions',
+          connection,
+        );
+        await this.services.users
+          .withConnection(connection)
+          .revokeSessions(userId);
+      });
+    }
     if (actorId !== undefined)
       await this.transaction((connection) =>
         this.assertCanAdminister(

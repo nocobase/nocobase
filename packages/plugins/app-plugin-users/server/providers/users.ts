@@ -1,12 +1,16 @@
+import type { ResourceAction } from '@nocobase/authorization/core';
+import {
+  USERS_ACTIONS,
+  USERS_PAGE,
+  legacyUserActions,
+  type UsersAction,
+} from '../../shared/access.js';
 import { InvitationWork } from '../invitations/lifecycle.js';
 import { registerInvitationTemplate } from '../invitations/template.js';
 import { registerNotificationUserLocales } from '../preferences/notification-locales.js';
 import { createApplicationUserRoleScope } from '../services/permission-set-scope.js';
 import { databaseManagerToken } from '@nocobase/db';
-import {
-  authorizationToken,
-  grantBacked,
-} from '@nocobase/app-plugin-authorization';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import type { DatabaseConnection } from '@nocobase/db';
 import type { AppIdentityConfig } from '@nocobase/app-server/config';
@@ -32,18 +36,6 @@ import {
   createUserManagementService,
   createUserRoleScopeRegistry,
 } from '../services/users.js';
-
-const ACCOUNT_MANAGEMENT_ACTIONS = [
-  'invite',
-  'create',
-  'update',
-  'disable',
-  'delete',
-  'enable',
-  'assign-role',
-  'reset-password',
-  'revoke-sessions',
-];
 
 /** The cap `UserAdministrationService.list` applies to a page. */
 const ACCOUNT_PAGE_SIZE = 100;
@@ -181,14 +173,14 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
           selection: {
             type: 'collection',
             list: async (query, context) => {
-              await context.authz.require({
-                resource: { type: 'user', id: '*' },
-                action: 'read',
-              });
+              const policy = await context.authz.policy(USERS_ACTIONS.view);
               const users = this.app.container.resolve(
                 userAdministrationServiceToken,
               );
-              const result = await users.list({ ...query, status: 'enabled' });
+              const result = await users.list(
+                { ...query, status: 'enabled' },
+                policy,
+              );
               return {
                 items: result.items.map((user) => ({
                   id: user.id,
@@ -199,14 +191,14 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
               };
             },
             resolve: async (ids, context) => {
-              await context.authz.require({
-                resource: { type: 'user', id: '*' },
-                action: 'read',
-              });
+              const policy = await context.authz.policy(USERS_ACTIONS.view);
               const users = this.app.container.resolve(
                 userAdministrationServiceToken,
               );
-              const result = await users.list({ userIds: ids, pageSize: 100 });
+              const result = await users.list(
+                { userIds: ids, pageSize: 100 },
+                policy,
+              );
               return result.items.map((user) => ({
                 id: user.id,
                 title: user.name,
@@ -217,33 +209,56 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         },
       },
     );
-    const scopes = this.app.container.has(userRoleScopeRegistryToken)
-      ? this.app.container.resolve(userRoleScopeRegistryToken)
-      : undefined;
-    // A record type: the id is a user, and `delete` exists only while a role
-    // scope can clean a deleted user up.
-    const humanOnly = {
-      key: 'humanOnly.manageAccounts',
-      ns: '@nocobase/app-plugin-users',
+    const ns = '@nocobase/app-plugin-users';
+    const title = (key: string) => ({ key, ns });
+    const settings = (key: string) => ({
+      key: 'settings.' + key,
+      ns: '@nocobase/app-plugin-authorization',
+    });
+    const management = {
+      requires: ['view'],
+      humanOnly: title('humanOnly.manageAccounts'),
     };
-    authorization.resourceTypes.add({
-      type: 'user',
-      actions: [
-        { name: 'read', risk: 'sensitive' },
-        ...ACCOUNT_MANAGEMENT_ACTIONS.map((name) => ({ name, humanOnly })),
-      ],
-      authorize: grantBacked({
-        also: async (request) =>
-          request.action !== 'delete' ||
-          (scopes
-            ?.list()
-            .some(
-              (scope) =>
-                typeof scope.assertCanDelete === 'function' &&
-                typeof scope.onDelete === 'function',
-            ) ??
-            false),
-      }),
+    authorization.resources.define({
+      id: USERS_ACTIONS.view.resource.id,
+      surface: 'settings',
+      title: title('management.users'),
+      // Better Auth owns the singular Collection, including service accounts.
+      collection: 'user',
+      usedOn: [USERS_PAGE.resource.id],
+      legacyAliases: [{ type: 'user', id: '*', actions: legacyUserActions }],
+      actions: {
+        view: { title: settings('readUsers'), risk: 'sensitive' },
+        invite: { title: title('invitations.invite'), ...management },
+        create: { title: settings('createUsers'), ...management },
+        edit: { title: settings('updateUsers'), ...management },
+        delete: {
+          title: title('management.delete'),
+          ...management,
+          risk: 'high',
+        },
+        disable: {
+          title: title('management.disable'),
+          ...management,
+          risk: 'sensitive',
+        },
+        enable: { title: title('management.enable'), ...management },
+        assignRole: {
+          title: settings('assignRole'),
+          ...management,
+          risk: 'high',
+        },
+        resetPassword: {
+          title: title('management.resetPassword'),
+          ...management,
+          risk: 'sensitive',
+        },
+        revokeSessions: {
+          title: title('management.revokeSessions'),
+          ...management,
+          risk: 'sensitive',
+        },
+      } satisfies Record<UsersAction, ResourceAction>,
     });
     return Promise.resolve();
   }

@@ -18,7 +18,7 @@ import {
   logUserSecurityEvent,
   ManagedUserSchema,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   submitUserChange,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -30,7 +30,7 @@ const usersDisableUser: AppApiRouteContribution<AppPluginApplication> =
       '/users/:userId/disable',
       requireSignIn(container),
       describeUserAudit('disableUser'),
-      requireUserPermission('disable'),
+      guardUsers(container, 'disable'),
       describeRoute({
         tags: ['Users'],
         summary: 'Disable a user',

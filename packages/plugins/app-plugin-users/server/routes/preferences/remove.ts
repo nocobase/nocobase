@@ -1,3 +1,4 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -23,8 +24,10 @@ const usersRemoveMyPreference: AppApiRouteContribution<AppPluginApplication> =
     new Hono().onError(handleUsersApiError).delete(
       '/users/me/preferences/:key',
       container.resolve(authenticationToken).required(),
+      requireSignInSession(),
       describeRoute({
         tags: ['Users'],
+        security: [{ cookieAuth: [] }],
         summary: 'Remove one of my preferences',
         operationId: 'usersRemoveMyPreference',
         ...cliRoute({ command: 'user preference delete' }),

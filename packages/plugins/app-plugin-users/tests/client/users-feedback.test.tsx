@@ -808,8 +808,8 @@ describe('Invite users', () => {
               unrestricted: false,
               permissions: [
                 {
-                  resource: { type: 'user', id: '*' },
-                  actions: ['read', 'invite'],
+                  resource: { type: 'resource', id: 'users' },
+                  actions: ['view', 'invite'],
                 },
               ],
             },

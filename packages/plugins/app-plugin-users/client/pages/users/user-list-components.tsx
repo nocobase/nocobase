@@ -68,8 +68,8 @@ export function UserName({
 }: {
   readonly user: ManagedUser;
 }): ReactElement {
-  const canUpdate = useUserPermission('update', user.id);
-  const canAssign = useUserPermission('assign-role', user.id);
+  const canUpdate = useUserPermission('edit');
+  const canAssign = useUserPermission('assignRole');
   const location = useLocation();
   return canUpdate || canAssign ? (
     <RecordLink to={{ pathname: `${user.id}/edit`, search: location.search }}>
@@ -149,13 +149,13 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
   const location = useLocation();
   const { session } = useAuthentication();
   const client = useMemo(() => new UsersClient(api), [api]);
-  const canUpdate = useUserPermission('update', user.id);
-  const canAssign = useUserPermission('assign-role', user.id);
-  const canDisable = useUserPermission('disable', user.id);
-  const canEnable = useUserPermission('enable', user.id);
-  const canReset = useUserPermission('reset-password', user.id);
-  const canRevoke = useUserPermission('revoke-sessions', user.id);
-  const canDelete = useUserPermission('delete', user.id);
+  const canUpdate = useUserPermission('edit');
+  const canAssign = useUserPermission('assignRole');
+  const canDisable = useUserPermission('disable');
+  const canEnable = useUserPermission('enable');
+  const canReset = useUserPermission('resetPassword');
+  const canRevoke = useUserPermission('revokeSessions');
+  const canDelete = useUserPermission('delete');
   // `open` and `action` are separate so the dialog keeps its text while it animates closed.
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<UserAction>('disable');

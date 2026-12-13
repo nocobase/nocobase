@@ -87,10 +87,17 @@ describe.each([
       },
     } as unknown as Auth);
     container.instance(authorizationToken, {
+      guard: () => async (_context, next) => next(),
       middleware: (): MiddlewareHandler => async (context, next) => {
         context.set('authz', {
           identity: { principal: { type: 'user', id: 'admin-1' } },
-          require: () => Promise.resolve(),
+          policy: () =>
+            Promise.resolve({
+              read: true,
+              update: true,
+              create: true,
+              delete: true,
+            }),
         });
         await next();
       },

@@ -11,7 +11,7 @@ import { Hono } from 'hono';
 import {
   handleUserScopeApiError,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   UserScopeTypeSchema,
   UserScopeTypesMeta,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -19,14 +19,14 @@ import { userScopeServiceToken } from '@nocobase/app-plugin-users/server/tokens'
 
 /**
  * `GET /api/users/scopes/types`: the condition types a user scope can use. Whoever may list the application's people
- * (`read` on `user`) may configure and preview user scopes.
+ * (`view` on `user`) may configure and preview user scopes.
  */
 const usersListScopeTypes: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUserScopeApiError).get(
       '/users/scopes/types',
       requireSignIn(container, { scopedKeys: true }),
-      requireUserPermission('read', '*'),
+      guardUsers(container, 'view'),
       describeRoute({
         tags: ['Users'],
         summary: 'List the condition types a user scope can use',
@@ -34,7 +34,7 @@ const usersListScopeTypes: AppApiRouteContribution<AppPluginApplication> =
         ...cliRoute({
           command: 'user scope types',
           columns: ['key', 'title'],
-          action: 'user/read',
+          action: 'users/view',
         }),
         description:
           'The built-in `users` and `role` types and every type another plugin registered on the server. A bounded list, not paged.',

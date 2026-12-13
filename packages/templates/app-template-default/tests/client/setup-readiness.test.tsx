@@ -304,7 +304,10 @@ it('allows read-only inspection without offering role assignment', async () => {
             data: {
               unrestricted: false,
               permissions: [
-                { resource: { type: 'user', id: '*' }, actions: ['read'] },
+                {
+                  resource: { type: 'resource', id: 'users' },
+                  actions: ['view'],
+                },
               ],
             },
           }

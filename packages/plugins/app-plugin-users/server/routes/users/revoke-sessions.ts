@@ -17,7 +17,7 @@ import {
   handleUsersApiError,
   logUserSecurityEvent,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   submitUserChange,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -29,7 +29,7 @@ const usersRevokeUserSessions: AppApiRouteContribution<AppPluginApplication> =
       '/users/:userId/revokeSessions',
       requireSignIn(container),
       describeUserAudit('revokeUserSessions'),
-      requireUserPermission('revoke-sessions'),
+      guardUsers(container, 'revokeSessions'),
       describeRoute({
         tags: ['Users'],
         summary: 'Sign a user out of every session',

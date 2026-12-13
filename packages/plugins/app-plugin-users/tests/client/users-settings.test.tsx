@@ -171,8 +171,8 @@ describe('User management pages', () => {
               unrestricted: false,
               permissions: [
                 {
-                  resource: { type: 'user', id: '*' },
-                  actions: ['read', 'create'],
+                  resource: { type: 'resource', id: 'users' },
+                  actions: ['view', 'create'],
                 },
               ],
             },

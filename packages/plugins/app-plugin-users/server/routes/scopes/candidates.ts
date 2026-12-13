@@ -14,7 +14,7 @@ import {
   handleUserScopeApiError,
   ListUserScopeCandidatesQuery,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   toUserScopeUser,
   UserScopeUserSchema,
   UsersPageMeta,
@@ -26,7 +26,7 @@ const usersListScopeCandidates: AppApiRouteContribution<AppPluginApplication> =
     new Hono().onError(handleUserScopeApiError).get(
       '/users/scopes/candidates',
       requireSignIn(container, { scopedKeys: true }),
-      requireUserPermission('read', '*'),
+      guardUsers(container, 'view'),
       describeRoute({
         tags: ['Users'],
         summary: 'Search the people a user scope can name',
@@ -34,7 +34,7 @@ const usersListScopeCandidates: AppApiRouteContribution<AppPluginApplication> =
         ...cliRoute({
           command: 'user scope candidates',
           columns: ['id', 'name', 'email'],
-          action: 'user/read',
+          action: 'users/view',
         }),
         description:
           'Enabled people, by name, for choosing specific users. `ids` looks up the named people instead, in the order given, for labelling a saved selection; absent and disabled accounts are left out.',
@@ -52,13 +52,19 @@ const usersListScopeCandidates: AppApiRouteContribution<AppPluginApplication> =
           .filter(Boolean);
         const result = await container
           .resolve(userAdministrationServiceToken)
-          .list({
-            ...(userIds
-              ? { userIds: [...new Set(userIds)].slice(0, 100), pageSize: 100 }
-              : { page, pageSize, search: q, sort: 'name' as const }),
-            status: 'enabled',
-            kind: 'person',
-          });
+          .list(
+            {
+              ...(userIds
+                ? {
+                    userIds: [...new Set(userIds)].slice(0, 100),
+                    pageSize: 100,
+                  }
+                : { page, pageSize, search: q, sort: 'name' as const }),
+              status: 'enabled',
+              kind: 'person',
+            },
+            context.get('userPolicies')[0],
+          );
         const items = userIds
           ? userIds.flatMap((id) => {
               const user = result.items.find((item) => item.id === id);

@@ -19,8 +19,8 @@ import {
   InviteUsersInput,
   logUserSecurityEvent,
   requireSignIn,
-  requireUserAction,
-  requireUserPermission,
+  USERS_ACTIONS,
+  guardUsers,
   UserInvitationResultSchema,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -33,7 +33,7 @@ const usersInviteUsers: AppApiRouteContribution<AppPluginApplication> =
       '/users/invitations',
       requireSignIn(container),
       describeInvitationAudit('inviteUsers'),
-      requireUserPermission('invite', '*'),
+      guardUsers(container, 'invite'),
       describeRoute({
         tags: ['Users'],
         summary: 'Invite people by email',
@@ -50,7 +50,7 @@ const usersInviteUsers: AppApiRouteContribution<AppPluginApplication> =
           examples: ['user invitation create --emails ann@example.com'],
         }),
         description:
-          'Requires the `invite` action, and `assign-role` as well when `roleScopes` is given. An address that already has an account gets nothing and is reported as `existingUser`.',
+          'Requires the `invite` action, and `assignRole` as well when `roleScopes` is given. An address that already has an account gets nothing and is reported as `existingUser`.',
         responses: {
           201: dataResponse(
             z.array(UserInvitationResultSchema),
@@ -66,7 +66,8 @@ const usersInviteUsers: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('json', InviteUsersInput),
       async (context) => {
         const { emails, roleScopes, locale } = context.req.valid('json');
-        if (roleScopes) await requireUserAction(context, '*', 'assign-role');
+        if (roleScopes)
+          await context.get('authz').policy(USERS_ACTIONS.assignRole);
         const invitedBy = actorOf(context);
         // The inviter's interface language, when the application mounts the i18n middleware.
         const inviterLocale = getRequestLocale(context);

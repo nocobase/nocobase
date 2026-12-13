@@ -19,7 +19,7 @@ import {
   ManagedUserSchema,
   ReplaceUserRoleScopeInput,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   submitUserChange,
   UserRoleScopeParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -36,7 +36,7 @@ const usersReplaceUserRoleScope: AppApiRouteContribution<AppPluginApplication> =
       '/users/:userId/roleScopes/:scope',
       requireSignIn(container),
       describeUserAudit('replaceUserRoles'),
-      requireUserPermission('assign-role'),
+      guardUsers(container, 'assignRole'),
       describeRoute({
         tags: ['Users'],
         summary: "Replace a user's roles in one role scope",

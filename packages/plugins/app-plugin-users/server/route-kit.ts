@@ -1,3 +1,5 @@
+import { USERS_ACTIONS, type UsersAction } from '../shared/access.js';
+export { USERS_ACTIONS };
 /**
  * What the plugin's route files are built from: guards, permission checks, audit descriptions, idempotent submission,
  * error handling and the request and response schemas. A route file imports only from here and the plugin's other
@@ -23,7 +25,11 @@ import {
   repositoryIdempotencyToken,
 } from '@nocobase/app-server/router';
 import { AuthorizationDeniedError } from '@nocobase/authorization/core';
-import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import {
+  databaseManagerToken,
+  type DatabaseConnection,
+  type RepositoryPolicy,
+} from '@nocobase/db';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
@@ -52,7 +58,10 @@ export { requireUserAction } from './routes/support.js';
  * itself creates a plain `new Hono()`.
  */
 export interface UsersApiEnv {
-  Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
+  Variables: AuthEnv['Variables'] &
+    AuthorizationEnv['Variables'] & {
+      userPolicies: readonly RepositoryPolicy[];
+    };
 }
 
 /** Keep API key responses within the documented directory fields, even if the account service adds fields. */
@@ -91,6 +100,27 @@ export function requireSignIn(
 }
 
 /**
+ * Check availability before validation. PATCH selects the policies it actually
+ * needs after parsing the body. Other handlers have exactly one operation.
+ */
+export function guardUsers(
+  container: ServiceContainer,
+  action: UsersAction | readonly UsersAction[],
+): MiddlewareHandler<UsersApiEnv> {
+  const authz = container.resolve(authorizationToken);
+  const checks =
+    typeof action === 'string'
+      ? USERS_ACTIONS[action]
+      : action.map((name) => USERS_ACTIONS[name]);
+  return every(authz.guard(checks), async (context, next) => {
+    if ('resource' in checks)
+      context.set('userPolicies', [await context.get('authz').policy(checks)]);
+    await next();
+  });
+}
+
+/**
+ * @deprecated Ejected routes should use guardUsers and pass the resulting policies to their queries.
  * Requires `action` on the user the path's `:userId` names, or on every user when `target` is `'*'`, before the request's
  * input is validated: a caller without permission learns nothing about what a valid request looks like or which users
  * exist. Given several actions, any one of them is enough; the handler then checks what the input actually needs.
@@ -123,17 +153,19 @@ export function requireUserPermission(
  * update), and `assign-role` to change `roleScopes`. A field an application adds to the update counts as a profile field.
  */
 export async function authorizeUserUpdate(
-  context: AuthorizedContext,
-  userId: string,
+  context: Context<UsersApiEnv>,
+  _userId: string,
   input: { readonly roleScopes?: unknown },
 ): Promise<void> {
+  const policies: RepositoryPolicy[] = [];
   if (
     input.roleScopes === undefined ||
     Object.keys(input).some((key) => key !== 'roleScopes')
   )
-    await requireUserAction(context, userId, 'update');
+    policies.push(await context.get('authz').policy(USERS_ACTIONS.edit));
   if (input.roleScopes !== undefined)
-    await requireUserAction(context, userId, 'assign-role');
+    policies.push(await context.get('authz').policy(USERS_ACTIONS.assignRole));
+  context.set('userPolicies', policies);
 }
 
 /**
@@ -207,7 +239,10 @@ export async function submitUserChange<T>(
   ) => Promise<T>,
   options?: SubmitUserChangeOptions,
 ): Promise<T> {
-  const users = container.resolve(userManagementServiceToken);
+  const service = container.resolve(userManagementServiceToken);
+  const users = context.req.param('userId')
+    ? service.withTargetPolicies(context.get('userPolicies'))
+    : service;
   const protection = container.has(repositoryIdempotencyToken)
     ? container.resolve(repositoryIdempotencyToken)
     : undefined;
@@ -265,8 +300,11 @@ async function authorizeReplay(
   input: unknown,
 ): Promise<void> {
   const userId = context.req.param('userId');
-  await requireUserAction(context, userId ?? '*', 'read');
+  const view = await context.get('authz').policy(USERS_ACTIONS.view);
   if (!userId || context.req.method === 'DELETE') return;
+  await users.get(userId, view);
+  for (const policy of context.get('userPolicies'))
+    await users.get(userId, policy);
   if (context.req.method === 'PATCH') {
     if (
       !input ||
@@ -374,7 +412,7 @@ export function preferenceOwnerOf(
 
 /** The error responses every route that writes a preference documents. */
 export const preferenceErrorResponses: Record<
-  400 | 401 | 500,
+  400 | 401 | 403 | 500,
   ReturnType<typeof apiErrorResponse>
 > = {
   400: apiErrorResponse(
@@ -382,6 +420,7 @@ export const preferenceErrorResponses: Record<
     'A key or value is invalid or too large, or there are too many preferences (`INVALID_PREFERENCE_KEY`, `INVALID_PREFERENCE_VALUE`, `TOO_MANY_PREFERENCES`).',
   ),
   401: apiErrorResponse(401),
+  403: apiErrorResponse(403),
   500: apiErrorResponse(500),
 };
 

@@ -92,7 +92,7 @@ async function renderUsers(
           data: {
             unrestricted,
             permissions: actions.length
-              ? [{ resource: { type: 'user', id: 'alice' }, actions }]
+              ? [{ resource: { type: 'resource', id: 'users' }, actions }]
               : [],
           },
         };
@@ -370,7 +370,7 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
 });
 
 it('keeps names as plain text and hides account actions for read-only users', async () => {
-  await renderUsers('/users', '', false, true, ['read']);
+  await renderUsers('/users', '', false, true, ['view']);
   expect(await screen.findByText('Alice', { exact: true })).toBeVisible();
   expect(
     screen.queryByRole('link', { name: 'Alice', exact: true }),
@@ -395,8 +395,8 @@ it('keeps the editor read-only without management permission', async () => {
 it('lets role-only managers save only roleScopes and prevents protected role selection', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '', false, true, [
-    'read',
-    'assign-role',
+    'view',
+    'assignRole',
   ]);
   const edit = await screen.findByRole('link', {
     name: 'Alice',

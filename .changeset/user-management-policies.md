@@ -1,0 +1,7 @@
+---
+'@nocobase/app-plugin-users': patch
+'@nocobase/app-plugin-authentication': patch
+'@nocobase/app-template-default': patch
+---
+
+Separate the Users page from account actions, enforce record scopes on directory queries and account changes, and require a sign-in session for personal preferences.

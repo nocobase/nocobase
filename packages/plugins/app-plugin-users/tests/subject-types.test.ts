@@ -102,8 +102,8 @@ describe('the user subject type this plugin declares', () => {
     const selection =
       authorization.subjects.get('user')?.administration?.selection;
     if (selection?.type !== 'collection') throw new Error('Missing selector');
-    const require = vi.fn().mockRejectedValue(new Error('Forbidden'));
-    const context = { authz: { require } as unknown as AuthorizationContext };
+    const policy = vi.fn().mockRejectedValue(new Error('Forbidden'));
+    const context = { authz: { policy } as unknown as AuthorizationContext };
     await expect(
       selection.list({ search: 'abc', page: 2, pageSize: 30 }, context),
     ).rejects.toThrow('Forbidden');
@@ -111,11 +111,11 @@ describe('the user subject type this plugin declares', () => {
       'Forbidden',
     );
     expect(calls).toEqual([]);
-    expect(require).toHaveBeenCalledWith({
-      resource: { type: 'user', id: '*' },
-      action: 'read',
+    expect(policy).toHaveBeenCalledWith({
+      resource: { type: 'resource', id: 'users' },
+      action: 'view',
     });
-    require.mockResolvedValue(undefined);
+    policy.mockResolvedValue({ read: true });
     await selection.list({ search: 'abc', page: 2, pageSize: 30 }, context);
     await selection.resolve(['one'], context);
     expect(calls).toEqual([

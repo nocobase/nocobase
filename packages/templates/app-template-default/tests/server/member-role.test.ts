@@ -39,7 +39,15 @@ test('saved roles control direct API access while account basics remain usable',
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const sets = app.container.resolve(authorizationToken).permissionSets;
   const grants = [
-    { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
+    {
+      resource: { type: 'resource', id: 'users' },
+      actions: [
+        {
+          action: 'view',
+          policy: { type: 'composite', scopes: { user: 'allRecords' } },
+        },
+      ],
+    },
   ];
   await sets.update('member', { key: 'member', grants });
   await sets.create({ key: 'reader', grants });

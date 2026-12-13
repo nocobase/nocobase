@@ -17,7 +17,7 @@ import {
   InvitationParams,
   logUserSecurityEvent,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
 
@@ -29,7 +29,7 @@ const usersRevokeInvitation: AppApiRouteContribution<AppPluginApplication> =
       '/users/invitations/:invitationId',
       requireSignIn(container),
       describeInvitationAudit('revokeInvitation'),
-      requireUserPermission('invite', '*'),
+      guardUsers(container, 'invite'),
       describeRoute({
         tags: ['Users'],
         summary: 'Revoke an invitation',

@@ -1,3 +1,4 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -26,8 +27,10 @@ const usersSetMyPreference: AppApiRouteContribution<AppPluginApplication> =
     new Hono().onError(handleUsersApiError).put(
       '/users/me/preferences/:key',
       container.resolve(authenticationToken).required(),
+      requireSignInSession(),
       describeRoute({
         tags: ['Users'],
+        security: [{ cookieAuth: [] }],
         summary: 'Set one of my preferences',
         operationId: 'usersSetMyPreference',
         ...cliRoute({ command: 'user preference set' }),

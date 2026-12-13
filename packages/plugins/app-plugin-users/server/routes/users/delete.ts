@@ -18,7 +18,7 @@ import {
   handleUsersApiError,
   logUserSecurityEvent,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   submitUserChange,
   UserParams,
 } from '@nocobase/app-plugin-users/server/route-kit';
@@ -30,7 +30,7 @@ const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
       '/users/:userId',
       requireSignIn(container),
       describeUserAudit('deleteUser'),
-      requireUserPermission('delete'),
+      guardUsers(container, 'delete'),
       describeRoute({
         tags: ['Users'],
         summary: 'Delete a user',

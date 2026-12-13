@@ -1,3 +1,4 @@
+import type { RepositoryPolicy } from '@nocobase/db';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
@@ -51,6 +52,7 @@ export interface UserScopeTypeInfo {
 }
 
 export interface UserScopeResolveOptions {
+  readonly policy?: RepositoryPolicy;
   /** Resolve inside this transaction, for example the one that starts an approval. */
   readonly connection?: DatabaseConnection;
   /** The person the scope is resolved for, such as whoever starts the approval; see `UserScopeResolveContext`. */
@@ -206,6 +208,7 @@ export function createUserScopeService(options: {
       const enabled = await enabledPeople(
         options.users.withConnection(connection),
         [...ordered],
+        resolveOptions.policy,
       );
       return [...ordered].filter((id) => enabled.has(id));
     },
@@ -261,15 +264,19 @@ export function createUserScopeService(options: {
 async function enabledPeople(
   users: UserAdministrationService,
   ids: readonly string[],
+  policy?: RepositoryPolicy,
 ): Promise<Set<string>> {
   const enabled = new Set<string>();
   for (let start = 0; start < ids.length; start += ACCOUNT_PAGE_SIZE) {
-    const page = await users.list({
-      userIds: ids.slice(start, start + ACCOUNT_PAGE_SIZE),
-      status: 'enabled',
-      kind: 'person',
-      pageSize: ACCOUNT_PAGE_SIZE,
-    });
+    const page = await users.list(
+      {
+        userIds: ids.slice(start, start + ACCOUNT_PAGE_SIZE),
+        status: 'enabled',
+        kind: 'person',
+        pageSize: ACCOUNT_PAGE_SIZE,
+      },
+      policy,
+    );
     for (const user of page.items) enabled.add(user.id);
   }
   return enabled;

@@ -12,7 +12,7 @@ import {
   handleUsersApiError,
   InvitationsMeta,
   requireSignIn,
-  requireUserPermission,
+  guardUsers,
   UserInvitationSchema,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -24,7 +24,7 @@ const usersListInvitations: AppApiRouteContribution<AppPluginApplication> =
     return new Hono().onError(handleUsersApiError).get(
       '/users/invitations',
       requireSignIn(container),
-      requireUserPermission('invite', '*'),
+      guardUsers(container, 'invite'),
       describeRoute({
         tags: ['Users'],
         summary: 'List pending and expired invitations',

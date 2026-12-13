@@ -1,3 +1,4 @@
+import { USERS_ACTIONS } from '../../../shared/access.js';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import {
@@ -288,12 +289,9 @@ export function useUserForm<
     reload: ownOptions.reload,
   };
   const canCreate = useUserPermission('create');
-  const assignCheck = useCan({
-    resource: { type: 'user', id: userId ?? '*' },
-    action: 'assign-role',
-  });
+  const assignCheck = useCan(USERS_ACTIONS.assignRole);
   const canAssign = assignCheck.can;
-  const canUpdate = useUserPermission('update', userId ?? '*');
+  const canUpdate = useUserPermission('edit');
   const [draftFields, setDraftFields] = useState<Values>();
   const initial = !creating ? data.data?.data : undefined;
   const fields: Values =
