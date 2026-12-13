@@ -6,7 +6,10 @@ import {
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
-import { createInboxButton, useInboxBadge } from './components/inbox-badge.js';
+import {
+  createInboxBadge,
+  createInboxButton,
+} from './components/inbox-badge.js';
 import locales from './locales/index.js';
 import serviceProviders from './service-provider.js';
 
@@ -17,6 +20,11 @@ export interface InAppNotificationClientOptions {
   readonly headerButton?: boolean;
   /** Where the inbox page lives, the route named `inbox`. Defaults to `/inbox`. */
   readonly inboxPath?: string;
+  /**
+   * Receives the signed-in person's unread count whenever it changes, for the installed app's icon badge, such as
+   * `(count) => setAppBadge(base, count)` from Web Push. Runs with the header's inbox button.
+   */
+  readonly appBadge?: (count: number) => void;
 }
 
 /** The inbox page's route name. */
@@ -64,7 +72,7 @@ const notificationInApp: AppClientPluginFactory<InAppNotificationClientOptions> 
               name: INBOX_HEADER_ACTION_NAME,
               order: 100,
               component: createInboxButton({ path: inboxPath(options) }),
-              badge: useInboxBadge,
+              badge: createInboxBadge(options.appBadge),
             },
           ],
   });

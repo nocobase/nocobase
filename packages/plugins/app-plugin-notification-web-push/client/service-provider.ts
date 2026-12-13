@@ -7,6 +7,7 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 import { BellIcon } from 'lucide-react';
 
+import { listenForNavigation } from './browser.js';
 import {
   PushColumnNote,
   PushMethodStatus,
@@ -26,6 +27,9 @@ export class WebPushClientServiceProvider extends ServiceProvider<ClientApplicat
 
   public override boot(): Promise<void> {
     const { container } = this.app;
+    // A notification clicked while the page is open navigates it even before the person visits the push settings.
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator)
+      listenForNavigation(navigator.serviceWorker);
     if (container.has(notificationPreferenceSectionsToken))
       container.resolve(notificationPreferenceSectionsToken).register({
         key: 'web-push.devices',

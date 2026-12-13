@@ -31,6 +31,7 @@ const messages = {
     '推送服务拒绝了服务器的凭据。请联系管理员检查 VAPID 密钥。',
   'push.testGatewayLimited': '推送服务限制了请求频率，请稍后重试。',
   'push.testGateway': '推送服务暂时无法接受测试通知，请稍后重试。',
+  'push.deviceLimit': '设备数量已达上限。请先移除不再使用的设备，然后重试。',
   'push.failed': '无法更新推送设置，请重试。',
   'push.loadingFailed': '无法加载设备，请重试。',
   'push.retry': '重试',

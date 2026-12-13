@@ -1,5 +1,6 @@
 import {
   defineAppConfig,
+  envInteger,
   envString,
   type AppConfigFactory,
 } from '@nocobase/app-server/config';
@@ -10,6 +11,8 @@ export interface PushConfig {
   contact: string;
   channel?: string;
   proxyUrl?: string;
+  /** How many browsers one person may subscribe; 20 when absent. */
+  maxDevices?: number;
 }
 export function parsePushProxy(value: string): URL {
   try {
@@ -34,6 +37,37 @@ export function parsePushProxy(value: string): URL {
   );
 }
 
+/** Whether `value` names a reachable operator contact: `mailto:` with an address or an `https://` URL with a host. */
+export function isPushContact(value: string): boolean {
+  if (/^mailto:[^\s@]+@[^\s@]+$/u.test(value)) return true;
+  if (!value.startsWith('https://')) return false;
+  try {
+    return !!new URL(value).hostname;
+  } catch {
+    return false;
+  }
+}
+/** The contact with a mailbox's name masked (`mailto:o***@company.test`), or an URL's origin only. */
+export function maskContact(value: string): string {
+  if (value.startsWith('mailto:')) {
+    const at = value.lastIndexOf('@');
+    const name = value.slice('mailto:'.length, at);
+    return at > 0
+      ? `mailto:${name.slice(0, 1)}***${value.slice(at)}`
+      : 'mailto:***';
+  }
+  return URL.canParse(value) ? new URL(value).origin : '***';
+}
+/** The template default contact, which push services may use to reach the operator, still names `example.com`. */
+export function isPlaceholderContact(value: string): boolean {
+  const host = value.startsWith('mailto:')
+    ? value.slice(value.lastIndexOf('@') + 1)
+    : URL.canParse(value)
+      ? new URL(value).hostname
+      : '';
+  return /(^|\.)example\.(com|org|net)$/iu.test(host);
+}
+
 export function definePushConfig(
   defaults: Partial<PushConfig> = {},
 ): AppConfigFactory<PushConfig> {
@@ -50,6 +84,11 @@ export function definePushConfig(
         description:
           'The outbound HTTP, HTTPS or SOCKS5 proxy URL for Web Push.',
         secret: true,
+        required: false,
+      }),
+      WEB_PUSH_MAX_DEVICES: envInteger('maxDevices', {
+        description:
+          'How many browsers one person may subscribe to push (default 20).',
         required: false,
       }),
       WEB_PUSH_CONTACT: envString('contact', {
@@ -79,8 +118,16 @@ export function definePushConfig(
           );
         }
       }
-      if (!/^(mailto:|https:\/\/)/u.test(value.contact))
-        context.error('contact', 'Must be an HTTPS or mailto contact.');
+      if (!isPushContact(value.contact))
+        context.error(
+          'contact',
+          'Must be a mailto: address or an https:// URL with a host.',
+        );
+      if (
+        value.maxDevices !== undefined &&
+        (!Number.isSafeInteger(value.maxDevices) || value.maxDevices < 1)
+      )
+        context.error('maxDevices', 'Must be a positive whole number.');
     },
   });
 }

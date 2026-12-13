@@ -12,6 +12,7 @@ import {
   PushError,
   webPushServiceToken,
   webPushErrorHandler,
+  noStore,
   owner,
   describe,
 } from '@nocobase/app-plugin-notification-web-push/server/route-kit/subscriptions';
@@ -27,6 +28,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       .onError(webPushErrorHandler)
       .post(
         '/webPush/subscriptions/:id/test',
+        noStore,
         app.container.resolve(authenticationToken).required(),
         describe(
           'webPushTestPushSubscription',

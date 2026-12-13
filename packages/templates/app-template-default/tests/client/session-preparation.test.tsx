@@ -1,4 +1,5 @@
 import {
+  apiClientToken,
   ClientApplicationContext,
   NavigationGuardProvider,
   realtimeClientToken,
@@ -75,6 +76,8 @@ async function setup() {
     signOut,
   } as never);
   services.instance(realtimeClientToken, realtime as never);
+  // Signing out first removes this browser's push device, which has none here.
+  services.instance(apiClientToken, { request: vi.fn() } as never);
   services.instance(authorizationClientToken, authz);
   const mounted = vi.fn();
   const cleaned = vi.fn();

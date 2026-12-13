@@ -35,6 +35,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     '推播服務拒絕了伺服器的憑證。請聯絡管理員檢查 VAPID 金鑰。',
   'push.testGatewayLimited': '推播服務限制了請求頻率，請稍後再試。',
   'push.testGateway': '推播服務目前無法接受測試通知，請稍後再試。',
+  'push.deviceLimit':
+    '裝置數量已達上限。請先移除不再使用的裝置，然後再試一次。',
   'push.failed': '無法更新推播通知。請再試一次。',
   'push.loadingFailed': '無法載入裝置。請再試一次。',
   'push.retry': '重試',

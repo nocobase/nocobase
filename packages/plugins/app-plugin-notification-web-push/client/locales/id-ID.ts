@@ -44,6 +44,8 @@ const idID: LocaleResource<typeof enUS> = {
     'Layanan push membatasi permintaan. Coba lagi nanti.',
   'push.testGateway':
     'Layanan push tidak dapat menerima notifikasi uji. Coba lagi nanti.',
+  'push.deviceLimit':
+    'Anda telah mencapai jumlah perangkat maksimum. Hapus perangkat yang tidak lagi digunakan, lalu coba lagi.',
   'push.failed':
     'Tidak dapat memperbarui pemberitahuan push. Silakan coba lagi.',
   'push.loadingFailed': 'Tidak dapat memuat perangkat. Silakan coba lagi.',

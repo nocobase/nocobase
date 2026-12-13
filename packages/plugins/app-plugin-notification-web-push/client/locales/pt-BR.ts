@@ -44,6 +44,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     'O serviço push está limitando as solicitações. Tente novamente mais tarde.',
   'push.testGateway':
     'O serviço push não conseguiu aceitar a notificação de teste. Tente novamente mais tarde.',
+  'push.deviceLimit':
+    'Você atingiu o número máximo de dispositivos. Remova um dispositivo que não usa mais e tente novamente.',
   'push.failed':
     'Não foi possível atualizar as notificações push. Por favor, tente novamente.',
   'push.loadingFailed':

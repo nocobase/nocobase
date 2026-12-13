@@ -8,6 +8,7 @@ export {
 } from './components/inbox-button.js';
 export {
   createInboxButton,
+  createInboxBadge,
   useInboxBadge,
   usePendingTotal,
 } from './components/inbox-badge.js';

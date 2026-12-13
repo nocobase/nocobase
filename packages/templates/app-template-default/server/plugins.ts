@@ -15,6 +15,7 @@ import i18n from '@nocobase/app-plugin-i18n/server';
 import notification from '@nocobase/app-plugin-notification/server';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/server';
 import notificationProviders from '@nocobase/app-plugin-notification-providers/server';
+import webPush from '@nocobase/app-plugin-notification-web-push/server';
 import {
   defineServerPlugins,
   type AppServerPlugins,
@@ -39,6 +40,7 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   notification,
   notificationInApp,
   notificationProviders,
+  webPush,
   file,
   scheduler,
   mail,

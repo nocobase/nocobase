@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-server/router';
 import { ApiError, apiErrorHandler } from '@nocobase/app-server/router';
 import { PushError } from '../subscriptions.js';
-import type { ErrorHandler } from 'hono';
+import type { ErrorHandler, MiddlewareHandler } from 'hono';
 
 /** Translate push failures into the standard API error envelope. */
 export const webPushErrorHandler: ErrorHandler = (error, context) => {
@@ -24,6 +24,7 @@ export const webPushErrorHandler: ErrorHandler = (error, context) => {
       gateway_auth: 'FAILED_PRECONDITION',
       gateway_limited: 'UNAVAILABLE',
       gateway: 'UNAVAILABLE',
+      device_limit_reached: 'ABORTED',
     } as const;
     return apiErrorHandler(
       new ApiError({
@@ -36,6 +37,15 @@ export const webPushErrorHandler: ErrorHandler = (error, context) => {
     );
   }
   return apiErrorHandler(error, context);
+};
+/**
+ * Device responses are per person: no shared or browser cache may keep them. Mounted before authentication so the
+ * `401` and `403` answers carry the header too.
+ */
+export const noStore: MiddlewareHandler = async (context, next) => {
+  context.header('Cache-Control', 'no-store');
+  await next();
+  context.res.headers.set('Cache-Control', 'no-store');
 };
 /** Resolve the device owner from the authenticated user. */
 export const owner = (context: { get: (key: never) => unknown }): string => {

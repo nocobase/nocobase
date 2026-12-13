@@ -8,6 +8,7 @@ import {
 } from 'react';
 
 import { Loading } from '#components/loading';
+import { useForgetPushDevice } from '#hooks/use-forget-push-device';
 import { Button } from '#components/ui/button';
 
 /** The first identity handshake must invalidate permissions before pages mount. */
@@ -19,6 +20,7 @@ export function SessionPreparation({
   const { t } = useTranslation();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const forgetPushDevice = useForgetPushDevice();
 
   // List memory and ancestor queries belong to one signed-in identity only.
   if (preparation === 'ready')
@@ -49,6 +51,7 @@ export function SessionPreparation({
                 setSigningOut(true);
                 setSignOutFailed(false);
                 try {
+                  await forgetPushDevice();
                   const result = await client.signOut();
                   if (result.error) {
                     setSignOutFailed(true);

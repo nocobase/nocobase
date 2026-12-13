@@ -92,7 +92,7 @@ Prefer these hooks over calling `fetchInbox` and the mutation helpers from compo
 
 ## Client inbox page and header button
 
-Set `inboxRoute: false` to leave the inbox path to the application. Use `headerButton: false` to omit the plugin’s header action independently.
+Set `inboxRoute: false` to leave the inbox path to the application. Use `headerButton: false` to omit the plugin’s header action independently. `appBadge: (count) => …` receives the signed-in person's unread count whenever it changes, for an installed app's icon badge; the default template passes it to Web Push's `setAppBadge`. It runs with the header button, so `headerButton: false` turns it off too.
 
 Registering `@nocobase/app-plugin-notification-in-app/client` is enough: the plugin registers the route `inbox` at `/inbox` (signed in, no page grant, because the API answers each person's own messages only) and the header button `inbox` through `headerActions`. The button opens a popover with the latest messages, "Mark all read", which says so when it fails, a retry when the messages cannot load, and a link to the page; its badge is what waits on the viewer, in the `attention` tone, when a pending source counts anything, else the unread count, else nothing. The badge hook also keeps every inbox query fresh over realtime while the person is signed in, so the button, the page and every other open tab update together.
 
