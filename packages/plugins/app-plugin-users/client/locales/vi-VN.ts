@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const viVN: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Tài khoản của tôi',
+    myDepartment: 'Phòng ban của tôi',
+    nonProtected: 'Tài khoản không được bảo vệ (trừ lãnh đạo)',
+  },
   actions: {
     close: 'Đóng',
   },

@@ -4,6 +4,11 @@ import type { UsersResource } from './en-US.js';
 const zhCN: UsersResource = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: '仅自己',
+    myDepartment: '本部门成员',
+    nonProtected: '非受保护账号（不含高管）',
+  },
   actions: {
     close: '关闭',
   },

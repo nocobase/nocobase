@@ -5,6 +5,7 @@ import type {
   AuthorizationGrant,
   AuthorizationGrantService,
 } from './grants.js';
+import type { RecordAccessRegistry } from './record-access.js';
 import type { ResourceRegistry } from './resources.js';
 import type { CompositeResourceCheck } from './composite.js';
 import type {
@@ -20,6 +21,7 @@ export async function resourceDecision(
   check: AccessCheck,
   identity: AuthorizationIdentity,
   resources: ResourceRegistry,
+  recordAccess: RecordAccessRegistry,
   grants: AuthorizationGrantService,
   constraints: AccessConstraintService,
   decide: (
@@ -60,6 +62,12 @@ export async function resourceDecision(
         origin: {
           ...grant.origin!,
           constraints: branch,
+          // A role's personal selection adds no rows to a system credential. Restrictions still apply.
+          ...(identity.keyScope?.personless &&
+          grant.origin?.selection?.type === 'recordAccess' &&
+          recordAccess.get(grant.origin.selection.key)?.personal
+            ? { selection: undefined }
+            : {}),
           ...(unrestricted && op.scopeKey
             ? { selection: { type: 'all' } }
             : {}),

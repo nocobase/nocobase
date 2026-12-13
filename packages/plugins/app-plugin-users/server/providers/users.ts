@@ -5,6 +5,7 @@ import {
   legacyUserActions,
   type UsersAction,
 } from '../../shared/access.js';
+import { registerUserRecordAccess } from '../record-access.js';
 import { InvitationWork } from '../invitations/lifecycle.js';
 import { registerInvitationTemplate } from '../invitations/template.js';
 import { registerNotificationUserLocales } from '../preferences/notification-locales.js';
@@ -219,7 +220,17 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       requires: ['view'],
       humanOnly: title('humanOnly.manageAccounts'),
     };
+    registerUserRecordAccess(authorization.recordAccess, () =>
+      this.app.container.resolve(databaseManagerToken).connection(),
+    );
     authorization.resources.define({
+      recordAccess: [
+        'allRecords',
+        'users.self',
+        'users.myDepartment',
+        'users.nonProtected',
+        'customFilter',
+      ],
       id: USERS_ACTIONS.view.resource.id,
       surface: 'settings',
       title: title('management.users'),

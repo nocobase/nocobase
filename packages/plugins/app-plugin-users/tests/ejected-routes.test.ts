@@ -1,3 +1,20 @@
+import { defaultAccess } from '@nocobase/app-plugin-authz-default-access/server';
+import { sharingRules } from '@nocobase/app-plugin-authz-sharing-rules/server';
+import { restrictionRules } from '@nocobase/app-plugin-authz-restriction-rules/server';
+import { selection } from '@nocobase/authorization/core';
+import {
+  defineDefaultAccessRule,
+  type DefaultAccessAuthorizationApi,
+} from '@nocobase/authorization/default-access';
+import {
+  defineSharingRule,
+  type SharingRulesAuthorizationApi,
+} from '@nocobase/authorization/sharing-rules';
+import {
+  defineRestrictionRule,
+  type RestrictionRulesAuthorizationApi,
+} from '@nocobase/authorization/restriction-rules';
+import { USERS_ACTIONS } from '../shared/access.js';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
@@ -41,6 +58,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { UsersProvider } from '../server/providers/users.js';
 import {
+  usersMigrations,
   authenticationMigrations,
   authorizationMigrations,
 } from './fixtures/migrations.js';
@@ -66,7 +84,20 @@ describe.each([
   beforeEach(async () => {
     fixture = await createTestDatabase({
       template: true,
-      migrations: [authenticationMigrations, authorizationMigrations],
+      migrations: [
+        authenticationMigrations,
+        authorizationMigrations,
+        usersMigrations,
+        ...['default-access', 'sharing-rules', 'restriction-rules'].map(
+          (kind) => ({
+            packageName: '@nocobase/app-plugin-authz-' + kind,
+            directory: path.resolve(
+              packageRoot,
+              '../app-plugin-authz-' + kind + '/database/migrations',
+            ),
+          }),
+        ),
+      ],
     });
     const database = fixture.database;
     const builder = database.builder();
@@ -103,7 +134,12 @@ describe.each([
         await next();
       },
     } as unknown as Auth);
-    const authz = createAppAuthorization({ connection });
+    const authz = createAppAuthorization({
+      connection,
+      config: {
+        plugins: [defaultAccess(), sharingRules(), restrictionRules()],
+      },
+    });
     container.instance(authorizationToken, authz);
     const roleScopes = createUserRoleScopeRegistry();
     container.instance(userRoleScopeRegistryToken, roleScopes);
@@ -203,6 +239,120 @@ describe.each([
     expect(response.status).toBe(201);
     return ((await response.json()) as { data: { id: string } }).data;
   };
+
+  if (!receipts)
+    it('combines user rule layers in SQL and rejects a protected password reset before changing the account', async () => {
+      const authz = app.container.resolve(authorizationToken);
+      const rules = authz as typeof authz &
+        DefaultAccessAuthorizationApi &
+        SharingRulesAuthorizationApi &
+        RestrictionRulesAuthorizationApi;
+      const actor = await create('Operator');
+      const peer = await create('Colleague');
+      const extra = await create('Shared');
+      const blocked = await create('Protected');
+      const executive = await create('Executive');
+      const outsider = await create('Outsider');
+      const query = fixture.connection.query;
+      const principal = { type: 'user', id: actor.id };
+      const resource = { type: 'resource', id: 'users' } as const;
+      const list = async (id = actor.id) =>
+        request('/users', { headers: { 'x-test-user': id } });
+      const reset = async (id: string) =>
+        request('/users/' + id + '/resetPassword', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-test-user': actor.id,
+          },
+          body: JSON.stringify({ password: 'new-test-password' }),
+        });
+      const sets = authz.permissionSets;
+      await sets.create({
+        key: 'operator',
+        grants: [
+          {
+            resource,
+            actions: ['view', 'resetPassword'].map((action) => ({
+              action,
+              policy: {
+                type: 'composite',
+                scopes: { user: 'users.myDepartment' },
+              },
+            })),
+          },
+        ],
+      });
+      await sets.assign({ subject: principal, permissionSet: 'operator' });
+      // An empty department is a valid configured scope, distinct from no positive scope.
+      expect(await (await list()).json()).toMatchObject({
+        data: [],
+        meta: { total: 0 },
+      });
+      const defaults = defineDefaultAccessRule('self', resource)
+        .scope('view', 'user', selection.recordAccess('users.self'))
+        .build();
+      await rules.defaultAccess.create(defaults);
+      expect(await (await list()).json()).toMatchObject({
+        data: [{ id: actor.id }],
+      });
+      await query
+        .updateTable('user')
+        .set({ departmentId: 'engineering' })
+        .where('id', 'in', [actor.id, peer.id, blocked.id])
+        .execute();
+      await query
+        .updateTable('user')
+        .set({ level: 'executive' })
+        .where('id', '=', executive.id)
+        .execute();
+      await query
+        .updateTable('user')
+        .set({ isProtected: true })
+        .where('id', '=', blocked.id)
+        .execute();
+      await rules.sharingRules.create(
+        defineSharingRule('cross-team', resource)
+          .subjects(principal, { type: 'user', id: outsider.id })
+          .scope('view', 'user', selection.records([extra.id, executive.id]))
+          .build(),
+      );
+      await rules.restrictionRules.create(
+        defineRestrictionRule('protect', resource)
+          .subjects(principal)
+          .scope('view', 'user', selection.recordAccess('users.nonProtected'))
+          .scope(
+            'resetPassword',
+            'user',
+            selection.recordAccess('users.nonProtected'),
+          )
+          .build(),
+      );
+      expect((await list(outsider.id)).status).toBe(403);
+      const page = await (await list()).json();
+      expect(page).toMatchObject({ meta: { total: 3 } });
+      expect(page.data.map((row: { id: string }) => row.id).sort()).toEqual(
+        [actor.id, peer.id, extra.id].sort(),
+      );
+      expect((await reset(blocked.id)).status).toBe(404);
+      expect((await reset(peer.id)).status).toBe(204);
+      const system = authz.for({
+        principal,
+        keyScope: {
+          keyId: 'service',
+          personless: true,
+          permissions: null,
+          allows: () => true,
+          objects: () => 'all',
+        },
+      });
+      const policy = await system.policy(USERS_ACTIONS.view);
+      const matches = await fixture.connection
+        .repository('user')
+        .withPolicy(policy)
+        .findMany();
+      expect(matches.map((row) => row.id)).toEqual([extra.id]);
+    });
 
   it('creates a user with a phone and returns it from the list and the user', async () => {
     const response = await send('POST', '/users', {

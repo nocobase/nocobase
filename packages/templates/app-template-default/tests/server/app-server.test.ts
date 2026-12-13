@@ -764,6 +764,34 @@ describe('app server', () => {
       { headers: { 'x-api-key': key.key } },
     );
     expect(authenticated.status).toBe(200);
+    const checkRuleAccess = async (secret: string) => {
+      for (const kind of [
+        'defaultAccess',
+        'sharingRules',
+        'restrictionRules',
+      ]) {
+        for (const [method, suffix] of [
+          ['GET', ''],
+          ['POST', ''],
+          ['PATCH', '/test'],
+          ['DELETE', '/test'],
+          ['GET', '/options'],
+          ['GET', '/records/user'],
+          ['GET', '/subjects/user'],
+          ['POST', '/subjects/user/resolve'],
+        ]) {
+          const url = baseUrl + '/api/authorization/' + kind + suffix;
+          const response = await requestApp(app, url, {
+            method,
+            headers: { 'x-api-key': secret },
+          });
+          const removed =
+            kind === 'defaultAccess' && suffix.startsWith('/subjects');
+          expect(response.status, method + ' ' + url).toBe(removed ? 404 : 403);
+        }
+      }
+    };
+    await checkRuleAccess(key.key);
     // A key that follows its administrator has no explicit directory grant.
     const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { 'x-api-key': key.key },
@@ -843,6 +871,7 @@ describe('app server', () => {
           ],
         },
       ]);
+      await checkRuleAccess(selected);
       const limited = await requestApp(app, baseUrl + '/api/users', {
         headers: { 'x-api-key': selected },
       });

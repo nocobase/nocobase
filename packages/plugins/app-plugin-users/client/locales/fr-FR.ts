@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const frFR: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Mon compte',
+    myDepartment: 'Mon service',
+    nonProtected: 'Comptes non protégés (hors direction)',
+  },
   actions: {
     close: 'Fermer',
   },

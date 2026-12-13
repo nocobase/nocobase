@@ -325,6 +325,7 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
     const container = new ServiceContainer();
     container.instance(authorizationToken, {
       resources: { define: add },
+      recordAccess: { define: vi.fn() },
       subjects: { add: vi.fn() },
     } as unknown as Authorization);
     const provider = new UsersProvider({

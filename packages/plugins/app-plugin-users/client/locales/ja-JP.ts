@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const jaJP: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: '自分のアカウント',
+    myDepartment: '自分の部署',
+    nonProtected: '保護対象外のアカウント（役員を除く）',
+  },
   actions: {
     close: '閉じる',
   },

@@ -58,6 +58,7 @@ export function authorizationSettingsRoutes(): AppClientSystemSettingsRoutesCont
           auth: 'required',
           authz: 'unrestricted',
           navigation: {
+            order: 100,
             title: 'settings.permissionCheck.title',
             icon: SearchCheck,
           },
