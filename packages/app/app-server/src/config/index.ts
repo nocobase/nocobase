@@ -25,6 +25,7 @@ export {
 } from './variables.js';
 export {
   defineAppConfig,
+  isVisibleConfigLeaf,
   defaultAppConfigs,
   type AppConfigDefinition,
   type AppConfigFactory,

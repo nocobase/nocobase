@@ -764,6 +764,125 @@ describe('runtime configuration', () => {
     },
   );
 
+  it('keeps the running and pending values of non-secret scalars separate without sealing them', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'auth',
+          defineAppConfig({
+            defaults: {},
+            fields: {
+              'emailAndPassword.autoSignIn': { type: 'boolean', secret: false },
+            },
+            writable: ['emailAndPassword.autoSignIn'],
+          }).rules!,
+        ],
+        [
+          'ai',
+          defineAppConfig({ defaults: {}, writable: ['maxOutputTokens'] })
+            .rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      auth: { emailAndPassword: { autoSignIn: true } },
+      ai: { maxOutputTokens: 8000 },
+    });
+    await config.attachStore(memoryStore({ supportsSecrets: false }));
+    const changes = [
+      { op: 'set', path: 'ai.maxOutputTokens', value: 16000 },
+      { op: 'set', path: 'auth.emailAndPassword.autoSignIn', value: false },
+    ] as const;
+    const paths = changes.map(({ path }) => path);
+    const result = await config.update(changes, { expectedRevision: '0' });
+    expect(result.changed).toEqual(paths);
+    expect(result.pendingRestart).toEqual(paths);
+    expect(config.status().pendingRestart).toEqual(paths);
+    for (const { path, value } of changes) {
+      const running = path === 'ai.maxOutputTokens' ? 8000 : true;
+      expect(config.requiresSealing(path, value)).toBe(false);
+      expect(config.items().find((item) => item.path === path)).toMatchObject({
+        secret: false,
+        editable: true,
+        value: running,
+        baseValue: running,
+        pendingValue: value,
+        status: 'pendingRestart',
+      });
+    }
+    expect(config.layers().store).toEqual({
+      auth: { emailAndPassword: { autoSignIn: false } },
+      ai: { maxOutputTokens: 16000 },
+    });
+    expect(config.publicValues()).toEqual({});
+  });
+
+  it('limits field exceptions to their exact names and keeps explicit secrets and embedded credentials protected', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: {},
+            fields: {
+              displayKey: { secret: false },
+              'apiKeys.limit': { secret: false },
+              'credentials.label': { secret: false },
+              'emailAndPassword.url': { secret: false },
+              'emailAndPassword.copy': { secret: false },
+            },
+            secret: ['apiKeys.*', 'credentials'],
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      feature: {
+        displayKey: 'shown',
+        apiKeys: { limit: 'private-limit' },
+        credentials: { label: 'private-label' },
+        emailAndPassword: {
+          url: 'redis://:private-password@host',
+          copy: 'private-label',
+          pepper: 'hidden',
+        },
+      },
+    });
+    expect(config.desired()).toEqual({
+      feature: {
+        displayKey: 'shown',
+        apiKeys: '[redacted]',
+        credentials: '[redacted]',
+        emailAndPassword: { url: '[redacted]', copy: '[redacted]' },
+      },
+    });
+    expect(config.manifest().sections.feature.knownPaths).toContainEqual({
+      path: 'displayKey',
+      type: 'string',
+      default: 'shown',
+    });
+    for (const key of [
+      'feature.apiKeys.limit',
+      'feature.credentials.label',
+      'feature.emailAndPassword.pepper',
+    ]) {
+      expect(config.isSensitive(key)).toBe(true);
+      expect(config.requiresSealing(key, 'private')).toBe(true);
+      expect(config.publicPath(key)).toBe(key.slice(0, key.lastIndexOf('.')));
+    }
+    expect(
+      config.requiresSealing(
+        'feature.emailAndPassword.url',
+        'redis://:private-password@host',
+      ),
+    ).toBe(true);
+    expect(JSON.stringify(config.items())).not.toContain('private-');
+  });
+
   it('shows only published leaves below a secret-looking name, even beside extra fields', async () => {
     const file = path.join(directory(), 'config.yml');
     writeFileSync(

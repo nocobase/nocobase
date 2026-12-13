@@ -94,8 +94,9 @@ export async function runConfigGet(
   );
   const items = new Map<string, ConfigGetItem>();
   const missing = new Set<string>();
+  const maskedGroups = new Set<string>();
   const isSecret = (key: string, value: ConfigValue): boolean =>
-    sensitivePath(key, config) ||
+    sensitivePath(key, config, value) ||
     (typeof value === 'string' &&
       (sensitiveValues.has(value) || connections.get(value) === REDACTED));
   const visit = (key: string, value: ConfigValue): void => {
@@ -105,6 +106,7 @@ export async function runConfigGet(
         visit(key ? `${key}.${part}` : part, child);
       return;
     }
+    if (isMapping(value) && secret) maskedGroups.add(key);
     if (value === undefined || items.has(key)) return;
     const provenance = Object.hasOwn(config.provenance ?? {}, key)
       ? config.provenance?.[key]
@@ -146,8 +148,23 @@ export async function runConfigGet(
       else visit(key, value ?? null);
     }
   }
-  // Optional leaves have no entry in the effective tree until their first write.
+  // Optional leaves can be absent from the effective tree. A secret-looking parent can also hide
+  // declared leaves. Expand those from the runtime's safe items without enumerating raw keys.
   for (const [key, item] of described) {
+    if (maskedGroups.size && !item.secret && !sensitivePath(key, config)) {
+      for (
+        let end = key.indexOf('.');
+        end !== -1;
+        end = key.indexOf('.', end + 1)
+      ) {
+        const parent = key.slice(0, end);
+        if (maskedGroups.has(parent)) {
+          items.delete(parent);
+          visit(key, item.value as ConfigValue);
+          break;
+        }
+      }
+    }
     if (item.value !== null || items.has(key)) continue;
     if (
       !options.paths.length ||

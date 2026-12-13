@@ -153,6 +153,24 @@ const PUBLIC_KEY_WORDS = new Set([
   'partition',
 ]);
 
+// Match whole plural count names. A singular token or an arbitrary collection of tokens may be a credential.
+const TOKEN_COUNTS = new Set([
+  'input tokens',
+  'output tokens',
+  'prompt tokens',
+  'completion tokens',
+  'context tokens',
+  'reasoning tokens',
+  'cache read tokens',
+  'cache write tokens',
+  'total tokens',
+  'max tokens',
+  'max input tokens',
+  'max output tokens',
+  'max completion tokens',
+  'max context tokens',
+]);
+
 /**
  * Whether a configuration path names a secret, judged by the last word of its last segment: `password`, `secret`,
  * `token`, `key` and the like (`auth.secret`, `users.initialAdmin.password`, `ai.apiKeys`), except names that are not
@@ -166,7 +184,8 @@ export function isSecretPath(path: string): boolean {
     .split(/[^a-z0-9]+/u)
     .filter(Boolean);
   const last = words.at(-1);
-  if (!last) return false;
+  if (!last || (last === 'tokens' && TOKEN_COUNTS.has(words.join(' '))))
+    return false;
   const word = SECRET_WORDS.has(last)
     ? last
     : last.length > 3 &&

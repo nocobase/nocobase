@@ -204,7 +204,7 @@ export function defineAuthConfig(
     ...definition,
     fields: {
       'emailAndPassword.disableSignUp': { type: 'boolean' },
-      'emailAndPassword.autoSignIn': { type: 'boolean' },
+      'emailAndPassword.autoSignIn': { type: 'boolean', secret: false },
       'passwordReset.enabled': { type: 'boolean' },
       'passwordReset.mailer': {
         type: 'string',

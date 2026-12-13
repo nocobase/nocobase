@@ -2,7 +2,7 @@
  * Maps how a Codex run ended (a turn error's `codexErrorInfo`, an RPC
  * error, the process exit) to a protocol FailureReason.
  */
-import { classifyClaudeFailure } from '../classify.ts';
+import { classifyClaudeFailure, usageExhausted } from '../classify.ts';
 import type { FailureReason } from '../types.ts';
 import type { CodexErrorInfo } from './protocol.ts';
 
@@ -56,7 +56,8 @@ export function classifyCodexFailure(
   if (signal.aborted) return { reason: 'cancelled', message };
 
   const key = infoKey(signal.codexErrorInfo);
-  if (key === 'usageLimitExceeded') return { reason: 'toolQuota', message };
+  if (key === 'usageLimitExceeded' || usageExhausted(message))
+    return { reason: 'toolQuota', message };
   const status = httpStatus(signal.codexErrorInfo);
   const shared = classifyClaudeFailure({
     error: message,

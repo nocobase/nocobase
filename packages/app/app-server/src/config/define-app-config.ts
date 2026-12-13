@@ -4,6 +4,9 @@ import type { EnvironmentMapping } from '@nocobase/config/providers/env';
 
 import type { AppRuntimeContext } from '../runtime/definition.js';
 import {
+  isFixedPath,
+  isSecret,
+  matchesConfigPath,
   own,
   type ConfigRuleDeclarations,
   type ConfigRules,
@@ -38,6 +41,8 @@ export type ConfigValidator<T> = (
 
 /** Documentation for a dotted field path relative to its section. */
 export interface AppConfigField {
+  /** Exempt this exact scalar from name-based masking for administrators. Explicit secret rules still win. */
+  readonly secret?: false;
   /** Editor type for a scalar without a default value. Validation still belongs to the section. */
   readonly type?: 'string' | 'number' | 'boolean';
   readonly description?: string;
@@ -71,6 +76,20 @@ export interface AppConfigRules extends ConfigRules {
   readonly variantConflicts: readonly string[];
   readonly public: readonly string[];
   readonly env?: Readonly<Record<string, EnvironmentMapping>>;
+}
+
+/** A leaf that may be shown even under a secret-looking name. Only public paths reach anonymous browsers. */
+export function isVisibleConfigLeaf(
+  rules: AppConfigRules,
+  path: string,
+): boolean {
+  return (
+    ((rules.fields &&
+      isFixedPath(path) &&
+      own(rules.fields, path)?.secret === false) ||
+      rules.public.some((pattern) => matchesConfigPath(pattern, path))) &&
+    !isSecret(rules, path)
+  );
 }
 
 /** Older factories can still contribute validation, public paths and environment mappings. */

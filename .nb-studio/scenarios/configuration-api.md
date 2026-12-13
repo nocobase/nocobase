@@ -5,6 +5,11 @@ function: Runtime configuration API and store commands
 ```json
 [
   {
+    "key": "configuration-api.cli-sign-in",
+    "title": "An operator checks password sign-in settings from the command line",
+    "expected": "`config get auth` lists enabled, disableSignUp and autoSignIn separately with their actual values or null when unset. Credentials stay masked."
+  },
+  {
     "key": "configuration-api.optional-scalar",
     "title": "An administrator sets and resets an optional API timeout",
     "expected": "The unset timeout appears with a null value. Saving a valid duration shows it as pending restart and resetting it removes the override."

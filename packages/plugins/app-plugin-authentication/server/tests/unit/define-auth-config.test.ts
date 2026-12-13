@@ -44,8 +44,7 @@ describe('defineAuthConfig', () => {
     expect(issues).toEqual([
       expect.objectContaining({
         level: 'warning',
-        // An unpublished path below a secret-looking name is named by that name, as the items name it.
-        path: 'auth.emailAndPassword',
+        path: 'auth.emailAndPassword.autoSignIn',
         fix: expect.stringContaining('server/config/auth.ts or config.yml'),
       }),
     ]);
@@ -77,9 +76,26 @@ describe('defineAuthConfig', () => {
     expect(config.publicValues()).toEqual({
       auth: { emailAndPassword: { enabled: true, disableSignUp: true } },
     });
-    // Configuration snapshots show the same published switches instead of masking the whole group.
     expect(config.desired()).toMatchObject({
-      auth: { emailAndPassword: { enabled: true, disableSignUp: true } },
+      auth: {
+        emailAndPassword: {
+          enabled: true,
+          disableSignUp: true,
+          autoSignIn: true,
+        },
+        secret: '[redacted]',
+      },
+    });
+    expect(
+      config
+        .items()
+        .find(({ path }) => path === 'auth.emailAndPassword.autoSignIn'),
+    ).toMatchObject({
+      type: 'boolean',
+      secret: false,
+      value: true,
+      baseValue: true,
+      apply: 'restart',
     });
     expect(config.isSensitive('auth.emailAndPassword.disableSignUp')).toBe(
       false,

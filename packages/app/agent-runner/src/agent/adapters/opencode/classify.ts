@@ -6,7 +6,7 @@
  * provider types come from its provider error taxonomy (`provider.auth`,
  * `provider.rate-limit`, `provider.quota`, `provider.transport`, ...).
  */
-import { classifyProviderAvailability } from '../classify.ts';
+import { classifyProviderAvailability, usageExhausted } from '../classify.ts';
 import type { FailureReason } from '../types.ts';
 import { messageOf } from './util.ts';
 
@@ -51,7 +51,10 @@ const TEXT_RULES: readonly (readonly [RegExp, FailureReason])[] = [
     /insufficient_quota|billing|quota|credit balance|out of credits/i,
     'toolQuota',
   ],
-  [/rate.?limit|\bstatus(?: code)? 429\b|too many requests/i, 'toolRateLimit'],
+  [
+    /rate.?limit|\b(?:status(?: code)?|HTTP) 429\b|^429\b|too many requests/i,
+    'toolRateLimit',
+  ],
   [
     /ENOENT|EACCES|spawn|exited with code|killed by signal|server (exited|stopped)|event stream/i,
     'toolProcess',
@@ -66,6 +69,8 @@ function classify(signal: OpencodeFailureSignal): ClassifiedFailure {
 
   if (signal.aborted || signal.errorType === 'aborted')
     return { reason: 'cancelled', message };
+
+  if (usageExhausted(message)) return { reason: 'toolQuota', message };
 
   const status = signal.status;
   const availability = classifyProviderAvailability(text, status);
