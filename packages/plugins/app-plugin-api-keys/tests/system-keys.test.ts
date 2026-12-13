@@ -55,6 +55,18 @@ const BASE_URL = 'http://localhost/api/auth';
 const PASSWORD = 'password-at-least-8';
 const DAY = 86_400_000;
 
+const directory = { type: 'user', id: '*' };
+const accountActions = [
+  'invite',
+  'create',
+  'update',
+  'disable',
+  'delete',
+  'enable',
+  'assign-role',
+  'reset-password',
+  'revoke-sessions',
+];
 const orders = { type: 'settings', id: 'orders' } as const;
 const readOrders = {
   grants: [{ resource: orders, actions: [{ action: 'read' }] }],
@@ -176,7 +188,14 @@ describe('system keys', () => {
       actions: [{ name: 'read' }, { name: 'update' }],
     });
     registerApiKeySettings(authz);
-    // A type without items whose one action is a person's only, as the users plugin registers accounts.
+    authz.resourceTypes.add({
+      type: 'user',
+      actions: [
+        { name: 'read', risk: 'sensitive' },
+        ...accountActions.map((name) => ({ name, humanOnly: 'People only' })),
+      ],
+    });
+    // A type without items and with an unmarked action must not get a wildcard grant.
     authz.resourceTypes.add({
       type: 'account',
       actions: [{ name: 'manage', humanOnly: 'People only' }, { name: 'read' }],
@@ -363,6 +382,86 @@ describe('system keys', () => {
       await call('/systemApiKeys/' + id, adminCookie, 'DELETE');
     }
   });
+
+  it('offers sensitive directory reads only when held and never in a template', async () => {
+    const grantable = async (cookie: string) => {
+      const response = await call('/apiKeys/grantable', cookie);
+      expect(response.status).toBe(200);
+      return (
+        (await response.json()) as {
+          data: Awaited<ReturnType<typeof keys.grantable>>;
+        }
+      ).data;
+    };
+    await authz.permissionSets.update('staff', {
+      key: 'staff',
+      grants: [authz.settings.grant('personalApiKeys', ['create'])],
+    });
+    try {
+      const member = await grantable(memberCookie);
+      expect(
+        member.grants.some(({ resource }) => resource.type === 'user'),
+      ).toBe(false);
+      const read = { resource: directory, actions: [{ action: 'read' }] };
+      const denied = await call('/apiKeys', memberCookie, 'POST', {
+        name: 'directory',
+        expiresInDays: 7,
+        permissions: { grants: [read] },
+      });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({
+        error: { reason: 'KEY_SCOPE_EXCEEDS_YOURS' },
+      });
+
+      await authz.permissionSets.update('staff', {
+        key: 'staff',
+        grants: [read],
+      });
+      for (const cookie of [adminCookie, memberCookie]) {
+        const view = await grantable(cookie);
+        expect(view.unrestricted).toBe(cookie === adminCookie);
+        expect(
+          view.grants.find(({ resource }) => resource.type === 'user')?.actions,
+        ).toMatchObject([
+          { action: 'read', humanOnly: null, risk: 'sensitive' },
+          ...accountActions.map((action) => ({
+            action,
+            humanOnly: 'People only',
+          })),
+        ]);
+        const template = view.templates.find(({ id }) => id === 'read-only');
+        expect(
+          template?.permissions.grants.some(
+            ({ resource }) => resource.type === 'user',
+          ),
+        ).toBe(false);
+      }
+    } finally {
+      await authz.permissionSets.update('staff', {
+        key: 'staff',
+        grants: [authz.settings.grant('orders', ['read'])],
+      });
+    }
+  });
+
+  it.each(accountActions)(
+    'refuses user/%s on both personal and system keys',
+    async (action) => {
+      for (const path of ['/apiKeys', '/systemApiKeys']) {
+        const response = await call(path, adminCookie, 'POST', {
+          name: 'admin',
+          expiresInDays: 7,
+          permissions: {
+            grants: [{ resource: directory, actions: [{ action }] }],
+          },
+        });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+          error: { reason: 'KEY_ACTION_HUMAN_ONLY' },
+        });
+      }
+    },
+  );
 
   it('shows someone who holds everything the person-only actions of a type without items, and refuses them to a key', async () => {
     const admin = await keys.grantable(adminId);

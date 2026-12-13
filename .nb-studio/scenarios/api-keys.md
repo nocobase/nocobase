@@ -1,5 +1,5 @@
 ---
-function: 个人 API 密钥
+function: Personal and system API keys
 ---
 
 ```json
@@ -14,6 +14,18 @@ function: 个人 API 密钥
     "key": "api-keys.create",
     "title": "用户以所选权限新建个人密钥",
     "expected": "签发的密钥可以读取其权限范围内的资源。手机宽度（390px）下，个人 API 密钥标题旁的新建入口只显示加号，读屏名称为「新建密钥」；桌面宽度显示加号和文字。",
+    "permission": true
+  },
+  {
+    "key": "api-keys.directory-grant",
+    "title": "A key creator chooses whether to share the user directory",
+    "expected": "On personal and system keys, View users is labeled Sensitive and starts unchecked. A creator with directory access can select it manually. Neither Everything I can do nor Read only selects it. All nine account management actions are locked as People only. A creator without directory access cannot grant it.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.directory-read",
+    "title": "An integration looks up users and their roles with a personal or system key",
+    "expected": "Only an explicitly authorized key can read the directory, profiles, options, and user scope previews for the caller. The directory includes role memberships and no sign-in secrets. Account changes and scope previews for another person are denied.",
     "permission": true
   },
   {

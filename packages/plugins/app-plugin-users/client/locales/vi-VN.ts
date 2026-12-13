@@ -231,7 +231,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   humanOnly: {
     manageAccounts:
-      'Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.',
+      'Chỉ người đã đăng nhập mới có thể thay đổi tài khoản. Khóa API chỉ có thể đọc danh bạ người dùng khi được cấp quyền rõ ràng.',
   },
   page: {
     roles: 'Vai trò',

@@ -577,6 +577,7 @@ describe('role permission workspace', () => {
     const users = page(enUS.settings.users)!.objects[0]!;
     expect(users.actions[0]).toMatchObject({
       label: enUS.settings.readUsers,
+      risk: 'sensitive',
       view: true,
     });
     expect(
