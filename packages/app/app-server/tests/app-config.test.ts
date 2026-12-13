@@ -1173,6 +1173,68 @@ describe('runtime configuration', () => {
     }
   });
 
+  it('discovers optional fixed leaves, reloads overrides and resets to absence', async () => {
+    const { config, store } = await fixture();
+    const options = defineAppConfig({
+      defaults: {},
+      writable: [
+        'nested.flag',
+        'blocked',
+        'entries.*',
+        'profiles.main.remote',
+        'profiles.new.size',
+      ],
+      readonly: ['blocked'],
+      fields: { 'nested.flag': { type: 'boolean' }, hint: { type: 'string' } },
+      apply: 'live',
+      liveMode: 'read-on-use',
+      variants: { 'profiles.*': { by: 'driver', fields: { local: ['size'] } } },
+    });
+    config.defineSections(new Map([['options', options.rules!]]));
+    config.mergeDefaults({
+      options: { profiles: { main: { driver: 'local' } } },
+    });
+    await config.attachStore(store);
+    const item = () =>
+      config.items().find(({ path }) => path === 'options.nested.flag');
+    expect(item()).toMatchObject({
+      type: 'boolean',
+      value: null,
+      editable: true,
+    });
+    expect(config.items()).toContainEqual(
+      expect.objectContaining({
+        path: 'options.hint',
+        editable: false,
+        value: null,
+      }),
+    );
+    for (const path of [
+      'blocked',
+      'entries.new',
+      'profiles.main.remote',
+      'profiles.new.size',
+    ])
+      expect(config.canWriteToStore(`options.${path}`)).toBe(false);
+    const path = 'options.nested.flag';
+    const write = await config.update([{ op: 'set', path, value: false }], {
+      expectedRevision: config.status().revision,
+    });
+    expect(write.takesEffect).toBe('now');
+    await config.reload();
+    expect(config.get(path)).toBe(false);
+    expect(item()).toMatchObject({ stored: true, value: false });
+    await config.update([{ op: 'unset', path }], {
+      expectedRevision: write.revision,
+    });
+    expect(config.get(path)).toBeUndefined();
+    expect(item()).toMatchObject({
+      stored: false,
+      value: null,
+      editable: true,
+    });
+  });
+
   it('rejects forbidden changes before writing and keeps the running snapshot on invalid reload', async () => {
     const { config, store, deployment } = await fixture();
     const { revision } = await store.read();

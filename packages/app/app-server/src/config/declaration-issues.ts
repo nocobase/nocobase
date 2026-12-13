@@ -1,6 +1,7 @@
 import {
   configValueAt,
   isConfigMapping,
+  isFixedPath,
   overlapsSecret,
   matchApply,
   matchesConfigPath,
@@ -65,6 +66,7 @@ export function declarationIssues(
       matchesConfigPath(pattern, path),
     );
     if (matches.length === 0) {
+      if (isFixedPath(pattern)) continue;
       add(
         'warning',
         pattern,
@@ -121,6 +123,9 @@ export function missingSubscriptionIssues(
       continue;
     const entries = [...configEntries(configValueAt(current, section))];
     if (
+      rules.writable.some(
+        (path) => isFixedPath(path) && matchApply(rules, path) === 'live',
+      ) ||
       entries.some(
         ([path, value]) =>
           !isConfigMapping(value) && matchApply(rules, path) === 'live',
