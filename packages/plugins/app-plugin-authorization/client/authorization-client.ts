@@ -20,7 +20,8 @@ export interface AuthorizationCheck {
  * A check, or `'unrestricted'` to require unrestricted access, such as root's.
  * Nothing grants `'unrestricted'`; it holds only when the snapshot is unrestricted.
  */
-export type AuthorizationRequirement = AuthorizationCheck | 'unrestricted';
+type Check = AuthorizationCheck | 'unrestricted';
+export type AuthorizationRequirement = Check | readonly Check[];
 
 export interface PermissionGrantAction {
   action: string;
@@ -341,16 +342,16 @@ export class AuthorizationClient {
   /** Whether the session's snapshot permits the check. */
   async can(requirement: AuthorizationRequirement): Promise<boolean> {
     const snapshot = await this.snapshot();
-    if (snapshot.unrestricted) return true;
-    if (requirement === 'unrestricted') return false;
-    const { resource, action } = requirement;
-    return snapshot.permissions.some(
-      (permission) =>
+    const allows = (check: Check): boolean => {
+      if (check === 'unrestricted') return snapshot.unrestricted;
+      const {resource,action} = check;
+      const matches = (permission: AuthorizationSnapshot['permissions'][number]) =>
         permission.resource.type === resource.type &&
-        (permission.resource.id === '*' ||
-          permission.resource.id === resource.id) &&
-        permission.actions.includes(action),
-    );
+        (permission.resource.id === '*' || permission.resource.id === resource.id) &&
+        permission.actions.includes(action);
+      return snapshot.unrestricted || snapshot.permissions.some(matches);
+    };
+    return typeof requirement === 'string' || 'resource' in requirement ? allows(requirement) : requirement.some(allows);
   }
 
   /** `GET authorization/permissions`, cached until `invalidate()`. */

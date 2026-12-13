@@ -34,7 +34,7 @@ const application = resolveAppClientContributions([
     routes: createApplicationRoutes(),
   },
 ]);
-const pages = flatten(application.routes).filter(
+const pages = flatten(application.routes).flatMap(route => (typeof route.authz === 'object' && !('resource' in route.authz) ? route.authz : [route.authz]).map(authz => ({...route, authz}))).filter(
   (route) =>
     route.source === 'application' &&
     route.componentLoader &&

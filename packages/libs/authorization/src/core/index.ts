@@ -1,3 +1,4 @@
+export { actionAccess, pageAccess, type AccessCheck } from './access.js';
 export {
   Authorization,
   createAuthorization,

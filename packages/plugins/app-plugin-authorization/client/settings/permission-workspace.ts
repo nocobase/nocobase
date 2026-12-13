@@ -19,7 +19,7 @@ import type {
 } from './page-catalog.js';
 import type { PermissionWorkspaceSelection } from './workspace-selection.js';
 import {
-  configurationResources,
+  configurationResources, routeChecks,
   pagePermissionTitle,
   type PagePermissionTitles,
 } from './page-permissions.js';
@@ -188,10 +188,9 @@ function routeResources(
   const visit = (item: AppClientRegisteredRoute, root: boolean): void => {
     if (!root && skipNavigation && item.navigation && item.componentLoader)
       return;
-    if (item.componentLoader && typeof item.authz === 'object') {
-      const key = resourceKey(item.authz.resource);
-      if (!found.has(key))
-        found.set(key, { ...item.authz.resource, action: item.authz.action });
+    for(const { resource,action } of routeChecks(item)){
+      const key=resourceKey(resource);
+      if(!found.has(key)) found.set(key,{...resource,action});
     }
     for (const child of item.children ?? []) visit(child, false);
   };
@@ -596,14 +595,9 @@ export function permissionWorkspace(
   const pageTitles = new Map<string, LocalizedText>();
   const collectTitles = (items: readonly AppClientRegisteredRoute[]): void => {
     for (const route of items) {
-      if (
-        route.componentLoader &&
-        typeof route.authz === 'object' &&
-        route.authz.resource.type === 'page'
-      ) {
-        const title = pagePermissionTitle(route, titles);
-        if (title && !pageTitles.has(route.authz.resource.id))
-          pageTitles.set(route.authz.resource.id, title);
+      for(const {resource} of routeChecks(route)){
+        const title = pagePermissionTitle(route,titles);
+        if(resource.type === 'page' && title && !pageTitles.has(resource.id)) pageTitles.set(resource.id,title);
       }
       collectTitles(route.children ?? []);
     }
@@ -635,23 +629,16 @@ export function permissionWorkspace(
     const related = new Set<string>();
     const remainingPages = new Set(pages);
     for (const route of routes) {
-      const page =
-        route.componentLoader &&
-        typeof route.authz === 'object' &&
-        route.authz.resource.type === 'page'
-          ? route.authz.resource.id
-          : undefined;
-      // A descendant can inherit the same grant. It must not reintroduce an inferred object for that grant.
-      const infer = page !== undefined && remainingPages.delete(page);
+      const inferred = routeChecks(route).flatMap(({resource}) => resource.type === 'page' && remainingPages.delete(resource.id) ? [resource.id] : []);
       const declared =
         selection.pages && Object.hasOwn(selection.pages, route.name)
           ? selection.pages[route.name]
           : undefined;
       businessIds(
-        declared ? declared.primary : infer ? [page] : undefined,
+        declared ? declared.primary : inferred,
       ).forEach((id) => primary.add(id));
       // Objects the server declares as used on this page, unless the application maps the page itself.
-      if (!declared && infer) usedOnPage(page).forEach((id) => primary.add(id));
+      if (!declared) inferred.flatMap(usedOnPage).forEach((id) => primary.add(id));
       businessIds(declared?.related).forEach((id) => related.add(id));
     }
     for (const id of primary) related.delete(id);
@@ -722,15 +709,7 @@ export function permissionWorkspace(
     });
   const businessNavigation = pageCatalog.navigation.filter(
     (item) =>
-      !(
-        typeof item.route.authz === 'object' &&
-        configuration.has(
-          JSON.stringify([
-            item.route.authz.resource.type,
-            item.route.authz.resource.id,
-          ]),
-        )
-      ),
+      !routeChecks(item.route).some(({resource}) => configuration.has(JSON.stringify([resource.type, resource.id]))),
   );
   // Top-level pages and groups are listed as the sidebar shows them, without a group around the top-level pages.
   for (const item of businessNavigation) menus.push(...branch([item]));
@@ -803,14 +782,9 @@ export function permissionWorkspace(
   const outside: PermissionMenuNode[] = [];
   const visitOutside = (items: readonly AppClientRegisteredRoute[]): void => {
     for (const route of items) {
-      if (
-        route.componentLoader &&
-        typeof route.authz === 'object' &&
-        route.authz.resource.type === 'page' &&
-        !seenPages.has(route.authz.resource.id) &&
-        !configuration.has(JSON.stringify(['page', route.authz.resource.id]))
-      ) {
-        const page = route.authz.resource.id;
+      for (const {resource} of routeChecks(route)){
+        const page = resource.id;
+        if(resource.type !== 'page' || seenPages.has(page) || configuration.has(JSON.stringify(['page', page]))) continue;
         const id = `page:${page}`;
         seenPages.add(page);
         menuPages.set(id, [page]);

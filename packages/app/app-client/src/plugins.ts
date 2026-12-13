@@ -1,3 +1,4 @@
+export { actionAccess, pageAccess } from '@nocobase/authorization/core';
 import type { LocalesContribution } from '@nocobase/i18n';
 import type { ServiceProviderLifecycle } from '@nocobase/service-provider';
 import {
@@ -54,6 +55,10 @@ export type AppClientRouteLayout = 'none' | 'fullWidth';
  */
 export type AppClientRouteAuthz =
   | 'skip'
+  | AppClientRouteAuthzCheck
+  | readonly AppClientRouteAuthzCheck[];
+
+export type AppClientRouteAuthzCheck =
   | 'unrestricted'
   | {
       readonly resource: { readonly type: string; readonly id: string };
@@ -1777,7 +1782,9 @@ function normalizeRouteAuthz(
   if (value !== undefined) {
     if (!isPage)
       throw new Error(`Client route group "${id}" cannot declare authz.`);
-    if (value === 'skip' || value === 'unrestricted') return value;
+    if (value === 'skip') return value;
+    const normalize = (value: AppClientRouteAuthzCheck): AppClientRouteAuthzCheck => {
+    if (value === 'unrestricted') return value;
     if (
       !value ||
       typeof value !== 'object' ||
@@ -1798,6 +1805,12 @@ function normalizeRouteAuthz(
       resource: Object.freeze({ ...value.resource }),
       action: value.action,
     });
+    };
+    if (typeof value === 'object' && value && !('resource' in value) && Array.isArray(value)) {
+      if (!value.length) throw new Error(`Client route "${id}" requires a nonempty authz array.`);
+      return Object.freeze(Array.from(value, normalize));
+    }
+    return normalize(value as AppClientRouteAuthzCheck);
   }
   if (!isPage) return 'skip';
   if (context.ancestorAuthz !== undefined) return context.ancestorAuthz;

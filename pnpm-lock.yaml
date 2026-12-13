@@ -850,6 +850,9 @@ importers:
       '@nocobase/api-client':
         specifier: workspace:^
         version: link:../../libs/api-client
+      '@nocobase/authorization':
+        specifier: workspace:^
+        version: link:../../libs/authorization
       '@nocobase/realtime':
         specifier: workspace:^
         version: link:../../libs/realtime

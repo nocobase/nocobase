@@ -208,6 +208,7 @@ export class Authorization {
     resource: ResourceRef,
     action: string,
   ): AuthorizationTitle | undefined {
+    if (resource.type === 'page') return 'Page access requires a person';
     return this.resourceTypes.action(resource, action)?.humanOnly;
   }
 
@@ -261,11 +262,11 @@ export class Authorization {
     // The human-only check comes first, so such an action is always refused with the same reason.
     const outOfScope = (input: AuthorizationCheckRequest<unknown>) => {
       const scope = identity.keyScope;
-      if (!scope) return undefined;
+      if (!scope && identity.principal.type !== 'agent') return undefined;
       const reason = this.humanOnly(input.resource, input.action);
       if (reason !== undefined)
-        return humanOnlyDenial(scope, input.resource, input.action, reason);
-      return this.keyScopeAllows(scope, input.resource, input.action)
+        return humanOnlyDenial(scope?.keyId ?? identity.principal.id, input.resource, input.action, reason);
+      return !scope || this.keyScopeAllows(scope, input.resource, input.action)
         ? undefined
         : keyScopeDenial(scope, input.resource, input.action);
     };
@@ -666,7 +667,7 @@ function keyScopeDenial(
 
 /** The decision for an action no credential may hold. */
 function humanOnlyDenial(
-  scope: KeyScope,
+  keyId: string,
   resource: ResourceRef,
   action: string,
   reason: AuthorizationTitle,
@@ -676,8 +677,8 @@ function humanOnlyDenial(
     reasons: [
       {
         code: 'KEY_HUMAN_ONLY',
-        message: `${resource.type}:${resource.id}.${action} is a person's only; the credential ${scope.keyId} may not take it`,
-        details: { keyId: scope.keyId, reason },
+        message: `${resource.type}:${resource.id}.${action} is a person's only; the credential ${keyId} may not take it`,
+        details: { keyId, reason },
       },
     ],
   };

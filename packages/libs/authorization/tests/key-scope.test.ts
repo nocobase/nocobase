@@ -147,27 +147,14 @@ describe('key scopes', () => {
     ).resolves.toBe(false);
   });
 
-  it('narrows a superuser to the scope', async () => {
-    const authz = setup([], true).for({
-      principal: alice,
-      keyScope: scope([
-        { resource: { type: 'page', id: 'reports' }, actions: ['access'] },
-      ]),
-    });
-
-    await expect(
-      authz.can({
-        resource: { type: 'page', id: 'reports' },
-        action: 'access',
-      }),
-    ).resolves.toBe(true);
-    await expect(authz.can(billingRead)).resolves.toBe(false);
-    await expect(authz.snapshot()).resolves.toEqual({
-      unrestricted: false,
-      permissions: [
-        { resource: { type: 'page', id: 'reports' }, actions: ['access'] },
-      ],
-    });
+  it('denies pages even to a scoped or unscoped root key or an agent', async () => {
+    const authz = setup([],true);
+    const page = {resource:{type:'page',id:'reports'},action:'access'};
+    const allowed=scope([{resource:page.resource,actions:['access']}]);
+    for(const identity of [{principal:alice,keyScope:allowed},{principal:alice,keyScope:{...allowed,permissions:null}},{principal:{type:'agent',id:'agent'}}]){
+      await expect(authz.for(identity).authorize(page)).resolves.toMatchObject({effect:'deny', reasons:[{code:'KEY_HUMAN_ONLY'}]});
+    }
+    await expect(authz.for({principal:alice,keyScope:allowed}).snapshot()).resolves.toEqual({unrestricted:false,permissions:[]});
   });
 
   it('keeps only the covered actions in the snapshot', async () => {
