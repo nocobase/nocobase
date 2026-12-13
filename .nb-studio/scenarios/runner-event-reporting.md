@@ -5,6 +5,18 @@ function: Runner 运行事件上报
 ```json
 [
   {
+    "key": "runner-event-reporting.usage-exhausted",
+    "title": "查看免费用量耗尽的运行原因",
+    "expected": "即使服务商同时返回 429，运行历史也将免费用量已达上限显示为额度用完。",
+    "requires": ["runner"]
+  },
+  {
+    "key": "runner-event-reporting.transient-throttle",
+    "title": "在短时限流后继续运行",
+    "expected": "服务商仅返回请求过多时，同一次运行退避后重试，服务恢复后运行完成。",
+    "requires": ["runner"]
+  },
+  {
     "key": "runner-event-reporting.long-acp-command",
     "title": "执行包含长 Shell 命令的 ACP 任务",
     "expected": "运行历史持续更新并显示任务已完成，打开缩短标题的工具调用可以查看完整命令。",
