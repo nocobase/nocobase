@@ -16,101 +16,91 @@ import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 
 import type {
   ConfigApiFailure,
-  ConfigChange,
-  ConfigItem,
   ConfigUpdateResult,
   RestartScope,
-  TakesEffect,
 } from '../../lib/api.js';
+import { formatValue, titleOf, type Translate } from '../../lib/format.js';
 import {
-  currentValue,
-  formatValue,
-  titleOf,
-  type Translate,
-} from '../../lib/format.js';
+  overallOf,
+  verdictOf,
+  type RestartTarget,
+  type Review,
+} from './review.js';
 
-/** The effect the dry run reports for one path, falling back to how the item applies. */
-function verdictOf(
-  path: string,
-  item: ConfigItem | undefined,
-  result: ConfigUpdateResult,
-): TakesEffect {
-  if (result.shadowed.some((entry) => entry.path === path)) return 'shadowed';
-  if (result.pendingRestartAll.includes(path)) return 'restartAll';
-  if (result.pendingRestart.includes(path)) return 'restart';
-  if (result.applied.includes(path)) return 'now';
-  if (item?.apply === 'restart-all') return 'restartAll';
-  if (item?.apply === 'restart') return 'restart';
-  return 'now';
-}
-
-/** The dry run's answer, change by change, before the changes are written. */
+/** The dry run's answer, change by change, before exactly these changes are written. */
 export function SaveDialog({
   open,
-  revision,
-  changes,
-  items,
+  review,
+  stale,
+  checking,
   preview,
   saving,
   failure,
   onClose,
   onConfirm,
+  onRecheck,
   onRefresh,
   t,
 }: {
   readonly open: boolean;
-  readonly revision: string;
-  readonly changes: readonly ConfigChange[];
-  readonly items: ReadonlyMap<string, ConfigItem>;
+  /** The changes and revision the dry run checked; the dialog shows and saves these, never later edits. */
+  readonly review: Review | undefined;
+  /** The drafts or the store revision changed since the dry run. */
+  readonly stale: boolean;
+  readonly checking: boolean;
   readonly preview: ConfigUpdateResult | undefined;
   readonly saving: boolean;
   readonly failure: ConfigApiFailure | undefined;
   readonly onClose: () => void;
   readonly onConfirm: () => void;
+  readonly onRecheck: () => void;
   readonly onRefresh: () => void;
   readonly t: Translate;
 }): ReactElement {
   const conflict = failure?.reason === 'CONFIG_REVISION_CONFLICT';
+  const entries = review?.entries ?? [];
+  const overall = preview ? overallOf(entries, preview) : undefined;
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-xl'>
         <DialogHeader>
           <DialogTitle>{t('save.title')}</DialogTitle>
           <DialogDescription>
-            {t('save.description', { revision, count: changes.length })}
+            {t('save.description', {
+              revision: review?.revision ?? '',
+              count: entries.length,
+            })}
           </DialogDescription>
         </DialogHeader>
-        {preview && (
-          <Alert
-            className={
-              preview.takesEffect === 'now' ? '' : 'border-amber-500/40'
-            }
-          >
-            {preview.takesEffect === 'now' ? (
+        {overall && (
+          <Alert className={overall === 'now' ? '' : 'border-amber-500/40'}>
+            {overall === 'now' ? (
               <Check aria-hidden />
             ) : (
               <AlertTriangle aria-hidden />
             )}
-            <AlertTitle>{t(`save.effect.${preview.takesEffect}`)}</AlertTitle>
+            <AlertTitle>{t(`save.effect.${overall}`)}</AlertTitle>
           </Alert>
         )}
         <ul className='space-y-2'>
-          {changes.map((change) => {
-            const item = items.get(change.path);
-            const secret = item?.secret ?? false;
-            const verdict = preview
-              ? verdictOf(change.path, item, preview)
-              : undefined;
+          {entries.map((entry) => {
+            const { change, secret } = entry;
+            const verdict = preview ? verdictOf(entry, preview) : undefined;
+            // A secret is never shown, not even what was typed: only that it changes.
             const next =
               change.op === 'unset'
                 ? secret
                   ? t('item.empty')
-                  : formatValue(item?.baseValue, false, t)
+                  : formatValue(entry.after, false, t)
                 : secret
                   ? t('save.secretChanged')
-                  : formatValue(change.value, false, t);
+                  : formatValue(entry.after, false, t);
             return (
-              <li key={change.path} className='rounded-lg border p-2.5 text-sm'>
+              <li
+                key={change.path}
+                data-path={change.path}
+                className='rounded-lg border p-2.5 text-sm'
+              >
                 <div className='flex flex-wrap items-center justify-between gap-2'>
                   <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
                     <span className='font-medium'>
@@ -133,11 +123,7 @@ export function SaveDialog({
                     {change.op === 'unset' ? t('save.unset') : t('save.set')}:
                   </span>
                   <span className='font-mono line-through'>
-                    {formatValue(
-                      item ? currentValue(item) : undefined,
-                      secret,
-                      t,
-                    )}
+                    {formatValue(entry.before, secret, t)}
                   </span>
                   <span>→</span>
                   <span className='font-mono font-semibold text-foreground'>
@@ -160,6 +146,23 @@ export function SaveDialog({
             <AlertDescription>{warning.message}</AlertDescription>
           </Alert>
         ))}
+        {stale && (
+          <Alert className='border-amber-500/40' role='alert'>
+            <AlertTriangle aria-hidden />
+            <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
+              <span>{t('save.stale')}</span>
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                disabled={checking}
+                onClick={onRecheck}
+              >
+                {t('save.recheck')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {failure && (
           <FailureAlert failure={failure} onRefresh={onRefresh} t={t} />
         )}
@@ -170,7 +173,7 @@ export function SaveDialog({
           </Button>
           <Button
             type='button'
-            disabled={!preview || saving || conflict}
+            disabled={!preview || stale || saving || checking || conflict}
             onClick={onConfirm}
           >
             <Check aria-hidden />
@@ -237,7 +240,7 @@ export function FailureAlert({
 /** The settings waiting for a restart, and which instances to restart. */
 export function RestartDialog({
   open,
-  pending,
+  targets,
   scope,
   onScope,
   restarting,
@@ -247,7 +250,7 @@ export function RestartDialog({
   t,
 }: {
   readonly open: boolean;
-  readonly pending: readonly ConfigItem[];
+  readonly targets: readonly RestartTarget[];
   readonly scope: RestartScope;
   readonly onScope: (scope: RestartScope) => void;
   readonly restarting: boolean;
@@ -264,32 +267,40 @@ export function RestartDialog({
           <DialogTitle>{t('restart.title')}</DialogTitle>
           <DialogDescription>{t('restart.description')}</DialogDescription>
         </DialogHeader>
-        {pending.length ? (
+        {targets.length ? (
           <ul className='space-y-2'>
-            {pending.map((item) => (
-              <li key={item.path} className='rounded-lg border p-2.5 text-sm'>
+            {targets.map(({ path, all, local }) => (
+              <li
+                key={path}
+                data-path={path}
+                className='rounded-lg border p-2.5 text-sm'
+              >
                 <div className='flex flex-wrap items-center justify-between gap-2'>
                   <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-                    <span className='font-medium'>{titleOf(item.path, t)}</span>
+                    <span className='font-medium'>{titleOf(path, t)}</span>
                     <code className='font-mono text-xs break-all text-muted-foreground'>
-                      {item.path}
+                      {path}
                     </code>
                   </div>
                   <Badge variant='outline'>
-                    {item.apply === 'restart-all'
-                      ? t('item.needsRestartAll')
-                      : t('item.needsRestart')}
+                    {all ? t('item.needsRestartAll') : t('item.needsRestart')}
                   </Badge>
                 </div>
-                <div className='mt-1 flex flex-wrap items-center gap-1 font-mono text-xs'>
-                  <span className='text-muted-foreground line-through'>
-                    {formatValue(item.value, item.secret, t)}
-                  </span>
-                  <span>→</span>
-                  <span className='font-semibold'>
-                    {formatValue(item.pendingValue, item.secret, t)}
-                  </span>
-                </div>
+                {local && local.pendingValue !== undefined ? (
+                  <div className='mt-1 flex flex-wrap items-center gap-1 font-mono text-xs'>
+                    <span className='text-muted-foreground line-through'>
+                      {formatValue(local.value, local.secret, t)}
+                    </span>
+                    <span>→</span>
+                    <span className='font-semibold'>
+                      {formatValue(local.pendingValue, local.secret, t)}
+                    </span>
+                  </div>
+                ) : (
+                  <p className='mt-1 text-xs text-muted-foreground'>
+                    {t('restart.remote')}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -297,6 +308,12 @@ export function RestartDialog({
           <p className='text-sm text-muted-foreground'>
             {t('restart.nothing')}
           </p>
+        )}
+        {targets.some((target) => target.all) && (
+          <Alert className='border-amber-500/40'>
+            <AlertTriangle aria-hidden />
+            <AlertDescription>{t('restart.allWarning')}</AlertDescription>
+          </Alert>
         )}
         <fieldset className='space-y-2'>
           <legend className='mb-2 text-sm font-medium'>
@@ -346,7 +363,7 @@ export function RestartDialog({
           </Button>
           <Button
             type='button'
-            disabled={restarting || unavailable}
+            disabled={restarting || unavailable || targets.length === 0}
             onClick={onConfirm}
           >
             <RotateCw aria-hidden />

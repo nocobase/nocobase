@@ -17,6 +17,8 @@ const jaJP: ConfigClientResource = {
       '値は次の順で適用されます：環境変数 > オンライン変更（store）> 設定ファイル（config.yml）> 組み込みのデフォルト。シークレットは表示されません。',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed:
+      '更新できませんでした。表示中の設定は以前に読み込んだものです。',
     refresh: '更新',
     loadFailed: '設定を読み込めませんでした。',
     retry: '再試行',
@@ -138,6 +140,8 @@ const jaJP: ConfigClientResource = {
     count_one: '{{count}} 件の未保存の変更',
     count_other: '{{count}} 件の未保存の変更',
     note: '変更はドライランで確認してからまとめて保存されます。',
+    stale:
+      '次の設定は以前と同じ形では提供されなくなりました。変更を取り消してください：{{paths}}',
     discard: '破棄',
     review: '確認して保存（{{count}}）',
     checking: '確認中…',
@@ -165,6 +169,9 @@ const jaJP: ConfigClientResource = {
     secretChanged: '新しいシークレット',
     audit:
       '監査ログにはパス、リビジョン、保存者が記録され、シークレットの値は記録されません。',
+    stale:
+      'チェック後に変更内容またはストアのリビジョンが変わりました。保存する前にもう一度チェックしてください。',
+    recheck: '再チェック',
     back: '編集に戻る',
     confirm: '保存',
     saving: '保存中…',
@@ -185,6 +192,9 @@ const jaJP: ConfigClientResource = {
     title: 'インスタンスを再起動して待機中の設定を反映',
     description:
       'デプロイ環境にアプリケーションインスタンスの再起動を要求します。',
+    remote: '再起動後の値は他のインスタンスだけが把握しています。',
+    allWarning:
+      'この再起動にはすべてのインスタンスの再起動が必要な設定が含まれるため、すべてのインスタンスが再起動されます。',
     nothing: '再起動待ちの設定はありません。',
     scope: '対象インスタンス',
     scopes: {
@@ -217,6 +227,8 @@ const jaJP: ConfigClientResource = {
     local: 'このプロセスのみ',
     unknown: '不明',
     restart: '再起動待ちのインスタンスを再起動',
+    staleData:
+      'インスタンスの状態を更新できませんでした。表示中の状態は以前に読み込んだものです。',
     unavailableTitle: 'このモードではインスタンス同期の状態はありません',
     unavailable:
       'インスタンスの状態を表示するには、APP_CONFIG_STORE=database のようにインスタンスを追跡する設定ストアが必要です。ここでの各設定は、このインスタンスの config.yml と環境変数から解決されています。',

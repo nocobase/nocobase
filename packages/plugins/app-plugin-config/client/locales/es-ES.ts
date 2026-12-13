@@ -18,6 +18,8 @@ const esES: ConfigClientResource = {
       'Los valores se combinan en este orden: variables de entorno > cambios en línea (store) > archivo de configuración (config.yml) > valores predeterminados integrados. Los secretos nunca se muestran.',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed:
+      'No se pudo actualizar. La configuración mostrada se cargó antes.',
     refresh: 'Actualizar',
     loadFailed: 'No se pudo cargar la configuración.',
     retry: 'Reintentar',
@@ -149,6 +151,8 @@ const esES: ConfigClientResource = {
     count_other: '{{count}} cambios sin guardar',
     count_many: '{{count}} cambios sin guardar',
     note: 'Los cambios se comprueban con una simulación antes de guardarse juntos.',
+    stale:
+      'Deshaz los cambios en ajustes que ya no se ofrecen como antes: {{paths}}',
     discard: 'Descartar',
     review: 'Comprobar y guardar ({{count}})',
     checking: 'Comprobando…',
@@ -176,6 +180,9 @@ const esES: ConfigClientResource = {
     secretChanged: 'nuevo secreto',
     audit:
       'El registro de auditoría guarda las rutas, la revisión y quién las guardó, nunca los valores secretos.',
+    stale:
+      'Los cambios o la revisión del almacén cambiaron después de la comprobación. Vuelve a comprobar antes de guardar.',
+    recheck: 'Volver a comprobar',
     back: 'Volver a editar',
     confirm: 'Guardar',
     saving: 'Guardando…',
@@ -195,6 +202,9 @@ const esES: ConfigClientResource = {
     title: 'Reiniciar instancias para aplicar los ajustes pendientes',
     description:
       'Solicita al despliegue que reinicie las instancias de la aplicación.',
+    remote: 'Su valor tras el reinicio solo lo conocen las otras instancias.',
+    allWarning:
+      'Este reinicio aplica un ajuste que requiere reiniciar todas las instancias, así que se reiniciarán todas.',
     nothing: 'Ningún ajuste está pendiente de reinicio.',
     scope: 'Qué instancias',
     scopes: {
@@ -227,6 +237,8 @@ const esES: ConfigClientResource = {
     local: 'solo este proceso',
     unknown: 'desconocido',
     restart: 'Reiniciar instancias pendientes',
+    staleData:
+      'No se pudo actualizar el estado de las instancias. El estado mostrado se cargó antes.',
     unavailableTitle:
       'No hay estado de sincronización de instancias en este modo',
     unavailable:

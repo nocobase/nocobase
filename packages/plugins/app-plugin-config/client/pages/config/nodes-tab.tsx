@@ -87,17 +87,38 @@ function majority(values: readonly string[]): string | undefined {
 /** Instance sync: whether every instance runs the latest stored configuration, and which wait for a restart. */
 export function NodesTab({
   status,
+  storeOn,
   canRestart,
   onRestart,
   locale,
   t,
 }: {
   readonly status: Loaded<ConfigClusterStatus>;
+  /** Whether the latest configuration list reports a store; without one, earlier node status no longer applies. */
+  readonly storeOn: boolean;
+  /** Whether the caller may restart and a setting waits for a restart on this or another online instance. */
   readonly canRestart: boolean;
   readonly onRestart: () => void;
   readonly locale: string;
   readonly t: Translate;
 }): ReactElement {
+  const failure = status.error ? readFailure(status.error) : undefined;
+  // Single-instance mode wins over anything loaded earlier: the status of a store that is off no longer holds.
+  if (!storeOn || failure?.reason === 'CONFIG_NODE_STATUS_UNAVAILABLE')
+    return (
+      <div className='rounded-lg border border-dashed p-6 text-sm'>
+        <div className='flex items-center gap-2 font-medium'>
+          <Info className='size-4' aria-hidden />
+          {t('nodes.unavailableTitle')}
+        </div>
+        <p className='mt-1 text-muted-foreground'>{t('nodes.unavailable')}</p>
+      </div>
+    );
+  const retry = (
+    <Button type='button' size='sm' variant='outline' onClick={status.reload}>
+      {t('page.retry')}
+    </Button>
+  );
   if (!status.data && status.loading)
     return (
       <div className='flex items-center gap-2 py-6 text-sm text-muted-foreground'>
@@ -105,38 +126,22 @@ export function NodesTab({
         {t('common.loading')}
       </div>
     );
-  if (!status.data) {
-    const failure = readFailure(status.error);
-    if (failure.reason === 'CONFIG_NODE_STATUS_UNAVAILABLE')
-      return (
-        <div className='rounded-lg border border-dashed p-6 text-sm'>
-          <div className='flex items-center gap-2 font-medium'>
-            <Info className='size-4' aria-hidden />
-            {t('nodes.unavailableTitle')}
-          </div>
-          <p className='mt-1 text-muted-foreground'>{t('nodes.unavailable')}</p>
-        </div>
-      );
+  if (!status.data)
     return (
       <Alert variant='destructive' role='alert'>
         <AlertTriangle aria-hidden />
         <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
           {t('nodes.loadFailed')}
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            onClick={status.reload}
-          >
-            {t('page.retry')}
-          </Button>
+          {retry}
         </AlertDescription>
       </Alert>
     );
-  }
   const cluster = status.data;
+  // Only online instances count: a restart does not reach one that is offline.
   const waiting = cluster.items.filter(
-    (node) => node.pendingRestart.length || node.pendingRestartAll.length,
+    (node) =>
+      node.online &&
+      (node.pendingRestart.length > 0 || node.pendingRestartAll.length > 0),
   ).length;
   const deploymentMajority = majority(
     cluster.items.map((node) => node.deploymentRevision),
@@ -145,6 +150,15 @@ export function NodesTab({
   const sharing = cluster.notifier.sharing;
   return (
     <div className='space-y-3'>
+      {failure && (
+        <Alert variant='destructive' role='alert'>
+          <AlertTriangle aria-hidden />
+          <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
+            {t('nodes.staleData')}
+            {retry}
+          </AlertDescription>
+        </Alert>
+      )}
       {cluster.warnings.map((warning) => (
         <Alert key={warning.code} className='border-amber-500/40'>
           <AlertTriangle aria-hidden />

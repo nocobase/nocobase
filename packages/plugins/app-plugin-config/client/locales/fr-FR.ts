@@ -18,6 +18,8 @@ const frFR: ConfigClientResource = {
       "Les valeurs se combinent dans cet ordre : variables d'environnement > modifications en ligne (store) > fichier de configuration (config.yml) > valeurs par défaut intégrées. Les secrets ne sont jamais affichés.",
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed:
+      'Impossible d’actualiser. La configuration affichée a été chargée auparavant.',
     refresh: 'Actualiser',
     loadFailed: "La configuration n'a pas pu être chargée.",
     retry: 'Réessayer',
@@ -153,6 +155,8 @@ const frFR: ConfigClientResource = {
     count_other: '{{count}} modifications non enregistrées',
     count_many: '{{count}} modifications non enregistrées',
     note: "Les modifications sont vérifiées par une simulation avant d'être enregistrées ensemble.",
+    stale:
+      'Annulez les modifications des paramètres qui ne sont plus proposés comme avant : {{paths}}',
     discard: 'Abandonner',
     review: 'Vérifier et enregistrer ({{count}})',
     checking: 'Vérification…',
@@ -181,6 +185,9 @@ const frFR: ConfigClientResource = {
     secretChanged: 'nouveau secret',
     audit:
       "Le journal d'audit enregistre les chemins, la révision et l'auteur de l'enregistrement, jamais les valeurs secrètes.",
+    stale:
+      'Les modifications ou la révision du stockage ont changé après la vérification. Vérifiez à nouveau avant d’enregistrer.',
+    recheck: 'Vérifier à nouveau',
     back: "Revenir à l'édition",
     confirm: 'Enregistrer',
     saving: 'Enregistrement…',
@@ -201,6 +208,10 @@ const frFR: ConfigClientResource = {
     title: 'Redémarrer les instances pour appliquer les paramètres en attente',
     description:
       "Demande au déploiement de redémarrer les instances de l'application.",
+    remote:
+      'Sa valeur après le redémarrage n’est connue que des autres instances.',
+    allWarning:
+      'Ce redémarrage applique un paramètre qui exige de redémarrer toutes les instances : elles redémarreront toutes.',
     nothing: "Aucun paramètre n'est en attente de redémarrage.",
     scope: 'Quelles instances',
     scopes: {
@@ -233,6 +244,8 @@ const frFR: ConfigClientResource = {
     local: 'ce processus uniquement',
     unknown: 'inconnu',
     restart: 'Redémarrer les instances en attente',
+    staleData:
+      'Impossible d’actualiser l’état des instances. L’état affiché a été chargé auparavant.',
     unavailableTitle:
       "Pas d'état de synchronisation des instances dans ce mode",
     unavailable:

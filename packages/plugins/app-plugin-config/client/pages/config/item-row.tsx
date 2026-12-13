@@ -25,8 +25,10 @@ export type Draft =
       /** What the user typed into an array field, kept while it is not a valid JSON array. */
       readonly text?: string;
       readonly invalid?: boolean;
+      /** Whether the setting was secret when the value was typed: such a value is never shown, whatever the list says later. */
+      readonly secret?: boolean;
     }
-  | { readonly op: 'unset' };
+  | { readonly op: 'unset'; readonly secret?: boolean };
 
 /** A value as an input holds it. */
 function inputText(value: unknown): string {
@@ -46,6 +48,8 @@ export function ItemRow({
   draft,
   options,
   expanded,
+  canEdit,
+  lockedReason,
   onToggle,
   onChange,
   onUndo,
@@ -56,6 +60,10 @@ export function ItemRow({
   readonly draft: Draft | undefined;
   readonly options: readonly string[] | undefined;
   readonly expanded: boolean;
+  /** Whether the caller may change settings at all: update permission and an enabled store. */
+  readonly canEdit: boolean;
+  /** Why nothing is editable when `canEdit` is off and the server still offered `set`. */
+  readonly lockedReason: 'noPermission' | 'storeDisabled';
   readonly onToggle: () => void;
   readonly onChange: (draft: Draft | undefined) => void;
   readonly onUndo: () => void;
@@ -65,8 +73,9 @@ export function ItemRow({
   const id = useId();
   const title = titleOf(item.path, t);
   const description = descriptionOf(item.path, t);
-  const canSet = item.actions.includes('set');
-  const canReset = item.actions.includes('reset');
+  // The server's actions say what the store accepts; the caller's permission and the store being on decide too.
+  const canSet = canEdit && item.actions.includes('set');
+  const canReset = canEdit && item.actions.includes('reset');
   const pending = item.status === 'pendingRestart';
   return (
     <div
@@ -134,7 +143,15 @@ export function ItemRow({
             t={t}
           />
         ) : (
-          <ReadOnlyValue id={id} item={item} t={t} />
+          <ReadOnlyValue
+            id={id}
+            item={
+              item.actions.includes('set')
+                ? { ...item, readonlyReason: lockedReason }
+                : item
+            }
+            t={t}
+          />
         )}
         <div className='flex flex-wrap items-start justify-between gap-2 text-xs text-muted-foreground'>
           <div className='min-w-0 break-words'>

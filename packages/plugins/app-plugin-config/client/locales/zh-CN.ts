@@ -17,6 +17,7 @@ const zhCN: ConfigClientResource = {
       '取值优先级：环境变量 > 在线修改（store）> 配置文件（config.yml）> 内置默认。密钥类值始终不显示。',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed: '刷新失败，当前显示的是之前加载的配置。',
     refresh: '刷新',
     loadFailed: '无法加载配置。',
     retry: '重试',
@@ -134,6 +135,7 @@ const zhCN: ConfigClientResource = {
     count_one: '{{count}} 项未保存的修改',
     count_other: '{{count}} 项未保存的修改',
     note: '修改会先经过预检，再一并保存。',
+    stale: '以下设置已不再按原样提供，请撤销对它们的修改：{{paths}}',
     discard: '放弃',
     review: '预检并保存（{{count}}）',
     checking: '预检中…',
@@ -157,6 +159,8 @@ const zhCN: ConfigClientResource = {
     unset: '恢复默认',
     secretChanged: '新密钥',
     audit: '审计日志会记录修改的路径、版本和保存人，但不会记录密钥值。',
+    stale: '预检后修改内容或存储版本已变化，请重新预检后再保存。',
+    recheck: '重新预检',
     back: '返回编辑',
     confirm: '保存',
     saving: '保存中…',
@@ -173,6 +177,8 @@ const zhCN: ConfigClientResource = {
   restart: {
     title: '重启实例以应用待生效的设置',
     description: '请求部署环境重启应用实例。',
+    remote: '重启后的值只有其他实例知道。',
+    allWarning: '本次重启包含需要重启所有实例的设置，所有实例都会重启。',
     nothing: '没有待重启的设置。',
     scope: '重启范围',
     scopes: {
@@ -201,6 +207,7 @@ const zhCN: ConfigClientResource = {
     local: '仅当前进程',
     unknown: '未知',
     restart: '重启待重启的实例',
+    staleData: '刷新节点状态失败，当前显示的是之前加载的状态。',
     unavailableTitle: '当前模式下无节点同步状态',
     unavailable:
       '实例状态需要能跟踪实例的配置存储，例如 APP_CONFIG_STORE=database。此处每项设置均根据本实例的 config.yml 和环境变量解析。',

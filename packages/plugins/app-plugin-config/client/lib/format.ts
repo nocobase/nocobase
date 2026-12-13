@@ -48,8 +48,14 @@ export function baseSourceText(item: ConfigItem, t: Translate): string {
     : t('item.builtIn');
 }
 
-/** The value an editor starts from: the value after a restart while one is waiting, else the running one. */
+/**
+ * The value a store write replaces, which an editor starts from: while an environment variable hides the store, the
+ * stored value (or, with none stored, the value without the store); otherwise the value after a restart while one is
+ * waiting, else the running one.
+ */
 export function currentValue(item: ConfigItem): unknown {
+  if (item.shadowedBy !== undefined)
+    return item.storeValue !== undefined ? item.storeValue : item.baseValue;
   return item.pendingValue !== undefined ? item.pendingValue : item.value;
 }
 

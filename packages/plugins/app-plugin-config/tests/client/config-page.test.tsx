@@ -1,5 +1,5 @@
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -585,4 +585,248 @@ it('warns about a local notifier, diverging instances and a secret an instance c
   expect(
     screen.getByRole('button', { name: 'Restart waiting instances' }),
   ).toBeInTheDocument();
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const isDryRun = (call: { json?: unknown }) =>
+  (call.json as { dryRun?: boolean } | undefined)?.dryRun === true;
+
+it('never shows a typed secret once its setting leaves the list, and refuses to send it', async () => {
+  let listed = ITEMS;
+  await renderPage((call) =>
+    call.method === 'GET' && call.path === 'config'
+      ? { data: listed, meta: meta() }
+      : defaultHandler(call),
+  );
+  await userEvent.type(
+    within(row('mailers.system.auth.password')).getByPlaceholderText(
+      /leave blank to keep/u,
+    ),
+    'n3w-pass',
+  );
+  listed = ITEMS.filter(
+    (entry) => entry.path !== 'mailers.system.auth.password',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await screen.findByText(
+      /no longer offered as they were: mailers\.system\.auth\.password/u,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  ).toBeDisabled();
+  expect(document.body.textContent).not.toContain('n3w-pass');
+});
+
+it('saves exactly what the dry run checked, and keeps drafts made while saving', async () => {
+  const dryRun = deferred<unknown>();
+  const write = deferred<unknown>();
+  const api = await renderPage((call) => {
+    if (call.method === 'PATCH' && isDryRun(call)) {
+      const value = (call.json as { changes: { value?: unknown }[] }).changes[0]
+        ?.value;
+      return value === 'debug'
+        ? dryRun.promise
+        : { data: { ...UPDATE, dryRun: true } };
+    }
+    if (call.method === 'PATCH') return write.promise;
+    return defaultHandler(call);
+  });
+  const select = within(row('logging.level')).getByRole('combobox');
+  await userEvent.selectOptions(select, 'debug');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  );
+  // The draft changes while the dry run of `debug` is still running.
+  fireEvent.change(select, { target: { value: 'warn' } });
+  dryRun.resolve({ data: { ...UPDATE, dryRun: true } });
+  const dialog = await screen.findByRole('dialog');
+  expect(
+    await within(dialog).findByText(/changed after the check/u),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Check again' }),
+  );
+  await vi.waitFor(() =>
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled(),
+  );
+  expect(within(dialog).getByText('warn')).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Back to editing' }),
+  );
+  // A draft made while the save is under way survives its success.
+  await userEvent.click(
+    within(row('acme.feature.enabled')).getByRole('switch'),
+  );
+  write.resolve({ data: UPDATE });
+  expect(await screen.findByText(/Saved revision #15/u)).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  ).toBeInTheDocument();
+  const writes = api.mock.calls
+    .map(([call]) => call)
+    .filter((call) => call.method === 'PATCH' && !isDryRun(call));
+  expect(writes).toEqual([
+    expect.objectContaining({
+      json: {
+        expectedRevision: '14',
+        changes: [{ op: 'set', path: 'logging.level', value: 'warn' }],
+      },
+    }),
+  ]);
+});
+
+it('offers no editor to someone without the update permission, whatever the list says', async () => {
+  permission.canUpdate = false;
+  await renderPage(defaultHandler);
+  expect(
+    screen.getByText('You can view the configuration but not change it'),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Reset to default' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Restart to apply' })).toBeNull();
+  expect(
+    within(row('logging.level')).getByText('View only'),
+  ).toBeInTheDocument();
+});
+
+it('restarts only for settings waiting on online instances, and says when every instance restarts', async () => {
+  const settled = ITEMS.map((entry) =>
+    entry.status === 'pendingRestart'
+      ? { ...entry, status: 'customized' as const, pendingValue: undefined }
+      : entry,
+  );
+  let nodes = [
+    { ...NODE, nodeId: 'web-1' },
+    {
+      ...NODE,
+      nodeId: 'web-2',
+      online: false,
+      pendingRestart: ['api.timeout'],
+    },
+  ];
+  const handler: Handler = (call) => {
+    if (call.path === 'config')
+      return {
+        data: settled,
+        meta: meta({ pendingRestart: [], pendingRestartAll: [] }),
+      };
+    if (call.path === 'config/status')
+      return { data: { ...STATUS, items: nodes } };
+    return defaultHandler(call);
+  };
+  await renderPage(handler, '/?tab=nodes');
+  await screen.findByText('web-2');
+  // Only an offline instance waits: nothing to restart.
+  expect(
+    screen.queryByRole('button', { name: 'Restart waiting instances' }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Restart to apply' })).toBeNull();
+  nodes = [
+    { ...NODE, nodeId: 'web-1' },
+    { ...NODE, nodeId: 'web-2', pendingRestartAll: ['jobs.default'] },
+  ];
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Restart waiting instances' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  const target = within(
+    dialog.querySelector<HTMLElement>('[data-path="jobs.default"]')!,
+  );
+  expect(
+    target.getByText('Needs every instance restarted'),
+  ).toBeInTheDocument();
+  expect(
+    target.getByText(/known only to the other instances/u),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText(/all instances restart/u),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).queryByText('No setting is waiting for a restart.'),
+  ).toBeNull();
+});
+
+it('describes a dry run by what actually changes', async () => {
+  await renderPage((call) =>
+    call.method === 'PATCH'
+      ? {
+          data: {
+            ...UPDATE,
+            dryRun: true,
+            applied: [],
+            changedPaths: [],
+            takesEffect: 'now',
+          },
+        }
+      : defaultHandler(call),
+  );
+  // Setting a waiting value back to the one in use applies now, and the dialog says so in every place.
+  const timeout = within(row('api.timeout')).getByRole('textbox');
+  await userEvent.clear(timeout);
+  await userEvent.type(timeout, '30s');
+  // An environment variable hides the store: the editor and the dialog start from the stored value.
+  const bodyLimit = within(row('api.bodyLimit')).getByRole('textbox');
+  expect(bodyLimit).toHaveValue('10mb');
+  await userEvent.clear(bodyLimit);
+  await userEvent.type(bodyLimit, '15mb');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Check and save (2)' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(
+    await within(dialog).findByText(
+      'Everything takes effect immediately; no restart needed.',
+    ),
+  ).toBeInTheDocument();
+  expect(within(dialog).queryByText('After restart')).toBeNull();
+  const limit = within(
+    dialog.querySelector<HTMLElement>('[data-path="api.bodyLimit"]')!,
+  );
+  expect(limit.getByText('10mb')).toHaveClass('line-through');
+  expect(limit.queryByText('20mb')).toBeNull();
+});
+
+it('says when a refresh fails, and drops instance status once the store is off', async () => {
+  let mode: 'ok' | 'failing' | 'off' = 'ok';
+  await renderPage((call) => {
+    if (call.path === 'config') {
+      if (mode === 'failing') return new Response(null, { status: 500 });
+      if (mode === 'off')
+        return {
+          data: ITEMS,
+          meta: meta({ store: { name: 'none', shared: false } }),
+        };
+    }
+    if (call.path === 'config/status' && mode === 'off')
+      return apiError(400, 'CONFIG_NODE_STATUS_UNAVAILABLE', { store: 'none' });
+    return defaultHandler(call);
+  }, '/?tab=nodes');
+  await screen.findByText('web-1');
+  mode = 'failing';
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await screen.findByText(
+      'Could not refresh. The configuration shown was loaded earlier.',
+    ),
+  ).toBeInTheDocument();
+  mode = 'off';
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await screen.findByText('No instance sync status in this mode'),
+  ).toBeInTheDocument();
+  expect(screen.queryByText('web-1')).toBeNull();
 });

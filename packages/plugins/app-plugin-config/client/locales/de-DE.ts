@@ -18,6 +18,8 @@ const deDE: ConfigClientResource = {
       'Werte werden in dieser Reihenfolge kombiniert: Umgebungsvariablen > Online-Änderungen (store) > Konfigurationsdatei (config.yml) > integrierte Standardwerte. Geheimnisse werden nie angezeigt.',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed:
+      'Aktualisieren fehlgeschlagen. Die angezeigte Konfiguration wurde früher geladen.',
     refresh: 'Aktualisieren',
     loadFailed: 'Die Konfiguration konnte nicht geladen werden.',
     retry: 'Erneut versuchen',
@@ -146,6 +148,8 @@ const deDE: ConfigClientResource = {
     count_one: '{{count}} ungespeicherte Änderung',
     count_other: '{{count}} ungespeicherte Änderungen',
     note: 'Änderungen werden mit einem Probelauf geprüft, bevor sie gemeinsam gespeichert werden.',
+    stale:
+      'Machen Sie die Änderungen an Einstellungen rückgängig, die nicht mehr wie zuvor angeboten werden: {{paths}}',
     discard: 'Verwerfen',
     review: 'Prüfen und speichern ({{count}})',
     checking: 'Wird geprüft…',
@@ -174,6 +178,9 @@ const deDE: ConfigClientResource = {
     secretChanged: 'neues Geheimnis',
     audit:
       'Das Audit-Protokoll erfasst die Pfade, die Revision und wer gespeichert hat, nie geheime Werte.',
+    stale:
+      'Die Änderungen oder die Store-Revision haben sich nach der Prüfung geändert. Vor dem Speichern erneut prüfen.',
+    recheck: 'Erneut prüfen',
     back: 'Zurück zur Bearbeitung',
     confirm: 'Speichern',
     saving: 'Wird gespeichert…',
@@ -194,6 +201,9 @@ const deDE: ConfigClientResource = {
     title: 'Instanzen neu starten, um ausstehende Einstellungen zu übernehmen',
     description:
       'Fordert das Deployment auf, die Anwendungsinstanzen neu zu starten.',
+    remote: 'Den Wert nach dem Neustart kennen nur die anderen Instanzen.',
+    allWarning:
+      'Dieser Neustart übernimmt eine Einstellung, die einen Neustart aller Instanzen erfordert, daher starten alle Instanzen neu.',
     nothing: 'Keine Einstellung wartet auf einen Neustart.',
     scope: 'Welche Instanzen',
     scopes: {
@@ -227,6 +237,8 @@ const deDE: ConfigClientResource = {
     local: 'nur dieser Prozess',
     unknown: 'unbekannt',
     restart: 'Wartende Instanzen neu starten',
+    staleData:
+      'Der Instanzstatus konnte nicht aktualisiert werden. Der angezeigte Status wurde früher geladen.',
     unavailableTitle: 'Kein Instanz-Synchronisierungsstatus in diesem Modus',
     unavailable:
       'Der Instanzstatus erfordert einen Konfigurationsspeicher, der Instanzen verfolgt, z. B. APP_CONFIG_STORE=database. Jede Einstellung wird hier aus der config.yml und der Umgebung dieser Instanz aufgelöst.',

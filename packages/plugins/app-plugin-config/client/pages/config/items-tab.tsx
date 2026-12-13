@@ -37,6 +37,7 @@ export function ItemsTab({
   drafts,
   onDraft,
   canEdit,
+  lockedReason,
   t,
 }: {
   readonly items: readonly ConfigItem[];
@@ -45,6 +46,7 @@ export function ItemsTab({
   readonly drafts: Readonly<Record<string, Draft>>;
   readonly onDraft: (path: string, draft: Draft | undefined) => void;
   readonly canEdit: boolean;
+  readonly lockedReason: 'noPermission' | 'storeDisabled';
   readonly t: Translate;
 }): ReactElement {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -250,6 +252,8 @@ export function ItemsTab({
                     draft={drafts[item.path]}
                     options={optionsOf(item, items)}
                     expanded={expanded.has(item.path)}
+                    canEdit={canEdit}
+                    lockedReason={lockedReason}
                     onToggle={() => toggle(item.path)}
                     onChange={(draft) => onDraft(item.path, draft)}
                     onUndo={() => onDraft(item.path, undefined)}

@@ -18,6 +18,8 @@ const viVN: ConfigClientResource = {
       'Các giá trị được kết hợp theo thứ tự: biến môi trường > thay đổi trực tuyến (store) > tệp cấu hình (config.yml) > mặc định tích hợp. Giá trị bí mật không bao giờ được hiển thị.',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed:
+      'Không thể làm mới. Cấu hình đang hiển thị được tải trước đó.',
     refresh: 'Làm mới',
     loadFailed: 'Không thể tải cấu hình.',
     retry: 'Thử lại',
@@ -142,6 +144,8 @@ const viVN: ConfigClientResource = {
     count_one: '{{count}} thay đổi chưa lưu',
     count_other: '{{count}} thay đổi chưa lưu',
     note: 'Các thay đổi được kiểm tra bằng chạy thử trước khi được lưu cùng nhau.',
+    stale:
+      'Hãy hoàn tác thay đổi ở các thiết lập không còn được cung cấp như trước: {{paths}}',
     discard: 'Hủy bỏ',
     review: 'Kiểm tra và lưu ({{count}})',
     checking: 'Đang kiểm tra…',
@@ -170,6 +174,9 @@ const viVN: ConfigClientResource = {
     secretChanged: 'giá trị bí mật mới',
     audit:
       'Nhật ký kiểm toán ghi lại đường dẫn, phiên bản và người lưu, không bao giờ ghi giá trị bí mật.',
+    stale:
+      'Thay đổi hoặc phiên bản kho đã thay đổi sau khi kiểm tra. Hãy kiểm tra lại trước khi lưu.',
+    recheck: 'Kiểm tra lại',
     back: 'Quay lại chỉnh sửa',
     confirm: 'Lưu',
     saving: 'Đang lưu…',
@@ -189,6 +196,9 @@ const viVN: ConfigClientResource = {
     title: 'Khởi động lại phiên bản để áp dụng các thiết lập đang chờ',
     description:
       'Yêu cầu hệ thống triển khai khởi động lại các phiên bản ứng dụng.',
+    remote: 'Giá trị sau khi khởi động lại chỉ các phiên bản khác biết.',
+    allWarning:
+      'Lần khởi động lại này áp dụng một thiết lập cần khởi động lại mọi phiên bản, nên tất cả phiên bản sẽ khởi động lại.',
     nothing: 'Không có thiết lập nào đang chờ khởi động lại.',
     scope: 'Phiên bản nào',
     scopes: {
@@ -221,6 +231,8 @@ const viVN: ConfigClientResource = {
     local: 'chỉ tiến trình này',
     unknown: 'không rõ',
     restart: 'Khởi động lại các phiên bản đang chờ',
+    staleData:
+      'Không thể làm mới trạng thái phiên bản. Trạng thái đang hiển thị được tải trước đó.',
     unavailableTitle: 'Không có trạng thái đồng bộ phiên bản ở chế độ này',
     unavailable:
       'Trạng thái phiên bản cần một kho cấu hình có theo dõi phiên bản, chẳng hạn APP_CONFIG_STORE=database. Mỗi thiết lập ở đây được xác định từ config.yml và môi trường của phiên bản này.',

@@ -27,7 +27,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.restart",
     "title": "An administrator restarts instances for settings that wait for a restart",
-    "expected": "The page shows each waiting setting's running value beside the value after the restart; the restart dialog asks for automatic, rolling or all instances, and without a restart orchestrator explains how to restart by hand."
+    "expected": "The page lists the settings waiting on this or another online instance, with this instance's running value beside the value after the restart; the restart dialog says when every instance restarts, asks for automatic, rolling or all instances, and without a restart orchestrator explains how to restart by hand."
   },
   {
     "key": "configuration-page.permissions",

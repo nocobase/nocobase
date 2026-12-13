@@ -18,6 +18,8 @@ const idID: ConfigClientResource = {
       'Nilai digabungkan dengan urutan ini: variabel lingkungan > perubahan online (store) > file konfigurasi (config.yml) > default bawaan. Rahasia tidak pernah ditampilkan.',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed:
+      'Gagal menyegarkan. Konfigurasi yang ditampilkan dimuat sebelumnya.',
     refresh: 'Muat ulang',
     loadFailed: 'Konfigurasi tidak dapat dimuat.',
     retry: 'Coba lagi',
@@ -141,6 +143,8 @@ const idID: ConfigClientResource = {
     count_one: '{{count}} perubahan belum disimpan',
     count_other: '{{count}} perubahan belum disimpan',
     note: 'Perubahan diperiksa dengan uji coba sebelum disimpan bersama.',
+    stale:
+      'Batalkan perubahan pada pengaturan yang tidak lagi ditawarkan seperti sebelumnya: {{paths}}',
     discard: 'Buang',
     review: 'Periksa dan simpan ({{count}})',
     checking: 'Memeriksa…',
@@ -168,6 +172,9 @@ const idID: ConfigClientResource = {
     secretChanged: 'rahasia baru',
     audit:
       'Log audit mencatat path, revisi, dan siapa yang menyimpannya, tidak pernah nilai rahasia.',
+    stale:
+      'Perubahan atau revisi penyimpanan berubah setelah pemeriksaan. Periksa lagi sebelum menyimpan.',
+    recheck: 'Periksa lagi',
     back: 'Kembali mengedit',
     confirm: 'Simpan',
     saving: 'Menyimpan…',
@@ -186,6 +193,9 @@ const idID: ConfigClientResource = {
   restart: {
     title: 'Mulai ulang instans untuk menerapkan pengaturan yang menunggu',
     description: 'Meminta deployment untuk memulai ulang instans aplikasi.',
+    remote: 'Nilainya setelah dimulai ulang hanya diketahui instans lain.',
+    allWarning:
+      'Mulai ulang ini menerapkan pengaturan yang memerlukan semua instans dimulai ulang, sehingga semua instans akan dimulai ulang.',
     nothing: 'Tidak ada pengaturan yang menunggu dimulai ulang.',
     scope: 'Instans mana',
     scopes: {
@@ -218,6 +228,8 @@ const idID: ConfigClientResource = {
     local: 'hanya proses ini',
     unknown: 'tidak diketahui',
     restart: 'Mulai ulang instans yang menunggu',
+    staleData:
+      'Gagal menyegarkan status instans. Status yang ditampilkan dimuat sebelumnya.',
     unavailableTitle: 'Tidak ada status sinkronisasi instans dalam mode ini',
     unavailable:
       'Status instans memerlukan penyimpanan konfigurasi yang melacak instans, seperti APP_CONFIG_STORE=database. Setiap pengaturan di sini ditentukan dari config.yml dan lingkungan instans ini.',

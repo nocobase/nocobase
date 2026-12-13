@@ -17,6 +17,7 @@ const zhTW: ConfigClientResource = {
       '取值優先順序：環境變數 > 線上修改（store）> 設定檔（config.yml）> 內建預設。機密值一律不會顯示。',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed: '重新整理失敗，目前顯示的是先前載入的設定。',
     refresh: '重新整理',
     loadFailed: '無法載入設定。',
     retry: '重試',
@@ -134,6 +135,7 @@ const zhTW: ConfigClientResource = {
     count_one: '{{count}} 項未儲存的變更',
     count_other: '{{count}} 項未儲存的變更',
     note: '變更會先經過預檢，再一併儲存。',
+    stale: '以下設定已不再依原樣提供，請復原對它們的修改：{{paths}}',
     discard: '捨棄',
     review: '預檢並儲存（{{count}}）',
     checking: '預檢中…',
@@ -157,6 +159,8 @@ const zhTW: ConfigClientResource = {
     unset: '還原預設',
     secretChanged: '新的機密值',
     audit: '稽核日誌會記錄變更的路徑、版本與儲存者，但不會記錄機密值。',
+    stale: '預檢後修改內容或儲存版本已變更，請重新預檢後再儲存。',
+    recheck: '重新預檢',
     back: '返回編輯',
     confirm: '儲存',
     saving: '儲存中…',
@@ -173,6 +177,9 @@ const zhTW: ConfigClientResource = {
   restart: {
     title: '重新啟動實例以套用待生效的設定',
     description: '要求部署環境重新啟動應用程式實例。',
+    remote: '重新啟動後的值只有其他實例知道。',
+    allWarning:
+      '本次重新啟動包含需要重新啟動所有實例的設定，所有實例都會重新啟動。',
     nothing: '沒有待重新啟動的設定。',
     scope: '重新啟動範圍',
     scopes: {
@@ -201,6 +208,7 @@ const zhTW: ConfigClientResource = {
     local: '僅限此程序',
     unknown: '未知',
     restart: '重新啟動待重新啟動的實例',
+    staleData: '重新整理節點狀態失敗，目前顯示的是先前載入的狀態。',
     unavailableTitle: '此模式下沒有節點同步狀態',
     unavailable:
       '實例狀態需要能追蹤實例的設定儲存區，例如 APP_CONFIG_STORE=database。此處每項設定皆依此實例的 config.yml 與環境變數解析。',

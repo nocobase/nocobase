@@ -18,6 +18,8 @@ const ptBR: ConfigClientResource = {
       'Os valores são combinados nesta ordem: variáveis de ambiente > alterações online (store) > arquivo de configuração (config.yml) > padrões internos. Segredos nunca são exibidos.',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed:
+      'Não foi possível atualizar. A configuração exibida foi carregada antes.',
     refresh: 'Atualizar',
     loadFailed: 'Não foi possível carregar a configuração.',
     retry: 'Tentar novamente',
@@ -148,6 +150,8 @@ const ptBR: ConfigClientResource = {
     count_other: '{{count}} alterações não salvas',
     count_many: '{{count}} alterações não salvas',
     note: 'As alterações são verificadas com uma simulação antes de serem salvas juntas.',
+    stale:
+      'Desfaça as alterações em configurações que não são mais oferecidas como antes: {{paths}}',
     discard: 'Descartar',
     review: 'Verificar e salvar ({{count}})',
     checking: 'Verificando…',
@@ -176,6 +180,9 @@ const ptBR: ConfigClientResource = {
     secretChanged: 'novo segredo',
     audit:
       'O log de auditoria registra os caminhos, a revisão e quem salvou, nunca os valores secretos.',
+    stale:
+      'As alterações ou a revisão do armazenamento mudaram após a verificação. Verifique novamente antes de salvar.',
+    recheck: 'Verificar novamente',
     back: 'Voltar à edição',
     confirm: 'Salvar',
     saving: 'Salvando…',
@@ -195,6 +202,10 @@ const ptBR: ConfigClientResource = {
     title: 'Reiniciar instâncias para aplicar as configurações pendentes',
     description:
       'Solicita à implantação que reinicie as instâncias do aplicativo.',
+    remote:
+      'O valor após a reinicialização é conhecido apenas pelas outras instâncias.',
+    allWarning:
+      'Esta reinicialização aplica uma configuração que exige reiniciar todas as instâncias, então todas serão reiniciadas.',
     nothing: 'Nenhuma configuração está aguardando reinicialização.',
     scope: 'Quais instâncias',
     scopes: {
@@ -228,6 +239,8 @@ const ptBR: ConfigClientResource = {
     local: 'somente este processo',
     unknown: 'desconhecido',
     restart: 'Reiniciar instâncias pendentes',
+    staleData:
+      'Não foi possível atualizar o status das instâncias. O status exibido foi carregado antes.',
     unavailableTitle: 'Sem status de sincronização de instâncias neste modo',
     unavailable:
       'O status das instâncias requer um armazenamento de configuração que rastreie instâncias, como APP_CONFIG_STORE=database. Cada configuração aqui é resolvida a partir do config.yml e do ambiente desta instância.',

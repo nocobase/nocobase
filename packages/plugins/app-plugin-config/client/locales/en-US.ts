@@ -19,6 +19,8 @@ const enUS = {
       'Values combine in this order: environment variables > online changes (store) > configuration file (config.yml) > built-in defaults. Secrets are never shown.',
     storeBadge: '{{store}} · rev #{{revision}}',
     noStoreBadge: 'store: none',
+    refreshFailed:
+      'Could not refresh. The configuration shown was loaded earlier.',
     refresh: 'Refresh',
     loadFailed: 'The configuration could not be loaded.',
     retry: 'Retry',
@@ -142,6 +144,8 @@ const enUS = {
     count_one: '{{count}} unsaved change',
     count_other: '{{count}} unsaved changes',
     note: 'Changes are checked with a dry run before they are saved together.',
+    stale:
+      'Undo the changes to settings that are no longer offered as they were: {{paths}}',
     discard: 'Discard',
     review: 'Check and save ({{count}})',
     checking: 'Checking…',
@@ -169,6 +173,9 @@ const enUS = {
     secretChanged: 'new secret',
     audit:
       'The audit log records the paths, revision and who saved them, never secret values.',
+    stale:
+      'The changes or the store revision changed after the check. Check again before saving.',
+    recheck: 'Check again',
     back: 'Back to editing',
     confirm: 'Save',
     saving: 'Saving…',
@@ -187,6 +194,9 @@ const enUS = {
   restart: {
     title: 'Restart instances to apply waiting settings',
     description: 'Ask the deployment to restart the application instances.',
+    remote: 'Its value after the restart is known only to the other instances.',
+    allWarning:
+      'This restart applies a setting that needs every instance restarted, so all instances restart.',
     nothing: 'No setting is waiting for a restart.',
     scope: 'Which instances',
     scopes: {
@@ -219,6 +229,8 @@ const enUS = {
     local: 'this process only',
     unknown: 'unknown',
     restart: 'Restart waiting instances',
+    staleData:
+      'Could not refresh the instance status. The status shown was loaded earlier.',
     unavailableTitle: 'No instance sync status in this mode',
     unavailable:
       'Instance status needs a configuration store that tracks instances, such as APP_CONFIG_STORE=database. Each setting here is resolved from this instance’s config.yml and environment.',
