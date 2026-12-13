@@ -228,6 +228,10 @@ describe('@nocobase/app-plugin-users service', () => {
       deletionEnabled: false,
       passwordPolicy: { minLength: 10, maxLength: 64 },
     });
+    await expect(service.remove('user-1', 'admin')).rejects.toMatchObject({
+      status: 409,
+      code: 'USER_DELETION_NOT_CONFIGURED',
+    });
     // Deletion is configured once a scope both vets and cleans up a deleted user.
     registry.register(
       roleScope({
