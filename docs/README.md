@@ -29,7 +29,7 @@ Absolute links to `https://docs.nocobase.com/...` in the markdown content are re
 
 The v2 assistant sends questions and follow-ups to `POST /v2/answers/stream` on the Rust service. The server selects the v2 documentation corpus. The UI renders Markdown replies and links to sources on the v2 documentation site.
 
-For local Chinese development, start the backend using its local sites configuration (see `sites.versions.local.yml` and `DOCS_AI_V2_DOCS_DIR` in `docs-ai-service`), then run the following in this documentation directory:
+For local Chinese development, set `DOCS_AI_V2_DOCS_DIR` to this repository’s `docs/docs/en` directory and `DOCS_AI_V3_DOCS_DIR` to the v3 documentation directory (`website-v3/doc/content`) in the backend’s `.env`. Start `docs-ai-service` using its [versioned directory setup](https://github.com/nocobase/docs-ai-service#nocobase-2-and-3-ask-ai), then run the following in this documentation directory:
 
 ```sh
 yarn dev --lang cn --port 3000
