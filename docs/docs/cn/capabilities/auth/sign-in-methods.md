@@ -11,20 +11,21 @@ Northstar 已有公司统一身份平台，希望员工用企业账号进入运�
 
 > 本页以 OIDC 企业登录为例。企业身份平台需要单独准备，默认应用不会自动出现企业登录入口。先完成平台配置与账号关联规则，再验证整个登录过程。
 
-[选择接入方式](#可以接入哪些方式) · [准备平台信息](#接入前准备) · [查看企业登录流程](#示例企业账号进入运输系统) · [使用其他登录协议](#其他接入需求)
+[选择接入方式](#可以接入哪些方式) · [准备平台信息](#接入前准备) · [查看企业登录流程](#示例企业账号进入运输系统) · [使用其他登录协议](#其他接入需求) · [声明登录页显示的登录方式](#声明登录页显示的登录方式) · [在一个事务中写入用户](#自定义扩展在一个事务中写入用户)
 
 ## 可以接入哪些方式
 
 NocoBase 的认证能力基于 Better Auth，可按应用需要接入平台配置或认证扩展。这些方式需要完成相应配置，不表示新应用默认全部开启。
 
-| 登录需求                   | 接入方式                            | 需要准备                             |
-| -------------------------- | ----------------------------------- | ------------------------------------ |
-| GitHub、Google 等平台账号  | 对应平台的登录配置                  | 平台应用、凭据和回调地址             |
-| 企业统一账号               | OAuth 2.0 或 OpenID Connect（OIDC） | 身份平台地址、应用信息、账号关联规则 |
-| 飞书、钉钉等平台账号       | 对应平台授权与用户信息接口          | 开放平台应用、登录权限和回调地址     |
-| 邮箱验证码或登录链接       | 相应认证扩展                        | 邮件服务、页面和所需存储             |
-| Passkey、双因素认证        | 相应认证扩展                        | 所需页面、配置和数据结构             |
-| 公司内部 ticket 或签名协议 | 自定义认证扩展                      | 协议文档、验证接口和稳定用户标识     |
+| 登录需求                             | 接入方式                            | 需要准备                              |
+| ------------------------------------ | ----------------------------------- | ------------------------------------- |
+| GitHub、Google 等平台账号            | 对应平台的登录配置                  | 平台应用、凭据和回调地址              |
+| 企业统一账号                         | OAuth 2.0 或 OpenID Connect（OIDC） | 身份平台地址、应用信息、账号关联规则  |
+| 公司目录（LDAP 或 Active Directory） | [目录账号登录](./ldap.md)插件       | 目录服务器、CA 证书、服务账号、组映射 |
+| 飞书、钉钉等平台账号                 | 对应平台授权与用户信息接口          | 开放平台应用、登录权限和回调地址      |
+| 邮箱验证码或登录链接                 | 相应认证扩展                        | 邮件服务、页面和所需存储              |
+| Passkey、双因素认证                  | 相应认证扩展                        | 所需页面、配置和数据结构              |
+| 公司内部 ticket 或签名协议           | 自定义认证扩展                      | 协议文档、验证接口和稳定用户标识      |
 
 ## 接入前准备
 
@@ -99,6 +100,61 @@ GitHub、Google 等登录可以用相同方式描述：保留已有密码入口�
 ```
 
 还可以明确退出时是否同时退出企业身份平台、已有员工如何绑定企业账号，以及不同岗位登录后的首页。所需的绑定页面、认证扩展和数据结构由 Agent 随接入一起完成。
+
+## 声明登录页显示的登录方式
+
+登录页属于应用源码：在服务端开启某种登录方式，并不会让它出现在登录页上。Agent 为某种方式添加按钮或标签时，还要在应用注册认证插件的 `client/plugins.ts` 中声明它：
+
+```ts
+authentication({ signInButtons: ['github'], signInMethods: ['ldap'] }),
+```
+
+`signInButtons` 列出登录页为其显示按钮的单点登录和社交账号平台；`signInMethods` 列出其他插件提供、登录页会显示的登录方式，使用各插件注册该方式时的 id（[目录账号登录](./ldap.md)为 `ldap`）。**系统设置 › 身份认证**的**登录页上会显示**随之只列出已声明且已开启的方式，其他已开启的方式会标为已开启但登录页未显示，并给出需要声明的 id。`[]` 表示登录页不显示任何此类方式；默认模板以 `authentication({ signInButtons: [], signInMethods: [] })` 开始。不声明 `signInMethods` 的应用，会把所有已开启且带登录入口的方式都视为已显示。
+
+## 自定义扩展：在一个事务中写入用户
+
+自定义认证扩展（例如上面的内部 ticket 登录）经常需要在创建或关联用户的同时写入自己的数据，例如一条资料记录。认证服务的 `Auth.withTransaction()` 让这些写入在扩展自己持有的同一个事务中进行，一起提交或一起回滚：
+
+```ts
+import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
+import { databaseManagerToken } from '@nocobase/db';
+
+const auth = container.resolve(authenticationToken);
+const user = await container
+  .resolve(databaseManagerToken)
+  .connection()
+  .transaction((transaction) =>
+    auth.withTransaction(transaction, async (tx) => {
+      const key = { providerId: 'ticket', accountId: identity.subject };
+      const account = await tx.findAccount(key);
+      if (account) {
+        await tx.lockUser(account.userId);
+        // 在锁内重新读取关联和用户，拒绝已删除、已停用或服务账号用户。
+        return checkedUser(
+          await tx.findAccount(key),
+          await tx.findUserById(account.userId),
+        );
+      }
+      const created = await tx.createUserWithAccount(
+        { name: identity.name, email: identity.email, emailVerified: false },
+        key,
+      );
+      if (!created) throw refused(); // 钩子拒绝了关联
+      await tx.connection.query
+        .insertInto('ticketProfile')
+        .values({ userId: created.user.id, tenant: identity.tenant })
+        .execute();
+      return created.user;
+    }),
+  );
+```
+
+- `tx` 可以查找用户和账号、创建带关联账号的用户、关联账号、更新资料、锁定用户行（`lockUser()`），并把绑定到该事务的 Better Auth 上下文交给可信代码（`betterAuth()`）。它只在回调运行期间有效；传入的连接不是事务时，`withTransaction()` 会拒绝。
+- 写入经过 Better Auth，已配置的数据库钩子和用户初始化逻辑都在事务内运行。提交后才运行的钩子会等到最外层事务提交，回滚时被丢弃。
+- `createUserWithAccount()` 要么同时创建用户和账号，要么都不创建。它与 `linkAccount()`、`updateUser()` 在钩子拒绝时返回 `null`，应视为拒绝并抛出错误。
+- 读取会返回任何状态的用户，这些操作也不做权限判断：在 `lockUser()` 之后检查 `deletedAt`、`disabledAt` 和 `kind`，再让用户登录。
+
+LDAP 插件就是这样写入用户、关联和权限集的。
 
 ## 完成后如何检查
 

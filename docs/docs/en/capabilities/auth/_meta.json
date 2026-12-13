@@ -21,6 +21,11 @@
   },
   {
     "type": "file",
+    "name": "ldap",
+    "label": "Directory sign-in (LDAP / AD)"
+  },
+  {
+    "type": "file",
     "name": "protecting-access",
     "label": "Protecting pages and APIs"
   },

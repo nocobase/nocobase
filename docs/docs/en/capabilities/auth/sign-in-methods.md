@@ -10,20 +10,21 @@ Northstar employees can use the company identity provider to enter the transport
 
 > This guide uses OIDC as an example. Prepare an independent identity provider and account-linking rules first. Company sign-in is not enabled in the default application.
 
-[Supported integration approaches](#supported-integration-approaches) · [Prepare the integration](#prepare-the-integration) · [Corporate sign-in example](#corporate-sign-in-example) · [Other integration needs](#other-integration-needs)
+[Supported integration approaches](#supported-integration-approaches) · [Prepare the integration](#prepare-the-integration) · [Corporate sign-in example](#corporate-sign-in-example) · [Other integration needs](#other-integration-needs) · [Declare what the sign-in page shows](#declare-what-the-sign-in-page-shows) · [Custom extensions: write users in one transaction](#custom-extensions-write-users-in-one-transaction)
 
 ## Supported integration approaches
 
 Authentication is built on Better Auth and can use provider configuration or authentication extensions. These approaches require configuration; they are not all enabled in a new application.
 
-| Need                                  | Approach                                         | Preparation                                               |
-| ------------------------------------- | ------------------------------------------------ | --------------------------------------------------------- |
-| GitHub or Google accounts             | Provider sign-in configuration                   | Provider application, credentials, callback               |
-| Corporate identity                    | OAuth 2.0 or OpenID Connect (OIDC)               | Identity provider, application information, account rules |
-| Feishu or DingTalk accounts           | Platform authorization and user information APIs | Platform application, permissions, callback               |
-| Email codes or sign-in links          | Authentication extension                         | Mail service, pages, storage                              |
-| Passkeys or two-factor authentication | Authentication extension                         | Pages, configuration, data structures                     |
-| Internal tickets or signatures        | Custom authentication extension                  | Protocol, verification API, stable identity               |
+| Need                                         | Approach                                         | Preparation                                                        |
+| -------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------ |
+| GitHub or Google accounts                    | Provider sign-in configuration                   | Provider application, credentials, callback                        |
+| Corporate identity                           | OAuth 2.0 or OpenID Connect (OIDC)               | Identity provider, application information, account rules          |
+| Company directory (LDAP or Active Directory) | [Directory sign-in](./ldap.md) plugin            | Directory servers, CA certificate, service account, group mappings |
+| Feishu or DingTalk accounts                  | Platform authorization and user information APIs | Platform application, permissions, callback                        |
+| Email codes or sign-in links                 | Authentication extension                         | Mail service, pages, storage                                       |
+| Passkeys or two-factor authentication        | Authentication extension                         | Pages, configuration, data structures                              |
+| Internal tickets or signatures               | Custom authentication extension                  | Protocol, verification API, stable identity                        |
 
 ## Prepare the integration
 
@@ -90,6 +91,61 @@ Keep password sign-in and enter the transport workspace after success.
 ```
 
 Also specify whether sign-out leaves the identity provider, how existing employees link accounts, and role-specific landing pages. The integration includes any required binding pages, authentication extensions, and data structures.
+
+## Declare what the sign-in page shows
+
+The sign-in page is application code: enabling a method on the server does not add it to the page. When the Agent adds a button or tab for a method, it also declares it where the application registers the authentication plugin, in `client/plugins.ts`:
+
+```ts
+authentication({ signInButtons: ['github'], signInMethods: ['ldap'] }),
+```
+
+`signInButtons` names the single sign-on and social providers the page shows a button for. `signInMethods` names the methods other plugins add, by the id each plugin registers its method under (`ldap` for [Directory sign-in](./ldap.md)). **System settings › Authentication** then lists the declared, enabled methods under **What the sign-in page shows**, and marks any other enabled method as enabled but not shown on the sign-in page, together with the id to declare. `[]` declares that the page shows none; the default template starts with `authentication({ signInButtons: [], signInMethods: [] })`. An application that leaves `signInMethods` out counts every enabled method with a sign-in entry as shown.
+
+## Custom extensions: write users in one transaction
+
+A custom authentication extension, such as the internal ticket sign-in above, often creates or links a user together with writes of its own, such as a profile row. `Auth.withTransaction()` on the authentication service runs them in one transaction the extension owns, so they commit or roll back together:
+
+```ts
+import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
+import { databaseManagerToken } from '@nocobase/db';
+
+const auth = container.resolve(authenticationToken);
+const user = await container
+  .resolve(databaseManagerToken)
+  .connection()
+  .transaction((transaction) =>
+    auth.withTransaction(transaction, async (tx) => {
+      const key = { providerId: 'ticket', accountId: identity.subject };
+      const account = await tx.findAccount(key);
+      if (account) {
+        await tx.lockUser(account.userId);
+        // Re-read the link and the user under the lock, and refuse a deleted, disabled or service user.
+        return checkedUser(
+          await tx.findAccount(key),
+          await tx.findUserById(account.userId),
+        );
+      }
+      const created = await tx.createUserWithAccount(
+        { name: identity.name, email: identity.email, emailVerified: false },
+        key,
+      );
+      if (!created) throw refused(); // a hook declined the link
+      await tx.connection.query
+        .insertInto('ticketProfile')
+        .values({ userId: created.user.id, tenant: identity.tenant })
+        .execute();
+      return created.user;
+    }),
+  );
+```
+
+- `tx` finds users and accounts, creates a user with a linked account, links an account, updates a profile, locks a user’s row (`lockUser()`) and hands trusted code the Better Auth context bound to the transaction (`betterAuth()`). It is valid only while the callback runs, and `withTransaction()` rejects a connection that is not a transaction.
+- The writes go through Better Auth, so the configured database hooks and user initializers run inside the transaction. Hooks that run after a commit wait for the outermost commit and are dropped on rollback.
+- `createUserWithAccount()` creates both or neither. It, `linkAccount()` and `updateUser()` return `null` when a hook declines; treat that as a refusal and throw.
+- Reads return users in any state and the operations authorize nothing: check `deletedAt`, `disabledAt` and `kind` after `lockUser()` before signing anyone in.
+
+The LDAP plugin writes its users, links and permission sets this way.
 
 ## Verify the result
 
