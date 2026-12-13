@@ -369,9 +369,14 @@ export async function readConfigAssignments(
       'Choose one input format: key=value assignments (optionally --json-value or --from-env), --from-file, or --stdin. --literal cannot be combined with --from-env.',
     );
   }
+  const [path, json] = options.assignments;
+  const assignments =
+    options.jsonValue && options.assignments.length === 2 && !path.includes('=')
+      ? [path + '=' + json]
+      : options.assignments;
   const changes = batch
     ? await readJsonBatch(options, rootDir)
-    : options.assignments.map((raw) =>
+    : assignments.map((raw) =>
         parseAssignment(
           raw,
           options.fromEnv === true,

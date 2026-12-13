@@ -169,6 +169,9 @@ export function buildConfigManifest(
               liveMode,
               secret,
               variants,
+              ...(rules.dynamicEntries
+                ? { dynamicEntries: rules.dynamicEntries }
+                : {}),
               public: publicPaths,
               knownPaths: [...paths]
                 .sort(([left], [right]) => left.localeCompare(right, 'en'))

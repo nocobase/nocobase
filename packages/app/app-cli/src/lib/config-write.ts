@@ -1,5 +1,5 @@
 import { resolveConfigStoreType } from '@nocobase/app-server/config';
-import { configStoreValue, type ConfigChange } from '@nocobase/config';
+import type { ConfigChange } from '@nocobase/config';
 
 import { CommandError, type CommandSuggestion } from '../command/errors.ts';
 import { nocobaseCommand } from '../command/invocation.ts';
@@ -17,7 +17,6 @@ import {
   type ShadowedPath,
 } from './config-edit.ts';
 import {
-  configStoreCommandError,
   writeConfigStore,
   withConfigStore,
   type ConfigStoreWriteResult,
@@ -96,13 +95,6 @@ export async function runConfigWrite<
         '--entry applies only to the configuration file; the store holds leaf values only.',
         { code: 'CONFIG_INVALID_FLAGS', exit: 2 },
       );
-    try {
-      for (const change of changes) {
-        if (change.op === 'set') configStoreValue(change.value);
-      }
-    } catch (error) {
-      throw configStoreCommandError(error);
-    }
     storeOwnsRuntime = true;
     const result = await withConfigStore(
       {

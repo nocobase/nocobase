@@ -20,6 +20,11 @@ import {
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
 import { ServiceProvider } from '@nocobase/service-provider';
+import { mailSenderFactoryToken } from '../src/mailers/index.js';
+import {
+  defineMailersConfig,
+  mailerEnvironment,
+} from '../src/mailers/config.js';
 import { Application } from '../src/application/index.js';
 import {
   AppConfig,
@@ -44,6 +49,146 @@ afterEach(() =>
 );
 
 describe('AppConfig', () => {
+  it('builds the sender factory with the stored default at application startup', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { name: 'stored-sender' },
+      config: { store: { type: 'memory' } },
+      mailers: {},
+    });
+    config.defineSections(new Map([['mailers', defineMailersConfig().rules!]]));
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: directory() }),
+    });
+    app.addServiceProvider(
+      storeRegistrar('memory', () =>
+        memoryStore({
+          initial: {
+            'mailers.default': 'stored',
+            'mailers.stored.provider': 'smtp',
+            'mailers.stored.port': 25,
+            'mailers.stored.host': 'example.org',
+          },
+        }),
+      ),
+    );
+    try {
+      await app.start();
+      expect(app.container.resolve(mailSenderFactoryToken).defaultMailer).toBe(
+        'stored',
+      );
+      expect(config.status().warnings).toEqual([]);
+    } finally {
+      await app.shutdown();
+    }
+  });
+  it('replaces named variants across restarts and restores deployment and environment values on reset', async () => {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(
+      file,
+      'mailers:\n  system: { provider: smtp, host: base, port: 25 }\n',
+    );
+    const store = memoryStore();
+    const start = async () => {
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      const factory = defineMailersConfig({
+        defaults: {},
+        env: mailerEnvironment('system', 'SYSTEM'),
+      });
+      config.defineSections(new Map([['mailers', factory.rules!]]));
+      await config.loadSectionEnvironment({ SYSTEM_FROM: 'ops@example.org' });
+      await config.attachStore(store);
+      return config;
+    };
+    const config = await start();
+    expect(config.manifest()).toMatchObject({
+      schemaVersion: 1,
+      sections: {
+        mailers: { dynamicEntries: { '*': { reserved: ['default'] } } },
+      },
+    });
+    const pathName = 'mailers.system';
+    await config.update(
+      [
+        { op: 'set', path: pathName + '.host', value: 'override' },
+        { op: 'set', path: 'mailers.default', value: 'system' },
+      ],
+      { expectedRevision: '0' },
+    );
+    await expect(
+      config.update(
+        [{ op: 'set', path: pathName + '.enabled', value: false }],
+        { expectedRevision: '1' },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    const change = await config.update(
+      [
+        {
+          op: 'set',
+          path: pathName,
+          value: {
+            provider: 'resend',
+            from: 'store@example.org',
+            apiKey: 'synthetic',
+          },
+        },
+      ],
+      { expectedRevision: '1' },
+    );
+    expect(change.pendingRestartAll).toEqual([]);
+    const restarted = await start();
+    expect(restarted.get(pathName)).toEqual({
+      provider: 'resend',
+      from: 'ops@example.org',
+      apiKey: 'synthetic',
+    });
+    await restarted.update([{ op: 'unset', path: pathName }], {
+      expectedRevision: '2',
+    });
+    expect((await start()).get(pathName)).toEqual({
+      provider: 'smtp',
+      host: 'base',
+      port: 25,
+      from: 'ops@example.org',
+    });
+    expect((await store.read()).entries).toEqual({
+      'mailers.default': 'system',
+    });
+  });
+
+  it('keeps nested locks, malformed entries and unrelated paths out of a named batch', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({ config: { locked: ['mailers.locked.host'] } });
+    config.defineSections(new Map([['mailers', defineMailersConfig().rules!]]));
+    const store = memoryStore();
+    await config.attachStore(store);
+    const value = { provider: 'smtp', host: 'test', port: 25 };
+    for (const [path, input] of [
+      ['mailers.locked', value],
+      ['mailers.default', value],
+      ['mailers.bad name', value],
+      ['mailers.1bad', value],
+      ['mailers.ops', { ...value, provider: 'unknown' }],
+      ['mailers.ops', { ...value, apiKey: 'unused' }],
+      ['mailers.ops', { ...value, 'auth.user': 'nested' }],
+      ['mailers.ops', { ...value, auth: { extra: true } }],
+      ['mailers.ops', { provider: 'smtp' }],
+      ['audit.transports.ops.host', 'test'],
+      ['jobs.backends.ops.host', 'test'],
+    ] as const) {
+      await expect(
+        config.update([{ op: 'set', path, value: input }], {
+          expectedRevision: '0',
+        }),
+      ).rejects.toMatchObject({ code: expect.stringMatching(/^CONFIG_/u) });
+    }
+    expect((await store.read()).entries).toEqual({});
+  });
+
   it('defers load diagnostics to the configured logger without writing CLI output', async () => {
     const output = vi
       .spyOn(console, 'error')
