@@ -14,6 +14,8 @@ export interface AuthorizationOptionsAction {
   readonly name: string;
   readonly title: OptionText;
   readonly description?: OptionText;
+  readonly agentDefault?: boolean;
+  readonly requires?: readonly string[];
   readonly risk?: ResourceActionRisk;
   /** Why only a person may take it: no credential, nor an agent acting for a person, holds it. */
   readonly humanOnly?: OptionText;
@@ -33,6 +35,8 @@ export interface AuthorizationOptionsDataScope {
 
 /** One grantable resource, listed on the right when its subsection is selected. */
 export interface AuthorizationOptionsResource {
+  readonly surface?: string;
+  readonly pageLinks?: import('@nocobase/authorization/core').ResourceDefinition['usedOn'];
   readonly type: string;
   readonly id: string;
   readonly title: OptionText;
@@ -154,7 +158,8 @@ export async function authorizationOptions(
   >();
   for (const type of host.resourceTypes.list()) {
     const defaultSection = host.ui.defaultSectionOf(type.type);
-    if (options.rules && type.type !== 'composite') continue;
+    if (options.rules && type.type !== 'composite' && type.type !== 'resource')
+      continue;
     if (!type.items) continue;
     for (const item of type.items.list()) {
       // A placement production startup only warned about falls back to "Other".
@@ -164,22 +169,29 @@ export async function authorizationOptions(
           ? found
           : undefined;
       // Unplaced items of a type without a default section are not displayed.
+      const unified =
+        type.type === 'resource' ? host.resources?.get(item.id) : undefined;
       const section =
         placement?.section ??
+        (unified
+          ? host.ui.sections.other(
+              unified.surface === 'settings' ? 'administration' : 'business',
+            )
+          : undefined) ??
         (defaultSection === undefined
           ? undefined
           : host.ui.sections.other(defaultSection));
       if (section === undefined) continue;
-      const composite =
-        type.type === 'composite'
+      const composite = unified
+        ? host.resources?.projection(item.id)
+        : type.type === 'composite'
           ? host.compositeResources
               .list()
               .find((entry) => entry.name === item.id)
           : undefined;
-      const dataScopes =
-        type.type === 'composite'
-          ? compositeDataScopes(host, item.id, fields)
-          : undefined;
+      const dataScopes = composite
+        ? compositeDataScopes(host, composite, fields)
+        : undefined;
       if (options.rules && !Object.keys(dataScopes ?? {}).length) continue;
       const group =
         placement?.group !== undefined && host.ui.groups.has(placement.group)
@@ -190,6 +202,9 @@ export async function authorizationOptions(
         {
           order: placement?.order ?? Number.POSITIVE_INFINITY,
           resource: {
+            ...(unified
+              ? { surface: unified.surface, pageLinks: unified.usedOn }
+              : {}),
             type: type.type,
             id: item.id,
             title: title(item.title, item.id),
@@ -204,6 +219,15 @@ export async function authorizationOptions(
               const defaultFor = composite?.actions.find(
                 (entry) => entry.name === action.name,
               )?.defaultFor;
+              if (unified) {
+                const { requires, agentDefault } = unified.actions[action.name];
+                return {
+                  ...actionOption(action),
+                  defaultFor,
+                  requires,
+                  agentDefault,
+                };
+              }
               return defaultFor?.length
                 ? { ...actionOption(action), defaultFor: [...defaultFor] }
                 : actionOption(action);
@@ -321,12 +345,9 @@ function referencedGroups(
 
 function compositeDataScopes(
   host: AuthorizationExtensionHost,
-  id: string,
+  resource: import('@nocobase/authorization/core').CompositeResource,
   fields: ReadonlyMap<string, readonly string[]>,
 ): Record<string, readonly AuthorizationOptionsDataScope[]> {
-  const resource = host.compositeResources
-    .list()
-    .find((entry) => entry.name === id);
   const result: Record<string, readonly AuthorizationOptionsDataScope[]> = {};
   for (const action of resource?.actions ?? []) {
     const scopes = (action.dataScopes ?? []).map((scope) => {

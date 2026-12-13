@@ -7,6 +7,9 @@ export function pageAccess(pageId: string): AccessCheck<'page'> {
   return { resource: { type: 'page', id: pageId }, action: 'access' };
 }
 
-export function actionAccess(resourceId: string, action: string): AccessCheck<'resource'> {
+export function actionAccess(
+  resourceId: string,
+  action: string,
+): AccessCheck<'resource'> {
   return { resource: { type: 'resource', id: resourceId }, action };
 }

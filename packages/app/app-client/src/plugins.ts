@@ -54,9 +54,7 @@ export type AppClientRouteLayout = 'none' | 'fullWidth';
  * to `unrestricted` on protected pages and to `skip` on guest and optional pages.
  */
 export type AppClientRouteAuthz =
-  | 'skip'
-  | AppClientRouteAuthzCheck
-  | readonly AppClientRouteAuthzCheck[];
+  'skip' | AppClientRouteAuthzCheck | readonly AppClientRouteAuthzCheck[];
 
 export type AppClientRouteAuthzCheck =
   | 'unrestricted'
@@ -1783,31 +1781,41 @@ function normalizeRouteAuthz(
     if (!isPage)
       throw new Error(`Client route group "${id}" cannot declare authz.`);
     if (value === 'skip') return value;
-    const normalize = (value: AppClientRouteAuthzCheck): AppClientRouteAuthzCheck => {
-    if (value === 'unrestricted') return value;
-    if (
-      !value ||
-      typeof value !== 'object' ||
-      !('resource' in value) ||
-      !value.resource ||
-      typeof value.resource !== 'object' ||
-      typeof value.resource.type !== 'string' ||
-      !value.resource.type.trim() ||
-      typeof value.resource.id !== 'string' ||
-      !value.resource.id.trim() ||
-      typeof value.action !== 'string' ||
-      !value.action.trim()
-    )
-      throw new Error(
-        `Client route "${id}" must use authz "skip", "unrestricted" or { resource: { type, id }, action }.`,
-      );
-    return Object.freeze({
-      resource: Object.freeze({ ...value.resource }),
-      action: value.action,
-    });
+    const normalize = (
+      value: AppClientRouteAuthzCheck,
+    ): AppClientRouteAuthzCheck => {
+      if (value === 'unrestricted') return value;
+      if (
+        !value ||
+        typeof value !== 'object' ||
+        !('resource' in value) ||
+        !value.resource ||
+        typeof value.resource !== 'object' ||
+        typeof value.resource.type !== 'string' ||
+        !value.resource.type.trim() ||
+        typeof value.resource.id !== 'string' ||
+        !value.resource.id.trim() ||
+        typeof value.action !== 'string' ||
+        !value.action.trim()
+      )
+        throw new Error(
+          `Client route "${id}" must use authz "skip", "unrestricted" or { resource: { type, id }, action }.`,
+        );
+      return Object.freeze({
+        resource: Object.freeze({ ...value.resource }),
+        action: value.action,
+      });
     };
-    if (typeof value === 'object' && value && !('resource' in value) && Array.isArray(value)) {
-      if (!value.length) throw new Error(`Client route "${id}" requires a nonempty authz array.`);
+    if (
+      typeof value === 'object' &&
+      value &&
+      !('resource' in value) &&
+      Array.isArray(value)
+    ) {
+      if (!value.length)
+        throw new Error(
+          `Client route "${id}" requires a nonempty authz array.`,
+        );
       return Object.freeze(Array.from(value, normalize));
     }
     return normalize(value as AppClientRouteAuthzCheck);

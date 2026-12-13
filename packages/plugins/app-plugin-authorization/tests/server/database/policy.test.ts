@@ -1,9 +1,14 @@
 import revisionMigration from '../../../database/migrations/202610150001_authorization_permission_set_revision.js';
 import {
+  actionAccess,
+  pageAccess,
   defineCompositeResource,
   defineRecordAccess,
 } from '@nocobase/authorization/core';
-import { permissionSetsPlugin } from '@nocobase/authorization';
+import {
+  definePermissionSet,
+  permissionSetsPlugin,
+} from '@nocobase/authorization';
 import {
   databaseManagerToken,
   type DatabaseConnection,
@@ -101,6 +106,158 @@ const and = (items: readonly object[]): object => ({
   kind: 'group',
   logic: 'and',
   items,
+});
+
+describe('resource policies', () => {
+  const principal = { type: 'user', id: 'alice' };
+  const approve = actionAccess('sales.orders', 'approve');
+  it('binds the domain write and its lookup to the same rows in a transaction', async () => {
+    const authz = appAuthorization();
+    const ref = authz.resources.define({
+      id: 'sales.orders',
+      title: 'Orders',
+      collection: 'authzOrders',
+      actions: {
+        view: {},
+        approve: { requires: ['view'] },
+        create: {},
+        archive: { on: 'delete' },
+        empty: { on: 'read' },
+      },
+    });
+    const set = definePermissionSet('orders')
+      .grant(pageAccess('orders'))
+      .grant(actionAccess(ref.id, 'view'), { scope: 'allRecords' })
+      .grant(approve, { scope: 'allRecords' })
+      .grant(actionAccess(ref.id, 'empty'))
+      .grant(actionAccess(ref.id, 'create'))
+      .build();
+    await createSet(set.key, set.grants);
+    await assign(set.key, 'alice');
+    const ctx = authz.for({
+      principal,
+      keyScope: {
+        keyId: 'key',
+        permissions: null,
+        allows: () => true,
+        objects: (business) => (business === ref.id ? ['order-1'] : 'all'),
+      },
+    });
+    expect(authz.resources.getAction(ref.id, 'create')?.dataScopes).toEqual([]);
+    expect(
+      authz.resources.getAction(ref.id, 'archive')?.grants[0].actions[0].action,
+    ).toBe('delete');
+    expect(await ctx.can(approve)).toBe(true);
+    await expect(ctx.require(approve)).rejects.toMatchObject({ status: 403 });
+    await expect(
+      ctx.policy(actionAccess(ref.id, 'empty')),
+    ).rejects.toMatchObject({
+      status: 403,
+      decision: {
+        reasons: expect.arrayContaining([
+          expect.objectContaining({ code: 'NO_RECORD_ACCESS' }),
+        ]),
+      },
+    });
+    const policy = await ctx.policy(approve);
+    expect(await ctx.policy(approve)).toBe(policy);
+    await connection.transaction(async (tx) => {
+      const repo = tx.repository('authzOrders').withPolicy(policy);
+      expect(await repo.findMany()).toMatchObject([{ id: 'order-1' }]);
+      await repo.updateOne({
+        filter: { id: 'order-1' },
+        values: { amount: 12 },
+      });
+      await expect(
+        repo.updateOne({ filter: { id: 'order-2' }, values: { amount: 13 } }),
+      ).rejects.toMatchObject({ code: 'RECORD_NOT_FOUND' });
+    });
+    expect((await ctx.policy(actionAccess(ref.id, 'create'))).read).toBe(false);
+  });
+  it('composes multiple slots with field and relation permissions and branch rules', async () => {
+    const authz = appAuthorization();
+    const ref = authz.resources.define({
+      id: 'quotes',
+      title: 'Quotes',
+      collections: { order: 'authzOrders', buyer: 'authzCustomers' },
+      actions: {
+        submit: {
+          scopes: [
+            { slot: 'order', on: 'update', fields: ['amount'] },
+            { slot: 'buyer', on: 'read', fields: ['id'] },
+          ],
+        },
+        preview: {
+          scopes: [
+            {
+              slot: 'order',
+              on: 'read',
+              fields: ['id'],
+              relations: {
+                customer: { fields: ['name'], recordAccess: ['allRecords'] },
+              },
+            },
+          ],
+        },
+      },
+    });
+    await createSet('quotes', [
+      {
+        resource: ref,
+        actions: [
+          {
+            action: 'submit',
+            policy: {
+              type: 'composite',
+              scopes: { order: 'recordsIOwn', buyer: 'allRecords' },
+            },
+          },
+          {
+            action: 'preview',
+            policy: { type: 'composite', scopes: { order: 'allRecords' } },
+          },
+        ],
+      },
+    ]);
+    await assign('quotes', 'alice');
+    authz.constraints.add({
+      id: 'rules',
+      resolve: async (input) =>
+        input.resource.type === 'resource' && input.scopeKey === 'order'
+          ? [
+              {
+                effect: 'expand',
+                source: { plugin: 'sharing', id: 'share' },
+                selection: { type: 'records', ids: ['order-2'] },
+              },
+              {
+                effect: 'restrict',
+                source: { plugin: 'restriction', id: 'only' },
+                selection: { type: 'records', ids: ['order-2'] },
+              },
+            ]
+          : [],
+    });
+    const ctx = authz.for({ principal });
+    const policies = await ctx.policies(actionAccess(ref.id, 'submit'));
+    expect(policies.order.update).toMatchObject({ fields: ['amount'] });
+    expect(
+      await database
+        .repository('authzOrders')
+        .withPolicy(policies.order)
+        .findMany({ fields: ['amount'] }),
+    ).toEqual([{ amount: 20 }]);
+    expect(policies.buyer.read).toMatchObject({ fields: ['id'] });
+    expect(
+      (await ctx.policies(actionAccess(ref.id, 'preview'))).order.read,
+    ).toMatchObject({
+      fields: ['id'],
+      relations: { customer: { fields: ['name'] } },
+    });
+    await expect(
+      ctx.policy(actionAccess(ref.id, 'submit')),
+    ).rejects.toMatchObject({ status: 403 });
+  });
 });
 
 describe('policyFor', () => {

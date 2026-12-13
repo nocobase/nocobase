@@ -19,9 +19,13 @@ export function pagePermissionTitle(
   return key?.trim() ? { key, ns: route.packageName } : undefined;
 }
 
-export function routeChecks(route: AppClientRegisteredRoute): readonly import('../authorization-client.js').AuthorizationCheck[] {
+export function routeChecks(
+  route: AppClientRegisteredRoute,
+): readonly import('../authorization-client.js').AuthorizationCheck[] {
   if (!route.componentLoader || typeof route.authz !== 'object') return [];
-  return 'resource' in route.authz ? [route.authz] : route.authz.filter(check => check !== 'unrestricted');
+  return 'resource' in route.authz
+    ? [route.authz]
+    : route.authz.filter((check) => check !== 'unrestricted');
 }
 
 /** Preserve every existing resource id/action; never use a technical route id as its label. */
@@ -33,8 +37,8 @@ export function pagePermissionResources(
   const resources = new Map<string, CatalogResource>();
   const visit = (items: readonly AppClientRegisteredRoute[]): void => {
     for (const route of items) {
-      for(const {resource} of routeChecks(route)){
-        if(resource.type !== 'page') continue;
+      for (const { resource } of routeChecks(route)) {
+        if (resource.type !== 'page') continue;
         const id = resource.id;
         // Resolved child routes may inherit the parent's authorization resource.
         // They share one grant, so showing independent checkboxes is misleading.
@@ -72,9 +76,10 @@ export function configurationResources(
         inSettings ||
         (route.source === 'application' &&
           ['settings', 'systemManagement'].includes(route.name));
-      if(settings) for(const {resource} of routeChecks(route)){
-        resources.add(JSON.stringify([resource.type, resource.id]));
-      }
+      if (settings)
+        for (const { resource } of routeChecks(route)) {
+          resources.add(JSON.stringify([resource.type, resource.id]));
+        }
       visit(route.children ?? [], settings);
     }
   };

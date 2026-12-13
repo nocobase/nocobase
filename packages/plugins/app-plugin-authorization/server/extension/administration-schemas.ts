@@ -303,6 +303,15 @@ export const AuthorizationSnapshotSchema: z.ZodObject = z
       description:
         'True when every action is permitted; `permissions` is then empty.',
     }),
+    denied: z
+      .array(
+        z.object({ resource: ReferenceSchema, actions: z.array(z.string()) }),
+      )
+      .optional()
+      .meta({
+        description:
+          'Disabled actions excluded even for unrestricted identities.',
+      }),
     permissions: z.array(
       z.object({ resource: ReferenceSchema, actions: z.array(z.string()) }),
     ),

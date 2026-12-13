@@ -255,6 +255,21 @@ describe('permission snapshot lifecycle', () => {
   };
   const denied = { data: { permissions: [] } };
 
+  it('honors a disabled surface even for an unrestricted session', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValue({
+        data: {
+          unrestricted: true,
+          permissions: [],
+          denied: [{ resource, actions: ['access'] }],
+        },
+      });
+    const client = new AuthorizationClient({ request } as never);
+    expect(await client.can({ resource, action: 'access' })).toBe(false);
+    expect(await client.can('unrestricted')).toBe(true);
+  });
+
   it('passes an unrestricted requirement only for an unrestricted snapshot', async () => {
     const request = vi
       .fn()

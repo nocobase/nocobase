@@ -41,11 +41,16 @@ function setup() {
 
 describe('useCan', () => {
   it('allows any matching alternative and closes when the last match disappears', async () => {
-    const {wrapper}=setup();
-    const {result,rerender}=renderHook((match:boolean)=>useCan(['unrestricted', ...(match ? [check] : [])]),{wrapper,initialProps:true});
-    await waitFor(()=>expect(result.current.can).toBe(true));
+    const { wrapper } = setup();
+    const { result, rerender } = renderHook(
+      (match: boolean) => useCan(['unrestricted', ...(match ? [check] : [])]),
+      { wrapper, initialProps: true },
+    );
+    await waitFor(() => expect(result.current.can).toBe(true));
     rerender(false);
-    await waitFor(()=>expect(result.current).toMatchObject({can:false,isPending:false}));
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ can: false, isPending: false }),
+    );
   });
 
   it('shares a permission snapshot and revokes immediately while revalidating', async () => {

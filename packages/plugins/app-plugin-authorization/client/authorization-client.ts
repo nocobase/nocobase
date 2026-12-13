@@ -84,6 +84,8 @@ interface OptionsActionResponse {
   /** Why only a person may take it: no credential, nor an agent acting for a person, holds it. */
   humanOnly?: LocalizedText;
   /** Composites only: page ids whose access the role editor turns this action on with. */
+  requires?: readonly string[];
+  agentDefault?: boolean;
   defaultFor?: readonly string[];
 }
 
@@ -105,6 +107,8 @@ export interface AuthorizationOptionsResponse {
         description?: LocalizedText;
         group?: string;
         /** Composites only: page ids the actions are used on. */
+        surface?: string;
+        pageLinks?: import('@nocobase/authorization/core').ResourceDefinition['usedOn'];
         usedOn?: readonly string[];
         actions: readonly OptionsActionResponse[];
         dataScopes?: Readonly<
@@ -343,15 +347,21 @@ export class AuthorizationClient {
   async can(requirement: AuthorizationRequirement): Promise<boolean> {
     const snapshot = await this.snapshot();
     const allows = (check: Check): boolean => {
-      if (check === 'unrestricted') return snapshot.unrestricted;
-      const {resource,action} = check;
-      const matches = (permission: AuthorizationSnapshot['permissions'][number]) =>
+      if (check === 'unrestricted') return snapshot.unrestricted === true;
+      const { resource, action } = check;
+      const matches = (
+        permission: AuthorizationSnapshot['permissions'][number],
+      ) =>
         permission.resource.type === resource.type &&
-        (permission.resource.id === '*' || permission.resource.id === resource.id) &&
+        (permission.resource.id === '*' ||
+          permission.resource.id === resource.id) &&
         permission.actions.includes(action);
+      if (snapshot.denied?.some(matches)) return false;
       return snapshot.unrestricted || snapshot.permissions.some(matches);
     };
-    return typeof requirement === 'string' || 'resource' in requirement ? allows(requirement) : requirement.some(allows);
+    return typeof requirement === 'string' || 'resource' in requirement
+      ? allows(requirement)
+      : requirement.some(allows);
   }
 
   /** `GET authorization/permissions`, cached until `invalidate()`. */

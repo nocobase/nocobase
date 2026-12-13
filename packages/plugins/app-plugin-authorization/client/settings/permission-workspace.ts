@@ -19,7 +19,8 @@ import type {
 } from './page-catalog.js';
 import type { PermissionWorkspaceSelection } from './workspace-selection.js';
 import {
-  configurationResources, routeChecks,
+  configurationResources,
+  routeChecks,
   pagePermissionTitle,
   type PagePermissionTitles,
 } from './page-permissions.js';
@@ -188,9 +189,9 @@ function routeResources(
   const visit = (item: AppClientRegisteredRoute, root: boolean): void => {
     if (!root && skipNavigation && item.navigation && item.componentLoader)
       return;
-    for(const { resource,action } of routeChecks(item)){
-      const key=resourceKey(resource);
-      if(!found.has(key)) found.set(key,{...resource,action});
+    for (const { resource, action } of routeChecks(item)) {
+      const key = resourceKey(resource);
+      if (!found.has(key)) found.set(key, { ...resource, action });
     }
     for (const child of item.children ?? []) visit(child, false);
   };
@@ -595,9 +596,10 @@ export function permissionWorkspace(
   const pageTitles = new Map<string, LocalizedText>();
   const collectTitles = (items: readonly AppClientRegisteredRoute[]): void => {
     for (const route of items) {
-      for(const {resource} of routeChecks(route)){
-        const title = pagePermissionTitle(route,titles);
-        if(resource.type === 'page' && title && !pageTitles.has(resource.id)) pageTitles.set(resource.id,title);
+      for (const { resource } of routeChecks(route)) {
+        const title = pagePermissionTitle(route, titles);
+        if (resource.type === 'page' && title && !pageTitles.has(resource.id))
+          pageTitles.set(resource.id, title);
       }
       collectTitles(route.children ?? []);
     }
@@ -629,16 +631,21 @@ export function permissionWorkspace(
     const related = new Set<string>();
     const remainingPages = new Set(pages);
     for (const route of routes) {
-      const inferred = routeChecks(route).flatMap(({resource}) => resource.type === 'page' && remainingPages.delete(resource.id) ? [resource.id] : []);
+      const inferred = routeChecks(route).flatMap(({ resource }) =>
+        resource.type === 'page' && remainingPages.delete(resource.id)
+          ? [resource.id]
+          : [],
+      );
       const declared =
         selection.pages && Object.hasOwn(selection.pages, route.name)
           ? selection.pages[route.name]
           : undefined;
-      businessIds(
-        declared ? declared.primary : inferred,
-      ).forEach((id) => primary.add(id));
+      businessIds(declared ? declared.primary : inferred).forEach((id) =>
+        primary.add(id),
+      );
       // Objects the server declares as used on this page, unless the application maps the page itself.
-      if (!declared) inferred.flatMap(usedOnPage).forEach((id) => primary.add(id));
+      if (!declared)
+        inferred.flatMap(usedOnPage).forEach((id) => primary.add(id));
       businessIds(declared?.related).forEach((id) => related.add(id));
     }
     for (const id of primary) related.delete(id);
@@ -709,7 +716,9 @@ export function permissionWorkspace(
     });
   const businessNavigation = pageCatalog.navigation.filter(
     (item) =>
-      !routeChecks(item.route).some(({resource}) => configuration.has(JSON.stringify([resource.type, resource.id]))),
+      !routeChecks(item.route).some(({ resource }) =>
+        configuration.has(JSON.stringify([resource.type, resource.id])),
+      ),
   );
   // Top-level pages and groups are listed as the sidebar shows them, without a group around the top-level pages.
   for (const item of businessNavigation) menus.push(...branch([item]));
@@ -782,9 +791,14 @@ export function permissionWorkspace(
   const outside: PermissionMenuNode[] = [];
   const visitOutside = (items: readonly AppClientRegisteredRoute[]): void => {
     for (const route of items) {
-      for (const {resource} of routeChecks(route)){
+      for (const { resource } of routeChecks(route)) {
         const page = resource.id;
-        if(resource.type !== 'page' || seenPages.has(page) || configuration.has(JSON.stringify(['page', page]))) continue;
+        if (
+          resource.type !== 'page' ||
+          seenPages.has(page) ||
+          configuration.has(JSON.stringify(['page', page]))
+        )
+          continue;
         const id = `page:${page}`;
         seenPages.add(page);
         menuPages.set(id, [page]);

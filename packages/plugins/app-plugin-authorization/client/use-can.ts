@@ -25,7 +25,8 @@ export function useCan(
   const client = useAuthorizationClient();
   const revision = useAuthorizationRevision();
   // Inline arrays and checks can be recreated on every render. Compare their values.
-  const key = enabled && check !== undefined ? JSON.stringify(check) : undefined;
+  const key =
+    enabled && check !== undefined ? JSON.stringify(check) : undefined;
   const active = key !== undefined;
   const request = useMemo(
     () => ({ client, revision, key }),

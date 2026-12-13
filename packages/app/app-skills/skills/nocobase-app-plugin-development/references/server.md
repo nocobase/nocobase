@@ -300,3 +300,9 @@ Use these maintained implementations when a detail is uncertain:
 - Runnable jobs plugin (`packages/examples/app-plugin-jobs-example`)
 - Runnable Queue plugin (`packages/examples/app-plugin-queue-example`)
 - Runnable message broker plugin (`packages/examples/app-plugin-message-broker-example`)
+
+## Page and action checks
+
+Share `pageAccess(id)` and `actionAccess(id, action)` from `@nocobase/authorization/core`. Page checks belong to the browser and are never available to credentials. Register operations with `authz.resources.define({ id, title, actions: { view: {}, edit: { requires: ['view'] } }, collection })`. Omit `collection` for switches. Use `surface: 'settings'` for administration and a separate resource ID for business operations. Use `usedOn` for display only.
+
+After authentication, put `authz.guard(check)` before validation. An array permits any matching action. For switches use `await ctx.require(check)`. For a collection, pass `await ctx.policy(check)` to `db.repository(table).withPolicy(...)` or the transaction equivalent. For multiple tables declare `collections: { order: 'orders', buyer: 'buyers' }` and action `scopes` with a slot and operation each. Apply each corresponding result of `await ctx.policies(check)`. A guard checks only availability, so every operation must still apply its policy. A grant without a record selection relies on default access and sharing rules for rows.
