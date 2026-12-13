@@ -10,6 +10,7 @@
 import Database from '@nocobase/database';
 import { ExtendedAgent, MockServer } from '@nocobase/test';
 import { prepareApp } from './prepare';
+import { RoleResourceActionModel } from '../model/RoleResourceActionModel';
 import { UNION_ROLE_KEY } from '../constants';
 import { SystemRoleMode } from '../enum';
 
@@ -57,6 +58,71 @@ describe('union role: full permissions', async () => {
       },
     });
     agent = await app.agent().login(user, UNION_ROLE_KEY);
+  });
+
+  it.each(['rolesResourcesActions', 'dataSourcesRolesResourcesActions'])(
+    'reloads Create permissions after clearing and reselecting fields in %s',
+    async (name) => {
+      const resource = await db.getRepository(name.replace(/Actions$/, '')).create({
+        values: { name: 'notices', roleName: role1.name, usingActionsConfig: true },
+      });
+      const repo = db.getRepository(name);
+      const action = await repo.create({
+        values: { name: 'create', rolesResourceId: resource.get('id'), fields: ['title', 'body'] },
+      });
+      const filterByTk = action.get('id');
+      const role = app.acl.getRole(role1.name);
+      const loadParams = async () => {
+        const saved = (await repo.findOne({ filterByTk })) as RoleResourceActionModel;
+        await saved.writeToACL({ acl: app.acl, role, resourceName: 'notices' });
+        return role.getActionParams('notices:create');
+      };
+      expect(await loadParams()).toEqual({ whitelist: ['body', 'title'] });
+      await repo.update({ filterByTk, values: { fields: [] } });
+      expect(await loadParams()).toEqual({ whitelist: [] });
+      await repo.update({ filterByTk, values: { fields: ['title'] } });
+      expect(await loadParams()).toEqual({ whitelist: ['title'] });
+    },
+  );
+
+  it('should only allow the fields granted by the other role when one Create selection is empty', async () => {
+    const collection = app.collection({
+      name: 'notices',
+      fields: [
+        { type: 'string', name: 'title' },
+        { type: 'string', name: 'body' },
+      ],
+    });
+    await db.sync();
+    const rootAgent = await app.agent().login(rootUser);
+    for (const [role, fields] of [
+      [role1, []],
+      [role2, ['title']],
+    ] as const) {
+      const response = await rootAgent.resource('roles.dataSourceResources', role.name).create({
+        values: {
+          name: 'notices',
+          dataSourceKey: 'main',
+          usingActionsConfig: true,
+          actions: [{ name: 'create', fields }],
+        },
+      });
+      expect(response.status).toBe(200);
+    }
+    const single = await app.agent().login(user, role1.name);
+    const singleAcl = await single.resource('roles').check();
+    expect(singleAcl.body.data.actions['notices:create']).toEqual({ whitelist: [] });
+    const empty = await single.resource('notices').create({ values: { title: 'Hello', body: 'Draft' } });
+    expect(empty.status).toBe(200);
+    const blank = await collection.repository.findOne({ filterByTk: empty.body.data.id });
+    expect(blank.get('title')).toBeNull();
+    expect(blank.get('body')).toBeNull();
+
+    const { body, status } = await agent.resource('notices').create({ values: { title: 'Hello', body: 'Draft' } });
+    expect(status).toBe(200);
+    const saved = await collection.repository.findOne({ filterByTk: body.data.id });
+    expect(saved.get('title')).toBe('Hello');
+    expect(saved.get('body')).toBeNull();
   });
 
   it('should roles check successful when login role is union', async () => {

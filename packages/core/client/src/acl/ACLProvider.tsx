@@ -328,10 +328,14 @@ export const ACLActionProvider = (props) => {
   if (actionPath && !actionPath?.includes(':')) {
     actionPath = `${resource}:${actionPath}`;
   }
-  const params = useMemo(
-    () => actionPath && parseAction(actionPath, { schema, recordPkValue }),
-    [parseAction, actionPath, schema, recordPkValue],
-  );
+  const params = useMemo(() => {
+    if (!actionPath) return;
+    const result = parseAction(actionPath, { schema, recordPkValue });
+    if (actionPath.endsWith(':create') && result?.whitelist?.length === 0) {
+      return { ...result, actionName: 'create' };
+    }
+    return result;
+  }, [parseAction, actionPath, schema, recordPkValue]);
   if (uiButtonSchemasBlacklist?.includes(currentUid)) {
     return <ACLActionParamsContext.Provider value={false}>{props.children}</ACLActionParamsContext.Provider>;
   }
@@ -364,14 +368,17 @@ export const useACLFieldWhitelist = () => {
       .concat(params?.fields || [])
       .concat(params?.appends || []);
   }, [params?.whitelist, params?.fields, params?.appends]);
+  const hasFieldRestrictions =
+    whitelist.length > 0 || (params?.actionName === 'create' && Array.isArray(params.whitelist));
   return {
     whitelist,
+    hasFieldRestrictions,
     schemaInWhitelist: useCallback(
       (fieldSchema: Schema | any, isSkip?) => {
         if (isSkip) {
           return true;
         }
-        if (whitelist.length === 0) {
+        if (!hasFieldRestrictions) {
           return true;
         }
         if (!fieldSchema) {
@@ -384,7 +391,7 @@ export const useACLFieldWhitelist = () => {
         const [associationField] = fieldSchema['name'].split('.');
         return whitelist?.includes(associationField || key2 || key1);
       },
-      [whitelist],
+      [whitelist, hasFieldRestrictions],
     ),
   };
 };
@@ -393,10 +400,10 @@ export const ACLCollectionFieldProvider = (props) => {
   const fieldSchema = useFieldSchema();
   const field = useField<Field>();
   const { allowAll } = useACLRoleContext();
-  const { whitelist } = useACLFieldWhitelist();
+  const { whitelist, hasFieldRestrictions } = useACLFieldWhitelist();
   const [name] = (fieldSchema.name as string).split('.');
   const allowed =
-    !fieldSchema['x-acl-ignore'] && whitelist.length > 0 && fieldSchema?.['x-collection-field']
+    !fieldSchema['x-acl-ignore'] && hasFieldRestrictions && fieldSchema?.['x-collection-field']
       ? whitelist.includes(name)
       : true;
   useEffect(() => {
