@@ -199,18 +199,18 @@ ldap:
 | `PERMISSION_SET_MISSING`                                                     | 组映射或 `users.defaultPermissionSets` 引用了不存在的权限集                              | 创建该权限集，或修正映射                                         |
 | `DEADLINE_EXCEEDED`                                                          | 目录未在总时限内完成                                                                     | 服务器响应时间、`deadline`                                       |
 
-| 登录返回                           | 含义                                                                          | 处理方式                                                                                                                                                     |
-| ---------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `401 INVALID_USERNAME_OR_PASSWORD` | 目录拒绝：用户不存在、密码错误、账号已停用或匹配到多个条目                    | `auth-ldap` 日志会写明原因，包括 Active Directory 自己的原因，例如密码过期或账号锁定                                                                         |
-| `503 LDAP_UNAVAILABLE`             | 无法使用目录                                                                  | 运行连接测试；日志会写明失败的步骤和代码                                                                                                                     |
-| `404 LDAP_SIGN_IN_DISABLED`        | 已安装登录接口但 LDAP 登录未开启，或提供该接口的 `ldap(runtime)` 属于其他应用 | `ldap.enabled`，以及应用自己的 `server/config/auth.ts` 中的 `ldap(runtime)`。完全没有 `ldap(runtime)` 时该接口不存在，请求得到的是普通的 404，而不是这个代码 |
+| 登录返回                           | 含义                                                                               | 处理方式                                                                                                                                                     |
+| ---------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `401 INVALID_USERNAME_OR_PASSWORD` | 目录拒绝：用户不存在、密码错误、账号已停用或匹配到多个条目                         | `auth-ldap` 日志会写明原因，包括 Active Directory 自己的原因，例如密码过期或账号锁定                                                                         |
+| `503 LDAP_UNAVAILABLE`             | 无法使用目录                                                                       | 运行连接测试；日志会写明失败的步骤和代码                                                                                                                     |
+| `404 LDAP_SIGN_IN_DISABLED`        | 已安装登录接口但 LDAP 登录未开启，或提供该接口的 `ldap(runtime)` 属于其他应用      | `ldap.enabled`，以及应用自己的 `server/config/auth.ts` 中的 `ldap(runtime)`。完全没有 `ldap(runtime)` 时该接口不存在，请求得到的是普通的 404，而不是这个代码 |
+| `403 LDAP_USER_NOT_PROVISIONED`    | `users.autoCreate` 已关闭，且没有已关联或已匹配的应用用户                          | 创建或关联该用户，或允许自动创建                                                                                                                             |
+| `403 LDAP_ACCOUNT_CONFLICT`        | 已有未关联的应用用户使用该邮箱，或多个匹配条件指向不同用户                         | 修改其中一个邮箱，或在可信目录中开启 `linkExistingBy`                                                                                                        |
+| `403 LDAP_SIGN_IN_REFUSED`         | 应用拒绝：要授予的权限集不存在、按名称的映射有歧义，或 `onBeforeSignIn()` 检查拒绝 | 详情页和 `auth-ldap` 日志                                                                                                                                    |
+| `403 ACCOUNT_DISABLED`             | 应用用户已被停用或删除                                                             | 在**用户管理**中启用被停用的用户；已删除的用户无法以此恢复                                                                                                   |
+| `403 SERVICE_ACCOUNT_NO_LOGIN`     | 关联的用户是服务账号                                                               | 服务账号使用 [API keys](./api-keys.md)                                                                                                                       |
 
 有两种错误会让应用在启动时就失败，而不是在请求时返回错误：注册了 LDAP 插件后，`auth.plugins` 中如果有不是用本应用自己的 runtime 创建的 `ldap(runtime)`，即使 LDAP 关闭，应用也无法启动；开启 `ldap.enabled` 而 `auth.plugins` 中没有 `ldap(runtime)` 时，校验不通过，应用同样无法启动。存在上述问题的配置重新加载会被拒绝，原有设置保持不变。
-| `403 LDAP_USER_NOT_PROVISIONED` | `users.autoCreate` 已关闭，且没有已关联或已匹配的应用用户 | 创建或关联该用户，或允许自动创建 |
-| `403 LDAP_ACCOUNT_CONFLICT` | 已有未关联的应用用户使用该邮箱，或多个匹配条件指向不同用户 | 修改其中一个邮箱，或在可信目录中开启 `linkExistingBy` |
-| `403 LDAP_SIGN_IN_REFUSED` | 应用拒绝：要授予的权限集不存在、按名称的映射有歧义，或 `onBeforeSignIn()` 检查拒绝 | 详情页和 `auth-ldap` 日志 |
-| `403 ACCOUNT_DISABLED` | 应用用户已被停用或删除 | 在**用户管理**中启用被停用的用户；已删除的用户无法以此恢复 |
-| `403 SERVICE_ACCOUNT_NO_LOGIN` | 关联的用户是服务账号 | 服务账号使用 [API keys](./api-keys.md) |
 
 ## 完成后如何检查
 
