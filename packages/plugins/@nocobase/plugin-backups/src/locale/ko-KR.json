@@ -32,7 +32,7 @@
   "File size": "파일 크기",
   "If a restore password is set, it must be entered when restoring the backup.": "복원 비밀번호가 설정된 경우, 백업을 복원할 때 입력해야 합니다.",
   "Maximum number of backups": "최대 백업 수",
-  "NEW_BACKUPS_CREATED": "New backups[{{names}}] created successfully",
+  "NEW_BACKUPS_CREATED": "새 백업[{{names}}]이 성공적으로 생성되었습니다",
   "New backup": "새 백업",
   "New backup operation started": "새 백업 작업이 시작되었습니다",
   "Not a valid backup file": "유효한 백업 파일이 아닙니다",

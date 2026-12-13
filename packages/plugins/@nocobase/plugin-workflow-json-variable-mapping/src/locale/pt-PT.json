@@ -1,0 +1,16 @@
+{
+  "Alias": "Alias",
+  "Clear below items": "Limpar itens abaixo",
+  "If the JSON object contains array items, parse them. eg: { \"arrayKey\": [ \"item1\", \"item2\" ] will be parsed as \"arrayKey\", \"arrayKey.0\", \"arrayKey.1\", if set to false, only \"arrayKey\" will be parsed.": "Se o objeto JSON contiver itens de matriz, analise-os. ex: { \"arrayKey\": [ \"item1\", \"item2\" ] será analisado como \"arrayKey\", \"arrayKey.0\", \"arrayKey.1\", se definido como falso, apenas \"arrayKey\" será analisado.",
+  "Include array index in path": "Incluir índice da matriz no caminho",
+  "Input example": "Exemplo de entrada",
+  "JSON Data source": "Fonte de dados JSON",
+  "JSON data source": "Fonte de dados JSON",
+  "JSON variable mapping": "Mapeamento de variável JSON",
+  "Key path": "Caminho da chave",
+  "Parse": "Analisar",
+  "Please input JSON example like { \"key1\": \"item1\", \"key2\": \"item2\" }": "Por favor, insira um exemplo JSON como { \"key1\": \"item1\", \"key2\": \"item2\" }",
+  "Please update other node references to the key after clicking the parse button.": "Por favor, atualize outras referências de nó para a chave após clicar no botão de análise.",
+  "Transform a JSON object structure": "Transformar uma estrutura de objeto JSON",
+  "Used for mapping any JSON data to structured variables for usage in subsequent nodes.": "Usado para mapear quaisquer dados JSON para variáveis estruturadas para uso em nós subsequentes."
+}

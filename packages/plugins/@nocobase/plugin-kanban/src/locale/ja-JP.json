@@ -4,7 +4,7 @@
   "Enable drag and drop sorting": "ドラッグ＆ドロップ並び替えを有効化",
   "Global sorting": "全体並べ替え",
   "Grouped sorting based on": "グループ化に基づく並べ替え",
-  "Set column width": "Set column width",
+  "Set column width": "列幅を設定",
   "Sorting field": "並べ替えフィールド",
   "Used for sorting kanban cards, only sorting fields corresponding to grouping fields can be selected": "かんばんカードの並べ替えに使用され、グループ化フィールドに対応する並べ替えフィールドのみ選択できます",
   "Actions": "アクション",

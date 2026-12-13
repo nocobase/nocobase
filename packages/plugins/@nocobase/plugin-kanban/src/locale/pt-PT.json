@@ -1,0 +1,10 @@
+{
+  "Convert the following integer fields to sorting fields": "Converter os seguintes campos inteiros em campos de ordenação",
+  "Create sort field": "Criar campo de ordenação",
+  "Enable drag and drop sorting": "Ativar ordenação por arrastar e soltar",
+  "Global sorting": "Ordenação global",
+  "Grouped sorting based on": "Ordenação agrupada com base em",
+  "Set column width": "Definir largura da coluna",
+  "Sorting field": "Campo de ordenação",
+  "Used for sorting kanban cards, only sorting fields corresponding to grouping fields can be selected": "Usado para ordenar cartões kanban, apenas campos de ordenação correspondentes a campos de agrupamento podem ser selecionados"
+}

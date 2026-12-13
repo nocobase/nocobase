@@ -1,8 +1,8 @@
 {
   "AMap": "高徳地図",
   "Access key": "アクセスキー",
-  "Access key is required": "Access key is required",
-  "Api key is required": "Api key is required",
+  "Access key is required": "アクセスキーは必須です",
+  "Api key is required": "APIキーは必須です",
   "Are you sure to clear the canvas?": "キャンバスをクリアしてもよろしいですか？",
   "Cancel": "キャンセル",
   "Circle": "サークル",
@@ -53,5 +53,5 @@
   "The default zoom level of the map": "マップのデフォルトズームレベル",
   "Zoom": "ズーム",
   "securityJsCode or serviceHost": "securityJsCodeまたはserviceHost",
-  "securityJsCode or serviceHost is required": "securityJsCode or serviceHost is required"
+  "securityJsCode or serviceHost is required": "securityJsCodeまたはserviceHostは必須です"
 }
