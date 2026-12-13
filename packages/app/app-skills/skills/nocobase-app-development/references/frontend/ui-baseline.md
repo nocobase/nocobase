@@ -1,6 +1,6 @@
 # UI baseline (every frontend page must meet it)
 
-1. **Page**: copy the [UI reference](../../assets/ui-reference/INDEX.md) page of the same type and learn its composition: routes, data, failure handling, phones.
+1. **Page**: copy the [UI reference](../../assets/ui-reference/INDEX.md) page of the same type and learn its composition: routes, data, failure handling, phones. Choose **List** for any page showing multiple business records, including rankings, leaderboards, libraries, radars and search results. Give each route its own page component and avoid switching modules by URL inside one component.
 
    | Page pattern                        | File                                                                                                                    | Route                                             |
    | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -19,6 +19,20 @@
    | Record with a status flow           | [`status-flow.tsx`](../../assets/ui-reference/client/pages/ui-reference/status-flow.tsx), in the detail page and drawer | `/ui-reference/:id`, `/ui-reference/:id/drawer`   |
 
 2. **Components**: take each one from the template's `client/components/` or the UI Library first: `pnpm exec shadcn search @nocobase -q <word>` (offline, [`ui-library.md`](references/ui-library.md)), read its `-demo`, then `yes n | pnpm exec shadcn add @nocobase/<item>`.
+
+   ## Template components you must use
+
+   | Purpose        | Component                                                                                                                                         |
+   | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Page           | `PageContainer` + `PageHeader`: title, one-sentence description, page actions                                                                     |
+   | List           | `DataTable` with `listState` (states through `ListFeedback`); on phones `renderCard`, with search, filters and sort on one row; no hand-made list |
+   | Row actions    | `RowActions`: every row action in one "⋮" menu at the end of the row, never text links or a row of buttons                                        |
+   | Status / enums | `StatusBadge` with a `tone` (`neutral`, `info`, `warning`, `success`); never `Badge` directly, never a solid primary fill                         |
+   | Create / edit  | `FeedbackForm` inside `RouteDialog` or `RouteDrawer`, given `values` and `savedValues`; `PendingButton` to submit                                 |
+   | Related record | `Combobox` searching the server: one labelled control per field, chips for several, the reason when nothing can be chosen                         |
+   | Files          | `FileUploadField` in forms; `FileList`, `FilePreviewField` on details; `AttachmentList` for files the system adds                                 |
+   | Other controls | Only `#components/ui/*` and the `DatePicker`; no native `<button>`, `<input>`, `<select>` or `<textarea>`                                         |
+
 3. **Neither has it**: compose the shadcn primitives in `client/components/ui/`, adding a missing primitive with the CLI ([`shadcn.md`](references/shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest)).
 4. **Never hand-write** a native control or bring in another UI library ([`styling.md`](references/styling.md#3-use-shadcn) has the details).
 
@@ -46,22 +60,8 @@ Copy the file for your page type, changing only the model and fields; never writ
 ## Details: open `detail-page.tsx` (drawer: `detail-drawer.tsx`)
 
 - `PageHeader` with the record's name as title and its actions (one primary, the rest outline); on phones they wrap below the title.
-- Fields through `FieldList` (`fields.tsx`): label–value, a muted "—" for an empty value.
-- A long text through `LongText` (the description).
+- Fields through `FieldList` (`fields.tsx`): label–value, a muted "—" for an empty value. Use `LongText` for long values such as descriptions.
 - `RouteChildPage` and `usePageBreadcrumb` for the way back; no `BackButton`.
-
-## Template components you must use
-
-| Purpose        | Component                                                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page           | `PageContainer` + `PageHeader`: title, one-sentence description, page actions                                                                     |
-| List           | `DataTable` with `listState` (states through `ListFeedback`); on phones `renderCard`, with search, filters and sort on one row; no hand-made list |
-| Row actions    | `RowActions`: every row action in one "⋮" menu at the end of the row, never text links or a row of buttons                                        |
-| Status / enums | `StatusBadge` with a `tone` (`neutral`, `info`, `warning`, `success`); never `Badge` directly, never a solid primary fill                         |
-| Create / edit  | `FeedbackForm` inside `RouteDialog` or `RouteDrawer`, given `values` and `savedValues`; `PendingButton` to submit                                 |
-| Related record | `Combobox` searching the server: one labelled control per field, chips for several, the reason when nothing can be chosen                         |
-| Files          | `FileUploadField` in forms; `FileList`, `FilePreviewField` on details; `AttachmentList` for files the system adds                                 |
-| Other controls | Only `#components/ui/*` and the `DatePicker`; no native `<button>`, `<input>`, `<select>` or `<textarea>`                                         |
 
 ## Baseline rules
 
@@ -80,4 +80,4 @@ pnpm lint
 node .agents/skills/nocobase-app-development/scripts/check-ui-components.mjs client
 ```
 
-Run the whole `pnpm lint` once before delivering a frontend page, even though [other checks](frontend-dev.md#scoped-checks) are scoped to the changed files: it runs oxlint and then the component check on your business pages under `client/pages/`. The second command checks the whole of `client/`. Fix every finding, then go through the three page sections above for each page you built. Before delivering, check every page against the Must rules in [the frontend rules](ui-rules.md), which is how the delivery is judged; name any rule the user asked you to depart from.
+Run the whole `pnpm lint` once before delivering a frontend page, even though [other checks](frontend-dev.md#scoped-checks) are scoped to the changed files: it runs oxlint and then the component check on business pages under `client/pages/` and local packages under `packages/*/client/`. The second command checks the whole of `client/`. Fix every finding, then go through the three page sections above for each page you built. Before delivering, check every page against the Must rules in [the frontend rules](ui-rules.md), which is how the delivery is judged; name any rule the user asked you to depart from.

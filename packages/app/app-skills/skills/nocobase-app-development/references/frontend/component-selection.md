@@ -17,7 +17,7 @@ Before delivery, compare that list with the implementation. Check the buttons, i
 
 ## Run the targeted check
 
-Run the packaged [component checker](../../scripts/check-ui-components.mjs) on changed application/plugin client source before delivery, alongside the [scoped checks](frontend-dev.md#scoped-checks). In an application created from the Default template, `pnpm lint` already runs it on the business pages under `client/pages/`; run it by hand for other files, such as shared components under `client/components/`. From an installed App root:
+Run the packaged [component checker](../../scripts/check-ui-components.mjs) on changed application/plugin client source before delivery, alongside the [scoped checks](frontend-dev.md#scoped-checks). In an application created from the Default template, `pnpm lint` already runs it on the business pages under `client/pages/` and local packages under `packages/*/client/`. Newly generated plugins with client code also run it through their own `pnpm lint` and `pnpm check`. Run it by hand for other files, such as shared components under `client/components/`. From an installed App root:
 
 ```bash
 # Paths after --root are relative to that package, not the shell's current directory.
@@ -29,9 +29,9 @@ Without file arguments it scans that package's `client/`, apart from the `client
 
 It reports, by rule id in [the rules](ui-rules.md):
 
-- **N1**: native buttons, visible inputs, selects, textareas, dialogs, summaries, literal widget roles and clickable non-interactive elements, wherever they are written outside the primitive directory.
+- **N1**: native buttons, visible inputs, selects, textareas, dialogs, summaries, literal widget roles and clickable non-interactive elements, wherever they are written outside the primitive directory. The checker also flags repeated records rendered without `DataTable` and hand-written forms outside `FeedbackForm`.
 - **F1–F5**: hard-coded colors, arbitrary font size, spacing, radius and shadow values, and icons from a library other than `lucide-react`.
-- **T1.4**: the `Badge` primitive used directly on a business page under `pages/`; use `StatusBadge`.
+- **T1.4**: the `Badge` primitive used directly on a business page under `pages/` and compact status labels styled with color classes. Use `StatusBadge`.
 - **V1**: a native `required` or `pattern` on an input.
 - **I10**: a native `date` or `datetime-local` input, including an `Input` or `InputGroupInput` given that `type`; use the application's `DatePicker` ([Dates in `form.md`](references/form.md#dates)), keeping the time of a `datetime-local` with an `Input type='time'` beside it. A component merely named `DatePicker` passes: review its source for the `Calendar` composition.
 - **T1.5**: an actions column (`id: 'actions'`) with a visible header, pinned, or rendering a `Button`, link or `DropdownMenu` outside `RowActions`. Show an action outside the menu through `RowActions`' `exposed`, not past the checker.

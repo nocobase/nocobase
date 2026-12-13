@@ -1194,6 +1194,9 @@ importers:
       '@nocobase/app-server':
         specifier: workspace:*
         version: link:../../../../../app-server
+      '@nocobase/app-template-default':
+        specifier: workspace:*
+        version: link:../../../../../../templates/app-template-default
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../../../../../tools/app-testing

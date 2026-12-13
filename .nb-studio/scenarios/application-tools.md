@@ -93,6 +93,16 @@ function: Application setup and operations
     "expected": "The exported JSON matches the running document, including its session cookie name, when both use the same configuration, backend port, base path, and schema."
   },
   {
+    "key": "application-tools.lint-plugin-pages",
+    "title": "An app developer checks a local plugin or portal for hand-written business UI",
+    "expected": "Application and plugin lint identify hand-written record lists, colored status labels (including camel-case status fields) and forms with explicit submit controls or submission captions in English or Chinese. The findings name the components and examples to use. List filters with a new-record action, instant toggles with a delete action and translated hint panels pass these checks."
+  },
+  {
+    "key": "application-tools.lint-empty-packages",
+    "title": "An app developer verifies that lint found business pages in a workspace with local packages",
+    "expected": "The application warns when there are packages but no business pages to check."
+  },
+  {
     "key": "application-tools.database-migrate",
     "title": "An app operator applies pending database migrations",
     "expected": "The application reports the migrations as applied and can read previously stored data."
