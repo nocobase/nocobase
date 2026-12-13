@@ -36,7 +36,9 @@ Every page of User management and every API route of the plugin can be ejected i
 
 Previously ejected account writes that use `requireUserPermission` and `submitUserChange` keep their original action names. Keep the call to `authorizeUserUpdate` in the update handler so profile edits and role assignments each enforce their own scope. A visible account outside the action scope returns 403. A hidden or missing account returns 404.
 
-For new routes, use `guardUsers`. When upgrading an ejected read handler, apply the view policy to the query before counting or paging. The legacy read guard rejects conditional access to an unfiltered query.
+Previously ejected routes using `requireUserPermission('read')` or an array containing `read` can still serve administrators and members who can view the entire directory. Those handlers run unfiltered queries, so anyone with a narrower scope receives 403 before the query runs, even when requesting a single account they can normally see.
+
+For new routes or to support scoped reads in an ejected route, use `guardUsers(container, 'view')` and obtain the policy with `await ctx.policy(USERS_ACTIONS.view)` on the authorization context. Apply `.withPolicy(policy)` to the repository before listing, counting, paging or looking up an account by ID.
 
 ## Server contracts
 

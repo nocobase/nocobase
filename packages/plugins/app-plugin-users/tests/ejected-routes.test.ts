@@ -248,6 +248,80 @@ describe.each([
     });
   });
 
+  it('only runs unfiltered legacy list and detail queries for full directory access', async () => {
+    const ann = await create('Ann');
+    await create('Bob');
+    const sets = app.container.resolve(authorizationToken).permissionSets;
+    for (const key of ['directory', 'limited']) {
+      const scope =
+        key === 'directory' ? 'allRecords' : { type: 'records', ids: [ann.id] };
+      await sets.create({
+        key,
+        grants: [
+          {
+            resource: { type: 'resource', id: 'users' },
+            actions: (key === 'directory' ? ['view'] : ['view', 'edit']).map(
+              (action) => ({
+                action,
+                policy: { type: 'composite', scopes: { user: scope } },
+              }),
+            ),
+          },
+        ],
+      });
+      await sets.assign({
+        subject: { type: 'user', id: key },
+        permissionSet: key,
+      });
+    }
+
+    // Old copies call the service without passing a repository policy.
+    const users = app.container.resolve(userManagementServiceToken);
+    for (const read of ['read', ['read'], ['update', 'read']]) {
+      let queries = 0;
+      const router = new Hono()
+        .onError(handleUsersApiError)
+        .get(
+          '/users',
+          requireSignIn(app.container, { scopedKeys: true }),
+          requireUserPermission(read, '*'),
+          async (context) => {
+            queries++;
+            return context.json({ data: (await users.list()).items });
+          },
+        )
+        .get(
+          '/users/:userId',
+          requireSignIn(app.container, { scopedKeys: true }),
+          requireUserPermission(read),
+          async (context) => {
+            queries++;
+            return context.json({
+              data: await users.get(context.req.param('userId')),
+            });
+          },
+        );
+      const get = (user: string, path: string) =>
+        router.request(path, { headers: { 'x-test-user': user } });
+      // Even the visible account must not reach the unfiltered detail handler.
+      for (const user of ['limited', 'no-access']) {
+        expect((await get(user, '/users')).status).toBe(403);
+        expect((await get(user, '/users/' + ann.id)).status).toBe(403);
+      }
+      expect(queries).toBe(0);
+      for (const user of ['admin-1', 'directory']) {
+        const list = await get(user, '/users');
+        const detail = await get(user, '/users/' + ann.id);
+        expect(list.status).toBe(200);
+        expect((await list.json()).data).toHaveLength(2);
+        expect(detail.status).toBe(200);
+        expect(await detail.json()).toMatchObject({
+          data: { id: ann.id, name: 'Ann' },
+        });
+      }
+    }
+  });
+
   // The application's create and update copies still use requireUserPermission.
   it('keeps the original ejected write guards scoped to the caller and target', async () => {
     const ann = await create('Ann');
@@ -302,21 +376,6 @@ describe.each([
     expect(await changed.json()).toMatchObject({
       data: { name: 'Changed', phone: '+1 555 0199' },
     });
-
-    // Conditional access must never let an unfiltered legacy query run.
-    for (const read of ['read', ['read']]) {
-      const list = new Hono()
-        .onError(handleUsersApiError)
-        .get(
-          '/users',
-          requireSignIn(app.container),
-          requireUserPermission(read, '*'),
-          (context) => context.json({ data: [] }),
-        );
-      expect(
-        (await list.request('/users', { headers: headers() })).status,
-      ).toBe(403);
-    }
 
     // Single-action copies submit immediately, without authorizeUserUpdate.
     const router = new Hono()

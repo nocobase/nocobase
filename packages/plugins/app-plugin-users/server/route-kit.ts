@@ -41,7 +41,6 @@ import { every } from 'hono/combine';
 import { auditOperationName } from './audit-operation-name.js';
 import type { ManagedUserSchema, UserScopeUserView } from './routes/schemas.js';
 import {
-  requireUserAction,
   toInvitationTokenError,
   toUserScopeApiError,
   toUsersApiError,
@@ -136,30 +135,26 @@ export function guardUsers(
  */
 export function requireUserPermission(
   action: string | readonly string[],
-  target: 'path' | '*' = 'path',
+  _target: 'path' | '*' = 'path',
 ): MiddlewareHandler<UsersApiEnv> {
-  if (typeof action !== 'string') {
-    const checks = action.map((name) => USERS_ACTIONS[userAction(name)]);
+  const actions = typeof action === 'string' ? [action] : action;
+  const checks = actions.map((name) => USERS_ACTIONS[userAction(name)]);
+  // Legacy handlers query without a policy, even for a single account.
+  // Another action in the array must never bypass the full-directory check.
+  if (checks.includes(USERS_ACTIONS.view)) {
     return async (context, next) => {
-      const authz = context.get('authz');
-      // A legacy read may run without a policy, including one guarded by an array.
-      if (checks.includes(USERS_ACTIONS.view)) await authz.require(checks);
-      else if (!(await authz.can(checks)))
+      const { read } = await context.get('authz').policy(USERS_ACTIONS.view);
+      if (read !== true && (!read || read.scope !== true))
         throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
       await next();
     };
   }
-  const name = userAction(action);
   return async (context, next) => {
-    if (name === 'view') {
-      // Old read handlers do not pass a policy to their queries. Never treat
-      // a conditional grant as permission to run an unfiltered query.
-      const id = target === '*' ? '*' : (context.req.param('userId') ?? '');
-      await requireUserAction(context, id, 'read');
-    } else {
-      context.set('userPolicies', [
-        await context.get('authz').policy(USERS_ACTIONS[name]),
-      ]);
+    const authz = context.get('authz');
+    if (typeof action === 'string') {
+      context.set('userPolicies', [await authz.policy(checks[0])]);
+    } else if (!(await authz.can(checks))) {
+      throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
     }
     await next();
   };

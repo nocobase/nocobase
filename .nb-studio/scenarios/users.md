@@ -11,6 +11,12 @@ function: User management
     "permission": true
   },
   {
+    "key": "users.legacy-directory",
+    "title": "A member opens a profile through the application's original directory routes after an upgrade",
+    "expected": "Administrators and members with full directory access can browse the list and open a profile. Members with limited or no access see an access denial for both the list and a direct profile link.",
+    "permission": true
+  },
+  {
     "key": "users.phone-list",
     "title": "An administrator finds and manages a user on a phone",
     "expected": "At phone width the Users list shows one card per user with name, status as a compact label with a light background and no visible outline, username, email, assigned roles, creation date and an actions menu, and search, Filters, Sort and Refresh share one row without horizontal scrolling."
