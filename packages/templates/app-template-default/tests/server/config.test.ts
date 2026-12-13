@@ -5,6 +5,8 @@ import path from 'node:path';
 
 import type { AuthorizationConfig } from '@nocobase/app-plugin-authorization/server';
 import {
+  AppConfig,
+  defaultAppConfigs,
   isSecret,
   variantOf,
   type AppIdentityConfig,
@@ -21,9 +23,19 @@ import {
 } from '@nocobase/app-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import logging from '../../server/config/logging.js';
 import appRuntime from '../../server/runtime.ts';
 
 const templateRootDir = fileURLToPath(new URL('../..', import.meta.url));
+
+const emptyStore = {
+  name: 'test',
+  shared: false,
+  read: async () => ({ revision: '0', entries: {} }),
+  write: async () => {
+    throw new Error('Unexpected configuration write');
+  },
+};
 
 describe('application config', () => {
   let configRoot: string;
@@ -127,6 +139,28 @@ describe('application config', () => {
     }
   });
 
+  it('lists editable logging outputs with their types even without output defaults', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({ logging: { level: 'info' } });
+    config.defineSections(defaultAppConfigs({ logging }).sections!);
+    await config.attachStore(emptyStore);
+
+    const items = config.items();
+    for (const [path, type] of Object.entries({
+      'logging.console.enabled': 'boolean',
+      'logging.console.pretty': 'boolean',
+      'logging.file.enabled': 'boolean',
+      'logging.file.retentionDays': 'number',
+      'logging.file.maxFileSizeMB': 'number',
+      'logging.file.maxTotalSizeMB': 'number',
+    })) {
+      expect(items).toContainEqual(
+        expect.objectContaining({ path, type, value: null, editable: true }),
+      );
+    }
+  });
+
   it('applies only the selected scalar settings live and validates the next restart', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
@@ -135,14 +169,7 @@ describe('application config', () => {
     });
     const { config } = runtime;
     try {
-      await config.attachStore({
-        name: 'test',
-        shared: false,
-        read: async () => ({ revision: '0', entries: {} }),
-        write: async () => {
-          throw new Error('Unexpected write during preview');
-        },
-      });
+      await config.attachStore(emptyStore);
       const preview = (values: Record<string, string | boolean | number>) =>
         config.update(
           Object.entries(values).map(([path, value]) => ({

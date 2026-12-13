@@ -28,6 +28,12 @@ const logging: AppConfigFactory<AppLoggingConfig> = defineAppConfig({
         'Minimum application log level. A level from logging.customLevels is also accepted.',
       enum: loggerLevels,
     },
+    'console.enabled': { type: 'boolean' },
+    'console.pretty': { type: 'boolean' },
+    'file.enabled': { type: 'boolean' },
+    'file.retentionDays': { type: 'number' },
+    'file.maxFileSizeMB': { type: 'number' },
+    'file.maxTotalSizeMB': { type: 'number' },
   },
   apply: { '*': 'restart', level: 'live' },
   validate(value, context) {

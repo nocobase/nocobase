@@ -30,6 +30,11 @@ function: Runtime configuration API and store commands
     "expected": "Both retention settings take effect immediately. The next cleanup uses the new retention periods."
   },
   {
+    "key": "configuration-api.logging-types",
+    "title": "An administrator identifies which unset logging options can be edited",
+    "expected": "The configuration list shows the console and file switches as editable booleans and the retention and size limits as editable numbers, even when their values are null."
+  },
+  {
     "key": "configuration-api.restart-settings",
     "title": "An administrator updates logging outputs, the default locale, sign-up policy and mail sync limits",
     "expected": "The saved settings are listed as pending until restart and appear as current values after restart."
