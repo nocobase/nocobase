@@ -10,7 +10,8 @@ const enUS = {
   common: { close: 'Close', loading: 'Loading' },
   nav: {
     title: 'Application configuration',
-    description: 'Runtime settings, where each value comes from, and instance sync',
+    description:
+      'Runtime settings, where each value comes from, and instance sync',
   },
   page: {
     title: 'Application configuration',
@@ -25,7 +26,8 @@ const enUS = {
     single: 'single',
     pending: {
       title_one: '{{count}} setting is saved and takes effect after a restart',
-      title_other: '{{count}} settings are saved and take effect after a restart',
+      title_other:
+        '{{count}} settings are saved and take effect after a restart',
       all: ' (including settings that need every instance restarted)',
       paths: 'Waiting: {{paths}}',
       showOnly: 'Show only these',
@@ -54,7 +56,8 @@ const enUS = {
     descriptions: {
       general: 'Public address, default language, branding and navigation',
       apiLogging: 'Request limits, timeouts and log levels',
-      authMessages: 'Sign-in methods, sessions, senders and notification channels',
+      authMessages:
+        'Sign-in methods, sessions, senders and notification channels',
       cluster: 'Job backends, locks and configuration sync across instances',
       other: 'Settings of other plugins, shown by their path',
       bootstrap:
@@ -93,7 +96,8 @@ const enUS = {
     on: 'On',
     off: 'Off',
     empty: '(empty)',
-    secretPlaceholder: 'Stored encrypted · leave blank to keep, type to replace',
+    secretPlaceholder:
+      'Stored encrypted · leave blank to keep, type to replace',
     arrayPlaceholder: 'JSON array, such as ["a", "b"]',
     invalidArray: 'Enter a JSON array.',
     undo: 'Undo',
@@ -144,12 +148,15 @@ const enUS = {
   },
   save: {
     title: 'Review the changes',
-    description: 'Based on store revision #{{revision}}; {{count}} change(s) will be saved.',
+    description:
+      'Based on store revision #{{revision}}; {{count}} change(s) will be saved.',
     effect: {
       now: 'Everything takes effect immediately; no restart needed.',
       restart: 'Some changes take effect after the instances restart.',
-      restartAll: 'Some changes take effect only after every instance restarts.',
-      shadowed: 'An environment variable overrides some changes, so the running value stays.',
+      restartAll:
+        'Some changes take effect only after every instance restarts.',
+      shadowed:
+        'An environment variable overrides some changes, so the running value stays.',
     },
     verdict: {
       now: 'Immediately',
@@ -160,13 +167,16 @@ const enUS = {
     set: 'Change',
     unset: 'Reset',
     secretChanged: 'new secret',
-    audit: 'The audit log records the paths, revision and who saved them, never secret values.',
+    audit:
+      'The audit log records the paths, revision and who saved them, never secret values.',
     back: 'Back to editing',
     confirm: 'Save',
     saving: 'Saving…',
     savedNow: 'Saved revision #{{revision}}; the changes are in effect.',
-    savedRestart: 'Saved revision #{{revision}}; some changes take effect after a restart.',
-    savedShadowed: 'Saved revision #{{revision}}; an environment variable keeps the running value.',
+    savedRestart:
+      'Saved revision #{{revision}}; some changes take effect after a restart.',
+    savedShadowed:
+      'Saved revision #{{revision}}; an environment variable keeps the running value.',
     unchanged: 'Nothing changed.',
     conflict:
       'Someone else saved the configuration first (now revision #{{revision}}). Refresh to see their changes; your unsaved changes are kept.',
@@ -181,18 +191,22 @@ const enUS = {
     scope: 'Which instances',
     scopes: {
       auto: 'Automatic (recommended)',
-      autoDescription: 'Every instance at once when a setting needs it, otherwise one at a time.',
+      autoDescription:
+        'Every instance at once when a setting needs it, otherwise one at a time.',
       rolling: 'One at a time (rolling)',
-      rollingDescription: 'Restarts the instances one after another to keep the application available.',
+      rollingDescription:
+        'Restarts the instances one after another to keep the application available.',
       all: 'All at once',
-      allDescription: 'Restarts every instance together, for settings all instances must share.',
+      allDescription:
+        'Restarts every instance together, for settings all instances must share.',
     },
     cancel: 'Cancel',
     confirm: 'Restart',
     restarting: 'Requesting…',
     requested: 'Restart requested ({{scope}}).',
     unavailable: 'This deployment cannot restart instances from here.',
-    unavailableHint: 'Restart every application instance by hand, for example through your process manager.',
+    unavailableHint:
+      'Restart every application instance by hand, for example through your process manager.',
     notNeeded: 'No setting is waiting for a restart.',
     failed: 'The restart could not be requested.',
   },
@@ -238,11 +252,13 @@ const enUS = {
   catalog: {
     publicOrigin: {
       title: 'Public origin',
-      description: 'The address users reach the application at, used for OAuth callbacks, invitations and shared links.',
+      description:
+        'The address users reach the application at, used for OAuth callbacks, invitations and shared links.',
     },
     defaultLocale: {
       title: 'Default language',
-      description: 'The language used when the browser has no saved preference.',
+      description:
+        'The language used when the browser has no saved preference.',
     },
     appTitle: {
       title: 'Application name',
@@ -250,11 +266,13 @@ const enUS = {
     },
     systemSettingsEntry: {
       title: 'System settings entry',
-      description: 'Where System settings opens from: the sidebar, the header, or nowhere.',
+      description:
+        'Where System settings opens from: the sidebar, the header, or nowhere.',
     },
     personalSettingsOpenMode: {
       title: 'Personal settings open mode',
-      description: 'Open personal settings from the account menu as a page or a dialog.',
+      description:
+        'Open personal settings from the account menu as a page or a dialog.',
     },
     settingsMenuStyle: {
       title: 'Settings menu style',
@@ -270,7 +288,8 @@ const enUS = {
     },
     apiTimeout: {
       title: 'API timeout',
-      description: 'How long a non-streaming request may take before it answers 503.',
+      description:
+        'How long a non-streaming request may take before it answers 503.',
     },
     apiRateLimitMax: {
       title: 'Rate limit per client',
@@ -278,7 +297,8 @@ const enUS = {
     },
     loggingLevel: {
       title: 'Log level',
-      description: 'The lowest level written to the logs; changes apply without a restart.',
+      description:
+        'The lowest level written to the logs; changes apply without a restart.',
     },
     loggingPretty: {
       title: 'Readable console logs',
@@ -290,7 +310,8 @@ const enUS = {
     },
     emailAndPassword: {
       title: 'Email and password sign-in',
-      description: 'Let members sign in with a user name or email and a password.',
+      description:
+        'Let members sign in with a user name or email and a password.',
     },
     passwordReset: {
       title: 'Self-service password reset',
@@ -302,7 +323,8 @@ const enUS = {
     },
     jobsDefault: {
       title: 'Jobs backend',
-      description: 'Where scheduled and background jobs run; several instances need redis.',
+      description:
+        'Where scheduled and background jobs run; several instances need redis.',
     },
     queueDefault: {
       title: 'Queue backend',
@@ -310,7 +332,8 @@ const enUS = {
     },
     configPollInterval: {
       title: 'Configuration poll interval (ms)',
-      description: 'How often each instance checks the store when a notification does not reach it.',
+      description:
+        'How often each instance checks the store when a notification does not reach it.',
     },
     serverPort: {
       title: 'Server port',

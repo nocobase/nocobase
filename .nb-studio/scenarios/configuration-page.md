@@ -1,0 +1,49 @@
+---
+function: Application configuration settings page
+---
+
+```json
+[
+  {
+    "key": "configuration-page.review",
+    "title": "An administrator finds a setting and sees where its value comes from",
+    "expected": "System settings › Application configuration lists the setting in its group with its value, its source (config.yml, an environment variable, an online change or the default) and, under Source and CLI, the value without the store and the equivalent CLI command; secrets show only as dots."
+  },
+  {
+    "key": "configuration-page.change-live",
+    "title": "An administrator changes the log level on the page",
+    "expected": "After Check and save the dialog says the change takes effect immediately; once saved the store revision goes up, the setting shows Changed online with its default, and the application logs at the new level."
+  },
+  {
+    "key": "configuration-page.reset",
+    "title": "An administrator resets a changed setting to its default",
+    "expected": "After Reset to default and saving, the setting shows its config.yml or built-in value again and no longer offers Reset to default."
+  },
+  {
+    "key": "configuration-page.conflict",
+    "title": "An administrator saves after someone else changed the configuration",
+    "expected": "The save is refused with the newer revision and a Refresh button, and the unsaved changes stay on the page."
+  },
+  {
+    "key": "configuration-page.restart",
+    "title": "An administrator restarts instances for settings that wait for a restart",
+    "expected": "The page shows each waiting setting's running value beside the value after the restart; the restart dialog asks for automatic, rolling or all instances, and without a restart orchestrator explains how to restart by hand."
+  },
+  {
+    "key": "configuration-page.permissions",
+    "permission": true,
+    "title": "Only people granted Application configuration see and change it",
+    "expected": "A user with View sees the values with a view-only notice and no editor or restart button; a user without the grant has no menu entry and gets Access denied at /settings/config."
+  },
+  {
+    "key": "configuration-page.no-store",
+    "title": "An administrator opens the page while the configuration store is off",
+    "expected": "The page shows store: none, explains how to turn the store on, offers no editor, and Instance sync explains that instance status needs a store."
+  },
+  {
+    "key": "configuration-page.instance-sync",
+    "title": "An operator checks whether every instance runs the latest configuration",
+    "expected": "Instance sync lists each instance with its sync state, store revision, pending restarts and load errors, and warns when instances are not notified at once or run with different deployment settings."
+  }
+]
+```

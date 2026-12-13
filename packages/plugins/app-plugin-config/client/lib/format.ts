@@ -17,9 +17,14 @@ export function useConfigTranslation(): ReturnType<typeof useTranslation> {
 export const REDACTED = '[redacted]';
 
 /** A value as the page shows it; a secret never shows what it is. */
-export function formatValue(value: unknown, secret: boolean, t: Translate): string {
+export function formatValue(
+  value: unknown,
+  secret: boolean,
+  t: Translate,
+): string {
   if (secret || value === REDACTED) return '••••••••';
-  if (value === undefined || value === null || value === '') return t('item.empty');
+  if (value === undefined || value === null || value === '')
+    return t('item.empty');
   if (typeof value === 'boolean') return value ? t('item.on') : t('item.off');
   if (typeof value === 'string') return value;
   return JSON.stringify(value);

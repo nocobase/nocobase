@@ -65,7 +65,10 @@ export interface ConfigListMeta {
     readonly store: { readonly name: string; readonly shared: boolean };
     readonly pendingRestart: readonly string[];
     readonly pendingRestartAll: readonly string[];
-    readonly errors: readonly { readonly path: string; readonly message: string }[];
+    readonly errors: readonly {
+      readonly path: string;
+      readonly message: string;
+    }[];
     readonly warnings: readonly ConfigWarning[];
   };
 }
@@ -88,7 +91,10 @@ export interface ConfigUpdateResult {
   readonly applied: readonly string[];
   readonly pendingRestart: readonly string[];
   readonly pendingRestartAll: readonly string[];
-  readonly shadowed: readonly { readonly path: string; readonly variable?: string }[];
+  readonly shadowed: readonly {
+    readonly path: string;
+    readonly variable?: string;
+  }[];
   readonly warnings: readonly ConfigWarning[];
   readonly dryRun: boolean;
   readonly takesEffect: TakesEffect;
@@ -105,7 +111,10 @@ export interface ConfigNode {
   readonly pendingRestart: readonly string[];
   readonly pendingRestartAll: readonly string[];
   readonly shadowed: readonly string[];
-  readonly errors: readonly { readonly reason: string; readonly path: string }[];
+  readonly errors: readonly {
+    readonly reason: string;
+    readonly path: string;
+  }[];
   readonly startedAt: string;
   readonly reconciledAt: string;
   readonly heartbeatAt: string;
@@ -127,7 +136,10 @@ export interface ConfigClusterStatus {
   readonly deploymentRevisionDiverged: boolean;
   readonly envRevisionDiverged: boolean;
   readonly items: readonly ConfigNode[];
-  readonly warnings: readonly { readonly code: string; readonly message: string }[];
+  readonly warnings: readonly {
+    readonly code: string;
+    readonly message: string;
+  }[];
 }
 
 export type RestartScope = 'auto' | 'rolling' | 'all';
@@ -203,8 +215,7 @@ export interface ConfigApiFailure {
 export function readFailure(error: unknown): ConfigApiFailure {
   if (!(error instanceof ApiClientError)) return { paths: [] };
   const payload = error.payload as
-    | { error?: { metadata?: Record<string, unknown> } }
-    | undefined;
+    { error?: { metadata?: Record<string, unknown> } } | undefined;
   const metadata = payload?.error?.metadata ?? {};
   return {
     ...(error.reason ? { reason: error.reason } : {}),

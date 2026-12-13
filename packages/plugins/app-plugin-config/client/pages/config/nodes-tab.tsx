@@ -5,13 +5,32 @@ import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '#components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#components/ui/table';
 
-import { readFailure, type ConfigClusterStatus, type ConfigNode } from '../../lib/api.js';
+import {
+  readFailure,
+  type ConfigClusterStatus,
+  type ConfigNode,
+} from '../../lib/api.js';
 import { formatTime, type Loaded, type Translate } from '../../lib/format.js';
 
 /** A layer revision as the table shows it: short, flagged when instances disagree. */
-function Fingerprint({ label, value, diverged }: { readonly label: string; readonly value: string; readonly diverged: boolean }): ReactElement {
+function Fingerprint({
+  label,
+  value,
+  diverged,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly diverged: boolean;
+}): ReactElement {
   return (
     <Badge
       variant='outline'
@@ -22,19 +41,36 @@ function Fingerprint({ label, value, diverged }: { readonly label: string; reado
   );
 }
 
-function NodeState({ node, t }: { readonly node: ConfigNode; readonly t: Translate }): ReactElement {
-  if (!node.online) return <Badge variant='outline'>{t('nodes.state.offline')}</Badge>;
+function NodeState({
+  node,
+  t,
+}: {
+  readonly node: ConfigNode;
+  readonly t: Translate;
+}): ReactElement {
+  if (!node.online)
+    return <Badge variant='outline'>{t('nodes.state.offline')}</Badge>;
   if (node.errors.length)
-    return <Badge variant='destructive'>{t('nodes.state.error', { count: node.errors.length })}</Badge>;
+    return (
+      <Badge variant='destructive'>
+        {t('nodes.state.error', { count: node.errors.length })}
+      </Badge>
+    );
   if (!node.applied)
     return (
-      <Badge variant='outline' className='border-amber-500/40 text-amber-700 dark:text-amber-400'>
+      <Badge
+        variant='outline'
+        className='border-amber-500/40 text-amber-700 dark:text-amber-400'
+      >
         {t('nodes.state.lagging')}
       </Badge>
     );
   if (node.pendingRestart.length || node.pendingRestartAll.length)
     return (
-      <Badge variant='outline' className='border-amber-500/40 text-amber-700 dark:text-amber-400'>
+      <Badge
+        variant='outline'
+        className='border-amber-500/40 text-amber-700 dark:text-amber-400'
+      >
         {t('nodes.state.pending')}
       </Badge>
     );
@@ -86,7 +122,12 @@ export function NodesTab({
         <AlertTriangle aria-hidden />
         <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
           {t('nodes.loadFailed')}
-          <Button type='button' size='sm' variant='outline' onClick={status.reload}>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={status.reload}
+          >
             {t('page.retry')}
           </Button>
         </AlertDescription>
@@ -94,8 +135,12 @@ export function NodesTab({
     );
   }
   const cluster = status.data;
-  const waiting = cluster.items.filter((node) => node.pendingRestart.length || node.pendingRestartAll.length).length;
-  const deploymentMajority = majority(cluster.items.map((node) => node.deploymentRevision));
+  const waiting = cluster.items.filter(
+    (node) => node.pendingRestart.length || node.pendingRestartAll.length,
+  ).length;
+  const deploymentMajority = majority(
+    cluster.items.map((node) => node.deploymentRevision),
+  );
   const envMajority = majority(cluster.items.map((node) => node.envRevision));
   const sharing = cluster.notifier.sharing;
   return (
@@ -104,7 +149,9 @@ export function NodesTab({
         <Alert key={warning.code} className='border-amber-500/40'>
           <AlertTriangle aria-hidden />
           <AlertTitle>
-            {warning.code === 'CONFIG_NOTIFIER_LOCAL' ? t('nodes.warnings.localNotifier') : warning.code}
+            {warning.code === 'CONFIG_NOTIFIER_LOCAL'
+              ? t('nodes.warnings.localNotifier')
+              : warning.code}
           </AlertTitle>
           <AlertDescription>{warning.message}</AlertDescription>
         </Alert>
@@ -114,25 +161,41 @@ export function NodesTab({
           <AlertTriangle aria-hidden />
           <AlertTitle>{t('nodes.warnings.diverged')}</AlertTitle>
           <AlertDescription>
-            {cluster.deploymentRevisionDiverged && <p>{t('nodes.warnings.deploymentDiverged')}</p>}
-            {cluster.envRevisionDiverged && <p>{t('nodes.warnings.envDiverged')}</p>}
+            {cluster.deploymentRevisionDiverged && (
+              <p>{t('nodes.warnings.deploymentDiverged')}</p>
+            )}
+            {cluster.envRevisionDiverged && (
+              <p>{t('nodes.warnings.envDiverged')}</p>
+            )}
           </AlertDescription>
         </Alert>
       )}
       <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2 text-sm'>
         <div className='flex flex-wrap items-center gap-x-5 gap-y-1'>
           <span>
-            {t('nodes.online')} <b className='font-mono'>{cluster.nodes.online}/{cluster.nodes.total}</b>
+            {t('nodes.online')}{' '}
+            <b className='font-mono'>
+              {cluster.nodes.online}/{cluster.nodes.total}
+            </b>
           </span>
           <span>
-            {t('nodes.applied')} <b className='font-mono'>{cluster.nodes.applied}/{cluster.nodes.total}</b>
+            {t('nodes.applied')}{' '}
+            <b className='font-mono'>
+              {cluster.nodes.applied}/{cluster.nodes.total}
+            </b>
           </span>
           <span>
-            {t('nodes.pending')} <b className={`font-mono ${waiting ? 'text-amber-600' : ''}`}>{waiting}</b>
+            {t('nodes.pending')}{' '}
+            <b className={`font-mono ${waiting ? 'text-amber-600' : ''}`}>
+              {waiting}
+            </b>
           </span>
           <span className='inline-flex items-center gap-1'>
             {t('nodes.notifier')}
-            <Badge variant={sharing === 'shared' ? 'secondary' : 'outline'} className='font-mono'>
+            <Badge
+              variant={sharing === 'shared' ? 'secondary' : 'outline'}
+              className='font-mono'
+            >
               {cluster.notifier.adapter} · {t(`nodes.${sharing}`)}
             </Badge>
           </span>
@@ -145,8 +208,8 @@ export function NodesTab({
         )}
       </div>
       <div className='overflow-x-auto rounded-lg border'>
-        <Table>
-          <TableHeader>
+        <Table className='max-md:block'>
+          <TableHeader className='max-md:hidden'>
             <TableRow>
               <TableHead>{t('nodes.columns.node')}</TableHead>
               <TableHead>{t('nodes.columns.state')}</TableHead>
@@ -156,12 +219,20 @@ export function NodesTab({
               <TableHead>{t('nodes.columns.times')}</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className='max-md:block'>
             {cluster.items.map((node) => {
-              const pending = [...new Set([...node.pendingRestartAll, ...node.pendingRestart])];
+              const pending = [
+                ...new Set([...node.pendingRestartAll, ...node.pendingRestart]),
+              ];
               return (
-                <TableRow key={node.nodeId}>
-                  <TableCell className='font-mono font-medium'>
+                <TableRow
+                  key={node.nodeId}
+                  className='max-md:block max-md:py-1'
+                >
+                  <TableCell
+                    data-label={t('nodes.columns.node')}
+                    className='font-mono font-medium max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
+                  >
                     <span className='inline-flex items-center gap-1.5'>
                       <span
                         className={`size-2 rounded-full ${node.online ? 'bg-emerald-500' : 'bg-muted-foreground/40'}`}
@@ -170,46 +241,82 @@ export function NodesTab({
                       {node.nodeId}
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell
+                    data-label={t('nodes.columns.state')}
+                    className='max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
+                  >
                     <NodeState node={node} t={t} />
                   </TableCell>
-                  <TableCell className='font-mono'>#{node.storeRevision}</TableCell>
-                  <TableCell className='max-w-80 whitespace-normal'>
-                    {pending.length ? (
-                      <div className='flex flex-wrap gap-1'>
-                        {pending.map((path) => (
-                          <Badge key={path} variant='outline' className='font-mono'>
-                            {path}
-                          </Badge>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className='text-muted-foreground'>{t('nodes.none')}</span>
-                    )}
-                    {node.errors.map((error) => (
-                      <div key={`${error.path}:${error.reason}`} className='mt-1 text-xs break-all text-destructive'>
-                        {error.path}: {error.reason}
-                      </div>
-                    ))}
+                  <TableCell
+                    data-label={t('nodes.columns.revision')}
+                    className='font-mono max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
+                  >
+                    #{node.storeRevision}
                   </TableCell>
-                  <TableCell>
+                  <TableCell
+                    data-label={t('nodes.columns.pending')}
+                    className='whitespace-normal md:max-w-80 max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
+                  >
+                    <div className='min-w-0'>
+                      {pending.length ? (
+                        <div className='flex flex-wrap gap-1'>
+                          {pending.map((path) => (
+                            <Badge
+                              key={path}
+                              variant='outline'
+                              className='font-mono'
+                            >
+                              {path}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className='text-muted-foreground'>
+                          {t('nodes.none')}
+                        </span>
+                      )}
+                      {node.errors.map((error) => (
+                        <div
+                          key={`${error.path}:${error.reason}`}
+                          className='mt-1 text-xs break-all text-destructive'
+                        >
+                          {error.path}: {error.reason}
+                        </div>
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell
+                    data-label={t('nodes.columns.layers')}
+                    className='max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
+                  >
                     <div className='flex flex-wrap gap-1'>
                       <Fingerprint
                         label='file'
                         value={node.deploymentRevision}
-                        diverged={cluster.deploymentRevisionDiverged && node.deploymentRevision !== deploymentMajority}
+                        diverged={
+                          cluster.deploymentRevisionDiverged &&
+                          node.deploymentRevision !== deploymentMajority
+                        }
                       />
                       <Fingerprint
                         label='env'
                         value={node.envRevision}
-                        diverged={cluster.envRevisionDiverged && node.envRevision !== envMajority}
+                        diverged={
+                          cluster.envRevisionDiverged &&
+                          node.envRevision !== envMajority
+                        }
                       />
                     </div>
                   </TableCell>
-                  <TableCell className='text-xs text-muted-foreground'>
-                    {formatTime(node.reconciledAt, locale)}
-                    <br />
-                    {formatTime(node.heartbeatAt, locale)}
+                  <TableCell
+                    data-label={t('nodes.columns.times')}
+                    className='text-xs text-muted-foreground max-md:flex max-md:gap-3 max-md:whitespace-normal max-md:before:w-32 max-md:before:shrink-0 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:font-sans max-md:before:font-normal max-md:before:content-[attr(data-label)]'
+                  >
+                    <span>
+                      {formatTime(node.reconciledAt, locale)}
+                      <br />
+                      {formatTime(node.heartbeatAt, locale)}
+                    </span>
                   </TableCell>
                 </TableRow>
               );

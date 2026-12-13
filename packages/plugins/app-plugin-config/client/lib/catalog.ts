@@ -39,15 +39,18 @@ const SECTION_GROUPS: Readonly<Record<string, ConfigGroup>> = {
   caching: 'cluster',
   realtime: 'cluster',
   scheduler: 'cluster',
-  snowflake: 'cluster',
-  config: 'cluster',
   server: 'bootstrap',
   database: 'bootstrap',
   secrets: 'bootstrap',
+  // Read at startup; the server marks them so, except to a caller who may not change anything.
+  config: 'bootstrap',
+  snowflake: 'bootstrap',
 };
 
 /** The group of an item: a setting loaded at startup is always shown with the startup settings. */
-export function groupOf(item: Pick<ConfigItem, 'path' | 'readonlyReason'>): ConfigGroup {
+export function groupOf(
+  item: Pick<ConfigItem, 'path' | 'readonlyReason'>,
+): ConfigGroup {
   if (item.readonlyReason === 'bootstrap') return 'bootstrap';
   return SECTION_GROUPS[item.path.split('.')[0] ?? ''] ?? 'other';
 }
@@ -137,8 +140,14 @@ export function optionsOf(
   if (item.type !== 'string' || item.secret) return undefined;
   let options = CONFIG_CATALOG[item.path]?.options;
   const [section, leaf, ...rest] = item.path.split('.');
-  const container = section === undefined ? undefined : NAMED_CONFIGURATIONS[section];
-  if (!options && leaf === 'default' && rest.length === 0 && container !== undefined) {
+  const container =
+    section === undefined ? undefined : NAMED_CONFIGURATIONS[section];
+  if (
+    !options &&
+    leaf === 'default' &&
+    rest.length === 0 &&
+    container !== undefined
+  ) {
     const prefix = container ? `${section}.${container}.` : `${section}.`;
     const names = new Set<string>();
     for (const other of items) {
