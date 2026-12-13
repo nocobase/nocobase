@@ -56,8 +56,13 @@ a stable `409 ALREADY_EXISTS` instead of exposing a database error.
 
 ## HTTP API
 
+**View users** (`user:read` on `user:*`) is sensitive because the directory includes email addresses and role memberships. A holder can explicitly select it for a personal or system API key. The initial selection, **Everything I can do**, **Read only**, and keys that follow their owner without explicit grants all omit it. It is not an agent default.
+
+This permission covers the user list, individual profiles, options, scope types, scope candidates and scope resolution for the caller. Resolving for another subject requires `user:update`. Only signed-in people with the appropriate grants can invite, create, edit, disable, enable or delete accounts, assign roles, reset passwords or revoke sessions.
+
 | Method   | Path                                          | Success                                                        |
 | -------- | --------------------------------------------- | -------------------------------------------------------------- |
+| `GET`    | `/api/users/:userId`                          | `200 { data }`                                                 |
 | `GET`    | `/api/users/options`                          | `200 { data }`                                                 |
 | `GET`    | `/api/users`                                  | `200 { data: [...], meta: { page, pageSize, total } }`         |
 | `POST`   | `/api/users`                                  | `201 { data }`                                                 |

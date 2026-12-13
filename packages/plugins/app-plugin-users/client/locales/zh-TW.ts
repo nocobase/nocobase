@@ -208,7 +208,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     title: '邀請（{{count}}）',
   },
   humanOnly: {
-    manageAccounts: '帳號只能由人來管理，不能交給 API 金鑰。',
+    manageAccounts:
+      '只有登入的使用者才能變更帳號。API 金鑰須經明確授權才能讀取使用者目錄。',
   },
   page: {
     roles: '角色',

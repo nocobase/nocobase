@@ -25,7 +25,9 @@ user, account, or Session storage.
 
 `UsersClient.update(userId, { name?, username?, email?, roleScopes? })` supports one atomic editor Save. Profile fields require `update`; submitted `roleScopes` additionally require `assign-role`. A roles-only payload requires `assign-role` without `update`. The service validates scope values, runs each applicable target-account guard, and commits profile changes and all submitted scope replacements in the caller-owned transaction, notifying permission clients only after commit. Omitted scopes are preserved. Keep the existing per-scope PUT for callers needing only one scope. Do not implement a combined Save as sequential profile and role requests: a later failure would leave a partially saved account.
 
-Every HTTP route requires Authentication and Authorization. Routes check the `user` record type with the applicable action from `read`, `create`, `update`, `disable`, `enable`, `assign-role`, `reset-password`, `revoke-sessions` or `delete`. Account creation checks both `create` and `assign-role`. `delete` is permitted only while an application role scope can clean a deleted user up.
+To read the directory with a personal or system API key, explicitly grant `{ resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] }` within the issuer's permissions. This sensitive permission exposes email addresses and role memberships. It is excluded from the default selection, quick settings, the read-only template and agent defaults. Verify that `GET /api/users` returns the directory with the grant and 403 without it. Account changes and invitations require a signed-in person, as does resolving a scope for another subject.
+
+Every user management route requires Authentication and Authorization. Routes check the `user` record type with the applicable action from `read`, `invite`, `create`, `update`, `disable`, `enable`, `assign-role`, `reset-password`, `revoke-sessions` or `delete`. Account creation checks both `create` and `assign-role`. `delete` is permitted only while an application role scope can clean a deleted user up.
 
 ## Register the plugin
 

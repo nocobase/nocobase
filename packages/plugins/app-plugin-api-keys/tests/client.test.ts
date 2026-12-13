@@ -6,6 +6,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import apiKeys from '../client/plugin.js';
+import { everything } from '../client/pages/use-personal-key-form.js';
 import {
   API_KEY_EXPIRY_CHOICES,
   expiryChoiceToSeconds,
@@ -17,6 +18,31 @@ import { API_KEY_ROUTES } from '../client/routes.js';
 import { ApiKeysServiceProvider } from '../client/service-provider.js';
 
 describe('@nocobase/app-plugin-api-keys Client', () => {
+  it('leaves the directory out of both the initial selection and Everything I can do', () => {
+    const grantable = {
+      grants: ['user', 'settings'].map((type) => ({
+        resource: { type, id: '*' },
+        title: null,
+        actions: [
+          {
+            action: 'read',
+            title: null,
+            humanOnly: null,
+            risk: 'sensitive' as const,
+          },
+        ],
+      })),
+    };
+    const expected = [
+      {
+        resource: { type: 'settings', id: '*' },
+        actions: [{ action: 'read' }],
+      },
+    ];
+    expect(everything(grantable)).toEqual(expected);
+    expect(everything(grantable, new Set(['settings:*/read']))).toEqual([]);
+  });
+
   it('registers the personal API keys pages, which an application may leave out', () => {
     const registration = apiKeys();
     expect(registration.serviceProviders).toEqual([ApiKeysServiceProvider]);

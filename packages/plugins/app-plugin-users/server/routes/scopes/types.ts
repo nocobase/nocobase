@@ -25,7 +25,7 @@ const usersListScopeTypes: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) =>
     new Hono().onError(handleUserScopeApiError).get(
       '/users/scopes/types',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       requireUserPermission('read', '*'),
       describeRoute({
         tags: ['Users'],

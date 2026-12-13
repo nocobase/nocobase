@@ -364,12 +364,26 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
         },
       ),
     ).resolves.toMatchObject({ effect: 'deny' });
-    // Managing accounts is a person's only: every action says so, so no API key may be given or take one.
     const { actions } = handler as unknown as {
       actions: readonly { name: string; humanOnly?: unknown }[];
     };
-    expect(actions.length).toBeGreaterThan(0);
-    for (const action of actions)
+    expect(actions.find(({ name }) => name === 'read')).toStrictEqual({
+      name: 'read',
+      risk: 'sensitive',
+    });
+    const management = actions.filter(({ name }) => name !== 'read');
+    expect(management.map(({ name }) => name).sort()).toEqual([
+      'assign-role',
+      'create',
+      'delete',
+      'disable',
+      'enable',
+      'invite',
+      'reset-password',
+      'revoke-sessions',
+      'update',
+    ]);
+    for (const action of management)
       expect(action.humanOnly).toEqual({
         key: 'humanOnly.manageAccounts',
         ns: '@nocobase/app-plugin-users',

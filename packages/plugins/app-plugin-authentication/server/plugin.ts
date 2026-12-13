@@ -14,6 +14,7 @@ import type { AuthenticationProviderConfig } from './providers/authentication.js
 const authenticationPlugin: AppServerPlugin<AuthenticationProviderConfig> =
   defineServerPlugin<AuthenticationProviderConfig>({
     baseDir: path.resolve(import.meta.dirname, '..'),
+    requiredConfigSections: ['auth'],
     packageName: '@nocobase/app-plugin-authentication',
     locales,
     serviceProviders,

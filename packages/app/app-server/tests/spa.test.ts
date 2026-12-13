@@ -399,6 +399,7 @@ describe('proxied SPA cache validators', () => {
   ])(
     'refreshes public configuration with old validators %j',
     async (conditions) => {
+      let title = 'Old title';
       let publicConfig: SpaClientConfigMap = {
         app: { version: 'fixture-old', displayName: 'Old application' },
         i18n: { defaultLocale: 'en-US' },
@@ -424,11 +425,13 @@ describe('proxied SPA cache validators', () => {
         basePath: '/main',
         indexPath: '/unused',
         handler,
+        clientConfig: () => ({ app: { title } }),
         publicConfig: () => publicConfig,
       });
       const url = 'http://localhost/main/settings';
       const first = await router.request(url);
       expect(await first.text()).toContain('fixture-old');
+      title = 'New title';
       publicConfig = {
         app: { version: 'fixture-new', displayName: 'New application' },
         i18n: { defaultLocale: 'zh-CN' },
@@ -443,6 +446,7 @@ describe('proxied SPA cache validators', () => {
         expect(response.headers.has(header)).toBe(false);
       }
       const html = await response.text();
+      expect(html).toContain('"title":"New title"');
       expect(html).toContain('"version":"fixture-new"');
       expect(html).toContain('"displayName":"New application"');
       expect(html).toContain('<html lang="zh-CN">');

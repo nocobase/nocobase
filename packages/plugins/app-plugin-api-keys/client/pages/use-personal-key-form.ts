@@ -27,8 +27,8 @@ type Mode = 'custom' | 'sameAsMe';
  * Everything the person may give a key, without high-risk actions — those the server marks and those the table marks
  * (`risky`, as `<type>:<id>/<action>`) — which are turned on one by one after a warning.
  */
-function everything(
-  grantable: GrantablePermissions,
+export function everything(
+  grantable: Pick<GrantablePermissions, 'grants'>,
   risky: ReadonlySet<string> = new Set(),
 ): KeyPermissionGrant[] {
   return grantable.grants.flatMap((grant) => {

@@ -227,10 +227,10 @@ const messages = {
     scope: 'Permissions',
     custom: 'Custom (recommended)',
     customHint:
-      'Pick from what you can do today. Everything you can do is selected; narrow it with a template, quick settings or one by one. Permissions cannot change once the key is made.',
+      'Choose from your current permissions. Select View users manually to include the user directory. You cannot change permissions after creating the key.',
     sameAsMe: 'Same as me',
     sameAsMeHint:
-      'Exactly what you can do, including permissions you get later and account endpoints.',
+      'Follows your permissions, including future grants. Excludes the user directory and actions reserved for people.',
     sameAsMeOff:
       'Turned off by your administrator: a key must say what it may do.',
     sameAsMeWarning:

@@ -1027,7 +1027,13 @@ export class ScopedApiKeys {
       const [type, id] = JSON.parse(key) as [string, string];
       if (!this.pickableType(type)) continue;
       const resource = { type, id };
-      const held = [...actions].flatMap((action): GrantableAction[] => {
+      // Show the locked account actions alongside directory access even for a read-only member.
+      const names = [...actions];
+      if (type === 'user' && id === '*' && actions.has('read'))
+        for (const declared of authz.resourceTypes.get(type).actions)
+          if (declared.humanOnly !== undefined && !actions.has(declared.name))
+            names.push(declared.name);
+      const held = names.flatMap((action): GrantableAction[] => {
         const declared = authz.resourceTypes.action(resource, action);
         return declared
           ? [
@@ -1043,14 +1049,13 @@ export class ScopedApiKeys {
       if (held.length > 0)
         grants.push({ resource, title: null, actions: held });
     }
-    // Someone who holds everything holds no grant to list a type without items by, such as accounts (`user:*`): its
-    // person-only actions are listed all the same, so the editor shows them greyed out rather than on offer.
+    // Unrestricted snapshots have no explicit grants. Preserve locks and risk labels without inventing page:* access.
     if (ceiling.unrestricted && authz)
       for (const type of authz.resourceTypes.list()) {
         if (type.items || !this.pickableType(type.type)) continue;
         const resource = { type: type.type, id: '*' };
         if (listed.has(resourceKey(resource))) continue;
-        const humanOnly = (type.actions ?? []).flatMap(
+        const actions = (type.actions ?? []).flatMap(
           (declared): GrantableAction[] =>
             declared.humanOnly === undefined && declared.risk === undefined
               ? []
@@ -1063,8 +1068,7 @@ export class ScopedApiKeys {
                   },
                 ],
         );
-        if (humanOnly.length > 0)
-          grants.push({ resource, title: null, actions: humanOnly });
+        if (actions.length > 0) grants.push({ resource, title: null, actions });
       }
     return {
       unrestricted: ceiling.unrestricted,
@@ -1365,8 +1369,7 @@ export class ScopedApiKeys {
 
   /**
    * What a request made with the key `keyId` would carry, for the permission inspector: its holder's identity with the
-   * key's scope (one that narrows no action for a key without permissions, which still takes no action a person's
-   * only). Undefined for no such key.
+   * key's scope, including the limits on keys without explicit permissions. Undefined for no such key.
    */
   async inspectKey(keyId: string): Promise<
     | {
@@ -1823,7 +1826,7 @@ export class ScopedApiKeys {
     const pick = new Set<string>();
     const grants: KeyPermissionGrant[] = [];
     if (template.grants === null) {
-      // Read-only: of every resource held, the actions that only read.
+      // Directory access is sensitive and must be selected explicitly.
       for (const entry of catalog) {
         if (
           entry.resource.type === 'user' ||
@@ -1844,7 +1847,7 @@ export class ScopedApiKeys {
             ),
           });
       }
-      // And of resources of a type without items, such as users, the ones held.
+      // Include held actions on resources without items.
       const listed = new Set(
         catalog.map((entry) => resourceKey(entry.resource)),
       );

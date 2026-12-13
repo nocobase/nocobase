@@ -22,7 +22,7 @@ const usersListUserOptions: AppApiRouteContribution<AppPluginApplication> =
     const users = container.resolve(userManagementServiceToken);
     return new Hono().onError(handleUsersApiError).get(
       '/users/options',
-      requireSignIn(container),
+      requireSignIn(container, { scopedKeys: true }),
       requireUserPermission('read', '*'),
       describeRoute({
         tags: ['Users'],

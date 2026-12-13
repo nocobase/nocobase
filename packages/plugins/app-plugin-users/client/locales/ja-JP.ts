@@ -232,7 +232,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   humanOnly: {
     manageAccounts:
-      'アカウントの管理は人だけが行えます。API キーには付与できません。',
+      'アカウントを変更できるのはログインしたユーザーのみです。API キーでユーザー一覧を参照するには明示的な権限付与が必要です。',
   },
   page: {
     roles: 'ロール',

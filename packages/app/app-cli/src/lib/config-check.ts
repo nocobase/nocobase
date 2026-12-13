@@ -33,6 +33,7 @@ import {
 export type ConfigCheckLevel = 'error' | 'warning';
 
 export type ConfigCheckCode =
+  | 'config-section-missing'
   | 'load-failed'
   | 'driver-dependency'
   | 'driver-missing'
@@ -57,6 +58,8 @@ export type ConfigCheckFinding =
       readonly code: Exclude<ConfigCheckCode, 'driver-dependency'>;
       /** The configuration key the finding is about, when there is one. */
       readonly key?: string;
+      readonly plugin?: string;
+      readonly section?: string;
       readonly message: string;
       /** A command that resolves it, runnable as written. */
       readonly fix?: string;
@@ -104,6 +107,40 @@ export interface ConfigCheckResult {
   readonly public: Readonly<Record<string, unknown>>;
 }
 
+function requiredSectionFindings(
+  runtime: AppCommandRuntime,
+): ConfigCheckFinding[] {
+  const registered = runtime.config.sectionRules();
+  const findings: ConfigCheckFinding[] = [];
+  const check = (plugin: string, sections: readonly string[]) => {
+    for (const section of new Set(sections)) {
+      if (registered.has(section)) continue;
+      findings.push({
+        level: 'error',
+        code: 'config-section-missing',
+        plugin,
+        section,
+        key: section,
+        message: `${plugin} requires the "${section}" configuration section.`,
+        fix: `Register the configuration factory for "${section}" in defaultAppConfigs() in server/config/index.ts.`,
+      });
+    }
+  };
+  for (const { definition } of runtime.plugins?.plugins ?? []) {
+    check(definition.packageName, [
+      ...(definition.requiredConfigSections ?? []),
+      ...definition.serviceProviders.flatMap(
+        (provider) => provider.requiredConfigSections ?? [],
+      ),
+    ]);
+  }
+  for (const provider of runtime.serviceProviders ?? []) {
+    if (provider.requiredConfigSections)
+      check(runtime.plugins.appPackageName, provider.requiredConfigSections);
+  }
+  return findings;
+}
+
 const REFERENCE = /\$\{[A-Za-z_][A-Za-z0-9_]*\}/u;
 
 /**
@@ -141,6 +178,7 @@ export async function runConfigCheck(
       environment,
     );
 
+    findings.push(...requiredSectionFindings(runtime));
     findings.push(...secretFindings(runtime, configFile));
 
     const layers = runtime.config.layers({ redacted: false });

@@ -233,7 +233,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   humanOnly: {
     manageAccounts:
-      'Solo una persona gestiona cuentas: ninguna clave de API puede hacerlo.',
+      'Solo las personas que han iniciado sesión pueden modificar cuentas. Las claves de API solo pueden leer el directorio de usuarios con permiso explícito.',
   },
   page: {
     roles: 'Roles',

@@ -110,10 +110,13 @@ export interface ApplicationOptions<
 export type ApplicationServiceProviderConstructor<
   TConfig extends ApplicationConfig = ApplicationConfig,
   TArguments extends readonly unknown[] = [],
-> = new (
-  app: Application<TConfig>,
-  ...args: TArguments
-) => ServiceProviderLifecycle;
+> = {
+  new (
+    app: Application<TConfig>,
+    ...args: TArguments
+  ): ServiceProviderLifecycle;
+  readonly requiredConfigSections?: readonly string[];
+};
 
 export interface ApplicationRuntimeContributions<
   TConfig extends ApplicationConfig = ApplicationConfig,
@@ -351,10 +354,10 @@ export class Application<
         this.queueJobPlugins.push(plugin.definition.packageName);
       }
       if (plugin.definition.locales) {
-        this.localeContributions.push({
-          packageName: plugin.definition.packageName,
-          locales: plugin.definition.locales,
-        });
+        this.addLocaleNamespace(
+          plugin.definition.packageName,
+          plugin.definition.locales,
+        );
       }
     }
   }
@@ -375,6 +378,14 @@ export class Application<
     for (const overrides of runtime.apiRouteOverrides ?? []) {
       this.addApiRouteOverride(overrides, { owner });
     }
+  }
+
+  /** Queue package translations before startup without resolving the runtime ahead of the configuration store. */
+  public addLocaleNamespace(
+    packageName: string,
+    locales: AppServerPluginLocales,
+  ): void {
+    this.localeContributions.push({ packageName, locales });
   }
 
   public addApplicationLocales(locales: AppServerPluginLocales): void {
@@ -469,12 +480,16 @@ export class Application<
       this.releaseStorage = await enterRunningApplication(this.paths);
     }
     this.registerProviders();
-    await this.registerLocales();
+    if (!this.config.attachStore) await this.registerLocales();
     await this.providerRegistry.bootAll(
       this.config.attachStore
         ? {
             first: '@nocobase/app-server/database',
-            afterFirst: () => this.attachConfigStore(),
+            afterFirst: async () => {
+              await this.attachConfigStore();
+              // The locale runtime captures the default language once, before business providers boot.
+              await this.registerLocales();
+            },
           }
         : undefined,
     );
