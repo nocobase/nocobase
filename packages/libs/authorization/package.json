@@ -86,6 +86,7 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
+    "@nocobase/repository-input": "workspace:^",
     "hono": "catalog:"
   },
   "devDependencies": {

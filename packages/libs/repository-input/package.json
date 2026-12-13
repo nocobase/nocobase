@@ -12,6 +12,10 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./internal/policy": {
+      "types": "./src/policy.ts",
+      "import": "./src/policy.ts"
+    },
     "./internal/filter-builder": {
       "types": "./src/filter-builder.ts",
       "import": "./src/filter-builder.ts"
@@ -55,6 +59,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./internal/policy": {
+        "types": "./dist/policy.d.ts",
+        "import": "./dist/policy.js"
       },
       "./internal/filter-builder": {
         "types": "./dist/filter-builder.d.ts",

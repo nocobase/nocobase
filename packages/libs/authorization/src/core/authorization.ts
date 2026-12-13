@@ -1,4 +1,4 @@
-import type { RepositoryPolicy } from '@nocobase/db';
+import type { RepositoryPolicy } from '@nocobase/repository-input/internal/policy';
 import type { AccessCheck } from './access.js';
 import { ResourceRegistry, SurfaceRegistry } from './resources.js';
 import {
