@@ -20,14 +20,19 @@ const isCustomized = (item: ConfigItem) =>
   item.status === 'customized' ||
   (item.status === 'pendingRestart' && item.source === 'store');
 
-export function matchesStatus(item: ConfigItem, status: StatusFilter): boolean {
+/** `pending` is the page's one set of paths a restart would apply, so the filter agrees with the banner. */
+export function matchesStatus(
+  item: ConfigItem,
+  status: StatusFilter,
+  pending: ReadonlySet<string>,
+): boolean {
   switch (status) {
     case 'editable':
       return item.actions.includes('set');
     case 'customized':
       return isCustomized(item);
     case 'pendingRestart':
-      return item.status === 'pendingRestart';
+      return pending.has(item.path);
     case 'lockedByEnv':
       return item.source === 'env' || item.shadowedBy !== undefined;
     default:

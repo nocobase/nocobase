@@ -117,6 +117,16 @@ const esES: ConfigClientResource = {
     afterRestart: 'tras reiniciar',
     shadowed: 'El valor almacenado {{value}} está anulado por {{variable}}',
     defaultValue: 'Predeterminado: {{value}} ({{source}})',
+    shadowedRunning: 'En uso: {{value}} de {{variable}}',
+    stale: {
+      title: 'Este cambio ya no se puede guardar:',
+      missing: 'el ajuste ya no aparece en la lista.',
+      action: 'el ajuste ya no acepta este cambio.',
+      secret: 'ha cambiado si el ajuste es secreto.',
+      type: 'ha cambiado el tipo del ajuste.',
+      permission: 'ya no puede cambiar los ajustes.',
+      undo: 'Deshacer cambio no válido',
+    },
     secretNote: 'Almacenado cifrado y nunca se muestra',
     details: 'Origen y CLI',
     hideDetails: 'Ocultar',
@@ -154,6 +164,7 @@ const esES: ConfigClientResource = {
     stale:
       'Deshaz los cambios en ajustes que ya no se ofrecen como antes: {{paths}}',
     discard: 'Descartar',
+    discardStale: 'Deshacer cambios no válidos',
     review: 'Comprobar y guardar ({{count}})',
     checking: 'Comprobando…',
   },
@@ -182,6 +193,8 @@ const esES: ConfigClientResource = {
       'El registro de auditoría guarda las rutas, la revisión y quién las guardó, nunca los valores secretos.',
     stale:
       'Los cambios o la revisión del almacén cambiaron después de la comprobación. Vuelve a comprobar antes de guardar.',
+    blocked:
+      'Algunos cambios ya no se pueden guardar tal como están. Vuelva y deshaga primero los cambios no válidos.',
     recheck: 'Volver a comprobar',
     back: 'Volver a editar',
     confirm: 'Guardar',
@@ -237,8 +250,6 @@ const esES: ConfigClientResource = {
     local: 'solo este proceso',
     unknown: 'desconocido',
     restart: 'Reiniciar instancias pendientes',
-    staleData:
-      'No se pudo actualizar el estado de las instancias. El estado mostrado se cargó antes.',
     unavailableTitle:
       'No hay estado de sincronización de instancias en este modo',
     unavailable:

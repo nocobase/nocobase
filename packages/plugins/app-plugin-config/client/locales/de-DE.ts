@@ -115,6 +115,16 @@ const deDE: ConfigClientResource = {
     shadowed:
       'Der gespeicherte Wert {{value}} wird durch {{variable}} überschrieben',
     defaultValue: 'Standard: {{value}} ({{source}})',
+    shadowedRunning: 'Aktiv: {{value}} aus {{variable}}',
+    stale: {
+      title: 'Diese Änderung kann nicht mehr gespeichert werden:',
+      missing: 'Die Einstellung ist nicht mehr aufgeführt.',
+      action: 'Die Einstellung akzeptiert diese Änderung nicht mehr.',
+      secret: 'Ob die Einstellung geheim ist, hat sich geändert.',
+      type: 'Der Typ der Einstellung hat sich geändert.',
+      permission: 'Sie können Einstellungen nicht mehr ändern.',
+      undo: 'Ungültige Änderung rückgängig machen',
+    },
     secretNote: 'Verschlüsselt gespeichert und nie angezeigt',
     details: 'Herkunft und CLI',
     hideDetails: 'Ausblenden',
@@ -151,6 +161,7 @@ const deDE: ConfigClientResource = {
     stale:
       'Machen Sie die Änderungen an Einstellungen rückgängig, die nicht mehr wie zuvor angeboten werden: {{paths}}',
     discard: 'Verwerfen',
+    discardStale: 'Ungültige Änderungen rückgängig machen',
     review: 'Prüfen und speichern ({{count}})',
     checking: 'Wird geprüft…',
   },
@@ -180,6 +191,8 @@ const deDE: ConfigClientResource = {
       'Das Audit-Protokoll erfasst die Pfade, die Revision und wer gespeichert hat, nie geheime Werte.',
     stale:
       'Die Änderungen oder die Store-Revision haben sich nach der Prüfung geändert. Vor dem Speichern erneut prüfen.',
+    blocked:
+      'Einige Änderungen können so nicht mehr gespeichert werden. Gehen Sie zurück und machen Sie zuerst die ungültigen Änderungen rückgängig.',
     recheck: 'Erneut prüfen',
     back: 'Zurück zur Bearbeitung',
     confirm: 'Speichern',
@@ -237,8 +250,6 @@ const deDE: ConfigClientResource = {
     local: 'nur dieser Prozess',
     unknown: 'unbekannt',
     restart: 'Wartende Instanzen neu starten',
-    staleData:
-      'Der Instanzstatus konnte nicht aktualisiert werden. Der angezeigte Status wurde früher geladen.',
     unavailableTitle: 'Kein Instanz-Synchronisierungsstatus in diesem Modus',
     unavailable:
       'Der Instanzstatus erfordert einen Konfigurationsspeicher, der Instanzen verfolgt, z. B. APP_CONFIG_STORE=database. Jede Einstellung wird hier aus der config.yml und der Umgebung dieser Instanz aufgelöst.',

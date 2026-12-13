@@ -87,13 +87,20 @@ function majority(values: readonly string[]): string | undefined {
 /** Instance sync: whether every instance runs the latest stored configuration, and which wait for a restart. */
 export function NodesTab({
   status,
+  nodes,
   storeOn,
   canRestart,
   onRestart,
   locale,
   t,
 }: {
+  /** The request, for its progress, failure and retry. */
   readonly status: Loaded<ConfigClusterStatus>;
+  /**
+   * The status the page counts with, shared with the tab label and the restart targets: none once the store is off or
+   * the latest request failed, so nothing loaded earlier is shown as current.
+   */
+  readonly nodes: ConfigClusterStatus | undefined;
   /** Whether the latest configuration list reports a store; without one, earlier node status no longer applies. */
   readonly storeOn: boolean;
   /** Whether the caller may restart and a setting waits for a restart on this or another online instance. */
@@ -119,14 +126,14 @@ export function NodesTab({
       {t('page.retry')}
     </Button>
   );
-  if (!status.data && status.loading)
+  if (!nodes && status.loading)
     return (
       <div className='flex items-center gap-2 py-6 text-sm text-muted-foreground'>
         <Spinner />
         {t('common.loading')}
       </div>
     );
-  if (!status.data)
+  if (!nodes)
     return (
       <Alert variant='destructive' role='alert'>
         <AlertTriangle aria-hidden />
@@ -136,7 +143,7 @@ export function NodesTab({
         </AlertDescription>
       </Alert>
     );
-  const cluster = status.data;
+  const cluster = nodes;
   // Only online instances count: a restart does not reach one that is offline.
   const waiting = cluster.items.filter(
     (node) =>
@@ -150,15 +157,6 @@ export function NodesTab({
   const sharing = cluster.notifier.sharing;
   return (
     <div className='space-y-3'>
-      {failure && (
-        <Alert variant='destructive' role='alert'>
-          <AlertTriangle aria-hidden />
-          <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
-            {t('nodes.staleData')}
-            {retry}
-          </AlertDescription>
-        </Alert>
-      )}
       {cluster.warnings.map((warning) => (
         <Alert key={warning.code} className='border-amber-500/40'>
           <AlertTriangle aria-hidden />

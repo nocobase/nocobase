@@ -120,6 +120,16 @@ const frFR: ConfigClientResource = {
     afterRestart: 'après redémarrage',
     shadowed: 'La valeur stockée {{value}} est remplacée par {{variable}}',
     defaultValue: 'Par défaut : {{value}} ({{source}})',
+    shadowedRunning: 'En cours : {{value}} depuis {{variable}}',
+    stale: {
+      title: 'Cette modification ne peut plus être enregistrée :',
+      missing: "le paramètre n'est plus listé.",
+      action: "le paramètre n'accepte plus cette modification.",
+      secret: 'le caractère secret du paramètre a changé.',
+      type: 'le type du paramètre a changé.',
+      permission: 'vous ne pouvez plus modifier les paramètres.',
+      undo: 'Annuler la modification invalide',
+    },
     secretNote: 'Stocké chiffré et jamais affiché',
     details: 'Origine et CLI',
     hideDetails: 'Masquer',
@@ -158,6 +168,7 @@ const frFR: ConfigClientResource = {
     stale:
       'Annulez les modifications des paramètres qui ne sont plus proposés comme avant : {{paths}}',
     discard: 'Abandonner',
+    discardStale: 'Annuler les modifications invalides',
     review: 'Vérifier et enregistrer ({{count}})',
     checking: 'Vérification…',
   },
@@ -187,6 +198,8 @@ const frFR: ConfigClientResource = {
       "Le journal d'audit enregistre les chemins, la révision et l'auteur de l'enregistrement, jamais les valeurs secrètes.",
     stale:
       'Les modifications ou la révision du stockage ont changé après la vérification. Vérifiez à nouveau avant d’enregistrer.',
+    blocked:
+      "Certaines modifications ne peuvent plus être enregistrées telles quelles. Revenez et annulez d'abord les modifications invalides.",
     recheck: 'Vérifier à nouveau',
     back: "Revenir à l'édition",
     confirm: 'Enregistrer',
@@ -244,8 +257,6 @@ const frFR: ConfigClientResource = {
     local: 'ce processus uniquement',
     unknown: 'inconnu',
     restart: 'Redémarrer les instances en attente',
-    staleData:
-      'Impossible d’actualiser l’état des instances. L’état affiché a été chargé auparavant.',
     unavailableTitle:
       "Pas d'état de synchronisation des instances dans ce mode",
     unavailable:

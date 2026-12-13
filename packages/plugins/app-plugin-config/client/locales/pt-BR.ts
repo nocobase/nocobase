@@ -116,6 +116,16 @@ const ptBR: ConfigClientResource = {
     afterRestart: 'após reiniciar',
     shadowed: 'O valor armazenado {{value}} é substituído por {{variable}}',
     defaultValue: 'Padrão: {{value}} ({{source}})',
+    shadowedRunning: 'Em uso: {{value}} de {{variable}}',
+    stale: {
+      title: 'Esta alteração não pode mais ser salva:',
+      missing: 'a configuração não está mais na lista.',
+      action: 'a configuração não aceita mais esta alteração.',
+      secret: 'mudou se a configuração é secreta.',
+      type: 'o tipo da configuração mudou.',
+      permission: 'você não pode mais alterar configurações.',
+      undo: 'Desfazer alteração inválida',
+    },
     secretNote: 'Armazenado criptografado e nunca exibido',
     details: 'Origem e CLI',
     hideDetails: 'Ocultar',
@@ -153,6 +163,7 @@ const ptBR: ConfigClientResource = {
     stale:
       'Desfaça as alterações em configurações que não são mais oferecidas como antes: {{paths}}',
     discard: 'Descartar',
+    discardStale: 'Desfazer alterações inválidas',
     review: 'Verificar e salvar ({{count}})',
     checking: 'Verificando…',
   },
@@ -182,6 +193,8 @@ const ptBR: ConfigClientResource = {
       'O log de auditoria registra os caminhos, a revisão e quem salvou, nunca os valores secretos.',
     stale:
       'As alterações ou a revisão do armazenamento mudaram após a verificação. Verifique novamente antes de salvar.',
+    blocked:
+      'Algumas alterações não podem mais ser salvas como estão. Volte e desfaça primeiro as alterações inválidas.',
     recheck: 'Verificar novamente',
     back: 'Voltar à edição',
     confirm: 'Salvar',
@@ -239,8 +252,6 @@ const ptBR: ConfigClientResource = {
     local: 'somente este processo',
     unknown: 'desconhecido',
     restart: 'Reiniciar instâncias pendentes',
-    staleData:
-      'Não foi possível atualizar o status das instâncias. O status exibido foi carregado antes.',
     unavailableTitle: 'Sem status de sincronização de instâncias neste modo',
     unavailable:
       'O status das instâncias requer um armazenamento de configuração que rastreie instâncias, como APP_CONFIG_STORE=database. Cada configuração aqui é resolvida a partir do config.yml e do ambiente desta instância.',

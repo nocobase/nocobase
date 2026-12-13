@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
@@ -27,15 +27,15 @@ import {
 } from '../../lib/api.js';
 import { useConfigTranslation, useLoad } from '../../lib/format.js';
 import { RestartDialog, SaveDialog } from './dialogs.js';
-import type { Draft } from './item-row.js';
+import type { Draft, DraftChange } from './item-row.js';
 import { NO_FILTERS, type ItemFilters } from './filters.js';
 import { ItemsTab } from './items-tab.js';
 import { NodesTab } from './nodes-tab.js';
 import {
   buildReview,
   draftKey,
+  evaluateDrafts,
   restartTargets,
-  staleDrafts,
   type Review,
 } from './review.js';
 
@@ -69,6 +69,8 @@ export default function ConfigPage(): ReactElement {
   const [restarting, setRestarting] = useState(false);
   const [restartFailure, setRestartFailure] = useState<ConfigApiFailure>();
   const [notice, setNotice] = useState<string>();
+  // Only the latest dry run may fill the dialog; a slower, earlier one is dropped.
+  const checkSeq = useRef(0);
 
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
   const byPath = useMemo(
@@ -81,19 +83,25 @@ export default function ConfigPage(): ReactElement {
   const revision = meta?.revision.store ?? '0';
   // Node status loaded before a refresh failed or the store was turned off no longer decides what a restart does.
   const nodes = status.error || !storeOn ? undefined : status.data;
+  // One set of waiting settings for the banner, the filter, the rows and the restart dialog.
   const pending = restartTargets(
     items,
-    meta?.status.pendingRestartAll ?? [],
+    {
+      pendingRestart: meta?.status.pendingRestart ?? [],
+      pendingRestartAll: meta?.status.pendingRestartAll ?? [],
+    },
     nodes,
+  );
+  const pendingPaths: ReadonlySet<string> = new Set(
+    pending.map((target) => target.path),
   );
   const pendingAll = pending.some((target) => target.all);
   const canEdit = canUpdate && storeOn;
   const canRestart = canEdit && pending.length > 0;
   const draftCount = Object.keys(drafts).length;
-  const invalid = Object.values(drafts).some(
-    (draft) => draft.op === 'set' && draft.invalid === true,
-  );
-  const stalePaths = staleDrafts(drafts, byPath);
+  // The one check every way of sending the drafts goes through: the buttons and the requests alike.
+  const draftEval = evaluateDrafts(drafts, byPath, canEdit);
+  const stalePaths = [...draftEval.staleByPath.keys()];
   const currentKey = draftKey(drafts, revision);
   const reviewStale = review !== undefined && review.key !== currentKey;
 
@@ -113,19 +121,38 @@ export default function ConfigPage(): ReactElement {
       },
       { replace: true },
     );
-  const setDraft = (path: string, draft: Draft | undefined) => {
-    if (draft && !canEdit) return;
-    // A draft remembers whether its setting was secret, so what was typed is never shown even if the list changes.
-    const secret = byPath.get(path)?.secret === true;
+  const setDraft = (path: string, change: DraftChange | undefined) => {
+    const item = byPath.get(path);
+    if (change && (!canEdit || !item)) return;
     setDrafts((previous) => {
       const next = { ...previous };
-      if (draft) next[path] = { ...draft, secret };
-      else delete next[path];
+      if (!change) delete next[path];
+      else {
+        // What the setting was when the draft was made stays with it, so a typed secret is never shown later.
+        const origin = previous[path] ?? {
+          originSecret: item!.secret,
+          originType: item!.type,
+        };
+        next[path] = {
+          ...change,
+          originSecret: origin.originSecret,
+          originType: origin.originType,
+        };
+      }
       return next;
     });
   };
+  const discardStale = () =>
+    setDrafts((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).filter(
+          ([path]) => !draftEval.staleByPath.has(path),
+        ),
+      ),
+    );
   const check = async () => {
-    if (!canEdit || stalePaths.length || invalid || draftCount === 0) return;
+    if (!draftEval.canCheck) return;
+    const seq = ++checkSeq.current;
     // The dialog shows and saves exactly what this dry run checks, at this revision.
     const checked = buildReview(drafts, byPath, revision);
     setNotice(undefined);
@@ -135,21 +162,20 @@ export default function ConfigPage(): ReactElement {
     setChecking(true);
     setSaveOpen(true);
     try {
-      setPreview(
-        await api.update({
-          expectedRevision: checked.revision,
-          dryRun: true,
-          changes: checked.entries.map((entry) => entry.change),
-        }),
-      );
+      const result = await api.update({
+        expectedRevision: checked.revision,
+        dryRun: true,
+        changes: checked.entries.map((entry) => entry.change),
+      });
+      if (seq === checkSeq.current) setPreview(result);
     } catch (error) {
-      setSaveFailure(readFailure(error));
+      if (seq === checkSeq.current) setSaveFailure(readFailure(error));
     } finally {
-      setChecking(false);
+      if (seq === checkSeq.current) setChecking(false);
     }
   };
   const save = async () => {
-    if (!review || reviewStale || !canEdit) return;
+    if (!review || reviewStale || !draftEval.canCheck) return;
     const saved = review;
     setSaving(true);
     setSaveFailure(undefined);
@@ -198,6 +224,7 @@ export default function ConfigPage(): ReactElement {
     setRestartOpen(true);
   };
   const restart = async () => {
+    if (!canRestart) return;
     setRestarting(true);
     setRestartFailure(undefined);
     try {
@@ -373,8 +400,8 @@ export default function ConfigPage(): ReactElement {
                 <Server aria-hidden />
                 {t('page.tabs.nodes')}
                 <span className='font-mono text-xs text-muted-foreground'>
-                  {status.data
-                    ? `${status.data.nodes.online}/${status.data.nodes.total}`
+                  {nodes
+                    ? `${nodes.nodes.online}/${nodes.nodes.total}`
                     : storeOn
                       ? ''
                       : t('page.single')}
@@ -387,6 +414,8 @@ export default function ConfigPage(): ReactElement {
                 filters={filters}
                 onFilters={setFilters}
                 drafts={drafts}
+                stale={draftEval.staleByPath}
+                pending={pendingPaths}
                 onDraft={setDraft}
                 canEdit={canEdit}
                 lockedReason={storeOn ? 'noPermission' : 'storeDisabled'}
@@ -396,6 +425,7 @@ export default function ConfigPage(): ReactElement {
             <TabsContent value='nodes' className='pt-3'>
               <NodesTab
                 status={status}
+                nodes={nodes}
                 storeOn={storeOn}
                 canRestart={canRestart}
                 onRestart={openRestart}
@@ -407,7 +437,7 @@ export default function ConfigPage(): ReactElement {
         </>
       )}
 
-      {draftCount > 0 && canEdit && (
+      {draftCount > 0 && (
         <div className='sticky bottom-3 z-10 flex flex-col gap-2 rounded-lg border border-primary/30 bg-background/95 p-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between'>
           <div className='flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground'>
             <Badge variant='secondary'>
@@ -419,7 +449,17 @@ export default function ConfigPage(): ReactElement {
                 : t('draft.note')}
             </span>
           </div>
-          <div className='flex shrink-0 gap-2 self-end sm:self-auto'>
+          <div className='flex shrink-0 flex-wrap justify-end gap-2 self-end sm:self-auto'>
+            {stalePaths.length > 0 && (
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                onClick={discardStale}
+              >
+                {t('draft.discardStale')}
+              </Button>
+            )}
             <Button
               type='button'
               size='sm'
@@ -431,7 +471,7 @@ export default function ConfigPage(): ReactElement {
             <Button
               type='button'
               size='sm'
-              disabled={checking || invalid || stalePaths.length > 0}
+              disabled={checking || !draftEval.canCheck}
               onClick={() => void check()}
             >
               {checking
@@ -446,6 +486,7 @@ export default function ConfigPage(): ReactElement {
         open={saveOpen}
         review={review}
         stale={reviewStale}
+        canCheck={draftEval.canCheck}
         checking={checking}
         preview={preview}
         saving={saving}
@@ -462,6 +503,7 @@ export default function ConfigPage(): ReactElement {
       <RestartDialog
         open={restartOpen}
         targets={pending}
+        canRestart={canRestart}
         scope={scope}
         onScope={setScope}
         restarting={restarting}

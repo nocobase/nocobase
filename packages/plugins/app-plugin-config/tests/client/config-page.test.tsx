@@ -1,5 +1,5 @@
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -257,7 +257,10 @@ it('shows where each value comes from, what waits for a restart, and never a sec
       .getAllByRole('option')
       .map((option) => option.textContent),
   ).toEqual(['memory', 'redis']);
-  // A stored value an environment variable hides names both.
+  // A stored value an environment variable hides: the value in use and the stored one, each named.
+  expect(
+    within(row('api.bodyLimit')).getByText('In use: 20mb from API_BODY_LIMIT'),
+  ).toBeInTheDocument();
   expect(
     within(row('api.bodyLimit')).getByText(
       'Stored value 10mb is overridden by API_BODY_LIMIT',
@@ -759,25 +762,28 @@ it('restarts only for settings waiting on online instances, and says when every 
   ).toBeNull();
 });
 
-it('describes a dry run by what actually changes', async () => {
+it('trusts the dry run for a mix of a waiting value set back and an overridden one', async () => {
+  // What the server answers when `api.timeout` goes back to the running value and `api.bodyLimit` is hidden by a variable.
   await renderPage((call) =>
     call.method === 'PATCH'
       ? {
           data: {
             ...UPDATE,
             dryRun: true,
+            changedPaths: ['api.timeout', 'api.bodyLimit'],
             applied: [],
-            changedPaths: [],
-            takesEffect: 'now',
+            pendingRestart: [],
+            pendingRestartAll: [],
+            shadowed: [{ path: 'api.bodyLimit', variable: 'API_BODY_LIMIT' }],
+            takesEffect: 'shadowed',
           },
         }
       : defaultHandler(call),
   );
-  // Setting a waiting value back to the one in use applies now, and the dialog says so in every place.
   const timeout = within(row('api.timeout')).getByRole('textbox');
   await userEvent.clear(timeout);
   await userEvent.type(timeout, '30s');
-  // An environment variable hides the store: the editor and the dialog start from the stored value.
+  // The editor starts from the stored value, not the one the variable sets.
   const bodyLimit = within(row('api.bodyLimit')).getByRole('textbox');
   expect(bodyLimit).toHaveValue('10mb');
   await userEvent.clear(bodyLimit);
@@ -788,15 +794,46 @@ it('describes a dry run by what actually changes', async () => {
   const dialog = await screen.findByRole('dialog');
   expect(
     await within(dialog).findByText(
-      'Everything takes effect immediately; no restart needed.',
+      'An environment variable overrides some changes, so the running value stays.',
     ),
   ).toBeInTheDocument();
-  expect(within(dialog).queryByText('After restart')).toBeNull();
-  const limit = within(
-    dialog.querySelector<HTMLElement>('[data-path="api.bodyLimit"]')!,
+  const entry = (path: string) =>
+    within(dialog.querySelector<HTMLElement>(`[data-path="${path}"]`)!);
+  expect(entry('api.timeout').getByText('Immediately')).toBeInTheDocument();
+  expect(
+    entry('api.bodyLimit').getByText('Overridden by environment'),
+  ).toBeInTheDocument();
+  expect(within(dialog).queryByText(/restart/iu)).toBeNull();
+  expect(entry('api.bodyLimit').getByText('10mb')).toHaveClass('line-through');
+  expect(entry('api.bodyLimit').queryByText('20mb')).toBeNull();
+});
+
+it('shows the value in use beside an overridden stored one, and masks both when secret', async () => {
+  const listed = ITEMS.map((entry) =>
+    entry.path === 'mailers.system.auth.password'
+      ? {
+          ...entry,
+          source: 'env' as const,
+          variable: 'MAIL_PASSWORD',
+          shadowedBy: 'MAIL_PASSWORD',
+          storeValue: '[redacted]',
+          status: 'lockedByEnv' as const,
+        }
+      : entry,
   );
-  expect(limit.getByText('10mb')).toHaveClass('line-through');
-  expect(limit.queryByText('20mb')).toBeNull();
+  await renderPage((call) =>
+    call.method === 'GET' && call.path === 'config'
+      ? { data: listed, meta: meta() }
+      : defaultHandler(call),
+  );
+  const secret = within(row('mailers.system.auth.password'));
+  expect(
+    secret.getByText('In use: •••••••• from MAIL_PASSWORD'),
+  ).toBeInTheDocument();
+  expect(
+    secret.getByText('Stored value •••••••• is overridden by MAIL_PASSWORD'),
+  ).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain('[redacted]');
 });
 
 it('says when a refresh fails, and drops instance status once the store is off', async () => {
@@ -815,6 +852,8 @@ it('says when a refresh fails, and drops instance status once the store is off',
     return defaultHandler(call);
   }, '/?tab=nodes');
   await screen.findByText('web-1');
+  const nodesTab = screen.getByRole('tab', { name: /Instance sync/u });
+  expect(nodesTab).toHaveTextContent('2/2');
   mode = 'failing';
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(
@@ -829,4 +868,306 @@ it('says when a refresh fails, and drops instance status once the store is off',
     await screen.findByText('No instance sync status in this mode'),
   ).toBeInTheDocument();
   expect(screen.queryByText('web-1')).toBeNull();
+  // The tab label follows the same status as the tab: no online count left over from before.
+  expect(nodesTab).toHaveTextContent('single');
+  expect(nodesTab).not.toHaveTextContent('2/2');
+});
+
+it('counts no instances once the instance status fails to refresh', async () => {
+  let failing = false;
+  await renderPage(
+    (call) =>
+      call.path === 'config/status' && failing
+        ? new Response(null, { status: 500 })
+        : defaultHandler(call),
+    '/?tab=nodes',
+  );
+  await screen.findByText('web-1');
+  failing = true;
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await screen.findByText('The instance status could not be loaded.'),
+  ).toBeInTheDocument();
+  expect(screen.queryByText('web-1')).toBeNull();
+  expect(
+    screen.getByRole('tab', { name: /Instance sync/u }),
+  ).not.toHaveTextContent('2/2');
+});
+
+it('never puts a typed secret into an editor once the setting stops being secret, and saves the rest after it is undone', async () => {
+  let listed = ITEMS;
+  const api = await renderPage((call) =>
+    call.method === 'GET' && call.path === 'config'
+      ? { data: listed, meta: meta() }
+      : defaultHandler(call),
+  );
+  await userEvent.selectOptions(
+    within(row('logging.level')).getByRole('combobox'),
+    'debug',
+  );
+  await userEvent.type(
+    within(row('mailers.system.auth.password')).getByPlaceholderText(
+      /leave blank to keep/u,
+    ),
+    'n3w-pass',
+  );
+  // Same path, still writable, but no longer secret.
+  listed = ITEMS.map((entry) =>
+    entry.path === 'mailers.system.auth.password'
+      ? { ...entry, secret: false, value: 'plain', baseValue: 'plain' }
+      : entry,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  const password = within(row('mailers.system.auth.password'));
+  expect(
+    await password.findByText(/whether the setting is secret has changed/u),
+  ).toBeInTheDocument();
+  expect(password.queryByRole('textbox')).toBeNull();
+  for (const input of document.querySelectorAll('input'))
+    expect(input.value).not.toContain('n3w-pass');
+  expect(document.body.textContent).not.toContain('n3w-pass');
+  expect(
+    screen.getByRole('button', { name: 'Check and save (2)' }),
+  ).toBeDisabled();
+  await userEvent.click(
+    password.getByRole('button', { name: 'Undo invalid change' }),
+  );
+  // The other draft stays and can be saved; the setting can be edited afresh.
+  expect(password.getByRole('textbox')).toHaveValue('plain');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText(/Saved revision #15/u)).toBeInTheDocument();
+  const sent = api.mock.calls
+    .map(([call]) => call)
+    .filter((call) => call.method === 'PATCH');
+  expect(JSON.stringify(sent)).not.toContain('n3w-pass');
+  expect(sent.at(-1)).toEqual(
+    expect.objectContaining({
+      json: {
+        expectedRevision: '14',
+        changes: [{ op: 'set', path: 'logging.level', value: 'debug' }],
+      },
+    }),
+  );
+});
+
+it('stops an open review from saving once a refresh at the same revision withdraws the change', async () => {
+  const refreshed = deferred<unknown>();
+  let refreshing = false;
+  const api = await renderPage((call) => {
+    if (call.method === 'GET' && call.path === 'config' && refreshing)
+      return refreshed.promise;
+    return defaultHandler(call);
+  });
+  await userEvent.selectOptions(
+    within(row('logging.level')).getByRole('combobox'),
+    'debug',
+  );
+  // A refresh is under way when the dry run is asked for.
+  refreshing = true;
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await vi.waitFor(() =>
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled(),
+  );
+  // It comes back at the same revision, without `set` on the drafted setting.
+  refreshed.resolve({
+    data: ITEMS.map((entry) =>
+      entry.path === 'logging.level' ? { ...entry, actions: [] } : entry,
+    ),
+    meta: meta(),
+  });
+  expect(
+    await within(dialog).findByText(/can no longer be saved as they are/u),
+  ).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(
+    api.mock.calls.some(([call]) => call.method === 'PATCH' && !isDryRun(call)),
+  ).toBe(false);
+});
+
+it('blocks drafts whose setting changed type or that the caller may no longer make', async () => {
+  let listed = ITEMS;
+  await renderPage((call) =>
+    call.method === 'GET' && call.path === 'config'
+      ? { data: listed, meta: meta() }
+      : defaultHandler(call),
+  );
+  await userEvent.click(
+    within(row('acme.feature.enabled')).getByRole('switch'),
+  );
+  listed = ITEMS.map((entry) =>
+    entry.path === 'acme.feature.enabled'
+      ? { ...entry, type: 'string' as const, value: 'off' }
+      : entry,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await within(row('acme.feature.enabled')).findByText(
+      /the setting's type has changed/u,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  ).toBeDisabled();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Undo invalid changes' }),
+  );
+  expect(screen.queryByRole('button', { name: /Check and save/u })).toBeNull();
+  // Losing the update permission turns every draft into one that can only be undone.
+  await userEvent.selectOptions(
+    within(row('logging.level')).getByRole('combobox'),
+    'debug',
+  );
+  permission.canUpdate = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await within(row('logging.level')).findByText(
+      /you can no longer change settings/u,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  ).toBeDisabled();
+});
+
+it('drops a slow dry run that a newer check has replaced', async () => {
+  const slow = deferred<unknown>();
+  const api = await renderPage((call) => {
+    if (call.method === 'PATCH' && isDryRun(call)) {
+      const value = (call.json as { changes: { value?: unknown }[] }).changes[0]
+        ?.value;
+      return value === 'debug'
+        ? slow.promise
+        : { data: { ...UPDATE, dryRun: true } };
+    }
+    return defaultHandler(call);
+  });
+  const select = within(row('logging.level')).getByRole('combobox');
+  await userEvent.selectOptions(select, 'debug');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(select, { target: { value: 'warn' } });
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Check again' }),
+  );
+  await vi.waitFor(() =>
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled(),
+  );
+  // The earlier check of `debug` answers last, and differently; it changes nothing.
+  await act(async () => {
+    slow.resolve({
+      data: {
+        ...UPDATE,
+        dryRun: true,
+        applied: [],
+        pendingRestart: ['logging.level'],
+        takesEffect: 'restart',
+      },
+    });
+    await slow.promise;
+  });
+  expect(api).toHaveBeenCalledTimes(4);
+  expect(within(dialog).getByText('Immediately')).toBeInTheDocument();
+  expect(within(dialog).queryByText('After restart')).toBeNull();
+  expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
+});
+
+it('stops a restart once the caller loses the permission while the dialog is open', async () => {
+  const refreshed = deferred<unknown>();
+  let refreshing = false;
+  const api = await renderPage((call) =>
+    call.method === 'GET' && call.path === 'config' && refreshing
+      ? refreshed.promise
+      : defaultHandler(call),
+  );
+  refreshing = true;
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Restart to apply' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByRole('button', { name: 'Restart' })).toBeEnabled();
+  permission.canUpdate = false;
+  refreshed.resolve({ data: ITEMS, meta: meta() });
+  await vi.waitFor(() =>
+    expect(
+      within(dialog).getByRole('button', { name: 'Restart' }),
+    ).toBeDisabled(),
+  );
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: 'Restart' }),
+  );
+  expect(api.mock.calls.some(([call]) => call.path === 'config/restart')).toBe(
+    false,
+  );
+});
+
+it('agrees on what waits for a restart across the banner, the filter and the dialog', async () => {
+  const settled = ITEMS.map((entry) =>
+    entry.status === 'pendingRestart'
+      ? { ...entry, status: 'customized' as const, pendingValue: undefined }
+      : entry,
+  );
+  await renderPage((call) => {
+    if (call.path === 'config')
+      return {
+        data: settled,
+        // This instance waits for a read-only setting it lists only in its metadata.
+        meta: meta({
+          pendingRestart: ['jobs.backends.redis.adapter'],
+          pendingRestartAll: [],
+        }),
+      };
+    if (call.path === 'config/status')
+      return {
+        data: {
+          ...STATUS,
+          items: [
+            { ...NODE, nodeId: 'web-1' },
+            // Only another online instance waits for `jobs.default`.
+            { ...NODE, nodeId: 'web-2', pendingRestartAll: ['jobs.default'] },
+          ],
+        },
+      };
+    return defaultHandler(call);
+  });
+  const expected = ['jobs.backends.redis.adapter', 'jobs.default'];
+  expect(
+    await screen.findByText(
+      /2 settings are saved and take effect after a restart/u,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: /^Waiting for restart/u }),
+  ).toHaveTextContent('2');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Show only these' }),
+  );
+  const shown = [
+    ...document.querySelectorAll<HTMLElement>('section [data-path]'),
+  ].map((element) => element.dataset.path);
+  expect(shown.sort()).toEqual(expected);
+  for (const path of expected)
+    expect(
+      within(row(path)).getByText('Waiting for restart'),
+    ).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Restart to apply' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  expect(
+    [...dialog.querySelectorAll<HTMLElement>('[data-path]')]
+      .map((element) => element.dataset.path)
+      .sort(),
+  ).toEqual(expected);
 });

@@ -7,7 +7,7 @@ function: Application configuration settings page
   {
     "key": "configuration-page.review",
     "title": "An administrator finds a setting and sees where its value comes from",
-    "expected": "System settings › Application configuration lists the setting in its group with its value, its source (config.yml, an environment variable, an online change or the default) and, under Source and CLI, the value without the store and the equivalent CLI command; secrets show only as dots."
+    "expected": "System settings › Application configuration lists the setting in its group with its value, its source (config.yml, an environment variable, an online change or the default) and, under Source and CLI, the value without the store and the equivalent CLI command; a stored value an environment variable overrides shows beside the value in use and the variable's name; secrets show only as dots."
   },
   {
     "key": "configuration-page.change-live",
@@ -25,9 +25,14 @@ function: Application configuration settings page
     "expected": "The save is refused with the newer revision and a Refresh button, and the unsaved changes stay on the page."
   },
   {
+    "key": "configuration-page.stale-draft",
+    "title": "An administrator's unsaved change no longer fits the setting after a refresh",
+    "expected": "The row says why the change can no longer be saved and offers only Undo invalid change, never the typed value; Check and save and Save stay disabled until it is undone, and the remaining changes can then be saved."
+  },
+  {
     "key": "configuration-page.restart",
     "title": "An administrator restarts instances for settings that wait for a restart",
-    "expected": "The page lists the settings waiting on this or another online instance, with this instance's running value beside the value after the restart; the restart dialog says when every instance restarts, asks for automatic, rolling or all instances, and without a restart orchestrator explains how to restart by hand."
+    "expected": "The banner, the Waiting for restart filter and the restart dialog list the same settings, waiting on this or another online instance, with this instance's running value beside the value after the restart; the restart dialog says when every instance restarts, asks for automatic, rolling or all instances, and without a restart orchestrator explains how to restart by hand."
   },
   {
     "key": "configuration-page.permissions",

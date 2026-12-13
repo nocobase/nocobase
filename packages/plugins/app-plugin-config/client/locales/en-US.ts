@@ -111,6 +111,16 @@ const enUS = {
     afterRestart: 'after restart',
     shadowed: 'Stored value {{value}} is overridden by {{variable}}',
     defaultValue: 'Default: {{value}} ({{source}})',
+    shadowedRunning: 'In use: {{value}} from {{variable}}',
+    stale: {
+      title: 'This change can no longer be saved:',
+      missing: 'the setting is no longer listed.',
+      action: 'the setting no longer accepts this change.',
+      secret: 'whether the setting is secret has changed.',
+      type: "the setting's type has changed.",
+      permission: 'you can no longer change settings.',
+      undo: 'Undo invalid change',
+    },
     secretNote: 'Stored encrypted and never shown',
     details: 'Source and CLI',
     hideDetails: 'Hide',
@@ -147,6 +157,7 @@ const enUS = {
     stale:
       'Undo the changes to settings that are no longer offered as they were: {{paths}}',
     discard: 'Discard',
+    discardStale: 'Undo invalid changes',
     review: 'Check and save ({{count}})',
     checking: 'Checking…',
   },
@@ -175,6 +186,8 @@ const enUS = {
       'The audit log records the paths, revision and who saved them, never secret values.',
     stale:
       'The changes or the store revision changed after the check. Check again before saving.',
+    blocked:
+      'Some changes can no longer be saved as they are. Go back and undo the invalid changes first.',
     recheck: 'Check again',
     back: 'Back to editing',
     confirm: 'Save',
@@ -229,8 +242,6 @@ const enUS = {
     local: 'this process only',
     unknown: 'unknown',
     restart: 'Restart waiting instances',
-    staleData:
-      'Could not refresh the instance status. The status shown was loaded earlier.',
     unavailableTitle: 'No instance sync status in this mode',
     unavailable:
       'Instance status needs a configuration store that tracks instances, such as APP_CONFIG_STORE=database. Each setting here is resolved from this instance’s config.yml and environment.',

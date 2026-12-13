@@ -20,18 +20,14 @@ import type {
   RestartScope,
 } from '../../lib/api.js';
 import { formatValue, titleOf, type Translate } from '../../lib/format.js';
-import {
-  overallOf,
-  verdictOf,
-  type RestartTarget,
-  type Review,
-} from './review.js';
+import { verdictOf, type RestartTarget, type Review } from './review.js';
 
 /** The dry run's answer, change by change, before exactly these changes are written. */
 export function SaveDialog({
   open,
   review,
   stale,
+  canCheck,
   checking,
   preview,
   saving,
@@ -47,6 +43,8 @@ export function SaveDialog({
   readonly review: Review | undefined;
   /** The drafts or the store revision changed since the dry run. */
   readonly stale: boolean;
+  /** The drafts can be sent now: all still offered as they were, valid, and the caller may edit. Checked live. */
+  readonly canCheck: boolean;
   readonly checking: boolean;
   readonly preview: ConfigUpdateResult | undefined;
   readonly saving: boolean;
@@ -59,7 +57,8 @@ export function SaveDialog({
 }): ReactElement {
   const conflict = failure?.reason === 'CONFIG_REVISION_CONFLICT';
   const entries = review?.entries ?? [];
-  const overall = preview ? overallOf(entries, preview) : undefined;
+  // The server decides the overall answer; the page never recomputes it.
+  const overall = preview?.takesEffect;
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-xl'>
@@ -85,7 +84,9 @@ export function SaveDialog({
         <ul className='space-y-2'>
           {entries.map((entry) => {
             const { change, secret } = entry;
-            const verdict = preview ? verdictOf(entry, preview) : undefined;
+            const verdict = preview
+              ? verdictOf(change.path, preview)
+              : undefined;
             // A secret is never shown, not even what was typed: only that it changes.
             const next =
               change.op === 'unset'
@@ -146,7 +147,13 @@ export function SaveDialog({
             <AlertDescription>{warning.message}</AlertDescription>
           </Alert>
         ))}
-        {stale && (
+        {!canCheck && (
+          <Alert variant='destructive' role='alert'>
+            <AlertTriangle aria-hidden />
+            <AlertDescription>{t('save.blocked')}</AlertDescription>
+          </Alert>
+        )}
+        {stale && canCheck && (
           <Alert className='border-amber-500/40' role='alert'>
             <AlertTriangle aria-hidden />
             <AlertDescription className='flex flex-wrap items-center justify-between gap-2'>
@@ -155,7 +162,7 @@ export function SaveDialog({
                 type='button'
                 size='sm'
                 variant='outline'
-                disabled={checking}
+                disabled={!canCheck}
                 onClick={onRecheck}
               >
                 {t('save.recheck')}
@@ -173,7 +180,9 @@ export function SaveDialog({
           </Button>
           <Button
             type='button'
-            disabled={!preview || stale || saving || checking || conflict}
+            disabled={
+              !preview || !canCheck || stale || saving || checking || conflict
+            }
             onClick={onConfirm}
           >
             <Check aria-hidden />
@@ -241,6 +250,7 @@ export function FailureAlert({
 export function RestartDialog({
   open,
   targets,
+  canRestart,
   scope,
   onScope,
   restarting,
@@ -251,6 +261,8 @@ export function RestartDialog({
 }: {
   readonly open: boolean;
   readonly targets: readonly RestartTarget[];
+  /** The caller may restart now: update permission, an enabled store and a waiting setting. Checked live. */
+  readonly canRestart: boolean;
   readonly scope: RestartScope;
   readonly onScope: (scope: RestartScope) => void;
   readonly restarting: boolean;
@@ -363,7 +375,7 @@ export function RestartDialog({
           </Button>
           <Button
             type='button'
-            disabled={restarting || unavailable || targets.length === 0}
+            disabled={restarting || unavailable || !canRestart}
             onClick={onConfirm}
           >
             <RotateCw aria-hidden />

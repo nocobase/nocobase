@@ -20,7 +20,8 @@ import {
   type ItemFilters,
   type StatusFilter,
 } from './filters.js';
-import { ItemRow, type Draft } from './item-row.js';
+import { ItemRow, type Draft, type DraftChange } from './item-row.js';
+import type { StaleReason } from './review.js';
 
 /** Within a group: what the caller can change first, then the settings the catalog describes, then by path. */
 function byRelevance(a: ConfigItem, b: ConfigItem): number {
@@ -35,6 +36,8 @@ export function ItemsTab({
   filters,
   onFilters,
   drafts,
+  stale,
+  pending,
   onDraft,
   canEdit,
   lockedReason,
@@ -44,7 +47,10 @@ export function ItemsTab({
   readonly filters: ItemFilters;
   readonly onFilters: (filters: ItemFilters) => void;
   readonly drafts: Readonly<Record<string, Draft>>;
-  readonly onDraft: (path: string, draft: Draft | undefined) => void;
+  readonly stale: ReadonlyMap<string, StaleReason>;
+  /** The paths a restart would apply, shared with the banner and the restart dialog. */
+  readonly pending: ReadonlySet<string>;
+  readonly onDraft: (path: string, draft: DraftChange | undefined) => void;
   readonly canEdit: boolean;
   readonly lockedReason: 'noPermission' | 'storeDisabled';
   readonly t: Translate;
@@ -54,14 +60,17 @@ export function ItemsTab({
   const query = filters.query.trim().toLowerCase();
   const counts: Record<StatusFilter, number> = {
     all: items.length,
-    editable: items.filter((item) => matchesStatus(item, 'editable')).length,
-    customized: items.filter((item) => matchesStatus(item, 'customized'))
+    editable: items.filter((item) => matchesStatus(item, 'editable', pending))
       .length,
-    pendingRestart: items.filter((item) =>
-      matchesStatus(item, 'pendingRestart'),
+    customized: items.filter((item) =>
+      matchesStatus(item, 'customized', pending),
     ).length,
-    lockedByEnv: items.filter((item) => matchesStatus(item, 'lockedByEnv'))
-      .length,
+    pendingRestart: items.filter((item) =>
+      matchesStatus(item, 'pendingRestart', pending),
+    ).length,
+    lockedByEnv: items.filter((item) =>
+      matchesStatus(item, 'lockedByEnv', pending),
+    ).length,
   };
   const statuses: StatusFilter[] = [
     'all',
@@ -75,7 +84,7 @@ export function ItemsTab({
   const visible = [...items].sort(byRelevance).filter((item) => {
     if (filters.group !== 'all' && groupOf(item) !== filters.group)
       return false;
-    if (!matchesStatus(item, filters.status)) return false;
+    if (!matchesStatus(item, filters.status, pending)) return false;
     if (!query) return true;
     const text = [
       item.path,
@@ -250,6 +259,8 @@ export function ItemsTab({
                     key={item.path}
                     item={item}
                     draft={drafts[item.path]}
+                    stale={stale.get(item.path)}
+                    pending={pending.has(item.path)}
                     options={optionsOf(item, items)}
                     expanded={expanded.has(item.path)}
                     canEdit={canEdit}

@@ -107,6 +107,16 @@ const jaJP: ConfigClientResource = {
     shadowed:
       '保存された値 {{value}} は {{variable}} によって上書きされています',
     defaultValue: 'デフォルト：{{value}}（{{source}}）',
+    shadowedRunning: '現在の実行値：{{value}}（{{variable}} から）',
+    stale: {
+      title: 'この変更は保存できなくなりました：',
+      missing: 'この設定は一覧にありません。',
+      action: 'この設定はこの変更を受け付けなくなりました。',
+      secret: 'この設定の機密属性が変わりました。',
+      type: 'この設定の型が変わりました。',
+      permission: '設定を変更する権限がなくなりました。',
+      undo: '無効な変更を取り消す',
+    },
     secretNote: '暗号化して保存され、表示されません',
     details: '取得元と CLI',
     hideDetails: '非表示',
@@ -143,6 +153,7 @@ const jaJP: ConfigClientResource = {
     stale:
       '次の設定は以前と同じ形では提供されなくなりました。変更を取り消してください：{{paths}}',
     discard: '破棄',
+    discardStale: '無効な変更を取り消す',
     review: '確認して保存（{{count}}）',
     checking: '確認中…',
   },
@@ -171,6 +182,8 @@ const jaJP: ConfigClientResource = {
       '監査ログにはパス、リビジョン、保存者が記録され、シークレットの値は記録されません。',
     stale:
       'チェック後に変更内容またはストアのリビジョンが変わりました。保存する前にもう一度チェックしてください。',
+    blocked:
+      '一部の変更はこのままでは保存できません。戻って無効な変更を先に取り消してください。',
     recheck: '再チェック',
     back: '編集に戻る',
     confirm: '保存',
@@ -227,8 +240,6 @@ const jaJP: ConfigClientResource = {
     local: 'このプロセスのみ',
     unknown: '不明',
     restart: '再起動待ちのインスタンスを再起動',
-    staleData:
-      'インスタンスの状態を更新できませんでした。表示中の状態は以前に読み込んだものです。',
     unavailableTitle: 'このモードではインスタンス同期の状態はありません',
     unavailable:
       'インスタンスの状態を表示するには、APP_CONFIG_STORE=database のようにインスタンスを追跡する設定ストアが必要です。ここでの各設定は、このインスタンスの config.yml と環境変数から解決されています。',

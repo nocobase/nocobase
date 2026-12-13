@@ -110,6 +110,16 @@ const idID: ConfigClientResource = {
     afterRestart: 'setelah dimulai ulang',
     shadowed: 'Nilai tersimpan {{value}} ditimpa oleh {{variable}}',
     defaultValue: 'Default: {{value}} ({{source}})',
+    shadowedRunning: 'Digunakan: {{value}} dari {{variable}}',
+    stale: {
+      title: 'Perubahan ini tidak dapat disimpan lagi:',
+      missing: 'pengaturan tidak lagi tercantum.',
+      action: 'pengaturan tidak lagi menerima perubahan ini.',
+      secret: 'sifat rahasia pengaturan telah berubah.',
+      type: 'tipe pengaturan telah berubah.',
+      permission: 'Anda tidak dapat lagi mengubah pengaturan.',
+      undo: 'Batalkan perubahan tidak valid',
+    },
     secretNote: 'Disimpan terenkripsi dan tidak pernah ditampilkan',
     details: 'Asal dan CLI',
     hideDetails: 'Sembunyikan',
@@ -146,6 +156,7 @@ const idID: ConfigClientResource = {
     stale:
       'Batalkan perubahan pada pengaturan yang tidak lagi ditawarkan seperti sebelumnya: {{paths}}',
     discard: 'Buang',
+    discardStale: 'Batalkan perubahan tidak valid',
     review: 'Periksa dan simpan ({{count}})',
     checking: 'Memeriksa…',
   },
@@ -174,6 +185,8 @@ const idID: ConfigClientResource = {
       'Log audit mencatat path, revisi, dan siapa yang menyimpannya, tidak pernah nilai rahasia.',
     stale:
       'Perubahan atau revisi penyimpanan berubah setelah pemeriksaan. Periksa lagi sebelum menyimpan.',
+    blocked:
+      'Beberapa perubahan tidak dapat disimpan apa adanya. Kembali dan batalkan dulu perubahan yang tidak valid.',
     recheck: 'Periksa lagi',
     back: 'Kembali mengedit',
     confirm: 'Simpan',
@@ -228,8 +241,6 @@ const idID: ConfigClientResource = {
     local: 'hanya proses ini',
     unknown: 'tidak diketahui',
     restart: 'Mulai ulang instans yang menunggu',
-    staleData:
-      'Gagal menyegarkan status instans. Status yang ditampilkan dimuat sebelumnya.',
     unavailableTitle: 'Tidak ada status sinkronisasi instans dalam mode ini',
     unavailable:
       'Status instans memerlukan penyimpanan konfigurasi yang melacak instans, seperti APP_CONFIG_STORE=database. Setiap pengaturan di sini ditentukan dari config.yml dan lingkungan instans ini.',

@@ -7,6 +7,7 @@ import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 
 import type { ConfigItem } from '../../lib/api.js';
+import type { StaleReason } from './review.js';
 import {
   baseSourceText,
   cliCommand,
@@ -17,18 +18,25 @@ import {
   type Translate,
 } from '../../lib/format.js';
 
-/** A change waiting in the draft: a value to store, or the stored value to remove. */
-export type Draft =
+/** A change an editor asks for: a value to store, or the stored value to remove. */
+export type DraftChange =
   | {
       readonly op: 'set';
       readonly value: unknown;
       /** What the user typed into an array field, kept while it is not a valid JSON array. */
       readonly text?: string;
       readonly invalid?: boolean;
-      /** Whether the setting was secret when the value was typed: such a value is never shown, whatever the list says later. */
-      readonly secret?: boolean;
     }
-  | { readonly op: 'unset'; readonly secret?: boolean };
+  | { readonly op: 'unset' };
+
+/**
+ * A change waiting in the draft, with what its setting was when the draft was made. Neither is ever updated: a
+ * typed secret stays a secret, whatever the list says later.
+ */
+export type Draft = DraftChange & {
+  readonly originSecret: boolean;
+  readonly originType: ConfigItem['type'];
+};
 
 /** A value as an input holds it. */
 function inputText(value: unknown): string {
@@ -46,6 +54,8 @@ const selectClass =
 export function ItemRow({
   item,
   draft,
+  stale,
+  pending,
   options,
   expanded,
   canEdit,
@@ -58,6 +68,10 @@ export function ItemRow({
 }: {
   readonly item: ConfigItem;
   readonly draft: Draft | undefined;
+  /** Why the draft can no longer be sent; such a draft is never put into an editor, only undone. */
+  readonly stale: StaleReason | undefined;
+  /** Whether a restart would apply this setting, on this or another online instance. */
+  readonly pending: boolean;
   readonly options: readonly string[] | undefined;
   readonly expanded: boolean;
   /** Whether the caller may change settings at all: update permission and an enabled store. */
@@ -65,7 +79,7 @@ export function ItemRow({
   /** Why nothing is editable when `canEdit` is off and the server still offered `set`. */
   readonly lockedReason: 'noPermission' | 'storeDisabled';
   readonly onToggle: () => void;
-  readonly onChange: (draft: Draft | undefined) => void;
+  readonly onChange: (draft: DraftChange | undefined) => void;
   readonly onUndo: () => void;
   readonly onReset: () => void;
   readonly t: Translate;
@@ -76,7 +90,6 @@ export function ItemRow({
   // The server's actions say what the store accepts; the caller's permission and the store being on decide too.
   const canSet = canEdit && item.actions.includes('set');
   const canReset = canEdit && item.actions.includes('reset');
-  const pending = item.status === 'pendingRestart';
   return (
     <div
       data-path={item.path}
@@ -131,7 +144,9 @@ export function ItemRow({
         </div>
       </div>
       <div className='min-w-0 space-y-1.5'>
-        {canSet ? (
+        {draft && stale ? (
+          <StaleDraft id={id} reason={stale} onUndo={onUndo} t={t} />
+        ) : canSet ? (
           <Editor
             id={id}
             item={item}
@@ -256,6 +271,35 @@ function ReadOnlyValue({
   );
 }
 
+/** A draft the list no longer accepts: only why, and a way to undo it. What it holds is never shown. */
+function StaleDraft({
+  id,
+  reason,
+  onUndo,
+  t,
+}: {
+  readonly id: string;
+  readonly reason: StaleReason;
+  readonly onUndo: () => void;
+  readonly t: Translate;
+}): ReactElement {
+  return (
+    <div
+      id={id}
+      role='alert'
+      className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs'
+    >
+      <span className='min-w-0 text-destructive'>
+        {t('item.stale.title')} {t(`item.stale.${reason}`)}
+      </span>
+      <Button type='button' variant='outline' size='sm' onClick={onUndo}>
+        <Undo2 aria-hidden />
+        {t('item.stale.undo')}
+      </Button>
+    </div>
+  );
+}
+
 function SubInfo({
   item,
   t,
@@ -276,11 +320,26 @@ function SubInfo({
         </span>
       </span>
     );
-  if (item.shadowedBy && item.storeValue !== undefined)
-    return t('item.shadowed', {
-      value: formatValue(item.storeValue, item.secret, t),
-      variable: item.shadowedBy,
-    });
+  if (item.shadowedBy)
+    // The editor starts from the stored value; the value in use is the variable's, so both are named.
+    return (
+      <span className='flex flex-col gap-0.5'>
+        <span>
+          {t('item.shadowedRunning', {
+            value: formatValue(item.value, item.secret, t),
+            variable: item.shadowedBy,
+          })}
+        </span>
+        {item.storeValue !== undefined && (
+          <span>
+            {t('item.shadowed', {
+              value: formatValue(item.storeValue, item.secret, t),
+              variable: item.shadowedBy,
+            })}
+          </span>
+        )}
+      </span>
+    );
   if (item.secret) return t('item.secretNote');
   if (item.status === 'customized' && item.baseValue !== undefined)
     return t('item.defaultValue', {
@@ -304,7 +363,7 @@ function Editor({
   readonly item: ConfigItem;
   readonly draft: Draft | undefined;
   readonly options: readonly string[] | undefined;
-  readonly onChange: (draft: Draft | undefined) => void;
+  readonly onChange: (draft: DraftChange | undefined) => void;
   readonly onUndo: () => void;
   readonly onReset: (() => void) | undefined;
   readonly t: Translate;

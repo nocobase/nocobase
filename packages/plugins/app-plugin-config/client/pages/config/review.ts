@@ -17,7 +17,6 @@ export interface ReviewEntry {
   readonly before: unknown;
   /** The value after the write; for a reset, the value without the store. */
   readonly after: unknown;
-  readonly apply: ConfigItem['apply'] | undefined;
 }
 
 /** What a dry run checked: the exact changes and the store revision they were checked against. */
@@ -42,23 +41,57 @@ export function draftKey(
   ]);
 }
 
+/** Why a draft can no longer be sent as it is. */
+export type StaleReason =
+  'missing' | 'action' | 'secret' | 'type' | 'permission';
+
+/** Whether the drafts can be checked and saved now, and which ones stop them. */
+export interface DraftEvaluation {
+  /** Drafts the current list or the caller's permission no longer accepts; they are never shown in an editor or sent. */
+  readonly staleByPath: ReadonlyMap<string, StaleReason>;
+  /** Drafts whose input is not a valid value, such as an array field holding text that is not a JSON array. */
+  readonly invalidPaths: readonly string[];
+  /** Every draft can be sent: the one gate for the dry run, the recheck, the save button and the write itself. */
+  readonly canCheck: boolean;
+}
+
 /**
- * Drafts the current list no longer accepts: the setting disappeared, stopped offering the operation, or changed
- * whether it is secret or its type. They are never sent; the person undoes them.
+ * The single check of the drafts against the current list: the setting is still listed, still offers the
+ * operation, is as secret and of the same type as when the draft was made, and the caller may still edit.
  */
-export function staleDrafts(
+export function evaluateDrafts(
   drafts: Readonly<Record<string, Draft>>,
   items: ReadonlyMap<string, ConfigItem>,
-): string[] {
-  return Object.entries(drafts)
-    .filter(([path, draft]) => {
-      const item = items.get(path);
-      if (!item) return true;
-      if (!item.actions.includes(draft.op === 'unset' ? 'reset' : 'set'))
-        return true;
-      return (draft.secret ?? false) !== item.secret;
-    })
-    .map(([path]) => path);
+  canEdit: boolean,
+): DraftEvaluation {
+  const staleByPath = new Map<string, StaleReason>();
+  const invalidPaths: string[] = [];
+  for (const [path, draft] of Object.entries(drafts)) {
+    const item = items.get(path);
+    const reason: StaleReason | undefined = !item
+      ? 'missing'
+      : !canEdit
+        ? 'permission'
+        : !item.actions.includes(draft.op === 'unset' ? 'reset' : 'set')
+          ? 'action'
+          : draft.originSecret !== item.secret
+            ? 'secret'
+            : draft.originType !== item.type
+              ? 'type'
+              : undefined;
+    if (reason) staleByPath.set(path, reason);
+    else if (draft.op === 'set' && draft.invalid === true)
+      invalidPaths.push(path);
+  }
+  return {
+    staleByPath,
+    invalidPaths,
+    canCheck:
+      canEdit &&
+      Object.keys(drafts).length > 0 &&
+      staleByPath.size === 0 &&
+      invalidPaths.length === 0,
+  };
 }
 
 export function buildReview(
@@ -76,44 +109,26 @@ export function buildReview(
           draft.op === 'unset'
             ? { op: 'unset', path }
             : { op: 'set', path, value: draft.value },
-        secret: !item || item.secret || draft.secret === true,
+        secret: !item || item.secret || draft.originSecret,
         before: item ? currentValue(item) : undefined,
         after: draft.op === 'unset' ? item?.baseValue : draft.value,
-        apply: item?.apply,
       };
     }),
   };
 }
 
 /**
- * When one change takes effect, as the dry run reports it. A path the result does not list follows the overall
- * answer when that is `now` (such as a waiting value set back to the one in use), else how the setting applies.
+ * When one change takes effect, exactly as the dry run reports it: overridden, waiting for every instance, waiting
+ * for this one, and otherwise now. The overall answer is the result's own `takesEffect`.
  */
 export function verdictOf(
-  entry: ReviewEntry,
+  path: string,
   result: ConfigUpdateResult,
 ): TakesEffect {
-  const path = entry.change.path;
   if (result.shadowed.some((shadowed) => shadowed.path === path))
     return 'shadowed';
   if (result.pendingRestartAll.includes(path)) return 'restartAll';
   if (result.pendingRestart.includes(path)) return 'restart';
-  if (result.applied.includes(path) || result.takesEffect === 'now')
-    return 'now';
-  if (entry.apply === 'restart-all') return 'restartAll';
-  if (entry.apply === 'restart') return 'restart';
-  return 'now';
-}
-
-/** The overall answer, recomputed from the per-change verdicts so the banner never contradicts a row. */
-export function overallOf(
-  entries: readonly ReviewEntry[],
-  result: ConfigUpdateResult,
-): TakesEffect {
-  const verdicts = entries.map((entry) => verdictOf(entry, result));
-  if (verdicts.includes('restartAll')) return 'restartAll';
-  if (verdicts.includes('restart')) return 'restart';
-  if (verdicts.includes('shadowed')) return 'shadowed';
   return 'now';
 }
 
@@ -127,38 +142,37 @@ export interface RestartTarget {
 }
 
 /**
- * Every setting a restart would apply: this instance's waiting items, and the paths online instances report. Offline
+ * Every setting a restart would apply, the one set the banner, the filter, the rows and the restart dialog share:
+ * this instance's waiting items and the paths its metadata lists, and the paths online instances report. Offline
  * instances are left out, since a restart does not reach them.
  */
 export function restartTargets(
   items: readonly ConfigItem[],
-  localAll: readonly string[],
+  local: {
+    readonly pendingRestart: readonly string[];
+    readonly pendingRestartAll: readonly string[];
+  },
   status: ConfigClusterStatus | undefined,
 ): RestartTarget[] {
   const targets = new Map<string, RestartTarget>();
   const byPath = new Map(items.map((item) => [item.path, item] as const));
+  const add = (path: string, all: boolean, here: boolean) => {
+    const known = targets.get(path);
+    const item = byPath.get(path);
+    targets.set(path, {
+      path,
+      all: all || known?.all === true || item?.apply === 'restart-all',
+      local: known?.local ?? (here ? item : undefined),
+    });
+  };
   for (const item of items)
-    if (item.status === 'pendingRestart')
-      targets.set(item.path, {
-        path: item.path,
-        all: item.apply === 'restart-all' || localAll.includes(item.path),
-        local: item,
-      });
+    if (item.status === 'pendingRestart') add(item.path, false, true);
+  for (const path of local.pendingRestart) add(path, false, true);
+  for (const path of local.pendingRestartAll) add(path, true, true);
   for (const node of status?.items ?? []) {
     if (!node.online) continue;
-    for (const [paths, all] of [
-      [node.pendingRestartAll, true],
-      [node.pendingRestart, false],
-    ] as const)
-      for (const path of paths) {
-        const known = targets.get(path);
-        const item = byPath.get(path);
-        targets.set(path, {
-          path,
-          all: all || known?.all === true || item?.apply === 'restart-all',
-          local: known?.local,
-        });
-      }
+    for (const path of node.pendingRestart) add(path, false, false);
+    for (const path of node.pendingRestartAll) add(path, true, false);
   }
   return [...targets.values()];
 }

@@ -111,6 +111,16 @@ const viVN: ConfigClientResource = {
     afterRestart: 'sau khi khởi động lại',
     shadowed: 'Giá trị đã lưu {{value}} bị ghi đè bởi {{variable}}',
     defaultValue: 'Mặc định: {{value}} ({{source}})',
+    shadowedRunning: 'Đang dùng: {{value}} từ {{variable}}',
+    stale: {
+      title: 'Không thể lưu thay đổi này nữa:',
+      missing: 'cài đặt không còn trong danh sách.',
+      action: 'cài đặt không còn chấp nhận thay đổi này.',
+      secret: 'thuộc tính bí mật của cài đặt đã thay đổi.',
+      type: 'kiểu của cài đặt đã thay đổi.',
+      permission: 'bạn không còn quyền thay đổi cài đặt.',
+      undo: 'Hoàn tác thay đổi không hợp lệ',
+    },
     secretNote: 'Được lưu mã hóa và không bao giờ hiển thị',
     details: 'Nguồn và CLI',
     hideDetails: 'Ẩn',
@@ -147,6 +157,7 @@ const viVN: ConfigClientResource = {
     stale:
       'Hãy hoàn tác thay đổi ở các thiết lập không còn được cung cấp như trước: {{paths}}',
     discard: 'Hủy bỏ',
+    discardStale: 'Hoàn tác các thay đổi không hợp lệ',
     review: 'Kiểm tra và lưu ({{count}})',
     checking: 'Đang kiểm tra…',
   },
@@ -176,6 +187,8 @@ const viVN: ConfigClientResource = {
       'Nhật ký kiểm toán ghi lại đường dẫn, phiên bản và người lưu, không bao giờ ghi giá trị bí mật.',
     stale:
       'Thay đổi hoặc phiên bản kho đã thay đổi sau khi kiểm tra. Hãy kiểm tra lại trước khi lưu.',
+    blocked:
+      'Một số thay đổi không thể lưu như hiện tại. Hãy quay lại và hoàn tác các thay đổi không hợp lệ trước.',
     recheck: 'Kiểm tra lại',
     back: 'Quay lại chỉnh sửa',
     confirm: 'Lưu',
@@ -231,8 +244,6 @@ const viVN: ConfigClientResource = {
     local: 'chỉ tiến trình này',
     unknown: 'không rõ',
     restart: 'Khởi động lại các phiên bản đang chờ',
-    staleData:
-      'Không thể làm mới trạng thái phiên bản. Trạng thái đang hiển thị được tải trước đó.',
     unavailableTitle: 'Không có trạng thái đồng bộ phiên bản ở chế độ này',
     unavailable:
       'Trạng thái phiên bản cần một kho cấu hình có theo dõi phiên bản, chẳng hạn APP_CONFIG_STORE=database. Mỗi thiết lập ở đây được xác định từ config.yml và môi trường của phiên bản này.',
