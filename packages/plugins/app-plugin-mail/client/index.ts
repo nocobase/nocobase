@@ -53,3 +53,4 @@ export { MAIL_ACCESS, MAIL_PAGES } from '../shared/access.js';
 
 export type { MailWorkspacePageProps } from './features/mail-workspace.js';
 export type { MailAccountsPageProps } from './features/mail-accounts.js';
+export { MailReadAccess } from './components/mail-read-access.js';

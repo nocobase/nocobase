@@ -349,9 +349,10 @@ export function MailConversationView({
                           {message.draft &&
                           actions.editDraft &&
                           (!message.scheduledSend ||
-                            ['pending', 'failed'].includes(
-                              message.scheduledSend.status,
-                            )) ? (
+                            (actions.cancelScheduled &&
+                              ['pending', 'failed'].includes(
+                                message.scheduledSend.status,
+                              ))) ? (
                             <MessageActionButton
                               aria-label={
                                 message.scheduledSend

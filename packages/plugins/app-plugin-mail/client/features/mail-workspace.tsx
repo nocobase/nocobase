@@ -1,3 +1,5 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { MAIL_ACCESS } from '../../shared/access.js';
 import {
   canHaveOriginalMessage,
   MAIL_ORIGINAL_MAX_BYTES,
@@ -123,6 +125,7 @@ export function MailWorkspaceView({
   readonly search: MailWorkspaceSearch;
 }): ReactElement {
   const mail = useMailClient();
+  const { can: canSendMail } = useCan(MAIL_ACCESS.send);
   const extensions = useMailExtensions();
   const [accounts, setAccounts] = useState<readonly MailAccountView[]>([]);
   const [providers, setProviders] = useState<readonly MailProviderView[]>([]);
@@ -726,6 +729,7 @@ export function MailWorkspaceView({
     message: MailMessage,
   ): Promise<MailMessage> => {
     if (!message.scheduledSend) return message;
+    if (!canSendMail) throw new Error(t('access.denied'));
     try {
       await mail.cancelSubmission(message.scheduledSend.id);
     } catch {
@@ -1404,8 +1408,9 @@ export function MailWorkspaceView({
                             [],
                             message.accountId,
                           ),
-                        cancelScheduled: (message) =>
-                          editScheduledDraft(message, () => {}),
+                        cancelScheduled: canSendMail
+                          ? (message) => editScheduledDraft(message, () => {})
+                          : undefined,
                         editDraft: selectedMessageCanDraft
                           ? (message) =>
                               editScheduledDraft(message, (message) =>

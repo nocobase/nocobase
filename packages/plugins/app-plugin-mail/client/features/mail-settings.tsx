@@ -1,3 +1,5 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { MAIL_ACCESS } from '../../shared/access.js';
 import { copyText } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Copy } from 'lucide-react';
@@ -687,6 +689,7 @@ function SyncRunsTab({
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
+  const { can: canManage } = useCan(MAIL_ACCESS.settingsManage);
   const [status, setStatus] = useState('');
   const [userId, setUserId] = useState('');
   const [timeWindow, setTimeWindow] = useState<MailTimeWindow>('week');
@@ -750,12 +753,17 @@ function SyncRunsTab({
       ) : null}
       <MailSyncRunsTable
         accountLabel={accountLabel}
-        actions={{
-          busyId,
-          onRetry: (run) => act(run.id, () => mail.retryManagedSyncRun(run.id)),
-          onCancel: (run) =>
-            act(run.id, () => mail.cancelManagedSyncRun(run.id)),
-        }}
+        actions={
+          canManage
+            ? {
+                busyId,
+                onRetry: (run) =>
+                  act(run.id, () => mail.retryManagedSyncRun(run.id)),
+                onCancel: (run) =>
+                  act(run.id, () => mail.cancelManagedSyncRun(run.id)),
+              }
+            : {}
+        }
         loading={runs.loading}
         runs={runs.items}
       />
@@ -782,6 +790,7 @@ function SubmissionsTab({
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
+  const { can: canManage } = useCan(MAIL_ACCESS.settingsManage);
   const [status, setStatus] = useState('');
   const [userId, setUserId] = useState('');
   const [timeWindow, setTimeWindow] = useState<MailTimeWindow>('week');
@@ -836,17 +845,21 @@ function SubmissionsTab({
       ) : null}
       <MailManagedSubmissionsTable
         accountLabel={accountLabel}
-        actions={{
-          busyId,
-          onRetry: (submission) =>
-            act(submission.id, () =>
-              mail.retryManagedSubmission(submission.id),
-            ),
-          onCancel: (submission) =>
-            act(submission.id, () =>
-              mail.cancelManagedSubmission(submission.id),
-            ),
-        }}
+        actions={
+          canManage
+            ? {
+                busyId,
+                onRetry: (submission) =>
+                  act(submission.id, () =>
+                    mail.retryManagedSubmission(submission.id),
+                  ),
+                onCancel: (submission) =>
+                  act(submission.id, () =>
+                    mail.cancelManagedSubmission(submission.id),
+                  ),
+              }
+            : {}
+        }
         loading={submissions.loading}
         submissions={submissions.items}
       />

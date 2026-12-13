@@ -292,3 +292,7 @@ describe('participant workspace filter through the application API client', () =
     },
   );
 });
+
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({ can: true }),
+}));

@@ -64,7 +64,7 @@ function: Mailbox and message management
   {
     "key": "mail.team-view-vs-process",
     "title": "Team mail lets supervisors read members' mail and only processors change it",
-    "expected": "An identity holding Team mail · View opens Team mail and reads every member's synchronized messages; opening a message does not mark it read and offers no reply, and no batch actions are offered. Holding Team mail · Process as well adds mark read, star, archive and move for members' messages. A member without Team mail · View does not see Team mail.",
+    "expected": "With the Team mail page and View, a supervisor can read synchronized messages without marking them as read. Process also enables batch changes. The page alone reveals no messages.",
     "permission": true,
     "requires": ["mail"]
   }

@@ -307,8 +307,8 @@ export function MailOwnSubmissionsTable({
       <td className='px-4 py-3'>
         <LogActions
           busy={actions.busyId === submission.id}
-          canCancel={submission.canCancel === true}
-          canRetry={submission.canRetry === true}
+          canCancel={submission.canCancel === true && Boolean(actions.onCancel)}
+          canRetry={submission.canRetry === true && Boolean(actions.onRetry)}
           onCancel={() => actions.onCancel?.(submission)}
           onRetry={() => actions.onRetry?.(submission)}
         />
