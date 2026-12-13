@@ -49,7 +49,7 @@ Membuat log runtime sistem yang dicetak dengan cara yang ditentukan. Lihat [Log 
 
 ```ts
 export interface SystemLoggerOptions extends LoggerOptions {
-  seperateError?: boolean; // print error seperately, default true
+  seperateError?: boolean; // Catat pesan log dengan level error secara terpisah.
 }
 ```
 

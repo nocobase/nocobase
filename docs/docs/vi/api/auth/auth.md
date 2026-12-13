@@ -13,7 +13,7 @@ keywords: "Auth API,xác thực,đăng nhập,đăng xuất,phát hành token,No
 ```ts
 interface IAuth {
   user: Model;
-  // Check the authenticaiton status and return the current user.
+  // Kiểm tra trạng thái xác thực và trả về người dùng hiện tại.
   check(): Promise<Model>;
   signIn(): Promise<any>;
   signUp(): Promise<any>;

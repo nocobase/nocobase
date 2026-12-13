@@ -40,7 +40,7 @@ Atualmente, as seguintes operações de recursos serão registradas no log de au
 
 | Operação         | Descrição                  |
 | :--------------- | :------------------------- |
-| `app:restart`    | Reiniciar aplicativo       |
+| `app:restart`    | Reiniciar o aplicativo     |
 | `app:clearCache` | Limpar cache do aplicativo |
 
 ### Gerenciador de Plugins

@@ -49,7 +49,7 @@ Tạo log vận hành hệ thống được in theo cách quy định. Tham kh�
 
 ```ts
 export interface SystemLoggerOptions extends LoggerOptions {
-  seperateError?: boolean; // print error seperately, default true
+  seperateError?: boolean; // Ghi riêng các thông báo ở mức error.
 }
 ```
 

@@ -43,7 +43,7 @@ Folgende Ressourcenoperationen werden derzeit im Audit-Log aufgezeichnet:
 
 | Operation | Beschreibung |
 | --- | --- |
-| `app:resart` | Anwendung neu starten |
+| `app:restart` | Anwendung neu starten |
 | `app:clearCache` | Anwendungscache löschen |
 
 ### Plugin Manager

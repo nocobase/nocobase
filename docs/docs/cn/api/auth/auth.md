@@ -13,7 +13,7 @@ keywords: "Auth API,认证,登录,登出,token 签发,NocoBase"
 ```ts
 interface IAuth {
   user: Model;
-  // Check the authenticaiton status and return the current user.
+  // 检查身份认证状态并返回当前用户。
   check(): Promise<Model>;
   signIn(): Promise<any>;
   signUp(): Promise<any>;

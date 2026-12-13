@@ -43,7 +43,7 @@ Saat ini operasi resource berikut akan dicatat ke audit log:
 
 | Operasi          | Penjelasan        |
 | ---------------- | ----------------- |
-| `app:resart`     | Restart aplikasi  |
+| `app:restart`    | Restart aplikasi  |
 | `app:clearCache` | Clear cache aplikasi |
 
 ### Plugin Manager

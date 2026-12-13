@@ -25,7 +25,7 @@ export class MyInstruction extends Instruction {
   run(node, input, processor) {
     console.log('my instruction runs!');
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
     };
   }
 }
@@ -45,7 +45,7 @@ export default class MyPlugin extends Plugin {
 }
 ```
 
-Giá trị trạng thái (`status`) trong đối tượng trả về của instruction là nội dung bắt buộc, và phải là giá trị trong hằng số `JOB_STATUS`, giá trị này sẽ quyết định luồng xử lý tiếp theo của Node trong quy trình. Thông thường chỉ cần sử dụng `JOB_STATUS.RESOVLED`, đại diện cho việc Node đã thực thi thành công và sẽ tiếp tục thực thi các Node tiếp theo. Nếu cần lưu giá trị kết quả trước, cũng có thể gọi phương thức `processor.saveJob` và trả về đối tượng được trả về bởi phương thức đó. Bộ thực thi sẽ sinh bản ghi kết quả thực thi dựa trên đối tượng đó.
+Giá trị trạng thái (`status`) trong đối tượng trả về của instruction là nội dung bắt buộc, và phải là giá trị trong hằng số `JOB_STATUS`, giá trị này sẽ quyết định luồng xử lý tiếp theo của Node trong quy trình. Thông thường chỉ cần sử dụng `JOB_STATUS.RESOLVED`, đại diện cho việc Node đã thực thi thành công và sẽ tiếp tục thực thi các Node tiếp theo. Nếu cần lưu giá trị kết quả trước, cũng có thể gọi phương thức `processor.saveJob` và trả về đối tượng được trả về bởi phương thức đó. Bộ thực thi sẽ sinh bản ghi kết quả thực thi dựa trên đối tượng đó.
 
 ### Giá trị kết quả của Node
 
@@ -63,7 +63,7 @@ export class RandomStringInstruction extends Instruction {
       '0',
     );
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
       result,
     };
   },

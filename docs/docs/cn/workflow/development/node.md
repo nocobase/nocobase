@@ -25,7 +25,7 @@ export class MyInstruction extends Instruction {
   run(node, input, processor) {
     console.log('my instruction runs!');
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
     };
   }
 }
@@ -45,7 +45,7 @@ export default class MyPlugin extends Plugin {
 }
 ```
 
-指令的返回对象中的状态值（`status`）是必填内容，而且必须是常量 `JOB_STATUS` 中的值，该值将决定该节点在流程中的后续处理的流向。通常使用 `JOB_STATUS.RESOVLED` 即可，代表该节点成功执行完毕，会继续后续节点的执行。如果有需要提前保存的结果值，也可以调用 `processor.saveJob` 方法，并返回该方法的返回对象。执行器会根据该对象生成执行结果记录。
+指令的返回对象中的状态值（`status`）是必填内容，而且必须是常量 `JOB_STATUS` 中的值，该值将决定该节点在流程中的后续处理的流向。通常使用 `JOB_STATUS.RESOLVED` 即可，代表该节点成功执行完毕，会继续后续节点的执行。如果有需要提前保存的结果值，也可以调用 `processor.saveJob` 方法，并返回该方法的返回对象。执行器会根据该对象生成执行结果记录。
 
 ### 节点的结果值
 
@@ -63,7 +63,7 @@ export class RandomStringInstruction extends Instruction {
       '0',
     );
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
       result,
     };
   },

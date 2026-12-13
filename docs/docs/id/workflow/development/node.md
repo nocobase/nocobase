@@ -25,7 +25,7 @@ export class MyInstruction extends Instruction {
   run(node, input, processor) {
     console.log('my instruction runs!');
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
     };
   }
 }
@@ -45,7 +45,7 @@ export default class MyPlugin extends Plugin {
 }
 ```
 
-Status (`status`) pada return object dari instruksi adalah field yang wajib diisi, dan harus merupakan value dari konstanta `JOB_STATUS`. Value tersebut akan menentukan arah pemrosesan selanjutnya pada Node tersebut dalam alur. Biasanya cukup menggunakan `JOB_STATUS.RESOVLED`, mewakili Node berhasil dieksekusi sampai selesai dan akan melanjutkan eksekusi Node berikutnya. Jika ada nilai hasil yang perlu disimpan terlebih dahulu, dapat memanggil method `processor.saveJob`, dan return object dari method tersebut. Eksekutor akan menghasilkan record hasil eksekusi berdasarkan object tersebut.
+Status (`status`) pada return object dari instruksi adalah field yang wajib diisi, dan harus merupakan value dari konstanta `JOB_STATUS`. Value tersebut akan menentukan arah pemrosesan selanjutnya pada Node tersebut dalam alur. Biasanya cukup menggunakan `JOB_STATUS.RESOLVED`, mewakili Node berhasil dieksekusi sampai selesai dan akan melanjutkan eksekusi Node berikutnya. Jika ada nilai hasil yang perlu disimpan terlebih dahulu, dapat memanggil method `processor.saveJob`, dan return object dari method tersebut. Eksekutor akan menghasilkan record hasil eksekusi berdasarkan object tersebut.
 
 ### Result Value Node
 
@@ -63,7 +63,7 @@ export class RandomStringInstruction extends Instruction {
       '0',
     );
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
       result,
     };
   },

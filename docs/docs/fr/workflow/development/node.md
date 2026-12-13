@@ -25,7 +25,7 @@ export class MyInstruction extends Instruction {
   run(node, input, processor) {
     console.log('my instruction runs!');
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
     };
   }
 }
@@ -45,7 +45,7 @@ export default class MyPlugin extends Plugin {
 }
 ```
 
-La valeur de statut (`status`) dans l'objet de retour de l'instruction est obligatoire et doit être une valeur de la constante `JOB_STATUS`. Cette valeur détermine le déroulement du traitement ultérieur de ce nœud dans le **flux de travail**. Généralement, `JOB_STATUS.RESOVLED` est utilisé, indiquant que le nœud a été exécuté avec succès et que l'exécution se poursuivra vers les nœuds suivants. Si vous avez une valeur de résultat à sauvegarder à l'avance, vous pouvez également appeler la méthode `processor.saveJob` et retourner l'objet qu'elle renvoie. L'exécuteur générera un enregistrement du résultat d'exécution basé sur cet objet.
+La valeur de statut (`status`) dans l'objet de retour de l'instruction est obligatoire et doit être une valeur de la constante `JOB_STATUS`. Cette valeur détermine le déroulement du traitement ultérieur de ce nœud dans le **flux de travail**. Généralement, `JOB_STATUS.RESOLVED` est utilisé, indiquant que le nœud a été exécuté avec succès et que l'exécution se poursuivra vers les nœuds suivants. Si vous avez une valeur de résultat à sauvegarder à l'avance, vous pouvez également appeler la méthode `processor.saveJob` et retourner l'objet qu'elle renvoie. L'exécuteur générera un enregistrement du résultat d'exécution basé sur cet objet.
 
 ### Valeur de résultat du nœud
 
@@ -63,7 +63,7 @@ export class RandomStringInstruction extends Instruction {
       '0',
     );
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
       result,
     };
   },

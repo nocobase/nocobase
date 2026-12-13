@@ -130,7 +130,7 @@ We start by creating an operator node that converts a blank ID to -1. The operat
 Here, we use **Formula.js** for numerical judgment:
 
 ```html
-IF(NUMBERVALUE([Trigger variables/Parameter/Values sbumitted/ID], '', '.') ,[Trigger variables/Parameter/Values submitted/ID], -1)
+IF(NUMBERVALUE([Trigger variables/Parameter/Values submitted/ID], '', '.') ,[Trigger variables/Parameter/Values submitted/ID], -1)
 ```
 
 ![](https://static-docs.nocobase.com/Solution/202411170551111731793871.png)
@@ -162,7 +162,7 @@ Where the variables are respectively:
 
 {{$context.params.values.end_time}} represents [Trigger variables/Parameters/Values submitted/End Time]
 
-{{$context.params.values.start_time}} for [Trigger variable/Parameter/alues submitted/Start Time].
+{{$context.params.values.start_time}} for [Trigger variable/Parameter/Values submitted/Start Time].
 
 #### 12.5.2 Testing the SQL
 

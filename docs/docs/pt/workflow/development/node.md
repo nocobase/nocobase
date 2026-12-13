@@ -25,7 +25,7 @@ export class MyInstruction extends Instruction {
   run(node, input, processor) {
     console.log('my instruction runs!');
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
     };
   }
 }
@@ -45,7 +45,7 @@ export default class MyPlugin extends Plugin {
 }
 ```
 
-O valor de status (`status`) no objeto de retorno da instrução é obrigatório e deve ser um dos valores da constante `JOB_STATUS`. Este valor determinará o fluxo de processamento subsequente para este nó no fluxo de trabalho. Geralmente, `JOB_STATUS.RESOVLED` é usado, indicando que o nó foi executado com sucesso e a execução continuará para os próximos nós. Se houver um valor de resultado que precise ser salvo antecipadamente, você também pode chamar o método `processor.saveJob` e retornar seu objeto de retorno. O executor gerará um registro de resultado de execução com base neste objeto.
+O valor de status (`status`) no objeto de retorno da instrução é obrigatório e deve ser um dos valores da constante `JOB_STATUS`. Este valor determinará o fluxo de processamento subsequente para este nó no fluxo de trabalho. Geralmente, `JOB_STATUS.RESOLVED` é usado, indicando que o nó foi executado com sucesso e a execução continuará para os próximos nós. Se houver um valor de resultado que precise ser salvo antecipadamente, você também pode chamar o método `processor.saveJob` e retornar seu objeto de retorno. O executor gerará um registro de resultado de execução com base neste objeto.
 
 ### Valor de Resultado do Nó
 
@@ -63,7 +63,7 @@ export class RandomStringInstruction extends Instruction {
       '0',
     );
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
       result,
     };
   },

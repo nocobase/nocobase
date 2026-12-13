@@ -43,7 +43,7 @@ interface LoggerOptions
 
 ```ts
 export interface SystemLoggerOptions extends LoggerOptions {
-  seperateError?: boolean; // print error seperately, default true
+  seperateError?: boolean; // Записывать сообщения уровня error отдельно.
 }
 ```
 
