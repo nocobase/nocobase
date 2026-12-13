@@ -55,6 +55,22 @@ function: File upload and storage
     "permission": true
   },
   {
+    "key": "files.check-all-disks",
+    "title": "An administrator checks every storage disk at once",
+    "expected": "Each storage row shows its own check result; a disk whose check fails or cannot run shows that on its own row, and the other rows still show their results. Without File storage · Check, neither Check all disks nor the row Check buttons are offered.",
+    "permission": true
+  },
+  {
+    "key": "files.storage-refresh-failed",
+    "title": "An administrator refreshes File storage while the server cannot answer",
+    "expected": "The storages and features loaded before stay on the page, with a message saying the refresh failed and the last loaded data is shown."
+  },
+  {
+    "key": "files.storage-copy-config",
+    "title": "An administrator copies the configuration example of a storage",
+    "expected": "The storage's details show a complete config.yml entry with its driver and visibility, and Copy confirms that the example was copied."
+  },
+  {
     "key": "file-storage.view-vs-check",
     "title": "File storage opens read-only unless the role may check a storage",
     "expected": "An identity holding File storage access sees System settings › System › File storage and its storages, but without File storage · Check the check action is not offered and a direct check is refused. Holding Check as well runs a storage check and shows its result. A member without File storage access does not see the page, and its API answers 403.",

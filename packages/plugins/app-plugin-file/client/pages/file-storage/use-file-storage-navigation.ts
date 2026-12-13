@@ -31,7 +31,8 @@ export function useFileStorageNavigation(t: Translate): {
 } {
   const [params, setParams] = useSearchParams();
   const { pathname } = useLocation();
-  const disk = params.get('disk');
+  // An empty `?disk=` names no disk: it shows the list instead of a detail page with no way back.
+  const disk = params.get('disk') || null;
   usePageBreadcrumb(
     disk
       ? [{ label: t('storage.backToList'), to: pathname }, { label: disk }]

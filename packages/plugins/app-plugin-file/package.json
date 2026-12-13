@@ -85,7 +85,13 @@
         "types": "./dist/client/page-kit.d.ts",
         "import": "./client/page-kit.ts"
       }
+    },
+    "imports": {
+      "#components/*": "./client/components/*.js"
     }
+  },
+  "imports": {
+    "#components/*": "./client/components/*.js"
   },
   "scripts": {
     "build": "node ./scripts/clean-dist.mjs && tsc -p tsconfig.json",
@@ -132,6 +138,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
@@ -140,6 +147,8 @@
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-router": "catalog:"

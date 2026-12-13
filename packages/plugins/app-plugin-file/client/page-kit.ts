@@ -2,6 +2,8 @@ export {
   FileStorageStatus,
   FileStorageOverview,
   FileStorageDiskDetail,
+  FileStorageRefreshButton,
+  type FileStorageReloadProps,
 } from './pages/file-storage/storage-content.js';
 export { useFileStorage } from './pages/file-storage/data.js';
 export {
