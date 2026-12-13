@@ -1561,6 +1561,7 @@ describe('Change with association', async () => {
           actions: [
             {
               name: 'create',
+              fields: ['assoc3_name', 'title'],
             },
           ],
         },
@@ -1573,21 +1574,26 @@ describe('Change with association', async () => {
       },
     });
     const userAgent = await agent.login(user);
-    await userAgent.resource('test').create({
+    const response = await userAgent.resource('test').create({
       updateAssociationValues: ['assoc3'],
       values: {
         name: 'test-1',
         assoc3: {
           assoc3_name: 'assoc3-1',
-          title: 'assoc1 title',
+          title: 'assoc3 title',
         },
       },
     });
+    expect(response.status).toBe(200);
     const testRecord = await db.getRepository('test').findOne();
     expect(testRecord).toBeDefined();
     expect(testRecord.name).toBe('test-1');
     const assoc3 = await db.getRepository('assoc3').findOne();
-    expect(assoc3).toBeTruthy();
+    expect(assoc3?.toJSON()).toMatchObject({
+      assoc3_name: 'assoc3-1',
+      title: 'assoc3 title',
+      test_name: testRecord.name,
+    });
   });
 
   test('update, create associate record', async () => {
@@ -1613,6 +1619,7 @@ describe('Change with association', async () => {
           actions: [
             {
               name: 'create',
+              fields: ['assoc3_name', 'title'],
             },
           ],
         },
@@ -1637,7 +1644,7 @@ describe('Change with association', async () => {
     const assoc3 = await db.getRepository('assoc3').findOne();
     expect(assoc3).toBeFalsy();
 
-    await userAgent.resource('test').update({
+    const response = await userAgent.resource('test').update({
       filterByTk: testRecord.id,
       updateAssociationValues: ['assoc3'],
       values: {
@@ -1647,7 +1654,12 @@ describe('Change with association', async () => {
         },
       },
     });
-    const assoc32 = await db.getRepository('assoc3').findOne();
-    expect(assoc32).toBeTruthy();
+    expect(response.status).toBe(200);
+    const createdAssoc3 = await db.getRepository('assoc3').findOne();
+    expect(createdAssoc3?.toJSON()).toMatchObject({
+      assoc3_name: 'assoc3-1',
+      title: 'assoc3 title',
+      test_name: testRecord.name,
+    });
   });
 });
