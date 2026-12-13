@@ -86,33 +86,146 @@ export function useFileStorage(): FileStorageState {
 
 /** `1,284`, in the reader's locale. */
 export function formatCount(value: number, locale: string): string {
-  return new Intl.NumberFormat(locale).format(value);
+  try {
+    return new Intl.NumberFormat(locale).format(value);
+  } catch {
+    return new Intl.NumberFormat('en-US').format(value);
+  }
 }
 
-/** `3.2 GB`: binary units, one decimal from KB up. */
+const BYTE_UNITS = [
+  'byte',
+  'kilobyte',
+  'megabyte',
+  'gigabyte',
+  'terabyte',
+] as const;
+
+/** `3.2 GB`, `3,2 Go`: binary steps, one decimal from KB up, unit names in the reader's locale. */
 export function formatBytes(bytes: number, locale: string): string {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let value = bytes;
   let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  const digits = unit === 0 ? 0 : 1;
-  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value)} ${units[unit]}`;
+  return formatUnit(value, BYTE_UNITS[unit], unit === 0 ? 0 : 1, locale);
 }
 
-/** `2 minutes ago`, in the reader's locale. */
+/** A disk's size limit in megabytes, `50 MB`, with the unit in the reader's locale. */
+export function formatMegabytes(value: number, locale: string): string {
+  return formatUnit(value, 'megabyte', 0, locale);
+}
+
+function formatUnit(
+  value: number,
+  unit: (typeof BYTE_UNITS)[number],
+  digits: number,
+  locale: string,
+): string {
+  const options: Intl.NumberFormatOptions = {
+    style: 'unit',
+    unit,
+    unitDisplay: 'short',
+    maximumFractionDigits: digits,
+  };
+  try {
+    return new Intl.NumberFormat(locale, options).format(value);
+  } catch {
+    return new Intl.NumberFormat('en-US', options).format(value);
+  }
+}
+
+/** `a, b, and c`, joined as the reader's locale joins a list. */
+export function formatList(items: readonly string[], locale: string): string {
+  try {
+    return new Intl.ListFormat(locale, {
+      style: 'long',
+      type: 'conjunction',
+    }).format(items);
+  } catch {
+    return items.join(', ');
+  }
+}
+
+/**
+ * `2 minutes ago`, in the reader's locale. A time under a minute old reads as `justNow` when given, and a time in the
+ * future, from a clock that runs ahead of the server's, counts as now. An unreadable time gives an empty string.
+ */
 export function formatAgo(
   iso: string,
   locale: string,
   now: number = Date.now(),
+  justNow?: string,
 ): string {
-  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  const time = new Date(iso).getTime();
+  if (Number.isNaN(time)) return '';
+  const seconds = Math.min(0, Math.round((time - now) / 1000));
   const abs = Math.abs(seconds);
+  if (abs < 60 && justNow) return justNow;
+  let format: Intl.RelativeTimeFormat;
+  try {
+    format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  } catch {
+    format = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
+  }
   if (abs < 60) return format.format(seconds, 'second');
   if (abs < 3600) return format.format(Math.round(seconds / 60), 'minute');
   if (abs < 86400) return format.format(Math.round(seconds / 3600), 'hour');
   return format.format(Math.round(seconds / 86400), 'day');
+}
+
+/**
+ * A complete `config.yml` entry for this disk, in the shape the application reads: names and placeholders only,
+ * never the current values. Comments are in the reader's language.
+ */
+export function configSnippet(
+  disk: StorageDisk,
+  t: (key: string) => string,
+): string {
+  const comment = (key: string) => `# ${t(`storage.snippet.${key}`)}`;
+  const lines = [
+    '# config.yml',
+    'drive:',
+    `  default: ${disk.name} ${comment('default')}`,
+    '  disks:',
+    `    ${disk.name}:`,
+  ];
+  if (disk.driver === 'fs')
+    lines.push(
+      '      driver: fs',
+      `      location: storage/uploads ${comment('location')}`,
+      '      visibility: private',
+    );
+  if (disk.driver === 's3')
+    lines.push(
+      '      driver: s3',
+      '      bucket: my-bucket',
+      '      region: us-east-1',
+      `      # endpoint: https://s3.example.com ${comment('endpoint')}`,
+      '      visibility: private',
+    );
+  if (disk.driver === 'oss')
+    lines.push(
+      '      driver: oss',
+      '      bucket: my-bucket',
+      `      region: oss-cn-hangzhou ${comment('ossRegion')}`,
+      `      # domain: https://files.example.com ${comment('ossDomain')}`,
+      '      visibility: private',
+    );
+  if (disk.driver === 'custom') lines.push(`      ${comment('custom')}`);
+  lines.push(`      maxFileSizeMb: 20 ${comment('maxFileSize')}`);
+  if (disk.driver === 's3')
+    lines.push(
+      `      credentials: ${comment('s3Credentials')}`,
+      '        accessKeyId: replace-with-the-access-key-id',
+      '        secretAccessKey: replace-with-the-secret-access-key',
+    );
+  if (disk.driver === 'oss')
+    lines.push(
+      `      credentials: ${comment('ossCredentials')}`,
+      '        accessKeyId: replace-with-the-access-key-id',
+      '        accessKeySecret: replace-with-the-access-key-secret',
+    );
+  return lines.join('\n');
 }

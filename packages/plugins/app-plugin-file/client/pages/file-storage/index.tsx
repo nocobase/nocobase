@@ -6,7 +6,11 @@ import {
   FileStorageStatus,
   FileStorageOverview,
   FileStorageDiskDetail,
+  FileStorageRefreshButton,
 } from '@nocobase/app-plugin-file/client/page-kit';
+
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
 
 import type { ReactElement } from 'react';
 
@@ -16,29 +20,42 @@ export default function FileStoragePage(): ReactElement {
   const { disk, tab, selectTab } = useFileStorageNavigation(t);
   useStorageUsageTranslations(storage.data);
   const locale = i18n.language || 'en-US';
-  if (storage.data && disk !== null) {
+  // A disk's details render their own header: while they load, the list's header is not shown in their place.
+  if (disk !== null) {
     return (
-      <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
-        <FileStorageDiskDetail
-          name={disk}
-          view={storage.data}
-          check={storage.check}
-          t={t}
-          locale={locale}
-        />
-      </section>
+      <PageContainer>
+        {storage.data ? (
+          <FileStorageDiskDetail
+            name={disk}
+            view={storage.data}
+            check={storage.check}
+            t={t}
+            locale={locale}
+            onReload={storage.reload}
+            reloading={storage.loading}
+            reloadError={storage.error}
+          />
+        ) : (
+          <FileStorageStatus storage={storage} t={t} />
+        )}
+      </PageContainer>
     );
   }
   return (
-    <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
-      <header className='space-y-1'>
-        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
-          {t('storage.title')}
-        </h1>
-        <p className='max-w-4xl text-sm leading-6 text-muted-foreground'>
-          {t('storage.description')}
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader
+        title={t('storage.title')}
+        description={t('storage.description')}
+        actions={
+          storage.data ? (
+            <FileStorageRefreshButton
+              onReload={storage.reload}
+              reloading={storage.loading}
+              t={t}
+            />
+          ) : undefined
+        }
+      />
       {storage.data ? (
         <FileStorageOverview
           view={storage.data}
@@ -46,10 +63,12 @@ export default function FileStoragePage(): ReactElement {
           selectTab={selectTab}
           t={t}
           locale={locale}
+          check={storage.check}
+          reloadError={storage.error}
         />
       ) : (
         <FileStorageStatus storage={storage} t={t} />
       )}
-    </section>
+    </PageContainer>
   );
 }
