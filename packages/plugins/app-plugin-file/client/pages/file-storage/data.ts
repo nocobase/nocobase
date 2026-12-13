@@ -1,17 +1,11 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { CheckResult, DiskDescription } from '../../../server/storage.js';
-import type { FileStorageView } from '../../../server/storage-schemas.js';
-import type { FileUsageDescription } from '../../../server/usages.js';
+import type { CheckResult, FileStorageView } from '../../../shared/storage.js';
 
 export type { CheckResult, FileStorageView };
-export type StorageDisk = DiskDescription & {
-  readonly lastCheck: CheckResult | null;
-};
-export type StorageUsage = FileUsageDescription & {
-  readonly stats: { readonly files: number; readonly bytes: number } | null;
-};
+export type StorageDisk = FileStorageView['disks'][number];
+export type StorageUsage = FileStorageView['usages'][number];
 
 export interface FileStorageState {
   readonly data: FileStorageView | undefined;

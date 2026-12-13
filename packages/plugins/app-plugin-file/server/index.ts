@@ -11,8 +11,6 @@ export {
 } from './repository.js';
 export type {
   FileColumn,
-  FileDiskUsageStats,
-  FileUsageStats,
   ServerFileRepository,
   FileRepositoryOptions,
   FileOperations,
@@ -34,13 +32,14 @@ export {
   type DriveUploadLimit,
   type FileUploadLimits,
 } from '../shared/upload-limits.js';
+export type { FileUsageDefinition, FileUsageDisk } from './usages.js';
 export type {
-  FileUsageDefinition,
+  FileDiskUsageStats,
   FileUsageDescription,
-  FileUsageDisk,
   FileUsageDownload,
+  FileUsageStats,
   FileUsageText,
-} from './usages.js';
+} from '../shared/storage.js';
 export {
   FILE_STORAGE_CHECK,
   FILE_STORAGE_PAGE,
