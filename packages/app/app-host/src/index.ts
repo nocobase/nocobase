@@ -342,10 +342,12 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
       rejectWebSocketUpgrade(socket, 503, new Headers({ 'retry-after': '2' }));
       return;
     }
+    // Keep the handshake in the ordinary request count, even for callers that ignore open sockets.
+    const disconnected = registry.enterRequest(true);
     upgrades.add(socket);
     socket.once('close', () => {
       upgrades.delete(socket);
-      release();
+      disconnected?.();
     });
     const upgradePromise = dispatchAppWebSocket(
       req,
@@ -355,7 +357,7 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
       onDemand,
       rejectedWake,
     );
-    void upgradePromise.catch((error: unknown) => {
+    void upgradePromise.finally(release).catch((error: unknown) => {
       logger.error({ err: error }, 'WebSocket upgrade failed');
       rejectWebSocketUpgrade(
         socket,

@@ -642,6 +642,31 @@ it('serves the packaged app-dist fixture', async () => {
     `ws://127.0.0.1:${address.port}/ws-demo/ws`,
   );
   expect(wsDemoMessage).toMatch(/\d{4}/);
+
+  const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws-demo/ws`);
+  await new Promise<void>((resolve, reject) => {
+    socket.onopen = () => resolve();
+    socket.onerror = () => reject(new Error('WebSocket failed'));
+  });
+  const closed = new Promise<void>((resolve) => {
+    socket.onclose = () => resolve();
+  });
+  const manager = host.management;
+  expect(await manager.prepareRotation!({})).toBe(false);
+  expect(
+    await manager.prepareRotation!({
+      ignoreConnections: true,
+      drainTimeoutMs: 20,
+    }),
+  ).toBe(true);
+  await closed;
+  const unavailable = await fetch(`http://127.0.0.1:${address.port}/demo/`);
+  expect(unavailable.status).toBe(503);
+  expect(unavailable.headers.get('retry-after')).toBe('2');
+  await manager.prepareRotation!({ resume: true, clearPause: true });
+  expect((await fetch(`http://127.0.0.1:${address.port}/demo/`)).status).toBe(
+    200,
+  );
 });
 
 it('serves health information without discovered apps', async () => {
