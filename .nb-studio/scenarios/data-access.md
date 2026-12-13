@@ -107,6 +107,11 @@ function: Default access, sharing, and restrictions
     "key": "data-rules.retry-subjects",
     "title": "An administrator retries a failed recipient lookup",
     "expected": "Retry restores the list of available recipients without losing the rest of the sharing rule."
+  },
+  {
+    "key": "data-rules.directory-options",
+    "title": "An administrator chooses a user scope supported by the directory",
+    "expected": "Role and data rule editors always offer My account. My department appears only when a person has a department, and Non-protected accounts appears only when a person is protected or marked as an executive."
   }
 ]
 ```

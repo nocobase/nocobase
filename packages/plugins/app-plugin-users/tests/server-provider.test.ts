@@ -5,6 +5,7 @@ import {
   type Authorization,
 } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { RecordAccessRegistry } from '@nocobase/authorization/core';
 import type { DatabaseConnection } from '@nocobase/db';
 import { createDatabaseTest } from '@nocobase/app-testing/server';
 import { ServiceContainer } from '@nocobase/service-provider';
@@ -323,9 +324,10 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
   it('defines the directory and nine human-only management actions', async () => {
     const add = vi.fn();
     const container = new ServiceContainer();
+    const recordAccess = new RecordAccessRegistry();
     container.instance(authorizationToken, {
       resources: { define: add },
-      recordAccess: { define: vi.fn() },
+      recordAccess,
       subjects: { add: vi.fn() },
     } as unknown as Authorization);
     const provider = new UsersProvider({
@@ -340,6 +342,9 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
     });
 
     await provider.boot();
+    expect((await recordAccess.listAvailable()).map(({ key }) => key)).toEqual([
+      'users.self',
+    ]);
 
     const resource = add.mock
       .calls[0]?.[0] as import('@nocobase/authorization/core').ResourceDefinition;

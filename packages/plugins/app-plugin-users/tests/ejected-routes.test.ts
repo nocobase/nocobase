@@ -26,6 +26,7 @@ import {
 import {
   authorizationToken,
   createAppAuthorization,
+  authorizationOptions,
 } from '@nocobase/app-plugin-authorization';
 import usersPlugin, {
   createUserManagementService,
@@ -239,6 +240,55 @@ describe.each([
     expect(response.status).toBe(201);
     return ((await response.json()) as { data: { id: string } }).data;
   };
+
+  if (!receipts)
+    it('offers only user scopes supported by live directory attributes in role and rule editors', async () => {
+      const authz = app.container.resolve(authorizationToken);
+      const choices = async (rules: boolean) => {
+        const catalog = await authorizationOptions(authz, { rules });
+        const users = catalog.sections
+          .flatMap((section) =>
+            section.subsections.flatMap((sub) => sub.resources),
+          )
+          .find(
+            (resource) =>
+              resource.type === 'resource' && resource.id === 'users',
+          );
+        const keys = catalog.recordAccess
+          .map(({ key }) => key)
+          .filter((key) => key.startsWith('users.'))
+          .sort();
+        expect(
+          users?.dataScopes?.view?.[0]?.recordAccess
+            .filter((key) => key.startsWith('users.'))
+            .sort(),
+        ).toEqual(keys);
+        return keys;
+      };
+      expect(await choices(false)).toEqual(['users.self']);
+      const account = await create('Member');
+      expect(await choices(true)).toEqual(['users.self']);
+      const update = fixture.connection.query
+        .updateTable('user')
+        .where('id', '=', account.id);
+      await update.set({ departmentId: 'sales' }).execute();
+      expect(await choices(false)).toEqual([
+        'users.myDepartment',
+        'users.self',
+      ]);
+      await update.set({ level: 'executive' }).execute();
+      expect(await choices(true)).toEqual([
+        'users.myDepartment',
+        'users.nonProtected',
+        'users.self',
+      ]);
+      await update
+        .set({ departmentId: null, level: 'member', isProtected: true })
+        .execute();
+      expect(await choices(true)).toEqual(['users.nonProtected', 'users.self']);
+      await update.set({ deletedAt: new Date() }).execute();
+      expect(await choices(false)).toEqual(['users.self']);
+    });
 
   if (!receipts)
     it('combines user rule layers in SQL and rejects a protected password reset before changing the account', async () => {

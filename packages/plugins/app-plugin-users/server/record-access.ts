@@ -17,8 +17,24 @@ const equal = (field: string, value: string): FilterNode => ({
 
 export function registerUserRecordAccess(
   registry: RecordAccessRegistry,
-  connection: () => DatabaseConnection,
+  connection: () => DatabaseConnection | undefined,
 ): void {
+  // A freshly migrated account has neither a department nor evidence of a
+  // protection policy. Check each capability independently when opening an editor.
+  const people = () =>
+    connection()
+      ?.query.selectFrom<{
+        id: string;
+        kind: string;
+        deletedAt: Date | null;
+        departmentId: string | null;
+        isProtected: boolean;
+        level: string;
+      }>('user')
+      .select('id')
+      .where('kind', '=', 'person')
+      .where('deletedAt', 'is', null)
+      .limit(1);
   registry.define(
     defineRecordAccess('users.self', (access) =>
       access
@@ -40,7 +56,7 @@ export function registerUserRecordAccess(
         .resolver(async ({ principal }) => {
           if (principal.type !== 'user') return false;
           const actor = await connection()
-            .query.selectFrom<{ id: string; departmentId: string | null }>(
+            ?.query.selectFrom<{ id: string; departmentId: string | null }>(
               'user',
             )
             .select('departmentId')
@@ -51,6 +67,14 @@ export function registerUserRecordAccess(
             : false;
         }),
     ),
+    {
+      available: async () =>
+        Boolean(
+          await people()
+            ?.where('departmentId', 'like', '_%')
+            .executeTakeFirst(),
+        ),
+    },
   );
   registry.define(
     defineRecordAccess('users.nonProtected', (access) =>
@@ -71,5 +95,18 @@ export function registerUserRecordAccess(
           ],
         })),
     ),
+    {
+      available: async () =>
+        Boolean(
+          await people()
+            ?.where((eb) =>
+              eb.or([
+                eb('isProtected', '=', true),
+                eb('level', '=', 'executive'),
+              ]),
+            )
+            .executeTakeFirst(),
+        ),
+    },
   );
 }

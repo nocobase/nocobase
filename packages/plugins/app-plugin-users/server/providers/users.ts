@@ -221,7 +221,9 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       humanOnly: title('humanOnly.manageAccounts'),
     };
     registerUserRecordAccess(authorization.recordAccess, () =>
-      this.app.container.resolve(databaseManagerToken).connection(),
+      this.app.container.has(databaseManagerToken)
+        ? this.app.container.resolve(databaseManagerToken).connection()
+        : undefined,
     );
     authorization.resources.define({
       recordAccess: [

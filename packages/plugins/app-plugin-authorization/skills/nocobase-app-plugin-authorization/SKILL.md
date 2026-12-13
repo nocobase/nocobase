@@ -12,7 +12,7 @@ Use the application's existing authorization service. Resolve `authorizationToke
 
 ## Ejectable pages and endpoints
 
-The Roles and permissions pages, Permission Set endpoints, permission snapshot and permission inspector endpoints can be ejected. The three Data rules pages belong to this plugin and can be ejected as `settingsDefaultAccess`, `settingsSharingRules` and `settingsRestrictionRules`. They keep loading the rule panels supplied by the configured rule plugins. Application-specific dispatch registrations still use the extension API.
+The Roles and permissions pages, Permission Set endpoints, permission snapshot and permission inspector endpoints can be ejected. Eject each Data rules page from the plugin that owns it. The pairs are `settingsDefaultAccess` from `authz-default-access`, `settingsSharingRules` from `authz-sharing-rules` and `settingsRestrictionRules` from `authz-restriction-rules`. Application-specific dispatch registrations still use the extension API.
 
 The ejected Roles page uses `useRoles` for the role list and leaves the list and editor outlet in the copy. The create and edit pages use `useRoleForm` and compose the built-in `PermissionEditor` with their own fields and tabs. Pass `{ validate: (draft) => message }` to `useRoleForm` to show an application-specific error before review and save.
 

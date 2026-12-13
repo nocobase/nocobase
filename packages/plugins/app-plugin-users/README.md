@@ -24,6 +24,8 @@ Grant `pageAccess('settings.users')` for the navigation entry and `actionAccess(
 
 `shared/access.ts` defines the page and all ten actions. The settings resource binds to Authentication's `user` collection. Choose a record scope for each bound action, for example `.grant(USERS_ACTIONS.view, { scope: 'allRecords' })`. A role without a positive scope relies on the application's data rules. Scope checks run before pagination and again inside account changes. A combined profile and role update must reach the account under both policies.
 
+The role and data rule editors always offer My account (`users.self`). My department (`users.myDepartment`) requires at least one person with a department ID. Non-protected accounts (`users.nonProtected`) requires at least one protected person or executive. Deleted accounts and service accounts do not count. Without directory data, both options stay hidden. These checks affect the choices in the editor only. Existing rules still resolve by key.
+
 ## Upgrading existing grants
 
 Back up the database and stop every server, worker and scheduled writer. Keep them stopped until all migrations finish. Never mix old processes with converted grants. The migration maps a wildcard directory read to page access and directory view for roles. Named accounts stay limited to their IDs. Keys retain explicit read access only. The upgrade log lists keys that lost page or human-only actions. Resolve unsupported legacy policies offline before retrying.

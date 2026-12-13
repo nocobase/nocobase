@@ -132,7 +132,7 @@ function actionOption(action: ResourceItemAction): AuthorizationOptionsAction {
 /**
  * The workspace catalogue: sections, their subsections and each
  * subsection's resources, placed by `authz.ui`. `rules` narrows it to
- * composites with data scopes, which is all a rule plugin can target.
+ * unified resources and legacy composites with data scopes.
  */
 export async function authorizationOptions(
   host: AuthorizationExtensionHost,
@@ -179,6 +179,8 @@ export async function authorizationOptions(
       ),
     ),
   );
+  const available = await host.recordAccess.listAvailable();
+  const visible = new Set(available.map(({ key }) => key));
   const placed = new Map<
     string,
     { order: number; resource: AuthorizationOptionsResource }[]
@@ -221,6 +223,7 @@ export async function authorizationOptions(
             host,
             composite,
             fields,
+            visible,
             (action, slot, collection, operation) =>
               wide.has(JSON.stringify([type.type, item.id, action, slot])) ||
               wide.has(
@@ -348,7 +351,7 @@ export async function authorizationOptions(
         },
       ];
     }),
-    recordAccess: host.recordAccess.list().map((definition) => ({
+    recordAccess: available.map((definition) => ({
       key: definition.key,
       title: title(definition.title, definition.key),
       ...(definition.description === undefined
@@ -388,6 +391,7 @@ function compositeDataScopes(
   host: AuthorizationExtensionHost,
   resource: import('@nocobase/authorization/core').CompositeResource,
   fields: ReadonlyMap<string, readonly string[]>,
+  visible: ReadonlySet<string>,
   wide: (
     action: string,
     slot: string,
@@ -417,6 +421,7 @@ function compositeDataScopes(
           : {}),
         recordAccess: host.recordAccess
           .listFor(collection)
+          .filter(({ key }) => visible.has(key))
           .filter((definition) =>
             databaseRecordAccessApplicable(definition, collectionFields),
           )
