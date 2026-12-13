@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import {
   resolveMailSenderFactory,
   type MailersConfig,
@@ -52,6 +53,9 @@ import {
 import { createAuthStorage } from '../auth-storage.js';
 import {
   authenticationToken,
+  AUTHENTICATION_SETTINGS_ID,
+  authenticationAuthorizationToken,
+  authenticationSettingsAccessToken,
   signInMethodsToken,
   userAdministrationServiceToken,
 } from '../tokens.js';
@@ -203,6 +207,28 @@ export class AuthenticationProvider<
    * does not build Better Auth's schema.
    */
   public override async boot(): Promise<void> {
+    const { container } = this.app;
+    if (container.has(authenticationAuthorizationToken)) {
+      const authz = container.resolve(authenticationAuthorizationToken);
+      const id = AUTHENTICATION_SETTINGS_ID;
+      const ns = '@nocobase/app-plugin-authorization';
+      authz.resources.define({
+        id,
+        surface: 'settings',
+        usedOn: ['settings.authentication'],
+        legacyAliases: [{ type: 'settings', id }],
+        title: {
+          key: 'settings.title',
+          ns: '@nocobase/app-plugin-authentication',
+        },
+        humanOnly: { key: 'settings.permissionEditor.humanOnly', ns },
+        actions: { read: { title: { key: 'options.actions.read', ns } } },
+      });
+      if (!container.has(authenticationSettingsAccessToken))
+        container.singleton(authenticationSettingsAccessToken, () =>
+          authz.guard(actionAccess(id, 'read')),
+        );
+    }
     if (resolveConfigStoreType(this.app.config) !== 'none')
       this.prepareResetSender();
     const warning = registrationFeedbackWarning(

@@ -69,7 +69,10 @@ export function knowledgeGetDocFileRoute(
 
 const knowledgeGetDocFile: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'read',
+    );
     return knowledgeGetDocFileRoute(context, authenticate);
   });
 

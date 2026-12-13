@@ -43,7 +43,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       '/demoMode/configuration/mocks',
       container.resolve(authenticationToken).required(),
       container.resolve(authorizationToken).middleware(),
-      configurationAccess(service, 'configure'),
+      configurationAccess(service, 'manage'),
       describeRoute({
         tags: ['DemoMode'],
         summary: 'Configure demo mocks',

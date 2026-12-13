@@ -220,7 +220,8 @@ export function createAccessCheck(
 ): AccessCheck {
   const answers = snapshot?.answers ?? context.access.forReader(reader);
   const principal = authorizationReader(context.access, reader);
-  const actor = Boolean(principal.actor);
+  // Initiator mode changes whose ACL entries apply, never the human-only ceiling.
+  const actor = Boolean(reader.actor);
   const known = new Map<string, Promise<KnowledgeAccess>>();
   const acls = new Map<string, Promise<SpaceAcl>>();
   const refs = new Map<string, Promise<SpaceRef | null>>();

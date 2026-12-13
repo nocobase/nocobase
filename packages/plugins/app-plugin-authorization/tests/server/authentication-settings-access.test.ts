@@ -1,4 +1,5 @@
 import {
+  AuthenticationProvider,
   AUTHENTICATION_SETTINGS_ID,
   authenticationSettingsAccessToken,
 } from '@nocobase/app-plugin-authentication';
@@ -29,12 +30,22 @@ describe('reading the Authentication settings', () => {
     } as unknown as AppPluginApplication);
     try {
       provider.register();
+      expect(
+        container
+          .resolve(authorizationToken)
+          .resources.get(AUTHENTICATION_SETTINGS_ID),
+      ).toBeUndefined();
+      const authentication = new AuthenticationProvider({
+        container,
+        config: { get: () => undefined },
+      } as unknown as ConstructorParameters<typeof AuthenticationProvider>[0]);
+      await authentication.boot();
       await provider.boot();
       const authorization = container.resolve(authorizationToken);
       expect(
         authorization.settings.grant(AUTHENTICATION_SETTINGS_ID, ['read']),
       ).toEqual({
-        resource: { type: 'settings', id: AUTHENTICATION_SETTINGS_ID },
+        resource: { type: 'resource', id: AUTHENTICATION_SETTINGS_ID },
         actions: [{ action: 'read' }],
       });
       await authorization.permissionSets.create({
@@ -48,6 +59,12 @@ describe('reading the Authentication settings', () => {
         permissionSet: 'auth-readers',
       });
 
+      expect(
+        authorization.resources.get(AUTHENTICATION_SETTINGS_ID),
+      ).toMatchObject({
+        humanOnly: expect.anything(),
+        usedOn: ['settings.authentication'],
+      });
       const access = container.resolve(authenticationSettingsAccessToken);
       const request = (userId: string) => {
         const router = new Hono();

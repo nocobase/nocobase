@@ -1,12 +1,12 @@
 import {
   defineAppRoutes,
+  pageAccess,
   type AppClientAppRoutesContribution,
   type AppClientRoutePageDefinition,
 } from '@nocobase/app-client/plugins';
 import { BookOpen } from 'lucide-react';
 import { createElement, type ComponentType } from 'react';
 
-import type { Page } from '../shared/access.js';
 import { DEFAULT_SPACE, type SpaceRef } from '../shared/knowledge.js';
 
 export interface KnowledgeRouteOptions {
@@ -15,9 +15,6 @@ export interface KnowledgeRouteOptions {
   /** The space the page shows, with what it inherits. Defaults to `DEFAULT_SPACE`. */
   readonly space?: SpaceRef;
 }
-
-const page = (id: Page) =>
-  ({ resource: { type: 'page', id }, action: 'access' }) as const;
 
 /** The knowledge page, behind the `knowledge` page grant. */
 export function knowledgeDefinition(
@@ -28,7 +25,7 @@ export function knowledgeDefinition(
     name: 'knowledge',
     path: normalizePath(options.path ?? '/knowledge'),
     auth: 'required',
-    authz: page('knowledge'),
+    authz: pageAccess('knowledge'),
     navigation: { title: 'ui.nav.knowledge', icon: BookOpen },
     componentLoader: async () => {
       const { KnowledgePage } = await import('./pages.js');

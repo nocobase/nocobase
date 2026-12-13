@@ -65,7 +65,10 @@ export function knowledgeListSpacesRoute(
 
 const knowledgeListSpaces: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'read',
+    );
     return knowledgeListSpacesRoute(context, authenticate);
   });
 
