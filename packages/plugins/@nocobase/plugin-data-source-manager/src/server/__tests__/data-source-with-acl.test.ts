@@ -401,6 +401,13 @@ describe('data source with acl', () => {
     });
     expect(collectionListRep.status).toBe(200);
 
+    const mainCollections = await adminAgent.resource('roles.dataSourcesCollections', 'testRole').list({
+      filter: { dataSourceKey: 'main' },
+    });
+    expect(mainCollections.body.data).toContainEqual(
+      expect.objectContaining({ name: 'users', from: 'db2cm', title: '{{t("Users")}}' }),
+    );
+
     // call roles check
     // @ts-ignore
     const checkRep = await (await app.agent().login(testUser)).resource('roles').check({});
