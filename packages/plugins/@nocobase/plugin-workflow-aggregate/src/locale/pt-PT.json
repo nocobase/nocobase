@@ -1,0 +1,13 @@
+{
+  "Aggregate": "Agregar",
+  "Aggregator function": "Função de agregação",
+  "Counting, summing, finding maximum, minimum, and average values for multiple records of a collection or associated data of a record.": "Contagem, soma, encontrar valores máximo, mínimo e médio para múltiplos registos de uma coleção ou dados associados de um registo.",
+  "Data of associated collection": "Dados da coleção associada",
+  "Data of collection": "Dados da coleção",
+  "Distinct": "Distinto",
+  "Field to aggregate": "Campo a agregar",
+  "Number of decimal places for query result.": "Número de casas decimais para o resultado da consulta.",
+  "Query result": "Resultado da consulta",
+  "Result precision": "Precisão do resultado",
+  "Target type": "Tipo de destino"
+}

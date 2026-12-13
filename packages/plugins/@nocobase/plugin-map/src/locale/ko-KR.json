@@ -1,8 +1,8 @@
 {
   "AMap": "AMap",
   "Access key": "액세스 키",
-  "Access key is required": "Access key is required",
-  "Api key is required": "Api key is required",
+  "Access key is required": "액세스 키는 필수입니다",
+  "Api key is required": "API 키는 필수입니다",
   "Are you sure to clear the canvas?": "캔버스를 지우시겠습니까?",
   "Cancel": "취소",
   "Circle": "원",
@@ -53,5 +53,5 @@
   "The default zoom level of the map": "지도의 기본 확대/축소 수준",
   "Zoom": "확대/축소",
   "securityJsCode or serviceHost": "securityJsCode 또는 serviceHost",
-  "securityJsCode or serviceHost is required": "securityJsCode or serviceHost is required"
+  "securityJsCode or serviceHost is required": "securityJsCode 또는 serviceHost는 필수입니다"
 }

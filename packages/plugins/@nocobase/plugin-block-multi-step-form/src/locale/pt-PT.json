@@ -1,0 +1,14 @@
+{
+  "AddStep": "Adicionar passo",
+  "Delete": "Eliminar",
+  "Edit step title": "Editar título do passo",
+  "Next": "Seguinte",
+  "Previous": "Anterior",
+  "Step": "Passo",
+  "Step title": "Título do passo",
+  "StepsForm": "Formulário de múltiplos passos",
+  "StepsForm(Add new)": "Formulário de múltiplos passos (Adicionar novo)",
+  "StepsForm(Edit)": "Formulário de múltiplos passos (Editar)",
+  "The last step cannot be deleted": "O último passo não pode ser eliminado",
+  "Whether to delete this step": "Deseja eliminar este passo?"
+}

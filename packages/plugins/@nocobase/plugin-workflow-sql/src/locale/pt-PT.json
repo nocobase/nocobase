@@ -1,0 +1,8 @@
+{
+  "Execute a SQL statement in database": "Executar uma instrução SQL na base de dados",
+  "Execute a SQL statement in database.": "Executar uma instrução SQL na base de dados.",
+  "Include meta information of this query in result": "Incluir informação meta desta consulta no resultado",
+  "SQL action": "Ação SQL",
+  "Select a data source to execute SQL.": "Selecione uma fonte de dados para executar SQL.",
+  "Usage of SQL query result is not supported yet.": "O uso do resultado da consulta SQL ainda não é suportado."
+}
