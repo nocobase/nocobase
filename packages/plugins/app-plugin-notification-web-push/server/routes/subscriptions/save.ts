@@ -33,6 +33,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         app.container.resolve(authenticationToken).required(),
         requireSignInSession(),
         describe(
+          'session',
           'webPushSavePushSubscription',
           'Subscribe this browser for the caller',
           dataResponse(Device),

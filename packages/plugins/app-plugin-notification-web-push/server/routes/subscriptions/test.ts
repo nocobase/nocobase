@@ -33,6 +33,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         app.container.resolve(authenticationToken).required(),
         requireSignInSession(),
         describe(
+          'session',
           'webPushTestPushSubscription',
           'Submit a test notification to the push service for the caller’s device',
           dataResponse(Done),

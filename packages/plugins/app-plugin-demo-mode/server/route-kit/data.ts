@@ -67,7 +67,7 @@ export const LanguageInput: z.ZodObject<{
 
 /** Reusable description for this plugin's API routes. */
 export const description = (text: string): string =>
-  `${text} Requires the \`settings:${DEMO_DATA_SETTINGS}\` grant (\`read\` for the status, \`manage\` otherwise).`;
+  `${text} Requires the \`resource:${DEMO_DATA_SETTINGS}\` grant (\`read\` for the status, \`manage\` otherwise).`;
 
 /** Reusable busy for this plugin's API routes. */
 export const busy: ReturnType<typeof apiErrorResponse> = apiErrorResponse(

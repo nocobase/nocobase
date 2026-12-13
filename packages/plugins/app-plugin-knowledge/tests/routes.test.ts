@@ -1,3 +1,4 @@
+import { createAuthorization } from '@nocobase/authorization/core';
 import {
   authorizationToken,
   type AppAuthorization,
@@ -98,6 +99,64 @@ describe('knowledge routes', () => {
       headers: { 'x-user': user, 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+
+  it('limits a scoped key to its action and related spaces even for a manager', async () => {
+    const authz = createAuthorization({
+      plugins: [
+        {
+          id: 'holder',
+          grants: {
+            resolve: async () => [],
+            resolveAll: async () => [],
+            unrestricted: async () => true,
+          },
+        },
+      ],
+    });
+    authz.resources.define({
+      id: 'kb.knowledge',
+      title: 'Knowledge',
+      actions: { 'read.all': {}, 'read.related': {} },
+    });
+    authz.use(async (request, next) => {
+      request.principal = { type: 'user', id: 'admin' };
+      request.keyScope = {
+        keyId: 'reader',
+        allows: (_resource, action) => action === 'read.related',
+        objects: () => 'all',
+        permissions: [],
+      };
+      await next();
+    });
+    pluginApp.container.instance(authorizationToken, authz as AppAuthorization);
+    const headers = { 'x-user': 'admin', 'x-api-key': 'test' };
+    const project = h.projects.get('p1')!;
+    const get = (id: string) =>
+      app.request('/knowledge/docs/' + id, { headers });
+    for (const scopeId of ['p1', 'p2']) {
+      if (scopeId === 'p2')
+        h.projects.set(scopeId, { ...project, id: scopeId, seenBy: undefined });
+      const doc = await h.knowledge.docs.create(h.user('admin'), {
+        scope: 'project',
+        scopeId,
+        title: 'Visible to manager',
+      });
+      expect((await call('admin', 'GET', '/docs/' + doc.id)).status).toBe(200);
+      const response = await get(doc.id);
+      if (scopeId === 'p1') {
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          data: {
+            access: { read: true, propose: false, edit: false, manage: false },
+          },
+        });
+      } else expect(response.status).toBe(404);
+    }
+    expect(
+      (await app.request('/knowledge/docs', { method: 'POST', headers }))
+        .status,
+    ).toBe(403);
+  });
 
   it('publishes ejectable sources and refuses anonymous requests on each isolated endpoint', async () => {
     expect(

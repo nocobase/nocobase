@@ -5,7 +5,7 @@ import {
 /**
  * What this plugin offers to be granted: the `notification` settings item. `read` shows the channels, notification
  * kinds and the delivery log under System settings › Messages › Notifications; `manage` adds test sends and retries.
- * The pages and their routes check the same item. A person's own notification preferences and inbox only need a
+ * Page access is separate from these API operations. A person's own notification preferences and inbox only need a
  * signed-in account.
  */
 

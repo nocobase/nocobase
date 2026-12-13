@@ -119,8 +119,8 @@ function: Authentication settings
   },
   {
     "key": "auth.settings-access",
-    "title": "Only a role with authentication settings access configures sign-in methods",
-    "expected": "An identity holding Authentication settings · View sees Authentication in System settings with its sign-in methods, SSO, two-factor and passkey pages. A member without it does not see the entry, the pages' URLs show \"Access denied\", and the settings API answers 403.",
+    "title": "A member opens the authentication setup guides",
+    "expected": "One Authentication entry opens the sign-in, SSO, two-factor, and passkey guides. Without page access their URLs show Access denied. Reading the settings also requires View and a signed-in person, even for an administrator’s API key.",
     "permission": true
   },
   {

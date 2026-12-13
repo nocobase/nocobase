@@ -271,6 +271,9 @@ export async function knowledgeRouteContext(
   readonly context: KnowledgeRouteContext;
   readonly authenticate: MiddlewareHandler<AuthEnv>;
 }> {
+  type KeyEnv = AuthEnv & {
+    Variables: { knowledgeKey?: KnowledgeReader['keyAccess'] };
+  };
   const knowledge = container.resolve(knowledgeToken);
   const authentication = container.resolve(authenticationToken);
   const integration = await knowledgeOnlineAgent(container);
@@ -306,10 +309,21 @@ export async function knowledgeRouteContext(
           await authorization.middleware()(http, async () => {
             const access = http.var.authz;
             if (!access.identity.keyScope) throw scopedKeyForbidden();
-            await authorization.guard([
-              actionAccess('kb.knowledge', keyAction + '.related'),
+            const all = await access.can(
               actionAccess('kb.knowledge', keyAction + '.all'),
-            ])(http, next);
+            );
+            if (
+              !all &&
+              !(await access.can(
+                actionAccess('kb.knowledge', keyAction + '.related'),
+              ))
+            )
+              throw scopedKeyForbidden();
+            (context as Context<KeyEnv>).set('knowledgeKey', {
+              action: keyAction,
+              related: !all,
+            });
+            await next();
           });
           return;
         }
@@ -327,6 +341,8 @@ export async function knowledgeRouteContext(
           domain: 'authentication',
           message: 'Sign in first.',
         });
+      const keyAccess = (c as Context<KeyEnv>).get('knowledgeKey');
+      if (keyAccess) return { userId: auth.user.id, keyAccess };
       return integration?.readerOf(auth) ?? { userId: auth.user.id };
     },
     spaceOf: (space) =>

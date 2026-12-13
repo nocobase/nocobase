@@ -32,6 +32,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         app.container.resolve(authenticationToken).required(),
         requireSignInSession(),
         describe(
+          'session',
           'webPushUpdatePushSubscription',
           'Enable or disable the caller’s device',
           dataResponse(Device),

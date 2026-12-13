@@ -1,3 +1,4 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { createApiClient } from '@nocobase/app-client';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { userPhoneDirectoryToken } from '@nocobase/app-plugin-notification-providers/sms';
@@ -100,6 +101,42 @@ async function person(app: TestApp, name: string) {
   expect(created.status).toBe(200);
   return signIn(app, { email, password });
 }
+
+test('rejects a same-as-me key before any verification input or SMS delivery', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const session = await person(testApp, 'keyholder');
+  const auth = app.container.resolve(authenticationToken);
+  const signedIn = await auth.getSession(
+    new Headers({ cookie: session.cookie }),
+  );
+  if (!signedIn) throw new Error('Missing test session');
+  // Better Auth uses the key itself as the session token, even without a scope.
+  const token = 'fixture-unscoped';
+  vi.spyOn(auth, 'getSession').mockResolvedValue({
+    ...signedIn,
+    session: { ...signedIn.session, token },
+  });
+  const transport = captureSms();
+  for (const [path, method] of [
+    [sendPath, 'POST'],
+    [phonePath, 'GET'],
+    [phonePath, 'PUT'],
+    [stepUpPath, 'POST'],
+  ]) {
+    const result = await request(path, {
+      method,
+      headers: { 'x-api-key': token },
+    });
+    expect(result.status).toBe(403);
+    expect(await result.json()).toMatchObject({
+      error: { reason: 'API_KEY_SESSION_FORBIDDEN' },
+    });
+  }
+  expect(transport.messages).toHaveLength(0);
+});
 
 test('checks the production route declarations and only permits anonymous public sends', async ({
   app,

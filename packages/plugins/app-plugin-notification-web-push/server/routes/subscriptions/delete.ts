@@ -31,6 +31,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         app.container.resolve(authenticationToken).required(),
         requireSignInSession(),
         describe(
+          'session',
           'webPushDeletePushSubscription',
           'Remove the caller’s device',
           emptyResponse(),

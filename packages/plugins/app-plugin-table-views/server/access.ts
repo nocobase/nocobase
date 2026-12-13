@@ -32,7 +32,7 @@ export const TABLE_VIEWS_SECTION: string = 'tableViews';
 
 /**
  * Lists "Use table settings" and "Set everyone's table default" in the application's permission workspace ("Roles and
- * permissions"), as the `tableViews` resource type with one item, so an administrator can grant them to roles. Call it
+ * permissions"), as the `tableViews` resource, so an administrator can grant them to roles. Call it
  * once from a provider's `boot()` in an application that turns table settings on without operations of its own; a
  * portal application that grants table settings through its own operations does not. Registration grants nothing.
  */
