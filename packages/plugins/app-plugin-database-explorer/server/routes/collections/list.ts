@@ -48,7 +48,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     router.onError(explorerErrorHandler(logger)).get(
       '/databaseExplorer/connections/:connection/collections',
       noStore,
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireExplorerAccess,
       requireDatabase(container),
@@ -57,7 +57,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         summary: 'List the Collections of a connection',
         operationId: 'databaseExplorerListCollections',
         description:
-          "Pages by `pageToken`: pass `meta.nextPageToken` back unchanged; it is absent on the last page. A token that is not one this list issued answers 400 `INVALID_CURSOR`. `refresh=true` on the first page drops the connection's cached definitions first.",
+          "Requires databaseExplorer/read. Pages by `pageToken`: pass `meta.nextPageToken` back unchanged; it is absent on the last page. A token that is not one this list issued answers 400 `INVALID_CURSOR`. `refresh=true` on the first page drops the connection's cached definitions first.",
         responses: {
           200: listResponse(CollectionEntrySchema),
           ...apiErrorResponses,

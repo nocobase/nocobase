@@ -69,7 +69,7 @@ export const noVerificationCache: MiddlewareHandler<AuthEnv> = async (
 };
 
 /** Restrict identified callers to ordinary person sessions. */
-export const requireUnscopedPerson =
+export const requirePerson =
   (auth: Auth): MiddlewareHandler<AuthEnv> =>
   async (context, next) => {
     const session = context.get('auth');

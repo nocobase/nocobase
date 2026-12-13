@@ -48,7 +48,7 @@ const route: AppApiRouteContribution<
   };
   router.onError(notificationErrorHandler).post(
     '/notifications/deliveries/:deliveryId/retry',
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     access('manage'),
     notificationRateLimit('deliveryRetry', config),

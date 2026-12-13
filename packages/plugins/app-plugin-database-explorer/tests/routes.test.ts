@@ -12,10 +12,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  DATABASE_EXPLORER_PAGE,
-  INSPECTION_TIMEOUT_MS,
-} from '../server/index.js';
+import { INSPECTION_TIMEOUT_MS } from '../server/index.js';
 import routes from '../server/routes/index.js';
 
 const apiRoutes = {
@@ -53,7 +50,7 @@ describe('@nocobase/app-plugin-database-explorer API routes', () => {
     expect(database.connection).not.toHaveBeenCalled();
   });
 
-  it('rejects an authenticated caller without the page grant', async () => {
+  it('rejects an authenticated caller without the read permission', async () => {
     const database = fakeDatabase();
     const can = vi.fn().mockResolvedValue(false);
     const router = await apiRoutes.createRouter(
@@ -73,8 +70,8 @@ describe('@nocobase/app-plugin-database-explorer API routes', () => {
       }),
     });
     expect(can).toHaveBeenCalledWith({
-      resource: { type: 'page', id: DATABASE_EXPLORER_PAGE },
-      action: 'access',
+      resource: { type: 'resource', id: 'databaseExplorer' },
+      action: 'read',
     });
   });
 
@@ -375,7 +372,7 @@ describe('@nocobase/app-plugin-database-explorer API routes', () => {
       expect((await router.request(path)).headers.get('Cache-Control')).toBe(
         'private, no-store',
       );
-    // Rejections before the page grant is checked are covered too.
+    // Rejections before the read permission is checked are covered too.
     const anonymous = await apiRoutes.createRouter(
       application({ identity: 'anonymous', database }),
     );

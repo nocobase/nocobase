@@ -44,7 +44,7 @@ const route: AppApiRouteContribution<
   };
   router.onError(notificationErrorHandler).get(
     '/notifications/deliveries/:deliveryId',
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     access('read'),
     describeRoute({

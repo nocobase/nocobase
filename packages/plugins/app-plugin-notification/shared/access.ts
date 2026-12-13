@@ -1,3 +1,7 @@
+import {
+  actionAccess,
+  type AccessCheck,
+} from '@nocobase/authorization/core/access';
 /**
  * What this plugin offers to be granted: the `notification` settings item. `read` shows the channels, notification
  * kinds and the delivery log under System settings › Messages › Notifications; `manage` adds test sends and retries.
@@ -16,8 +20,10 @@ export const NOTIFICATION_SETTINGS_ACTIONS = ['read', 'manage'] as const;
 export type NotificationSettingsAction =
   (typeof NOTIFICATION_SETTINGS_ACTIONS)[number];
 
-/** The resource a page or route checks for `action`. */
-export const NOTIFICATION_SETTINGS_RESOURCE: {
-  readonly type: 'settings';
-  readonly id: 'notification';
-} = { type: 'settings', id: NOTIFICATION_SETTINGS_ID };
+export function notificationAccess(
+  action: NotificationSettingsAction,
+): AccessCheck<'resource'> {
+  return actionAccess(NOTIFICATION_SETTINGS_ID, action);
+}
+export const NOTIFICATION_SETTINGS_RESOURCE: AccessCheck<'resource'>['resource'] =
+  notificationAccess('read').resource;

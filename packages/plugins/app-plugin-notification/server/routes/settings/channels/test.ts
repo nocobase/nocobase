@@ -41,7 +41,7 @@ const route: AppApiRouteContribution<
   const runtime = () => container.resolve(notificationRuntimeToken);
   router.onError(notificationErrorHandler).post(
     '/notifications/channels/:name/test',
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     access('manage'),
     notificationRateLimit('channelTest', config),

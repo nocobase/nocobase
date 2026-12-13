@@ -5,13 +5,12 @@
  * `routeComponentOverrides` under the route id `@nocobase/app-plugin-scheduler:schedules`.
  */
 import {
+  pageAccess,
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientSystemSettingsRoutesContribution,
 } from '@nocobase/app-client/plugins';
 import { CalendarClock } from 'lucide-react';
-
-export const SCHEDULER_SETTINGS = 'scheduler.schedules';
 
 export const schedulerSettingsRoutes: AppClientSystemSettingsRoutesContribution =
   defineSystemSettingsRoutes([
@@ -20,10 +19,7 @@ export const schedulerSettingsRoutes: AppClientSystemSettingsRoutesContribution 
       path: '/automation/schedules',
       parent: SYSTEM_SETTINGS_CATEGORIES.automation,
       auth: 'required',
-      authz: {
-        resource: { type: 'settings', id: SCHEDULER_SETTINGS },
-        action: 'read',
-      },
+      authz: pageAccess('settings.schedules'),
       navigation: { title: 'nav.schedules', icon: CalendarClock },
       breadcrumb: { title: 'nav.schedules' },
       componentLoader: () => import('./pages/schedules/index.js'),

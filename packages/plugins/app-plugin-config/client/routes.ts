@@ -1,11 +1,10 @@
 import {
+  pageAccess,
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientSystemSettingsRoutesContribution,
 } from '@nocobase/app-client/plugins';
 import { SlidersHorizontal } from 'lucide-react';
-
-import { configAccess } from '../shared/access.js';
 
 /** The page's route id, which an application's `routeComponentOverrides` names to replace the page. */
 export const CONFIG_ROUTE_ID = '@nocobase/app-plugin-config:config';
@@ -22,7 +21,7 @@ export const configRoutes: AppClientSystemSettingsRoutesContribution =
       name: 'config',
       path: '/config',
       auth: 'required',
-      authz: configAccess('read'),
+      authz: pageAccess('settings.config'),
       navigation: {
         title: 'nav.title',
         description: 'nav.description',

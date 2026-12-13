@@ -49,7 +49,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       )
       .get(
         '/scheduler/schedules/:scheduleId',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         read,
         describeRoute({

@@ -49,7 +49,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       )
       .post(
         '/scheduler/schedules/:scheduleId/disable',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         manage,
         describeRoute({

@@ -48,7 +48,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     router.onError(explorerErrorHandler(logger)).get(
       '/databaseExplorer/connections/:connection/collections/:collection',
       noStore,
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireExplorerAccess,
       requireDatabase(container),
@@ -57,7 +57,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         summary: 'Get the resolved definition of a Collection',
         operationId: 'databaseExplorerGetCollection',
         description:
-          'The Collection definition as the connection resolves it, with inspection warnings and the stored metadata document.',
+          'Requires databaseExplorer/read. The Collection definition as the connection resolves it, with inspection warnings and the stored metadata document.',
         responses: {
           200: dataResponse(CollectionDetailSchema),
           ...apiErrorResponses,

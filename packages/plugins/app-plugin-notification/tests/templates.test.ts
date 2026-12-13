@@ -348,7 +348,7 @@ describe('kind routes own their permission boundary', () => {
       expect(response.status).toBe(403);
       expect(denied.render).not.toHaveBeenCalled();
       expect(denied.require).toHaveBeenCalledWith({
-        resource: { type: 'settings', id: 'notification' },
+        resource: { type: 'resource', id: 'notification' },
         action: 'read',
       });
     },
