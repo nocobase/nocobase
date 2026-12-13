@@ -339,7 +339,8 @@ test('limits directory queries and account changes to the records of each action
     action,
     policy: { type: 'composite', scopes: { user: { type: 'records', ids } } },
   });
-  await app.container.resolve(authorizationToken).permissionSets.create({
+  const sets = app.container.resolve(authorizationToken).permissionSets;
+  await sets.create({
     key: role,
     grants: [
       {
@@ -348,6 +349,7 @@ test('limits directory queries and account changes to the records of each action
           scoped('view', editable, visible),
           scoped('edit', editable),
           scoped('assignRole', visible),
+          { action: 'create' },
         ],
       },
     ],
@@ -394,4 +396,37 @@ test('limits directory queries and account changes to the records of each action
   expect(
     (await (await admin.fetch('/users/' + editable)).json()).data,
   ).toMatchObject({ name: 'Allowed edit', roleScopes: { app: [] } });
+
+  const account = {
+    name: 'New directory account',
+    username: 'directorynew',
+    email: 'directorynew@example.test',
+    password,
+    roleScopes: { app: ['member'] },
+  };
+  // The new account is outside Assign roles. Even the account insert must roll back.
+  expect((await operator.fetch('/users', json(account))).status).toBe(404);
+  const createRequest = json(account);
+  const all = { type: 'composite', scopes: { user: 'allRecords' } };
+  const changeView = (view: unknown) =>
+    sets.update(role, {
+      key: role,
+      grants: [
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [
+            {
+              action: 'view',
+              policy: { type: 'composite', scopes: { user: view } },
+            },
+            { action: 'create' },
+            { action: 'assignRole', policy: all },
+          ],
+        },
+      ],
+    });
+  await changeView('allRecords');
+  expect((await operator.fetch('/users', createRequest)).status).toBe(201);
+  await changeView({ type: 'records', ids: [visible] });
+  expect((await operator.fetch('/users', createRequest)).status).toBe(404);
 });

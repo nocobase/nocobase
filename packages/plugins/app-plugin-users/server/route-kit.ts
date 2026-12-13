@@ -281,14 +281,14 @@ export async function submitUserChange<T>(
       reason: 'PRINCIPAL_REQUIRED',
       message: 'An authenticated principal is required.',
     });
-  const result = await executeIdempotentMutation({
+  const result = await executeIdempotentMutation<T>({
     connection: container.resolve(databaseManagerToken).connection(),
     key,
     principal,
     operation: `${context.req.method} ${new URL(context.req.url).pathname}`,
     input,
     authorize: () => undefined,
-    authorizeReplay: () => authorizeReplay(users, context, input),
+    authorizeReplay: (saved) => authorizeReplay(users, context, input, saved),
     execute: (transaction) =>
       execute(users.withConnection(transaction), transaction),
   });
@@ -301,13 +301,24 @@ async function authorizeReplay(
   users: UserManagementService,
   context: Context<UsersApiEnv>,
   input: unknown,
+  saved: unknown,
 ): Promise<void> {
-  const userId = context.req.param('userId');
+  const target = context.req.param('userId');
   const view = await context.get('authz').policy(USERS_ACTIONS.view);
-  if (!userId || context.req.method === 'DELETE') return;
+  if (context.req.method === 'DELETE') return;
+  // A create receipt names the account in the saved result, not in the URL.
+  // The caller may since have lost access to this particular account.
+  const userId =
+    target ??
+    (saved && typeof saved === 'object' && 'id' in saved
+      ? saved.id
+      : undefined);
+  if (typeof userId !== 'string' || !userId)
+    throw new Error('Missing account in user receipt');
   await users.get(userId, view);
   for (const policy of context.get('userPolicies'))
     await users.get(userId, policy);
+  if (!target) return;
   if (context.req.method === 'PATCH') {
     if (
       !input ||
