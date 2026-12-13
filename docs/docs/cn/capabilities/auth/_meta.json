@@ -33,5 +33,10 @@
     "type": "file",
     "name": "login-pages",
     "label": "定制登录页面"
+  },
+  {
+    "type": "file",
+    "name": "development",
+    "label": "开发参考"
   }
 ]

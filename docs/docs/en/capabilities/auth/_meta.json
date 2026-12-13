@@ -33,5 +33,10 @@
     "type": "file",
     "name": "login-pages",
     "label": "Customizing sign-in pages"
+  },
+  {
+    "type": "file",
+    "name": "development",
+    "label": "Developer reference"
   }
 ]
