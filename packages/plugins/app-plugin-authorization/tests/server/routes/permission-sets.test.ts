@@ -37,6 +37,23 @@ const settings = (
   actions: actions.map((action) => ({ action })),
 });
 
+const ROLE_ACTION_NAMES: Readonly<Record<string, string>> = {
+  read: 'view',
+  create: 'create',
+  update: 'edit',
+  delete: 'delete',
+  assign: 'assign',
+};
+/** Role administration, by the former action names the tests were written with. */
+const roles = (
+  actions: readonly string[] = ['read', 'create', 'update', 'delete', 'assign'],
+): PermissionGrant => ({
+  resource: { type: 'resource', id: 'authorization.roles' },
+  actions: actions.map((action) => ({
+    action: ROLE_ACTION_NAMES[action] ?? action,
+  })),
+});
+
 /** Permission Sets in memory behind the mounted routes; the caller comes from `x-test-user`. */
 function authorization(
   options: Parameters<typeof permissionSetsPlugin>[0] = {
@@ -65,7 +82,7 @@ async function holding(
 describe('the Permission Set routes', () => {
   it('checks the scoped authorization and manages Permission Sets', async () => {
     const authz = authorization();
-    await holding(authz, 'admin', [settings('authorization.permission-sets')]);
+    await holding(authz, 'admin', [roles()]);
     const router = await mountedRouter(authz);
 
     expect(
@@ -123,7 +140,7 @@ describe('the Permission Set routes', () => {
 
   it('answers missing sets, unknown fields and partial updates in the standard shape', async () => {
     const authz = authorization();
-    await holding(authz, 'admin', [settings('authorization.permission-sets')]);
+    await holding(authz, 'admin', [roles()]);
     await authz.permissionSets.create({
       key: 'target',
       title: 'Target',
@@ -173,10 +190,9 @@ describe('the Permission Set routes', () => {
   it('separates editing permission sets from managing assignments', async () => {
     const authz = authorization();
     await authz.permissionSets.create({ key: 'target', grants: [] });
+    // Every role write needs View as well.
     for (const action of ['update', 'assign'])
-      await holding(authz, action, [
-        settings('authorization.permission-sets', [action]),
-      ]);
+      await holding(authz, action, [roles(['read', action])]);
     const router = await mountedRouter(authz);
     const edit = (user: string) =>
       router.request(
@@ -308,7 +324,7 @@ describe('the Permission Set routes', () => {
 
   it('persists a translated title until it is renamed, and refuses a malformed one', async () => {
     const authz = authorization();
-    await holding(authz, 'admin', [settings('authorization.permission-sets')]);
+    await holding(authz, 'admin', [roles()]);
     const router = await mountedRouter(authz);
     const title = { key: 'roles.assistant', ns: '@nocobase/test' };
 
@@ -370,7 +386,7 @@ describe('protected Permission Sets', () => {
       key: string,
       input: { key: string; title?: string; grants: readonly unknown[] },
     ) => router.request(`${PATH}/${key}`, json('PATCH', input));
-    const grants = [settings('authorization.permission-sets', ['read'])];
+    const grants = [roles(['read'])];
 
     const rootTitle = await router.request(
       `${PATH}/root`,

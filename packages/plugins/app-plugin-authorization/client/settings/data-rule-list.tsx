@@ -6,6 +6,7 @@ import {
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import type { ColumnDef } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import { useRef, useState, type ReactElement } from 'react';
@@ -65,7 +66,7 @@ export function DataRuleList({
 }: {
   readonly kind: DataRuleKind;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
   const k = (name: string, values?: Record<string, unknown>): string =>
     t(`settings.${kind.texts}.${name}`, values);
   const settings = useAuthorizationSettings();

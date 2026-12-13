@@ -27,6 +27,30 @@ export function installAuthorizationAdministration(
     SettingsAuthorizationApi &
     PermissionSetsAuthorizationApi,
 ): void {
+  defineRoleResource(authz);
+  // Roles lead the section; rule plugins follow.
+  authz.ui.place(
+    { type: 'resource', id: ROLES_RESOURCE_ID },
+    { section: AUTHORIZATION_SETTINGS_SECTION, order: 0 },
+  );
+  // Reading the Authentication settings. The authentication plugin owns the page and the route; it cannot
+  // depend on this plugin, so the item is declared here and the provider binds its check.
+  authz.settings.add({
+    id: AUTHENTICATION_SETTINGS_ID,
+    title: text('options.settings.authentication-settings'),
+    actions: [action('read')],
+  });
+  authz.ui.place(
+    { type: 'settings', id: AUTHENTICATION_SETTINGS_ID },
+    { section: AUTHORIZATION_SETTINGS_SECTION, order: 10 },
+  );
+}
+
+/**
+ * Role administration as a resource: `pageAccess('settings.roles')` opens the Roles page and
+ * `actionAccess('authorization.roles', action)` guards each operation.
+ */
+export function defineRoleResource(authz: Pick<Authorization, 'resources'>): void {
   // Changing a role changes what its members may do, so no credential nor agent may hold any of these, and every write
   // is high risk. The former settings item is an alias, so checks written against it keep their meaning.
   const humanOnly = text('options.roles.humanOnly');
@@ -56,20 +80,4 @@ export function installAuthorizationAdministration(
       assign: { title: text('options.roles.assign'), ...write },
     },
   });
-  // Roles lead the section; rule plugins follow.
-  authz.ui.place(
-    { type: 'resource', id: ROLES_RESOURCE_ID },
-    { section: AUTHORIZATION_SETTINGS_SECTION, order: 0 },
-  );
-  // Reading the Authentication settings. The authentication plugin owns the page and the route; it cannot
-  // depend on this plugin, so the item is declared here and the provider binds its check.
-  authz.settings.add({
-    id: AUTHENTICATION_SETTINGS_ID,
-    title: text('options.settings.authentication-settings'),
-    actions: [action('read')],
-  });
-  authz.ui.place(
-    { type: 'settings', id: AUTHENTICATION_SETTINGS_ID },
-    { section: AUTHORIZATION_SETTINGS_SECTION, order: 10 },
-  );
 }

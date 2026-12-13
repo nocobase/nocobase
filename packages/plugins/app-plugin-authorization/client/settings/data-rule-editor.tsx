@@ -6,6 +6,7 @@ import {
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useRef, useState, type ReactElement } from 'react';
 
 import {
@@ -96,7 +97,7 @@ export function DataRuleEditor({
   onStale,
 }: DataRuleEditorProps): ReactElement {
   const creating = initial === undefined;
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const k = (name: string, values?: Record<string, unknown>): string =>
     t(`settings.${kind.texts}.${name}`, values);
   const settings = useAuthorizationSettings();

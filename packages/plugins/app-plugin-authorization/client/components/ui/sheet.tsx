@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../../shared.js';
 import * as React from 'react';
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
@@ -49,7 +50,7 @@ function SheetContent({
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   return (
     <SheetPortal>
       {/* Base UI leaves out the backdrop of a dialog opened inside another one; render it anyway, so the layer below

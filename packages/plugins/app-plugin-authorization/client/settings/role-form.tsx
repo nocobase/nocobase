@@ -130,7 +130,12 @@ function RoleEditor(): ReactElement {
       {creating ? (
         <div className='flex flex-wrap items-end gap-3'>
           <div className='flex min-w-48 flex-1 flex-col gap-1.5'>
-            <Label htmlFor='role-name'>{t('settings.roleName')} *</Label>
+            <Label htmlFor='role-name'>
+              {t('settings.roleName')}
+              <span aria-hidden className='text-destructive'>
+                *
+              </span>
+            </Label>
             <Input
               id='role-name'
               name='title'
@@ -148,7 +153,12 @@ function RoleEditor(): ReactElement {
             )}
           </div>
           <div className='flex min-w-40 flex-col gap-1.5 sm:max-w-56'>
-            <Label htmlFor='role-key'>{t('settings.key')} *</Label>
+            <Label htmlFor='role-key'>
+              {t('settings.key')}
+              <span aria-hidden className='text-destructive'>
+                *
+              </span>
+            </Label>
             <Input
               id='role-key'
               name='key'

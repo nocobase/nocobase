@@ -351,6 +351,10 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   sectionUnsaved_other: '未保存 {{count}}',
   sectionInstant: '即时',
   sectionInstantCount: '即时 · {{count}}',
+  roleCreated: '已创建角色「{{name}}」',
+  roleRenamed: '已将角色重命名为「{{name}}」',
+  roleDuplicated: '已复制为角色「{{name}}」',
+  roleDeleted: '已删除角色「{{name}}」',
   members: {
     assigned: '已分配成员',
     immediateTitle: '即时生效：',

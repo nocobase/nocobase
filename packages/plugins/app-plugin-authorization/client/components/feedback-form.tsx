@@ -7,6 +7,7 @@ import {
   type FormFeedbackState,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import {
   createContext,
   useContext,
@@ -124,7 +125,7 @@ export function FeedbackForm({
   ref,
   ...props
 }: FeedbackFormProps): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const unsavedValues = useContext(UnsavedValuesContext);
   const valuesRef = useRef(values);
   const savedValuesRef = useRef(savedValues);

@@ -94,7 +94,8 @@ export default function RolesPage(): ReactElement {
       description={t('settings.rolesDescription')}
     >
       <div className='grid min-w-0 rounded-lg border bg-card text-card-foreground lg:grid-cols-[16rem_minmax(0,1fr)]'>
-        {/* On a phone the roles are a select above the editor, so the permissions stay in view. */}
+        {/* On a phone the roles are a select above the editor, so the permissions stay in view; the search, loading,
+            error and empty states show there as well as in the side list. */}
         <aside
           aria-label={t('settings.roles')}
           className='flex min-w-0 flex-col gap-2 border-b p-3 lg:border-r lg:border-b-0'
@@ -106,6 +107,7 @@ export default function RolesPage(): ReactElement {
                   value: role.key,
                   label: text(role.title ?? role.key),
                 }))}
+                disabled={!rows.length}
                 value={selected ?? null}
                 onValueChange={(value) => {
                   if (value)
@@ -121,7 +123,7 @@ export default function RolesPage(): ReactElement {
                   <SelectValue placeholder={t('settings.selectRole')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {roles.map((role) => (
+                  {rows.map((role) => (
                     <SelectItem key={role.key} value={role.key}>
                       {text(role.title ?? role.key)}
                     </SelectItem>
@@ -151,6 +153,26 @@ export default function RolesPage(): ReactElement {
               </Button>
             )}
             {current && <div className='lg:hidden'>{rowActions(current)}</div>}
+          </div>
+          <div className='flex min-w-0 flex-col gap-2 lg:hidden'>
+            <InputGroup className='min-w-0'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                placeholder={t('settings.roleSearch')}
+                aria-label={t('settings.roleSearch')}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </InputGroup>
+            <ListFeedbackActions
+              state={listState}
+              onClear={() => setSearch('')}
+              onRetry={request.reload}
+              busy={request.loading}
+            />
+            {listState !== 'ready' && <ListFeedback state={listState} />}
           </div>
           <div className='hidden lg:block'>
             <ListFeedbackActions

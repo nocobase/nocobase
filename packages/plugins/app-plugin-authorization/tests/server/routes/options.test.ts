@@ -138,7 +138,7 @@ describe('the options and subject routes', () => {
         sub.resources.map((resource) => `${resource.type}:${resource.id}`),
       ),
     );
-    expect(listed).toContain('settings:authorization.permission-sets');
+    expect(listed).toContain('resource:authorization.roles');
     expect(listed).not.toContain('settings:authorization.inspector');
     // It is no settings item a role can be given.
     expect(() =>
@@ -394,10 +394,17 @@ describe('the options and subject routes', () => {
       ).toBe(403);
       expect(list).not.toHaveBeenCalled();
       expect(resolve).not.toHaveBeenCalled();
-      expect(require).toHaveBeenCalledWith({
-        resource: { type: 'settings', id: `authorization.${settings}` },
-        action: 'read',
-      });
+      expect(require).toHaveBeenCalledWith(
+        settings === 'permission-sets'
+          ? {
+              resource: { type: 'resource', id: 'authorization.roles' },
+              action: 'view',
+            }
+          : {
+              resource: { type: 'settings', id: `authorization.${settings}` },
+              action: 'read',
+            },
+      );
     },
   );
 });

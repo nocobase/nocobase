@@ -542,16 +542,7 @@ export function roleGuard(
   action: RoleAction,
 ): MiddlewareHandler<AuthorizationEnv> {
   return async (context, next) => {
-    if (!(await context.var.authz.can(ROLE_ACTIONS[action])))
-      throw new AuthorizationDeniedError({
-        effect: 'deny',
-        reasons: [
-          {
-            code: 'AUTHORIZATION_DENIED',
-            message: 'The caller may not perform this role action.',
-          },
-        ],
-      });
+    await context.var.authz.require(ROLE_ACTIONS[action]);
     await next();
   };
 }

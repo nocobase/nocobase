@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
@@ -47,7 +48,7 @@ export function RuleSubjects({
   readonly error?: string | undefined;
   readonly onChange: (value: readonly RuleSubject[]) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useText();
   const [adding, setAdding] = useState(false);
   const typeTitle = (type: string): string => {
@@ -139,7 +140,7 @@ function AddSubjects({
   readonly onAdd: (subject: RuleSubject) => void;
   readonly onClose: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useText();
   const authz = useAuthorizationClient();
   const types = catalog.subjectTypes;

@@ -81,7 +81,6 @@ export const systemRoutes: AppClientRouteContribution =
         title: 'navigation.system',
         order: 200,
         description: 'system.description',
-        relatedSettings: ['personalApiKeys'],
         icon: KeyRound,
       },
       breadcrumb: { title: 'navigation.system' },

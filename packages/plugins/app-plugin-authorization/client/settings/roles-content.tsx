@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useSettingsData, useRolePermission } from './hooks.js';
 import type { useTranslation } from '@nocobase/i18n/client';
 import type { PermissionSet, LocalizedText } from '../authorization-client.js';
-import { resolveListState } from '@nocobase/app-client';
+import { resolveListState, useToaster } from '@nocobase/app-client';
 import { useState } from 'react';
 import {
   matchPath,
@@ -48,6 +48,7 @@ export function useRoles(
 ): RolesState {
   const location = useLocation();
   const navigate = useNavigate();
+  const toaster = useToaster();
   const base = useResolvedPath('.').pathname.replace(/\/$/, '');
   // Kept out of the URL: changing the URL would ask to discard the editor's unsaved changes.
   const [search, setSearch] = useState('');
@@ -104,6 +105,25 @@ export function useRoles(
   async function saved(result: PermissionSet | null) {
     setAction(undefined);
     request.reload();
+    // Every role operation confirms itself, as saving a role's permissions does.
+    if (action) {
+      const name = text(
+        result?.title ??
+          (action.kind === 'create' ? '' : (action.role.title ?? action.role.key)),
+      );
+      toaster.show({
+        type: 'success',
+        title: t(
+          {
+            create: 'settings.roleCreated',
+            edit: 'settings.roleRenamed',
+            copy: 'settings.roleDuplicated',
+            delete: 'settings.roleDeleted',
+          }[action.kind],
+          { name },
+        ),
+      });
+    }
     if (action?.kind === 'edit' && result) {
       const path = `authorization/permissionSets/${encodeURIComponent(result.key)}`;
       announceDataChange({

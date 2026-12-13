@@ -367,6 +367,10 @@ const settings = {
   sectionUnsaved_other: '{{count}} unsaved',
   sectionInstant: 'Instant',
   sectionInstantCount: 'Instant · {{count}}',
+  roleCreated: 'Created the role “{{name}}”',
+  roleRenamed: 'Renamed the role to “{{name}}”',
+  roleDuplicated: 'Duplicated the role as “{{name}}”',
+  roleDeleted: 'Deleted the role “{{name}}”',
   members: {
     assigned: 'Assigned members',
     immediateTitle: 'Takes effect at once.',

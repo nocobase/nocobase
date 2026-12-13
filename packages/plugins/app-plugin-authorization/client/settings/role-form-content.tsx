@@ -460,6 +460,20 @@ export function useRoleForm(
     [parent.base],
   );
   const [memberCount, setMemberCount] = useState<number>();
+  // The Members section's count shows before it is opened; the list itself reports changes once open.
+  useEffect(() => {
+    if (creating || !key) return;
+    let active = true;
+    void authz.listAssignments(key).then(
+      (assignments) => {
+        if (active) setMemberCount(assignments.length);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [authz, creating, key]);
   const members =
     creating || !key || !initial ? undefined : (
       <RoleMembers

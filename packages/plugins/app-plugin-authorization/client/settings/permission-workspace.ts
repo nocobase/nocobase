@@ -596,11 +596,14 @@ export function permissionWorkspace(
 
   /** Listed objects whose composite declares `usedOn` with this page id. */
   const usedOnPage = (page: string): string[] =>
-    selection.business.flatMap((entry) => {
-      const key = resourceKey(entry);
-      return objectIds.has(key) && catalog.get(key)?.usedOn?.includes(page)
-        ? [key]
-        : [];
+    [...objectIds].filter((key) => {
+      const resource = catalog.get(key);
+      return (
+        resource?.usedOn?.includes(page) ||
+        resource?.pageLinks?.some(
+          (link) => (typeof link === 'string' ? link : link.page) === page,
+        )
+      );
     });
 
   const businessIds = (ids: readonly string[] | undefined): string[] =>

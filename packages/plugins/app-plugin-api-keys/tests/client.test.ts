@@ -97,7 +97,6 @@ describe('@nocobase/app-plugin-api-keys Client', () => {
     expect(paths.get(API_KEY_ROUTES.system)).toMatchObject({
       path: '/settings/api-keys',
       authz: read,
-      navigation: { relatedSettings: ['personalApiKeys'] },
     });
     expect(paths.get(API_KEY_ROUTES.systemCreate)).toMatchObject({
       path: '/settings/api-keys/create',

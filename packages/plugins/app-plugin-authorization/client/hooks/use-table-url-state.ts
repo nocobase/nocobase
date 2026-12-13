@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useLocation, useSearchParams } from 'react-router';
 import type {
   OnChangeFn,
@@ -115,7 +116,7 @@ export function useTableUrlState({
     sortFormat,
   });
   const { pageIndex, pageSize } = paginationState;
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const { pathname } = useLocation();
   const contextParams = new URLSearchParams(params);
   contextParams.delete('page');
