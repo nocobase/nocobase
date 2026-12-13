@@ -13,7 +13,12 @@ import {
   describeMigration,
 } from '@nocobase/app-testing/server';
 import { describe, expect, it } from 'vitest';
-import { pluginMigrations } from '../helpers/database-fixture.js';
+import { defineAuthorizationMigrationV1 } from '../../server/migration-v1.js';
+import {
+  migratePlugins,
+  migrationContext,
+  pluginMigrations,
+} from '../helpers/database-fixture.js';
 
 const PERMISSION_SET_COLLECTIONS = [
   'authorizationPermissionSets',
@@ -149,4 +154,194 @@ describeMigration('202610150001_authorization_permission_set_revision', {
       'revision',
     );
   },
+});
+
+it('replays and rolls back grants, key scopes and imports, data rules and agent actions without granting keys a page', async () => {
+  const fixture = await createTestDatabase();
+  try {
+    await migratePlugins(
+      fixture.database,
+      'app-plugin-authorization',
+      'app-plugin-api-keys',
+      'app-plugin-authz-default-access',
+      'app-plugin-authz-sharing-rules',
+      'app-plugin-authz-restriction-rules',
+    );
+    const context = migrationContext(fixture.database.connection());
+    const { builder, query } = context;
+    await builder.createCollection('exampleSettings', (c) => {
+      c.string('key', { length: 128 }).primary();
+      c.json('value');
+      c.datetime('updatedAt');
+    });
+    await builder.createCollection('agAgents', (c) => {
+      c.string('id', { length: 64 }).primary();
+      c.json('actions');
+      c.integer('revision');
+      c.datetime('updatedAt');
+    });
+    const old = { type: 'settings', id: 'directory' };
+    const resource = { type: 'resource', id: 'users' };
+    const page = { type: 'page', id: 'settings.users', action: 'access' };
+    const view = { ...resource, action: 'view' };
+    const edit = { ...resource, action: 'edit' };
+    const audit: unknown[] = [];
+    const migration = defineAuthorizationMigrationV1({
+      name: '202612130001_example_grants',
+      journal: 'exampleSettings',
+      mappings: [
+        { from: { ...old, action: 'read' }, to: [view, page] },
+        { from: { ...old, action: 'manage' }, to: [edit] },
+      ],
+      humanOnly: [edit],
+      audit: (event) => audit.push(event),
+    });
+    const dates = { createdAt: new Date(), updatedAt: new Date() };
+    const grants = [
+      { resource: old, actions: [{ action: 'read' }, { action: 'manage' }] },
+      {
+        resource: { type: 'page', id: 'other' },
+        actions: [{ action: 'access' }],
+      },
+    ];
+    const permissions = JSON.stringify({
+      $v: '2',
+      grants,
+      objects: { directory: ['42'] },
+    });
+    const importRequest = JSON.stringify({
+      grants: grants
+        .flatMap((g) =>
+          g.actions.map((a) =>
+            JSON.stringify([g.resource.type, g.resource.id, a.action, null]),
+          ),
+        )
+        .sort(),
+      objects: { directory: ['42'] },
+    });
+    const insert = (table: string, row: Record<string, unknown>) =>
+      query.insertInto(table).values(row).execute();
+    const read = (table: string) =>
+      query.selectFrom(table).selectAll().executeTakeFirstOrThrow();
+    const roles = 'authorizationPermissionSets';
+    const rules = [
+      'authorizationDefaultAccessRules',
+      'authorizationSharingRules',
+      'authorizationRestrictionRules',
+    ];
+    await insert(roles, {
+      ...dates,
+      key: 'member',
+      id: '1',
+      grants: JSON.stringify(grants),
+    });
+    await insert('apikey', {
+      ...dates,
+      id: 'key-id',
+      key: 'unused-hash',
+      referenceId: 'owner',
+      permissions,
+      metadata: JSON.stringify({
+        description: 'private',
+        permissions: { grants },
+      }),
+    });
+    await insert('apiKeySystemKeys', {
+      ...dates,
+      identityId: 'system',
+      keyId: 'key-id',
+      importRequest,
+    });
+    await insert('agAgents', {
+      id: 'agent',
+      revision: 2,
+      actions: JSON.stringify(['directory/read', 'directory/manage']),
+    });
+    for (const table of rules)
+      await insert(table, {
+        ...dates,
+        id: 'rule',
+        key: 'rule',
+        resourceType: old.type,
+        resourceId: old.id,
+        actions: JSON.stringify([{ action: 'read', scopeKey: 'people' }]),
+      });
+    const json = (value: unknown): unknown =>
+      typeof value === 'string' ? JSON.parse(value) : value;
+    await migration.up(context);
+    const revision = (await read(roles)).revision;
+    expect(revision).not.toBe('initial');
+    await migration.up(context);
+    expect((await read(roles)).revision).toBe(revision);
+    expect(json((await read(roles)).grants)).toEqual([
+      { resource, actions: [{ action: 'view' }, { action: 'edit' }] },
+      {
+        resource: { type: 'page', id: page.id },
+        actions: [{ action: 'access' }],
+      },
+      grants[1],
+    ]);
+    const onlyView = [{ resource, actions: [{ action: 'view' }] }];
+    expect(json((await read('apikey')).permissions)).toEqual({
+      $v: '2',
+      grants: onlyView,
+      objects: { users: ['42'] },
+    });
+    expect(json((await read('apikey')).metadata)).toEqual({
+      description: 'private',
+      permissions: { grants: onlyView },
+    });
+    expect(json((await read('apiKeySystemKeys')).importRequest)).toEqual({
+      grants: [JSON.stringify(['resource', 'users', 'view', null])],
+      objects: { users: ['42'] },
+    });
+    expect(audit).toHaveLength(2);
+    expect(audit[0]).toMatchObject({
+      keyId: 'key-id',
+      removed: expect.arrayContaining([
+        expect.objectContaining({ reason: 'page' }),
+        expect.objectContaining({ reason: 'humanOnly' }),
+      ]),
+    });
+    expect(JSON.stringify(audit)).not.toMatch(/unused-hash|private/);
+    for (const table of rules) {
+      const row = await read(table);
+      expect(row).toMatchObject({
+        resourceType: 'resource',
+        resourceId: 'users',
+      });
+      expect(json(row.actions)).toEqual([
+        { action: 'view', scopeKey: 'people' },
+      ]);
+    }
+    expect(json((await read('agAgents')).actions)).toEqual(['users/view']);
+    await migration.down!(context);
+    await migration.down!(context);
+    expect(json((await read(roles)).grants)).toEqual(grants);
+    expect((await read(roles)).revision).not.toBe(revision);
+    expect((await read('apikey')).permissions).toBe(permissions);
+    expect((await read('apiKeySystemKeys')).importRequest).toBe(importRequest);
+    expect(json((await read('agAgents')).actions)).toEqual([
+      'directory/read',
+      'directory/manage',
+    ]);
+    expect((await read('agAgents')).revision).toBe(4);
+    for (const table of rules)
+      expect(await read(table)).toMatchObject({
+        resourceType: 'settings',
+        resourceId: 'directory',
+      });
+    await migration.up(context);
+    await query
+      .updateTable(roles)
+      .set({ grants: '[]' })
+      .where('id', '=', '1')
+      .execute();
+    await expect(migration.down!(context)).rejects.toThrow(
+      'Authorization data changed',
+    );
+    expect(json((await read(roles)).grants)).toEqual([]);
+  } finally {
+    await fixture.destroy();
+  }
 });

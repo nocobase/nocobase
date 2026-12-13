@@ -32,6 +32,10 @@
     "./restriction-rules": {
       "types": "./src/plugins/restriction-rules/index.ts",
       "import": "./src/plugins/restriction-rules/index.ts"
+    },
+    "./core/access": {
+      "types": "./src/core/access.ts",
+      "import": "./src/core/access.ts"
     }
   },
   "publishConfig": {
@@ -59,6 +63,10 @@
       "./restriction-rules": {
         "types": "./dist/plugins/restriction-rules/index.d.ts",
         "import": "./dist/plugins/restriction-rules/index.js"
+      },
+      "./core/access": {
+        "types": "./dist/core/access.d.ts",
+        "import": "./dist/core/access.js"
       }
     },
     "access": "public"

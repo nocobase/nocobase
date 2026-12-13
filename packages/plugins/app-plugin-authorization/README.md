@@ -689,3 +689,30 @@ Permission Set reads return an opaque `revision`. Editors should send it as `exp
 ## Member assignment upgrade
 
 Member is a direct creation default for person accounts, with editable grants and removable user assignments. Its built-in set cannot be deleted or assigned to audience subjects. Other configured global default sets retain their independent semantics. Upgrade Authentication, Authorization, and Users together with old writers stopped. Apply database tasks before reopening traffic: `202611010001_authorization_explicit_member_assignments` preserves legacy Member access as direct assignments before removing its global assignment. Existing grants and other roles remain intact, and later removal is not reversed on retry. See the Users package’s Member role upgrade checklist for the required application-page changes and backup recovery.
+
+## Upgrading stored authorization data
+
+Stop every replica, worker and scheduled writer before upgrading. Back up the database and keep all nodes stopped until every migration has committed. Never run an old server against rewritten grants. Roll back the migrations before restarting an older version.
+
+Each plugin owns the migration for its resource names. Freeze the old and new identifiers inside the migration file. Import the versioned helper from `@nocobase/app-plugin-authorization/server`. Do not read the running application's registry. For example, a plugin with a private settings collection can use the following migration.
+
+```ts
+import { defineAuthorizationMigrationV1 } from '@nocobase/app-plugin-authorization/server';
+
+const view = { type: 'resource', id: 'reports', action: 'view' };
+export default defineAuthorizationMigrationV1({
+  name: '202612130001_reports_access',
+  journal: 'reportSettings',
+  mappings: [
+    {
+      from: { type: 'settings', id: 'reporting', action: 'read' },
+      to: [view, { type: 'page', id: 'settings.reports', action: 'access' }],
+    },
+  ],
+  humanOnly: [{ type: 'resource', id: 'reports', action: 'delete' }],
+});
+```
+
+Use a private, durable collection with a unique string `key` of at least 128 characters, a JSON `value` and a datetime `updatedAt`. Keep its contents inaccessible to application users. A plugin without settings must supply equivalent storage before this migration. Keep the journal through the rollback window. It records only changed columns. Rollback refuses to overwrite subsequent edits. Resolve conflicts offline and retry. Permission sets get a fresh revision in both directions.
+
+Map each old operation once. Use separate migrations for chained renames. Keep scope names stable and split rules that would span multiple resources beforehand. The helper skips absent optional plugins. It rewrites role grants, format-2 key permissions and object limits, nested metadata permissions, system key import digests, default access, sharing and restriction rules, and agent action lists. Legacy group selections still use the API key plugin's group converter. Page grants never become API access. A structured audit event identifies each affected key and the actions removed for page or human-only access. It contains no key material.

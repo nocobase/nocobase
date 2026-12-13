@@ -1,4 +1,4 @@
-export { actionAccess, pageAccess } from '@nocobase/authorization/core';
+export { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import type { LocalesContribution } from '@nocobase/i18n';
 import type { ServiceProviderLifecycle } from '@nocobase/service-provider';
 import {
