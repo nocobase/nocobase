@@ -1,6 +1,5 @@
 import { RoleTabContent } from './role-tab-content.js';
-import type { Dispatch, SetStateAction } from 'react';
-import { UsersRoundIcon } from 'lucide-react';
+import type { Dispatch, ReactElement, SetStateAction } from 'react';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import {
   ApiClientError,
@@ -34,14 +33,21 @@ import {
 } from 'react-router';
 import {
   type PermissionEditorExtraTab,
+  type PermissionLapsedGrant,
+  type PermissionObjectHint,
   type PermissionValue,
 } from '#components/permission-editor';
 import { permissionChanges } from '#components/permission-editor-model';
 import { Skeleton } from '#components/ui/skeleton';
-import type {
-  AuthorizationContentTab,
-  AuthorizationRoleTabProps,
+import {
+  tabOwnsSurface,
+  type AuthorizationContentTab,
+  type AuthorizationRoleTabProps,
+  type AuthorizationRoleTabSummary,
 } from './extensions.js';
+import { useCan } from '../use-can.js';
+import { lapsedGrants, withoutLapsed } from './lapsed-grants.js';
+import { useRuleHints } from './role-rule-hints.js';
 import { useAuthorizationRevision } from '../use-authorization-revision.js';
 import { RoleMembers, type RoleMemberType } from './role-members.js';
 import {
@@ -130,6 +136,15 @@ interface RoleFormModel {
   reloadConfirm: boolean;
   reload: () => void;
   validationError: string | undefined;
+  /** The role's members, managed apart from the draft; undefined for a role not saved yet. */
+  members: ReactElement | undefined;
+  /** How many members hold the role, once the members have loaded. */
+  memberCount: number | undefined;
+  /** Stored actions nothing declares any more, listed under Business operations. */
+  lapsed: readonly PermissionLapsedGrant[];
+  removeLapsed: (id: string) => void;
+  /** The data rules in effect on each object's table. */
+  objectHints: Readonly<Record<string, readonly PermissionObjectHint[]>>;
 }
 
 /** Loads the routed role and manages the draft, review and save. An application validator can block the review with a message. */
@@ -154,6 +169,8 @@ export function useRoleForm(
       : 'authorization/permissionSets/options',
     {
       keepPreviousData: true,
+      // A new role reads nothing of its own: the catalog below is all it needs, read once, with one error.
+      active: Boolean(sourceKey),
       scopes: sourceKey
         ? [`authorization/permissionSets/${encodeURIComponent(sourceKey)}`]
         : [],
@@ -174,7 +191,7 @@ export function useRoleForm(
     'authorization/permissionSets/options',
   );
   const canCreate = useRolePermission('create');
-  const canUpdate = useRolePermission('update');
+  const canUpdate = useRolePermission('edit');
   const text = useCallback(
     (value: LocalizedText): string =>
       typeof value === 'string'
@@ -211,6 +228,18 @@ export function useRoleForm(
   const [keyConflict, setKeyConflict] = useState(false);
   const labels = usePermissionEditorLabels();
   const settings = useAuthorizationSettings();
+  const objectHints = useRuleHints(
+    useCallback(
+      (key: string, values?: Record<string, unknown>) => t(key, values),
+      [t],
+    ),
+  );
+  const roleTabs = useAllowedRoleTabs();
+  const ownedSurface = useCallback(
+    (surface: string) =>
+      roleTabs.some((tab) => tabOwnsSurface(tab.surfaces, surface)),
+    [roleTabs],
+  );
 
   const workspace = useMemo(
     () =>
@@ -230,9 +259,11 @@ export function useRoleForm(
               t: (key, values) => t(key, values),
             },
             settings.workspace,
+            'role',
+            ownedSurface,
           )
         : undefined,
-    [options.data, app, settings, t],
+    [options.data, app, settings, t, ownedSurface],
   );
   const loaded = useMemo(
     () => (workspace ? draftFromGrants(originalGrants, workspace) : undefined),
@@ -258,14 +289,33 @@ export function useRoleForm(
       }
     >
   >(() => new Map());
+  // Stored actions the catalog no longer declares, and the ones the person removed from the draft.
+  const lapsed = useMemo(
+    () =>
+      options.data && !creating
+        ? lapsedGrants(originalGrants, options.data.data, (resource) =>
+            roleTabs.some((tab) =>
+              grantsOfTypes(
+                [{ resource, actions: [] }],
+                tab.resourceTypes,
+                tab.ownsResource,
+              ).length > 0,
+            ),
+          )
+        : [],
+    [options.data, creating, originalGrants, roleTabs],
+  );
+  const [removedLapsed, setRemovedLapsed] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const grants = useMemo(() => {
     let next = workspace
       ? grantsFromDraft(value, currentFilters, originalGrants, workspace)
       : originalGrants;
     for (const tab of tabDrafts.values())
       next = withTabGrants(next, tab.types, tab.grants, tab.ownsResource);
-    return next;
-  }, [workspace, value, currentFilters, originalGrants, tabDrafts]);
+    return removedLapsed.size ? withoutLapsed(next, removedLapsed) : next;
+  }, [workspace, value, currentFilters, originalGrants, tabDrafts, removedLapsed]);
   const sourceName = source ? text(source.title ?? source.key) : '';
   const defaultName = copyFrom
     ? sourceName
@@ -279,6 +329,7 @@ export function useRoleForm(
     nameDraft !== undefined ||
     keyDraft !== undefined ||
     tabDrafts.size > 0 ||
+    removedLapsed.size > 0 ||
     (creating
       ? Boolean(copyFrom) ||
         value.menus.length > 0 ||
@@ -333,20 +384,64 @@ export function useRoleForm(
     if (nameDraft !== undefined && name.trim() !== defaultName)
       list.push(t('settings.review.renamed', { name: name.trim() }));
     for (const draft of tabDrafts.values()) list.push(...draft.review);
+    for (const grant of lapsed)
+      if (removedLapsed.has(grant.id))
+        list.push(
+          t('settings.review.lapsedRemoved', {
+            name: `${text(grant.object)} · ${grant.label}`,
+          }),
+        );
     // Record filters are edited inside a scope and are not listed one by one.
     if (dirty && !changes.length && !list.length)
       list.push(t('settings.review.other'));
     return list;
-  }, [creating, nameDraft, name, defaultName, dirty, changes, tabDrafts, t]);
+  }, [
+    creating,
+    nameDraft,
+    name,
+    defaultName,
+    dirty,
+    changes,
+    tabDrafts,
+    lapsed,
+    removedLapsed,
+    text,
+    t,
+  ]);
   const tabBadges = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const change of changes)
       counts[change.tab] = (counts[change.tab] ?? 0) + 1;
     for (const [key, draft] of tabDrafts)
       counts['extension:' + key] = draft.review.length;
+    if (removedLapsed.size)
+      counts.objects = (counts.objects ?? 0) + removedLapsed.size;
     return counts;
-  }, [changes, tabDrafts]);
-  const highRisk = changes.some((change) => change.risk === 'high');
+  }, [changes, tabDrafts, removedLapsed]);
+  // What each extension tab reports of itself: its count pill, and its high-risk actions for the review.
+  const [tabSummaries, setTabSummaries] = useState<
+    ReadonlyMap<string, AuthorizationRoleTabSummary>
+  >(() => new Map());
+  const summarize = useCallback(
+    (key: string, summary: AuthorizationRoleTabSummary) =>
+      setTabSummaries((current) => {
+        const previous = current.get(key);
+        if (
+          previous &&
+          previous.enabled === summary.enabled &&
+          previous.total === summary.total &&
+          previous.risky === summary.risky
+        )
+          return current;
+        return new Map(current).set(key, summary);
+      }),
+    [],
+  );
+  const highRisk =
+    changes.some((change) => change.risk === 'high') ||
+    [...tabSummaries.entries()].some(
+      ([key, summary]) => tabDrafts.has(key) && (summary.risky ?? 0) > 0,
+    );
   const memberTypes = useMemo<readonly RoleMemberType[]>(
     () =>
       (options.data?.data.subjectTypes ?? []).map((type) => ({
@@ -356,32 +451,37 @@ export function useRoleForm(
       })),
     [options.data],
   );
-  const roleTabs = useAllowedRoleTabs();
-  // Permission check sits beside Roles, with the member's user picked.
+  // Permission check sits beside Roles, with the member's user picked. Only an unrestricted role may open it, so the
+  // link is offered to nobody else.
+  const inspector = useCan('unrestricted').can;
   const checkHref = useCallback(
     (userId: string) =>
       `${parent.base.slice(0, parent.base.lastIndexOf('/'))}/permission-check?${new URLSearchParams({ user: userId })}`,
     [parent.base],
   );
+  const [memberCount, setMemberCount] = useState<number>();
+  const members =
+    creating || !key || !initial ? undefined : (
+      <RoleMembers
+        permissionSet={key}
+        types={memberTypes}
+        editable={canAssign}
+        checkHref={inspector ? checkHref : undefined}
+        onCount={setMemberCount}
+      />
+    );
+  // A new role keeps every permission tab, extension tabs included; only Members waits until the role exists.
   const extraTabs = useMemo<readonly PermissionEditorExtraTab[]>(() => {
-    if (creating || !key || !initial) return [];
-    const membersTab: PermissionEditorExtraTab = {
-      value: 'members',
-      icon: <UsersRoundIcon aria-hidden />,
-      label: t('settings.members.tab'),
-      content: (
-        <RoleMembers
-          permissionSet={key}
-          types={memberTypes}
-          editable={canAssign}
-          checkHref={checkHref}
-        />
-      ),
-    };
-    if (unrestricted) return [membersTab];
+    if (unrestricted) return [];
     return [
       ...roleTabs.map((tab) => ({
         value: `extension:${tab.key}`,
+        ...(tab.icon
+          ? { icon: <tab.icon aria-hidden className='size-4' /> }
+          : {}),
+        ...(tabSummaries.get(tab.key)
+          ? { count: String(tabSummaries.get(tab.key)!.enabled) }
+          : {}),
         label:
           typeof tab.title === 'string'
             ? tab.title
@@ -395,9 +495,18 @@ export function useRoleForm(
               tab={tab}
               props={{
                 target: 'role',
-                permissionSet: initial,
+                ...(initial ? { permissionSet: initial } : {}),
                 editable: allowed,
                 ceiling: null,
+                lapsed: lapsed.flatMap((grant) =>
+                  grant.tabOwned &&
+                  !removedLapsed.has(grant.id) &&
+                  grantsOfTypes([grant.grant], tab.resourceTypes, tab.ownsResource)
+                    .length
+                    ? [grant.grant]
+                    : [],
+                ),
+                onSummary: (summary) => summarize(tab.key, summary),
                 value: grantsOfTypes(
                   grants,
                   tab.resourceTypes,
@@ -457,16 +566,14 @@ export function useRoleForm(
           </Suspense>
         ),
       })),
-      membersTab,
     ];
   }, [
     unrestricted,
-    creating,
-    key,
     initial,
-    memberTypes,
-    canAssign,
-    checkHref,
+    lapsed,
+    removedLapsed,
+    summarize,
+    tabSummaries,
     roleTabs,
     originalGrants,
     text,
@@ -481,6 +588,7 @@ export function useRoleForm(
     setDraft(undefined);
     setFilters(undefined);
     setTabDrafts(new Map());
+    setRemovedLapsed(new Set());
     setEditingFilter(undefined);
     setSubmitted(false);
     setValidationError(undefined);
@@ -675,6 +783,18 @@ export function useRoleForm(
     reloadConfirm,
     reload,
     validationError,
+    members,
+    memberCount,
+    lapsed: lapsed
+      .filter((grant) => !grant.tabOwned && !removedLapsed.has(grant.id))
+      .map((grant) => ({
+        id: grant.id,
+        label: grant.label,
+        object: text(grant.object),
+      })),
+    removeLapsed: (id) =>
+      setRemovedLapsed((current) => new Set([...current, id])),
+    objectHints,
   };
 }
 

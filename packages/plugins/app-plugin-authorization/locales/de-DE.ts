@@ -20,6 +20,15 @@ const deDE: LocaleResource<typeof enUS> = {
     other: 'Sonstiges',
   },
   options: {
+    roles: {
+      title: 'Rollen & Berechtigungen',
+      view: 'Anzeigen',
+      create: 'Erstellen',
+      edit: 'Bearbeiten',
+      delete: 'Löschen',
+      assign: 'Mitglieder zuweisen',
+      humanOnly: 'Eine Rollenänderung ändert, was ihre Mitglieder tun dürfen; nur eine angemeldete Person darf das.',
+    },
     defaultAndSharing: 'Standarddatenbereich verwenden',
     actions: {
       assign: 'Aufgaben verwalten',

@@ -91,7 +91,7 @@ export function useRoles(
   // Only the bare list opens the first role; any child route, such as New role, keeps its own content.
   const atList = Boolean(matchPath(base || '/', location.pathname));
   const first = roles[0];
-  const canUpdate = useRolePermission('update');
+  const canUpdate = useRolePermission('edit');
   const canDelete = useRolePermission('delete');
   const [action, setAction] = useState<RoleAction>();
   const [editorLocked, setEditorLocked] = useState(false);

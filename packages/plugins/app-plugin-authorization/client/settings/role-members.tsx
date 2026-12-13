@@ -1,6 +1,6 @@
 import { ApiClientError, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, SearchCheckIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import {
   useCallback,
@@ -10,7 +10,6 @@ import {
   type ReactElement,
 } from 'react';
 
-import { useIsPhone } from '#components/data-table/use-is-phone';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -20,21 +19,13 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 import type {
   LocalizedText,
   PermissionSetAssignment,
   SubjectOption,
 } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
-import { SettingsError, SettingsLoading } from './shared.js';
+import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
 
 /** The surface whose subject directory the members tab reads. */
 const SURFACE = 'permissionSets';
@@ -65,13 +56,19 @@ export function RoleMembers({
   types,
   editable,
   checkHref,
+  onCount,
 }: {
   readonly permissionSet: string;
   readonly types: readonly RoleMemberType[];
   /** The person may assign and revoke this role. */
   readonly editable: boolean;
-  /** Where a user's permissions are checked, such as Permission check with the user picked. */
+  /**
+   * Where a user's permissions are checked, such as Permission check with the user picked. Give it only to a person
+   * who may open Permission check, so nobody follows a link to a page that refuses them.
+   */
   readonly checkHref?: ((userId: string) => string) | undefined;
+  /** Told how many members hold the role whenever the list loads. */
+  readonly onCount?: ((count: number) => void) | undefined;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
@@ -150,41 +147,10 @@ export function RoleMembers({
     };
   }, [authz, permissionSet, types, text, attempt]);
 
-  // The other roles each member holds, so a member's permissions read as the sum of their roles. Best effort: a role
-  // whose members cannot be read is left out.
-  const [otherRoles, setOtherRoles] =
-    useState<ReadonlyMap<string, readonly string[]>>();
-  useEffect(() => {
-    if (!members?.length) return;
-    let active = true;
-    void (async () => {
-      const sets = await authz.listPermissionSets().catch(() => []);
-      const byMember = new Map<string, string[]>();
-      await Promise.all(
-        sets
-          .filter((set) => set.key !== permissionSet)
-          .map(async (set) => {
-            const assignments = await authz
-              .listAssignments(set.key)
-              .catch(() => []);
-            for (const assignment of assignments) {
-              const key = subjectKey(assignment.subject);
-              byMember.set(key, [
-                ...(byMember.get(key) ?? []),
-                text(set.title ?? set.key),
-              ]);
-            }
-          }),
-      );
-      if (active) setOtherRoles(byMember);
-    })();
-    return () => {
-      active = false;
-    };
-  }, [authz, members, permissionSet, text]);
-
   const reload = (): void => setAttempt((value) => value + 1);
 
+  // Removing a member takes effect at once, so it is confirmed first.
+  const [confirming, setConfirming] = useState<Member>();
   const remove = async (member: Member): Promise<void> => {
     setRemoving(member.assignment.id);
     try {
@@ -193,8 +159,10 @@ export function RoleMembers({
         type: 'success',
         title: t('settings.members.removed', { name: member.title }),
       });
+      setConfirming(undefined);
       reload();
     } catch (next) {
+      setConfirming(undefined);
       toaster.show({
         type: 'error',
         title: t(
@@ -215,45 +183,39 @@ export function RoleMembers({
       ),
     [members],
   );
+  useEffect(() => {
+    if (members) onCount?.(members.length);
+  }, [members, onCount]);
   const directories = types.filter((type) => type.directory);
-  const phone = useIsPhone(true);
-  // The Type column tells members apart only when they are of more than one kind, such as users and teams.
+  // The type tells members apart only when they are of more than one kind, such as users and teams.
   const showType =
     new Set((members ?? []).map((member) => member.assignment.subject.type))
       .size > 1;
-  const otherRolesOf = (member: Member): ReactElement => (
-    <span className='flex flex-wrap gap-1'>
-      {otherRoles?.get(subjectKey(member.assignment.subject))?.map((role) => (
-        <span
-          key={role}
-          className='rounded bg-muted px-1.5 text-xs leading-5 text-muted-foreground'
-        >
-          {role}
-        </span>
-      ))}
-    </span>
-  );
   const actionsOf = (member: Member): ReactElement | null =>
     (checkHref && member.assignment.subject.type === 'user') || editable ? (
-      <div className='flex flex-wrap items-center gap-2 md:flex-nowrap md:justify-end'>
+      <div className='flex shrink-0 flex-wrap items-center gap-2'>
         {checkHref && member.assignment.subject.type === 'user' && (
-          <Link
-            className='text-sm text-primary underline-offset-4 hover:underline'
-            to={checkHref(member.assignment.subject.id)}
+          <Button
+            variant='outline'
+            size='sm'
+            render={<Link to={checkHref(member.assignment.subject.id)} />}
+            nativeButton={false}
           >
+            <SearchCheckIcon aria-hidden />
             {t('settings.members.checkPermissions')}
-          </Link>
+          </Button>
         )}
         {editable && (
           <Button
             type='button'
-            variant='ghost'
+            variant='outline'
             size='sm'
+            className='text-destructive hover:text-destructive'
             disabled={removing !== undefined}
             aria-label={t('settings.members.removeMember', {
               name: member.title,
             })}
-            onClick={() => void remove(member)}
+            onClick={() => setConfirming(member)}
           >
             {t('settings.members.remove')}
           </Button>
@@ -265,9 +227,17 @@ export function RoleMembers({
   if (!members) return <SettingsLoading />;
   return (
     <div className='flex flex-col gap-3' data-slot='role-members'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='text-sm text-muted-foreground'>
-          {t('settings.members.description', { count: members.length })}
+      <div
+        data-slot='role-members-banner'
+        className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm'
+      >
+        <p className='min-w-0 flex-1 basis-60'>
+          <span className='font-medium'>
+            {t('settings.members.immediateTitle')}
+          </span>{' '}
+          <span className='text-muted-foreground'>
+            {t('settings.members.immediate')}
+          </span>
         </p>
         {editable && directories.length > 0 && (
           <Button type='button' size='sm' onClick={() => setAdding(true)}>
@@ -276,96 +246,54 @@ export function RoleMembers({
           </Button>
         )}
       </div>
-      {members.length === 0 ? (
-        <p className='rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground'>
-          {t('settings.members.empty')}
-        </p>
-      ) : phone ? (
-        // A phone lists each member as a card with its actions under it, so nothing scrolls sideways.
-        <ul
-          className='divide-y rounded-lg border'
-          data-slot='role-member-cards'
-        >
-          {members.map((member) => (
-            <li key={member.assignment.id} className='flex flex-col gap-2 p-3'>
-              <div className='min-w-0'>
-                <div className='font-medium break-words'>{member.title}</div>
-                {member.description && (
-                  <div className='text-xs break-words text-muted-foreground'>
-                    {member.description}
-                  </div>
-                )}
-                {showType && (
-                  <div className='text-xs text-muted-foreground'>
-                    {typeTitle(member.assignment.subject.type)}
-                  </div>
-                )}
-              </div>
-              {otherRoles?.get(subjectKey(member.assignment.subject))
-                ?.length ? (
-                <div className='flex flex-wrap items-center gap-1 text-xs text-muted-foreground'>
-                  {t('settings.members.otherRoles')}:{otherRolesOf(member)}
-                </div>
-              ) : null}
-              {actionsOf(member)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('settings.members.member')}</TableHead>
-              {showType && <TableHead>{t('settings.members.type')}</TableHead>}
-              <TableHead>{t('settings.members.otherRoles')}</TableHead>
-              {(editable || checkHref) && (
-                <TableHead className='text-right'>
-                  <span className='sr-only'>{t('settings.actions')}</span>
-                </TableHead>
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      <div className='min-w-0 overflow-hidden rounded-lg border'>
+        <div className='flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground'>
+          <span>{t('settings.members.assigned')}</span>
+          <span className='tabular-nums'>
+            {t('settings.members.description', { count: members.length })}
+          </span>
+        </div>
+        {members.length === 0 ? (
+          <p className='p-6 text-center text-sm text-muted-foreground'>
+            {t('settings.members.empty')}
+          </p>
+        ) : (
+          <ul className='divide-y' data-slot='role-member-list'>
             {members.map((member) => (
-              <TableRow key={member.assignment.id}>
-                <TableCell>
-                  <div className='font-medium'>{member.title}</div>
-                  {member.description && (
+              <li
+                key={member.assignment.id}
+                data-slot='role-member'
+                className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5'
+              >
+                <span
+                  aria-hidden
+                  className='flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground'
+                >
+                  {member.title.slice(0, 1).toLocaleUpperCase()}
+                </span>
+                <div className='min-w-0 flex-1 basis-40'>
+                  <div className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
+                    <span className='font-medium break-words'>
+                      {member.title}
+                    </span>
+                    {member.description && (
+                      <span className='text-xs break-all text-muted-foreground'>
+                        {member.description}
+                      </span>
+                    )}
+                  </div>
+                  {showType && (
                     <div className='text-xs text-muted-foreground'>
-                      {member.description}
+                      {typeTitle(member.assignment.subject.type)}
                     </div>
                   )}
-                </TableCell>
-                {showType && (
-                  <TableCell className='text-muted-foreground'>
-                    {typeTitle(member.assignment.subject.type)}
-                  </TableCell>
-                )}
-                <TableCell>
-                  {otherRoles?.get(subjectKey(member.assignment.subject))
-                    ?.length ? (
-                    otherRolesOf(member)
-                  ) : (
-                    <span className='text-muted-foreground'>
-                      {otherRoles ? '—' : ''}
-                    </span>
-                  )}
-                </TableCell>
-                {(editable || checkHref) && (
-                  <TableCell className='text-right whitespace-nowrap'>
-                    {actionsOf(member)}
-                  </TableCell>
-                )}
-              </TableRow>
+                </div>
+                {actionsOf(member)}
+              </li>
             ))}
-          </TableBody>
-        </Table>
-      )}
-      {editable && (
-        <p className='text-xs text-muted-foreground'>
-          {t('settings.members.immediate')}
-        </p>
-      )}
+          </ul>
+        )}
+      </div>
       {adding && (
         <AddMembers
           permissionSet={permissionSet}
@@ -376,6 +304,17 @@ export function RoleMembers({
           onAdded={reload}
         />
       )}
+      <ConfirmAction
+        open={confirming !== undefined}
+        title={t('settings.members.removeTitle', {
+          name: confirming?.title ?? '',
+        })}
+        description={t('settings.members.removeHint')}
+        confirmLabel={t('settings.members.remove')}
+        busy={removing !== undefined}
+        onCancel={() => setConfirming(undefined)}
+        onConfirm={() => confirming && void remove(confirming)}
+      />
     </div>
   );
 }

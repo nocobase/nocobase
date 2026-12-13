@@ -1,11 +1,15 @@
 import { AUTHENTICATION_SETTINGS_ID } from '@nocobase/app-plugin-authentication';
 import type { Authorization } from '@nocobase/authorization/core';
 import type { PermissionSetsAuthorizationApi } from '@nocobase/authorization/permission-sets';
-import { AUTHORIZATION_NAMESPACE } from '../shared.js';
+import {
+  AUTHORIZATION_NAMESPACE,
+  LEGACY_ROLE_ACTIONS,
+  ROLES_PAGE_ID,
+  ROLES_RESOURCE_ID,
+} from '../shared.js';
 import type { AuthorizationExtensionHost } from './host.js';
 import type { SettingsAuthorizationApi } from './settings.js';
 import { AUTHORIZATION_SETTINGS_SECTION } from './ui.js';
-import { PERMISSION_SETS_SETTINGS } from './route-kit.js';
 
 const text = (key: string) => ({ key, ns: AUTHORIZATION_NAMESPACE });
 const action = (name: string) => ({
@@ -23,14 +27,38 @@ export function installAuthorizationAdministration(
     SettingsAuthorizationApi &
     PermissionSetsAuthorizationApi,
 ): void {
-  authz.settings.add({
-    id: PERMISSION_SETS_SETTINGS,
-    title: text('options.settings.permission-sets'),
-    actions: ['read', 'create', 'update', 'delete', 'assign'].map(action),
+  // Changing a role changes what its members may do, so no credential nor agent may hold any of these, and every write
+  // is high risk. The former settings item is an alias, so checks written against it keep their meaning.
+  const humanOnly = text('options.roles.humanOnly');
+  const write = { requires: ['view'], humanOnly, risk: 'high' } as const;
+  authz.resources.define({
+    id: ROLES_RESOURCE_ID,
+    surface: 'settings',
+    title: text('options.roles.title'),
+    usedOn: [ROLES_PAGE_ID],
+    humanOnly,
+    legacyAliases: [
+      {
+        type: 'settings',
+        id: 'authorization.permission-sets',
+        actions: LEGACY_ROLE_ACTIONS,
+      },
+    ],
+    actions: {
+      view: {
+        title: text('options.roles.view'),
+        humanOnly,
+        defaultFor: [ROLES_PAGE_ID],
+      },
+      create: { title: text('options.roles.create'), ...write },
+      edit: { title: text('options.roles.edit'), ...write },
+      delete: { title: text('options.roles.delete'), ...write },
+      assign: { title: text('options.roles.assign'), ...write },
+    },
   });
-  // Permission sets lead the section; rule plugins follow.
+  // Roles lead the section; rule plugins follow.
   authz.ui.place(
-    { type: 'settings', id: PERMISSION_SETS_SETTINGS },
+    { type: 'resource', id: ROLES_RESOURCE_ID },
     { section: AUTHORIZATION_SETTINGS_SECTION, order: 0 },
   );
   // Reading the Authentication settings. The authentication plugin owns the page and the route; it cannot

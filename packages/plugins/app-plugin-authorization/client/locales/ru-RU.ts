@@ -63,6 +63,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     other: 'Прочее',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Использовать область данных по умолчанию',
     actions: {
       assign: 'Управлять назначениями',

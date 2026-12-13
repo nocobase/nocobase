@@ -3,18 +3,18 @@ import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
   auditOperationName,
   submitSettingsMutation,
-  requireSettings,
   AUTHORIZATION_API_TAGS as tags,
   PermissionSetParams,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
+  ROLES_RESOURCE_ID,
+  ROLE_ACTIONS,
   settingsRouteError,
   settingsSubmission,
   notFound,
   setsCollection,
   protectedDescription,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
@@ -35,23 +35,23 @@ const authorizationDeletePermissionSet: AppApiRouteContribution<AppPluginApplica
 
     return new Hono().onError(settingsRouteError()).delete(
       '/authorization/permissionSets/:key',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
       settingsSubmission(container),
       describeAudit({
         operationName: auditOperationName('deletePermissionSet'),
         action: 'delete',
-        resource: `settings:${PERMISSION_SETS_SETTINGS}`,
+        resource: `resource:${ROLES_RESOURCE_ID}`,
         target: (context) => ({
           collection: setsCollection,
           key: context.req.param('key'),
         }),
       }),
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'delete'),
+      roleGuard('delete'),
       describeRoute({
         tags,
         summary: 'Delete a Permission Set',
         operationId: 'authorizationDeletePermissionSet',
-        description: `${protectedDescription} Requires \`settings:authorization.permission-sets\` \`delete\`.`,
+        description: `${protectedDescription} Requires \`resource:authorization.roles\` \`delete\` and a signed-in session; API keys are refused.`,
         responses: {
           204: emptyResponse('The Permission Set was deleted.'),
           ...apiErrorResponses,
@@ -82,11 +82,7 @@ const authorizationDeletePermissionSet: AppApiRouteContribution<AppPluginApplica
             return null;
           },
           () =>
-            requireSettings(
-              context.var.authz,
-              PERMISSION_SETS_SETTINGS,
-              'read',
-            ),
+            context.var.authz.require(ROLE_ACTIONS.view),
         );
         return context.body(null, 204);
       },

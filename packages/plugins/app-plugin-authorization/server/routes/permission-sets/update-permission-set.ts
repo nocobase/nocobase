@@ -3,14 +3,15 @@ import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
   auditOperationName,
   submitSettingsMutation,
-  requireSettings,
   AUTHORIZATION_API_TAGS as tags,
   PermissionSetParams,
   PermissionSetSchema,
   UpdatePermissionSetBody,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
+  ROLES_RESOURCE_ID,
+  ROLE_ACTIONS,
   settingsRouteError,
   settingsSubmission,
   notFound,
@@ -20,7 +21,6 @@ import {
   permissionSetInput,
   setsCollection,
   protectedDescription,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
@@ -42,12 +42,12 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
 
     return new Hono().onError(settingsRouteError()).patch(
       '/authorization/permissionSets/:key',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
       settingsSubmission(container),
       describeAudit({
         operationName: auditOperationName('updatePermissionSet'),
         action: 'update',
-        resource: `settings:${PERMISSION_SETS_SETTINGS}`,
+        resource: `resource:${ROLES_RESOURCE_ID}`,
         target: (context) => ({
           collection: setsCollection,
           key: context.req.param('key'),
@@ -64,12 +64,12 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
           };
         },
       }),
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'update'),
+      roleGuard('edit'),
       describeRoute({
         tags,
         summary: 'Update a Permission Set',
         operationId: 'authorizationUpdatePermissionSet',
-        description: `Changes only the fields the body names: \`key\` renames the set, \`title: null\` clears its title and \`grants\` replaces every grant. A protected set cannot be renamed. ${protectedDescription} Requires \`settings:authorization.permission-sets\` \`update\`.`,
+        description: `Changes only the fields the body names: \`key\` renames the set, \`title: null\` clears its title and \`grants\` replaces every grant. A protected set cannot be renamed. ${protectedDescription} Requires \`resource:authorization.roles\` \`edit\` and a signed-in session; API keys are refused.`,
         responses: {
           200: dataResponse(PermissionSetSchema),
           ...apiErrorResponses,
@@ -143,11 +143,7 @@ const authorizationUpdatePermissionSet: AppApiRouteContribution<AppPluginApplica
             );
           },
           () =>
-            requireSettings(
-              context.var.authz,
-              PERMISSION_SETS_SETTINGS,
-              'read',
-            ),
+            context.var.authz.require(ROLE_ACTIONS.view),
         );
         return context.json({ data });
       },

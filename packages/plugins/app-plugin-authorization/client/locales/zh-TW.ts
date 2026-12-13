@@ -24,6 +24,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     other: '其他',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: '使用預設資料範圍',
     actions: {
       assign: '管理作業',

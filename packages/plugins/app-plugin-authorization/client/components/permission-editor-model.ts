@@ -75,6 +75,8 @@ export interface PermissionAction {
 export interface PermissionObject {
   readonly id: string;
   readonly label: string;
+  /** The internal id shown with "Show permission IDs", such as `resource:orders`. */
+  readonly code?: string | undefined;
   readonly description?: string | undefined;
   /** The heading it is listed under, such as the plugin or module that registers it. */
   readonly group?: string | undefined;
@@ -91,11 +93,20 @@ export interface PermissionObject {
 export interface PermissionSettingsPage {
   readonly id: string;
   readonly label: string;
+  /** The internal ids shown with "Show permission IDs", such as the page id it opens. */
+  readonly code?: string | undefined;
   readonly description?: string | undefined;
   /** The settings category it is listed under, such as Account and permissions. */
   readonly group?: string | undefined;
   /** The settings objects the page uses; several are listed under their own labels. */
   readonly objects: readonly PermissionObject[];
+  /**
+   * Objects shown with the page only for reference (`usedOn: { page, linkPage: false }`), such as a policy of
+   * personal settings: their actions work without opening the page, so no "page not open" warning is raised.
+   */
+  readonly unlinked?: readonly string[] | undefined;
+  /** A capability with no settings page of its own: it has actions and no Open page entry. */
+  readonly standalone?: boolean | undefined;
 }
 
 /** Objects a page uses, by object id. Only for reference tags and the empty-page warning; it grants nothing. */
@@ -110,6 +121,8 @@ export interface PermissionMenuUses {
 export interface PermissionMenuNode {
   readonly id: string;
   readonly label: string;
+  /** The internal id shown with "Show permission IDs", such as the page id it stores. */
+  readonly code?: string | undefined;
   readonly description?: string | undefined;
   /** Every signed-in user sees it; the checkbox is fixed. The string explains why. */
   readonly public?: boolean | string | undefined;

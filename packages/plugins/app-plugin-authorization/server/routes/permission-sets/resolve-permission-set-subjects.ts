@@ -6,11 +6,10 @@ import {
   SubjectOptionSchema,
   SubjectTypeParams,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
   settingsRouteError,
   subjectDirectory,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { z } from 'zod';
 import {
@@ -29,14 +28,14 @@ const authorizationResolvePermissionSetSubjects: AppApiRouteContribution<AppPlug
 
     return new Hono().onError(settingsRouteError()).post(
       '/authorization/permissionSets/subjects/:type/resolve',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
 
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'read'),
+      roleGuard('view'),
       describeRoute({
         tags,
         summary: `Resolve subjects by id for permission set settings`,
         operationId: 'authorizationResolvePermissionSetSubjects',
-        description: `The titles of up to 100 subjects of \`type\`, for displaying stored assignments or rules. An id that names no subject is left out. Requires \`settings:authorization.permission-sets\` \`read\`.`,
+        description: `The titles of up to 100 subjects of \`type\`, for displaying stored assignments or rules. An id that names no subject is left out. Requires \`resource:authorization.roles\` \`view\` and a signed-in session; API keys are refused.`,
         responses: {
           200: dataResponse(z.array(SubjectOptionSchema)),
           ...apiErrorResponses,

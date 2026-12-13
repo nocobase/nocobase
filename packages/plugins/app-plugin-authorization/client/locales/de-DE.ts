@@ -24,6 +24,7 @@ const deDE: LocaleResource<typeof enUS> = {
     other: 'Sonstiges',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Standarddatenbereich verwenden',
     actions: {
       assign: 'Aufgaben verwalten',

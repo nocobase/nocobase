@@ -39,6 +39,7 @@ describe('@nocobase/app-plugin-authorization database', () => {
     ).resolves.toMatchObject([
       { name: '202608210001_create_permission_set_tables' },
       { name: '202610150001_authorization_permission_set_revision' },
+      { name: '202612140001_authorization_role_grants' },
     ]);
     await expect(validateSeeds(seedsDirectory)).resolves.toMatchObject([
       {
@@ -153,6 +154,60 @@ describeMigration('202610150001_authorization_permission_set_revision', {
     await expectCollection('authorizationPermissionSets').not.toHaveField(
       'revision',
     );
+  },
+});
+
+// Role administration moves from the former settings item to its resource and page, and back on rollback.
+const legacyRoleGrants = [
+  {
+    resource: { type: 'settings', id: 'authorization.permission-sets' },
+    actions: [{ action: 'read' }, { action: 'update' }, { action: 'assign' }],
+  },
+];
+describeMigration('202612140001_authorization_role_grants', {
+  sources: [pluginMigrations('app-plugin-authorization')],
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('authorizationPermissionSets')
+      .values({
+        id: 'role-admin',
+        key: 'role-admin',
+        grants: JSON.stringify(legacyRoleGrants),
+        title: null,
+        revision: 'initial',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .execute();
+  },
+  up: async ({ connection }) => {
+    const row = await connection.query
+      .selectFrom('authorizationPermissionSets')
+      .select(['grants'])
+      .where('key', '=', 'role-admin')
+      .executeTakeFirstOrThrow();
+    const grants: unknown =
+      typeof row.grants === 'string' ? JSON.parse(row.grants) : row.grants;
+    expect(grants).toEqual([
+      {
+        resource: { type: 'resource', id: 'authorization.roles' },
+        actions: [{ action: 'view' }, { action: 'edit' }, { action: 'assign' }],
+      },
+      {
+        resource: { type: 'page', id: 'settings.roles' },
+        actions: [{ action: 'access' }],
+      },
+    ]);
+  },
+  down: async ({ connection }) => {
+    const row = await connection.query
+      .selectFrom('authorizationPermissionSets')
+      .select(['grants'])
+      .where('key', '=', 'role-admin')
+      .executeTakeFirstOrThrow();
+    const grants: unknown =
+      typeof row.grants === 'string' ? JSON.parse(row.grants) : row.grants;
+    expect(grants).toEqual(legacyRoleGrants);
   },
 });
 

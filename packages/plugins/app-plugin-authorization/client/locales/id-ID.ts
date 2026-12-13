@@ -24,6 +24,7 @@ const idID: LocaleResource<typeof enUS> = {
     other: 'Lainnya',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Gunakan cakupan data default',
     actions: {
       assign: 'Kelola tugas',

@@ -5,10 +5,9 @@ import {
   AUTHORIZATION_API_TAGS as tags,
   authorizationOptions,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
   settingsRouteError,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import {
   apiErrorResponses,
@@ -24,15 +23,15 @@ const authorizationListPermissionSetOptions: AppApiRouteContribution<AppPluginAp
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/permissionSets/options',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
 
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'read'),
+      roleGuard('view'),
       describeRoute({
         tags,
         summary: 'List what a Permission Set can grant',
         operationId: 'authorizationListPermissionSetOptions',
         description:
-          'The workspace catalogue: sections, subsections and the grantable resources in each, with the subject types, record access definitions and collections the Permission Set settings page offers. Requires `settings:authorization.permission-sets` `read`.',
+          'The workspace catalogue: sections, subsections and the grantable resources in each, with the subject types, record access definitions and collections the Permission Set settings page offers. Requires `resource:authorization.roles` `view` and a signed-in session; API keys are refused.',
         responses: {
           200: dataResponse(AuthorizationOptionsSchema),
           ...apiErrorResponses,

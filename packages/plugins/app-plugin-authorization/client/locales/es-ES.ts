@@ -49,6 +49,7 @@ const esES: LocaleResource<typeof enUS> = {
     other: 'Otro',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Usar alcance de datos predeterminado',
     actions: {
       assign: 'Administrar asignaciones',

@@ -7,11 +7,10 @@ import {
   ListPermissionSetsQuery,
   PermissionSetSchema,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
   settingsRouteError,
   summarize,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import {
   ApiError,
@@ -31,15 +30,15 @@ const authorizationListPermissionSets: AppApiRouteContribution<AppPluginApplicat
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/permissionSets',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
 
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'read'),
+      roleGuard('view'),
       describeRoute({
         tags,
         summary: 'List Permission Sets',
         operationId: 'authorizationListPermissionSets',
         description:
-          'Every Permission Set, or with `subjectType` and `subjectId` (given together) only the sets that subject holds, including the default sets every subject holds. A bounded configuration list: it is not paged. Requires `settings:authorization.permission-sets` `read`.',
+          'Every Permission Set, or with `subjectType` and `subjectId` (given together) only the sets that subject holds, including the default sets every subject holds. A bounded configuration list: it is not paged. Requires `resource:authorization.roles` `view` and a signed-in session; API keys are refused.',
         responses: {
           200: listResponse(PermissionSetSchema, TotalMetaSchema),
           ...apiErrorResponses,

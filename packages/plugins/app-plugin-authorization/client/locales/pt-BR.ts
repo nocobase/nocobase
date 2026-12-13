@@ -50,6 +50,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     other: 'Outros',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Usar escopo de dados padrão',
     actions: {
       assign: 'Gerenciar atribuições',

@@ -8,7 +8,6 @@ import type {
   PermissionMenuNode,
   PermissionMenuUses,
   PermissionObject,
-  PermissionRisk,
   PermissionScopeOption,
   PermissionScopeSlot,
   PermissionSettingsPage,
@@ -108,59 +107,10 @@ export function permissionFilterFieldLabel(
     : field;
 }
 
-/** User management is not in the server catalog; its actions are fixed by the Users pages. */
-const USER_ACTIONS: CatalogResource['actions'] = [
-  { name: 'read', title: { key: 'settings.readUsers' } },
-  { name: 'create', title: { key: 'settings.createUsers' } },
-  { name: 'update', title: { key: 'settings.updateUsers' } },
-  { name: 'disable', title: { key: 'settings.disable' } },
-  { name: 'enable', title: { key: 'settings.enable' } },
-  { name: 'revoke-sessions', title: { key: 'settings.revokeSessions' } },
-  { name: 'assign-role', title: { key: 'settings.assignRole' } },
-];
-
-// Show all account locks on keys without adding new grants to the role editor.
-const usersNamespace = '@nocobase/app-plugin-users';
-const KEY_USER_ACTIONS: CatalogResource['actions'] = [
-  ...USER_ACTIONS,
-  { name: 'invite', title: { key: 'invitations.invite', ns: usersNamespace } },
-  { name: 'delete', title: { key: 'management.delete', ns: usersNamespace } },
-  {
-    name: 'reset-password',
-    title: { key: 'management.resetPassword', ns: usersNamespace },
-  },
-];
-
-/**
- * Actions that let a holder change what others, or they themselves, may do. The server does not limit a holder to
- * the permissions they already have, so they are never turned on automatically and the object explains why.
- */
-/**
- * The Roles and permissions page's own settings, named as its tabs name them rather than by the resource titles their
- * packages register for the API, such as "Permission Sets".
- */
-const SETTINGS_TITLES: Readonly<Record<string, string>> = {
-  'settings:authorization.permission-sets': 'settings.roles',
-  'settings:authorization.default-access': 'settings.defaultAccess.title',
-  'settings:authorization.sharing-rules': 'settings.sharingRules.title',
-  'settings:authorization.restriction-rules': 'settings.restrictionRules.title',
-};
-
-const ESCALATION: Readonly<
-  Record<string, Readonly<Record<string, PermissionRisk>>>
-> = {
-  'settings:authorization.permission-sets': {
-    create: 'high',
-    update: 'high',
-    delete: 'high',
-    assign: 'high',
-  },
-  'user:*': {
-    read: 'sensitive',
-    'assign-role': 'high',
-    'revoke-sessions': 'sensitive',
-    disable: 'sensitive',
-  },
+/** Objects whose actions change what others may do: their notice explains why, once any action is on. */
+const ESCALATION_NOTICES: Readonly<Record<string, string>> = {
+  'resource:users': 'settings.escalation.users',
+  'resource:authorization.roles': 'settings.escalation.roles',
 };
 
 const BASIC_ACTIONS = new Set([
@@ -191,8 +141,27 @@ const resourceKey = permissionObjectId;
 
 /** The workspace section plugins place their businesses in. */
 const BUSINESS_SECTION = 'business';
-/** Composite resources: the application's own businesses, which it selects with their scopes. */
-const COMPOSITE_TYPE = 'composite';
+/**
+ * A registered resource as the editor lists it: every action, and for unified resources the actions each one needs
+ * (a composite's `requires` names pages instead, so it is left to `defaultFor`).
+ */
+function catalogEntry(
+  resource: CatalogResource,
+): PermissionWorkspaceSelection['business'][number] {
+  const requires = Object.fromEntries(
+    resource.type === 'resource'
+      ? resource.actions.flatMap((action) =>
+          action.requires?.length ? [[action.name, action.requires]] : [],
+        )
+      : [],
+  );
+  return {
+    type: resource.type,
+    id: resource.id,
+    actions: resource.actions.map((action) => action.name),
+    ...(Object.keys(requires).length ? { requires } : {}),
+  };
+}
 
 function routeResources(
   route: AppClientRegisteredRoute,
@@ -244,7 +213,10 @@ export function permissionWorkspace(
   titles: PagePermissionTitles,
   words: PermissionWorkspaceText,
   selection: PermissionWorkspaceSelection,
-  target: 'role' | 'apiKey' = 'role',
+  // Kept for callers; credentials and roles read the same catalog, the key editor trims it afterwards.
+  _target: 'role' | 'apiKey' = 'role',
+  /** Surfaces an extension tab owns, such as a portal's: their resources are the tab's to list. */
+  ownedSurface: (surface: string) => boolean = () => false,
 ): PermissionWorkspace {
   const { text, t } = words;
   const catalog = new Map<string, CatalogResource>();
@@ -252,7 +224,10 @@ export function permissionWorkspace(
   for (const section of source.sections)
     for (const sub of section.subsections)
       for (const resource of sub.resources)
-        if (!catalog.has(resourceKey(resource))) {
+        if (
+          !catalog.has(resourceKey(resource)) &&
+          !(resource.surface !== undefined && ownedSurface(resource.surface))
+        ) {
           catalog.set(resourceKey(resource), resource);
           subsectionTitles.set(resourceKey(resource), sub.title);
         }
@@ -460,6 +435,7 @@ export function permissionWorkspace(
     return {
       id: key,
       label: text(resource.title),
+      code: key,
       ...(group ? { group: text(group) } : {}),
       actions,
     };
@@ -475,9 +451,8 @@ export function permissionWorkspace(
     objects.push(object);
     objectIds.add(object.id);
   }
-  // A plugin's own businesses, placed under Business, are listed whether or not the application selects them: the
-  // application reads what is registered rather than keeping a list of the plugins' actions. Composites stay the
-  // application's to select, with their scopes. A business the application selects is its to decide, even when its
+  // Every business registered under Business is listed, as the server declares it: the application keeps no list of
+  // the plugins' actions. A deprecated `workspace` selection still decides the businesses it names, even when its
   // entry shows no action, which is how it hides one.
   const selected = new Set(selection.business.map(resourceKey));
   for (const section of source.sections)
@@ -486,20 +461,13 @@ export function permissionWorkspace(
         for (const resource of sub.resources) {
           const key = resourceKey(resource);
           if (
+            !catalog.has(key) ||
             selected.has(key) ||
             objectIds.has(key) ||
-            resource.type === COMPOSITE_TYPE ||
             !resource.actions.length
           )
             continue;
-          const object = businessObject(
-            {
-              type: resource.type,
-              id: resource.id,
-              actions: resource.actions.map((action) => action.name),
-            },
-            resource,
-          );
+          const object = businessObject(catalogEntry(resource), resource);
           if (!object) continue;
           objects.push(object);
           objectIds.add(key);
@@ -527,39 +495,23 @@ export function permissionWorkspace(
       resource.type === 'resource'
     ) {
       const object = businessObject(
-        {
-          type: resource.type,
-          id: resource.id,
-          actions: catalogResource.actions.map((action) => action.name),
-          requires: Object.fromEntries(
-            catalogResource.actions.flatMap((action) =>
-              action.requires ? [[action.name, action.requires]] : [],
-            ),
-          ),
-        },
+        catalogEntry(catalogResource),
         catalogResource,
       );
       if (!object) return undefined;
-      const settings =
-        resource.id === 'users'
-          ? { ...object, notice: t('settings.escalation.users') }
-          : object;
+      const notice = ESCALATION_NOTICES[key];
+      const settings = notice ? { ...object, notice: t(notice) } : object;
       settingsObjects.push(settings);
       return settings;
     }
     const available: CatalogResource['actions'] =
-      resource.type === 'user'
-        ? target === 'apiKey'
-          ? KEY_USER_ACTIONS
-          : USER_ACTIONS
-        : (catalogResource?.actions ?? []);
+      catalogResource?.actions ?? [];
     if (!available.length) return undefined;
     const viewName =
       resource.action &&
       (available.some((action) => action.name === resource.action)
         ? resource.action
         : available[0]?.name);
-    const risks = ESCALATION[key] ?? {};
     const actions: PermissionAction[] = [];
     for (const action of [
       ...available.filter((item) => item.name === viewName),
@@ -567,7 +519,7 @@ export function permissionWorkspace(
     ]) {
       const id = permissionRowId(resource, action.name);
       const isView = action.name === viewName;
-      const risk = risks[action.name] ?? action.risk;
+      const risk = action.risk;
       actions.push({
         id,
         label: text(action.title),
@@ -601,16 +553,11 @@ export function permissionWorkspace(
     }
     const object: PermissionObject = {
       id: key,
-      label: SETTINGS_TITLES[key]
-        ? t(SETTINGS_TITLES[key])
-        : text(catalogResource?.title ?? { key: 'settings.userPermissions' }),
+      label: text(catalogResource?.title ?? resource.id),
+      code: key,
       actions,
-      ...(ESCALATION[key]
-        ? {
-            notice: t(
-              `settings.escalation.${resource.type === 'user' ? 'users' : 'roles'}`,
-            ),
-          }
+      ...(ESCALATION_NOTICES[key]
+        ? { notice: t(ESCALATION_NOTICES[key]) }
         : {}),
     };
     settingsObjects.push(object);
@@ -629,6 +576,7 @@ export function permissionWorkspace(
     return {
       id: `page:${page}`,
       label,
+      code: `page:${page}`,
       actions: [{ id, label: t('settings.openPage'), view: true }],
     };
   };
@@ -717,7 +665,7 @@ export function permissionWorkspace(
     if (pages.length) {
       pages.forEach((page) => seenPages.add(page));
       menuPages.set(id, pages);
-      return { id, label, ...(uses ? { uses } : {}) };
+      return { id, label, code: pages.join(' · '), ...(uses ? { uses } : {}) };
     }
     // A page guarded by a business action opens with that object's View.
     const guard = resources[0];
@@ -769,6 +717,8 @@ export function permissionWorkspace(
   // settings page has no menu checkbox: it shows in the sidebar while the action that opens it is on.
   const settings: PermissionSettingsPage[] = [];
   const settingsByPage = new Map<string, CatalogResource[]>();
+  /** Resources a page lists only for reference: they work without the page. */
+  const unlinkedByPage = new Map<string, Set<string>>();
   for (const resource of catalog.values()) {
     if (resource.type !== 'resource' || resource.surface !== 'settings')
       continue;
@@ -777,6 +727,11 @@ export function permissionWorkspace(
       const linked = settingsByPage.get(page) ?? [];
       linked.push(resource);
       settingsByPage.set(page, linked);
+      if (typeof link !== 'string' && link.linkPage === false) {
+        const unlinked = unlinkedByPage.get(page) ?? new Set<string>();
+        unlinked.add(resourceKey(resource));
+        unlinkedByPage.set(page, unlinked);
+      }
     }
   }
   for (const category of pageCatalog.settings) {
@@ -787,22 +742,7 @@ export function permissionWorkspace(
       const label = text(
         navigationTitle(module.route, titles) ?? module.route.name,
       );
-      const inferred = routeResources(module.route, false);
-      const composites = selection.settingsComposites?.[module.route.name];
-      const resources = composites
-        ? [
-            ...inferred.filter((resource) => resource.type !== 'composite'),
-            ...composites.map((item) => ({
-              ...item,
-              type: 'composite',
-              action:
-                inferred.find(
-                  (resource) =>
-                    resource.type === 'composite' && resource.id === item.id,
-                )?.action ?? 'view',
-            })),
-          ]
-        : inferred;
+      const resources = routeResources(module.route, false);
       const pages = resources
         .filter((resource) => resource.type === 'page')
         .map((resource) => resource.id)
@@ -821,24 +761,45 @@ export function permissionWorkspace(
           const object = settingsObject(resource);
           return object ? [object] : [];
         });
-      const related = (module.route.navigation?.relatedSettings ?? []).flatMap(
-        (id) => {
-          const object = settingsObject({ type: 'settings', id });
-          return object ? [object] : [];
-        },
-      );
-      const pageObjectsUsed = [...pageObjects, ...used, ...related].filter(
+      const pageObjectsUsed = [...pageObjects, ...used].filter(
         (object, index, all) =>
           all.findIndex((item) => item.id === object.id) === index,
       );
       if (!pageObjectsUsed.length) continue;
+      const unlinked = pages.flatMap((page) => [
+        ...(unlinkedByPage.get(page) ?? []),
+      ]);
       settings.push({
         id: `admin:${module.route.packageName}:${module.route.name}`,
         label,
         group,
+        code: module.route.path,
         objects: pageObjectsUsed,
+        ...(unlinked.length ? { unlinked } : {}),
       });
     }
+  }
+  // Settings capabilities no settings page uses, such as an index rebuild run from elsewhere: listed last, with their
+  // actions only, so every settings permission can be set and is counted.
+  const onSettingsPages = new Set(
+    settings.flatMap((page) => page.objects.map((object) => object.id)),
+  );
+  const standaloneGroup = t('settings.permissionEditor.noSettingsPage');
+  for (const resource of catalog.values()) {
+    const settingsResource =
+      resource.type === 'settings' ||
+      (resource.type === 'resource' && resource.surface === 'settings');
+    if (!settingsResource || onSettingsPages.has(resourceKey(resource)))
+      continue;
+    const object = settingsObject({ type: resource.type, id: resource.id });
+    if (!object) continue;
+    settings.push({
+      id: `standalone:${resourceKey(resource)}`,
+      label: object.label,
+      group: standaloneGroup,
+      objects: [object],
+      standalone: true,
+    });
   }
 
   // Pages no menu reaches, such as overlays with a grant of their own.
@@ -859,6 +820,7 @@ export function permissionWorkspace(
         const uses = usesOf([route], [page]);
         outside.push({
           id,
+          code: page,
           label: text(
             pageTitles.get(page) ??
               t('settings.unnamedPage', { path: route.path }),

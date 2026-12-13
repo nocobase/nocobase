@@ -1,6 +1,8 @@
 import { FeedbackForm } from '#components/feedback-form';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
+import { ShieldIcon, UsersRoundIcon } from 'lucide-react';
+import { cn } from 'cn';
 import { useParams, useSearchParams } from 'react-router';
 import { Badge } from '#components/ui/badge';
 import { PermissionEditor } from '@nocobase/app-plugin-authorization/client/permission-editor';
@@ -60,7 +62,69 @@ function RoleEditor(): ReactElement {
     reloadConfirm,
     reload,
     validationError,
+    members,
+    memberCount,
+    lapsed,
+    removeLapsed,
+    objectHints,
   } = useRoleForm(t);
+  // Permissions are a draft saved together; members take effect at once. A new role has no members yet.
+  const [section, setSection] = useState<'permissions' | 'members'>(
+    'permissions',
+  );
+  const showMembers = section === 'members' && members !== undefined;
+  const sections = members !== undefined && (
+    <div
+      role='tablist'
+      aria-label={t('settings.roleSections')}
+      data-slot='role-sections'
+      className='inline-flex max-w-full shrink-0 flex-wrap gap-1 rounded-lg border bg-muted/60 p-1'
+    >
+      {(['permissions', 'members'] as const).map((item) => (
+        <button
+          key={item}
+          type='button'
+          role='tab'
+          aria-selected={section === item}
+          data-slot='role-section'
+          className={cn(
+            'inline-flex min-h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            section === item && 'bg-background text-foreground shadow-sm',
+          )}
+          onClick={() => setSection(item)}
+        >
+          {item === 'permissions' ? (
+            <ShieldIcon aria-hidden className='size-4' />
+          ) : (
+            <UsersRoundIcon aria-hidden className='size-4' />
+          )}
+          {t(
+            item === 'permissions'
+              ? 'settings.sectionPermissions'
+              : 'settings.members.tab',
+          )}
+          <span
+            className={cn(
+              'rounded-full px-1.5 text-xs leading-5 font-normal tabular-nums',
+              item === 'permissions'
+                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                : 'bg-primary/10 text-primary',
+            )}
+          >
+            {item === 'permissions'
+              ? dirty && allowed
+                ? t('settings.sectionUnsaved', {
+                    count: changes.length + notes.length,
+                  })
+                : t('settings.sectionDraft')
+              : memberCount === undefined
+                ? t('settings.sectionInstant')
+                : t('settings.sectionInstantCount', { count: memberCount })}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
   const header = (
     <div className='flex flex-col gap-3'>
       {creating ? (
@@ -106,7 +170,7 @@ function RoleEditor(): ReactElement {
           </div>
         </div>
       ) : (
-        <div className='flex items-start gap-3'>
+        <div className='flex flex-wrap items-start justify-between gap-3'>
           <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
             <h2 className='min-w-0 text-lg font-semibold break-words'>
               {name}
@@ -122,6 +186,7 @@ function RoleEditor(): ReactElement {
               <Badge variant='outline'>{t('settings.protected')}</Badge>
             ) : null}
           </div>
+          {sections}
         </div>
       )}
       {initial?.protection && !unrestricted && (
@@ -178,9 +243,18 @@ function RoleEditor(): ReactElement {
                 {validationError}
               </p>
             )}
+            {showMembers && (
+              <div className='flex flex-col gap-3 px-4 pt-3 pb-4'>
+                {header}
+                {members}
+              </div>
+            )}
             <PermissionEditor
-              tabVariant='folder'
-              className='rounded-none border-0 bg-transparent'
+              tabVariant='line'
+              className={cn(
+                'rounded-none border-0 bg-transparent',
+                showMembers && 'hidden',
+              )}
               menus={workspace?.menus ?? []}
               objects={objects}
               settings={workspace?.settings ?? []}
@@ -207,6 +281,9 @@ function RoleEditor(): ReactElement {
               menuDefaults={workspace?.menuDefaults}
               tabs={extraTabs}
               tabBadges={tabBadges}
+              objectHints={objectHints}
+              lapsed={lapsed}
+              onRemoveLapsed={readOnly ? undefined : removeLapsed}
             />
           </FeedbackForm>
         )

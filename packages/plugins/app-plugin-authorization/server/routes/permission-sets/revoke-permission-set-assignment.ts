@@ -6,13 +6,13 @@ import {
   AUTHORIZATION_API_TAGS as tags,
   AssignmentParams,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
+  ROLES_RESOURCE_ID,
   settingsRouteError,
   setsCollection,
   assignmentsCollection,
   protectedDescription,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { describeAudit } from '@nocobase/audit';
 import {
@@ -33,12 +33,12 @@ const authorizationRevokePermissionSetAssignment: AppApiRouteContribution<AppPlu
 
     return new Hono().onError(settingsRouteError()).delete(
       '/authorization/permissionSets/:key/assignments/:assignmentId',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
 
       describeAudit({
         operationName: auditOperationName('unassignPermissionSet'),
         action: 'assign',
-        resource: `settings:${PERMISSION_SETS_SETTINGS}`,
+        resource: `resource:${ROLES_RESOURCE_ID}`,
         target: (context) => ({
           source: { collection: setsCollection, key: context.req.param('key') },
           targets: [
@@ -49,12 +49,12 @@ const authorizationRevokePermissionSetAssignment: AppApiRouteContribution<AppPlu
           ],
         }),
       }),
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'assign'),
+      roleGuard('assign'),
       describeRoute({
         tags,
         summary: 'Revoke an assignment of a Permission Set',
         operationId: 'authorizationRevokePermissionSetAssignment',
-        description: `Revoking the last assignment of a set the application must keep in use answers \`400 FAILED_PRECONDITION\` with reason \`LAST_ASSIGNMENT\`. ${protectedDescription} Requires \`settings:authorization.permission-sets\` \`assign\`.`,
+        description: `Revoking the last assignment of a set the application must keep in use answers \`400 FAILED_PRECONDITION\` with reason \`LAST_ASSIGNMENT\`. ${protectedDescription} Requires \`resource:authorization.roles\` \`assign\` and a signed-in session; API keys are refused.`,
         responses: {
           204: emptyResponse('The assignment was revoked.'),
           ...apiErrorResponses,
