@@ -186,7 +186,7 @@ export function RoleDialog({
             </>
           )}
           {/* A taken key is told beside the key; any other failure in the dialog's own alert. */}
-          {!keyConflict && <SettingsError error={error} inline />}
+          {!keyConflict && <SettingsError error={error} />}
           <DialogFooter>
             <Button
               type='button'

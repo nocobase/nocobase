@@ -131,7 +131,7 @@ export default function RolesPage(): ReactElement {
                 </SelectContent>
               </Select>
             </div>
-            <InputGroup className='order-last min-w-0 basis-full lg:order-none lg:flex-1 lg:basis-auto'>
+            <InputGroup className='order-last w-full min-w-0 basis-full lg:order-none lg:w-auto lg:flex-1 lg:basis-0'>
               <InputGroupAddon>
                 <SearchIcon />
               </InputGroupAddon>

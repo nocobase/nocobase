@@ -318,8 +318,7 @@ export interface PermissionEditorProps {
    * for the Warnings filter.
    */
   readonly objectHints?:
-    | Readonly<Record<string, readonly PermissionObjectHint[]>>
-    | undefined;
+    Readonly<Record<string, readonly PermissionObjectHint[]>> | undefined;
   /** Grants that name operations no longer declared: listed under Business operations, struck through. */
   readonly lapsed?: readonly PermissionLapsedGrant[] | undefined;
   readonly onRemoveLapsed?: ((id: string) => void) | undefined;
@@ -1286,7 +1285,6 @@ function TabBadge({
   );
 }
 
-
 interface PendingRisk {
   readonly message: string;
   /** More about the risk, such as the notice of the action's object. */
@@ -1706,8 +1704,7 @@ export function PermissionEditor({
 
   const needle = query.trim().toLocaleLowerCase();
   const matches = (...texts: readonly (string | undefined)[]): boolean =>
-    !needle ||
-    texts.some((text) => text?.toLocaleLowerCase().includes(needle));
+    !needle || texts.some((text) => text?.toLocaleLowerCase().includes(needle));
   const toolbar = (
     <div
       data-slot='permission-toolbar'
@@ -1785,13 +1782,14 @@ export function PermissionEditor({
     filter === 'risky'
       ? []
       : filter === 'warnings'
-        ? filterMenus(menus, query, false, value).flatMap(function keep(
-            node,
-          ): PermissionMenuNode[] {
-            if (!node.children?.length) return emptyMenus.has(node.id) ? [node] : [];
-            const children = node.children.flatMap(keep);
-            return children.length ? [{ ...node, children }] : [];
-          })
+        ? filterMenus(menus, query, false, value).flatMap(
+            function keep(node): PermissionMenuNode[] {
+              if (!node.children?.length)
+                return emptyMenus.has(node.id) ? [node] : [];
+              const children = node.children.flatMap(keep);
+              return children.length ? [{ ...node, children }] : [];
+            },
+          )
         : filterMenus(menus, query, filter === 'enabled', value);
   const filtering = Boolean(needle) || filter !== 'all';
   const panelClass = cn('grid min-w-0 gap-3 py-4', framed && 'px-4');
@@ -2602,7 +2600,9 @@ export function PermissionEditor({
                 className='inline-flex min-w-0 flex-wrap items-center gap-1.5 rounded-md border border-dashed border-amber-500/50 bg-background px-2 py-1 text-sm'
               >
                 <span className='min-w-0 break-words text-muted-foreground line-through'>
-                  {grant.object ? `${grant.object} · ${grant.label}` : grant.label}
+                  {grant.object
+                    ? `${grant.object} · ${grant.label}`
+                    : grant.label}
                 </span>
                 <span className='rounded bg-amber-500/10 px-1.5 text-xs leading-5 text-amber-800 dark:text-amber-300'>
                   {words.lapsed}

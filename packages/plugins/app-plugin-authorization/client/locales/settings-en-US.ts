@@ -351,7 +351,8 @@ const settings = {
     confirm: 'Confirm and save',
   },
   ruleHints: {
-    inEffect: 'Data rules in effect: {{rules}}. They add to and limit what this role can see.',
+    inEffect:
+      'Data rules in effect: {{rules}}. They add to and limit what this role can see.',
     defaults_one: '{{count}} default access',
     defaults_other: '{{count}} default access rules',
     sharing_one: '{{count}} sharing rule',
@@ -527,7 +528,8 @@ const settings = {
     openPage: 'Open the page',
     noPageNeeded: 'No page needed',
     turnedOff: 'Turned off {{actions}}.',
-    turnedOffWith_one: 'Turned off {{actions}}, and {{dependents}}, which needs it.',
+    turnedOffWith_one:
+      'Turned off {{actions}}, and {{dependents}}, which needs it.',
     turnedOffWith_other:
       'Turned off {{actions}}, and {{dependents}}, which need it.',
     lapsedHeading: 'No longer available',
