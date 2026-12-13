@@ -7,6 +7,10 @@ import { isMailChannelConfig } from '@nocobase/mailer/config';
 import { validateSmsChannelConfig } from '../sms/config.js';
 import type { SmsChannelConfig } from '../sms/types.js';
 import {
+  validateDingTalkWebhookConfig,
+  validateFeishuWebhookConfig,
+} from '../im/config.js';
+import {
   defineAppConfig,
   resolveChannelType,
   envString,
@@ -55,6 +59,14 @@ export const validateMailChannels: ConfigValidator<MailChannelsConfig> = (
         validateSmsChannelConfig(normalized as unknown as SmsChannelConfig);
         continue;
       }
+      if (provider === 'feishu-webhook') {
+        validateFeishuWebhookConfig(normalized);
+        continue;
+      }
+      if (provider === 'dingtalk-webhook') {
+        validateDingTalkWebhookConfig(normalized);
+        continue;
+      }
       if (
         (provider === 'smtp' || provider === 'resend') &&
         !isMailChannelConfig(normalized)
@@ -78,6 +90,22 @@ function normalizeChannel(channel: object): object {
   return { ...channel, provider: resolveChannelType({ type, provider }) };
 }
 
+/**
+ * The credentials of every channel, whatever its name: `GET /api/config`, `nocobase config get` and exports show them as
+ * `[redacted]`. A webhook URL is a credential, because its path or query carries the robot's token. `*.**` matches a
+ * channel name of one or more segments, since a name such as `ops.cn` is split at its dot.
+ */
+export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [
+  'channels.*.**.webhookUrl',
+  'channels.*.**.secret',
+  'channels.*.**.auth.pass',
+  'channels.*.**.apiKey',
+  'channels.*.**.aliyun.accessKeyId',
+  'channels.*.**.aliyun.accessKeySecret',
+  'channels.*.**.tencent.secretId',
+  'channels.*.**.tencent.secretKey',
+];
+
 /** Declare the existing notification section without installing any notification plugin. */
 export function defineMailChannelsConfig<T extends MailChannelsConfig>(
   definition: AppConfigDefinition<T>,
@@ -90,6 +118,7 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
   return defineAppConfig<T>({
     ...definition,
     validate: [validateMailChannels, ...extra],
+    secret: [...MAIL_CHANNEL_SECRET_PATHS, ...(definition.secret ?? [])],
     env: {
       SMTP_PASSWORD: envString('channels.system-email.auth.pass', {
         secret: true,

@@ -4,6 +4,7 @@ import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
   providers: {
+    email: 'Электронная почта',
     smtp: 'SMTP',
     resend: 'Resend',
     feishuWebhook: 'Групповой бот Feishu',

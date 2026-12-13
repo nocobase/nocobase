@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
   providers: {
+    email: 'Email',
     smtp: 'SMTP',
     resend: 'Resend',
     feishuWebhook: 'Feishu group bot',

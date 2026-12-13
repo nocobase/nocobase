@@ -146,6 +146,17 @@ function: Notification delivery and inbox
     "requires": ["mail"]
   },
   {
+    "key": "notifications.email-burst",
+    "title": "A notification reaches many people by email at once",
+    "expected": "When one notification goes to more recipients than the email channel sends at a time, every recipient receives exactly one email and the delivery log shows each delivery as accepted, or as retrying when the mail server was still busy, never as failed for lack of capacity.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "notifications.group-chat-markdown",
+    "title": "A team reads a formatted notification in its Feishu or DingTalk group",
+    "expected": "A message sent with Markdown formatting appears in the group as formatted text, with its title as the heading and its link clickable, rather than as raw Markdown characters."
+  },
+  {
     "key": "notifications.retry-delivery",
     "title": "An administrator retries a failed notification delivery",
     "expected": "After a reason is entered, the delivery shows a fresh attempt and the reason in its retry audit, and the failure count above the tabs and on the Delivery log tab goes down.",

@@ -29,6 +29,7 @@ export default class NotificationProvidersProvider<
     }
     registerBuiltInNotificationProviders(
       this.app.container.resolve(notificationExtensionRegistryToken),
+      this.app.container.resolve(smsProviderRegistryToken),
     );
   }
 }

@@ -75,6 +75,7 @@ function createMailSender(config: EmailChannelConfig): MailSender {
           transport.send(message, {
             signal: options?.signal,
             idempotencyKey: options?.idempotencyKey,
+            startBy: options?.startBy,
           }),
         );
       } catch (error) {
