@@ -7,7 +7,7 @@
   "AI is thinking": "{{ nickname }} is thinking...",
   "About me": "About me",
   "About me placeholder": "Define the AI employee’s role, guide its work, and instruct it complete user-assigned tasks. This will be part of the prompt of this AI employee.",
-  "Actions": "Actions",
+  "Actions": "작업",
   "Add collection": "Add collection",
   "Add content": "콘텐츠 추가",
   "Add file": "Add file",
