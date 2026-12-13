@@ -2162,6 +2162,31 @@ describe('configuration store commands', () => {
     ).toBe(2);
   });
 
+  it('round-trips a named store entry without allowing its discriminator to be cleared alone', async () => {
+    const context = await storeApplication({}, undefined, {
+      sections: { mailers: defineMailersConfig() },
+    });
+    const root = 'mailers.ops';
+    const file = path.join(context.rootDir, 'export.json');
+    await run(AppConfigSet, context, [
+      root,
+      '--json-value',
+      JSON.stringify({ provider: 'smtp', host: 'example.org', port: 25 }),
+    ]);
+    const entries = context.snapshot().entries;
+    expect(entries[root + '.provider']).toBe('smtp');
+    await run(AppConfigStoreExport, context, ['--file', file]);
+    expect(
+      (
+        await run(AppConfigStoreClear, context, ['--path', root + '.provider'])
+      ).json(),
+    ).toMatchObject({ error: { code: 'CONFIG_PATH_NOT_WRITABLE' } });
+    await run(AppConfigStoreClear, context, []);
+    expect(context.snapshot().entries).toEqual({});
+    await run(AppConfigStoreImport, context, [file]);
+    expect(context.snapshot().entries).toEqual(entries);
+  });
+
   it('exports, clears and imports the store', async () => {
     const context = await storeApplication();
     await run(AppConfigSet, context, [

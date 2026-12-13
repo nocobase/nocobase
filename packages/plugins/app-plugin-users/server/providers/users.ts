@@ -139,7 +139,6 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override async boot(): Promise<void> {
-    this.invitationMailer ??= createNotificationMailer(this.app);
     this.releaseInvitationTemplate ??= await registerInvitationTemplate(
       this.app,
     );

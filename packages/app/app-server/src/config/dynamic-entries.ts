@@ -16,6 +16,7 @@ import {
   type ConfigRules,
   type DynamicEntry,
 } from './config-rules.js';
+import { configEntries } from './declaration-issues.js';
 
 export function acceptsEntryLeaf(
   rules: ConfigRules,
@@ -160,7 +161,7 @@ export function expandEntryChanges(
       configValueAt(change.value, entry.variant.by) !==
         own(previous, entry.variant.by)
     ) {
-      for (const { path: key } of leaves(path, previous)) checkLock(key);
+      for (const [key] of configEntries(previous, path)) checkLock(key);
     }
     for (const [key, leaf] of replacement) {
       checkLock(key);
