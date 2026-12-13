@@ -131,7 +131,7 @@ export async function requireCan(
 }
 
 /**
- * Whether the caller may change a record of `agents.agents/edit` related to `relatedTo` (an agent's owner, a skill's
+ * Whether the caller may change a record of `agents.workspace/edit` related to `relatedTo` (an agent's owner, a skill's
  * creator): managers of skills and `all` change every one, a set of users the ones related to them.
  */
 export async function mayEdit(
@@ -139,7 +139,7 @@ export async function mayEdit(
   relatedTo: string | null,
 ): Promise<boolean> {
   if (await who.can('agents.skills', 'manage')) return true;
-  return reaches(await who.scope('agents.agents/edit'), relatedTo);
+  return reaches(await who.scope('agents.workspace/edit'), relatedTo);
 }
 
 /** RunPosition shared by the Agents HTTP routes. */

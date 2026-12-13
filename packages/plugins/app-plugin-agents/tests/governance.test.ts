@@ -14,7 +14,7 @@ const ADMIN = [
   'agents.runners/manage',
 ];
 const READ = ['agents.agents/read', 'agents.skills/read'];
-const OWN = ['agents.agents/edit=related'];
+const OWN = ['agents.workspace/edit=related'];
 
 describe('agent governance', () => {
   let h: Harness;

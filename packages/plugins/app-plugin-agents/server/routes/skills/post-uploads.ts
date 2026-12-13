@@ -40,7 +40,7 @@ const agentsUploadSkillFile: AppApiRouteContribution<AppPluginApplication> =
       const who = caller(context);
       if (
         !(await who.can('agents.skills', 'manage')) &&
-        (await who.scope('agents.agents/edit')) === 'none'
+        (await who.scope('agents.workspace/edit')) === 'none'
       )
         throw forbidden(
           'This needs agents.skills manage, or the edit action on skills.',

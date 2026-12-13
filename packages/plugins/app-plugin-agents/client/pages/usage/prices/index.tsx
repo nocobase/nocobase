@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 /** The model prices, read behind `agents.prices` read and changed behind its manage: the Usage page's Prices tab. */
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -13,10 +14,7 @@ import { PricesSection } from './prices-section.js';
 export function PricesPanel(): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
-  const canEdit = useCan({
-    resource: { type: 'settings', id: 'agents.prices' },
-    action: 'manage',
-  }).can;
+  const canEdit = useCan(actionAccess('agents.prices', 'manage')).can;
   const prices = useQuery({
     queryKey: agentsKeys.prices,
     queryFn: () => api.prices(),

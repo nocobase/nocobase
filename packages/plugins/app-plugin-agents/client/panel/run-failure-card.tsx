@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 /**
  * How a reply ended when it did not finish, said once, in the reply's own place: a white card whose icon alone carries
  * the state's color — failed (red), its result not confirmed (amber) or cancelled (grey) — with a short title, what it
@@ -103,10 +104,7 @@ export function ProviderDetails({
   readonly messageId: string;
 }): ReactElement | null {
   const { t } = useChatTranslation();
-  const { can } = useCan({
-    resource: { type: 'settings', id: 'agents.services' },
-    action: 'manage',
-  });
+  const { can } = useCan(actionAccess('agents.services', 'manage'));
   const api = useChatApi();
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<ModelFailureDetails | 'error'>();

@@ -424,7 +424,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
                 ...(await authorization.subjects.resolveFor(identity)),
               ];
               return authorization.for({ principal: identity, subjects }).can({
-                resource: { type: 'settings', id: 'agents.agents' },
+                resource: { type: 'resource', id: 'agents.agents' },
                 action: 'read',
               });
             },

@@ -273,6 +273,7 @@ export interface AvailableAgent {
  * whether it is enabled, with the revision the edit was made against. What it is good at is optional.
  */
 export interface AgentPatch {
+  readonly actions?: readonly string[];
   /** Its name; the generated one when it is cleared. */
   readonly name?: string;
   readonly description?: string | null;
@@ -494,6 +495,8 @@ export interface AgentChange {
  * how it is shown.
  */
 export interface AgentActionOption {
+  readonly surface?: string;
+  readonly risk?: 'high' | 'sensitive';
   /** The business action key the server stores, such as `crm.deals/comment`. */
   readonly key: string;
   /** What groups it, such as `crm.deals`. */

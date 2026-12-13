@@ -3,7 +3,7 @@
  * with the authorization plugin, offered to every agent where the plugin says so, and held within the person's roles.
  */
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
-import { ResourceItems, type ResourceRef } from '@nocobase/authorization/core';
+import { type ResourceRef } from '@nocobase/authorization/core';
 import { describe, expect, it } from 'vitest';
 
 import { createAgentActionCatalog } from '../server/core/agents/actions.js';
@@ -18,68 +18,40 @@ import {
   installBusinessActionFallbacks,
 } from '../server/providers/business-actions.js';
 
-const deals = new ResourceItems();
-deals.add({
-  id: 'crm.deals',
-  title: { key: 'deals', ns: 'crm' },
-  actions: [
-    { name: 'view', title: { key: 'view', ns: 'crm' }, agentDefault: true },
-    { name: 'comment', agentDefault: true },
-    { name: 'export' },
-    { name: 'delete', humanOnly: { key: 'deleteHuman', ns: 'crm' } },
-  ],
-});
-const reports = new ResourceItems();
-reports.add({ id: 'reports.sales', title: 'Sales', actions: ['view'] });
-// A type the plugin files under Business by its default section, with no placement of its own.
-const books = new ResourceItems();
-books.add({
-  id: 'books.loans',
-  title: 'Loans',
-  actions: [{ name: 'view', agentDefault: true }],
-});
-
-/** Bob's roles grant these; a key scope narrows them further. */
-const grants: Record<string, readonly string[]> = {
-  bob: ['crm.deals/view', 'crm.deals/delete', 'crm.deals/export'],
-};
-
-/** The parts of the application's authorization the fallback reads. */
+const resources = [
+  {
+    id: 'crm.deals',
+    title: 'Deals',
+    collections: { deal: 'deals' },
+    actions: {
+      view: { agentDefault: true },
+      delete: { humanOnly: 'People only' },
+      export: {},
+    },
+  },
+  {
+    id: 'reports.sales',
+    surface: 'settings',
+    title: 'Sales',
+    actions: { read: { agentDefault: true } },
+  },
+  {
+    id: 'books.loans',
+    surface: 'portal:books',
+    title: 'Loans',
+    actions: { view: { agentDefault: true } },
+  },
+  {
+    id: 'secrets',
+    surface: 'settings',
+    title: 'Secrets',
+    humanOnly: 'Private',
+    actions: { read: {} },
+  },
+];
 function authorization(): AppAuthorization {
-  const sections: Record<string, { parent?: string }> = {
-    business: {},
-    crm: { parent: 'business' },
-    administration: {},
-    'business.other': { parent: 'business' },
-    'administration.other': { parent: 'administration' },
-  };
-  const defaults: Record<string, string> = { books: 'business' };
-  const placements: Record<string, string> = {
-    'crm:crm.deals': 'crm',
-    // Placed outside Business: a settings-like resource, not offered.
-    'reports:reports.sales': 'administration',
-  };
   return {
-    resourceTypes: {
-      list: () => [
-        { type: 'crm', actions: [], recordAccess: false, items: deals },
-        { type: 'reports', actions: [], recordAccess: false, items: reports },
-        { type: 'books', actions: [], recordAccess: false, items: books },
-        { type: 'composite', actions: [], recordAccess: false },
-      ],
-    },
-    ui: {
-      sections: {
-        get: (name: string) => sections[name],
-        isSubsection: (name: string) => sections[name]?.parent !== undefined,
-        other: (parent: string) => `${parent}.other`,
-      },
-      defaultSectionOf: (type: string) => defaults[type],
-      placementOf: (resource: ResourceRef) => {
-        const section = placements[`${resource.type}:${resource.id}`];
-        return section ? { section } : undefined;
-      },
-    },
+    resources: { list: () => resources },
     subjects: { resolveFor: () => Promise.resolve([]) },
     for: (identity: {
       principal: { id: string };
@@ -87,9 +59,16 @@ function authorization(): AppAuthorization {
     }) => ({
       can: ({ resource, action }: { resource: ResourceRef; action: string }) =>
         Promise.resolve(
-          (grants[identity.principal.id] ?? []).includes(
-            `${resource.id}/${action}`,
-          ) &&
+          (identity.principal.id === 'bob'
+            ? [
+                'crm.deals/view',
+                'crm.deals/delete',
+                'crm.deals/export',
+                'secrets/read',
+                'reports.sales/read',
+              ]
+            : []
+          ).includes(`${resource.id}/${action}`) &&
             (identity.keyScope?.allows(resource, action) ?? true),
         ),
     }),
@@ -97,91 +76,61 @@ function authorization(): AppAuthorization {
 }
 
 describe('business actions from the authorization plugin', () => {
-  it('offers the actions of businesses placed under Business, the default and human-only ones marked', () => {
-    expect(
-      businessActions(authorization()).map((entry) => entry.option),
-    ).toEqual([
-      {
-        key: 'crm.deals/view',
-        group: 'crm.deals',
-        groupTitle: { key: 'deals', ns: 'crm' },
-        title: { key: 'view', ns: 'crm' },
-        defaultOn: true,
-      },
-      {
-        key: 'crm.deals/comment',
-        group: 'crm.deals',
-        groupTitle: { key: 'deals', ns: 'crm' },
-        defaultOn: true,
-      },
-      {
-        key: 'crm.deals/export',
-        group: 'crm.deals',
-        groupTitle: { key: 'deals', ns: 'crm' },
-      },
-      {
-        key: 'crm.deals/delete',
-        group: 'crm.deals',
-        groupTitle: { key: 'deals', ns: 'crm' },
-        grantable: false,
-        reason: { key: 'deleteHuman', ns: 'crm' },
-      },
-      // Filed under Business by its type's default section, as the permission workspace lists it.
-      {
-        key: 'books.loans/view',
-        group: 'books.loans',
-        groupTitle: { key: 'Loans', ns: '' },
-        defaultOn: true,
-      },
-    ]);
-  });
-
-  it('lets a person hold what their roles grant, and a run only what every agent has within them', async () => {
-    const authz = authorization();
+  it('lists composite, settings and portal resources and separates hidden and default actions', () => {
     const catalog = createAgentActionCatalog();
-    catalog.fallback(() => businessActions(authz).map((entry) => entry.option));
-    expect(catalog.defaults()).toEqual([
+    catalog.fallback(() =>
+      businessActions(authorization()).map((entry) => entry.option),
+    );
+    expect(catalog.keys()).toEqual([
       'crm.deals/view',
-      'crm.deals/comment',
+      'crm.deals/export',
+      'reports.sales/read',
       'books.loans/view',
     ]);
-    const gate = createCallerGate();
-    gate.fallback(businessActionGate(authz, catalog));
-    expect(gate.custom()).toBe(false);
+    expect(catalog.defaults()).toEqual(['crm.deals/view', 'books.loans/view']);
+    expect(
+      catalog
+        .list()
+        .filter((option) => option.grantable === false)
+        .map((option) => option.key),
+    ).toEqual(['crm.deals/delete', 'secrets/read']);
+  });
 
-    const person = await gate.allowed({
-      kind: 'user',
+  it('intersects saved actions with the user and key, never granting human-only operations to a run', async () => {
+    const gate = createCallerGate();
+    gate.fallback(businessActionGate(authorization()));
+    const identity = {
+      kind: 'run' as const,
       userId: 'bob',
-      displayName: 'Bob',
-    });
-    expect([...person].sort()).toEqual(
-      [
-        AGENTS_VIEW_ACTION,
-        'crm.deals/delete',
-        'crm.deals/export',
-        'crm.deals/view',
-      ].sort(),
-    );
-    // Comment is every agent's but not Bob's; Export and Delete are Bob's but no agent's.
-    const run = await gate.allowed({
-      kind: 'run',
-      userId: 'bob',
-      displayName: 'Codex',
-    });
-    expect([...run].sort()).toEqual(
-      [AGENTS_VIEW_ACTION, RUN_SELF_ACTION, 'crm.deals/view'].sort(),
-    );
-    // A key scope narrows a person further.
-    const scoped = await gate.allowed({
-      kind: 'user',
-      userId: 'bob',
-      displayName: 'Bob',
-      keyScope: {
-        allows: (_resource: ResourceRef, action: string) => action === 'view',
+      displayName: 'Assistant',
+      agent: {
+        actions: [
+          'crm.deals/view',
+          'books.loans/view',
+          'reports.sales/read',
+          'secrets/read',
+          'crm.deals/delete',
+        ],
       } as never,
-    });
-    expect([...scoped].sort()).toEqual(
-      [AGENTS_VIEW_ACTION, 'crm.deals/view'].sort(),
+    };
+    expect(await gate.allowed(identity)).toEqual(
+      new Set([
+        AGENTS_VIEW_ACTION,
+        RUN_SELF_ACTION,
+        'crm.deals/view',
+        'reports.sales/read',
+      ]),
+    );
+    expect(
+      await gate.allowed({
+        ...identity,
+        keyScope: {
+          allows: (_resource: ResourceRef, action: string) => action === 'view',
+        } as never,
+      }),
+    ).toEqual(new Set([AGENTS_VIEW_ACTION, RUN_SELF_ACTION, 'crm.deals/view']));
+    expect(await gate.allowed({ ...identity, agent: undefined })).toEqual(
+      new Set([AGENTS_VIEW_ACTION, RUN_SELF_ACTION]),
     );
   });
 
@@ -230,68 +179,5 @@ describe('business actions from the authorization plugin', () => {
 
     remove();
     expect(actions.list()).toEqual([]);
-  });
-
-  it('offers a key two resource types share once, the first registered, and warns', async () => {
-    const first = new ResourceItems();
-    first.add({
-      id: 'shared.records',
-      title: 'First',
-      actions: [{ name: 'view', agentDefault: true }],
-    });
-    const second = new ResourceItems();
-    second.add({
-      id: 'shared.records',
-      title: 'Second',
-      actions: [{ name: 'view', agentDefault: true }, { name: 'edit' }],
-    });
-    // Bob holds only the second type's View.
-    const authz = {
-      resourceTypes: {
-        list: () => [
-          { type: 'first', actions: [], recordAccess: false, items: first },
-          { type: 'second', actions: [], recordAccess: false, items: second },
-        ],
-      },
-      ui: {
-        sections: {
-          get: (name: string) =>
-            name === 'shared' ? { parent: 'business' } : undefined,
-          isSubsection: (name: string) => name === 'shared',
-          other: (parent: string) => `${parent}.other`,
-        },
-        defaultSectionOf: () => undefined,
-        placementOf: () => ({ section: 'shared' }),
-      },
-      subjects: { resolveFor: () => Promise.resolve([]) },
-      for: () => ({
-        can: ({ resource }: { resource: ResourceRef }) =>
-          Promise.resolve(resource.type === 'second'),
-      }),
-    } as unknown as AppAuthorization;
-    const conflicts: string[][] = [];
-    expect(
-      businessActions(authz, {
-        onConflict: (...args) => conflicts.push(args),
-      }).map((entry) => [entry.resource.type, entry.option.key]),
-    ).toEqual([
-      ['first', 'shared.records/view'],
-      ['second', 'shared.records/edit'],
-    ]);
-    expect(conflicts).toEqual([['shared.records/view', 'first', 'second']]);
-
-    const warnings: string[] = [];
-    const actions = createAgentActionCatalog();
-    const gate = createCallerGate();
-    installBusinessActionFallbacks(authz, { actions, gate }, (message) =>
-      warnings.push(message),
-    );
-    actions.list();
-    actions.list();
-    expect(warnings).toHaveLength(1);
-    // The second type's View is not taken for the first's.
-    expect(
-      await gate.allowed({ kind: 'user', userId: 'bob', displayName: 'Bob' }),
-    ).toEqual(new Set(['shared.records/edit', AGENTS_VIEW_ACTION]));
   });
 });

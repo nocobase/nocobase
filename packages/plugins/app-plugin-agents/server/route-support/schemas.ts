@@ -1371,6 +1371,8 @@ export const AgentChangeSchema: z.ZodType<AgentChange> = z.object({
 });
 
 export const AgentActionOptionSchema: z.ZodType<AgentActionOption> = z.object({
+  surface: z.string().optional(),
+  risk: z.enum(['high', 'sensitive']).optional(),
   key: z.string(),
   group: z.string(),
   title: I18nTextSchema.optional(),

@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AdminAuditLogger } from './runner-admin.js';
 import type { ModelRoutesOptions } from './models.js';
 import type { ChatRole } from '../../shared/agents.js';
@@ -56,8 +57,7 @@ export function agentsGuards(container: Container): {
             subjectId: run.subjectId,
           }
         : null,
-      can: (item, action) =>
-        authz.can({ resource: { type: 'settings', id: item }, action }),
+      can: (item, action) => authz.can(actionAccess(item, action)),
       // Read once per request, and only when an agent limits who may chat with it: a holder of an unrestricted set
       // (root) chats with every agent, everyone else, managers of agents included, with those open to all or to one
       // of their permission sets.
@@ -76,11 +76,20 @@ export function agentsGuards(container: Container): {
               true,
           );
         })()),
-      // Business levels come from the application's roles; without them, every level is none.
-      scope: (key) =>
-        container.has(agentsAccessToken)
-          ? container.resolve(agentsAccessToken).scopeOf(authz.identity, key)
-          : Promise.resolve('none'),
+      // A host may supply additional relations for the related level.
+      scope: async (key) => {
+        if (container.has(agentsAccessToken))
+          return container
+            .resolve(agentsAccessToken)
+            .scopeOf(authz.identity, key);
+        if (await authz.can(actionAccess('agents.workspace', 'edit.all')))
+          return 'all';
+        return (await authz.can(
+          actionAccess('agents.workspace', 'edit.related'),
+        ))
+          ? { users: [auth.user.id] }
+          : 'none';
+      },
     });
     await next();
   };
