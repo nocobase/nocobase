@@ -9,11 +9,11 @@ keywords: "SQL collection,SQL query,field mapping,report,NocoBase"
 
 ## Introduction
 
-Write a SQL query to create an SQL collection. It does not create a real database table. NocoBase reads the query result and makes it available in Tables, Details, Charts, and Workflows. It is suitable for aggregate data and statistical reports.
+An SQL collection makes query results available in Tables, Details, Charts, and Workflows without creating a database table. Use it to display aggregated data or build statistical reports.
 
 :::warning Note
 
-SQL collections support only `SELECT` statements and `WITH ... SELECT` statements. They support query display only and do not support creating, editing, or deleting data.
+SQL collections are read-only. They accept only `SELECT` and `WITH ... SELECT` statements. You cannot create, edit, or delete records through an SQL collection.
 
 :::
 
@@ -41,15 +41,15 @@ SQL collections support only `SELECT` statements and `WITH ... SELECT` statement
 
 ### Write the SQL query
 
-Enter the SQL query and click **Execute** to run it and attempt to parse returned fields and source collections. Clicking **Execute** is used only for preview and field parsing. After confirming that the SQL query is valid, click **Confirm** before the form can submit it as the confirmed query.
+Enter your query and click **Execute** to preview the results. NocoBase tries to identify the returned fields and their source collections. If you edit the query, click **Execute** again to refresh the preview. Review the results and click **Confirm** before submitting the form.
 
 ![Execute a SQL statement](https://static-docs.nocobase.com/202405191453556.png)
 
 :::tip Tip
 
-`Source collections` are source collections inferred from the SQL query. NocoBase identifies which existing collections most query-result fields originate from and limits the selectable `Field source` values during field mapping.
+NocoBase infers the `Source collections` from your query. These collections determine which options appear under `Field source` when you map the fields.
 
-The inference result helps configure a query quickly. If the SQL query contains aliases, subqueries, calculated fields, aggregate functions, or complex joins, the result might be incomplete, inaccurate, or impossible to infer. You can specify `Source collections` manually.
+Aliases, subqueries, calculated fields, aggregate functions, and complex joins can make it difficult to identify the source of a field. If the suggested collections are incorrect or incomplete, specify `Source collections` manually.
 
 :::
 

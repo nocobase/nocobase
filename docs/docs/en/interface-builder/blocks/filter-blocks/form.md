@@ -2,38 +2,38 @@
 
 ## Introduction
 
-The filter form allows users to filter data by filling in form fields. It can be used to filter table blocks, chart blocks, list blocks, etc.
+Use a filter form to narrow the records shown in blocks such as tables, charts, and lists.
 
 ## How to Use
 
-Let's first quickly understand how to use the filter form through a simple example. Suppose we have a table block containing user information, and we want to filter the data using a filter form. Like this:
+In this example, a filter form lets you search a table of users by nickname.
 
 ![20251031163036_rec_](https://static-docs.nocobase.com/20251031163036_rec_.gif)
 
-The configuration steps are as follows:
+Set up both blocks on the same page.
 
-1. Enable **Edit Mode**, and add a "Filter form" block and a "Table" block to the page.
+1. Enable **Edit Mode** and add a "Filter form" block and a "Table" block.
 ![20251031163525_rec_](https://static-docs.nocobase.com/20251031163525_rec_.gif)
 2. Add the "Nickname" field to both the table block and the filter form block.
 ![20251031163932_rec_](https://static-docs.nocobase.com/20251031163932_rec_.gif)
-3. Now it is ready to use.
+3. Enter a nickname in the filter form and apply the filter to the table.
 ![20251031163036_rec_](https://static-docs.nocobase.com/20251031163036_rec_.gif)
 
 ## Advanced Usage
 
-The filter form block supports more advanced configurations. Here are some common use cases.
+You can connect a filter to several blocks or add custom fields to the form.
 
 ### Connecting Multiple Blocks
 
-A single form field can filter data across multiple blocks simultaneously. The steps are as follows:
+To filter a list and a table by the same nickname, connect the existing filter field to the list as well.
 
-1. Click the "Connect fields" configuration option for the field.
+1. Open "Connect fields" for the "Nickname" field in the filter form.
 ![20251031170300](https://static-docs.nocobase.com/20251031170300.png)
-2. Add the target blocks to be associated; here we select the list block on the page.
+2. Add the list block on the page as a target.
 ![20251031170718](https://static-docs.nocobase.com/20251031170718.png)
-3. Select one or more fields in the list block to associate. Here we select the "Nickname" field.
+3. Select the "Nickname" field in the list block. You can select more than one field.
 ![20251031171039](https://static-docs.nocobase.com/20251031171039.png)
-4. Click the save button to complete the configuration. The effect is as follows:
+4. Save the configuration and try filtering both blocks.
 ![20251031171209_rec_](https://static-docs.nocobase.com/20251031171209_rec_.gif)
 
 ### Connecting Chart Blocks
@@ -42,15 +42,15 @@ Reference: [Page Filters and Linkage](../../../data-visualization/guide/filters-
 
 ### Custom Fields
 
-In addition to selecting fields from the collection, you can also create form fields through "Custom fields". For example, you can create a single select field and customize the options. The steps are as follows:
+Use "Custom fields" to create a filter with your own options. This example uses a single select field.
 
 1. Click the "Custom fields" option to open the configuration interface.
 ![20251031173833](https://static-docs.nocobase.com/20251031173833.png)
 2. Fill in the field title, select "Single select" in "Field type", and configure the options.
 ![20251031174857_rec_](https://static-docs.nocobase.com/20251031174857_rec_.gif)
-3. Newly added custom fields need to be manually associated with fields in the target blocks:
+3. Manually connect the custom field to the fields you want to filter in the target blocks.
 ![20251031181957_rec_](https://static-docs.nocobase.com/20251031181957_rec_.gif)
-4. Configuration complete, the effect is as follows:
+4. Select an option in the filter form to test the filter.
 ![20251031182235_rec_](https://static-docs.nocobase.com/20251031182235_rec_.gif)
 
 Currently supported field types include:
@@ -65,7 +65,7 @@ Currently supported field types include:
 
 #### Association (Custom Relationship Field)
 
-"Association" is suitable for scenarios such as "filtering by associated records". For example, filtering orders by "Customer" in an order list, or filtering tasks by "Assignee" in a task list.
+Use "Association" to filter by related records. For example, filter orders by "Customer" or tasks by "Assignee".
 
 Configuration options:
 
@@ -83,7 +83,7 @@ Recommended configuration:
 
 #### Operator
 
-**Operator** is used to define the matching relationship between the "filter form field value" and the "target block field value".
+**Operator** determines how the filter form compares the value you enter with the value in the target block’s field.
 
 ### Collapse
 

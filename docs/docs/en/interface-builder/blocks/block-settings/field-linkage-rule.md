@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Field linkage rules allow for the dynamic adjustment of the state of fields in Form/Details blocks based on user actions. Currently, the blocks that support field linkage rules include:
+Use field linkage rules to change how fields behave in response to user actions. You can configure these rules in the following components.
 
 - [Form Block](/interface-builder/blocks/data-blocks/form)
 - [Details Block](/interface-builder/blocks/data-blocks/details)
@@ -12,7 +12,7 @@ Field linkage rules allow for the dynamic adjustment of the state of fields in F
 
 ### **Form Block**
 
-In a Form block, linkage rules can dynamically adjust the behavior of fields based on specific conditions:
+In a Form block, you can use conditions to control how fields behave.
 
 - **Control field visibility (show/hide)**: Decide whether the current field is displayed based on the values of other fields.
 - **Set field as required**: Dynamically set a field as required or not required under specific conditions.
@@ -21,7 +21,7 @@ In a Form block, linkage rules can dynamically adjust the behavior of fields bas
 
 ### **Details Block**
 
-In a Details block, linkage rules are mainly used to dynamically control the visibility (show/hide) of fields on the block.
+In a Details block, you typically use linkage rules to show or hide fields.
 
 
 ![20251029114859](https://static-docs.nocobase.com/20251029114859.png)
@@ -31,7 +31,7 @@ In a Details block, linkage rules are mainly used to dynamically control the vis
 
 ### Assign Value
 
-Example: When an order is checked as a supplementary order, the order status is automatically assigned the value 'Pending Review'.
+When you mark an order as supplementary, the rule sets its status to 'Pending Review'.
 
 
 ![20251029115348](https://static-docs.nocobase.com/20251029115348.png)
@@ -39,7 +39,7 @@ Example: When an order is checked as a supplementary order, the order status is 
 
 ### Required
 
-Example: When the order status is 'Paid', the order amount field is required.
+Make the order amount field required when the order status is 'Paid'.
 
 
 ![20251029115031](https://static-docs.nocobase.com/20251029115031.png)
@@ -47,7 +47,7 @@ Example: When the order status is 'Paid', the order amount field is required.
 
 ### Show/Hide
 
-Example: The payment account and total amount are displayed only when the order status is 'Pending Payment'.
+Show the payment account and total amount only for orders with the status 'Pending Payment'.
 
 
 ![20251030223710](https://static-docs.nocobase.com/20251030223710.png)

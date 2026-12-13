@@ -10,7 +10,7 @@
 
 ## 1. Stop the running NocoBase instance
 
-If it's not a background process, stop it with `Ctrl + C`. In a production environment, execute the `pm2-stop` command to stop it.
+If NocoBase is running in the foreground, press `Ctrl + C` to stop it. If PM2 manages your production instance, run the `pm2-stop` command.
 
 ```bash
 yarn nocobase pm2-stop
@@ -18,7 +18,7 @@ yarn nocobase pm2-stop
 
 ## 2. Execute the upgrade command
 
-Simply execute the `yarn nocobase upgrade` command.
+Run `yarn nocobase upgrade` from the project directory.
 
 ```bash
 # Switch to the corresponding directory
@@ -31,7 +31,7 @@ yarn dev
 
 ### Upgrading to a specific version
 
-Modify the `package.json` file in the project's root directory, and change the version numbers for `@nocobase/cli` and `@nocobase/devtools` (you can only upgrade, not downgrade). For example:
+Open `package.json` in the project root and set both `@nocobase/cli` and `@nocobase/devtools` to the version you want to upgrade to. NocoBase does not support downgrades.
 
 ```diff
 {
@@ -46,7 +46,7 @@ Modify the `package.json` file in the project's root directory, and change the v
 }
 ```
 
-Then execute the upgrade command
+Install the updated dependencies, then run the upgrade command.
 
 ```bash
 yarn install

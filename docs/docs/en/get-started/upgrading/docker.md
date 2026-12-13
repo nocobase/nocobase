@@ -22,10 +22,10 @@ cd C:\your\path\my-project
 
 :::tip About Version Numbers
 
-- Alias versions, like `latest`, `latest-full`, `beta`, `beta-full`, `alpha`, `alpha-full`, usually don't need to be changed.
-- Numeric version numbers, like `1.7.14`, `1.7.14-full`, need to be changed to the target version number.
-- Only upgrades are supported; downgrades are not!!!
-- It is recommended to pin to a specific numeric version in a production environment to avoid unintentional automatic upgrades. [View all versions](https://hub.docker.com/r/nocobase/nocobase/tags)
+- If you use a rolling tag such as `latest`, `latest-full`, `beta`, `beta-full`, `alpha`, or `alpha-full`, you can usually keep the same tag.
+- If you use a version tag such as `1.7.14` or `1.7.14-full`, change it to the tag for your target version.
+- You cannot downgrade NocoBase by selecting an earlier image version.
+- In production, pin the image to a specific version to avoid unexpected upgrades. [View all versions](https://hub.docker.com/r/nocobase/nocobase/tags)
 
 :::
 
@@ -60,7 +60,7 @@ Refer to [Install and Upgrade Plugins](../install-upgrade-plugins.mdx)
 
 ## 5. Rollback instructions
 
-NocoBase does not support downgrading. If you need to roll back, please restore the database backup from before the upgrade and change the image version back to the original version.
+To roll back, restore the database backup you made before the upgrade and switch back to the original image version.
 
 ## 6. Frequently Asked Questions (FAQ)
 

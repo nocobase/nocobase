@@ -6,7 +6,7 @@ keywords: "data source,data modeling,main database,external database,REST API,ex
 
 # Overview
 
-Data modeling is a key part of database design. It analyzes and abstracts real-world data and the relationships between it, then describes those relationships as a data model for an information system. NocoBase is data-model driven and provides the following capabilities.
+A data model describes the records your application stores and how they relate to one another. In NocoBase, you define that model with collections, fields, and relationships.
 
 ## Connect data from different sources
 
@@ -14,7 +14,7 @@ NocoBase data sources can be common databases, API or SDK platforms, and files.
 
 ![Data source types](https://static-docs.nocobase.com/20240512085558.png)
 
-NocoBase provides the [Data Source Manager](./data-source-manager/index.md) to manage data sources and their collections. The manager provides the interface for managing all data sources; it does not connect to a source by itself. Use it together with the applicable data-source plugin.
+Use the [Data Source Manager](./data-source-manager/index.md) to manage data sources and their collections. Each connection requires the plugin for that type of data source.
 
 Supported data sources include:
 
