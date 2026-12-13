@@ -6,6 +6,24 @@ import { withPluralForms } from './plural-forms.js';
 
 const idID: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Buka pengaturan agen',
+  actionEditor: {
+    title: 'Tindakan agen',
+    hint: 'Agen hanya dapat menjalankan tindakan terpilih yang juga diizinkan bagi pengguna pemicu.',
+    app: 'Tindakan bisnis',
+    portals: 'Multiportal',
+    settings: 'Pengaturan sistem',
+    optIn:
+      'Akses dinonaktifkan secara default. Preset mengganti pilihan tab ini dengan pemeriksaan hanya baca.',
+    preset: 'Diagnosis hanya baca',
+    clear: 'Hapus pilihan',
+    all: 'Semua',
+    granted: 'Diizinkan',
+    risk: 'Risiko',
+    search: 'Cari tindakan',
+    default: 'Default',
+    empty: 'Tidak ada tindakan yang cocok',
+    hidden: 'Tindakan tersembunyi khusus manusia',
+  },
   myConversations: 'Percakapan saya',
   fileUsage: 'Lampiran obrolan',
   modelSuggestions: {

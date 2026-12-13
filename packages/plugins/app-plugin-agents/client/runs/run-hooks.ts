@@ -46,7 +46,7 @@ export interface RunWithTranscript {
  * polled while the run is open.
  */
 export function useRunWithTranscript(runId: string): RunWithTranscript {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   const client = agentsQueryClient();
   const run = useQuery(
     {
@@ -96,7 +96,7 @@ function refreshRuns(runId: string): void {
 
 /** Asks a run to stop; what it already changed stays. */
 export function useStopRun(): UseMutationResult<Run, unknown, string> {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   return useMutation(
     {
       mutationFn: (runId: string) => api.cancelRun(runId),
@@ -108,7 +108,7 @@ export function useStopRun(): UseMutationResult<Run, unknown, string> {
 
 /** Runs a failed or cancelled run again; answers the new run. */
 export function useRetryRun(): UseMutationResult<Run, unknown, string> {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   return useMutation(
     {
       mutationFn: (runId: string) => api.retryRun(runId),
@@ -123,7 +123,7 @@ export function useRunBrief(
   runId: string,
   enabled: boolean,
 ): UseQueryResult<RunBrief> {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   return useQuery(
     {
       queryKey: agentsKeys.runBrief(runId),
@@ -142,7 +142,7 @@ export function useWorkspaceReset(
   subjectKind: string,
   subjectId: string,
 ): UseMutationResult<void, unknown, void> {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   return useMutation(
     { mutationFn: () => api.resetWorkspace(subjectKind, subjectId) },
     agentsQueryClient(),

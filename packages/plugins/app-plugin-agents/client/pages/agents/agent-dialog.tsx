@@ -12,10 +12,8 @@ import {
   useUnsavedChangesGuard,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactElement } from 'react';
-import { Link } from 'react-router';
 
 import { DEFAULT_TOOL_POLICY, type AgentView } from '../../../shared/agents.js';
 import type { ModelCheck } from '../../../shared/models.js';
@@ -43,7 +41,7 @@ import { Textarea } from '../../components/ui/textarea.js';
 import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { errorText, useNotify } from '../../hooks/use-notify.js';
-import { useWordSpace } from '../../hooks/use-word-space.js';
+import { AgentActionEditor } from './agent-action-editor.js';
 import { ChatRolesField, EffortField } from './agent-fields.js';
 import { KindBadge } from './agent-kind.js';
 import {
@@ -127,7 +125,10 @@ function AgentForm({
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
-  const gap = useWordSpace();
+  const [actions, setActions] = useState<readonly string[]>(agent.actions);
+  const actionsChanged =
+    actions.length !== agent.actions.length ||
+    actions.some((key) => !agent.actions.includes(key));
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
@@ -148,7 +149,8 @@ function AgentForm({
   const webSearchSupported = useWebSearchSupport(agent);
   const dirty =
     !readOnly &&
-    (name !== agent.name ||
+    (actionsChanged ||
+      name !== agent.name ||
       goodAt !== (agent.description ?? '') ||
       effort !== (agent.effort ?? DEFAULT_EFFORT) ||
       enabled !== (agent.status !== 'disabled') ||
@@ -174,6 +176,7 @@ function AgentForm({
     mutationFn: (target: AgentView) =>
       api.updateAgent(target.id, {
         ...(name.trim() !== target.name ? { name: name.trim() } : {}),
+        ...(actionsChanged ? { actions } : {}),
         description: goodAt.trim() || null,
         effort: effort === DEFAULT_EFFORT ? null : effort,
         enabled,
@@ -386,24 +389,11 @@ function AgentForm({
                 </FieldDescription>
               </Field>
             )}
-            <p className='text-sm text-muted-foreground'>
-              {t('agents.settings.actionsNote')}
-              {gap}
-              <Link
-                to={`${SYSTEM_SETTINGS_ROUTE_PATH}/roles`}
-                className='text-primary underline-offset-4 hover:underline'
-              >
-                {t('agents.settings.rolesLink')}
-              </Link>
-              {t('agents.settings.skillsNote')}
-              {gap}
-              <Link
-                to={`${SYSTEM_SETTINGS_ROUTE_PATH}/skills`}
-                className='text-primary underline-offset-4 hover:underline'
-              >
-                {t('agents.settings.skillsLink')}
-              </Link>
-            </p>
+            <AgentActionEditor
+              value={actions}
+              onChange={setActions}
+              disabled={readOnly}
+            />
             <Field className='gap-2'>
               <div className='flex items-center gap-2'>
                 <Switch
@@ -489,7 +479,7 @@ function SourceBox({
 }
 
 /**
- * Whether a Chat Agent's model can search the web, from the model catalog every signed-in person reads; true while it
+ * Whether a Chat Agent's model can search the web, from the model catalog available to agent readers; true while it
  * loads or when the catalog does not know the model, so the switch is only held back on a known answer.
  */
 function useWebSearchSupport(agent: AgentView): boolean {

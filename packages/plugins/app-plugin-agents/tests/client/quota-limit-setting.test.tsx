@@ -10,7 +10,7 @@ const { QuotaLimitSetting } =
 afterEach(cleanup);
 beforeEach(() =>
   resetApi({
-    'PATCH agents/runners/r1': (request) =>
+    'PATCH settings/agents/runners/r1': (request) =>
       runner('r1', request.json as object),
   }),
 );
@@ -26,10 +26,10 @@ it('validates and saves a ceiling, preserving other tools, and can remove it', a
   fireEvent.change(input, { target: { value: '80' } });
   fireEvent.click(screen.getByRole('button'));
   await waitFor(() =>
-    expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(1),
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(1),
   );
   // Only this tool is sent: the server keeps the other tools' ceilings as it has them then.
-  expect(callsTo('PATCH', 'agents/runners/r1')[0]?.json).toEqual({
+  expect(callsTo('PATCH', 'settings/agents/runners/r1')[0]?.json).toEqual({
     quotaLimitsPatch: { claude: 80 },
   });
   await waitFor(() =>
@@ -49,9 +49,9 @@ it('validates and saves a ceiling, preserving other tools, and can remove it', a
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button'));
   await waitFor(() =>
-    expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(2),
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(2),
   );
-  expect(callsTo('PATCH', 'agents/runners/r1')[1]?.json).toEqual({
+  expect(callsTo('PATCH', 'settings/agents/runners/r1')[1]?.json).toEqual({
     quotaLimitsPatch: { claude: null },
   });
 });

@@ -4,6 +4,23 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   openAgentSettings: '前往 Agent 設定',
+  actionEditor: {
+    title: 'Agent 操作授權',
+    hint: 'Agent 只能執行已勾選且喚醒者也有權限的操作。',
+    app: '業務操作',
+    portals: '多入口網站',
+    settings: '系統設定（維運）',
+    optIn: '系統設定預設不授權。預設組合會將本頁選擇替換為唯讀檢查項。',
+    preset: '套用唯讀疑難排解',
+    clear: '清空本頁',
+    all: '全部',
+    granted: '已授予',
+    risk: '風險',
+    search: '搜尋操作',
+    default: '預設',
+    empty: '沒有相符的操作',
+    hidden: '已隱藏的僅限人工操作',
+  },
   myConversations: '我的會話',
   fileUsage: '對話附件',
   modelSuggestions: {

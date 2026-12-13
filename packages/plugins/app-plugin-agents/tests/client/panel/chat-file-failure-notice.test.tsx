@@ -22,15 +22,7 @@ import enUS from '../../../client/locales/en-US.js';
 import zhCN from '../../../client/locales/zh-CN.js';
 
 const diagnostics = vi.hoisted(() => ({
-  can: false,
   api: { modelFailureDetails: vi.fn() },
-}));
-
-vi.mock('@nocobase/app-plugin-authorization/client', async (original) => ({
-  ...(await original<
-    typeof import('@nocobase/app-plugin-authorization/client')
-  >()),
-  useCan: () => ({ can: diagnostics.can }),
 }));
 
 vi.mock('../../../client/chat.js', async (original) => ({
@@ -139,7 +131,7 @@ it('says a reply that did not finish once, with buttons only on the latest turn'
   expect(resend).toHaveBeenCalledOnce();
 });
 
-it('shows safe model guidance in the single reply card and loads diagnostics only for an authorized viewer', async () => {
+it('shows safe model guidance in the single reply card and loads diagnostics only on demand for the owner', async () => {
   diagnostics.api.modelFailureDetails.mockResolvedValue({ code: 'rate_limit' });
   const message: AppUIMessage = {
     ...reply('model-failure', 'failed'),
@@ -177,10 +169,7 @@ it('shows safe model guidance in the single reply card and loads diagnostics onl
   expect(card).toHaveAttribute('data-status', 'failed');
   expect(card).toHaveTextContent(enUS.chat.failure.model.rateLimit);
   expect(card).not.toHaveTextContent('private provider response');
-  expect(within(card).queryByRole('button')).toBeNull();
-  expect(diagnostics.api.modelFailureDetails).not.toHaveBeenCalled();
 
-  diagnostics.can = true;
   try {
     view.rerender(display());
     const details = within(card).getByRole('button', { name: 'View details' });
@@ -200,7 +189,6 @@ it('shows safe model guidance in the single reply card and loads diagnostics onl
     expect(within(card).queryByRole('button')).toBeNull();
     expect(card).not.toHaveTextContent('rate_limit');
   } finally {
-    diagnostics.can = false;
     diagnostics.api.modelFailureDetails.mockReset();
   }
 });

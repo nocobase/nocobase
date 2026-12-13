@@ -6,13 +6,18 @@
  * person connected, are placed among these by `order`: the preferences are at 0, the runtimes at 200 and the usage at
  * 300 (100 was the reasoning effort, now a row of the preferences card). It needs only a signed-in person.
  */
-import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from '../../components/ui/dialog.js';
+import { RunnerSetup } from '../runtimes/connect-steps.js';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
-import { Fragment, type ReactElement, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useState, Fragment, type ReactElement, type ReactNode } from 'react';
 
 import { ACCESS_NAMESPACE } from '../../../shared/access.js';
 import type { UsageRow } from '../../../shared/reports.js';
@@ -34,7 +39,7 @@ import {
 } from '../../components/ui/card.js';
 import { FieldGroup, FieldSeparator } from '../../components/ui/field.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
-import { useSetting } from '../../hooks/use-access.js';
+
 import { DefaultAgentPreference } from '../../profile/default-agent.js';
 import { EffortPreference } from '../../profile/effort-preference.js';
 import { LoadingSkeleton, RefreshFailed } from '../../profile/preferences.js';
@@ -101,11 +106,10 @@ function MyRuntimes({
   readonly userId: string | null;
 }): ReactElement {
   const { t } = useTranslation(ACCESS_NAMESPACE);
-  const api = useAgentsApi();
-  // Adding one is on the Runtimes settings page, which only readers of runtimes may open.
-  const canAdd = useSetting('agents.runners', 'read');
+  const api = useAgentsApi('me');
+  const [open, setOpen] = useState(false);
   const runners = useQuery({
-    queryKey: agentsKeys.runners,
+    queryKey: [...agentsKeys.runners, 'personal'],
     queryFn: () => api.runners(),
     enabled: userId !== null,
   });
@@ -177,27 +181,28 @@ function MyRuntimes({
     <Section
       testId='me-runtimes'
       title={t('me.runtimes.title')}
-      description={
-        <>
-          {t('me.runtimes.description')}{' '}
-          {canAdd ? null : t('me.runtimes.askAdmin')}
-        </>
-      }
+      description={t('me.runtimes.description')}
       action={
-        canAdd ? (
+        <>
           <Button
             variant='outline'
             size='sm'
-            nativeButton={false}
-            render={
-              <Link to={`${SYSTEM_SETTINGS_ROUTE_PATH}/runtimes/connect`} />
-            }
+            onClick={() => setOpen(true)}
             data-testid='me-runtimes-add'
           >
             <PlusIcon data-icon='inline-start' />
             {t('me.runtimes.add')}
           </Button>
-        ) : null
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-3xl'>
+              <DialogTitle>{t('connect.title')}</DialogTitle>
+              <DialogDescription>{t('connect.description')}</DialogDescription>
+              {open ? (
+                <RunnerSetup personal close={() => setOpen(false)} />
+              ) : null}
+            </DialogContent>
+          </Dialog>
+        </>
       }
     >
       {content}
@@ -218,11 +223,11 @@ function tokensOf(row: UsageRow): number {
 /** What the person's own runs used over the last 30 days, in all and by agent. */
 function MyUsage({ userId }: { readonly userId: string | null }): ReactElement {
   const { t } = useTranslation(ACCESS_NAMESPACE);
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   const { locale } = useLocale();
   const query = { groupBy: 'agent' as const, userId: userId ?? '' };
   const usage = useQuery({
-    queryKey: agentsKeys.usage(query),
+    queryKey: [...agentsKeys.usage(query), 'personal'],
     queryFn: () => api.usage(query),
     enabled: userId !== null,
   });

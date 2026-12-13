@@ -5,6 +5,12 @@ function: Agent runtime administration
 ```json
 [
   {
+    "key": "agent-runtimes.self-service",
+    "title": "A member generates a personal runtime installation command",
+    "expected": "Personal settings offers an installation command without requiring access to the Runtimes settings page. The runtime is personal, and another member cannot retrieve the registration or change the runtime.",
+    "permission": true
+  },
+  {
     "key": "agent-runtimes.list",
     "title": "An operator opens a runtime's details",
     "expected": "Runtimes shows the selected runtime's connection state and capabilities.",

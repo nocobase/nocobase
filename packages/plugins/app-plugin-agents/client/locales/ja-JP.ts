@@ -6,6 +6,24 @@ import { withPluralForms } from './plural-forms.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   openAgentSettings: 'エージェント設定を開く',
+  actionEditor: {
+    title: 'エージェントの操作権限',
+    hint: '選択した操作のうち、実行者にも権限がある操作だけを実行できます。',
+    app: '業務操作',
+    portals: 'マルチポータル',
+    settings: 'システム設定（運用）',
+    optIn:
+      '初期状態では権限はありません。プリセットでこのタブの選択を読み取り専用に置き換えます。',
+    preset: '読み取り専用の診断を適用',
+    clear: '選択を解除',
+    all: 'すべて',
+    granted: '許可済み',
+    risk: 'リスク',
+    search: '操作を検索',
+    default: '既定',
+    empty: '一致する操作がありません',
+    hidden: '非表示のユーザー専用操作',
+  },
   myConversations: '自分の会話',
   fileUsage: 'チャットの添付ファイル',
   modelSuggestions: {

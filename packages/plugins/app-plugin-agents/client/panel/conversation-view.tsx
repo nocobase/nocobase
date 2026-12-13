@@ -1,4 +1,4 @@
-import { actionAccess } from '@nocobase/authorization/core';
+import { pageAccess } from '@nocobase/authorization/core';
 import { SnapshotView } from './snapshot-view.js';
 /**
  * One conversation, the panel's main view: the messages as a log (older pages on demand), what an application adds
@@ -1271,9 +1271,7 @@ function NoAgentNotice(): ReactElement {
         route.id === AGENTS_SETTINGS_ROUTE_ID || !!route.children?.some(visit)
       );
     });
-  const { can: canReadSettings } = useCan(
-    actionAccess('agents.agents', 'read'),
-  );
+  const { can: canReadSettings } = useCan(pageAccess('settings.agents'));
   return (
     <p className='text-xs text-destructive' data-testid='chat-no-agent'>
       {t('chat.noAgent')}

@@ -26,7 +26,7 @@ import {
 
 /** A run's transcript so far, fetched as the run's topic announces more and polled meanwhile. */
 export function useLiveRunEvents(runId: string): readonly RunEvent[] {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   const events = useRunEvents(api, runId, true);
   useRealtimeTopic(runTopic(runId), () => events.fetchMore());
   return events.events;
@@ -41,7 +41,7 @@ export function useSavedToolOutput(
   readonly output: string;
   readonly truncated: boolean;
 }> {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   return useQuery(
     {
       queryKey: ['agents', 'savedToolOutput', runId, seq, toolCallId],
@@ -83,7 +83,8 @@ export function useRunToolActivity(
   // Read without an application around it (a preview, a test) is reading nothing, not an error.
   const app = useContext(ClientApplicationContext);
   const api = useMemo(
-    () => (app ? new AgentsApi(app.services.resolve(apiClientToken)) : null),
+    () =>
+      app ? new AgentsApi(app.services.resolve(apiClientToken), 'me') : null,
     [app],
   );
   const client = agentsQueryClient();
@@ -170,7 +171,8 @@ export function useRetryCarries(
 ): 'loading' | 'carries' | 'drops' | 'unknown' {
   const app = useContext(ClientApplicationContext);
   const api = useMemo(
-    () => (app ? new AgentsApi(app.services.resolve(apiClientToken)) : null),
+    () =>
+      app ? new AgentsApi(app.services.resolve(apiClientToken), 'me') : null,
     [app],
   );
   const query = useQuery(
@@ -201,7 +203,7 @@ export function useRetryCarries(
  * the same conversation (`POST agents/runs/{id}/retry`).
  */
 export function useRetryRun(): (runId: string) => Promise<void> {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   return useCallback(
     async (runId: string) => {
       await api.retryRun(runId);
@@ -220,7 +222,7 @@ const NO_SOURCES: readonly ConversationSourceOption[] = [];
 
 /** The sources the application registered (`GET agents/admin/vocabulary`), translated; empty while they load. */
 export function useConversationSources(): readonly ConversationSourceOption[] {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   const text = useText();
   const vocabulary = useQuery<AgentsVocabulary>(
     {

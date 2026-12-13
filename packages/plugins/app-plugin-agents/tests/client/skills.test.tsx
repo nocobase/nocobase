@@ -150,7 +150,7 @@ describe('skill pages', () => {
           }),
         ],
         'agents/skills/s1': () => current,
-        'agents/skillAttachments/global/default': () => ({
+        'settings/agents/skillAttachments/global/default': () => ({
           skillIds: ['other'],
         }),
         'agents/skills/s1/versions': () => [
@@ -259,10 +259,12 @@ describe('skill pages', () => {
   it('saves global membership immediately, preserves other skills and restores the switch on failure', async () => {
     let ids = ['other'];
     let fail = false;
-    api.routes['agents/skillAttachments/global/default'] = () => ({
+    api.routes['settings/agents/skillAttachments/global/default'] = () => ({
       skillIds: ids,
     });
-    api.routes['PUT agents/skillAttachments/global/default'] = (request) => {
+    api.routes['PUT settings/agents/skillAttachments/global/default'] = (
+      request,
+    ) => {
       if (fail) throw new FakeApiError(403);
       ids = [...(request.json as { skillIds: string[] }).skillIds];
       return { skillIds: ids };
@@ -314,7 +316,9 @@ describe('skill pages', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'skills.edit' }));
     expect(screen.getByTestId('skill-editor')).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-    expect(callsTo('agents/skillAttachments/global/default')).toHaveLength(0);
+    expect(
+      callsTo('settings/agents/skillAttachments/global/default'),
+    ).toHaveLength(0);
   });
 
   it('checks the front matter as it is typed, adds files from the tree and saves a new version', async () => {
@@ -660,10 +664,12 @@ describe('skill pages', () => {
 
   it('keeps a draft when the skill is read again with a newer version while editing, and holds back saving', async () => {
     let ids: string[] = [];
-    api.routes['agents/skillAttachments/global/default'] = () => ({
+    api.routes['settings/agents/skillAttachments/global/default'] = () => ({
       skillIds: ids,
     });
-    api.routes['PUT agents/skillAttachments/global/default'] = (request) => {
+    api.routes['PUT settings/agents/skillAttachments/global/default'] = (
+      request,
+    ) => {
       ids = [...(request.json as { skillIds: string[] }).skillIds];
       // Someone else saved a version meanwhile; the page reads the skill again after the switch.
       current = { ...current, version: 3 };
@@ -766,7 +772,7 @@ describe('skill pages', () => {
       skill('s1', { name: 'pr-etiquette', description: 'Pull requests' }),
       skill('s2', { name: 'release-notes', description: 'Changelogs' }),
     ];
-    api.routes['agents/skillAttachments/global/default'] = () => ({
+    api.routes['settings/agents/skillAttachments/global/default'] = () => ({
       skillIds: ['s2'],
     });
     renderPage(<SkillsPage />);
@@ -796,7 +802,7 @@ describe('skill pages', () => {
 
   it('says when global attachments could not be read instead of listing every skill as not attached', async () => {
     let fail = true;
-    api.routes['agents/skillAttachments/global/default'] = () => {
+    api.routes['settings/agents/skillAttachments/global/default'] = () => {
       if (fail) throw new FakeApiError(500);
       return { skillIds: ['s1'] };
     };

@@ -75,17 +75,17 @@ function report(groupBy: UsageReport['groupBy']): UsageReport {
   };
 }
 
-const usageCalls = () => callsTo('GET', 'agents/usage');
+const usageCalls = () => callsTo('GET', 'settings/agents/usage');
 
 describe('Agent management › Usage', () => {
   beforeEach(() => {
     routeExists.mockReset().mockReturnValue(false);
     resetApi({
-      'agents/usage': (request) =>
+      'settings/agents/usage': (request) =>
         report(request.query.groupBy as UsageReport['groupBy']),
-      'agents/models': () => [],
-      'agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
-      'agents/usage/models': () => ({
+      'settings/agents/models': () => [],
+      'settings/agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
+      'settings/agents/usage/models': () => ({
         from: DAY,
         to: DAY,
         rows: [],
@@ -93,7 +93,7 @@ describe('Agent management › Usage', () => {
         legacyChat: [],
       }),
       'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
-      'agents/agentNames': () => [
+      'settings/agents/agentNames': () => [
         {
           id: 'a1',
           name: 'A1',
@@ -103,7 +103,7 @@ describe('Agent management › Usage', () => {
           hasPage: true,
         },
       ],
-      agents: () => [],
+      'settings/agents': () => [],
       'agents/users': () => [],
     });
   });
@@ -138,7 +138,7 @@ describe('Agent management › Usage', () => {
     expect(await screen.findByText('usage.chart.title')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'A1' })).toBeVisible();
     expect(usageCalls()).toHaveLength(1);
-    expect(callsTo('GET', 'agents/usage/groups')).toHaveLength(1);
+    expect(callsTo('GET', 'settings/agents/usage/groups')).toHaveLength(1);
     expect(usageCalls()[0]?.query).toMatchObject({
       groupBy: 'agent',
       series: true,
@@ -180,12 +180,12 @@ describe('Agent management › Usage', () => {
     const week = presetRange('last7');
     await waitFor(() => {
       expect(usageCalls().at(-1)?.query).toMatchObject(week);
-      expect(callsTo('GET', 'agents/usage/groups').at(-1)?.query).toMatchObject(
-        week,
-      );
+      expect(
+        callsTo('GET', 'settings/agents/usage/groups').at(-1)?.query,
+      ).toMatchObject(week);
     });
     expect(usageCalls()).toHaveLength(2);
-    expect(callsTo('GET', 'agents/usage/groups')).toHaveLength(2);
+    expect(callsTo('GET', 'settings/agents/usage/groups')).toHaveLength(2);
     expect(screen.queryByRole('grid')).toBeNull();
   });
 
@@ -214,13 +214,13 @@ describe('Agent management › Usage', () => {
 
   it('shows "—" for a duration with none', async () => {
     resetApi({
-      'agents/usage': () => ({
+      'settings/agents/usage': () => ({
         ...report('agent'),
         totals: row('total', { durationMs: 0 }),
       }),
-      'agents/models': () => [],
-      'agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
-      'agents/usage/models': () => ({
+      'settings/agents/models': () => [],
+      'settings/agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
+      'settings/agents/usage/models': () => ({
         from: DAY,
         to: DAY,
         rows: [],
@@ -228,7 +228,7 @@ describe('Agent management › Usage', () => {
         legacyChat: [],
       }),
       'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
-      agents: () => [],
+      'settings/agents': () => [],
       'agents/users': () => [],
     });
     renderRoute(<UsagePage />, '/usage', '/usage');
@@ -251,13 +251,13 @@ describe('Agent management › Usage', () => {
       outputTokens: 48,
       cost: cost === null ? null : { USD: cost },
     });
-    api.routes['agents/usage'] = () => ({
+    api.routes['settings/agents/usage'] = () => ({
       ...report('agent'),
       rows: [],
       daily: [],
       totals: row('total', { runs: 0, cost: null, pricedRuns: 0 }),
     });
-    api.routes['agents/usage/models'] = () => ({
+    api.routes['settings/agents/usage/models'] = () => ({
       from: DAY,
       to: DAY,
       rows: [
@@ -310,7 +310,7 @@ describe('Agent management › Usage', () => {
 
   it('says when the other model use failed to load and reads it again on retry', async () => {
     let fail = true;
-    api.routes['agents/usage/models'] = () => {
+    api.routes['settings/agents/usage/models'] = () => {
       if (fail) throw new FakeApiError(500);
       return { from: DAY, to: DAY, rows: [], daily: [], legacyChat: [] };
     };
@@ -324,7 +324,7 @@ describe('Agent management › Usage', () => {
   });
 
   it('filters by agent type, marks agents Chat, Coding or deleted, and resets the filters', async () => {
-    api.routes['agents/agentNames'] = () => [
+    api.routes['settings/agents/agentNames'] = () => [
       {
         id: 'a1',
         name: 'Helper',
@@ -342,7 +342,7 @@ describe('Agent management › Usage', () => {
         hasPage: true,
       },
     ];
-    api.routes['agents/usage'] = () => ({
+    api.routes['settings/agents/usage'] = () => ({
       ...report('agent'),
       rows: [row('a2', { name: 'Coder' })],
     });
@@ -393,7 +393,7 @@ describe('Agent management › Usage', () => {
   });
 
   it('names the Chat usage of a model with no agent of its own, offers it as a filter and links nowhere', async () => {
-    api.routes['agents/agentNames'] = () => [
+    api.routes['settings/agents/agentNames'] = () => [
       {
         id: 'chat-x',
         name: 'Team · gpt-5',
@@ -403,7 +403,7 @@ describe('Agent management › Usage', () => {
         hasPage: false,
       },
     ];
-    api.routes['agents/usage'] = () => ({
+    api.routes['settings/agents/usage'] = () => ({
       ...report('agent'),
       rows: [row('chat-x', { name: 'Team · gpt-5' })],
     });
@@ -439,8 +439,8 @@ describe('Agent management › Usage', () => {
       hasPage: false,
     };
     let used = false;
-    api.routes['agents/agentNames'] = () => (used ? [appOwned] : []);
-    api.routes['agents/usage'] = () => ({
+    api.routes['settings/agents/agentNames'] = () => (used ? [appOwned] : []);
+    api.routes['settings/agents/usage'] = () => ({
       ...report('agent'),
       rows: used ? [row('chat-x', { name: 'Team · gpt-5' })] : [row('a1')],
     });
@@ -464,7 +464,7 @@ describe('Agent management › Usage', () => {
 
   it('exports only the report of the filters on screen, once it has loaded', async () => {
     let answer!: (report: UsageReport) => void;
-    api.routes['agents/usage'] = (request) =>
+    api.routes['settings/agents/usage'] = (request) =>
       request.query.agentType === 'runner'
         ? new Promise<UsageReport>((resolve) => {
             answer = resolve;
@@ -488,11 +488,11 @@ describe('Agent management › Usage', () => {
 
   it('says a refresh failed while it keeps the figures last loaded, and reads them again on retry', async () => {
     let fail = false;
-    api.routes['agents/usage'] = (request) => {
+    api.routes['settings/agents/usage'] = (request) => {
       if (fail) throw new FakeApiError(503);
       return report(request.query.groupBy as UsageReport['groupBy']);
     };
-    api.routes['agents/usage/models'] = () => {
+    api.routes['settings/agents/usage/models'] = () => {
       if (fail) throw new FakeApiError(503);
       return {
         from: DAY,
@@ -540,7 +540,7 @@ describe('Agent management › Usage', () => {
   });
 
   it('offers no group filter where the application has no groups', async () => {
-    api.routes['agents/usage/groups'] = () => [];
+    api.routes['settings/agents/usage/groups'] = () => [];
     renderRoute(<UsagePage />, '/usage', '/usage');
     await screen.findByRole('link', { name: 'A1' });
     expect(
@@ -549,7 +549,7 @@ describe('Agent management › Usage', () => {
   });
 
   it('shows the key figures of the range and names a model with its source', async () => {
-    api.routes['agents/usage'] = () => ({
+    api.routes['settings/agents/usage'] = () => ({
       ...report('model'),
       rows: [
         row('online|team|gpt-5', { name: 'gpt-5 · Team' }),
@@ -605,7 +605,7 @@ describe('Agent management › Usage', () => {
   });
 
   it('names the agent types Chat and Coding, as the Agent list does', async () => {
-    api.routes['agents/usage'] = () => ({
+    api.routes['settings/agents/usage'] = () => ({
       ...report('type'),
       rows: [row('online', { name: null }), row('runner', { name: null })],
     });

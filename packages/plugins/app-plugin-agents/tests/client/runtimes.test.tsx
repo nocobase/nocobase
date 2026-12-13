@@ -71,12 +71,12 @@ describe('runtimes page', () => {
       runner('r2', { name: 'old-box', status: 'revoked', tools: [] }),
     ];
     resetApi({
-      'agents/runners': () => runners,
-      'agents/runners/r1': () => runners[0],
-      'agents/runners/r2': () => runners[1],
-      'agents/runners/r1/workspaces': () =>
+      'settings/agents/runners': () => runners,
+      'settings/agents/runners/r1': () => runners[0],
+      'settings/agents/runners/r2': () => runners[1],
+      'settings/agents/runners/r1/workspaces': () =>
         workspacePage(runners[0]?.workspaceUsage),
-      'agents/runners/r1/runs': () => ({
+      'settings/agents/runners/r1/runs': () => ({
         data: [
           {
             id: 'run1',
@@ -90,11 +90,12 @@ describe('runtimes page', () => {
         ],
         meta: { nextCursor: null, total: 1 },
       }),
-      'PATCH agents/runners/r1': (request) => ({
+      'PATCH settings/agents/runners/r1': (request) => ({
         ...runners[0],
         ...(request.json as object),
       }),
-      'POST agents/runners/registrationTokens': (request) => ({
+      'me/agents/runners': () => runners,
+      'POST me/agents/runners/registrationTokens': (request) => ({
         id: 't1',
         token: 'fgreg_secret',
         trust: (request.json as { trust: string }).trust,
@@ -108,7 +109,7 @@ describe('runtimes page', () => {
 
   /** Opens r1's sheet by clicking its row. */
   const openSheet = async (id = 'r1'): Promise<HTMLElement> => {
-    api.routes[`agents/runners/${id}`] ??= () =>
+    api.routes[`settings/agents/runners/${id}`] ??= () =>
       runners.find((item) => item.id === id);
     fireEvent.click(await screen.findByTestId(`runner-${id}`));
     const sheet = await screen.findByTestId('runner-sheet');
@@ -185,7 +186,7 @@ describe('runtimes page', () => {
 
   it('shows loading and a retryable failure while fetching a runner instead of an empty diagnostic', async () => {
     let rejectDetail!: (error: Error) => void;
-    api.routes['agents/runners/r1'] = () =>
+    api.routes['settings/agents/runners/r1'] = () =>
       new Promise((_resolve, reject) => {
         rejectDetail = reject;
       });
@@ -198,12 +199,12 @@ describe('runtimes page', () => {
     ).not.toBeInTheDocument();
     rejectDetail(new FakeApiError(500));
     await within(sheet).findByText('runtimes.loadFailed');
-    api.routes['agents/runners/r1'] = () => runners[0];
+    api.routes['settings/agents/runners/r1'] = () => runners[0];
     fireEvent.click(
       within(sheet).getByRole('button', { name: 'common.retry' }),
     );
     await within(sheet).findByText('runtimes.detail.general');
-    expect(callsTo('GET', 'agents/runners/r1')).toHaveLength(2);
+    expect(callsTo('GET', 'settings/agents/runners/r1')).toHaveLength(2);
   });
 
   it('fetches directories only after opening the runner and keeps list totals separate', async () => {
@@ -224,7 +225,7 @@ describe('runtimes page', () => {
         ],
       },
     });
-    api.routes['agents/runners'] = () => [
+    api.routes['settings/agents/runners'] = () => [
       {
         ...detail,
         workspaceUsage: {
@@ -235,15 +236,15 @@ describe('runtimes page', () => {
         },
       },
     ];
-    api.routes['agents/runners/r1'] = () => detail;
-    api.routes['agents/runners/r1/workspaces'] = () =>
+    api.routes['settings/agents/runners/r1'] = () => detail;
+    api.routes['settings/agents/runners/r1/workspaces'] = () =>
       workspacePage(detail.workspaceUsage);
     renderPage(<RuntimesPage />);
     await screen.findByTestId('runner-r1');
-    expect(callsTo('GET', 'agents/runners/r1')).toHaveLength(0);
+    expect(callsTo('GET', 'settings/agents/runners/r1')).toHaveLength(0);
     const sheet = await openSheet();
     await openWorkspaces(sheet);
-    expect(callsTo('GET', 'agents/runners/r1')).toHaveLength(1);
+    expect(callsTo('GET', 'settings/agents/runners/r1')).toHaveLength(1);
     expect(within(sheet).getByText('PM-396')).toBeInTheDocument();
   });
 
@@ -271,7 +272,7 @@ describe('runtimes page', () => {
       subjectKey: `Task ${id}`,
       settled: true,
     });
-    api.routes['agents/runners/r1/workspaces'] = ({ query }) => {
+    api.routes['settings/agents/runners/r1/workspaces'] = ({ query }) => {
       const page = Number(query.page ?? 1);
       return {
         data:
@@ -562,7 +563,7 @@ describe('runtimes page', () => {
         },
       ],
     };
-    api.routes['POST agents/runners/r1/quota/clear'] = () => {
+    api.routes['POST settings/agents/runners/r1/quota/clear'] = () => {
       runners[0] = { ...runners[0]!, unavailableModels: [], quotaRevision: 5 };
       return undefined;
     };
@@ -596,7 +597,9 @@ describe('runtimes page', () => {
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
-    expect(callsTo('POST', 'agents/runners/r1/quota/clear')).toHaveLength(0);
+    expect(
+      callsTo('POST', 'settings/agents/runners/r1/quota/clear'),
+    ).toHaveLength(0);
     fireEvent.click(
       within(row).getByRole('button', { name: 'runtimes.quota.clear' }),
     );
@@ -608,9 +611,13 @@ describe('runtimes page', () => {
     await waitFor(() =>
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
-    expect(callsTo('POST', 'agents/runners/r1/quota/clear')).toHaveLength(1);
+    expect(
+      callsTo('POST', 'settings/agents/runners/r1/quota/clear'),
+    ).toHaveLength(1);
     expect(confirm).not.toHaveBeenCalled();
-    expect(callsTo('POST', 'agents/runners/r1/quota/clear')[0]?.json).toEqual({
+    expect(
+      callsTo('POST', 'settings/agents/runners/r1/quota/clear')[0]?.json,
+    ).toEqual({
       tool: 'claude',
       scope: 'tool',
       target: '',
@@ -642,7 +649,7 @@ describe('runtimes page', () => {
         },
       ],
     };
-    api.routes['POST agents/runners/r1/quota/clear'] = () => {
+    api.routes['POST settings/agents/runners/r1/quota/clear'] = () => {
       runners[0] = { ...runners[0]!, unavailableModels: [] };
       return undefined;
     };
@@ -668,9 +675,13 @@ describe('runtimes page', () => {
       within(dialog).getByRole('button', { name: 'runtimes.quota.clearMark' }),
     );
     await waitFor(() =>
-      expect(callsTo('POST', 'agents/runners/r1/quota/clear')).toHaveLength(1),
+      expect(
+        callsTo('POST', 'settings/agents/runners/r1/quota/clear'),
+      ).toHaveLength(1),
     );
-    expect(callsTo('POST', 'agents/runners/r1/quota/clear')[0]?.json).toEqual({
+    expect(
+      callsTo('POST', 'settings/agents/runners/r1/quota/clear')[0]?.json,
+    ).toEqual({
       tool: 'claude',
       scope: 'model',
       target: 'claude-opus-5-5',
@@ -978,8 +989,10 @@ describe('runtimes page', () => {
     within(sheet).getByText('NP-*');
     within(sheet).getByText('runtimes.policy.nothing');
     within(sheet).getByText('runtimes.policy.any');
-    expect(callsTo('GET', 'agents/runners/r1/runs')).toHaveLength(0);
-    expect(callsTo('GET', 'agents/runners/r1/workspaces')).toHaveLength(0);
+    expect(callsTo('GET', 'settings/agents/runners/r1/runs')).toHaveLength(0);
+    expect(
+      callsTo('GET', 'settings/agents/runners/r1/workspaces'),
+    ).toHaveLength(0);
     await userEvent.click(
       within(sheet).getByRole('tab', { name: 'runtimes.quota.runs' }),
     );
@@ -993,7 +1006,7 @@ describe('runtimes page', () => {
 
   it('shows a failed run’s reason and what its tool said as one line, and an OpenCode agent by its name without the tool', async () => {
     const said = 'Reconnect OpenCode Console to continue.';
-    api.routes['agents/runners/r1/runs'] = () => ({
+    api.routes['settings/agents/runners/r1/runs'] = () => ({
       data: [
         {
           id: 'failed',
@@ -1043,7 +1056,7 @@ describe('runtimes page', () => {
   it.each([false, true])(
     'uses the native conversation entry (full page: %s) and leaves other conversations unlinked',
     async (fullPage) => {
-      api.routes['agents/runners/r1/runs'] = () => ({
+      api.routes['settings/agents/runners/r1/runs'] = () => ({
         data: [
           {
             id: 'mine',
@@ -1118,7 +1131,7 @@ describe('runtimes page', () => {
       path: null,
     });
     let fail = true;
-    api.routes['agents/runners/r1/runs'] = ({ query }) => {
+    api.routes['settings/agents/runners/r1/runs'] = ({ query }) => {
       if (!query.cursor)
         return {
           data: Array.from({ length: 20 }, (_, i) => row(`first-${i}`)),
@@ -1155,7 +1168,7 @@ describe('runtimes page', () => {
       within(table).getByText('runtimes.detail.runsPage(page=1,pageCount=3)'),
     ).toBeInTheDocument();
     expect(within(table).getAllByRole('row')).toHaveLength(21);
-    expect(callsTo('GET', 'agents/runners/r1/runs')).toHaveLength(1);
+    expect(callsTo('GET', 'settings/agents/runners/r1/runs')).toHaveLength(1);
     await userEvent.click(next);
     await within(table).findByRole('alert');
     expect(
@@ -1171,10 +1184,12 @@ describe('runtimes page', () => {
     ).toBeInTheDocument();
     await userEvent.click(previous);
     await within(table).findByText('first-0', { selector: 'td:first-child' });
-    const before = callsTo('GET', 'agents/runners/r1/runs').length;
+    const before = callsTo('GET', 'settings/agents/runners/r1/runs').length;
     await userEvent.click(next);
     await within(table).findByText('second-0', { selector: 'td:first-child' });
-    expect(callsTo('GET', 'agents/runners/r1/runs')).toHaveLength(before);
+    expect(callsTo('GET', 'settings/agents/runners/r1/runs')).toHaveLength(
+      before,
+    );
     await userEvent.click(next);
     await within(table).findByText('last-run', { selector: 'td:first-child' });
     expect(within(table).getAllByRole('row')).toHaveLength(2);
@@ -1182,13 +1197,13 @@ describe('runtimes page', () => {
     expect(
       within(table).getByText('runtimes.detail.runsPage(page=3,pageCount=3)'),
     ).toBeInTheDocument();
-    expect(callsTo('GET', 'agents/runners/r1/runs').at(-1)?.query.cursor).toBe(
-      'last',
-    );
+    expect(
+      callsTo('GET', 'settings/agents/runners/r1/runs').at(-1)?.query.cursor,
+    ).toBe('last');
   });
 
   it('shows zero total and disables both directions for an empty history', async () => {
-    api.routes['agents/runners/r1/runs'] = () => ({
+    api.routes['settings/agents/runners/r1/runs'] = () => ({
       data: [],
       meta: { total: 0, nextCursor: null },
     });
@@ -1215,7 +1230,7 @@ describe('runtimes page', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 9, 29, 0, 5));
     try {
-      api.routes['agents/runners/r1/runs'] = () => ({
+      api.routes['settings/agents/runners/r1/runs'] = () => ({
         data: [
           {
             id: 'today',
@@ -1435,16 +1450,16 @@ describe('runtimes page', () => {
     expect(
       await within(sheet).findByText('runtimes.toolSlots.invalid'),
     ).toBeInTheDocument();
-    expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(0);
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(0);
     fireEvent.change(claude, { target: { value: '2' } });
     fireEvent.change(codex, { target: { value: '' } });
     fireEvent.click(
       within(sheet).getByRole('button', { name: 'actions.save' }),
     );
     await waitFor(() =>
-      expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(1),
+      expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(1),
     );
-    expect(callsTo('PATCH', 'agents/runners/r1')[0]?.json).toEqual({
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')[0]?.json).toEqual({
       toolSlots: { claude: 2 },
     });
   });
@@ -1468,14 +1483,14 @@ describe('runtimes page', () => {
     expect(
       within(warning).getByText('runtimes.share.description'),
     ).toBeInTheDocument();
-    expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(0);
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(0);
     fireEvent.click(
       within(warning).getByRole('button', { name: 'runtimes.share.confirm' }),
     );
     await waitFor(() =>
-      expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(1),
+      expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(1),
     );
-    expect(callsTo('PATCH', 'agents/runners/r1')[0]?.json).toEqual({
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')[0]?.json).toEqual({
       name: 'Studio',
       slots: 3,
       trust: 'team',
@@ -1518,9 +1533,9 @@ describe('runtimes page', () => {
       within(sheet).getByRole('button', { name: 'actions.save' }),
     );
     await waitFor(() =>
-      expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(1),
+      expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(1),
     );
-    expect(callsTo('PATCH', 'agents/runners/r1')[0]?.json).toEqual({
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')[0]?.json).toEqual({
       acceptJobs: true,
     });
   });
@@ -1536,7 +1551,7 @@ describe('runtimes page', () => {
     );
     await within(dialog).findByText('connect.after');
     expect(
-      callsTo('POST', 'agents/runners/registrationTokens')[0]?.json,
+      callsTo('POST', 'me/agents/runners/registrationTokens')[0]?.json,
     ).toEqual({
       trust: 'ownerOnly',
       enabledTools: ['codex', 'claude'],
@@ -1580,9 +1595,9 @@ describe('runtimes page', () => {
         expect(panel.getByText('wsl --install')).toBeInTheDocument();
       expect(panel.getByText('connect.nodeRequired')).toBeInTheDocument();
     }
-    expect(callsTo('POST', 'agents/runners/registrationTokens')).toHaveLength(
-      1,
-    );
+    expect(
+      callsTo('POST', 'me/agents/runners/registrationTokens'),
+    ).toHaveLength(1);
     runners = [...runners, runner('r3', { name: 'build-box', tools: [] })];
     realtime.publish(RUNNERS_TOPIC, {
       kind: 'runners.changed',
@@ -1597,8 +1612,8 @@ describe('runtimes page', () => {
   it('lets a manager of runners add a runtime shared with all users', async () => {
     resetApi(
       {
-        'agents/runners': () => runners,
-        'POST agents/runners/registrationTokens': () => ({
+        'settings/agents/runners': () => runners,
+        'POST settings/agents/runners/registrationTokens': () => ({
           id: 't1',
           token: 'fgreg_secret',
           trust: 'team',
@@ -1617,7 +1632,7 @@ describe('runtimes page', () => {
     );
     await waitFor(() =>
       expect(
-        callsTo('POST', 'agents/runners/registrationTokens')[0]?.json,
+        callsTo('POST', 'settings/agents/runners/registrationTokens')[0]?.json,
       ).toEqual({
         trust: 'team',
         enabledTools: ['codex', 'claude'],
@@ -1645,14 +1660,14 @@ describe('runtimes page', () => {
     );
     // A switch is saved with the form, as the limits are.
     expect(claude).toHaveAttribute('data-enabled', 'true');
-    expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(0);
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(0);
     fireEvent.click(
       within(sheet).getByRole('button', { name: 'actions.save' }),
     );
     await waitFor(() =>
-      expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(1),
+      expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(1),
     );
-    expect(callsTo('PATCH', 'agents/runners/r1')[0]?.json).toEqual({
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')[0]?.json).toEqual({
       enabledTools: ['claude', 'codex', 'pi'],
     });
   });
@@ -1667,9 +1682,9 @@ describe('runtimes page', () => {
       within(sheet).getByRole('button', { name: 'actions.save' }),
     );
     await waitFor(() =>
-      expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(1),
+      expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(1),
     );
-    expect(callsTo('PATCH', 'agents/runners/r1')[0]?.json).toEqual({
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')[0]?.json).toEqual({
       enabledTools: ['claude', 'opencode', 'pi'],
     });
   });
@@ -1697,7 +1712,7 @@ describe('runtimes page', () => {
     ).getByRole('switch');
     expect(toggle).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(toggle);
-    expect(callsTo('PATCH', 'agents/runners/r1')).toHaveLength(0);
+    expect(callsTo('PATCH', 'settings/agents/runners/r1')).toHaveLength(0);
   });
 
   it("offers a manager of runtimes only revoking someone else's runtime, not changing it", async () => {
@@ -1739,9 +1754,9 @@ describe('runtimes page', () => {
     expect(
       await within(dialog).findByText('connect.toolsRequired'),
     ).toBeInTheDocument();
-    expect(callsTo('POST', 'agents/runners/registrationTokens')).toHaveLength(
-      0,
-    );
+    expect(
+      callsTo('POST', 'me/agents/runners/registrationTokens'),
+    ).toHaveLength(0);
 
     fireEvent.click(
       within(dialog).getByRole('checkbox', { name: 'tools.codex' }),
@@ -1755,9 +1770,9 @@ describe('runtimes page', () => {
     expect(
       await within(dialog).findByText('runtimes.edit.slotsInvalid'),
     ).toBeInTheDocument();
-    expect(callsTo('POST', 'agents/runners/registrationTokens')).toHaveLength(
-      0,
-    );
+    expect(
+      callsTo('POST', 'me/agents/runners/registrationTokens'),
+    ).toHaveLength(0);
     fireEvent.change(slots, { target: { value: '3' } });
     // Limits per tool are advanced options, folded away until asked for.
     expect(dialog.querySelector('#ag-add-tool-slots-codex')).toBeNull();
@@ -1777,7 +1792,7 @@ describe('runtimes page', () => {
     );
     await within(dialog).findByText('connect.after');
     expect(
-      callsTo('POST', 'agents/runners/registrationTokens')[0]?.json,
+      callsTo('POST', 'me/agents/runners/registrationTokens')[0]?.json,
     ).toEqual({
       trust: 'ownerOnly',
       enabledTools: ['codex'],
@@ -1843,9 +1858,11 @@ describe('runtimes page', () => {
         'runtimes.tool.redetectRequested(name=Mac Studio)',
       ),
     );
-    expect(callsTo('PATCH', 'agents/runners/r1').at(-1)?.json).toEqual({
-      redetectTools: true,
-    });
+    expect(callsTo('PATCH', 'settings/agents/runners/r1').at(-1)?.json).toEqual(
+      {
+        redetectTools: true,
+      },
+    );
   });
 
   it('shows a tool’s concurrency in the sheet header capped at the runtime’s', async () => {
@@ -1878,7 +1895,7 @@ describe('runtimes page', () => {
 
   it('keeps the revoke question open, its buttons held, until the runtime is revoked', async () => {
     let finish!: () => void;
-    api.routes['POST agents/runners/r1/revoke'] = () =>
+    api.routes['POST settings/agents/runners/r1/revoke'] = () =>
       new Promise((resolve) => {
         finish = () => resolve({ ...runners[0]!, status: 'revoked' });
       });
@@ -2104,11 +2121,11 @@ describe('runtimes page', () => {
     );
     expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull();
     // A real change saved, then closed at once, before the runtime is read again.
-    api.routes['PATCH agents/runners/r1'] = (request) => ({
+    api.routes['PATCH settings/agents/runners/r1'] = (request) => ({
       ...runners[0],
       ...(request.json as object),
     });
-    api.routes['agents/runners/r1'] = () =>
+    api.routes['settings/agents/runners/r1'] = () =>
       new Promise(() => {
         // Never answers again: the sheet relies on what the save returned.
       });
@@ -2158,11 +2175,12 @@ describe('runtimes page', () => {
         name: 'runtimes.quota.ceilingInput(tool=tools.claude)',
       });
     // After the apply the runtime is read again, and that read never answers here.
-    api.routes['PATCH agents/runners/r1'] = (request) => {
+    api.routes['PATCH settings/agents/runners/r1'] = (request) => {
       const patch = (request.json as { quotaLimitsPatch: { claude: number } })
         .quotaLimitsPatch;
       runners[0] = { ...runners[0]!, quotaLimits: { ...patch } };
-      api.routes['agents/runners/r1'] = () => new Promise(() => undefined);
+      api.routes['settings/agents/runners/r1'] = () =>
+        new Promise(() => undefined);
       return runners[0];
     };
     fireEvent.change(input(), { target: { value: '80' } });
@@ -2194,11 +2212,11 @@ describe('runtimes page', () => {
         name: 'runtimes.quota.ceilingInput(tool=tools.claude)',
       });
     let finishRead!: () => void;
-    api.routes['PATCH agents/runners/r1'] = (request) => {
+    api.routes['PATCH settings/agents/runners/r1'] = (request) => {
       const patch = (request.json as { quotaLimitsPatch: { claude: number } })
         .quotaLimitsPatch;
       runners[0] = { ...runners[0]!, quotaLimits: { ...patch } };
-      api.routes['agents/runners/r1'] = () =>
+      api.routes['settings/agents/runners/r1'] = () =>
         new Promise((resolve) => {
           finishRead = () => resolve(runners[0]);
         });
