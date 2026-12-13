@@ -229,7 +229,11 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       legacyAliases: [{ type: 'user', id: '*', actions: legacyUserActions }],
       actions: {
         view: { title: settings('readUsers'), risk: 'sensitive' },
-        invite: { title: title('invitations.invite'), ...management },
+        invite: {
+          title: title('invitations.invite'),
+          on: 'create',
+          ...management,
+        },
         create: { title: settings('createUsers'), ...management },
         edit: { title: settings('updateUsers'), ...management },
         delete: {

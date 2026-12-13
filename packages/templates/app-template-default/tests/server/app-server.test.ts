@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.js';
 import authConfig from '../../server/config/auth.js';
 
@@ -772,6 +773,23 @@ describe('app server', () => {
     const {
       data: [admin],
     } = (await users.json()) as { data: { id: string }[] };
+    const peer = await requestApp(app, `${baseUrl}/api/users`, {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        name: 'Directory peer',
+        username: 'directorypeer',
+        password: 'Directory-test-123!',
+        email: 'peer@example.test',
+      }),
+    });
+    expect(peer.status).toBe(201);
+    const peerId = ((await peer.json()) as { data: { id: string } }).data.id;
     const requestKey = async (path: string, grants: unknown[]) => {
       const response = await requestApp(app, `${baseUrl}/api/${path}`, {
         method: 'POST',
@@ -859,11 +877,12 @@ describe('app server', () => {
       const { data } = (await list.json()) as {
         data: Record<string, unknown>[];
       };
-      expect(data[0]).toMatchObject({
+      const account = data.find((item) => item.id === admin.id)!;
+      expect(account).toMatchObject({
         id: admin.id,
         roleScopes: expect.any(Object),
       });
-      expect(Object.keys(data[0]).sort()).toEqual([
+      expect(Object.keys(account).sort()).toEqual([
         'createdAt',
         'disabledAt',
         'email',
@@ -876,7 +895,7 @@ describe('app server', () => {
       ]);
       const profile = await call(`/${admin.id}`);
       expect(profile.status).toBe(200);
-      expect(await profile.json()).toEqual({ data: data[0] });
+      expect(await profile.json()).toEqual({ data: account });
       for (const suffix of ['/options', '/scopes/types', '/scopes/candidates'])
         expect((await call(suffix)).status).toBe(200);
       const conditions = [{ type: 'users', params: { userIds: [admin.id] } }];
@@ -889,10 +908,18 @@ describe('app server', () => {
         (
           await call('/scopes/resolve', 'POST', {
             conditions,
-            subjectId: 'another-user',
+            subjectId: peerId,
           })
         ).status,
       ).toBe(403);
+      expect(
+        (
+          await call('/scopes/resolve', 'POST', {
+            conditions,
+            subjectId: randomUUID(),
+          })
+        ).status,
+      ).toBe(404);
       for (const [method, suffix] of [
         ['POST', ''],
         ['POST', '/invitations'],

@@ -1,6 +1,8 @@
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
+  apiErrorResponse,
   apiErrorResponses,
   apiValidator,
   cliRoute,
@@ -20,7 +22,7 @@ import {
   toUserScopeUser,
 } from '@nocobase/app-plugin-users/server/route-kit';
 import {
-  userManagementServiceToken,
+  UserManagementError,
   userScopeServiceToken,
 } from '@nocobase/app-plugin-users/server/tokens';
 
@@ -44,9 +46,10 @@ const usersResolveScope: AppApiRouteContribution<AppPluginApplication> =
           action: 'users/view',
         }),
         description:
-          'Resolves each condition in order and merges the results without duplicates, each person where they first appear; disabled accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) a reference that no longer exists, such as a deleted role (`USER_SCOPE_REFERENCE_NOT_FOUND`), or a condition relative to a person resolved without one (`USER_SCOPE_SUBJECT_REQUIRED`) answers `400` with a field violation naming the condition. Conditions relative to a person, such as a department leader, resolve for `subjectId`, or for the signed-in user without it. Naming anyone other than the signed-in user also requires `edit` on that user (`403` otherwise).',
+          'Resolves each condition in order and merges the results without duplicates, each person where they first appear; disabled accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`), a reference that no longer exists, such as a deleted role (`USER_SCOPE_REFERENCE_NOT_FOUND`), or a condition relative to a person resolved without one (`USER_SCOPE_SUBJECT_REQUIRED`) answers `400` with a field violation naming the condition. Conditions relative to a person, such as a department leader, resolve for `subjectId`, or for the signed-in user without it. Naming another person requires `view` and `edit` on that account. Hidden or missing accounts return `404`. Visible accounts outside the `edit` scope return `403`.',
         responses: {
           200: dataResponse(ResolvedUserScopeSchema),
+          404: apiErrorResponse(404),
           ...apiErrorResponses,
         },
       }),
@@ -59,32 +62,48 @@ const usersResolveScope: AppApiRouteContribution<AppPluginApplication> =
         } = context.req.valid('json');
         const principal = context.get('authz').identity.principal;
         const self = principal.type === 'user' ? principal.id : undefined;
-        // Resolving for someone else can reveal what a type knows about them, such as whom they report to, so it takes
-        // the same grant as changing that person's account; anyone who may read users may resolve for themselves.
-        if (subjectId !== undefined && subjectId !== self)
-          await container
-            .resolve(userManagementServiceToken)
-            .get(
-              subjectId,
-              await context.get('authz').policy(USERS_ACTIONS.edit),
+        const directory = container.resolve(userAdministrationServiceToken);
+        const view = context.get('userPolicies')[0];
+        // A relative condition can reveal information about another person.
+        // Check visibility first so an edit denial cannot disclose hidden accounts.
+        if (subjectId !== undefined && subjectId !== self) {
+          if (!(await directory.get(subjectId, view)))
+            throw new UserManagementError(
+              'USER_NOT_FOUND',
+              'User not found.',
+              404,
             );
+          const edit = await context.get('authz').policy(USERS_ACTIONS.edit);
+          const canEditAll =
+            edit.read === true || (edit.read && edit.read.scope === true);
+          if (!canEditAll && !(await directory.get(subjectId, edit)))
+            throw new AuthorizationDeniedError({
+              effect: 'deny',
+              reasons: [
+                {
+                  code: 'USER_ACTION_DENIED',
+                  message: 'You cannot perform this action on this account.',
+                },
+              ],
+            });
+        }
         const subject = subjectId ?? self;
         const userIds = await container
           .resolve(userScopeServiceToken)
           .resolve(conditions, {
             subjectId: subject,
-            policy: context.get('userPolicies')[0],
+            policy: view,
           });
         const head = userIds.slice(0, previewSize);
         const found = head.length
           ? (
-              await container.resolve(userAdministrationServiceToken).list(
+              await directory.list(
                 {
                   userIds: head,
                   pageSize: Math.max(head.length, 1),
                   kind: 'person',
                 },
-                context.get('userPolicies')[0],
+                view,
               )
             ).items
           : [];

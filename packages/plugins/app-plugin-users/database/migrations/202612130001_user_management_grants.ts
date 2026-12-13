@@ -52,7 +52,7 @@ const prepareGrants: NonNullable<AuthorizationMigrationV1['prepareGrants']> = (
   for (const [action, ids] of records) {
     if (ids.has('*')) {
       const policy =
-        action === 'create' || digest
+        action === 'create' || action === 'invite' || digest
           ? {}
           : { policy: { type: 'composite', scopes: { user: 'allRecords' } } };
       rest.push({

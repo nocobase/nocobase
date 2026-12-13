@@ -7,6 +7,8 @@ import {
   signIn,
   DEFAULT_ADMIN_CREDENTIALS,
 } from '@nocobase/app-plugin-authentication/testing';
+import { definePermissionSet } from '@nocobase/authorization';
+import { USERS_ACTIONS } from '@nocobase/app-plugin-users/server/route-kit';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
 import {
   authenticationToken,
@@ -231,6 +233,48 @@ test('registration and trusted external identity creation receive defaults atomi
   }
 });
 
+test('an invitation grant needs no record scope and cannot assign roles', async ({
+  testApp,
+  app,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const authz = app.container.resolve(authorizationToken);
+  const { key, grants } = definePermissionSet('recruiter')
+    .grant(USERS_ACTIONS.view, { scope: 'allRecords' })
+    .grant(USERS_ACTIONS.invite)
+    .build();
+  await authz.permissionSets.create({ key, grants });
+  const username = 'recruiter';
+  const password = 'Invite-test-123!';
+  const account = await admin.fetch(
+    '/users',
+    json({
+      username,
+      password,
+      name: 'Recruiter',
+      email: 'recruiter@example.test',
+      roleScopes: { app: [key] },
+    }),
+  );
+  expect(account.status).toBe(201);
+  const recruiter = await signIn(testApp, { username, password });
+  const emails = ['candidate@example.test'];
+  const invite = await recruiter.fetch('/users/invitations', json({ emails }));
+  expect(invite.status).toBe(201);
+  expect(await invite.json()).toMatchObject({
+    data: [{ email: emails[0], outcome: 'invited' }],
+  });
+  expect(authz.resources.getAction('users', 'invite')?.dataScopes).toEqual([]);
+  const withRole = await recruiter.fetch(
+    '/users/invitations',
+    json({
+      emails: ['another@example.test'],
+      roleScopes: { app: ['member'] },
+    }),
+  );
+  expect(withRole.status).toBe(403);
+});
+
 test('invitations preserve explicit empty roles and existing account decisions', async ({
   testApp,
   app,
@@ -378,6 +422,15 @@ test('limits directory queries and account changes to the records of each action
   expect(await resolved.json()).toMatchObject({
     data: { userIds: [editable], total: 1 },
   });
+  const preview = (subjectId: string) =>
+    operator.fetch('/users/scopes/resolve', json({ conditions, subjectId }));
+  expect((await preview(editable)).status).toBe(200);
+  expect((await preview(visible)).status).toBe(403);
+  for (const subjectId of [admin.user.id, randomUUID()]) {
+    const denied = await preview(subjectId);
+    expect(denied.status).toBe(404);
+    expect((await denied.json()).error.reason).toBe('USER_NOT_FOUND');
+  }
   const patch = (id: string, body: unknown) =>
     operator.fetch('/users/' + id, json(body, 'PATCH'));
   expect((await patch(editable, { name: 'Allowed edit' })).status).toBe(200);

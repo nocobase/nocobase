@@ -63,7 +63,7 @@ it('migrates the directory, named profiles, hidden roles and keys once and resto
       actions: actions.map((action) => ({ action })),
     });
     const grants = [
-      old('*', 'read', 'reset-password'),
+      old('*', 'read', 'invite', 'create', 'reset-password'),
       old('alice', 'update'),
       old('bob', 'update'),
     ];
@@ -120,6 +120,8 @@ it('migrates the directory, named profiles, hidden roles and keys once and resto
         resource,
         actions: [
           view,
+          { action: 'invite' },
+          { action: 'create' },
           { action: 'resetPassword', policy: all },
           {
             action: 'edit',

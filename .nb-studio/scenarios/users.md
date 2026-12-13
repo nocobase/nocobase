@@ -88,7 +88,7 @@ function: User management
   {
     "key": "users.invite",
     "title": "An administrator creates a user invitation",
-    "expected": "The pending invitations list contains a new invitation with the intended identity and role.",
+    "expected": "A member with directory access and Users · Invite can send an invitation without selecting a record scope for Invite. The pending list shows the recipient. Specifying a role also requires Users · Assign roles.",
     "permission": true
   },
   {
