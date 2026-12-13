@@ -1,3 +1,4 @@
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -16,7 +17,7 @@ export const subjectKey = (subject: RuleSubject): string =>
   `${subject.type}:${subject.id}`;
 
 export function useText(): (value: LocalizedText | undefined) => string {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   return useCallback(
     (value) =>
       value === undefined

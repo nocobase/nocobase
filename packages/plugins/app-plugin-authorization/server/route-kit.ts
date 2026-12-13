@@ -519,13 +519,14 @@ export function requireRuleAccess(
   id: string,
   action: 'view' | 'create' | 'edit' | 'delete',
 ): MiddlewareHandler<AuthorizationEnv> {
+  const guard: MiddlewareHandler<AuthorizationEnv> = async (context, next) => {
+    await context.var.authz.require(actionAccess(id, action));
+    await next();
+  };
   return every(
     container.resolve(authenticationToken).required(),
     container.resolve(authorizationToken).middleware(),
-    async (context, next) => {
-      await context.var.authz.require(actionAccess(id, action));
-      await next();
-    },
+    guard,
   );
 }
 

@@ -12,8 +12,16 @@ const settings = {
   editRole: 'Edit role',
   ruleSessionOnly: 'Only signed-in people can manage data rules.',
   dataRules: 'Data rules',
+  chooseRecords: 'Select specific records',
+  recordsRequired: 'Select at least one record.',
+  noRecords: 'No records available',
+  moreRecords: 'Load more records',
+  wideDefault:
+    'Default access for {{name}} includes all records. A narrower role scope cannot reduce this access. Use a restriction rule to limit it.',
+  wideRoleDefault:
+    'Default access adds all records for this action. A narrower role scope cannot reduce access.',
   dataRulesDescription:
-    'Set default record access, sharing rules, and restrictions.',
+    '+ Default access for everyone   + Role scope   + Sharing rules   − Records excluded by restrictions',
   noDataRules: 'No data rules are installed in this application.',
   listChanged: 'The list has changed. Please retry.',
   defaultAccess: {

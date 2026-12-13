@@ -384,6 +384,10 @@ export const AuthorizationOptionsSchema: z.ZodType = z
                         fields: z.array(z.string()),
                         recordAccess: z.array(z.string()),
                         defaultValue: z.string().optional(),
+                        wideDefault: z.boolean().optional().meta({
+                          description:
+                            'Default access already includes every record for this action and data scope.',
+                        }),
                       }),
                     ),
                   )

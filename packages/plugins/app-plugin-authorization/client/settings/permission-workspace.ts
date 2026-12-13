@@ -378,6 +378,9 @@ export function permissionWorkspace(
         const leader = follows(scope.collection);
         return {
           id: scope.key,
+          ...(scope.wideDefault
+            ? { warning: t('settings.wideRoleDefault') }
+            : {}),
           ...(scopes.length > 1
             ? {
                 label: text(

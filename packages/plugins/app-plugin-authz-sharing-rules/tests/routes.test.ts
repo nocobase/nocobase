@@ -454,7 +454,7 @@ describe('sharing rules settings routes', () => {
         method,
         headers: { 'x-api-key': 'test' },
       });
-      expect(response.status, method + ' ' + path).toBe(403);
+      expect(response.status).toBe(403);
     }
   });
   it('declares its routes for the API document', async () => {

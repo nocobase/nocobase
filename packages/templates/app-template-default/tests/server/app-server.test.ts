@@ -787,7 +787,7 @@ describe('app server', () => {
           });
           const removed =
             kind === 'defaultAccess' && suffix.startsWith('/subjects');
-          expect(response.status, method + ' ' + url).toBe(removed ? 404 : 403);
+          expect(response.status).toBe(removed ? 404 : 403);
         }
       }
     };

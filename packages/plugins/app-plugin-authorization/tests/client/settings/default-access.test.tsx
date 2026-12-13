@@ -133,7 +133,7 @@ it('loads and inspects existing scopes without writes, preserving nested filters
     ),
   ).toBe(true);
   expect(
-    screen.getByRole('textbox', { name: 'Search business objects or keys' }),
+    screen.getByRole('searchbox', { name: 'Search business objects or keys' }),
   ).toHaveValue('Projects');
 });
 it('edits an object excluded from new rules and preserves the other action’s advanced filter', async () => {
@@ -544,6 +544,51 @@ it('disables New rule with a reason when every available resource is already con
     screen.queryByRole('link', { name: 'New default scope' }),
   ).not.toBeInTheDocument();
 });
+it('requires at least one specific record and saves its id with the other scopes intact', async () => {
+  const user = userEvent.setup();
+  let saved: unknown;
+  await renderWithApp(tree(), {
+    // Ejected pages render under their application's namespace.
+    namespace: 'app',
+    route: '/default-access/project-default/edit',
+    fetch: answerApi((request) => {
+      if (request.path === 'authorization/permissions')
+        return { data: { unrestricted: true, permissions: [] } };
+      if (request.path.endsWith('/options')) return { data: catalog };
+      if (request.path.endsWith('/records/projects'))
+        return { data: [{ id: 'p1', label: 'South campus' }] };
+      if (request.method === 'PATCH') {
+        saved = request.json;
+        return { data: existing };
+      }
+      return { data: [existing] };
+    }),
+  });
+  await user.click(
+    await screen.findByRole('combobox', { name: 'Edit · Projects' }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: enUS.settings.chooseRecords }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText(enUS.settings.recordsRequired)).toBeVisible();
+  expect(saved).toBeUndefined();
+  await user.click(await screen.findByText('South campus'));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(saved).toEqual({
+      actions: [
+        existing.actions[0],
+        {
+          action: 'edit',
+          scopeKey: 'projects',
+          selection: { type: 'records', ids: ['p1'] },
+        },
+      ],
+    }),
+  );
+});
+
 it('maps a server scope validation error to the affected selector and focuses it while retaining the draft', async () => {
   const user = userEvent.setup();
   await renderWithApp(tree(), {
@@ -583,6 +628,12 @@ it('maps a server scope validation error to the affected selector and focuses it
   expect(scope).toHaveAttribute('aria-invalid', 'true');
   await waitFor(() => expect(scope).toHaveFocus());
   expect(scope).toHaveTextContent('All records');
+  expect(
+    screen.getByText(/Default access for Projects includes all records/),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Reload rule' }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByText('Private detail')).not.toBeInTheDocument();
 });
 

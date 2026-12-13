@@ -14,7 +14,15 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   editRole: '编辑角色',
   ruleSessionOnly: '只有登录的用户可以管理数据规则。',
   dataRules: '数据规则',
-  dataRulesDescription: '设置记录的默认访问范围、共享和限制规则。',
+  chooseRecords: '指定记录',
+  recordsRequired: '请至少选择一条记录。',
+  noRecords: '暂无可选记录',
+  moreRecords: '加载更多记录',
+  wideDefault:
+    '{{name}} 的默认访问已开放全部记录。缩小角色范围无法收窄此权限，如需限制，请设置限制规则。',
+  wideRoleDefault: '此操作默认访问全部记录，缩小角色范围无法收窄此权限。',
+  dataRulesDescription:
+    '+ 全员默认范围　+ 角色范围　+ 条件共享　− 限制规则排除的记录',
   noDataRules: '这个应用没有安装数据规则。',
   listChanged: '列表已变化，请重试。',
   defaultAccess: {

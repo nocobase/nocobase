@@ -61,8 +61,52 @@ function: Default access, sharing, and restrictions
   {
     "key": "data-rules.kind-visibility",
     "title": "A role sees only the kinds of data rule it may read",
-    "expected": "An identity holding only Restriction rules · View opens Data rules on the Restriction rules tab; the Default access and Sharing rules tabs are absent, and their URLs move it back to a kind it may read. Without the create action no rule can be added, and a rule sent directly to the API is refused with 403. A member without any data-rule grant does not see Data rules.",
+    "expected": "A role with access to the Restriction rules page and its View action sees only that tab and cannot create rules. A member without page access sees no Data rules tab.",
     "permission": true
+  },
+  {
+    "key": "data-rules.key-denial",
+    "title": "An administrator limits rule management to signed-in people",
+    "expected": "API keys cannot read or change default access, sharing, or restrictions, even when their owner can manage the rules.",
+    "permission": true
+  },
+  {
+    "key": "data-rules.specific-records",
+    "title": "An administrator shares specific records",
+    "expected": "Reopening the rule shows the same selected records. The recipient can read those records within the applicable restrictions.",
+    "permission": true
+  },
+  {
+    "key": "data-rules.wide-default",
+    "title": "An administrator checks whether a narrower role scope will limit access",
+    "expected": "Both Default access and the matching role action warn that a narrower role scope cannot override an all-records default."
+  },
+  {
+    "key": "data-rules.user-directory",
+    "title": "A manager views their permitted user directory",
+    "expected": "A manager with View users sees their own account, department, and shared accounts except those excluded by restrictions. A role without View users cannot list accounts.",
+    "permission": true
+  },
+  {
+    "key": "data-rules.protected-reset",
+    "title": "A manager resets a password under a restriction",
+    "expected": "The manager can reset an eligible colleague’s password while protected and executive accounts remain unchanged.",
+    "permission": true
+  },
+  {
+    "key": "data-rules.find-rule",
+    "title": "An administrator locates a rule by name on a phone",
+    "expected": "The filtered list shows matching rules in the selected order with a readable sort field."
+  },
+  {
+    "key": "data-rules.edit-recovery",
+    "title": "An administrator corrects an invalid rule draft",
+    "expected": "The editor keeps unsaved values visible for correction without offering to reload the rule."
+  },
+  {
+    "key": "data-rules.retry-subjects",
+    "title": "An administrator retries a failed recipient lookup",
+    "expected": "Retry restores the list of available recipients without losing the rest of the sharing rule."
   }
 ]
 ```
