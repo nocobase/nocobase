@@ -741,7 +741,24 @@ export class ScopedApiKeys {
           }
         // A data scope the key leaves out is pinned to what the maker holds now, so the key does not widen when
         // the maker's roles do later.
-        const pinned = heldPolicy(held);
+        // Explicit directory access historically included all people for an unrestricted
+        // issuer. A system key's hidden role needs that positive scope even though
+        // an unrestricted snapshot has no held scope entries.
+        const directory =
+          ceiling.unrestricted &&
+          !entry.policy &&
+          grant.resource.type === 'resource' &&
+          grant.resource.id === 'users' &&
+          entry.action === 'view' &&
+          authz.resources.get('users')?.collection;
+        const pinned =
+          heldPolicy(held) ??
+          (directory
+            ? {
+                type: 'composite',
+                scopes: { [directory]: ALL_RECORDS },
+              }
+            : undefined);
         const filled =
           pinned && isRecord(pinned.scopes)
             ? {
@@ -998,7 +1015,14 @@ export class ScopedApiKeys {
     const ceiling = await this.ceiling(who);
     const grants = this.catalog().flatMap((entry): GrantableResource[] => {
       const actions = entry.actions
-        .filter((action) => holds(ceiling, entry.resource, action.action))
+        .filter(
+          (action) =>
+            holds(ceiling, entry.resource, action.action) ||
+            (entry.resource.type === 'resource' &&
+              entry.resource.id === 'users' &&
+              action.humanOnly !== null &&
+              holds(ceiling, entry.resource, 'view')),
+        )
         .map((action): GrantableAction => {
           const scopes = ceiling.scopes.get(
             scopeActionKey(entry.resource, action.action),

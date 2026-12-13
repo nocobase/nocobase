@@ -311,3 +311,87 @@ test('invitations preserve explicit empty roles and existing account decisions',
     [],
   ]);
 });
+
+test('limits directory queries and account changes to the records of each action', async ({
+  testApp,
+  app,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const password = 'Directory-test-123!';
+  const create = async (username: string, roles: string[] = []) => {
+    const response = await admin.fetch(
+      '/users',
+      json({
+        username,
+        name: username,
+        email: username + '@example.test',
+        password,
+        roleScopes: { app: roles },
+      }),
+    );
+    expect(response.status).toBe(201);
+    return (await response.json()).data.id as string;
+  };
+  const editable = await create('directoryeditable');
+  const visible = await create('directoryvisible');
+  const role = 'directory-manager';
+  const scoped = (action: string, ...ids: string[]) => ({
+    action,
+    policy: { type: 'composite', scopes: { user: { type: 'records', ids } } },
+  });
+  await app.container.resolve(authorizationToken).permissionSets.create({
+    key: role,
+    grants: [
+      {
+        resource: { type: 'resource', id: 'users' },
+        actions: [
+          scoped('view', editable, visible),
+          scoped('edit', editable),
+          scoped('assignRole', visible),
+        ],
+      },
+    ],
+  });
+  await create('directoryoperator', [role]);
+  const operator = await signIn(testApp, {
+    username: 'directoryoperator',
+    password,
+  });
+  for (const path of ['/users', '/users/scopes/candidates']) {
+    const response = await operator.fetch(path + '?pageSize=1');
+    expect(response.status).toBe(200);
+    const { data, meta } = await response.json();
+    expect(meta.total).toBe(2);
+    expect(data).toHaveLength(1);
+    expect([editable, visible]).toContain(data[0].id);
+  }
+  expect((await operator.fetch('/users/' + admin.user.id)).status).toBe(404);
+  const conditions = [
+    { type: 'users', params: { userIds: [editable, admin.user.id] } },
+  ];
+  const resolved = await operator.fetch(
+    '/users/scopes/resolve',
+    json({ conditions }),
+  );
+  expect(await resolved.json()).toMatchObject({
+    data: { userIds: [editable], total: 1 },
+  });
+  const patch = (id: string, body: unknown) =>
+    operator.fetch('/users/' + id, json(body, 'PATCH'));
+  expect((await patch(editable, { name: 'Allowed edit' })).status).toBe(200);
+  expect((await patch(visible, { name: 'Forbidden edit' })).status).toBe(404);
+  expect(
+    (
+      await patch(editable, {
+        name: 'Mixed edit',
+        roleScopes: { app: ['member'] },
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (await patch(visible, { roleScopes: { app: ['member'] } })).status,
+  ).toBe(200);
+  expect(
+    (await (await admin.fetch('/users/' + editable)).json()).data,
+  ).toMatchObject({ name: 'Allowed edit', roleScopes: { app: [] } });
+});

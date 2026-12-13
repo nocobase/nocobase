@@ -87,10 +87,7 @@ export interface PermissionObject {
   readonly usedOn?: readonly string[] | undefined;
 }
 
-/**
- * A system settings page, such as Users or Permissions: the actions of the settings objects it uses, without data
- * scopes. A page has no menu permission of its own; its entry shows while the action that opens it is on.
- */
+/** A settings page and the actions it uses. Bound actions can carry data scopes. */
 export interface PermissionSettingsPage {
   readonly id: string;
   readonly label: string;

@@ -645,7 +645,10 @@ function KeyPermissionTable({
     <PermissionEditor
       menus={[]}
       objects={objects}
-      settings={limited.settings}
+      settings={limited.settings.map((page) => ({
+        ...page,
+        objects: withRecords(page.objects),
+      }))}
       value={draft.draft}
       onChange={change}
       readOnly={readOnly}

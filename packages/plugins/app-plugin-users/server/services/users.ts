@@ -91,6 +91,7 @@ class DefaultUserManagementService implements UserManagementService {
   withTargetPolicies(
     policies: readonly RepositoryPolicy[],
   ): UserManagementService {
+    if (!policies?.length) throw new Error('Missing user target policy');
     return new DefaultUserManagementService(this.services, policies);
   }
 

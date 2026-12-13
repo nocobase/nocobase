@@ -17,6 +17,8 @@ interface Operation {
 }
 interface Mapping {
   readonly from: Operation;
+  /** Old agent lists may identify a wildcard resource by its type. */
+  readonly agentId?: string;
   /** Additional page targets are derived for roles only. */
   readonly to: readonly Operation[];
 }
@@ -28,6 +30,8 @@ export interface AuthorizationMigrationV1 {
   /** A private settings collection with key (unique, 128 characters), value (JSON) and updatedAt. */
   readonly journal: string;
   readonly mappings: readonly Mapping[];
+  /** Normalize legacy record grants before applying the frozen action map. Import digests describe requests, not effective scopes. */
+  readonly prepareGrants?: (grants: Grant[], digest: boolean) => Grant[];
   readonly humanOnly?: readonly Operation[];
   readonly audit?: (event: {
     migration: string;
@@ -56,18 +60,19 @@ function transformations(options: AuthorizationMigrationV1) {
   const allowed = (op: Operation) =>
     op.type !== 'page' && !humanOnly.has(operationKey(op));
   const agents = new Map<string, string[]>();
-  for (const { from, to } of options.mappings) {
+  for (const { from, to, agentId } of options.mappings) {
+    const sourceKey = agentKey({ ...from, id: agentId ?? from.id });
     if (!to.length || mappings.has(operationKey(from)))
       throw new Error('Missing or duplicate authorization mapping');
     mappings.set(operationKey(from), to);
     const targets =
       from.type === 'page' ? [] : to.filter(allowed).map(agentKey);
     if (
-      agents.has(agentKey(from)) &&
-      !isDeepStrictEqual(agents.get(agentKey(from)), targets)
+      agents.has(sourceKey) &&
+      !isDeepStrictEqual(agents.get(sourceKey), targets)
     )
       throw new Error('Ambiguous agent action mapping');
-    agents.set(agentKey(from), targets);
+    agents.set(sourceKey, targets);
   }
   for (const op of options.humanOnly ?? []) agents.set(agentKey(op), []);
   function targets(op: Operation) {
@@ -85,7 +90,13 @@ function transformations(options: AuthorizationMigrationV1) {
     }
   }
 
-  function permissions(input: Permissions, removed?: Removal[]): Permissions {
+  function permissions(
+    input: Permissions,
+    removed?: Removal[],
+    digest = false,
+  ): Permissions {
+    if (options.prepareGrants)
+      input = { ...input, grants: options.prepareGrants(input.grants, digest) };
     if (
       !input.grants.some((grant) =>
         grant.actions.some((entry) => {
@@ -162,7 +173,7 @@ function transformations(options: AuthorizationMigrationV1) {
         parse<[string, string, string, unknown]>(item);
       return { resource: { type, id }, actions: [{ action, policy }] };
     });
-    const next = permissions({ ...input, grants }, removed);
+    const next = permissions({ ...input, grants }, removed, true);
     const entries = next.grants.flatMap(({ resource, actions }) =>
       actions.map((entry) =>
         JSON.stringify([

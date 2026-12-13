@@ -799,8 +799,21 @@ describe('app server', () => {
       ).status,
     ).toBe(403);
     for (const path of ['systemApiKeys', 'apiKeys']) {
-      const secret = await issue(path, [
+      const legacy = await issue(path, [
         { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
+      ]);
+      expect(
+        (
+          await requestApp(app, baseUrl + '/api/users', {
+            headers: { 'x-api-key': legacy },
+          })
+        ).status,
+      ).toBe(200);
+      const secret = await issue(path, [
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [{ action: 'view' }],
+        },
       ]);
       const call = async (suffix: string, method = 'GET', body?: unknown) =>
         requestApp(app, `${baseUrl}/api/users${suffix}`, {
@@ -847,12 +860,25 @@ describe('app server', () => {
           })
         ).status,
       ).toBe(403);
-      expect((await call('', 'POST', {})).status).toBe(403);
-      expect((await call(`/${admin.id}/disable`, 'POST')).status).toBe(403);
-      expect(
-        (await call(`/${admin.id}/roleScopes/app`, 'PUT', { value: [] }))
-          .status,
-      ).toBe(403);
+      for (const [method, suffix] of [
+        ['POST', ''],
+        ['POST', '/invitations'],
+        ['PATCH', '/' + admin.id],
+        ['DELETE', '/' + admin.id],
+        ['PUT', '/' + admin.id + '/roleScopes/app'],
+        ...['disable', 'enable', 'resetPassword', 'revokeSessions'].map(
+          (action) => ['POST', '/' + admin.id + '/' + action],
+        ),
+        ['GET', '/me/preferences'],
+        ['PATCH', '/me/preferences'],
+        ['PUT', '/me/preferences/theme'],
+        ['DELETE', '/me/preferences/theme'],
+      ]) {
+        expect(
+          (await call(suffix, method)).status,
+          path + ' ' + method + ' ' + suffix,
+        ).toBe(403);
+      }
     }
     const revoked = await requestApp(
       app,

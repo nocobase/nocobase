@@ -1,5 +1,3 @@
-import { USERS_ACTIONS, type UsersAction } from '../shared/access.js';
-export { USERS_ACTIONS };
 /**
  * What the plugin's route files are built from: guards, permission checks, audit descriptions, idempotent submission,
  * error handling and the request and response schemas. A route file imports only from here and the plugin's other
@@ -7,6 +5,8 @@ export { USERS_ACTIONS };
  *
  * @module
  */
+import { USERS_ACTIONS, type UsersAction } from '../shared/access.js';
+export { USERS_ACTIONS };
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
   authenticationToken,
@@ -368,7 +368,10 @@ export const handleInvitationTokenError: ErrorHandler = (error, context) =>
 
 /** The `onError` handler of the user scope routes: a scope error names the condition it is about. */
 export const handleUserScopeApiError: ErrorHandler = (error, context) =>
-  apiErrorHandler(toUserScopeApiError(error) ?? error, context);
+  apiErrorHandler(
+    toUserScopeApiError(error) ?? toUsersApiError(error) ?? error,
+    context,
+  );
 
 /** Declares the audit event of a route that sends an invitation, keeping the invitation link out of the record. */
 export function describeInvitationAudit(
