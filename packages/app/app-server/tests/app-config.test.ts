@@ -909,6 +909,36 @@ describe('runtime configuration', () => {
     },
   );
 
+  it('omits declared child leaves when a polymorphic ancestor holds a scalar value', async () => {
+    const section = defineAppConfig({
+      defaults: {},
+      fields: {
+        'app.logo.light': { type: 'string' },
+        'layout.footer.title': { type: 'string' },
+      },
+      writable: ['app.logo.light', 'layout.footer.title'],
+      apply: 'live',
+      liveMode: 'read-on-use',
+    });
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(new Map([['client', section.rules!]]));
+    config.mergeDefaults({
+      client: {
+        app: { logo: '/assets/single.svg' },
+        layout: { footer: false },
+      },
+    });
+    await config.attachStore(memoryStore());
+    const paths = new Set(config.items().map(({ path }) => path));
+    expect(paths.has('client.app.logo')).toBe(true);
+    expect(paths.has('client.layout.footer')).toBe(true);
+    expect(paths.has('client.app.logo.light')).toBe(false);
+    expect(paths.has('client.layout.footer.title')).toBe(false);
+    expect(config.canWriteToStore('client.app.logo.light')).toBe(false);
+    expect(config.canWriteToStore('client.layout.footer.title')).toBe(false);
+  });
+
   it('keeps the running and pending values of non-secret scalars separate without sealing them', async () => {
     const config = new AppConfig();
     await config.loadAll();

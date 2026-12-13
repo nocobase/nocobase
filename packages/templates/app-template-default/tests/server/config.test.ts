@@ -183,10 +183,19 @@ describe('application config', () => {
         'client.app.title': 'Example',
         'client.app.defaultColorScheme': 'dark',
         'client.app.defaultTheme': 'compact',
+        'client.app.logo.light': '/assets/logo.svg',
+        'client.app.logo.dark': '/assets/logo-dark.svg',
+        'client.app.logo.mark': 'https://cdn.example.com/mark.png',
+        'client.app.logo.markDark': 'data:image/svg+xml,<svg/>',
         'client.app.favicon': '/icon.png',
         'client.app.watermark': false,
         'client.personalSettings.openMode': 'dialog',
         'client.systemSettings.entry': 'header',
+        'client.layout.sidebarFooter.title': 'Acme Cloud',
+        'client.layout.sidebarFooter.subtitle': 'Enterprise Platform',
+        'client.layout.sidebarFooter.href': 'https://example.com',
+        'client.layout.settingsMenuStyle': 'submenu',
+        'client.layout.sidebarVariant': 'floating',
         'logging.level': 'debug',
         'agents.runs.retentionDays': 0,
         'agents.conversations.archivedRetentionDays': 5,
@@ -239,7 +248,12 @@ describe('application config', () => {
         'client.app.watermark': 'no',
         'client.app.defaultTheme': 'unknown',
         'client.app.defaultColorScheme': 'unknown',
+        'client.app.logo.light': 'javascript:alert(1)',
         'client.systemSettings.entry': 'unknown',
+        'client.layout.settingsMenuStyle': 'unknown',
+        'client.layout.sidebarVariant': 'unknown',
+        'client.layout.sidebarFooter.subtitle': 'Without a title',
+        'client.layout.sidebarFooter.href': 'javascript:alert(1)',
         'i18n.defaultLocale': 'bad tag',
         'logging.file.retentionDays': 0,
         'api.rateLimit.window': '30s',
@@ -255,6 +269,47 @@ describe('application config', () => {
         await expect(preview({ [path]: value })).rejects.toMatchObject({
           code: 'CONFIG_INVALID',
         });
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
+  it('omits client object sub-leaves when a polymorphic parent uses its scalar shorthand', async () => {
+    const shorthandPath = path.join(configRoot, 'client-shorthand.yml');
+    await writeFile(
+      shorthandPath,
+      [
+        'client:',
+        '  app:',
+        '    logo: /assets/custom-logo.svg',
+        '  layout:',
+        '    sidebarFooter: compact',
+      ].join('\n'),
+    );
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath: shorthandPath,
+      env: {},
+    });
+    try {
+      await runtime.config.attachStore(emptyStore);
+      const paths = new Set(runtime.config.items().map(({ path }) => path));
+      expect(paths.has('client.app.logo')).toBe(true);
+      expect(paths.has('client.layout.sidebarFooter')).toBe(true);
+      for (const hidden of [
+        'client.app.logo.light',
+        'client.app.logo.dark',
+        'client.app.logo.mark',
+        'client.app.logo.markDark',
+        'client.layout.sidebarFooter.title',
+        'client.layout.sidebarFooter.subtitle',
+        'client.layout.sidebarFooter.href',
+      ]) {
+        expect(paths.has(hidden)).toBe(false);
+        expect(runtime.config.canWriteToStore(hidden)).toBe(false);
+      }
+      expect(runtime.config.canWriteToStore('client.layout.settingsMenuStyle')).toBe(true);
+      expect(runtime.config.canWriteToStore('client.layout.sidebarVariant')).toBe(true);
     } finally {
       await runtime.scope.destroy();
     }

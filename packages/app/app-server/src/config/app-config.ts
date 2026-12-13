@@ -69,6 +69,7 @@ import {
   matchApply,
   matchesConfigPath,
   overlapsSecret,
+  prefixes,
   readonlyReason,
   variantOf,
   type ConfigReadonlyReason,
@@ -1565,6 +1566,14 @@ export class AppConfig {
           relative,
         );
         if (variant && variant.status !== 'field' && variant.status !== 'alias')
+          continue;
+        // Skip child leaves when a polymorphic parent holds a scalar value (for example `client.app.logo: '/logo.svg'`).
+        if (
+          prefixes(relative, false).some((parent) => {
+            const ancestor = configValueAt(knownValues, `${section}.${parent}`);
+            return ancestor !== undefined && !isConfigMapping(ancestor);
+          })
+        )
           continue;
         const value = configValueAt(desiredValues, path);
         if (

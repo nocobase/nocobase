@@ -72,7 +72,7 @@ const LOCALES = [
 
 interface CatalogEntry {
   /** The key under `catalog.` in the locale resources, holding `title` and `description`. */
-  readonly key: string;
+  readonly key?: string;
   readonly options?: readonly string[];
 }
 
@@ -81,6 +81,8 @@ export const CONFIG_CATALOG: Readonly<Record<string, CatalogEntry>> = {
   'app.publicOrigin': { key: 'publicOrigin' },
   'i18n.defaultLocale': { key: 'defaultLocale', options: LOCALES },
   'client.app.title': { key: 'appTitle' },
+  'client.app.defaultColorScheme': { options: ['light', 'dark', 'system'] },
+  'client.app.defaultTheme': { options: ['default', 'compact'] },
   'client.systemSettings.entry': {
     key: 'systemSettingsEntry',
     options: ['sidebar', 'header', 'none'],
