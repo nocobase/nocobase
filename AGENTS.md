@@ -40,6 +40,12 @@ If a file `AGENTS.local.md` exists in this repository root, read it once at the 
 
 - User-facing strings (UI labels, messages, errors shown to end users) must go through the project's i18n layer (`t()` / `useTranslation()`); do not hardcode them. Add keys for both `en-US` and `zh-CN` when introducing new strings.
 
+## V3 Workflows and V2 Workflow Entries
+
+NocoBase 3 lives on `v3`, the repository's default branch, and on `v3-main`; this branch (`main`) maintains v1/v2. All v3 workflows (`v3-*.yml`) live on the v3 branches and are run from there, so `main` keeps no v3 workflow files or dispatch entries. Do not add v3 workflows to `main`.
+
+GitHub only offers a manual run for a `workflow_dispatch` workflow whose file exists on the default branch, so the default branch carries one thin entry per v1/v2 manual workflow on `main` (same filename, `name` and inputs) that dispatches the workflow on `main`; workflows that have never run are listed in `EXCLUDED` in `scripts/check-v2-workflow-entries.mjs` there instead. When a pull request on `main` adds, removes or renames a manual workflow, or changes its `name` or inputs, update its entry on the default branch first, then `main`; `.github/workflows/v2-workflow-entries.yml` fails the pull request until they match. See `.agents/rules/workflows-and-release.md` on the default branch ("V2 workflow entries on v3"). Preserve all existing v1/v2 workflow behavior.
+
 ## Pre-Commit Workflow
 
 - Run `yarn eslint --fix` on touched files before reporting work as done. Resolve type errors and lint warnings rather than disabling them.

@@ -7,15 +7,10 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-/**
- * TODO (deferred to follow-up v2 migrations):
- *   - Mobile shell: MobileChannelPage / MobileMessagePage / MobileTabBarMessageItem /
- *     messageSchemaInitializerItem depend on `@nocobase/plugin-mobile` v2.
- */
-
 import { Plugin } from '@nocobase/client-v2';
 import type { Application } from '@nocobase/client-v2';
 import PluginNotificationManagerClientV2 from '@nocobase/plugin-notification-manager/client-v2';
+import { MobileInAppInbox, MobileInAppInboxBadge } from './components/MobileInAppInbox';
 import { setApiClient } from './apiClient';
 import { tExpr } from './locale';
 
@@ -49,6 +44,7 @@ export class PluginNotificationInAppMessageClientV2 extends Plugin<Record<string
     // `setAPIClient(this.app.apiClient)` from `src/client/utils.ts`.
     setApiClient(this.app.apiClient);
 
+    this.app.addComponents({ MobileInAppInbox, MobileInAppInboxBadge });
     this.flowEngine.registerModelLoaders({
       InboxTopbarActionModel: {
         extends: 'TopbarActionModel',

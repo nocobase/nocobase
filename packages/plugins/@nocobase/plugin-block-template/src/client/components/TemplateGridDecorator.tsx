@@ -30,11 +30,9 @@ export const TemplateGridDecorator = observer((props: any) => {
 
   useEffect(() => {
     const dispose = form.subscribe(({ type, payload }) => {
-      if (type === 'blockAdded') {
-        api.resource('blockTemplates').update({
-          filter: {
-            key: template.key,
-          },
+      if (type === 'blockAdded' && template?.key) {
+        api.resource('blockTemplates').configure({
+          filterByTk: template.key,
           values: {
             collection: payload.collection,
             dataSource: payload.dataSource,
@@ -48,7 +46,7 @@ export const TemplateGridDecorator = observer((props: any) => {
     return () => {
       form.unsubscribe(dispose);
     };
-  }, [form]);
+  }, [api, form, template?.key]);
 
   fieldSchema['x-initializer-props'] = {
     style: {
@@ -108,10 +106,8 @@ export const TemplateGridDecorator = observer((props: any) => {
           values['componentType'] = null;
           values['menuName'] = null;
         }
-        api.resource('blockTemplates').update({
-          filter: {
-            key: template.key,
-          },
+        api.resource('blockTemplates').configure({
+          filterByTk: template.key,
           values,
         });
         template.configured = configured;

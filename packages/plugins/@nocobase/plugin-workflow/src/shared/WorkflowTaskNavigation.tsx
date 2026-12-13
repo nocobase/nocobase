@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { WorkflowTaskMobileDrawer } from './WorkflowTaskMobileDrawer';
 import { DownOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
 import { css } from '@emotion/css';
 import { Badge, Button, Drawer, Flex, Input, Layout, Menu, Spin, theme } from 'antd';
@@ -710,6 +711,7 @@ function WorkflowTaskNavigationMenu(props: {
 export function WorkflowTaskNavigation(props: {
   currentTypeKey?: string;
   mobile: boolean;
+  mobileDrawerPlacement?: 'left' | 'bottom';
   onTaskTypeSelect: (typeKey: string) => void;
   taskTypes: WorkflowTaskNavigationType[];
   t: (key: string) => string;
@@ -721,6 +723,8 @@ export function WorkflowTaskNavigation(props: {
   const currentType = taskTypes.find((type) => type.key === currentTypeKey);
 
   if (mobile) {
+    const bottomDrawer = props.mobileDrawerPlacement === 'bottom';
+    const NavigationDrawer = bottomDrawer ? WorkflowTaskMobileDrawer : Drawer;
     return (
       <Layout.Header
         style={{
@@ -772,21 +776,24 @@ export function WorkflowTaskNavigation(props: {
             />
           </Flex>
         </Button>
-        <Drawer
+        <NavigationDrawer
           title={t('Workflow tasks')}
-          placement="left"
+          placement={props.mobileDrawerPlacement ?? 'left'}
           open={open}
           onClose={() => setOpen(false)}
           styles={{ body: { padding: 0 } }}
         >
           <WorkflowTaskNavigationMenu
             currentTypeKey={currentTypeKey}
-            onTaskTypeSelect={onTaskTypeSelect}
+            onTaskTypeSelect={(key) => {
+              onTaskTypeSelect(key);
+              if (bottomDrawer) setOpen(false);
+            }}
             onWorkflowSelect={() => setOpen(false)}
             taskTypes={taskTypes}
             t={t}
           />
-        </Drawer>
+        </NavigationDrawer>
       </Layout.Header>
     );
   }

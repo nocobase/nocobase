@@ -11,6 +11,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { isValidPackageName } from '../../../utils/plugin-package';
 
 export const PLUGIN_STATICS_PATH = '/static/plugins/';
 
@@ -18,12 +19,30 @@ export const PLUGIN_STATICS_PATH = '/static/plugins/';
  * get package.json path for specific NPM package
  */
 export function getDepPkgPath(packageName: string, cwd?: string) {
+  if (!isValidPackageName(packageName)) {
+    throw new Error('Invalid plugin package name');
+  }
+
+  const options = cwd ? { paths: [cwd] } : undefined;
   try {
-    return require.resolve(`${packageName}/package.json`, { paths: cwd ? [cwd] : undefined });
-  } catch {
-    const mainFile = require.resolve(`${packageName}`, { paths: cwd ? [cwd] : undefined });
-    const packageDir = mainFile.slice(0, mainFile.indexOf(packageName.replace('/', path.sep)) + packageName.length);
-    return path.join(packageDir, 'package.json');
+    return require.resolve(`${packageName}/package.json`, options);
+  } catch (error) {
+    // Packages with an exports map may hide their manifest. Locate its actual owner from the resolved entry.
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
+      throw error;
+    }
+    const entry = require.resolve(packageName, options);
+    if (path.isAbsolute(entry)) {
+      let dir = path.dirname(entry);
+      while (dir !== path.dirname(dir) && path.basename(dir) !== 'node_modules') {
+        const manifest = path.join(dir, 'package.json');
+        if (fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest, 'utf8')).name === packageName) {
+          return manifest;
+        }
+        dir = path.dirname(dir);
+      }
+    }
+    throw new Error('Cannot resolve package manifest');
   }
 }
 
@@ -74,12 +93,16 @@ export function getExposeChangelogUrl(packageName: string) {
  * getPluginNameByClientStaticUrl('/static/plugins/@nocobase/foo/README.md') => '@nocobase/foo'
  */
 export function getPackageNameByExposeUrl(pathname: string) {
-  pathname = pathname.replace(process.env.PLUGIN_STATICS_PATH, '');
-  const pathArr = pathname.split('/');
-  if (pathname.startsWith('@')) {
-    return pathArr.slice(0, 2).join('/');
+  const prefix = process.env.PLUGIN_STATICS_PATH || PLUGIN_STATICS_PATH;
+  if (!pathname.startsWith(prefix)) {
+    throw new Error('Invalid plugin static path');
   }
-  return pathArr[0];
+  const parts = pathname.slice(prefix.length).split('/');
+  const name = parts.slice(0, parts[0].startsWith('@') ? 2 : 1).join('/');
+  if (!isValidPackageName(name)) {
+    throw new Error('Invalid plugin package name');
+  }
+  return name;
 }
 
 export function getPackageDirByExposeUrl(pathname: string) {

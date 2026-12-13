@@ -7,6 +7,8 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+export const hasSQLDefinition = (sql: unknown) => sql !== undefined && sql !== null && sql !== '';
+
 export const checkSQL = (sql: string) => {
   const dangerKeywords = [
     // PostgreSQL

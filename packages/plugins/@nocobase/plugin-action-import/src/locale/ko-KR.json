@@ -40,7 +40,7 @@
   "Task result": "작업 결과",
   "To download the failure data": "실패 데이터를 다운로드하려면",
   "Total records": "총 레코드",
-  "Unique constraint error, fields:": "Unique constraint error, fields:",
+  "Unique constraint error, fields:": "고유 제약 조건 오류, 필드:",
   "Updated records": "업데이트된 레코드",
   "Upload placeholder": "파일을 여기에 드래그하거나 클릭하여 업로드하십시오. 파일 크기는 80M을 초과할 수 없습니다.",
   "View result": "결과 보기",

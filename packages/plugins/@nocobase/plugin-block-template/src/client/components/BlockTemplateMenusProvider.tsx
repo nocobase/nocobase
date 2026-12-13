@@ -16,6 +16,7 @@ import {
   ISchema,
   SchemaInitializerItemType,
   useCurrentUserContext,
+  useUIConfigurationPermissions,
 } from '@nocobase/client';
 import React, { createContext, useContext, useEffect } from 'react';
 import PluginBlockTemplateClient from '..';
@@ -52,6 +53,7 @@ export const BlockTemplateMenusProvider = ({ children }) => {
   const location = useLocation();
   const previousPathRef = React.useRef(location.pathname);
   const user = useCurrentUserContext();
+  const { allowConfigUI } = useUIConfigurationPermissions();
 
   const { data, loading, refresh } = useRequest<{
     data: {
@@ -64,14 +66,10 @@ export const BlockTemplateMenusProvider = ({ children }) => {
     }[];
   }>(
     {
-      url: 'blockTemplates:list',
+      url: 'blockTemplates:listConfigured',
       method: 'get',
       params: {
-        filter: {
-          configured: { $isTruly: true },
-          type: isMobile ? 'Mobile' : { $ne: 'Mobile' },
-        },
-        paginate: false,
+        type: isMobile ? 'Mobile' : 'Desktop',
       },
     },
     {
@@ -84,17 +82,17 @@ export const BlockTemplateMenusProvider = ({ children }) => {
     const isLeavingTemplatesPage =
       previousPathRef.current.includes('/settings/ui-templates/inherited-v1') &&
       !location.pathname.includes('/settings/ui-templates/inherited-v1');
-    if (isLeavingTemplatesPage) {
+    if (allowConfigUI && isLeavingTemplatesPage) {
       refresh();
     }
     previousPathRef.current = location.pathname;
-  }, [location.pathname, refresh]);
+  }, [location.pathname, allowConfigUI, refresh]);
 
   useEffect(() => {
-    if (user?.data) {
+    if (allowConfigUI && user?.data) {
       refresh();
     }
-  }, [user?.data, refresh]);
+  }, [user?.data, allowConfigUI, refresh]);
 
   const handleTemplateClick = useMemoizedFn(async ({ item }, options?: any, insert?: any) => {
     const { uid } = item;

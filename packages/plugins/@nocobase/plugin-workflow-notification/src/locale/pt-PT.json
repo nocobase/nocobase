@@ -1,0 +1,7 @@
+{
+  "Ignore failed sending and continue workflow": "Ignorar falha de envio e continuar fluxo de trabalho",
+  "Ignore failure and continue workflow": "Ignorar falha e continuar fluxo de trabalho",
+  "Notification": "Notificação",
+  "Send email. You can use the variables in the upstream nodes as receivers, subject and content of the email.": "Enviar email chamando o serviço SMTP. Pode usar as variáveis nos nós a montante como recetores, assunto e conteúdo do email.",
+  "Send notification. You can use the variables in the upstream nodes as content and ohter config.": "Enviar notificação. Pode usar as variáveis nos nós a montante como conteúdo e outra configuração."
+}

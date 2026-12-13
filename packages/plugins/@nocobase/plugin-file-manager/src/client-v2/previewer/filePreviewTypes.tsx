@@ -633,7 +633,7 @@ export const getPreviewThumbnailUrl = (file: any) => {
   return getFallbackIcon(previewFile, src);
 };
 
-const renderModalFooter = (props: FilePreviewerProps) => {
+const renderModalFooter = (props: FilePreviewerProps, actions?: React.ReactNode) => {
   const { index, list, onSwitchIndex, onDownload, file } = props;
   const canPrev = typeof index === 'number' && !!onSwitchIndex && index > 0;
   const canNext = typeof index === 'number' && !!onSwitchIndex && index < list.length - 1;
@@ -649,27 +649,28 @@ const renderModalFooter = (props: FilePreviewerProps) => {
         disabled={!canNext}
         onClick={() => canNext && onSwitchIndex?.(index + 1)}
       />
-      <DownloadOutlined onClick={() => onDownload(file)} />
+      {actions ?? <DownloadOutlined onClick={() => onDownload(file)} />}
     </Space>
   );
 };
 
-export const wrapWithModalPreviewer = (Previewer: React.ComponentType<FilePreviewerProps>) => {
-  return function WrappedPreviewer(props: FilePreviewerProps) {
+export const wrapWithModalPreviewer = <P extends FilePreviewerProps>(Previewer: React.ComponentType<P>) => {
+  return function WrappedPreviewer(props: P & { renderFooterActions?: (close: () => void) => React.ReactNode }) {
     const { open, onOpenChange, onClose, file } = props;
     if (typeof open !== 'boolean') {
       return <Previewer {...props} />;
     }
     const title = getFileName(file, getFileUrl(file));
+    const close = () => {
+      onOpenChange?.(false);
+      onClose?.();
+    };
     return (
       <Modal
         open={open}
         title={title}
-        onCancel={() => {
-          onOpenChange?.(false);
-          onClose?.();
-        }}
-        footer={renderModalFooter(props)}
+        onCancel={close}
+        footer={renderModalFooter(props, props.renderFooterActions?.(close))}
         width="90vw"
         centered={true}
       >
@@ -793,13 +794,14 @@ const getPdfjsBaseUrl = () => {
 
 export const getPdfPreviewResourceOptions = (): Pick<
   DocumentInitParameters,
-  'cMapPacked' | 'cMapUrl' | 'standardFontDataUrl'
+  'cMapPacked' | 'cMapUrl' | 'standardFontDataUrl' | 'wasmUrl'
 > => {
   const pdfjsBaseUrl = getPdfjsBaseUrl();
   return {
     cMapPacked: true,
     cMapUrl: `${pdfjsBaseUrl}cmaps/`,
     standardFontDataUrl: `${pdfjsBaseUrl}standard_fonts/`,
+    wasmUrl: `${pdfjsBaseUrl}wasm/`,
   };
 };
 
@@ -1316,7 +1318,7 @@ const AudioPreviewer = ({ file }: FilePreviewerProps) => {
     return null;
   }
   return (
-    <audio controls>
+    <audio key={src} controls>
       <source src={src} type={file?.type || file?.mimetype} />
       {t('Your browser does not support the audio tag.')}
     </audio>

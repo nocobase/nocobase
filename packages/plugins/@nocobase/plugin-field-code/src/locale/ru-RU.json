@@ -1,7 +1,7 @@
 {
-  "Code": "Code",
-  "Content height": "Content height",
-  "Could use CSS values (e.g., \"300px\" or \"50%\"). Use \"auto\" for automatic height adjustment based on content.": "Could use CSS values (e.g., \"300px\" or \"50%\"). Use \"auto\" for automatic height adjustment based on content.",
-  "Programming code editor with syntax highlighting.": "Programming code editor with syntax highlighting.",
-  "Programming language": "Programming language"
+  "Code": "Код",
+  "Content height": "Высота содержимого",
+  "Could use CSS values (e.g., \"300px\" or \"50%\"). Use \"auto\" for automatic height adjustment based on content.": "Можно задать значения CSS (например, \"300px\" или \"50%\"). Значение \"auto\" — автоматическая высота по содержимому.",
+  "Programming code editor with syntax highlighting.": "Редактор кода с подсветкой синтаксиса.",
+  "Programming language": "Язык программирования"
 }

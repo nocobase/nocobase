@@ -1,5 +1,18 @@
 {
   "Bulk edit": "Массовое редактирование",
   "Data will be updated": "Данные будут обновлены",
-  "Entire collection": "Вся коллекция"
+  "Entire collection": "Вся коллекция",
+  "Are you sure you want to perform the bulk edit action?": "Вы уверены, что хотите выполнить действие массового редактирования?",
+  "Assign field values": "Присвоить значения поля",
+  "Bulk edit action settings": "Настройки действия массового редактирования",
+  "Changed to": "Изменено на",
+  "Clear": "Очистить",
+  "Collection is required to perform this action": "Для выполнения этого действия требуется коллекция",
+  "Data scope to edit": "Область данных для редактирования",
+  "No assigned fields configured": "Не настроены поля для присвоения значений",
+  "Please select the records to be edited": "Пожалуйста, выберите записи для редактирования",
+  "Remains the same": "Остается неизменным",
+  "Saved successfully": "Успешно сохранено",
+  "Secondary confirmation": "Вторичное подтверждение",
+  "Selected": "Выбрано"
 }

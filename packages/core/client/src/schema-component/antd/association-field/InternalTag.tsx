@@ -11,13 +11,14 @@ import { observer, useFieldSchema } from '@formily/react';
 import { toArr } from '@formily/shared';
 import React, { Fragment, useCallback, useRef } from 'react';
 import { useDesignable } from '../../';
+import { useBlockContext } from '../../../block-provider/BlockProvider';
 import { useCollectionManager_deprecated } from '../../../collection-manager';
 import { useCollectionRecordData } from '../../../data-source/collection-record/CollectionRecordProvider';
 import { useCompile } from '../../hooks';
 import { useActionContext } from '../action';
 import { usePopupUtils } from '../page/pagePopupUtils';
 import { transformNestedData } from './InternalCascadeSelect';
-import { ButtonListProps, ReadPrettyInternalViewer, isObject } from './InternalViewer';
+import { ButtonListProps, ReadPrettyInternalViewer, hasAddedViewer, isObject } from './InternalViewer';
 import { useAssociationFieldContext, useFieldNames, useInsertSchema } from './hooks';
 import schema from './schema';
 import { getTabFormatValue, useLabelUiSchema } from './util';
@@ -47,7 +48,8 @@ const ButtonTabList: React.FC<ButtonListProps> = observer(
     const ellipsisWithTooltipRef = useRef<IEllipsisWithTooltipRef>();
     const { getCollection } = useCollectionManager_deprecated();
     const targetCollection = getCollection(collectionField?.target);
-    const isTreeCollection = targetCollection?.template === 'tree';
+    const block = useBlockContext();
+    const showTreePath = targetCollection?.template === 'tree' && block?.name !== 'table-selector';
     const { openPopup } = usePopupUtils();
     const recordData = useCollectionRecordData();
     const needWaitForFieldSchemaUpdatedRef = useRef(false);
@@ -61,7 +63,7 @@ const ButtonTabList: React.FC<ButtonListProps> = observer(
     const renderRecords = () =>
       toArr(props.value).map((record, index, arr) => {
         const value = record?.[fieldNames?.label || 'label'];
-        const label = isTreeCollection
+        const label = showTreePath
           ? transformNestedData(record)
               .map((o) => o?.[fieldNames?.label || 'label'])
               .join(' / ')
@@ -84,7 +86,7 @@ const ButtonTabList: React.FC<ButtonListProps> = observer(
                     props.setBtnHover(true);
                     e.stopPropagation();
                     e.preventDefault();
-                    if (designable && !fieldSchema.properties) {
+                    if (designable && !hasAddedViewer(fieldSchema.properties)) {
                       insertViewer(schema.Viewer);
                       needWaitForFieldSchemaUpdatedRef.current = true;
                     }
@@ -93,6 +95,7 @@ const ButtonTabList: React.FC<ButtonListProps> = observer(
                       // When first inserting, the fieldSchema instance will be updated to a new instance.
                       // We need to wait for the instance update before opening the popup to prevent configuration loss.
                       setTimeout(() => {
+                        props.onClick?.({ recordData: record });
                         openPopup({
                           recordData: record,
                           parentRecordData: recordData,
@@ -100,7 +103,8 @@ const ButtonTabList: React.FC<ButtonListProps> = observer(
                         });
                         needWaitForFieldSchemaUpdatedRef.current = false;
                       });
-                    } else {
+                    } else if (fieldSchema.properties) {
+                      props.onClick?.({ recordData: record });
                       openPopup({
                         recordData: record,
                         parentRecordData: recordData,

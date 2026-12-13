@@ -7,7 +7,8 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import Database, { createMockDatabase } from '@nocobase/database';
+import Database, { createMockDatabase, DataTypes } from '@nocobase/database';
+import type { Model } from 'sequelize';
 import { EagerLoadingTree } from '../../eager-loading/eager-loading-tree';
 
 const skipSqlite = process.env.DB_DIALECT == 'sqlite' ? it.skip : it;
@@ -24,6 +25,108 @@ describe('Eager loading tree', () => {
 
   afterEach(async () => {
     await db.close();
+  });
+
+  it('loads ordered attachments on every occurrence of a shared many-to-many target', async () => {
+    const relation = (name: string, target: string, through: string) => ({
+      type: 'belongsToMany',
+      name,
+      target,
+      through,
+      foreignKey: 'sourceId',
+      otherKey: 'targetId',
+    });
+    const files = db.collection({ name: 'files' }).repository;
+    const items = db.collection({ name: 'items', fields: [relation('files', 'files', 'itemFiles')] }).repository;
+    const groups = db.collection({ name: 'groups', fields: [relation('items', 'items', 'groupItems')] }).repository;
+    const pages = db.collection({ name: 'pages', fields: [relation('groups', 'groups', 'pageGroups')] }).repository;
+    await db.sync();
+    const first = await files.create({ values: {} });
+    const second = await files.create({ values: {} });
+    const shared = await items.create({ values: { files: [second.id, first.id] } });
+    const empty = await items.create({ values: {} });
+    const a = await groups.create({ values: { items: [shared.id, empty.id] } });
+    const b = await groups.create({ values: { items: [shared.id] } });
+    const page = await pages.create({ values: { groups: [a.id, b.id] } });
+    const result = await pages.findOne({ filterByTk: page.id, appends: ['groups.items.files'] });
+    expect(result.groups.map((group) => group.items.map((item) => item.files.map((file) => file.id)))).toEqual([
+      [[first.id, second.id], []],
+      [[first.id, second.id]],
+    ]);
+    expect(result.groups.map((group) => group.items[0].groupItems.sourceId)).toEqual([a.id, b.id]);
+  });
+
+  it('keeps a null source key separate from the literal string "null"', async () => {
+    const children = db.collection({
+      name: 'children',
+      fields: [{ name: 'parentCode', type: 'string' }],
+    }).repository;
+    const parents = db.collection({
+      name: 'parents',
+      fields: [
+        { name: 'code', type: 'string', unique: true, allowNull: true },
+        { name: 'children', type: 'hasMany', target: 'children', sourceKey: 'code', foreignKey: 'parentCode' },
+        { name: 'child', type: 'hasOne', target: 'children', sourceKey: 'code', foreignKey: 'parentCode' },
+        {
+          name: 'links',
+          type: 'belongsToMany',
+          target: 'children',
+          through: 'parentLinks',
+          sourceKey: 'code',
+          foreignKey: 'parentCode',
+          otherKey: 'childId',
+        },
+      ],
+    }).repository;
+    await db.sync();
+    await parents.create({ values: { code: null } });
+    await parents.create({ values: { code: 'null' } });
+    await parents.create({ values: { code: 'other' } });
+    const child = await children.create({ values: { parentCode: 'null' } });
+    await db.getRepository('parentLinks').create({ values: { parentCode: 'null', childId: child.id } });
+
+    const rows = await parents.find({ appends: ['children', 'child', 'links'], sort: ['id'] });
+    expect(
+      rows.map((p) => [p.code, p.children.map((c) => c.id), p.child?.id ?? null, p.links.map((c) => c.id)]),
+    ).toEqual([
+      [null, [], null, []],
+      ['null', [child.id], child.id, [child.id]],
+      ['other', [], null, []],
+    ]);
+  });
+
+  skipSqlite('matches BIGINT keys across string and number representations without rounding large IDs', async () => {
+    const children = db.collection({
+      name: 'children',
+      fields: [{ name: 'parentCode', type: 'bigInt' }],
+    }).repository;
+    const parents = db.collection({
+      name: 'parents',
+      fields: [
+        {
+          name: 'code',
+          type: 'bigInt',
+          unique: true,
+          get(this: Model) {
+            return String(this.getDataValue('code'));
+          },
+        },
+        { name: 'children', type: 'hasMany', target: 'children', sourceKey: 'code', foreignKey: 'parentCode' },
+      ],
+    }).repository;
+    await db.sync();
+    const codes = ['42', '9007199254740992', '9007199254740993'];
+    const expectedChildIds = [];
+    for (const code of codes) {
+      await parents.create({ values: { code } });
+      const child = await children.create({ values: { parentCode: code } });
+      expectedChildIds.push(child.id);
+    }
+    const rows = await parents.find({ appends: ['children'], sort: ['id'] });
+    expect(rows.map((parent) => parent.code)).toEqual(codes);
+    expect(rows.map((parent) => parent.children.map((child) => child.id))).toEqual(expectedChildIds.map((id) => [id]));
+    expect(rows[0].children[0].parentCode).toBe(42);
+    expect(rows.slice(1).map((parent) => String(parent.children[0].parentCode))).toEqual(codes.slice(1));
   });
 
   it('should sort has many default by primary key', async () => {
@@ -621,67 +724,147 @@ describe('Eager loading tree', () => {
     expect(u1.get('posts')[0].get('tags')[0].get('tagCategory').get('name')).toBe('c1');
   });
 
-  it.each(['mssql', 'mysql', 'mariadb'])(
-    'should group direct root order fields for %s relation filters without grouping association order fields',
-    async (dialect) => {
-      const User = db.collection({
-        name: 'users',
-        fields: [
-          { type: 'string', name: 'name' },
-          { type: 'hasMany', name: 'posts', target: 'posts', foreignKey: 'userId' },
-        ],
-      });
+  it('should group direct root order fields for relation filters without grouping association order fields', async () => {
+    const User = db.collection({
+      name: 'users',
+      fields: [
+        { type: 'string', name: 'name' },
+        { type: 'hasMany', name: 'posts', target: 'posts', foreignKey: 'userId' },
+      ],
+    });
 
-      const Post = db.collection({
-        name: 'posts',
-        fields: [{ type: 'string', name: 'title' }],
-      });
+    const Post = db.collection({
+      name: 'posts',
+      fields: [{ type: 'string', name: 'title' }],
+    });
 
-      await db.sync();
+    await db.sync();
 
-      const rootInstance = User.model.build({ id: 1, name: 'user1' });
-      const rootFindAllSpy = vi
-        .spyOn(User.model, 'findAll')
-        .mockResolvedValueOnce([rootInstance])
-        .mockResolvedValueOnce([rootInstance]);
-      const childFindAllSpy = vi.spyOn(Post.model, 'findAll').mockResolvedValue([]);
-      vi.spyOn(db, 'inDialect').mockImplementation((...dialects: string[]) => dialects.includes(dialect));
+    const rootInstance = User.model.build({ id: 1, name: 'user1' });
+    const rootFindAllSpy = vi
+      .spyOn(User.model, 'findAll')
+      .mockResolvedValueOnce([rootInstance])
+      .mockResolvedValueOnce([rootInstance]);
+    const childFindAllSpy = vi.spyOn(Post.model, 'findAll').mockResolvedValue([]);
 
-      const rootOrder = [
-        ['name', 'ASC'],
-        [{ model: Post.model, as: 'posts' }, 'title', 'ASC'],
-      ];
-      const rootQueryOptions = {
-        include: [
-          {
-            association: 'posts',
-            attributes: ['id', 'title'],
-            where: { title: 'matched' },
-          },
-        ],
-        filter: { posts: { title: { $includes: 'matched' } } },
-        order: rootOrder,
-      };
-      const eagerLoadingTree = EagerLoadingTree.buildFromSequelizeOptions({
-        model: User.model,
-        rootAttributes: ['id', 'name'],
-        rootOrder,
-        includeOption: rootQueryOptions.include,
-        db,
-        rootQueryOptions,
-      });
+    const rootOrder = [
+      ['name', 'ASC'],
+      [{ model: Post.model, as: 'posts' }, 'title', 'ASC'],
+    ];
+    const rootQueryOptions = {
+      include: [
+        {
+          association: 'posts',
+          attributes: ['id', 'title'],
+          where: { title: 'matched' },
+        },
+      ],
+      filter: { posts: { title: { $includes: 'matched' } } },
+      order: rootOrder,
+    };
+    const eagerLoadingTree = EagerLoadingTree.buildFromSequelizeOptions({
+      model: User.model,
+      rootAttributes: ['id', 'name'],
+      rootOrder,
+      includeOption: rootQueryOptions.include,
+      db,
+      rootQueryOptions,
+    });
 
-      await eagerLoadingTree.load();
+    await eagerLoadingTree.load();
 
-      expect(rootFindAllSpy).toHaveBeenNthCalledWith(
-        1,
-        expect.objectContaining({
-          group: ['users.id', 'users.name'],
-        }),
-      );
-      expect(childFindAllSpy).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(rootFindAllSpy).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        group: ['users.id', 'users.name'],
+      }),
+    );
+    expect(childFindAllSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should filter by a to-many relation sorted by root fields when the table has no primary key constraint', async () => {
+    // External tables or views may have no primary key constraint, so PostgreSQL cannot infer root columns from the id.
+    const Dept = db.collection({
+      name: 'depts',
+      autoGenId: false,
+      timestamps: false,
+      fields: [
+        { type: 'integer', name: 'id', primaryKey: true },
+        { type: 'string', name: 'name' },
+      ],
+    });
+    const Through = db.collection({
+      name: 'operators_depts',
+      autoGenId: false,
+      timestamps: false,
+      fields: [
+        { type: 'integer', name: 'operator_id' },
+        { type: 'integer', name: 'dept_id' },
+      ],
+    });
+    const Operator = db.collection({
+      name: 'operators',
+      autoGenId: false,
+      timestamps: false,
+      fields: [
+        { type: 'integer', name: 'id', primaryKey: true },
+        { type: 'string', name: 'name' },
+        {
+          type: 'belongsToMany',
+          name: 'depts',
+          target: 'depts',
+          through: 'operators_depts',
+          foreignKey: 'operator_id',
+          otherKey: 'dept_id',
+          sourceKey: 'id',
+          targetKey: 'id',
+        },
+      ],
+    });
+
+    await db.prepare();
+
+    const queryInterface = db.sequelize.getQueryInterface();
+    await queryInterface.createTable(Operator.getTableNameWithSchema(), {
+      id: { type: DataTypes.INTEGER },
+      name: { type: DataTypes.STRING },
+    });
+    await queryInterface.createTable(Dept.getTableNameWithSchema(), {
+      id: { type: DataTypes.INTEGER },
+      name: { type: DataTypes.STRING },
+    });
+    await queryInterface.createTable(Through.getTableNameWithSchema(), {
+      operator_id: { type: DataTypes.INTEGER },
+      dept_id: { type: DataTypes.INTEGER },
+    });
+
+    await Operator.model.bulkCreate([
+      { id: 1, name: 'c' },
+      { id: 2, name: 'a' },
+      { id: 3, name: 'b' },
+    ]);
+    await Dept.model.bulkCreate([
+      { id: 1, name: 'A' },
+      { id: 2, name: 'B' },
+    ]);
+    await Through.model.bulkCreate([
+      { operator_id: 1, dept_id: 1 },
+      { operator_id: 1, dept_id: 2 },
+      { operator_id: 2, dept_id: 1 },
+      { operator_id: 3, dept_id: 2 },
+    ]);
+
+    const [rows, count] = await db.getRepository('operators').findAndCount({
+      filter: { depts: { name: { $includes: 'A' } } },
+      appends: ['depts'],
+      sort: ['name'],
+      limit: 1,
+      offset: 0,
+    });
+
+    expect(count).toBe(2);
+    expect(rows.map((row) => row.get('name'))).toEqual(['a']);
+  });
 
   it('should use bind parameters when loading parent recursively with string primary keys', async () => {
     const payload = `root') UNION ALL SELECT 'pwned', NULL WHERE ('1'='1`;

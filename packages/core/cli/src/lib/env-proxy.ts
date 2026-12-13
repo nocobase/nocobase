@@ -775,6 +775,7 @@ type EnvProxyNginxRenderContext = {
   distPath: string;
   distRootDir: string;
   entryDir: string;
+  pluginStaticsPath: string;
   publicDir: string;
   esmCdnBaseUrl: string;
   esmCdnSuffix: string;
@@ -817,6 +818,11 @@ function buildNginxManagedConfigBlock(context: EnvProxyNginxRenderContext): stri
     '',
     `    include ${context.snippetsDir}/mime-types.conf;`,
     `    include ${context.snippetsDir}/gzip.conf;`,
+    '',
+    `    location ^~ ${context.pluginStaticsPath} {`,
+    `        proxy_pass ${context.backendUrl};`,
+    `        include ${context.snippetsDir}/proxy-location.conf;`,
+    '    }',
     '',
     '    location = /_nocobase_legacy_file_auth {',
     '        internal;',
@@ -952,6 +958,7 @@ async function buildEnvProxyNginxRenderContext(
     distPath: source.settings.distPath,
     distRootDir: mappedDistRootDir,
     entryDir: mappedEntryDir,
+    pluginStaticsPath: source.settings.pluginStaticsPath,
     publicDir: mappedPublicDir,
     esmCdnBaseUrl: source.settings.esmCdnBaseUrl,
     esmCdnSuffix: source.settings.esmCdnSuffix,

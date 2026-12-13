@@ -25,6 +25,15 @@ describe('Input', () => {
     expect(screen.getByText('Read pretty').innerHTML).toBe('Read pretty');
   });
 
+  it('displays template-like text literally in read-pretty mode', () => {
+    const value = '{{ "Project title" }}';
+    render(<App1 />);
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+
+    expect(screen.getByText(value)).toBeInTheDocument();
+  });
+
   it('should display the value of user input', async () => {
     const { container } = render(<App1 />);
 
@@ -54,6 +63,16 @@ describe('Input.TextArea', () => {
 
     expect(textarea.value).toBe('Hello World, Hello World');
     expect(screen.getAllByText('Hello World, Hello World')).toHaveLength(4);
+  });
+
+  it('preserves template-like text in each read-pretty textarea', () => {
+    const value = '{{ "Project notes" }}';
+    render(<App2 />);
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+
+    // The demo renders one editable textarea and three read-pretty variants.
+    expect(screen.getAllByText(value)).toHaveLength(4);
   });
 
   it('should not display undefined', () => {

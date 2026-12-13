@@ -5,6 +5,511 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v2.2.58](https://github.com/nocobase/nocobase/compare/v2.2.57...v2.2.58) - 2026-12-10
+
+### 🎉 New Features
+
+- **[client-v2]** Mobile pages now support a Settings block where users can switch between available roles and sign out. ([#11952](https://github.com/nocobase/nocobase/pull/11952))
+Reference: [Mobile layout](https://docs.nocobase.com/en/interface-builder/ui-layout/mobile)
+### 🚀 Improvements
+
+- **[Collection: Connect to foreign data (FDW) (deprecated)]** The FDW collection plugin is deprecated and appears in the plugin manager only where it is already enabled. ([#11974](https://github.com/nocobase/nocobase/pull/11974))
+Reference: [FDW](https://docs.nocobase.com/handbook/collection-fdw)
+### 🐛 Bug Fixes
+
+- **[Workflow]** The modern mobile tab bar now supports workflow todos, with a pending count and separate views for pending and completed approvals. ([#11927](https://github.com/nocobase/nocobase/pull/11927))
+
+- **[Collection: SQL]** Fixed an issue where updating collection settings or syncing fields could unexpectedly change the saved SQL query. ([#11976](https://github.com/nocobase/nocobase/pull/11976))
+
+- **[Flow engine]** Fix association dropdown selects saving the loaded records into the page configuration ([#11923](https://github.com/nocobase/nocobase/pull/11923))
+
+- **[AI employees]** Fixed PostgreSQL overwrite restores failing when restoring MCP clients with the AI plugin enabled. ([#11928](https://github.com/nocobase/nocobase/pull/11928))
+
+- **[Workflow: Approval]** Approval details now fit narrow mobile previews and show the complete processing status and timeline.
+
+## [v2.2.56](https://github.com/nocobase/nocobase/compare/v2.2.55...v2.2.56) - 2026-12-06
+
+### 🚀 Improvements
+
+- **[Action: Import records]** When Excel header validation fails, the error identifies the template row and its missing column names and prompts users to download the template again. ([#11851](https://github.com/nocobase/nocobase/pull/11851))
+
+- **[Action: Import records Pro]** When Excel header validation fails, synchronous and background Pro imports show the template row number and missing column names and prompt users to download the template again.
+
+### 🐛 Bug Fixes
+
+- **[client]**
+  - Fixed read-only single-line and multiline text fields displaying a different value from the edit form when saved text was enclosed in double braces. ([#11794](https://github.com/nocobase/nocobase/pull/11794))
+
+  - Completed Simplified Chinese translations for authentication pages, popup subtable forms, import and database errors, and several plugin settings. ([#11920](https://github.com/nocobase/nocobase/pull/11920))
+
+  - Fixed an issue where a business page could cover the settings page after a menu linkage rule hid a menu item. ([#11878](https://github.com/nocobase/nocobase/pull/11878))
+
+- **[Access control]** Removing users from a role now refreshes their role list and default role immediately. ([#11921](https://github.com/nocobase/nocobase/pull/11921))
+
+- **[Workflow: JavaScript]** Workflow script arguments now show the full field path when several arguments reference nested fields of the same loop item. ([#11850](https://github.com/nocobase/nocobase/pull/11850))
+
+## [v2.2.55](https://github.com/nocobase/nocobase/compare/v2.2.54...v2.2.55) - 2026-12-04
+
+### 🎉 New Features
+
+- **[Notification: In-app message]** Mobile layouts can now include a Message tab with an unread badge, channel filters, and links to message details. ([#11838](https://github.com/nocobase/nocobase/pull/11838))
+Reference: [Mobile messages](https://github.com/nocobase/nocobase/blob/feat/mobile-layout-inbox/packages/plugins/%40nocobase/plugin-ui-layout/README.md#mobile-messages)
+- **[Auth: OIDC]** Administrators can enable account selection at sign-in for individual OIDC authenticators.
+
+### 🚀 Improvements
+
+- **[Flow engine]** Improved the performance of copying UI model trees, including forms and detail pages in approval workflow versions. ([#11841](https://github.com/nocobase/nocobase/pull/11841))
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Details blocks now keep the same space between visible action buttons and fields when the UI editor is closed. ([#11846](https://github.com/nocobase/nocobase/pull/11846))
+
+- **[Workflow]** Copying a workflow or creating a new version now shows a blocking loading dialog when the operation takes longer than one second. ([#11840](https://github.com/nocobase/nocobase/pull/11840))
+
+- **[Workflow: Approval]** Fixed an empty user picker when delegating an approval or adding an assignee with a “Query users” condition.
+
+## [v2.2.54](https://github.com/nocobase/nocobase/compare/v2.2.53...v2.2.54) - 2026-12-02
+
+### 🚀 Improvements
+
+- **[undefined]** Improve Turkish client localization. ([#10611](https://github.com/nocobase/nocobase/pull/10611))
+
+### 🐛 Bug Fixes
+
+- **[undefined]** The Japanese interface now displays “Tag” as 「タグ」. ([#11790](https://github.com/nocobase/nocobase/pull/11790))
+
+- **[client-v2]**
+  - The JS field picker in a table now hides the built-in child relationship of a tree collection, matching the regular field picker. ([#11730](https://github.com/nocobase/nocobase/pull/11730))
+
+  - The admin home page and nested menu groups now open the first visible page. Parent groups stay visible when a linkage rule hides a child page. ([#11746](https://github.com/nocobase/nocobase/pull/11746))
+
+- **[client]**
+  - The legacy plugin manager now hides the Add & Update button and the Update action on plugin cards. ([#11789](https://github.com/nocobase/nocobase/pull/11789))
+
+  - The client now shows 25 interface labels in Turkish and correctly displays “Tag” as “タグ” in Japanese. ([#11800](https://github.com/nocobase/nocobase/pull/11800))
+
+  - On classic pages, record picker columns now consistently show the current tree node's title when configured and reopened. ([#11703](https://github.com/nocobase/nocobase/pull/11703))
+
+- **[server]** WebSocket connections can continue receiving valid messages after an invalid message is discarded. ([#11714](https://github.com/nocobase/nocobase/pull/11714))
+
+- **[Data source: Main]** New UUID foreign keys created for relationships now stay empty when an optional relation is omitted. ([#11796](https://github.com/nocobase/nocobase/pull/11796))
+
+- **[Action: Import records]** Excel imports now use the permitted workbook columns and collection defaults. The `rowDefaultValues` importer option has been removed. ([#11731](https://github.com/nocobase/nocobase/pull/11731))
+
+- **[Authentication]** Fixed an issue where users could be sent back to sign-in immediately after signing in with WeCom. ([#11617](https://github.com/nocobase/nocobase/pull/11617))
+
+- **[Collection: Tree]** Fixed an issue where moving a menu or another tree node could cause unrelated entries to disappear from the tree. ([#11732](https://github.com/nocobase/nocobase/pull/11732))
+
+- **[Data visualization]** Match chart date-only filters to the selected calendar day. ([#11430](https://github.com/nocobase/nocobase/pull/11430))
+
+- **[AI employees]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface. ([#11797](https://github.com/nocobase/nocobase/pull/11797))
+
+- **[Backup manager]** PostgreSQL restores now report an incompatible pg_dump before extracting the archive or changing data. ([#11727](https://github.com/nocobase/nocobase/pull/11727))
+
+- **[AI: Knowledge base]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[Action: Import records Pro]** Pro Excel imports no longer accept the `rowDefaultValues` option in synchronous mode, including when auto mode selects synchronous processing.
+
+- **[Workflow: Subflow]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[Migration manager]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[File storage: S3(Pro)]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[Template print]**
+  - Printing selected records or all records matching a V2 table’s filter now follows the table’s current sort order.
+
+  - Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[Auth: OIDC]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[Record history]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[Data source: External Oracle]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[Workflow: Approval]**
+  - Association fields now open their quick-create popup above the approval form when processing a task from Related approvals.
+
+  - Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+  - Fixed an issue where existing attachments could fail to display when opening an approval form in the v2 interface.
+
+- **[Audit logs]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+- **[Email manager]** Plugin translations are aligned with the central catalog, preserving updated wording and labels used by the interface.
+
+## [v2.2.53](https://github.com/nocobase/nocobase/compare/v2.2.52...v2.2.53) - 2026-11-25
+
+### 🐛 Bug Fixes
+
+- **[server]** Fixed a stop notification from another replica closing the database connection during a sub-app migration. ([#11699](https://github.com/nocobase/nocobase/pull/11699))
+
+- **[Authentication]** Sign-in audit records now omit the session token and retain user information. ([#11705](https://github.com/nocobase/nocobase/pull/11705))
+
+- **[Variables and secrets]** Audit logs now omit the values of variables and secrets when they are created or updated, including in batches. ([#11708](https://github.com/nocobase/nocobase/pull/11708))
+
+- **[UI layout]** Fixed mobile pages appearing blank when UI configuration was enabled. ([#11709](https://github.com/nocobase/nocobase/pull/11709))
+
+## [v2.2.52](https://github.com/nocobase/nocobase/compare/v2.2.51...v2.2.52) - 2026-11-24
+
+### 🐛 Bug Fixes
+
+- **[client-v2]**
+  - Reduced spacing for single-line and multiline read-only fields in horizontal details blocks and grid cards on narrow mobile screens. ([#11673](https://github.com/nocobase/nocobase/pull/11673))
+
+  - Fixed blocks disappearing after reload when UI Editor is enabled on a modern page first opened in browse mode. ([#11672](https://github.com/nocobase/nocobase/pull/11672))
+
+- **[Custom variables]** Fixed an issue that prevented typing in long-text filter fields when configuring an aggregate variable for a badge. ([#11688](https://github.com/nocobase/nocobase/pull/11688))
+
+- **[File manager]** Fixed an error when refreshing an external data source or reading records with unrelated associations. ([#11698](https://github.com/nocobase/nocobase/pull/11698))
+
+- **[Form drafts]** Forms can now be opened, edited and submitted when the browser fails to read or save a local draft. ([#11671](https://github.com/nocobase/nocobase/pull/11671))
+
+- **[AI employees]** Fixed unnecessary AI employee and unread-count requests on sign-in and two-factor verification pages. ([#11691](https://github.com/nocobase/nocobase/pull/11691))
+
+- **[Notification manager]** Notification delivery stops with a clear error when a workflow supplies an invalid user selection. ([#11680](https://github.com/nocobase/nocobase/pull/11680))
+
+## [v2.2.51](https://github.com/nocobase/nocobase/compare/v2.2.50...v2.2.51) - 2026-11-22
+
+### 🚀 Improvements
+
+- **[client-v2]** Reduced the spacing between fields in horizontal mobile details blocks. ([#11644](https://github.com/nocobase/nocobase/pull/11644))
+
+### 🐛 Bug Fixes
+
+- **[Error handler]** Duplicate and not-null field messages now include the collection title when available, including when saving related records. ([#11638](https://github.com/nocobase/nocobase/pull/11638))
+
+- **[Notification: In-app message]** Fixed an issue where opening a channel in the mobile inbox could show messages from another channel. ([#11662](https://github.com/nocobase/nocobase/pull/11662))
+
+- **[Migration manager]** PostgreSQL migrations now exclude unrelated sequences, so selected tables can be restored even when the target lacks schemas used only by other tables.
+
+## [v2.2.50](https://github.com/nocobase/nocobase/compare/v2.2.49...v2.2.50) - 2026-11-21
+
+### 🚀 Improvements
+
+- **[AI employees]** Server logs now include nested stack frames to help diagnose range errors in AI employee conversations. ([#11640](https://github.com/nocobase/nocobase/pull/11640))
+
+### 🐛 Bug Fixes
+
+- **[Data source: REST API]**
+  - Fixed a TypeScript error that blocked release builds of the REST API data source plugin.
+
+  - Fixed an issue where REST API collection fields could fail to save after clearing and re-extracting them, or lose edits to their display names.
+
+- **[Data source: External SQL Server]** The external SQL Server data source now lists only tables and views in the dbo schema.
+
+## [v2.2.49](https://github.com/nocobase/nocobase/compare/v2.2.48...v2.2.49) - 2026-11-19
+
+### 🚀 Improvements
+
+- **[undefined]** NocoBase Docker images with built-in Nginx now include Nginx 1.30.7. ([#11620](https://github.com/nocobase/nocobase/pull/11620))
+
+- **[AI employees]** Hid Datasource from AI employee settings and the chat context menu. ([#11621](https://github.com/nocobase/nocobase/pull/11621))
+
+### 🐛 Bug Fixes
+
+- **[cli]** You can now list records in a single space with `nb api resource list --space <name>`. ([#11599](https://github.com/nocobase/nocobase/pull/11599))
+Reference: [Resource list](https://github.com/nocobase/nocobase/pull/11615)
+- **[client]** Newly created aggregate variables can be selected and inserted in the same legacy iframe HTML editor dialog. ([#11607](https://github.com/nocobase/nocobase/pull/11607))
+
+- **[File manager]** Expanded file storage records retain ordinary fields such as file rules and base URLs while hiding engine options and server-side request settings. ([#11611](https://github.com/nocobase/nocobase/pull/11611))
+
+- **[Public forms]** Public forms now accept submissions only for their configured data source and collection. ([#11536](https://github.com/nocobase/nocobase/pull/11536))
+
+- **[UI templates]** Creating, editing, or deleting UI templates and accessing template usage records now require the template management permission. Signed-in users can still read templates. ([#11537](https://github.com/nocobase/nocobase/pull/11537))
+
+- **[Form drafts]** Forms now show a warning and remain available for editing and submission when the browser cannot open draft storage. ([#11625](https://github.com/nocobase/nocobase/pull/11625))
+
+## [v2.2.48](https://github.com/nocobase/nocobase/compare/v2.2.47...v2.2.48) - 2026-11-18
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Fixed the sidebar collapse button covering links in the app switcher. ([#11546](https://github.com/nocobase/nocobase/pull/11546))
+
+- **[Workflow: Loop node]** Fixed scope variables being unavailable when configuring conditions on top-level loops. ([#11583](https://github.com/nocobase/nocobase/pull/11583))
+
+- **[Block: template (deprecated)]** Saving a legacy block template layout now requires permission to configure the interface. ([#11538](https://github.com/nocobase/nocobase/pull/11538))
+
+- **[Backup manager]** PostgreSQL backups created with a newer pg_dump major version are now rejected before restoration when the installed pg_restore is older. ([#11585](https://github.com/nocobase/nocobase/pull/11585))
+
+- **[Workflow]** Fixed a crash when configuring nodes such as Webhook responses inside loops in the V1 workflow editor. ([#11581](https://github.com/nocobase/nocobase/pull/11581))
+
+- **[Multi-space]** Fixed images and file previews returning 404 when opened from records in the selected space.
+
+## [v2.2.47](https://github.com/nocobase/nocobase/compare/v2.2.46...v2.2.47) - 2026-11-17
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Fixed hasMany record deletion when the target collection uses multiple record identifier fields, including bulk deletion in v1 and v2. ([#11423](https://github.com/nocobase/nocobase/pull/11423))
+
+- **[Data source: Main]** Fixed field synchronization for tables loaded from the main database and preserved existing field metadata when imported physical table names include the configured prefix ([#11327](https://github.com/nocobase/nocobase/pull/11327))
+
+- **[Migration manager]** Fixed PostgreSQL migrations losing lines that begin with `--` in multiline fields, changing line endings, or failing to restore the exported data.
+
+- **[Data source: External Oracle]** Oracle Thin now lists tables from the configured schema, flags previously selected tables that are unavailable, and reports an error when a newly selected table is unavailable.
+
+## [v2.2.46](https://github.com/nocobase/nocobase/compare/v2.2.45...v2.2.46) - 2026-11-12
+
+### 🐛 Bug Fixes
+
+- **[Workflow: CC]** Marking a workflow CC task as read or unread now preserves its recipient and linked workflow records. ([#11516](https://github.com/nocobase/nocobase/pull/11516))
+
+- **[Custom variables]** Creating, editing and deleting custom variables now requires the “Allows to configure interface” permission. ([#11528](https://github.com/nocobase/nocobase/pull/11528))
+
+- **[Authentication]**
+  - Password reset emails open the sub-application’s registered domain. For the main application or a sub-application without its own domain, set `APP_PUBLIC_ORIGIN` before upgrading if email recovery is enabled. ([#11496](https://github.com/nocobase/nocobase/pull/11496))
+Reference: [Email recovery domains and upgrade steps](https://github.com/nocobase/nocobase/blob/f26e6b7705/docs/docs/en/get-started/installation/env.md#app_public_origin)
+  - Email password recovery now shows the same confirmation for registered and unregistered addresses. ([#11501](https://github.com/nocobase/nocobase/pull/11501))
+
+- **[Mobile (deprecated)]** V1 mobile forms now submit UnixTimestamp values in the same format as desktop forms. ([#11427](https://github.com/nocobase/nocobase/pull/11427))
+
+- **[Auth: API keys]** Deleting an API key now invalidates only keys the current user is allowed to delete. ([#11513](https://github.com/nocobase/nocobase/pull/11513))
+
+## [v2.2.45](https://github.com/nocobase/nocobase/compare/v2.2.44...v2.2.45) - 2026-11-11
+
+### 🚀 Improvements
+
+- **[App supervisor]** The Environment and Proxy environment dropdowns in App Supervisor now sort names in ascending order, with numbered names such as cluster-2 listed before cluster-10. by @hongboji
+
+### 🐛 Bug Fixes
+
+- **[ai]** Fixed global MCP tool permission settings being lost after application restarts and becoming inconsistent across application instances. ([#11476](https://github.com/nocobase/nocobase/pull/11476)) by @cgyrock
+
+- **[UI templates]** Fixed an issue where a duplicated popup could still show edits to the original page when its template was saved from an action that opened another popup. ([#11491](https://github.com/nocobase/nocobase/pull/11491)) by @hongboji
+
+- **[AI employees]** Prevented web/API callers from creating stdio MCP servers or editing/deleting deployment-managed connections, while preserving enabled switches and connection tests. MCP deployment definitions now load from `storage/ai/mcp/servers.json` instead of automatically imported TS/JS files. ([#11461](https://github.com/nocobase/nocobase/pull/11461)) by @cgyrock
+
+- **[Template print]** Fixed a missing dependency that could prevent Template print from loading after an upgrade. by @hongboji
+
+## [v2.2.44](https://github.com/nocobase/nocobase/compare/v2.2.43...v2.2.44) - 2026-11-10
+
+### 🚀 Improvements
+
+- **[Access control]** Document and test default-role fallback for the reserved union header. ([#11452](https://github.com/nocobase/nocobase/pull/11452)) by @hongboji
+Reference: [OpenAPI: roles:check](https://github.com/nocobase/nocobase/blob/fix/main-issue-10399/packages/plugins/@nocobase/plugin-acl/src/swagger/index.ts)
+### 🐛 Bug Fixes
+
+- **[resourcer]** Resource API requests with malformed JSON in the filter query parameter now return HTTP 400 instead of an empty success response. ([#11465](https://github.com/nocobase/nocobase/pull/11465)) by @hongboji
+
+- **[client]** Configure popup mode and size for linked association tags. ([#11449](https://github.com/nocobase/nocobase/pull/11449)) by @hongboji
+
+- **[client-v2]** Restore the default table sort when column sorting is cleared. ([#11443](https://github.com/nocobase/nocobase/pull/11443)) by @hongboji
+
+- **[AI employees]** Fixed Nathan reporting an interrupted tool call after the JavaScript editor returned the block content. ([#11454](https://github.com/nocobase/nocobase/pull/11454)) by @hongboji
+
+- **[Calendar]** Display calendar headings in the selected Spanish locale. ([#11446](https://github.com/nocobase/nocobase/pull/11446)) by @hongboji
+
+## [v2.2.41](https://github.com/nocobase/nocobase/compare/v2.2.40...v2.2.41) - 2026-11-08
+
+### 🚀 Improvements
+
+- **[Departments]** Added a schema-only migration option for departments and department-role bindings, allowing existing target records to be preserved. ([#11343](https://github.com/nocobase/nocobase/pull/11343)) by @zhouyanliang
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Fixed partial-text search when using string-valued formula fields as labels in v2 association dropdowns and cascaders. ([#11370](https://github.com/nocobase/nocobase/pull/11370)) by @hongboji
+
+- **[File manager]** Fixed blank PDF previews caused by missing JPEG2000 image decoder resources in the v2 file manager. ([#11308](https://github.com/nocobase/nocobase/pull/11308)) by @mytharcher
+
+## [v2.2.40](https://github.com/nocobase/nocobase/compare/v2.2.39...v2.2.40) - 2026-11-04
+
+### 🐛 Bug Fixes
+
+- **[File manager]** Fixed audio previews continuing to play the previously opened file when switching attachments or reopening the preview for another file ([#11328](https://github.com/nocobase/nocobase/pull/11328)) by @zhouyanliang
+
+- **[Backup manager]** Fixed missing feedback during large backup downloads by using short-lived links and native browser downloads. ([#11324](https://github.com/nocobase/nocobase/pull/11324)) by @gchust
+
+## [v2.2.39](https://github.com/nocobase/nocobase/compare/v2.2.38...v2.2.39) - 2026-11-04
+
+### 🐛 Bug Fixes
+
+- **[Data source manager]** Fixed external data source collection filtering returning no results when multiple conditions target the same field. ([#11306](https://github.com/nocobase/nocobase/pull/11306)) by @zhouyanliang
+
+- **[Auth: API keys]** Fixed API keys gaining permissions from the creator's other roles when the system uses roles union only. API keys now retain their assigned role's permissions and data scopes. ([#11316](https://github.com/nocobase/nocobase/pull/11316)) by @zhouyanliang
+
+- **[Workflow]** Fixed password fields being unavailable for assignment in workflow v2 Create record and Update record nodes. ([#11318](https://github.com/nocobase/nocobase/pull/11318)) by @zhouyanliang
+
+- **[Notification manager]** Fixed workflow notification nodes being unable to find or select notification channels beyond the first page. ([#11317](https://github.com/nocobase/nocobase/pull/11317)) by @zhouyanliang
+
+- **[AI employees]** Fixed AI employees reporting interrupted tool execution when reading JavaScript block content ([#11305](https://github.com/nocobase/nocobase/pull/11305)) by @zhouyanliang
+
+## [v2.2.37](https://github.com/nocobase/nocobase/compare/v2.2.36...v2.2.37) - 2026-10-31
+
+### 🐛 Bug Fixes
+
+- **[Collection: SQL]** Fixed the SQL collection preview crashing when a query returns JSON or JSONB objects and arrays ([#11265](https://github.com/nocobase/nocobase/pull/11265)) by @hongboji
+
+- **[Record history]** Fixed record history blocks still requesting history data after form submit when the block is hidden or the current role has no permission to view it by @hongboji
+
+- **[Data source: External Oracle]** Fixed Oracle external data sources failing to create records when a table primary key is defined as an IDENTITY column, because the primary key and auto-increment attributes were not detected during table sync by @hongboji
+
+- **[Feishu / Lark]** Fix Feishu message templates saving without effect: message fields were bound outside the template column and silently dropped by @chenzhizdt
+
+## [v2.2.36](https://github.com/nocobase/nocobase/compare/v2.2.35...v2.2.36) - 2026-10-29
+
+### 🚀 Improvements
+
+- **[AI employees]** Improved AI employee chat usability on mobile and in narrow blocks, with a compact toolbar, bottom-sheet options, touch-friendly selectors, and automatic options dismissal when picking a block. ([#11230](https://github.com/nocobase/nocobase/pull/11230)) by @cgyrock
+
+### 🐛 Bug Fixes
+
+- **[Feishu / Lark]** Fix the Feishu workflow notification form not rendering on legacy URLs (no `/v`), and message fields being dropped from the saved node config on modern URLs by @chenzhizdt
+
+## [v2.2.35](https://github.com/nocobase/nocobase/compare/v2.2.34...v2.2.35) - 2026-10-28
+
+### 🐛 Bug Fixes
+
+- **[Authentication]** Fixed authenticator options being rendered before their auth type plugin finished loading, which made LDAP sign-in fail with "must either provide a buffer via raw or some value" after an application reload ([#11182](https://github.com/nocobase/nocobase/pull/11182)) by @hongboji
+
+## [v2.2.34](https://github.com/nocobase/nocobase/compare/v2.2.33...v2.2.34) - 2026-10-27
+
+### 🚀 Improvements
+
+- **[DingTalk]** Fix DingTalk Stream mode failing on file-based plugin installs; cut full-sync API calls ~90%; show DingTalk quota reset time on sync failure by @chenzhizdt
+
+### 🐛 Bug Fixes
+
+- **[AI employees]** Added an optional stateless request mode for OpenAI Responses services to avoid response-item errors when a gateway routes requests across Azure OpenAI resources. ([#11183](https://github.com/nocobase/nocobase/pull/11183)) by @cgyrock
+
+- **[Feishu / Lark]** Fix Feishu OAuth callback URLs missing the `APP_PUBLIC_PATH` prefix; fix automatic login not triggering and landing on a 404 in the v2 client by @chenzhizdt
+
+## [v2.2.33](https://github.com/nocobase/nocobase/compare/v2.2.32...v2.2.33) - 2026-10-25
+
+### 🐛 Bug Fixes
+
+- **[Workflow: CC]** Restrict workflow task reads to assigned users and supported associations. ([#11097](https://github.com/nocobase/nocobase/pull/11097)) by @mytharcher
+
+## [v2.2.32](https://github.com/nocobase/nocobase/compare/v2.2.31...v2.2.32) - 2026-10-25
+
+### 🚀 Improvements
+
+- **[DingTalk]** Add configurable Max QPS throttling for DingTalk API calls and retry flow-control errors with backoff by @chenzhizdt
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Fixed V2 field assignment so multiple select fields use multiple mode and submit arrays, including submit, update record and bulk update actions ([#11112](https://github.com/nocobase/nocobase/pull/11112)) by @hongboji
+
+## [v2.2.31](https://github.com/nocobase/nocobase/compare/v2.2.30...v2.2.31) - 2026-10-23
+
+### 🚀 Improvements
+
+- **[server]** Allow the snowflake worker id to be rebound while the application is running. ([#11076](https://github.com/nocobase/nocobase/pull/11076)) by @2013xile
+
+- **[Workflow]** Improved workflow execution detail performance by loading only the latest job per node and loading node history on demand with cursor pagination and lightweight fields. ([#11094](https://github.com/nocobase/nocobase/pull/11094)) by @mytharcher
+
+### 🐛 Bug Fixes
+
+- **[AI employees]**
+  - Fixed embedding response encoding compatibility with Qwen/DashScope endpoints to prevent document and query vector dimension mismatches. Previously affected knowledge bases require re-vectorization. ([#11074](https://github.com/nocobase/nocobase/pull/11074)) by @cgyrock
+
+  - Fixed the page freeze when opening the UI Editor while an AI employee button is hidden by a linkage rule ([#11100](https://github.com/nocobase/nocobase/pull/11100)) by @hongboji
+
+## [v2.2.30](https://github.com/nocobase/nocobase/compare/v2.2.29...v2.2.30) - 2026-10-22
+
+### 🐛 Bug Fixes
+
+- **[cli-v1]** Fixed NocoBase CLI initialization failing with a missing chokidar module during fresh production installations. ([#11083](https://github.com/nocobase/nocobase/pull/11083)) by @cgyrock
+
+## [v2.2.29](https://github.com/nocobase/nocobase/compare/v2.2.28...v2.2.29) - 2026-10-21
+
+### 🐛 Bug Fixes
+
+- **[client-v2]**
+  - Fix vertical alignment of sequence inputs in v2 filter forms. ([#11044](https://github.com/nocobase/nocobase/pull/11044)) by @katherinehhh
+
+  - Fixed disabled styling of relation fields controlled by linkage rules in v2 mobile forms. ([#11036](https://github.com/nocobase/nocobase/pull/11036)) by @katherinehhh
+
+- **[UI layout]** Fix the issue where mobile pages hidden from the menu could not be opened from links ([#10641](https://github.com/nocobase/nocobase/pull/10641)) by @zhangzhonghe
+
+- **[Block: Tree]** Fixed v2 tree block action buttons disappearing after a browser refresh. ([#11038](https://github.com/nocobase/nocobase/pull/11038)) by @katherinehhh
+
+## [v2.2.28](https://github.com/nocobase/nocobase/compare/v2.2.27...v2.2.28) - 2026-10-19
+
+### 🐛 Bug Fixes
+
+- **[app]** Fix `APP_CLIENT_ENTRY_MODE` redirects not working in dev mode when `APP_PUBLIC_PATH` is not `/`. ([#10955](https://github.com/nocobase/nocobase/pull/10955)) by @Molunerfinn
+
+- **[evaluators]** Fixed a math.js expression sandbox escape in workflow calculation nodes by upgrading mathjs. ([#10984](https://github.com/nocobase/nocobase/pull/10984)) by @mytharcher
+
+- **[server]** Fixed the plugin dependency compatibility check for Axios 1.20.x. ([#11023](https://github.com/nocobase/nocobase/pull/11023)) by @hongboji
+
+- **[Flow engine]** Fixed unresolved Liquid variables in Markdown for non-admin roles. ([#11007](https://github.com/nocobase/nocobase/pull/11007)) by @gchust
+
+- **[UI layout]** Fixed incorrect route permission check states and unintended loss of existing V1 permissions when saving permissions in V2. ([#10957](https://github.com/nocobase/nocobase/pull/10957)) by @katherinehhh
+
+- **[Workflow]** Fixed missing loop-item fields in scope-variable selectors for nested workflow loops. ([#10942](https://github.com/nocobase/nocobase/pull/10942)) by @mytharcher
+
+## [v2.2.27](https://github.com/nocobase/nocobase/compare/v2.2.26...v2.2.27) - 2026-10-16
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Fix swipe-back / browser back exiting the app after link action navigation in the v2 (mobile) client ([#10963](https://github.com/nocobase/nocobase/pull/10963)) by @katherinehhh
+
+## [v2.2.26](https://github.com/nocobase/nocobase/compare/v2.2.25...v2.2.26) - 2026-10-15
+
+### 🐛 Bug Fixes
+
+- **[server]** Fix duplicate snowflake primary keys after an application reload ([#10911](https://github.com/nocobase/nocobase/pull/10911)) by @2013xile
+
+- **[Workflow]** Fixed incorrect workflow enabled and executed status checks when KingBase returns boolean and execution count fields as strings. ([#10888](https://github.com/nocobase/nocobase/pull/10888)) by @mytharcher
+
+- **[Data source manager]** Fixed v2 relation field configuration to allow entering a new foreign key name or selecting an existing field. ([#10915](https://github.com/nocobase/nocobase/pull/10915)) by @katherinehhh
+
+## [v2.2.25](https://github.com/nocobase/nocobase/compare/v2.2.24...v2.2.25) - 2026-10-14
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Fixed attachment previews and editor popover visibility in v2 approval form subtables. ([#10586](https://github.com/nocobase/nocobase/pull/10586)) by @mytharcher
+
+## [v2.2.24](https://github.com/nocobase/nocobase/compare/v2.2.23...v2.2.24) - 2026-10-13
+
+### 🐛 Bug Fixes
+
+- **[server]** Fix validation and scoping of the application name resolved from a request in the gateway. ([#10548](https://github.com/nocobase/nocobase/pull/10548)) by @2013xile
+
+- **[AI employees]** AI conversations now send a stable conversation-specific prompt cache key in both OpenAI API modes, allowing compatible gateways to maintain channel affinity. ([#10788](https://github.com/nocobase/nocobase/pull/10788)) by @cgyrock
+
+## [v2.2.23](https://github.com/nocobase/nocobase/compare/v2.2.22...v2.2.23) - 2026-10-11
+
+### 🚀 Improvements
+
+- **[undefined]**
+  - V3 workflow entry filenames now use a consistent v3- prefix with documented cross-branch synchronization rules. ([#10590](https://github.com/nocobase/nocobase/pull/10590)) by @Molunerfinn
+
+  - Added manual Actions entry points for the workflows on NocoBase 3's isolated branches. ([#10587](https://github.com/nocobase/nocobase/pull/10587)) by @Molunerfinn
+
+### 🐛 Bug Fixes
+
+- **[database]** Fixed a GROUP BY error on PostgreSQL when filtering by a to-many relation field and sorting by a root field on tables without a primary key constraint ([#10582](https://github.com/nocobase/nocobase/pull/10582)) by @cgyrock
+
+- **[client]** Fix the issue where block settings disappear in UI Editor mode after the browser window is narrowed and then widened again ([#10583](https://github.com/nocobase/nocobase/pull/10583)) by @zhangzhonghe
+
+- **[undefined]** Preserved nightly PostgreSQL and MySQL checks after moving NocoBase 3 to its dedicated branches. ([#10589](https://github.com/nocobase/nocobase/pull/10589)) by @Molunerfinn
+
+- **[Workflow: Aggregate node]** Fixed aggregate fields disappearing when reopening workflow Aggregate nodes with associated collections, and reduced unnecessary relation traversal when restoring saved field selections. ([#10578](https://github.com/nocobase/nocobase/pull/10578)) by @mytharcher
+
+- **[Collection field: Many to many (array)]** Fix the issue where relation fields created in the v2 data source manager could not be configured in blocks ([#10581](https://github.com/nocobase/nocobase/pull/10581)) by @zhangzhonghe
+
+- **[File manager]** Fixed attachment uploads falling back to default storage by preserving direct-upload field parameters in main and sub-applications and honoring field storage for custom file collections. ([#10577](https://github.com/nocobase/nocobase/pull/10577)) by @mytharcher
+
+## [v2.2.22](https://github.com/nocobase/nocobase/compare/v2.2.21...v2.2.22) - 2026-10-08
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Fixed empty JS action items becoming inaccessible in the UI editor. ([#10573](https://github.com/nocobase/nocobase/pull/10573)) by @gchust
+
+- **[UI layout]** Fixed missing popup template options in action settings in the new client. ([#10574](https://github.com/nocobase/nocobase/pull/10574)) by @gchust
+
+## [v2.2.21](https://github.com/nocobase/nocobase/compare/v2.2.20...v2.2.21) - 2026-10-06
+
+### 🐛 Bug Fixes
+
+- **[client-v2]** Fixed empty JS blocks becoming inaccessible in the UI Editor after disabling the block card. ([#10563](https://github.com/nocobase/nocobase/pull/10563)) by @gchust
+
+- **[Notification: Email]** Upgraded nodemailer, hono and moment to patched versions. ([#10569](https://github.com/nocobase/nocobase/pull/10569)) by @2013xile
+
+- **[UI templates]** Fixed the internal template collection appearing in block collection choices after deleting a UI template. ([#10561](https://github.com/nocobase/nocobase/pull/10561)) by @gchust
+
 ## [v2.2.20](https://github.com/nocobase/nocobase/compare/v2.2.19...v2.2.20) - 2026-09-30
 
 ### 🎉 New Features

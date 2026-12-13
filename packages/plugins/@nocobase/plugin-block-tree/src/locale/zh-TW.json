@@ -1,7 +1,15 @@
 {
-  "Expand all": "Expand all",
-  "Root records per page": "Root records per page",
-  "Search": "Search",
-  "Searchable": "Searchable",
-  "Tree": "Tree"
+  "Expand all": "展開所有",
+  "Root records per page": "每頁根記錄數量",
+  "Search": "搜尋",
+  "Searchable": "搜尋",
+  "Tree": "樹",
+  "Connect data blocks": "連線資料區塊",
+  "Configured": "已設定",
+  "Foreign key": "外鍵",
+  "No supported data blocks": "沒有支援的資料區塊",
+  "Select field": "Select 欄位",
+  "Tree settings": "樹區塊設定",
+  "Unconnected": "未連線",
+  "Include child nodes when filtering": "篩選時包含子節點"
 }

@@ -164,6 +164,7 @@ test('buildEnvProxyNginxBundle renders app.conf and index HTML with CDN-prefixed
   expect(bundle.appConfigContent).toContain('return 302 /console$uri$is_args$args;');
   expect(bundle.appConfigContent).toContain('location = /console/api {');
   expect(bundle.appConfigContent).toContain('return 308 /console/api/$is_args$args;');
+  expect(bundle.appConfigContent).toContain('location ^~ /console/static/plugins/ {');
   expect(bundle.appConfigContent).toContain('location ^~ /console/files/ {');
   expect(bundle.appConfigContent).toContain('location = /_nocobase_legacy_file_auth {');
   expect(bundle.appConfigContent).toContain('auth:checkLegacyFileAccess');

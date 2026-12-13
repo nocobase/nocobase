@@ -1,0 +1,22 @@
+{
+  "Associations to use": "Associações a usar",
+  "Collection": "Coleção",
+  "Create record action": "Ação de criar registo",
+  "Event triggers when submitted a workflow bound form action.": "Evento acionado quando é submetida uma ação de formulário vinculada ao fluxo de trabalho.",
+  "Form data model": "Modelo de dados do formulário",
+  "Form event": "Evento de formulário",
+  "Global mode, triggered after the completion of the following actions": "Modo global, acionado após a conclusão das seguintes ações",
+  "Local mode, triggered after the completion of actions bound to this workflow": "Modo local, acionado após a conclusão de ações vinculadas a este fluxo de trabalho",
+  "Post-action event": "Evento pós-ação",
+  "Role of user acted": "Função do utilizador que agiu",
+  "Role of user submitted form": "Função do utilizador que submeteu o formulário",
+  "Select actions": "Selecionar ações",
+  "The collection to which the triggered data belongs.": "A coleção a que pertencem os dados acionados.",
+  "Trigger data": "Dados do acionador",
+  "Trigger mode": "Modo de acionamento",
+  "Triggered after the completion of a request initiated through an action button or API, such as after adding or updating data. Suitable for data processing, sending notifications, etc., after actions are completed.": "Acionado após a conclusão de um pedido iniciado através de um botão de ação ou API, como após adicionar ou atualizar dados. Adequado para processamento de dados, envio de notificações, etc., após a conclusão das ações.",
+  "Update record action": "Ação de atualizar registo",
+  "Use a collection to match form data.": "Usar uma coleção para corresponder aos dados do formulário.",
+  "User acted": "Utilizador que agiu",
+  "User submitted form": "Utilizador que submeteu o formulário"
+}

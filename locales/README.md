@@ -16,7 +16,7 @@
 | [en-US](./en-US.json)         | English        |
 | [es-ES](./es-ES.json)         | Español        |
 | et-EE         | Estonian (Eesti) |
-| fa-IR         | فارسی          |
+| [fa-IR](./fa-IR.json)         | فارسی          |
 | fi-FI         | Suomi          |
 | fr-BE         | Français(BE)   |
 | fr-CA         | Français(CA)   |
@@ -50,7 +50,7 @@
 | nl-NL         | Nederlands     |
 | pl-PL         | Polski         |
 | [pt-BR](./pt-BR.json)         | Português brasileiro |
-| pt-PT         | Português      |
+| [pt-PT](./pt-PT.json)         | Português      |
 | ro-RO         | România        |
 | [ru-RU](./ru-RU.json)         | Русский        |
 | si-LK         | සිංහල         |

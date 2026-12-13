@@ -71,8 +71,8 @@ async function importXlsxAction(ctx: Context, next: Next) {
       columns,
       workbook,
       explain: (ctx.request.body as any).explain,
+      templateHeaderRow: Number((ctx.request.body as { templateHeaderRow?: string }).templateHeaderRow),
       repository,
-      rowDefaultValues: ctx.action.params?.rowDefaultValues || {},
     });
 
     const importedCount = await importer.run({

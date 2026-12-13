@@ -15,6 +15,7 @@ import { Plugin, attachmentFileTypes } from '@nocobase/client';
 import { filePreviewTypes, wrapWithModalPreviewer } from '@nocobase/plugin-file-manager/client';
 // Core office logic + inline previewer live in client-v2; v1 reuses them via relative path
 // so there is a single implementation shared by both runtimes.
+import { createOfficePreviewer } from '../client-v2/OfficePreviewer';
 import { isOfficeFile } from '../client-v2/utils';
 import { OfficeInlinePreviewer } from '../client-v2/OfficeInlinePreviewer';
 import { useT } from './locale';
@@ -110,7 +111,7 @@ export class PluginFilePreviewerOfficeClient extends Plugin {
     });
     filePreviewTypes.add({
       match: isOfficeFile,
-      Previewer: wrapWithModalPreviewer(OfficeInlinePreviewer),
+      Previewer: createOfficePreviewer(wrapWithModalPreviewer),
     });
   }
 }

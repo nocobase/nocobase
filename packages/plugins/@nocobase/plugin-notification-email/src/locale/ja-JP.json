@@ -9,7 +9,7 @@
   "Email": "メール",
   "From": "差出人",
   "Host": "ホスト",
-  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "In most cases, if using port 465, set it to true; otherwise, set it to false.",
+  "In most cases, if using port 465, set it to true; otherwise, set it to false.": "通常、ポート465を使用する場合はtrueに設定し、そうでなければfalseに設定してください。",
   "Password": "パスワード",
   "Plain text": "プレーンテキスト",
   "Port": "ポート",

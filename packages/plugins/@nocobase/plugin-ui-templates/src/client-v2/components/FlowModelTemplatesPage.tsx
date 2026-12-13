@@ -19,6 +19,7 @@ import {
 import { useFlowContext, type CollectionOptions } from '@nocobase/flow-engine';
 import { App, Button, Card, Flex, Form, Input, Popover, Space, theme, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get } from 'lodash';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../locale';
 import { parseResourceListResponse } from '../utils/templateCompatibility';
@@ -378,7 +379,9 @@ const FlowModelTemplatesPageContent: React.FC<{ templateType: TemplateType }> = 
         filter,
       }),
     );
-    return parseResourceListResponse<FlowModelTemplateRecord>(response);
+    const parsed = parseResourceListResponse<FlowModelTemplateRecord>(response);
+    const metaCount = get(response, 'data.meta.count') ?? get(response, 'meta.count');
+    return { rows: parsed.rows, count: parsed.count ?? (typeof metaCount === 'number' ? metaCount : undefined) };
   }, [filter, page, pageSize, resource, templateType]);
 
   const runLoadTemplates = useCallback(

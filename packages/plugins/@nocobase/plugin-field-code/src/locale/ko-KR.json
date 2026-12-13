@@ -1,7 +1,7 @@
 {
-  "Code": "Code",
-  "Content height": "Content height",
-  "Could use CSS values (e.g., \"300px\" or \"50%\"). Use \"auto\" for automatic height adjustment based on content.": "Could use CSS values (e.g., \"300px\" or \"50%\"). Use \"auto\" for automatic height adjustment based on content.",
-  "Programming code editor with syntax highlighting.": "Programming code editor with syntax highlighting.",
-  "Programming language": "Programming language"
+  "Code": "코드",
+  "Content height": "콘텐츠 높이",
+  "Could use CSS values (e.g., \"300px\" or \"50%\"). Use \"auto\" for automatic height adjustment based on content.": "CSS 값(예: \"300px\" 또는 \"50%\")을 사용할 수 있습니다. 콘텐츠에 따라 높이를 자동 조정하려면 \"auto\"를 사용하세요.",
+  "Programming code editor with syntax highlighting.": "구문 강조 기능이 있는 프로그래밍 코드 편집기입니다.",
+  "Programming language": "프로그래밍 언어"
 }

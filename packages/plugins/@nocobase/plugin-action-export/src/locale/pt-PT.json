@@ -1,0 +1,8 @@
+{
+  "Export settings": "Definições de exportação",
+  "Export warning": "Pode exportar até {{limit}} linhas de dados de cada vez, qualquer excesso será ignorado.",
+  "False": "Falso",
+  "Start export": "Iniciar exportação",
+  "True": "Verdadeiro",
+  "another export action is running, please try again later.": "outra ação de exportação está em execução, por favor tente novamente mais tarde."
+}

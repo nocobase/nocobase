@@ -29,7 +29,7 @@ export default function SignUpPage() {
     return loader ? lazy(loader) : null;
   }, [authenticator, plugin]);
 
-  useDocumentTitle(t('Signup'));
+  useDocumentTitle(t('Sign up'));
 
   if (!authenticator || !FormComponent) {
     return <Empty description={t('No authentication methods available.')} />;

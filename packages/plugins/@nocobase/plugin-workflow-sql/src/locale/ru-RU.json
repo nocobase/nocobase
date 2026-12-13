@@ -10,7 +10,8 @@
   "Migrate to safe mode": "Перейти в безопасный режим",
   "Parameters": "Параметры",
   "SQL parameters. Use :name as placeholders in SQL and provide values here.": "Параметры SQL. Используйте :name в качестве заполнителей в SQL и укажите значения здесь.",
-  "Name": "Имя",
+  "Name": "Название",
   "Value": "Значение",
-  "Add parameter": "Добавить параметр"
+  "Add parameter": "Добавить параметр",
+  "SQL parameters. Use $1, $2, etc. as placeholders in SQL and provide values here in order.": "Параметры SQL. Используйте $1, $2 и т.д. в качестве заполнителей в SQL и укажите соответствующие значения здесь по порядку."
 }

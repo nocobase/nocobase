@@ -26,6 +26,7 @@ import type { DragEndEvent, DraggableAttributes, DraggableSyntheticListeners } f
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  AutoComplete,
   Button,
   Checkbox,
   Col,
@@ -763,11 +764,14 @@ export function resolveForeignKeyCollectionName(options: {
 }
 
 /**
- * Options for the foreign key select: existing columns of the owning collection that are able to store a reference.
+ * Existing columns of the owning collection that are able to store a reference.
  */
-export function getForeignKeyFieldOptions(fields: Array<Record<string, any>> | undefined, t: (key: string) => string) {
+export function getForeignKeyFieldOptions(
+  fields: Array<{ name: string; type?: string; title?: string; uiSchema?: { title?: string } }> | undefined,
+  t: (key: string) => string,
+) {
   return (fields || [])
-    .filter((field) => foreignKeyStorageTypes.has(field?.type))
+    .filter((field) => field?.type && foreignKeyStorageTypes.has(field.type))
     .map((field) => ({
       value: field.name,
       label: compileLegacyTemplate(field.uiSchema?.title || field.title || field.name, t),
@@ -1475,6 +1479,36 @@ function FieldConfigurePropertyItem(props: {
     );
   }
 
+  if (component === 'ForeignKey' && context.createMainOnly && getCollectionTemplate(collection) !== 'view') {
+    const options = getForeignKeyFieldOptions(foreignKeyFields, t);
+    return (
+      <Form.Item
+        name={namePath}
+        label={title}
+        tooltip={tooltip}
+        rules={[
+          { required: !!schema?.required },
+          {
+            validator: (_, value: string | undefined) => {
+              if (!value || options.some((option) => option.value === value) || fieldNamePattern.test(value)) {
+                return Promise.resolve();
+              }
+              return Promise.reject(new Error(t(fieldNameDescription)));
+            },
+          },
+        ]}
+      >
+        <AutoComplete
+          {...componentProps}
+          disabled={disabled}
+          options={options}
+          filterOption={filterConfigureSelectOption}
+          allowClear
+        />
+      </Form.Item>
+    );
+  }
+
   if (
     component === 'Select' ||
     component === 'CollectionSelect' ||
@@ -1884,9 +1918,6 @@ export function FieldForm(props: FieldFormProps) {
       }
       values.name = generatedFieldNameRef.current;
       applyItemDefaults(values, fieldConfigureItems);
-      if ((fieldInterface?.isAssociation || configure?.isAssociation) && !get(values, 'source')) {
-        set(values, 'source', props.collection.name);
-      }
     } else if (!values.reverseField && fieldInterfaceOptions?.default?.reverseField) {
       values.autoCreateReverseField = false;
       values.reverseField = cloneDeep(fieldInterfaceOptions.default.reverseField);
@@ -1898,16 +1929,7 @@ export function FieldForm(props: FieldFormProps) {
       );
     }
     return values;
-  }, [
-    configure?.isAssociation,
-    fieldConfigureItems,
-    fieldInterface?.isAssociation,
-    fieldInterfaceOptions,
-    props.collection.name,
-    props.collection.title,
-    props.field,
-    t,
-  ]);
+  }, [fieldConfigureItems, fieldInterfaceOptions, props.collection.name, props.collection.title, props.field, t]);
   const initialValuesKey = useMemo(
     () =>
       buildInitialValuesKey({
@@ -2042,9 +2064,6 @@ export function FieldForm(props: FieldFormProps) {
       };
       const nextValues = toInitialValues(nextOptions, undefined, t);
       applyItemDefaults(nextValues, nextConfigure?.items || []);
-      if ((nextFieldInterface?.isAssociation || nextConfigure?.isAssociation) && !get(nextValues, 'source')) {
-        set(nextValues, 'source', props.collection.name);
-      }
       if (currentTitle) {
         set(nextValues, 'uiSchema.title', currentTitle);
       }

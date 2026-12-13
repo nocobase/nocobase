@@ -9,6 +9,7 @@
 
 import { ISchema } from '@formily/react';
 import { uid } from '@formily/shared';
+import { useDataSourceDisplayNameProps } from '../hooks/useDataSourceDisplayNameProps';
 import { NAMESPACE } from '../locale';
 export const statusEnum = [
   { value: 'loading', label: `{{t("Loading",{ns:"${NAMESPACE}"})}}`, color: 'orange' },
@@ -16,6 +17,7 @@ export const statusEnum = [
   { value: 'loaded', label: `{{t("Loaded",{ns:"${NAMESPACE}"})}}`, color: 'green' },
   { value: 'reloading', label: `{{t("Reloading",{ns:"${NAMESPACE}"})}}`, color: 'orange' },
 ];
+
 const collection = {
   name: 'collections-' + uid(),
   disableTranslation: true,
@@ -39,6 +41,7 @@ const collection = {
         title: `{{t("Data source display name",{ ns: "${NAMESPACE}" })}}`,
         type: 'string',
         'x-component': 'Input',
+        'x-use-component-props': useDataSourceDisplayNameProps,
         required: true,
       } as ISchema,
     },

@@ -12,7 +12,7 @@ import { Plugin } from '@nocobase/client-v2';
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { registerUiLayoutsFromApi } from './layoutRegistration';
-import { mobileOpenView } from './mobileOpenViewAction';
+import { createMobileOpenView } from './mobileOpenViewAction';
 import { registerMobilePageModelResolution } from './mobilePageModelResolution';
 import { MobileMenuSettingsIconPicker } from './models/MobileMenuComponents';
 import { registerLayoutAwareDesktopRoutesPermissionsTab } from './permissions/layoutAwareDesktopRoutesPermissions';
@@ -34,6 +34,9 @@ export class PluginUiLayoutClientV2 extends Plugin<Record<string, never>, Applic
       MobileLayoutMenuItemModel: {
         loader: () => import('./models/MobileMenuModels'),
       },
+      MobileUserMenuBlockModel: {
+        loader: () => import('./models/MobileUserMenuBlockModel'),
+      },
       MobileRootPageModel: {
         loader: () => import('./models/MobilePageModels'),
       },
@@ -42,7 +45,7 @@ export class PluginUiLayoutClientV2 extends Plugin<Record<string, never>, Applic
       },
     });
     this.app.flowEngine.registerActions({
-      openView: mobileOpenView,
+      openView: createMobileOpenView(this.app.flowEngine.getAction('openView')),
     });
     this.app.flowEngine.flowSettings?.registerComponents({
       MobileMenuSettingsIconPicker,

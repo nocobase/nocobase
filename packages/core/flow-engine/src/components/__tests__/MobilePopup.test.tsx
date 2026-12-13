@@ -8,6 +8,9 @@
  */
 
 import React from 'react';
+import { createPortal } from 'react-dom';
+import { FlowViewContextProvider } from '../../FlowContextProvider';
+import { FlowContext } from '../../flowContext';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MobilePopup } from '../MobilePopup';
@@ -30,22 +33,27 @@ vi.mock('../../lazy-helper', () => ({
     if (name === 'Popup') {
       const Popup = ({
         children,
+        getContainer,
         bodyStyle,
         maskStyle,
         style,
       }: {
         children: React.ReactNode;
+        getContainer?: () => HTMLElement;
         bodyStyle?: React.CSSProperties;
         maskStyle?: React.CSSProperties;
         style?: React.CSSProperties;
-      }) => (
-        <div data-testid="mobile-popup" style={style}>
-          <div data-testid="mobile-popup-mask" style={maskStyle} />
-          <div data-testid="mobile-popup-body" style={bodyStyle}>
-            {children}
+      }) => {
+        const popup = (
+          <div data-testid="mobile-popup" style={style}>
+            <div data-testid="mobile-popup-mask" style={maskStyle} />
+            <div data-testid="mobile-popup-body" style={bodyStyle}>
+              {children}
+            </div>
           </div>
-        </div>
-      );
+        );
+        return getContainer ? createPortal(popup, getContainer()) : popup;
+      };
 
       return { Popup };
     }
@@ -84,6 +92,28 @@ describe('MobilePopup', () => {
       overflowY: 'auto',
       overflowX: 'hidden',
     });
+  });
+
+  it('mounts both layers inside the device containing the opening view', () => {
+    render(
+      <div data-nb-mobile-popup-container data-testid="device">
+        <div data-testid="layout-content" />
+      </div>,
+    );
+    const context = new FlowContext();
+    context.defineProperty('layoutContentElement', { value: screen.getByTestId('layout-content') });
+    render(
+      <FlowViewContextProvider context={context}>
+        <MobilePopup visible onClose={vi.fn()}>
+          form
+        </MobilePopup>
+      </FlowViewContextProvider>,
+    );
+
+    const device = screen.getByTestId('device');
+    expect(device).toContainElement(screen.getByTestId('mobile-popup-mask'));
+    expect(device).toContainElement(screen.getByTestId('mobile-popup-body'));
+    expect(screen.getByTestId('mobile-popup')).toHaveStyle({ position: 'absolute', contain: 'layout paint' });
   });
 
   it('falls back to the layout viewport when dynamic viewport units are unavailable', () => {
