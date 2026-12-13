@@ -38,6 +38,7 @@ const agentsUpdateChatSettings: AppApiRouteContribution<AppPluginApplication> =
         summary: "Update the team's chat settings",
         operationId: 'agentsUpdateChatSettings',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'conversation settings update',
           flags: {
             defaultAgentId: { name: 'default-agent' },

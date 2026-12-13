@@ -31,13 +31,16 @@ const agentsDiscoverModels: AppApiRouteContribution<AppPluginApplication> =
 
     return router.post(
       '/agents/discoverModels',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       allow('agents.services', 'manage'),
       describeRoute({
         tags,
         summary: 'Discover the models a provider lists',
         operationId: 'agentsDiscoverModels',
-        ...cliRoute({ command: 'service discover' }),
+        ...cliRoute({
+          action: 'agents.services/manage',
+          command: 'service discover',
+        }),
         description:
           "Asks the provider for its models over a connection being edited, or a saved service's (`service`), whose stored key is used when none is given. Needs `agents.services` manage. A provider that cannot be reached is `ok: false` with the reason, not an error.",
         responses: {

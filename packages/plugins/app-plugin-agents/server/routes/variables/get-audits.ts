@@ -26,7 +26,7 @@ const {
   AuditPosition,
 } = adminRoutes;
 
-/** GET /api/agents/variables/:scopeKind/:scopeId/audits. */
+/** GET /api/settings/agents/variables/:scopeKind/:scopeId/audits. */
 const agentsListVariableAudits: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -34,14 +34,15 @@ const agentsListVariableAudits: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/variables/:scopeKind/:scopeId/audits',
-      agentsGuards(container).person,
+      '/settings/agents/variables/:scopeKind/:scopeId/audits',
+      agentsGuards(container).settings('agents.agents', 'manage'),
       scopeOf(true, true),
       describeRoute({
         tags,
         summary: "List a scope's variable audit",
         operationId: 'agentsListVariableAudits',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'variable audit list',
           flags: {
             scopeKind: {

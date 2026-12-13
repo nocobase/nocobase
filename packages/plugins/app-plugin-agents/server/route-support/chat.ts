@@ -684,3 +684,5 @@ export { modelFailureDetailsSchema } from './schemas.js';
 export { PageTokenMetaSchema } from './schemas.js';
 export { ChatAgentsMetaSchema } from './schemas.js';
 export { SeqPageMetaSchema } from './schemas.js';
+
+export { ChatDirectoryEntrySchema, ChatDefaultSchema } from './schemas.js';

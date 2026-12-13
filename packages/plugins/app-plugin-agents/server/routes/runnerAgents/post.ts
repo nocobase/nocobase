@@ -27,13 +27,14 @@ const agentsCreateRunnerAgent: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).post(
       '/agents/runnerAgents',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       can('agents.agents', 'manage'),
       describeRoute({
         tags,
         summary: 'Create an agent from an available model',
         operationId: 'agentsCreateRunnerAgent',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'agent create',
           bodyFile: 'input',
           flags: { description: { name: 'good-at', contentFile: true } },

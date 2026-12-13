@@ -30,13 +30,14 @@ const agentsUpdateAgent: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).patch(
       '/agents/:agentId',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       can('agents.agents', 'manage'),
       describeRoute({
         tags,
         summary: 'Update an agent',
         operationId: 'agentsUpdateAgent',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'agent update',
           args: ['agentId'],
           flags: {

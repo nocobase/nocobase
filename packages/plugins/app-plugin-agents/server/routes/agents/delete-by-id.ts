@@ -29,13 +29,14 @@ const agentsDeleteAgent: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).delete(
       '/agents/:agentId',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       can('agents.agents', 'manage'),
       describeRoute({
         tags,
         summary: 'Remove a Chat Agent',
         operationId: 'agentsDeleteAgent',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'agent remove',
           args: ['agentId'],
           flags: { agentId: { name: 'agent' } },

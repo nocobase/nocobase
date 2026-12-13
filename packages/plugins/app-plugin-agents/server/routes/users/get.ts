@@ -25,7 +25,7 @@ const agentsListUsers: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).get(
       '/agents/users',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'read'),
       describeRoute({
         tags,

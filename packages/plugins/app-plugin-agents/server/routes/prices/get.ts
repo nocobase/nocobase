@@ -11,6 +11,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -23,21 +24,27 @@ const agentsGetPrices: AppApiRouteContribution<AppPluginApplication> =
     const services = container.resolve(agentsToken);
     const { can } = adminRoutes.adminRequestHelpers(services, container);
 
-    return new Hono().onError(errorHandler).get(
-      '/agents/prices',
-      agentsGuards(container).personOrScopedKey,
-      can('agents.prices', 'read'),
-      describeRoute({
-        tags,
-        summary: 'Get the model prices',
-        operationId: 'agentsGetPrices',
-        ...cliRoute({ command: 'model price get' }),
-        description:
-          'The prices reports estimate costs from, the coding tools paid by subscription, and the models coding tools reported. Needs `agents.prices` read.',
-        responses: { 200: dataResponse(PricesSchema), ...apiErrorResponses },
-      }),
-      async (context) => context.json({ data: await services.prices.list() }),
-    );
+    return new Hono()
+      .onError(errorHandler)
+      .get(
+        '/agents/prices',
+        agentsGuards(container).personOrScopedKey,
+        can('agents.prices', 'read'),
+        describeRoute({
+          security: personOrRunSecurity,
+          tags,
+          summary: 'Get the model prices',
+          operationId: 'agentsGetPrices',
+          ...cliRoute({
+            action: 'agents.prices/read',
+            command: 'model price get',
+          }),
+          description:
+            'The prices reports estimate costs from, the coding tools paid by subscription, and the models coding tools reported. Needs `agents.prices` read.',
+          responses: { 200: dataResponse(PricesSchema), ...apiErrorResponses },
+        }),
+        async (context) => context.json({ data: await services.prices.list() }),
+      );
   });
 
 export default agentsGetPrices;

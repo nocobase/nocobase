@@ -112,7 +112,7 @@ it('rejects a racing ceiling update without overwriting a newer quota revision',
   h = await createHarness();
   const runner = await h.registerRunner({ ownerUserId: 'alice' });
   const injected = loseRevisionOnce();
-  const url = `/agents/runners/${runner.runnerId}`;
+  const url = `/me/agents/runners/${runner.runnerId}`;
   const losing = await h.request('PATCH', url, {
     user: 'alice',
     body: { quotaLimits: { claude: 80 } },
@@ -139,7 +139,7 @@ it('rejects a racing ceiling update without overwriting a newer quota revision',
 it('merges a change to some tools’ ceilings into the saved ones, so concurrent saves of different tools both land', async () => {
   h = await createHarness();
   const runner = await h.registerRunner({ ownerUserId: 'alice' });
-  const url = `/agents/runners/${runner.runnerId}`;
+  const url = `/me/agents/runners/${runner.runnerId}`;
   const patch = (body: unknown) =>
     h.request('PATCH', url, { user: 'alice', body });
   expect((await patch({ quotaLimits: { claude: 80, codex: 70 } })).status).toBe(
@@ -191,7 +191,7 @@ it('merges a change to some tools’ ceilings into the saved ones, so concurrent
 it('refuses a change to some tools’ ceilings that loses the revision race instead of applying it over the winner', async () => {
   h = await createHarness();
   const runner = await h.registerRunner({ ownerUserId: 'alice' });
-  const url = `/agents/runners/${runner.runnerId}`;
+  const url = `/me/agents/runners/${runner.runnerId}`;
   const injected = loseRevisionOnce();
   const losing = await h.request('PATCH', url, {
     user: 'alice',

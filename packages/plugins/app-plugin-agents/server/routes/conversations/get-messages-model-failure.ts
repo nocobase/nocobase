@@ -17,12 +17,8 @@ import {
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-const {
-  forbidden,
-  tags,
-  ConversationMessageParams,
-  modelFailureDetailsSchema,
-} = chatRoutes;
+const { tags, ConversationMessageParams, modelFailureDetailsSchema } =
+  chatRoutes;
 
 /** GET /api/agents/conversations/:conversationId/messages/:messageId/modelFailure. */
 const agentsGetConversationModelFailure: AppApiRouteContribution<AppPluginApplication> =
@@ -33,18 +29,13 @@ const agentsGetConversationModelFailure: AppApiRouteContribution<AppPluginApplic
     return new Hono().onError(errorHandler).get(
       '/agents/conversations/:conversationId/messages/:messageId/modelFailure',
       agentsGuards(container).person,
-      async (context, next) => {
-        if (!(await context.get('caller').can('agents.services', 'manage')))
-          throw forbidden('This needs agents.services manage permission.');
-        await next();
-      },
       describeRoute({
         tags,
         summary: 'Read the model failure details for a conversation message',
         operationId: 'agentsGetConversationModelFailure',
         ...cliRoute(false),
         description:
-          'Requires agents.services manage permission and ownership of the conversation. Only the HTTP status and known provider error codes are returned.',
+          'Requires ownership of the conversation. Only the HTTP status and known provider error codes are returned.',
         responses: {
           200: dataResponse(modelFailureDetailsSchema),
           404: apiErrorResponse(

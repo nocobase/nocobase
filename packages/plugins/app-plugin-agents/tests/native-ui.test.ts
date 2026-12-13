@@ -364,7 +364,7 @@ describe('native SDK transport, persistence and approval', () => {
       expect(value).not.toMatch(/private-|insufficient_quota|429/);
     }
     const path = `${f.base}/messages/${message.id}/modelFailure`;
-    expect((await f.request(path)).status).toBe(403);
+    expect((await f.request(path)).status).toBe(200);
     expect((await f.request(path, 'GET', undefined, 'bob', true)).status).toBe(
       404,
     );

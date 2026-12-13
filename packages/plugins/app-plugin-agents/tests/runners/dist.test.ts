@@ -462,7 +462,7 @@ describe('distribution routes', () => {
       sha256: sha('acme 0.5.0 darwin-arm64'),
       channel: 'stable',
     });
-    const list = await harness.request('GET', '/agents/runners', {
+    const list = await harness.request('GET', '/me/agents/runners', {
       user: 'owner',
     });
     expect(list.body.data[0].updateVersion).toBe('0.5.0');
@@ -640,7 +640,7 @@ describe('npm distribution routes', () => {
     });
     expect(old.body.data.upgrade).toBeUndefined();
     expect(old.body.data.npmUpgrade).toBeUndefined();
-    const listed = await harness.request('GET', '/agents/runners', {
+    const listed = await harness.request('GET', '/me/agents/runners', {
       user: 'owner',
     });
     expect(listed.body.data[0].updateVersion).toBeNull();
@@ -658,8 +658,8 @@ describe('npm distribution routes', () => {
       reason: expect.stringContaining('@nocobase/agent-runner@1.2.0'),
     });
     expect(
-      (await harness.request('GET', '/agents/runners', { user: 'owner' })).body
-        .data[0].updateVersion,
+      (await harness.request('GET', '/me/agents/runners', { user: 'owner' }))
+        .body.data[0].updateVersion,
     ).toBe('1.2.0');
 
     // The pinned version, not a newer one: a runner already on it, or ahead of it, is offered nothing.

@@ -18,7 +18,7 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, VariableValueSchema } = adminRoutes;
 
-/** POST /api/agents/variables/:scopeKind/:scopeId/reveal. */
+/** POST /api/settings/agents/variables/:scopeKind/:scopeId/reveal. */
 const agentsRevealVariables: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -26,14 +26,15 @@ const agentsRevealVariables: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).post(
-      '/agents/variables/:scopeKind/:scopeId/reveal',
-      agentsGuards(container).person,
+      '/settings/agents/variables/:scopeKind/:scopeId/reveal',
+      agentsGuards(container).settings('agents.agents', 'manage'),
       scopeOf(true, true),
       describeRoute({
         tags,
         summary: "Reveal a scope's variable values",
         operationId: 'agentsRevealVariables',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'variable reveal',
           flags: {
             scopeKind: {

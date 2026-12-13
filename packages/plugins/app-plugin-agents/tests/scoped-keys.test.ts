@@ -16,7 +16,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BUSINESS_ACTIONS,
   KEY_SCOPE_GROUPS,
-  PAGES,
   SETTINGS_ACTIONS,
 } from '../shared/access.js';
 import {
@@ -32,13 +31,13 @@ const keyScope: KeyScope = {
   keyId: 'key-1',
   // What the key scope group of agents reads: agents and skills.
   allows: (resource, action) =>
-    resource.type === 'settings' &&
+    resource.type === 'resource' &&
     (resource.id === 'agents.agents' || resource.id === 'agents.skills') &&
     action === 'read',
   objects: () => 'all',
   permissions: [
-    { resource: { type: 'settings', id: 'agents.agents' }, actions: ['read'] },
-    { resource: { type: 'settings', id: 'agents.skills' }, actions: ['read'] },
+    { resource: { type: 'resource', id: 'agents.agents' }, actions: ['read'] },
+    { resource: { type: 'resource', id: 'agents.skills' }, actions: ['read'] },
   ],
 };
 
@@ -172,13 +171,7 @@ describe('scoped API keys', () => {
     expect(
       (await router.request('/api/agents/prices', { headers: scoped })).status,
     ).toBe(403);
-    for (const path of [
-      '',
-      '/runs',
-      '/runners',
-      '/conversations',
-      '/vocabulary',
-    ]) {
+    for (const path of ['', '/conversations', '/vocabulary']) {
       const response = await router.request(`/api/agents${path}`, {
         headers: scoped,
       });
@@ -187,7 +180,28 @@ describe('scoped API keys', () => {
         error: { reason: 'SCOPED_KEY_FORBIDDEN', domain: 'authentication' },
       });
     }
-    expect((await router.request('/api/agents/runs')).status).toBe(200);
+    expect((await router.request('/api/me/agents/runs')).status).toBe(200);
+    for (const path of [
+      '/api/me/agents/runs',
+      '/api/me/agents/runners',
+      '/api/settings/agents/runners',
+    ]) {
+      expect((await router.request(path, { headers: scoped })).status).toBe(
+        403,
+      );
+    }
+    expect(
+      (await router.request('/api/settings/agents', { headers: scoped }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await router.request('/api/agents/demo', {
+          method: 'PATCH',
+          headers: scoped,
+        })
+      ).status,
+    ).toBe(403);
   });
 });
 
@@ -196,9 +210,7 @@ describe('the permission groups for scoped keys', () => {
     for (const group of KEY_SCOPE_GROUPS)
       for (const refs of Object.values(group.levels))
         for (const ref of refs ?? [])
-          if (ref.kind === 'page')
-            expect(PAGES as readonly string[]).toContain(ref.id);
-          else if (ref.kind === 'business')
+          if (ref.kind === 'business')
             expect(BUSINESS_ACTIONS[ref.id] as readonly string[]).toContain(
               ref.action,
             );

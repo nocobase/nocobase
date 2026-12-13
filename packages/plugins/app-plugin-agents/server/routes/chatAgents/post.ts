@@ -27,13 +27,14 @@ const agentsCreateChatAgents: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).post(
       '/agents/chatAgents',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       can('agents.agents', 'manage'),
       describeRoute({
         tags,
         summary: "Add Chat Agents from a model service's chat models",
         operationId: 'agentsCreateChatAgents',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'agent create-chat',
           bodyFile: 'input',
           examples: ['agent create-chat --input agents.json'],

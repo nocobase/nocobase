@@ -11,13 +11,14 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   runnerAdminRoutes,
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { workspaceSummary, tags, RunnerSummarySchema } = runnerAdminRoutes;
 
-/** GET /api/agents/runners/:runnerId. */
+/** GET /api/settings/agents/runners/:runnerId. */
 const agentsGetRunner: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -25,15 +26,17 @@ const agentsGetRunner: AppApiRouteContribution<AppPluginApplication> =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runners/:runnerId',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners/:runnerId',
+      requireRunnerAdmin(container, 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Get a runner',
         operationId: 'agentsGetRunner',
         description:
           'Overview settings and workspace totals only. Directory details and recent run rows load from their own endpoints when the tab opens.',
         ...cliRoute({
+          action: 'agents.runners/read',
           command: 'runtime get',
           args: ['runnerId'],
           flags: { runnerId: { name: 'runtime' } },

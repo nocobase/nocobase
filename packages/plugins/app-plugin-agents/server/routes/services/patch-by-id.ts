@@ -37,13 +37,14 @@ const agentsUpdateModelService: AppApiRouteContribution<AppPluginApplication> =
 
     return router.patch(
       '/agents/services/:serviceName',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       allow('agents.services', 'manage'),
       describeRoute({
         tags,
         summary: 'Update a model service',
         operationId: 'agentsUpdateModelService',
         ...cliRoute({
+          action: 'agents.services/manage',
           command: 'service update',
           args: ['serviceName'],
           bodyFile: 'file',

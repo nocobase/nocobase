@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 import {
   errorHandler,
+  personOrRunSecurity,
   runnerAdminRoutes,
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -27,7 +28,7 @@ const {
   RunnerWorkspacePageMetaSchema,
 } = runnerAdminRoutes;
 
-/** GET /api/agents/runners/:runnerId/workspaces. */
+/** GET /api/settings/agents/runners/:runnerId/workspaces. */
 const agentsRunnerWorkspaces: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -35,13 +36,15 @@ const agentsRunnerWorkspaces: AppApiRouteContribution<AppPluginApplication> =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runners/:runnerId/workspaces',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners/:runnerId/workspaces',
+      requireRunnerAdmin(container, 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Read runtime workspace diagnostics',
         operationId: 'agentsRunnerWorkspaces',
         ...cliRoute({
+          action: 'agents.runners/read',
           command: 'runtime workspaces',
           args: ['runnerId'],
           flags: { runnerId: { name: 'runtime' } },

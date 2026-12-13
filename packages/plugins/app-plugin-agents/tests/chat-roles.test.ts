@@ -206,6 +206,27 @@ describe('who may chat with an agent', () => {
     expect(refused.status).toBe(403);
 
     expect(await chatAgents('alice')).toEqual(['Open']);
+    const member = { user: 'alice' };
+    const directory = await h.request('GET', '/agents', member);
+    expect(directory.body.data).toEqual([
+      {
+        id: open,
+        name: 'Open',
+        description: 'Answers questions.',
+        avatar: null,
+      },
+    ]);
+    expect(
+      (await h.request('GET', '/agents/' + open, member)).body.data,
+    ).toEqual(directory.body.data[0]);
+    expect((await h.request('GET', '/agents/' + sales, member)).status).toBe(
+      404,
+    );
+    for (const path of ['', '/' + sales, '/models', '/chatSettings']) {
+      expect(
+        (await h.request('GET', '/settings/agents' + path, member)).status,
+      ).toBe(403);
+    }
     // Managing agents is not a role: a manager outside its roles does not chat with it; root does.
     expect(await chatAgents('admin', undefined, { can: MANAGE })).toEqual([
       'Open',

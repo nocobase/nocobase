@@ -12,6 +12,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -40,10 +41,12 @@ const agentsImportSkill: AppApiRouteContribution<AppPluginApplication> =
       '/agents/skills/import',
       agentsGuards(container).personOrScopedKey,
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Import a skill',
         operationId: 'agentsImportSkill',
         ...cliRoute({
+          action: 'agents.skills/read',
           command: 'skill import',
           flags: {
             skillId: {

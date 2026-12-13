@@ -33,6 +33,7 @@ const agentsCreateSkill: AppApiRouteContribution<AppPluginApplication> =
         summary: 'Create a skill',
         operationId: 'agentsCreateSkill',
         ...cliRoute({
+          action: 'agents.skills/manage',
           command: 'skill create',
           bodyFile: 'file',
           flags: { content: { contentFile: true } },

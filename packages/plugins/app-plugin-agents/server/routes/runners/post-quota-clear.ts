@@ -20,7 +20,7 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { AgentToolSchema, tags } = runnerAdminRoutes;
 
-/** POST /api/agents/runners/:runnerId/quota/clear. */
+/** POST /api/settings/agents/runners/:runnerId/quota/clear. */
 const agentsClearRunnerQuota: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -28,8 +28,8 @@ const agentsClearRunnerQuota: AppApiRouteContribution<AppPluginApplication> =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).post(
-      '/agents/runners/:runnerId/quota/clear',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners/:runnerId/quota/clear',
+      requireRunnerAdmin(container, 'manage'),
       describeRoute({
         tags,
         summary: 'Clear a runtime quota mark',
@@ -37,6 +37,7 @@ const agentsClearRunnerQuota: AppApiRouteContribution<AppPluginApplication> =
           'Removes the selected quota mark, whether or not its reset time is known, so the runtime takes that work again at once. Clear it only after the quota is restored: the next exhausted report marks it again.',
         operationId: 'agentsClearRunnerQuota',
         ...cliRoute({
+          action: 'agents.runners/manage',
           command: 'runtime quota clear',
           args: ['runnerId'],
           flags: { runnerId: { name: 'runtime' } },

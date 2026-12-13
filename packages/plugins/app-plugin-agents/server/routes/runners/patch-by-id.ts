@@ -27,7 +27,7 @@ const {
   caller,
 } = runnerAdminRoutes;
 
-/** PATCH /api/agents/runners/:runnerId. */
+/** PATCH /api/settings/agents/runners/:runnerId. */
 const agentsUpdateRunner: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -42,13 +42,14 @@ const agentsUpdateRunner: AppApiRouteContribution<AppPluginApplication> =
       404: notVisible,
     };
     return new Hono().onError(errorHandler).patch(
-      '/agents/runners/:runnerId',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners/:runnerId',
+      requireRunnerAdmin(container, 'manage'),
       describeRoute({
         tags,
         summary: 'Update a runner',
         operationId: 'agentsUpdateRunner',
         ...cliRoute({
+          action: 'agents.runners/manage',
           command: 'runtime update',
           args: ['runnerId'],
           flags: { runnerId: { name: 'runtime' } },

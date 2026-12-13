@@ -100,17 +100,17 @@ it('keeps unknown provider marks through model changes, and clears only the sele
     runsEntry(runner, { tool: 'pi', model: 'openrouter-other/a' }, Date.now()),
   ).toBe(true);
   const target = targetOf(runner.unavailableModels![0]);
-  const path = `/agents/runners/${a.runnerId}/quota/clear`;
+  const path = `/me/agents/runners/${a.runnerId}/quota/clear`;
   expect(
     (
-      await h.request('POST', path, {
+      await h.request('POST', path.replace('/me/', '/settings/'), {
         body: target,
       })
     ).status,
   ).toBe(401);
   expect(
     (
-      await h.request('POST', path, {
+      await h.request('POST', path.replace('/me/', '/settings/'), {
         user: 'bob',
         can: ['agents.runners/read'],
         body: target,
@@ -127,7 +127,7 @@ it('keeps unknown provider marks through model changes, and clears only the sele
   ).toBe(400);
   expect(
     (
-      await h.request('POST', path, {
+      await h.request('POST', path.replace('/me/', '/settings/'), {
         user: 'root',
         can: ['agents.runners/manage'],
         body: target,
@@ -139,7 +139,7 @@ it('keeps unknown provider marks through model changes, and clears only the sele
   );
   expect(
     (
-      await h.request('POST', path, {
+      await h.request('POST', path.replace('/me/', '/settings/'), {
         user: 'root',
         can: ['agents.runners/manage'],
         body: target,
@@ -375,11 +375,17 @@ it('serves a system candidate quota to its owner without revealing another membe
       ],
     }),
   );
-  const owner = await h.request('GET', `/agents/${agent}`, { user: 'alice' });
+  const owner = await h.request('GET', `/settings/agents/${agent}`, {
+    user: 'alice',
+    can: ['agents.agents/read'],
+  });
   expect(owner.status).toBe(200);
   expect(owner.body.data.source).toBe('system');
   expect(owner.body.data.quota).toHaveLength(1);
-  const member = await h.request('GET', `/agents/${agent}`, { user: 'bob' });
+  const member = await h.request('GET', `/settings/agents/${agent}`, {
+    user: 'bob',
+    can: ['agents.agents/read'],
+  });
   expect(member.status).toBe(200);
   expect(member.body.data.quota).toEqual([]);
 });
@@ -588,7 +594,7 @@ it('lets the owner or an administrator clear a known-reset mark so the runtime t
   expect(notices).toHaveLength(1);
   const queued = await h.enqueue(agent, 'waiting');
   expect(await claim(h, runner)).toEqual([]);
-  const path = `/agents/runners/${runner.runnerId}/quota/clear`;
+  const path = `/settings/agents/runners/${runner.runnerId}/quota/clear`;
   expect(
     (
       await h.request('POST', path, {
@@ -602,8 +608,12 @@ it('lets the owner or an administrator clear a known-reset mark so the runtime t
     (await h.services.runners.get(runner.runnerId)).unavailableModels,
   ).toHaveLength(1);
   expect(
-    (await h.request('POST', path, { user: 'alice', body: targetOf(mark) }))
-      .status,
+    (
+      await h.request('POST', path.replace('/settings/', '/me/'), {
+        user: 'alice',
+        body: targetOf(mark),
+      })
+    ).status,
   ).toBe(204);
   expect(
     (await h.services.runners.get(runner.runnerId)).unavailableModels,
@@ -825,7 +835,10 @@ it('projects affected discovered agents to the owner without requiring Agent rea
       }),
     }),
   ]);
-  const owner = await h.request('GET', '/agents', { user: 'alice', can: [] });
+  const owner = await h.request('GET', '/settings/agents', {
+    user: 'alice',
+    can: ['agents.agents/read'],
+  });
   expect(
     owner.body.data.find((agent: { id: string }) => agent.id === blocked)
       .canEdit,
@@ -913,7 +926,7 @@ it('pauses claims at a configured ceiling, keeps active work and resumes when ra
 it('validates quota ceilings and protects settings from other users and anonymous callers', async () => {
   h = await createHarness();
   const runner = await h.registerRunner({ ownerUserId: 'alice' });
-  const url = `/agents/runners/${runner.runnerId}`;
+  const url = `/me/agents/runners/${runner.runnerId}`;
   for (const value of [0, 101, 80.5, '80']) {
     expect(
       (
@@ -985,7 +998,13 @@ it('lists current tool quota with each visible runtime, as its own read shows it
     quotaLimits: { claude: 80 },
   });
   const listed = async (user: string, can: string[] = []) =>
-    (await h.request('GET', '/agents/runners', { user, can })).body.data as {
+    (
+      await h.request(
+        'GET',
+        can.length ? '/settings/agents/runners' : '/me/agents/runners',
+        { user, can },
+      )
+    ).body.data as {
       id: string;
       unavailableModels: { reason?: string; window?: string }[];
       quotaUsage: { window: string; usedPercent?: number }[];
@@ -1003,7 +1022,7 @@ it('lists current tool quota with each visible runtime, as its own read shows it
   expect(own?.quotaLimits).toEqual({ claude: 80 });
   // A reader of runners sees the same quota as the runtime's own read; someone who may not see the runtime gets none.
   const detail = (
-    await h.request('GET', `/agents/runners/${runner.runnerId}`, {
+    await h.request('GET', `/settings/agents/runners/${runner.runnerId}`, {
       user: 'bob',
       can: reader,
     })

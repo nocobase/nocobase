@@ -12,6 +12,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -37,13 +38,15 @@ const agentsListAgentHistory: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).get(
       '/agents/:agentId/history',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "List an agent's history",
         operationId: 'agentsListAgentHistory',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'agent history',
           args: ['agentId'],
           flags: {

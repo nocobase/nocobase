@@ -200,6 +200,7 @@ export function adminRequestHelpers(
     action: SettingsAction,
   ) => MiddlewareHandler<AdminEnv>;
   editableSkill: MiddlewareHandler<AdminEnv>;
+  ownScope: (manage: boolean) => MiddlewareHandler<ScopedEnv>;
   scopeOf: (
     withAgent: boolean,
     manage: boolean,
@@ -293,59 +294,39 @@ export function adminRequestHelpers(
     if (!(await policyAllows('canEdit', skill))) throw protectedSkill('edited');
     await next();
   };
-  /**
-   * The scope of a variables or skills path, with what the caller may do there (404 when they may not see it).
-   * `withAgent`: an agent's own may be named (variables; an agent's skills are its own field).
-   */
-  const scopeRights = async (
-    context: Context<AdminEnv>,
-    withAgent: boolean,
-  ): Promise<{
-    readonly scope: VariableScope;
-    readonly scopeId: string;
-    readonly manage: boolean;
-  }> => {
-    const scope = context.req.param('scopeKind') ?? '';
-    const scopeId = context.req.param('scopeId') ?? '';
-    const allowed = services.scopes
-      .keys()
-      .filter((key) => withAgent || key !== 'agent');
-    const who = caller(context);
-    if (!withAgent && scope === 'global') {
-      if (scopeId !== 'default') throw notFound('Scope');
-      const manage = await who.can('agents.skills', 'manage');
-      if (!manage && !(await who.can('agents.skills', 'read')))
-        throw notFound('Scope');
-      return { scope, scopeId, manage };
-    }
-    if (!allowed.includes(scope) || !scopeId) throw notFound('Scope');
-    if (scope === 'agent') {
-      await services.agents.get(scopeId);
-      const manage = await who.can('agents.agents', 'manage');
-      if (!manage && !(await who.can('agents.agents', 'read')))
-        throw notFound('Agent');
-      return { scope: 'agent', scopeId, manage };
-    }
-    const access = await services.scopes.access(scope, scopeId, who.userId);
-    if (!access?.visible) throw notFound('Scope');
-    return { scope, scopeId, manage: access.manage };
-  };
-  /** Reads the scope of the path into `target`; with `manage`, only a caller who may change it goes on. */
+
+  /** Agent variables and team defaults are only available through settings routes. */
   const scopeOf =
     (withAgent: boolean, manage: boolean): MiddlewareHandler<ScopedEnv> =>
     async (context, next) => {
-      const target = await scopeRights(
-        context as unknown as Context<AdminEnv>,
-        withAgent,
-      );
-      if (manage && !target.manage) throw forbidden('You may not change this.');
-      context.set('target', target);
+      const scope = context.req.param('scopeKind');
+      const scopeId = context.req.param('scopeId') ?? '';
+      if (withAgent) {
+        if (scope !== 'agent') throw notFound('Scope');
+        await services.agents.get(scopeId);
+      } else if (scope !== 'global' || scopeId !== 'default')
+        throw notFound('Scope');
+      context.set('target', { scope, scopeId, manage });
+      await next();
+    };
+  /** The host resolves work directories and other personal scopes for this user only. */
+  const ownScope =
+    (manage: boolean): MiddlewareHandler<ScopedEnv> =>
+    async (context, next) => {
+      const scope = context.req.param('scopeKind') ?? '';
+      const scopeId = context.req.param('scopeId') ?? '';
+      const userId = context.get('caller').userId;
+      if (scope === 'agent' || scope === 'global' || !scopeId)
+        throw notFound('Scope');
+      const access = await services.scopes.access(scope, scopeId, userId);
+      if (!access?.visible) throw notFound('Scope');
+      if (manage && !access.manage) throw forbidden('You may not change this.');
+      context.set('target', { scope, scopeId, manage: access.manage });
       await next();
     };
   const variableParam = apiValidator('param', VariableParams);
   const scopeParam = apiValidator('param', ScopeParams);
-  const scopeAccess =
-    "The scope kind (`agent`, `workdir` or one the application registers, see the vocabulary) decides who may read and change it; an agent's own needs edit rights on the agent.";
+  const scopeAccess = 'Requires access to the indicated scope.';
   const noScope = notFoundAs('The scope');
   // Skills.
   /** The skill with whether the caller may edit it. */
@@ -416,17 +397,12 @@ export function adminRequestHelpers(
       await visibleRun(context, action);
       await next();
     };
-  /**
-   * Whether the usage report covers every run: for a reader of usage (`agents.prices` read), or whom the application's
-   * usage policy admits instead; everyone else, a reader of agents included, sees the runs they started or own.
-   */
+  /** The host may further narrow a usage reader's report. */
   const usageOfAll = async (who: AdminCaller): Promise<boolean> => {
     const policy = container.has(usagePolicyToken)
       ? container.resolve(usagePolicyToken)
       : undefined;
-    return policy
-      ? await policy.coversAllRuns(who)
-      : await who.can('agents.prices', 'read');
+    return policy ? await policy.coversAllRuns(who) : true;
   };
   // Agents, last: `/:agentId` would otherwise shadow the fixed segments above.
   const agentParam = apiValidator('param', AgentParams);
@@ -437,6 +413,7 @@ export function adminRequestHelpers(
     can,
     editableSkill,
     scopeOf,
+    ownScope,
     variableParam,
     scopeParam,
     scopeAccess,

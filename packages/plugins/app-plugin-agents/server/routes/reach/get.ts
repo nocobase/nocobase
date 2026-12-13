@@ -12,6 +12,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -30,13 +31,15 @@ const agentsGetAgentReach: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).get(
       '/agents/:agentId/reach',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Preview what an agent would do for a person',
         operationId: 'agentsGetAgentReach',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'agent reach',
           args: ['agentId'],
           flags: { agentId: { name: 'agent' }, userId: { name: 'user' } },

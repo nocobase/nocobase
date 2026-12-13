@@ -71,7 +71,7 @@ describe('agent governance', () => {
       expectedRevision: 1,
     });
     h.clock.advance(1000);
-    const variable = `/agents/variables/agent/${id}/API_TOKEN`;
+    const variable = `/settings/agents/variables/agent/${id}/API_TOKEN`;
     await h.request('PUT', variable, {
       user: 'bob',
       can: ADMIN,

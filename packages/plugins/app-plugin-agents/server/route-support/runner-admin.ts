@@ -133,10 +133,8 @@ export function runnerAdminRequestHelpers(services: Agents): {
     }
     return value;
   };
-  /** Whether the caller sees every runner: `agents.runners` read, or `agents.agents` read (to pick where one runs). */
-  const seesEveryRunner = async (who: AdminCaller): Promise<boolean> =>
-    (await can(who, 'agents.runners', 'read')) ||
-    (await can(who, 'agents.agents', 'read'));
+  const seesEveryRunner = (who: AdminCaller): Promise<boolean> =>
+    can(who, 'agents.runners', 'read');
   /** Whether the caller may wake at least one agent; asked once per request. */
   const usesAgents = new WeakMap<AdminCaller, Promise<boolean>>();
   const mayUseAgents = (who: AdminCaller): Promise<boolean> => {

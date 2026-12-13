@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -35,13 +36,15 @@ const agentsListAvailableModels: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).get(
       '/agents/availableModels',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'List tools, or one tool’s models, to create an agent from',
         operationId: 'agentsListAvailableModels',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'agent model list',
           examples: ['agent model list', 'agent model list --tool codex'],
         }),

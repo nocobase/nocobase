@@ -11,26 +11,32 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   chatRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, ChatSettingsSchema } = chatRoutes;
 
-/** GET /api/agents/chatSettings. */
+/** GET /api/settings/agents/chatSettings. */
 const agentsGetChatSettings: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
     const { chat } = chatRoutes.chatRequestHelpers(services);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/chatSettings',
-      agentsGuards(container).person,
+      '/settings/agents/chatSettings',
+      agentsGuards(container).settings('agents.agents', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "Get the team's chat settings",
         operationId: 'agentsGetChatSettings',
-        ...cliRoute({ command: 'conversation settings get' }),
+        ...cliRoute({
+          action: 'agents.agents/read',
+          command: 'conversation settings get',
+        }),
+        description: 'Requires agents.agents read.',
         responses: {
           200: dataResponse(ChatSettingsSchema),
           ...apiErrorResponses,

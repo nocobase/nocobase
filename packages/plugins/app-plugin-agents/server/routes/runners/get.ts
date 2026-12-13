@@ -11,6 +11,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   runnerAdminRoutes,
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -20,7 +21,7 @@ const { runnerListItem, ACTIVE, runsRepo, tags, RunnerListItemSchema } =
 type Runner = runnerAdminRoutes.Runner;
 type RunnerListItem = runnerAdminRoutes.RunnerListItem;
 
-/** GET /api/agents/runners. */
+/** GET /api/settings/agents/runners. */
 const agentsListRunners: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -28,13 +29,15 @@ const agentsListRunners: AppApiRouteContribution<AppPluginApplication> =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runners',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners',
+      requireRunnerAdmin(container, 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'List runners',
         operationId: 'agentsListRunners',
         ...cliRoute({
+          action: 'agents.runners/read',
           command: 'runtime list',
           columns: [
             'id',
@@ -49,7 +52,7 @@ const agentsListRunners: AppApiRouteContribution<AppPluginApplication> =
           ],
         }),
         description:
-          "Every runner for a reader of runners or of agents (`agents.runners` or `agents.agents` read); otherwise the caller's own. Workspace usage contains totals only; use runtime workspaces (GET /agents/runners/:runnerId/workspaces) for directory diagnostics. Quota carries only tool quota marks and usage whose reset has not passed, with the pause thresholds; the runtime's own read has the rest.",
+          "Requires agents.runners read. Workspace usage contains totals only; use runtime workspaces (GET /agents/runners/:runnerId/workspaces) for directory diagnostics. Quota carries only tool quota marks and usage whose reset has not passed, with the pause thresholds; the runtime's own read has the rest.",
         responses: {
           200: listResponse(RunnerListItemSchema),
           ...apiErrorResponses,

@@ -30,13 +30,14 @@ const agentsDeleteModelService: AppApiRouteContribution<AppPluginApplication> =
 
     return router.delete(
       '/agents/services/:serviceName',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       allow('agents.services', 'manage'),
       describeRoute({
         tags,
         summary: 'Delete a model service',
         operationId: 'agentsDeleteModelService',
         ...cliRoute({
+          action: 'agents.services/manage',
           command: 'service delete',
           args: ['serviceName'],
           flags: { serviceName: { name: 'service' } },
