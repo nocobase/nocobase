@@ -108,8 +108,17 @@ const NAMED_ADDRESS =
  */
 function isEmail(value: string): boolean {
   if (value.length > 320 || value.trim() !== value) return false;
-  const named = NAMED_ADDRESS.exec(value);
-  return ADDRESS.test(named ? named[1] : value);
+  return ADDRESS.test(emailMailbox(value));
+}
+
+/**
+ * The bare mailbox of an address: `jane@example.com` for `Jane Doe <jane@example.com>` and for
+ * `"Doe, Jane" <jane@example.com>`, and a bare address as it is. The delivery log files and masks a delivery under it,
+ * so a display name never reaches the log; sending keeps the whole address.
+ */
+export function emailMailbox(address: string): string {
+  const named = NAMED_ADDRESS.exec(address);
+  return named ? named[1] : address;
 }
 
 /** Recipient and message of every email channel; the sending provider comes from configuration. */

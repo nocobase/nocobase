@@ -10,7 +10,11 @@ import type {
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification';
 import { composeEmail, resolveAccountAddresses } from './audience.js';
-import { prepareEmailMessage, validateEmailMessage } from './channel.js';
+import {
+  emailMailbox,
+  prepareEmailMessage,
+  validateEmailMessage,
+} from './channel.js';
 import type {
   EmailMessage,
   EmailRecipient,
@@ -79,6 +83,10 @@ export class MailSenderChannel implements ChannelInstance<
     recipients: readonly EmailRecipient[],
   ): EmailMessage {
     return composeEmail(content, recipients);
+  }
+  /** The bare mailbox, so the delivery log searches and masks it without the display name; sending keeps both. */
+  recipientKey(recipient: EmailRecipient): string {
+    return emailMailbox(recipient.address);
   }
   validateMessage(
     input: unknown,
