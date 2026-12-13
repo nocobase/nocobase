@@ -19,7 +19,10 @@ class ExplorerAuthorizationProvider extends ServiceProvider<AppPluginApplication
     container.resolve(authorizationToken).resources.define({
       id: 'databaseExplorer',
       surface: 'settings',
-      title: 'Database Explorer',
+      title: {
+        key: 'authorization.title',
+        ns: '@nocobase/app-plugin-database-explorer',
+      },
       usedOn: [DATABASE_EXPLORER_PAGE],
       actions: {
         read: {

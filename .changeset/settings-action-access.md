@@ -16,4 +16,6 @@
 "@nocobase/app-plugin-verification": patch
 ---
 
-Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Stop all replicas before applying the authorization migration and restart them together.
+Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+Stop all replicas before applying the authorization migration and restart them together.

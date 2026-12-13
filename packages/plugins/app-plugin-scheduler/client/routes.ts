@@ -1,8 +1,8 @@
 /**
  * The Schedules page as a System settings page in the built-in automation category: `/settings/automation/schedules`.
- * It stands behind the `scheduler.schedules` settings item's `read`; pausing and resuming also need its `manage`,
- * which the page checks before it offers the switch and the API checks again. An application replaces the page with
- * `routeComponentOverrides` under the route id `@nocobase/app-plugin-scheduler:schedules`.
+ * The page requires settings.schedules access. Reading data requires scheduler.schedules/read.
+ * Pausing and resuming require scheduler.schedules/manage in both the client and the API.
+ * An application replaces the page with routeComponentOverrides under the route id `@nocobase/app-plugin-scheduler:schedules`.
  */
 import {
   pageAccess,

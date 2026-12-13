@@ -24,6 +24,7 @@ describe('@nocobase/app-plugin-database-explorer', () => {
     await new Provider({ container } as AppPluginApplication).boot();
     expect(authz.resources.get('databaseExplorer')).toMatchObject({
       surface: 'settings',
+      title: { key: 'authorization.title', ns: plugin.packageName },
       usedOn: ['settings.databaseExplorer'],
       actions: { read: expect.any(Object) },
     });
