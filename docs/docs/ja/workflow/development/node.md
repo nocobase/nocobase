@@ -25,7 +25,7 @@ export class MyInstruction extends Instruction {
   run(node, input, processor) {
     console.log('my instruction runs!');
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
     };
   }
 }
@@ -45,7 +45,7 @@ export default class MyPlugin extends Plugin {
 }
 ```
 
-指示の戻りオブジェクトにあるステータス値（`status`）は必須項目であり、`JOB_STATUS` 定数内の値である必要があります。この値は、**ワークフロー**におけるこのノードのその後の処理の流れを決定します。通常は `JOB_STATUS.RESOVLED` を使用します。これは、ノードが正常に実行を完了し、後続のノードの実行が継続されることを意味します。もし事前に保存する必要がある結果値がある場合は、`processor.saveJob` メソッドを呼び出し、その戻りオブジェクトを返すこともできます。エグゼキューターはこのオブジェクトに基づいて実行結果のレコードを生成します。
+指示の戻りオブジェクトにあるステータス値（`status`）は必須項目であり、`JOB_STATUS` 定数内の値である必要があります。この値は、**ワークフロー**におけるこのノードのその後の処理の流れを決定します。通常は `JOB_STATUS.RESOLVED` を使用します。これは、ノードが正常に実行を完了し、後続のノードの実行が継続されることを意味します。もし事前に保存する必要がある結果値がある場合は、`processor.saveJob` メソッドを呼び出し、その戻りオブジェクトを返すこともできます。エグゼキューターはこのオブジェクトに基づいて実行結果のレコードを生成します。
 
 ### ノードの結果値
 
@@ -63,7 +63,7 @@ export class RandomStringInstruction extends Instruction {
       '0',
     );
     return {
-      status: JOB_STATUS.RESOVLED,
+      status: JOB_STATUS.RESOLVED,
       result,
     };
   },

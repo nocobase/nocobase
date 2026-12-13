@@ -7,7 +7,7 @@
 ```ts
 interface IAuth {
   user: Model;
-  // Verifica o status da autenticação e retorna o usuário atual.
+  // Verifica o estado da autenticação e retorna o usuário atual.
   check(): Promise<Model>;
   signIn(): Promise<any>;
   signUp(): Promise<any>;

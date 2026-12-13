@@ -43,7 +43,7 @@ Cria logs de tempo de execução do sistema, impressos de uma forma específica.
 
 ```ts
 export interface SystemLoggerOptions extends LoggerOptions {
-  seperateError?: boolean; // imprime erros separadamente, padrão é true
+  seperateError?: boolean; // Registrar separadamente as mensagens de nível error.
 }
 ```
 

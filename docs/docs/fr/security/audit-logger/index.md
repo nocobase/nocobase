@@ -40,7 +40,7 @@ Actuellement, les opérations sur les ressources suivantes sont enregistrées da
 
 | Opération        | Description                      |
 | ---------------- | -------------------------------- |
-| `app:resart`     | Redémarrage de l'application     |
+| `app:restart`    | Redémarrage de l'application     |
 | `app:clearCache` | Effacement du cache de l'application |
 
 ### Gestionnaire de plugins

@@ -43,7 +43,7 @@ Hiện tại các thao tác tài nguyên sau sẽ được ghi vào audit log:
 
 | Thao tác             | Mô tả         |
 | ---------------- | ------------ |
-| `app:resart`     | Khởi động lại ứng dụng     |
+| `app:restart`    | Khởi động lại ứng dụng     |
 | `app:clearCache` | Xóa cache ứng dụng |
 
 ### Trình quản lý plugin

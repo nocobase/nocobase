@@ -13,7 +13,7 @@ keywords: "Auth API,autentikasi,login,logout,penerbitan token,NocoBase"
 ```ts
 interface IAuth {
   user: Model;
-  // Check the authenticaiton status and return the current user.
+  // Periksa status autentikasi dan kembalikan pengguna saat ini.
   check(): Promise<Model>;
   signIn(): Promise<any>;
   signUp(): Promise<any>;
