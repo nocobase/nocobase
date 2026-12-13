@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Setting the data scope for an association field is similar to setting the data scope for a block. It sets default filter conditions for the associated data.
+An association field’s data scope filters the records users can select from the target collection.
 
 ## Usage Instructions
 
@@ -32,9 +32,9 @@ For more information about variables, see [Variables](/interface-builder/variabl
 
 ### Association Field Linkage
 
-Linkage between association fields is achieved by setting the data scope.
+To make the choices in one association field depend on another, use the other field’s value in the data scope.
 
-Example: The Orders collection has a One-to-Many association field "Opportunity Product" and a Many-to-One association field "Opportunity". The Opportunity Product collection has a Many-to-One association field "Opportunity". In the order form block, the selectable data for "Opportunity Product" is filtered to show only the opportunity products associated with the currently selected "Opportunity" in the form.
+For example, the Orders collection has a One-to-Many field called "Opportunity Product" and a Many-to-One field called "Opportunity". The Opportunity Product collection also has a Many-to-One field called "Opportunity". In the order form, filter "Opportunity Product" by the selected "Opportunity" so users can choose only products linked to that opportunity.
 
 
 ![20251028212943](https://static-docs.nocobase.com/20251028212943.png)

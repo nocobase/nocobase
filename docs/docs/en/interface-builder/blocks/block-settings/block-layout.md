@@ -2,11 +2,11 @@
 
 ## Introduction
 
-Form-like blocks such as Form blocks, Details blocks, and List blocks support layout settings. Layout options include vertical layout (labels and input fields are arranged row by row) and horizontal layout (labels and input fields are placed side by side). Users can adjust the block field layout according to specific needs to ensure that information input or viewing is both clear and efficient.
+In Form, Details, and List blocks, you can choose how to position field labels relative to their fields.
 
 ### Vertical (Default)
 
-The default layout is vertical.
+By default, each label appears above its field.
 
 
 ![20251024120143](https://static-docs.nocobase.com/20251024120143.png)
@@ -14,7 +14,7 @@ The default layout is vertical.
 
 ### Horizontal
 
-The horizontal layout displays labels and input fields side-by-side, which effectively saves space. For fields with long titles, you can choose to set them to wrap or show an ellipsis to ensure a clean and aesthetically pleasing interface.
+In a horizontal layout, each label appears beside its field. If a label exceeds the available width, you can wrap the text or truncate it with an ellipsis.
 
 
 ![20251024120237](https://static-docs.nocobase.com/20251024120237.png)

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Block linkage rules allow users to dynamically control the display of blocks, managing the presentation of elements at the block level. As blocks serve as containers for fields and action buttons, these rules enable users to flexibly control the display of the entire view from the block dimension.
+Use block linkage rules to show or hide an entire block, including its fields and action buttons.
 
 
 ![20251029112218](https://static-docs.nocobase.com/20251029112218.png)
@@ -12,7 +12,7 @@ Block linkage rules allow users to dynamically control the display of blocks, ma
 ![20251029112338](https://static-docs.nocobase.com/20251029112338.png)
 
 
-> **Note**: Before executing block linkage rules, the block's display must first undergo an **ACL permission check**. Only when a user has the corresponding access permissions will the logic for the block linkage rules be evaluated. In other words, block linkage rules only take effect after the ACL view permission requirements are met. If there are no block linkage rules, the block is displayed by default.
+> **Note**: NocoBase runs an **ACL permission check** before evaluating block linkage rules. Only users with permission to view the block can see it. For those users, the block is visible by default unless a rule hides it.
 
 ### Controlling Blocks with Global Variables
 
@@ -26,7 +26,7 @@ Block linkage rules allow users to dynamically control the display of blocks, ma
 
 ### Controlling Blocks with Contextual Variables
 
-Blocks can also be controlled by variables in the context. For example, you can use contextual variables like "Current record", "Current form", and "Current popup record" to dynamically show or hide blocks.
+Use contextual variables such as "Current record", "Current form", and "Current popup record" to decide when a block appears.
 
 Example: The "Order Opportunity Information" block is displayed only when the order status is "Paid".
 

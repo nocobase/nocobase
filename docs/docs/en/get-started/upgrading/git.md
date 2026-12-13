@@ -22,7 +22,7 @@ git pull
 
 ## 3. Delete cache and old dependencies (optional)
 
-If the normal upgrade process fails, you can try clearing the cache and dependencies and then re-downloading them.
+If the upgrade fails, try clearing the cache and removing the old dependencies. The next step reinstalls them.
 
 ```bash
 # Clear nocobase cache
@@ -33,7 +33,7 @@ yarn rimraf -rf node_modules # equivalent to rm -rf node_modules
 
 ## 4. Update dependencies
 
-📢 Due to factors such as network environment and system configuration, this next step may take more than ten minutes.
+Installing dependencies can take more than ten minutes, depending on your network and system configuration.
 
 ```bash
 yarn install
@@ -53,7 +53,7 @@ yarn dev
 
 :::tip Production Environment Tip
 
-It is not recommended to deploy a NocoBase installation from source code directly in a production environment (for production environments, please refer to [Production Deployment](../deployment/production.md)).
+Avoid deploying directly from source in production. See [Production Deployment](../deployment/production.md) for the recommended setup.
 
 :::
 

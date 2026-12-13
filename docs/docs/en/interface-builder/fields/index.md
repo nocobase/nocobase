@@ -1,10 +1,10 @@
 # Field
 
-In the UI, a field is a field component, which is a carrier for unit data. Different types of data are presented with different field components. Fields can only be attached to blocks and cannot be used independently.
+A field component displays or edits a value within a block. Choose a component that suits the type of data. Fields cannot be used outside a block.
 
 ## Fields in a Block
 
-Fields are generally not used alone but exist as child elements of data-type blocks. Data-type blocks usually have a "Configure fields" option, and the list of fields is provided by the current collection.
+In most data blocks, open "Configure fields" to choose which fields from the current collection to display.
 
 
 ![20251029204240](https://static-docs.nocobase.com/20251029204240.png)
@@ -12,7 +12,7 @@ Fields are generally not used alone but exist as child elements of data-type blo
 
 ## Field Designer (Toolbar)
 
-Like blocks, the upper right corner of a field component also has three icons, which are:
+The field toolbar has three icons in the upper-right corner of the component.
 
 - Drag to layout
 - [Event flow](/interface-builder/event-flow)
@@ -32,7 +32,7 @@ You can customize the layout of fields within a block by dragging and dropping.
 
 ## Field Configuration Options
 
-In addition to general field configuration options, different types of fields support specific configuration options.
+Some configuration options apply to all fields. Others depend on the field type.
 
 
 ![20251025170120](https://static-docs.nocobase.com/20251025170120.png)
