@@ -49,7 +49,7 @@ const user = await container
 
 - `tx` finds users and accounts, creates a user with a linked account, links an account, updates a profile, locks a user’s row (`lockUser()`) and hands trusted code the Better Auth context bound to the transaction (`betterAuth()`). It is valid only while the callback runs, and `withTransaction()` rejects a connection that is not a transaction.
 - The writes go through Better Auth, so the configured database hooks and user initializers run inside the transaction. Hooks that run after a commit wait for the outermost commit and are dropped on rollback.
-- `createUserWithAccount()` creates both or neither. It returns `null` when an account hook declines the link; a user hook that declines the user, or a hook that throws, rejects the call instead. `linkAccount()` returns `null` when an account hook declines, and `updateUser()` when a user hook declines or the user is unknown. Treat `null` as a refusal and throw.
+- `createUserWithAccount()` creates both or neither. It returns `null` when an account hook declines the link; a user hook that declines the user, or a `before` hook or user initializer that throws, rejects the call instead. An `after` hook runs only once the caller’s transaction commits, so its failure rejects nothing. `linkAccount()` returns `null` when an account hook declines, and `updateUser()` when a user hook declines or the user is unknown. Treat `null` as a refusal and throw.
 - Reads return users in any state and the operations authorize nothing: check `deletedAt`, `disabledAt` and `kind` after `lockUser()` before signing anyone in.
 
 The LDAP plugin writes its users, links and permission sets this way.
