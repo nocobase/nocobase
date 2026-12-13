@@ -19,7 +19,9 @@
       "zh-CN": "把记录共享给其他成员"
     },
     "ejectable": {
-      "client": {},
+      "client": {
+        "settingsSharingRules": "client/data-rules.tsx"
+      },
       "server": {
         "authorizationListSharingRuleSubjects": "server/routes/sharing-rules/list-sharing-rule-subjects.ts",
         "authorizationResolveSharingRuleSubjects": "server/routes/sharing-rules/resolve-sharing-rule-subjects.ts",
@@ -103,7 +105,9 @@
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
-    "@nocobase/service-provider": "workspace:^"
+    "@nocobase/service-provider": "workspace:^",
+    "react": "^19.0.0",
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",

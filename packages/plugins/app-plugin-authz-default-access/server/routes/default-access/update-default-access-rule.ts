@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -25,15 +26,13 @@ import {
   assertRuleKeyAvailable,
   DataScopeRulePatchBody,
   rethrowRuleConflict,
-  requireSettings,
   submitSettingsMutation,
   RuleParams,
 } from '@nocobase/app-plugin-authorization/server/extension';
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
   settingsSubmission,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
@@ -49,12 +48,12 @@ const authorizationUpdateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
       .onError(settingsRouteError(translateDefaultAccessError))
       .patch(
         '/authorization/defaultAccess/:key',
-        requireAuthorization(container),
+        requireRuleAccess(container, DEFAULT_ACCESS_SETTINGS, 'edit'),
         settingsSubmission(container),
         describeAudit({
           operationName: auditOperationName('updateRule'),
           action: 'update',
-          resource: `settings:${DEFAULT_ACCESS_SETTINGS}`,
+          resource: `resource:${DEFAULT_ACCESS_SETTINGS}`,
           target: (context) => ({
             collection: auditCollection,
             key: context.req.param('key'),
@@ -71,13 +70,12 @@ const authorizationUpdateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
             };
           },
         }),
-        settingsGuard(DEFAULT_ACCESS_SETTINGS, 'update'),
         describeRoute({
           tags,
           summary: 'Update a default-access rule',
           operationId: 'authorizationUpdateDefaultAccessRule',
           description:
-            'Changes only the fields the body names. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `settings:authorization.default-access` `update`.',
+            'Changes only the fields the body names. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.defaultAccess` `edit`.',
           responses: {
             200: dataResponse(RuleSchema),
             ...apiErrorResponses,
@@ -129,10 +127,8 @@ const authorizationUpdateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
                 .catch(rethrowRuleConflict(rule.key));
             },
             () =>
-              requireSettings(
-                context.var.authz,
-                DEFAULT_ACCESS_SETTINGS,
-                'read',
+              context.var.authz.require(
+                actionAccess(DEFAULT_ACCESS_SETTINGS, 'view'),
               ),
           );
           return context.json({ data });

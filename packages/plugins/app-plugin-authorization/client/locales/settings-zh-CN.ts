@@ -12,6 +12,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   deleteRoleHint: '确定删除「{{name}}」吗？成员将失去此角色授予的权限。',
   roleKeyHint: '角色创建后，标识不可修改。',
   editRole: '编辑角色',
+  ruleSessionOnly: '只有登录的用户可以管理数据规则。',
   dataRules: '数据规则',
   dataRulesDescription: '设置记录的默认访问范围、共享和限制规则。',
   noDataRules: '这个应用没有安装数据规则。',

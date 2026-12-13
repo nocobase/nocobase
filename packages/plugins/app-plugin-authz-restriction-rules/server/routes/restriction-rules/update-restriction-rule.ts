@@ -28,8 +28,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -42,12 +41,12 @@ const authorizationUpdateRestrictionRule: AppApiRouteContribution<AppPluginAppli
 
     return new Hono().onError(settingsRouteError()).patch(
       '/authorization/restrictionRules/:key',
-      requireAuthorization(container),
+      requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'edit'),
 
       describeAudit({
         operationName: auditOperationName('updateRule'),
         action: 'update',
-        resource: `settings:${RESTRICTION_RULES_SETTINGS}`,
+        resource: `resource:${RESTRICTION_RULES_SETTINGS}`,
         target: (context) => ({
           collection: auditCollection,
           key: context.req.param('key'),
@@ -64,13 +63,12 @@ const authorizationUpdateRestrictionRule: AppApiRouteContribution<AppPluginAppli
           };
         },
       }),
-      settingsGuard(RESTRICTION_RULES_SETTINGS, 'update'),
       describeRoute({
         tags,
         summary: 'Update a restriction rule',
         operationId: 'authorizationUpdateRestrictionRule',
         description:
-          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `settings:authorization.restriction-rules` `update`.',
+          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.restrictionRules` `edit`.',
         responses: {
           200: dataResponse(RuleSchema),
           ...apiErrorResponses,

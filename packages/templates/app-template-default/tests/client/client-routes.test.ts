@@ -97,25 +97,21 @@ describe('app client routes', () => {
         name: 'settingsRoleEdit',
         authorizedAs: 'settings:authorization.permission-sets',
       },
-      ...[
-        'settingsDefaultAccess',
-        'settingsDefaultAccessCreate',
-        'settingsDefaultAccessEdit',
-      ].map((name) => ({
-        name,
-        authorizedAs: 'settings:authorization.default-access',
-      })),
-      // Each kind of data rule opens at its own address, guarded by its own read permission.
+      { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
+      { name: 'settingsDefaultAccess', authorizedAs: 'settings.defaultAccess' },
       {
-        name: 'settingsSharingRules',
-        authorizedAs: 'settings:authorization.sharing-rules',
+        name: 'settingsDefaultAccessCreate',
+        authorizedAs: 'resource:authorization.defaultAccess',
       },
+      {
+        name: 'settingsDefaultAccessEdit',
+        authorizedAs: 'settings.defaultAccess',
+      },
+      { name: 'settingsSharingRules', authorizedAs: 'settings.sharingRules' },
       {
         name: 'settingsRestrictionRules',
-        authorizedAs: 'settings:authorization.restriction-rules',
+        authorizedAs: 'settings.restrictionRules',
       },
-      // Reading anyone's permissions is for an unrestricted role only.
-      { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
@@ -137,12 +133,12 @@ describe('app client routes', () => {
       '/settings/roles',
       '/settings/roles/create',
       '/settings/roles/:key/edit',
+      '/settings/permission-check',
       '/settings/default-access',
       '/settings/default-access/create',
       '/settings/default-access/:key/edit',
       '/settings/sharing-rules',
       '/settings/restriction-rules',
-      '/settings/permission-check',
       '/settings/database-explorer',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))
@@ -168,7 +164,7 @@ function resolveRoutes() {
       source: 'application',
     },
     registeredPluginRoutes('@nocobase/app-plugin-users'),
-    authorizationPages(),
+    ...authorizationPages(),
   ]);
 }
 

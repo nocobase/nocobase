@@ -10,6 +10,7 @@ const settings = {
     'Delete “{{name}}”? Members will lose the permissions granted by this role.',
   roleKeyHint: 'The role key cannot be changed after creation.',
   editRole: 'Edit role',
+  ruleSessionOnly: 'Only signed-in people can manage data rules.',
   dataRules: 'Data rules',
   dataRulesDescription:
     'Set default record access, sharing rules, and restrictions.',

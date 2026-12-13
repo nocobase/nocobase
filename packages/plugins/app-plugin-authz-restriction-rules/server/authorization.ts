@@ -8,7 +8,6 @@ import {
 import {
   AUTHORIZATION_SETTINGS_SECTION,
   type DatabaseAuthorizationApi,
-  type SettingsAuthorizationApi,
   type UiAuthorizationApi,
 } from '@nocobase/app-plugin-authorization/server';
 import { DatabaseConnectionHandle } from '@nocobase/app-plugin-authorization/server/extension';
@@ -28,7 +27,7 @@ export function restrictionRules(
 ): AuthorizationPlugin<
   RestrictionRulesAuthorizationApi<DatabaseConnection>,
   DatabaseConnection,
-  SettingsAuthorizationApi & DatabaseAuthorizationApi & UiAuthorizationApi
+  DatabaseAuthorizationApi & UiAuthorizationApi
 > {
   const connection = new DatabaseConnectionHandle('Restriction Rules');
   const plugin = restrictionRulesPlugin<DatabaseConnection>({
@@ -37,20 +36,45 @@ export function restrictionRules(
   });
   return {
     ...plugin,
-    dependencies: ['settings', 'database', 'ui'],
+    dependencies: ['database', 'ui'],
     setup(authz) {
       connection.set(authz.connection);
       plugin.setup?.(authz);
-      authz.settings.add({
+      authz.resources.define({
         id: RESTRICTION_RULES_SETTINGS,
         title: { key: 'resourceTitle', ns: NAMESPACE },
-        actions: ['read', 'create', 'update', 'delete'].map((name) => ({
-          name,
-          title: { key: `options.actions.${name}`, ns: APP_NAMESPACE },
-        })),
+        surface: 'settings',
+        usedOn: ['settings.restrictionRules'],
+        humanOnly: { key: 'settings.ruleSessionOnly', ns: APP_NAMESPACE },
+        legacyAliases: [
+          {
+            type: 'settings',
+            id: 'authorization.restriction-rules',
+            actions: {
+              read: 'view',
+              update: 'edit',
+              create: 'create',
+              delete: 'delete',
+            },
+          },
+        ],
+        actions: Object.fromEntries(
+          Object.entries({
+            view: 'read',
+            create: 'create',
+            edit: 'update',
+            delete: 'delete',
+          }).map(([name, label]) => [
+            name,
+            {
+              risk: 'high' as const,
+              title: { key: `options.actions.${label}`, ns: APP_NAMESPACE },
+            },
+          ]),
+        ),
       });
       authz.ui.place(
-        { type: 'settings', id: RESTRICTION_RULES_SETTINGS },
+        { type: 'resource', id: RESTRICTION_RULES_SETTINGS },
         { section: AUTHORIZATION_SETTINGS_SECTION, order: 30 },
       );
     },

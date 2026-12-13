@@ -1,3 +1,4 @@
+import { pageAccess } from '@nocobase/authorization/core';
 import {
   apiClientToken,
   ClientApplication,
@@ -106,10 +107,7 @@ export function authorizationSettingsProvider(
           title: { key: 'settings.dataRules', ns: AUTHORIZATION_NAMESPACE },
           order: 20,
           path: '/default-access',
-          authz: {
-            resource: { type: 'settings', id: 'authorization.default-access' },
-            action: 'read',
-          },
+          authz: pageAccess('settings.defaultAccess'),
         });
         // Reading anyone's permissions is for an unrestricted role only, as the inspector it reads requires.
         settings.pageTabs.add({

@@ -23,8 +23,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -37,24 +36,23 @@ const authorizationDeleteRestrictionRule: AppApiRouteContribution<AppPluginAppli
 
     return new Hono().onError(settingsRouteError()).delete(
       '/authorization/restrictionRules/:key',
-      requireAuthorization(container),
+      requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'delete'),
 
       describeAudit({
         operationName: auditOperationName('deleteRule'),
         action: 'delete',
-        resource: `settings:${RESTRICTION_RULES_SETTINGS}`,
+        resource: `resource:${RESTRICTION_RULES_SETTINGS}`,
         target: (context) => ({
           collection: auditCollection,
           key: context.req.param('key'),
         }),
       }),
-      settingsGuard(RESTRICTION_RULES_SETTINGS, 'delete'),
       describeRoute({
         tags,
         summary: 'Delete a restriction rule',
         operationId: 'authorizationDeleteRestrictionRule',
         description:
-          'Requires `settings:authorization.restriction-rules` `delete`.',
+          'Requires a signed-in session with `resource:authorization.restrictionRules` `delete`.',
         responses: {
           204: emptyResponse('The rule was deleted.'),
           ...apiErrorResponses,

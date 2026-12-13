@@ -16,8 +16,7 @@ import {
   authorizationOptions,
   AuthorizationOptionsSchema,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { Hono } from 'hono';
@@ -33,14 +32,12 @@ const authorizationListDefaultAccessRuleOptions: AppApiRouteContribution<AppPlug
       .onError(settingsRouteError(translateDefaultAccessError))
       .get(
         '/authorization/defaultAccess/options',
-        requireAuthorization(container),
-
-        settingsGuard(DEFAULT_ACCESS_SETTINGS, 'read'),
+        requireRuleAccess(container, DEFAULT_ACCESS_SETTINGS, 'view'),
         describeRoute({
           tags,
           summary: `List what a default access rule can target`,
           operationId: 'authorizationListDefaultAccessRuleOptions',
-          description: `The workspace catalogue narrowed to composites with data scopes, which is all a rule can target, with the subject types, record access definitions and collections the settings page offers. Requires \`settings:authorization.default-access\` \`read\`.`,
+          description: `The workspace catalogue narrowed to resources with data scopes, which is all a rule can target, with the subject types, record access definitions and collections the settings page offers. Requires a signed-in session with \`resource:authorization.defaultAccess\` \`view\`.`,
           responses: {
             200: dataResponse(AuthorizationOptionsSchema),
             ...apiErrorResponses,

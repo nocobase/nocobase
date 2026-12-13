@@ -38,7 +38,7 @@ const { routes } = resolveAppClientContributions([
     routes: [shellRoutes],
   },
   registeredPluginRoutes('@nocobase/app-plugin-users'),
-  authorizationPages(),
+  ...authorizationPages(),
 ]);
 
 /** The shell's route tree and permission check, as `AppLayout` provides them. */

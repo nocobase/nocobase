@@ -102,10 +102,10 @@ export function DataRuleEditor({
   const settings = useAuthorizationSettings();
   const api = useApiClient();
   const toaster = useToaster();
-  const settingsResource = { type: 'settings', id: kind.settings };
+  const settingsResource = { type: 'resource', id: kind.settings };
   const canWrite = useCan({
     resource: settingsResource,
-    action: creating ? 'create' : 'update',
+    action: creating ? 'create' : 'edit',
   }).can;
   const canDelete = useCan({
     resource: settingsResource,

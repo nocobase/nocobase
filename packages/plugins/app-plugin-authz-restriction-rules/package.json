@@ -19,7 +19,9 @@
       "zh-CN": "按条件限制可见范围"
     },
     "ejectable": {
-      "client": {},
+      "client": {
+        "settingsRestrictionRules": "client/data-rules.tsx"
+      },
       "server": {
         "authorizationListRestrictionRuleSubjects": "server/routes/restriction-rules/list-restriction-rule-subjects.ts",
         "authorizationResolveRestrictionRuleSubjects": "server/routes/restriction-rules/resolve-restriction-rule-subjects.ts",
@@ -103,7 +105,9 @@
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
-    "@nocobase/service-provider": "workspace:^"
+    "@nocobase/service-provider": "workspace:^",
+    "react": "^19.0.0",
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",

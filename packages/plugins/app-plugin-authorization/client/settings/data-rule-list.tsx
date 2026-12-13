@@ -82,7 +82,7 @@ export function DataRuleList({
   const catalog = useSettingsData<{ data: AuthorizationOptionsResponse }>(
     `authorization/${kind.path}/options`,
   );
-  const settingsResource = { type: 'settings', id: kind.settings };
+  const settingsResource = { type: 'resource', id: kind.settings };
   const createPermission = useCan({
     resource: settingsResource,
     action: 'create',

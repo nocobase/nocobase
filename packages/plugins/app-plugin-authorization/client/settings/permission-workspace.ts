@@ -141,9 +141,9 @@ const KEY_USER_ACTIONS: CatalogResource['actions'] = [
  */
 const SETTINGS_TITLES: Readonly<Record<string, string>> = {
   'settings:authorization.permission-sets': 'settings.roles',
-  'settings:authorization.default-access': 'settings.defaultAccess.title',
-  'settings:authorization.sharing-rules': 'settings.sharingRules.title',
-  'settings:authorization.restriction-rules': 'settings.restrictionRules.title',
+  'resource:authorization.defaultAccess': 'settings.defaultAccess.title',
+  'resource:authorization.sharingRules': 'settings.sharingRules.title',
+  'resource:authorization.restrictionRules': 'settings.restrictionRules.title',
 };
 
 const ESCALATION: Readonly<
