@@ -110,10 +110,13 @@ export interface ApplicationOptions<
 export type ApplicationServiceProviderConstructor<
   TConfig extends ApplicationConfig = ApplicationConfig,
   TArguments extends readonly unknown[] = [],
-> = new (
-  app: Application<TConfig>,
-  ...args: TArguments
-) => ServiceProviderLifecycle;
+> = {
+  new (
+    app: Application<TConfig>,
+    ...args: TArguments
+  ): ServiceProviderLifecycle;
+  readonly requiredConfigSections?: readonly string[];
+};
 
 export interface ApplicationRuntimeContributions<
   TConfig extends ApplicationConfig = ApplicationConfig,

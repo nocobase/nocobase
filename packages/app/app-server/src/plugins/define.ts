@@ -25,6 +25,13 @@ export function defineServerPlugin<TConfig = object>(
   return Object.freeze({
     packageName,
     baseDir: path.normalize(definition.baseDir),
+    ...(definition.requiredConfigSections
+      ? {
+          requiredConfigSections: Object.freeze([
+            ...definition.requiredConfigSections,
+          ]),
+        }
+      : {}),
     serviceProviders: Object.freeze([...(definition.serviceProviders ?? [])]),
     routes: Object.freeze([...(definition.routes ?? [])]),
     database: definition.database

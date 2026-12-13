@@ -10,6 +10,7 @@ import routes from './routes/index.js';
 
 const mailPlugin: AppServerPlugin = defineServerPlugin({
   baseDir: path.resolve(import.meta.dirname, '..'),
+  requiredConfigSections: ['mail'],
   packageName: '@nocobase/app-plugin-mail',
   locales: () => import('./locales/index.js'),
   serviceProviders,
