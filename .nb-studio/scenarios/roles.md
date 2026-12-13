@@ -36,8 +36,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.unassign",
-    "title": "An administrator removes a role assignment",
-    "expected": "The user loses the action that was granted solely by the removed assignment.",
+    "title": "An administrator removes a role assignment after confirming it",
+    "expected": "After confirming the removal, the member disappears from the role's Members list at once and loses the action that was granted solely by the removed assignment.",
     "permission": true
   },
   {
@@ -60,8 +60,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.read-only-viewer",
-    "title": "A role that may only view permission sets opens them read-only",
-    "expected": "An identity holding only Permission sets · View sees Permission management and can open each role's grants, but no create, save, delete or assign controls are offered; /settings/roles/create shows \"Access denied\", and a change sent directly to the API is refused with 403 and leaves the role unchanged. A member without the grant does not see Permission management at all.",
+    "title": "A role that may only view roles opens them read-only",
+    "expected": "An identity holding only Roles & permissions · View sees Permission management and can open each role's grants, but no create, save, delete or assign controls are offered; /settings/roles/create shows \"Access denied\", and a change sent directly to the API is refused with 403 and leaves the role unchanged. A member without the grant does not see Permission management at all.",
     "permission": true
   },
   {
@@ -79,7 +79,55 @@ function: Roles and permission inspection
   {
     "key": "roles.permission-check-root-only",
     "title": "Only an unrestricted administrator opens the permission check",
-    "expected": "The root administrator sees the Permission check tab and can inspect what an identity may do. An identity holding every Permission sets action but not unrestricted access does not see the tab, its URL shows \"Access denied\", and the inspector API answers 403.",
+    "expected": "The root administrator sees the Permission check tab and can inspect what an identity may do. An identity holding every Roles & permissions action but not unrestricted access does not see the tab, its URL shows \"Access denied\", and the inspector API answers 403.",
+    "permission": true
+  },
+  {
+    "key": "roles.workbench-sections",
+    "title": "An administrator edits a role's permissions apart from its members",
+    "expected": "The role shows a Permissions section, marked Draft or with its unsaved count, and a Members section marked Instant with the member count. Permission changes wait for Review and save, members change at once, and a new role shows Page access, Business operations and System settings without Members.",
+    "permission": true
+  },
+  {
+    "key": "roles.page-defaults-undo",
+    "title": "An administrator opens a page for a role and keeps or undoes the View it brings",
+    "expected": "Checking a page under Page access also turns on the View its business objects declare and says so with an Undo link; choosing Undo leaves both the page and the View off.",
+    "permission": true
+  },
+  {
+    "key": "roles.view-cascade",
+    "title": "An administrator turns off View on a business object",
+    "expected": "Under Business operations, turning off View also turns off the actions that need it, and a message names them with Undo; Undo turns them all back on with their record scopes.",
+    "permission": true
+  },
+  {
+    "key": "roles.settings-page-access",
+    "title": "An administrator grants System settings actions without the page",
+    "expected": "A module whose actions are on while Page access is off shows a warning with Open the page, which turns Page access on and clears the warning; a resource that works without its page shows No page needed instead of a warning, and capabilities without a settings page are listed last with actions only.",
+    "permission": true
+  },
+  {
+    "key": "roles.lapsed-grant",
+    "title": "An administrator removes a grant that is no longer available",
+    "expected": "A stored action the application no longer declares is listed struck through under No longer available in Business operations; after Remove and saving, the role no longer holds it.",
+    "permission": true
+  },
+  {
+    "key": "roles.members-check-link",
+    "title": "Only an unrestricted administrator is offered Permission check from Members",
+    "expected": "The root administrator sees Check permissions beside each member and it opens Permission check with that user picked; an administrator who may assign the role but is not unrestricted sees no such link.",
+    "permission": true
+  },
+  {
+    "key": "roles.phone-list",
+    "title": "An administrator finds and opens a role on a phone",
+    "expected": "At phone width the role picker, Search role names and New role stay above the editor; while loading, after a failed load with Retry, and with no matching roles, the list says so, and the editor's tabs wrap onto two rows without scrolling sideways.",
+    "permission": true
+  },
+  {
+    "key": "roles.keys-refused",
+    "title": "Role administration refuses API keys",
+    "expected": "A request to the role administration API made with any API key, including one that has the same permissions as its owner, is refused and changes nothing, while the same administrator's signed-in session succeeds.",
     "permission": true
   }
 ]

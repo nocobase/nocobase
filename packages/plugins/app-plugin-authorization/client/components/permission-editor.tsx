@@ -2692,10 +2692,10 @@ export function PermissionEditor({
               variant={tabVariant}
               activateOnFocus={tabVariant === 'folder'}
               className={cn(
-                'flex w-max',
                 tabVariant === 'folder'
-                  ? 'group-data-horizontal/tabs:h-9'
-                  : 'gap-3 py-0 group-data-horizontal/tabs:h-10',
+                  ? 'flex w-max group-data-horizontal/tabs:h-9'
+                  : // On a phone the tabs wrap onto a second row, so every area stays in reach without scrolling.
+                    'flex w-full flex-wrap justify-start gap-x-3 gap-y-0 py-0 group-data-horizontal/tabs:h-auto [&>*]:h-10',
               )}
             >
               {visibleBuiltIns.includes('menus') && (

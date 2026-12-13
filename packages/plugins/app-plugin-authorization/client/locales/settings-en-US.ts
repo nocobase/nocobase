@@ -362,7 +362,7 @@ const settings = {
   },
   roleSections: 'Role sections',
   sectionPermissions: 'Permissions',
-  sectionDraft: 'Draft · save to apply',
+  sectionDraft: 'Draft',
   sectionUnsaved_one: '{{count}} unsaved',
   sectionUnsaved_other: '{{count}} unsaved',
   sectionInstant: 'Instant',

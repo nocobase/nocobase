@@ -78,7 +78,7 @@ function RoleEditor(): ReactElement {
       role='tablist'
       aria-label={t('settings.roleSections')}
       data-slot='role-sections'
-      className='inline-flex max-w-full shrink-0 flex-wrap gap-1 rounded-lg border bg-muted/60 p-1'
+      className='grid w-full shrink-0 grid-cols-2 gap-1 rounded-lg border bg-muted/60 p-1 sm:inline-grid sm:w-auto'
     >
       {(['permissions', 'members'] as const).map((item) => (
         <button
@@ -88,7 +88,7 @@ function RoleEditor(): ReactElement {
           aria-selected={section === item}
           data-slot='role-section'
           className={cn(
-            'inline-flex min-h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'inline-flex min-h-8 min-w-0 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3',
             section === item && 'bg-background text-foreground shadow-sm',
           )}
           onClick={() => setSection(item)}
