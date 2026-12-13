@@ -93,9 +93,12 @@ export function describeMailRoute(
         ? [{ cookieAuth: [] }, { apiKeyAuth: [] }]
         : [{ cookieAuth: [] }, { apiKeyAuth: [] }, { runToken: [] }],
     ...cliRoute(
-      options.cli === false || typeof access === 'string' || interactive
+      typeof access === 'string' || interactive
         ? false
-        : { action: mailAccessKey(access) },
+        : {
+            action: mailAccessKey(access),
+            ...(options.cli === false ? { hidden: true } : {}),
+          },
     ),
     operationId,
     summary,

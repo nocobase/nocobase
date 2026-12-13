@@ -277,9 +277,14 @@ describe('Mail API document', () => {
       const cli = (
         operation(document, method, path) as unknown as Record<string, unknown>
       )['x-cli'];
-      // A route kept off the command line has no action to declare.
-      if (cli !== false)
-        expect({ path, cli }).toEqual({ path, cli: { action: required } });
+      if (required === 'mail.admin/manage') {
+        expect(cli).toBe(false);
+      } else {
+        expect(cli).toEqual({
+          action: required,
+          ...(path.endsWith('/original') ? { hidden: true } : {}),
+        });
+      }
     }
   });
 
