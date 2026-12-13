@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   list: vi.fn(),
   success: vi.fn(),
+  updateRole: vi.fn(),
 }));
 
 vi.mock('@nocobase/client-v2', async () => ({ Table: (await import('antd')).Table }));
@@ -51,7 +52,9 @@ vi.mock('@nocobase/flow-engine', () => ({
                 },
               })),
             }
-          : { list: state.list, add: state.add, remove: state.remove, set: state.set },
+          : name === 'roles'
+            ? { update: state.updateRole }
+            : { list: state.list, add: state.add, remove: state.remove, set: state.set },
     },
     message: { success: state.success },
   }),
@@ -69,14 +72,22 @@ function renderPermissions() {
   );
 }
 
+function routeRow(label: HTMLElement) {
+  const row = label.closest('tr');
+  if (!row) {
+    throw new Error(`Missing route row for ${label.textContent}`);
+  }
+  return within(row);
+}
+
 function checkbox(title: string) {
-  return within(screen.getByText(title).closest('tr')!).getByRole('checkbox');
+  return routeRow(screen.getByText(title)).getByRole('checkbox');
 }
 
 async function expandRoutes() {
   for (const title of ['Root', 'Group', 'Page']) {
-    const row = (await screen.findByText(title)).closest('tr');
-    fireEvent.click(within(row!).getByRole('button', { name: 'Expand row' }));
+    const row = routeRow(await screen.findByText(title));
+    fireEvent.click(row.getByRole('button', { name: 'Expand row' }));
   }
   await waitFor(() => expect(state.list).toHaveBeenCalled());
 }
@@ -187,5 +198,44 @@ describe('DesktopRoutesPermissionsTab', () => {
     await waitFor(() => expect(state.success).toHaveBeenCalled());
     expect(state.remove).toHaveBeenCalledWith({ values: [3, 4] });
     expect(state.selected).toEqual([1, 2, 5]);
+  });
+
+  it('prompts the user to select a role before configuring route permissions', () => {
+    render(
+      <DesktopRoutesPermissionsTab activeKey="menu" activeRole={null} currentUserRole={null} onRoleChange={vi.fn()} />,
+    );
+
+    expect(screen.getByText('Select a role to configure permissions')).toBeInTheDocument();
+  });
+
+  it('updates whether new routes are allowed by default', async () => {
+    const onRoleChange = vi.fn();
+    const role = {
+      name: 'member',
+      title: 'Member',
+      allowNewMenu: false,
+    };
+
+    render(
+      <DesktopRoutesPermissionsTab
+        activeKey="menu"
+        activeRole={role}
+        currentUserRole={null}
+        onRoleChange={onRoleChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText('New routes are allowed to be accessed by default'));
+
+    await waitFor(() => {
+      expect(state.updateRole).toHaveBeenCalledWith({
+        filterByTk: 'member',
+        values: { allowNewMenu: true },
+      });
+    });
+    expect(onRoleChange).toHaveBeenCalledWith({
+      ...role,
+      allowNewMenu: true,
+    });
   });
 });
