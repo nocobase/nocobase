@@ -163,6 +163,34 @@ describe('resource surfaces', () => {
     });
     expect(calls).toBe(2);
   });
+  it('checks another surface for the same actor and rejects reentry through an alias', async () => {
+    const authz = setup([], true);
+    const check = actionAccess('invoices', 'view');
+    authz.surfaces.register({
+      id: 'external',
+      beforeAuthorize: async ({ authz: gate, actor }) => ({
+        allow: await gate.can(billingRead, actor),
+      }),
+    });
+    authz.resources.define({
+      id: 'invoices',
+      surface: 'external',
+      title: 'Invoices',
+      actions: { view: {} },
+    });
+    expect(await authz.for({ principal: alice }).can(check)).toBe(true);
+    authz.resources.define({
+      id: 'billing',
+      surface: 'external',
+      title: 'Billing',
+      legacyAliases: [{ ...billingRead.resource, actions: { read: 'view' } }],
+      actions: { view: {} },
+    });
+    await expect(authz.for({ principal: alice }).can(check)).rejects.toThrow(
+      /Circular.*external/,
+    );
+  });
+
   it('maps stored and requested aliases and runs an OR guard before input validation', async () => {
     const authz = setup(staffGrants);
     authz.resources.define({

@@ -174,6 +174,28 @@ describe('Authorization Core', () => {
     ).toThrow(/multiple Grant Providers/);
   });
 
+  it('shares grant normalization across concurrent snapshots only within one context', async () => {
+    const reads: string[] = [];
+    const authz = createAuthorization({
+      plugins: [
+        {
+          id: 'provider',
+          grants: {
+            ...emptyGrants,
+            resolveAll: async ({ principal }) => {
+              reads.push(principal.id);
+              return [];
+            },
+          },
+        },
+      ],
+    });
+    const ctx = authz.for(alice);
+    await Promise.all([ctx.snapshot(), ctx.snapshot()]);
+    await authz.for({ principal: { type: 'user', id: 'bob' } }).snapshot();
+    expect(reads).toEqual(['alice', 'bob']);
+  });
+
   it('denies unknown resource types and handler failures', async () => {
     const context = createAuthorization({
       plugins: [plugin('broken', { throws: true })],

@@ -306,15 +306,18 @@ export class Authorization {
       this.recordAccess,
     );
     const provider = this.provider.for?.(identity) ?? this.provider;
+    let normalized: Promise<readonly AuthorizationGrant[]> | undefined;
     const base = composedGrants(
       {
         resolve: provider.resolve.bind(provider),
         // A renamed composite must not also contribute its previous, ungated collection grants.
-        resolveAll: async (input) =>
-          (await provider.resolveAll(input)).map((grant) => ({
-            ...grant,
-            ...this.resources.normalize(grant),
-          })),
+        resolveAll: () =>
+          (normalized ??= provider.resolveAll(identity).then((all) =>
+            all.map((grant) => {
+              const check = this.resources.normalize(grant);
+              return check === grant ? grant : { ...grant, ...check };
+            }),
+          )),
         ...(provider.unrestricted
           ? { unrestricted: provider.unrestricted.bind(provider) }
           : {}),
@@ -376,15 +379,27 @@ export class Authorization {
       let result = gates.get(surface);
       if (!result) {
         const hook = this.surfaces.get(surface)?.beforeAuthorize;
-        result = Promise.resolve()
-          .then(async () => {
-            if (!hook) return undefined;
-            const verdict = await hook({ actor: identity, authz: context });
-            return verdict.allow === true
-              ? undefined
-              : denied(verdict.reason ?? 'SURFACE_DENIED');
-          })
-          .catch(() => denied('SURFACE_DENIED'));
+        result = Promise.resolve().then(async () => {
+          if (!hook) return undefined;
+          const verdict = await hook({
+            actor: identity,
+            authz: {
+              can: async (input, actor = identity) => {
+                if (actor !== identity)
+                  throw new TypeError(
+                    'Surface checks require the current actor',
+                  );
+                return (
+                  (await any<undefined>(input, false, surface)).effect ===
+                  'permit'
+                );
+              },
+            },
+          });
+          return verdict.allow === true
+            ? undefined
+            : denied(verdict.reason ?? 'SURFACE_DENIED');
+        });
         gates.set(surface, result);
       }
       return result;
@@ -393,6 +408,7 @@ export class Authorization {
     const evaluate = async <TParams>(
       input: AuthorizationCheckRequest<TParams>,
       full: boolean,
+      fromSurface?: string,
     ): Promise<AuthorizationDecision> => {
       const check = { ...input, ...this.resources.normalize(input) };
       const outside = outOfScope(check);
@@ -409,50 +425,52 @@ export class Authorization {
       const def = this.resources.get(id);
       if (!def || !Object.hasOwn(def.actions, check.action))
         return denied('UNKNOWN_RESOURCE_ACTION');
-      const blocked = await gate(def.surface ?? 'app');
+      const surface = def.surface ?? 'app';
+      // A hook must never wait on its own in-flight promise, including via a legacy alias.
+      if (surface === fromSurface)
+        throw new Error(`Circular surface check: ${surface}`);
+      const blocked = await gate(surface);
       if (blocked) return blocked;
       const key = JSON.stringify([id, check.action, full]);
       let result = decisions.get(key);
       if (!result) {
-        result = Promise.resolve()
-          .then(async () => {
-            for (const required of def.actions[check.action].requires ?? []) {
-              const dependency = await evaluate(
-                { ...check, action: required },
-                false,
-              );
-              if (dependency.effect !== 'permit') return dependency;
-            }
-            const access = full
-              ? await evaluate(check, false)
-              : await this.authorizeWithGrants(
-                  request(check),
-                  grants,
-                  constraints,
-                  false,
-                  scope,
-                );
-            if (
-              !full ||
-              access.effect !== 'permit' ||
-              !this.resources.getAction(id, check.action)?.grants.length
-            )
-              return access;
-            return resourceDecision(
-              check,
-              identity,
-              this.resources,
-              grants,
-              constraints,
-              (target, scoped) =>
-                this.authorizeWithGrants(target, scoped, constraints),
-              (checks) =>
-                this.plugins
-                  .map((plugin) => plugin.composeConditions?.(checks)?.database)
-                  .find(Boolean),
+        result = Promise.resolve().then(async () => {
+          for (const required of def.actions[check.action].requires ?? []) {
+            const dependency = await evaluate(
+              { ...check, action: required },
+              false,
             );
-          })
-          .catch(() => denied('AUTHORIZATION_HANDLER_FAILED'));
+            if (dependency.effect !== 'permit') return dependency;
+          }
+          const access = full
+            ? await evaluate(check, false)
+            : await this.authorizeWithGrants(
+                request(check),
+                grants,
+                constraints,
+                false,
+                scope,
+              );
+          if (
+            !full ||
+            access.effect !== 'permit' ||
+            !this.resources.getAction(id, check.action)?.grants.length
+          )
+            return access;
+          return resourceDecision(
+            check,
+            identity,
+            this.resources,
+            grants,
+            constraints,
+            (target, scoped) =>
+              this.authorizeWithGrants(target, scoped, constraints),
+            (checks) =>
+              this.plugins
+                .map((plugin) => plugin.composeConditions?.(checks)?.database)
+                .find(Boolean),
+          );
+        });
         decisions.set(key, result);
       }
       return result;
@@ -462,10 +480,11 @@ export class Authorization {
         | AuthorizationCheckRequest<TParams>
         | readonly AuthorizationCheckRequest<TParams>[],
       full: boolean,
+      fromSurface?: string,
     ) => {
       let result = denied('EMPTY_CHECK');
       for (const check of 'resource' in input ? [input] : input) {
-        result = await evaluate(check, full);
+        result = await evaluate(check, full, fromSurface);
         if (result.effect === 'permit') break;
       }
       return result;

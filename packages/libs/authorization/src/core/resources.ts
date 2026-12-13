@@ -1,5 +1,4 @@
 import type { AccessCheck } from './access.js';
-import type { AuthorizationContext } from './authorization.js';
 import {
   CompositeResourceRegistry,
   type CompositeResourceAction,
@@ -19,8 +18,12 @@ export interface AuthorizationSurface {
   readonly agentDefaultVisible?: boolean;
   readonly beforeAuthorize?: (input: {
     actor: AuthorizationIdentity;
-    authz: AuthorizationContext & {
-      can(check: AccessCheck, actor: AuthorizationIdentity): Promise<boolean>;
+    /** Check prerequisites outside this surface for the current actor only. */
+    authz: {
+      can(
+        check: AccessCheck | readonly AccessCheck[],
+        actor?: AuthorizationIdentity,
+      ): Promise<boolean>;
     };
   }) =>
     | { allow: boolean; reason?: string }

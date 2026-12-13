@@ -178,6 +178,31 @@ describe('resource policies', () => {
     expect((await ctx.policy(actionAccess(ref.id, 'create'))).read).toBe(false);
   });
 
+  it('propagates rule failures while materializing a repository policy', async () => {
+    const authz = appAuthorization();
+    authz.resources.define({
+      id: 'sales.orders',
+      title: 'Orders',
+      collection: 'authzOrders',
+      actions: { approve: {} },
+    });
+    const set = definePermissionSet('orders')
+      .grant(approve, { scope: 'allRecords' })
+      .build();
+    await createSet(set.key, set.grants);
+    await assign(set.key, principal.id);
+    const failure = new Error('Rule store offline');
+    authz.constraints.add({
+      id: 'rules',
+      resolve: async () => {
+        throw failure;
+      },
+    });
+    await expect(authz.for({ principal }).policy(approve)).rejects.toBe(
+      failure,
+    );
+  });
+
   async function orderKey(resourceId: string): Promise<KeyScope> {
     // A customer and the selected order have the same primary key.
     await connection.repository('authzCustomers').createOne({
