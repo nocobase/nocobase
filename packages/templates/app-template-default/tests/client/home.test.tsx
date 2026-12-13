@@ -268,13 +268,15 @@ describe('capability targets', () => {
   });
 
   it('opens the first page of a settings module the viewer may open', () => {
-    const workflow = capability(['workflowManagement']);
+    const permissions = capability([
+      '@nocobase/app-plugin-authorization:permissionManagement',
+    ]);
     const denied = new Set([
-      routeKey(find(`${packageMetadata.name}:workflowDefinitions`)),
+      routeKey(find('@nocobase/app-plugin-authorization:settingsRoles')),
     ]);
 
-    expect(capabilityTargets([workflow], routes, denied)).toEqual([
-      { capability: workflow, path: '/settings/workflows/executions' },
+    expect(capabilityTargets([permissions], routes, denied)).toEqual([
+      { capability: permissions, path: '/settings/default-access' },
     ]);
   });
 });

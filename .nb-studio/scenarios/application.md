@@ -17,6 +17,11 @@ function: Application shell and plugin inventory
     "permission": true
   },
   {
+    "key": "application.default-settings-menu",
+    "title": "An administrator of a new Default application opens Schedules from Workflows & automation",
+    "expected": "In a newly created Default application, System settings › Workflows & automation lists only Schedules, which opens the Schedules page at /settings/automation/schedules; no Workflow management entry or empty Definitions and Executions pages appear, and opening /settings/workflows/definitions leads to the home page."
+  },
+  {
     "key": "application.plugin-list",
     "title": "An administrator reviews the application's plugins",
     "expected": "The plugin list identifies registered plugins and distinguishes built-in plugins.",

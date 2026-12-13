@@ -24,6 +24,7 @@
     "client",
     "shared",
     "dist",
+    "skills",
     "README.md",
     "!dist/client/**/*.js",
     "!dist/client/**/*.js.map"

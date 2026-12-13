@@ -13,7 +13,9 @@ Register `@nocobase/app-plugin-config/server` in your server plugin list to keep
 
 The permission is the settings item `config.application` with the actions `read` and `update`, listed as «Application configuration · View / Change» in the System group of the permission workspace; root holds both. The built-in Agent's run credential is not accepted. Writes and restart requests are audited with their paths, operations and revisions, never their values; a dry run is not audited.
 
-The command line reaches the same store without a running server: `nocobase config set|unset --target store`, `config status`, `config list --status`, `config get --explain` and `config store export|import|clear`.
+The command line reaches the same store without a running server. By default, `nocobase config set` and `unset` use `--target auto`. Writable, unlocked paths go to the configured store. Other paths go to the deployment YAML, as do all paths when the store is off. Split mixed batches (`CONFIG_MIXED_TARGET`). Use `--target store` to require a store write or reset, and `--target file` to edit the deployment baseline explicitly.
+
+Inspect the result with `config get --explain`, `config list --status customized` or `config status`. The CLI also supports `config store export|import|clear`. See the [configuration Skill](skills/nocobase-app-plugin-config/SKILL.md) for the management API and recovery steps.
 
 ## Settings page
 

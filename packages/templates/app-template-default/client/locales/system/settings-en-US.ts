@@ -1,14 +1,4 @@
 const settings = {
-  workflows: {
-    title: 'Workflow management',
-    description: 'View workflow definitions and execution history.',
-    definitions: 'Definitions',
-    executions: 'Executions',
-    managementHint:
-      'In your project repository, tell the Agent what workflow you want to create, change, or delete.',
-    documentation: 'View documentation',
-    emptyExecutions: 'No workflow executions have been recorded yet.',
-  },
   listChanged: 'The list has changed. Please retry.',
   setup: {
     title: 'Feature prerequisites',

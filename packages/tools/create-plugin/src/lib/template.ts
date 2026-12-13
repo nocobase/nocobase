@@ -403,7 +403,9 @@ export async function renderManifest(
       : 'tsc -p tsconfig.json',
     typecheck: 'tsc -p tsconfig.json --noEmit',
     test: 'vitest run --passWithNoTests',
-    lint: 'oxlint --type-aware --deny-warnings',
+    lint: browserCode
+      ? 'oxlint --type-aware --deny-warnings && node ./node_modules/@nocobase/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs'
+      : 'oxlint --type-aware --deny-warnings',
     'lint:fix': 'oxlint --type-aware --deny-warnings --fix',
     format: 'prettier . --write',
     'format:check': 'prettier . --check',
@@ -502,6 +504,7 @@ export async function renderManifest(
   // `@types/react` is not a peer, so it stays. `react` itself is declared once, as a peer.
   if (react) devDependencies['@types/react'] = 'catalog:';
   if (browserCode) {
+    devDependencies['@nocobase/app-skills'] = 'workspace:*';
     devDependencies.shadcn = 'catalog:';
     devDependencies.tailwindcss = 'catalog:';
     devDependencies['tw-animate-css'] = 'catalog:';

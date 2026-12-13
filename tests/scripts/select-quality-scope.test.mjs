@@ -309,7 +309,9 @@ test('a library many packages depend on selects its dependents and the generated
 
 test('a template change selects the template, its path consumers and the smoke tests it needs', () => {
   const defaults = plan('packages/templates/app-template-default/README.MD');
+  // The reading list example compiles and tests against the template's DataTable.
   assert.deepEqual(defaults.packages, [
+    '@example/app-plugin-reading-list',
     '@nocobase/app-plugin-file',
     '@nocobase/app-template-default',
     '@nocobase/ui-library',
