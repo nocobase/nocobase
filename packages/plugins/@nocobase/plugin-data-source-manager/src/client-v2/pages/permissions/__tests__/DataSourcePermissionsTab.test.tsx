@@ -91,8 +91,14 @@ const collectionPermissionsResource = {
               exists: false,
               fields: [{ name: 'message', uiSchema: { title: 'Message' } }],
             },
+            ...Array.from({ length: 18 }, (_, index) => ({
+              name: `collection_${index}`,
+              title: `Collection ${index}`,
+              usingConfig: 'strategy',
+            })),
+            { name: 'archive_2026', title: 'History', usingConfig: 'resourceAction' },
           ],
-          total: 2,
+          total: 21,
         },
       },
     }),
@@ -196,11 +202,6 @@ vi.mock('@nocobase/client-v2', async (importOriginal) => {
 
   return {
     ...actual,
-    CollectionFilter: ({ onChange }: { onChange?: (value: unknown) => void }) => (
-      <button type="button" onClick={() => onChange?.({ title: { $includes: 'orders' } })}>
-        Filter orders
-      </button>
-    ),
     DrawerFormLayout: ({
       children,
       footer,
@@ -225,7 +226,6 @@ vi.mock('@nocobase/client-v2', async (importOriginal) => {
         )}
       </section>
     ),
-    ExtendCollectionsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     Table: ({
       columns,
       dataSource,
@@ -310,9 +310,30 @@ describe('DataSourcePermissionsTab', () => {
     expect(await screen.findByTestId('permission-row-orders')).toBeInTheDocument();
     expect(screen.getByTestId('permission-row-logs')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Filter orders'));
+    const search = screen.getByPlaceholderText('t:Search by collection name or display name');
+    const policy = within(screen.getByRole('radiogroup', { name: 't:Permission policy' }));
+    expect(policy.getByRole('radio', { name: 't:All' })).toBeChecked();
+    expect(screen.queryByTestId('permission-row-archive_2026')).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'ARCHIVE' } });
+    expect(screen.getByTestId('permission-row-archive_2026')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '  T:ORD  ' } });
 
     await waitFor(() => expect(screen.queryByTestId('permission-row-logs')).not.toBeInTheDocument());
     expect(screen.getByTestId('permission-row-orders')).toBeInTheDocument();
+
+    fireEvent.click(policy.getByRole('radio', { name: 't:General' }));
+    expect(screen.queryByTestId('permission-row-orders')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('permission-row-logs')).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByTestId('permission-row-logs')).toBeInTheDocument();
+    expect(screen.queryByTestId('permission-row-orders')).not.toBeInTheDocument();
+    fireEvent.click(policy.getByRole('radio', { name: 't:Individual' }));
+    expect(screen.getByTestId('permission-row-orders')).toBeInTheDocument();
+    expect(screen.queryByTestId('permission-row-logs')).not.toBeInTheDocument();
+
+    fireEvent.click(policy.getByRole('radio', { name: 't:All' }));
+    expect(screen.getByTestId('permission-row-logs')).toBeInTheDocument();
+    expect(collectionPermissionsResource.list).toHaveBeenCalledTimes(1);
   });
 });

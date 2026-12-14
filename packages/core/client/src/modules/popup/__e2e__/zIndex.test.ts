@@ -59,14 +59,11 @@ test.describe('z-index of dialog', () => {
     await page.getByRole('tab', { name: 'Data sources' }).click();
     await page.getByLabel('action-Action.Link-Configure-').click();
     await page.getByRole('tab', { name: 'Action permissions', exact: true }).click();
+    await page.getByPlaceholder('Search by collection name or display name').fill('users');
     await page.getByLabel('action-Action.Link-Configure-dataSourcesCollections-users', { exact: true }).click();
-    await page.getByLabel('Individual').check();
-    await page
-      .getByTestId('drawer-Action.Drawer-dataSourcesCollections-Configure permission')
-      .getByRole('cell')
-      .locator('.ant-select-selector')
-      .first()
-      .click();
+    const drawer = page.getByTestId('drawer-Action.Drawer-dataSourcesCollections-Configure permission');
+    await drawer.getByLabel('Individual').check();
+    await drawer.getByRole('cell').locator('.ant-select-selector').first().click();
     await page
       .getByTestId('drawer-RecordPicker.Selector-dataSourcesCollections-Select record')
       .getByLabel('action-Action-Add new-create-')

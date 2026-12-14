@@ -8,14 +8,8 @@
  */
 
 import { css, cx } from '@emotion/css';
-import {
-  CollectionFilter,
-  DrawerFormLayout,
-  ExtendCollectionsProvider,
-  Table,
-  type CompiledFilter,
-} from '@nocobase/client-v2';
-import type { Collection, CollectionOptions } from '@nocobase/flow-engine';
+import { DrawerFormLayout, Table } from '@nocobase/client-v2';
+import type { Collection } from '@nocobase/flow-engine';
 import { useFlowContext, useFlowEngine } from '@nocobase/flow-engine';
 import { useMemoizedFn, useRequest } from 'ahooks';
 import { Alert, App, Empty, Form, Radio, Tabs, Tag, Typography, theme } from 'antd';
@@ -30,39 +24,14 @@ import {
   type GetResource,
   type UpdateResource,
 } from './permissionRequests';
+import { COLLECTION_ACTION_PERMISSION_PAGE_SIZE, useRoleCollectionTable } from './useRoleCollectionTable';
 import { ScopeSelect } from './ScopeSelect';
 import type { AvailableAction, DataSourceRecord, RoleCollectionRecord } from './types';
 import { NAMESPACE } from '../../locale';
 import PluginDataSourceManagerClientV2 from '../../plugin';
 import type { ComponentLoader, DataSourcePermissionRole, DataSourcePermissionTabProps } from '../../registries';
 
-const ROLE_COLLECTIONS_FILTER_COLLECTION_NAME = 'dataSourcePermissionCollectionsFilter';
-const COLLECTION_ACTION_PERMISSION_PAGE_SIZE = 20;
 const DATA_SOURCE_PERMISSION_PAGE_SIZE = 50;
-
-const ROLE_COLLECTIONS_FILTER_COLLECTION: CollectionOptions = {
-  name: ROLE_COLLECTIONS_FILTER_COLLECTION_NAME,
-  fields: [
-    {
-      type: 'string',
-      name: 'title',
-      interface: 'input',
-      uiSchema: {
-        title: '{{t("Collection display name")}}',
-        type: 'string',
-      },
-    },
-    {
-      type: 'string',
-      name: 'name',
-      interface: 'input',
-      uiSchema: {
-        title: '{{t("Collection name")}}',
-        type: 'string',
-      },
-    },
-  ],
-};
 
 function normalizeListResponse(response: any) {
   const payload = response?.data?.data;
@@ -145,79 +114,6 @@ function getStableLazyComponent<Props>(
   const Component = lazy(loader);
   cache.set(key, { loader, Component });
   return Component;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function normalizeSearchText(value: unknown) {
-  return String(value ?? '').toLowerCase();
-}
-
-function matchCollectionFilterValue(candidates: string[], operator: string, value: unknown) {
-  const expected = normalizeSearchText(value);
-  if (!expected) {
-    return true;
-  }
-
-  switch (operator) {
-    case '$eq':
-      return candidates.some((candidate) => candidate === expected);
-    case '$ne':
-      return candidates.every((candidate) => candidate !== expected);
-    case '$notIncludes':
-      return candidates.every((candidate) => !candidate.includes(expected));
-    case '$includes':
-    default:
-      return candidates.some((candidate) => candidate.includes(expected));
-  }
-}
-
-function matchCollectionFilterField(candidates: string[], value: unknown) {
-  if (!isRecord(value)) {
-    return matchCollectionFilterValue(candidates, '$includes', value);
-  }
-
-  const operatorEntries = Object.entries(value).filter(([operator]) => operator.startsWith('$'));
-  if (!operatorEntries.length) {
-    return true;
-  }
-
-  return operatorEntries.every(([operator, operatorValue]) =>
-    matchCollectionFilterValue(candidates, operator, operatorValue),
-  );
-}
-
-function matchesRoleCollectionFilter(
-  record: RoleCollectionRecord,
-  filter: unknown,
-  t: (key: string, options?: Record<string, unknown>) => string,
-) {
-  if (!isRecord(filter)) {
-    return true;
-  }
-
-  const results: boolean[] = [];
-  if (Array.isArray(filter.$and)) {
-    results.push(filter.$and.every((item) => matchesRoleCollectionFilter(record, item, t)));
-  }
-  if (Array.isArray(filter.$or)) {
-    results.push(filter.$or.some((item) => matchesRoleCollectionFilter(record, item, t)));
-  }
-
-  if (Object.prototype.hasOwnProperty.call(filter, 'title')) {
-    const rawTitle = record.title == null ? '' : String(record.title);
-    const candidates = Array.from(
-      new Set([rawTitle, compileLegacyTemplateText(record.title, t, '')].filter(Boolean).map(normalizeSearchText)),
-    );
-    results.push(matchCollectionFilterField(candidates, filter.title));
-  }
-  if (Object.prototype.hasOwnProperty.call(filter, 'name')) {
-    results.push(matchCollectionFilterField([normalizeSearchText(record.name)], filter.name));
-  }
-
-  return results.length ? results.every(Boolean) : true;
 }
 
 interface GeneralActionPermissionsProps {
@@ -406,17 +302,11 @@ interface CollectionActionPermissionsProps {
   t: (key: string, options?: Record<string, unknown>) => string;
 }
 
-function CollectionActionPermissionsContent(props: CollectionActionPermissionsProps) {
+function CollectionActionPermissions(props: CollectionActionPermissionsProps) {
   const { token } = theme.useToken();
   const ctx = useFlowContext();
   const engine = useFlowEngine();
   const tableFillClassName = useTableFillClassName();
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(COLLECTION_ACTION_PERMISSION_PAGE_SIZE);
-  const [collectionFilter, setCollectionFilter] = useState<CompiledFilter>();
-  const collection = ctx.dataSourceManager
-    .getDataSource('main')
-    ?.getCollection(ROLE_COLLECTIONS_FILTER_COLLECTION_NAME) as Collection | undefined;
   const resource = useMemo(
     () => ctx.api.resource('roles.dataSourcesCollections', props.activeRole?.name),
     [ctx.api, props.activeRole?.name],
@@ -446,16 +336,10 @@ function CollectionActionPermissionsContent(props: CollectionActionPermissionsPr
     },
   );
 
-  const filteredRecords = useMemo(() => {
-    return (request.data?.records || []).filter((record) =>
-      matchesRoleCollectionFilter(record, collectionFilter, props.t),
-    );
-  }, [collectionFilter, props.t, request.data?.records]);
-
-  const pagedRecords = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredRecords.slice(start, start + pageSize);
-  }, [filteredRecords, page, pageSize]);
+  const getTitle = useMemoizedFn((record: RoleCollectionRecord) =>
+    compileLegacyTemplateText(record.title, props.t, ''),
+  );
+  const { toolbar, rows, pagination } = useRoleCollectionTable(request.data?.records, props.t, getTitle);
 
   const openResourceForm = useMemoizedFn((record: RoleCollectionRecord) => {
     ctx.viewer.drawer({
@@ -511,19 +395,6 @@ function CollectionActionPermissionsContent(props: CollectionActionPermissionsPr
     [openResourceForm, props, tClient, token.sizeXXL],
   );
 
-  const pagination = useMemo<TablePaginationConfig>(
-    () => ({
-      current: page,
-      pageSize,
-      total: filteredRecords.length,
-      onChange(nextPage, nextPageSize) {
-        setPage(nextPage);
-        setPageSize(nextPageSize);
-      },
-    }),
-    [filteredRecords.length, page, pageSize],
-  );
-
   return (
     <div
       className={css`
@@ -533,45 +404,17 @@ function CollectionActionPermissionsContent(props: CollectionActionPermissionsPr
         flex-direction: column;
       `}
     >
-      <div
-        className={css`
-          flex: 0 0 auto;
-          display: flex;
-          justify-content: flex-start;
-          align-items: center;
-          gap: ${token.marginSM}px;
-          flex-wrap: wrap;
-          margin-bottom: ${token.marginSM}px;
-        `}
-      >
-        <CollectionFilter
-          collection={collection}
-          t={tClient}
-          filterableFieldNames={['title', 'name']}
-          onChange={(nextFilter) => {
-            setPage(1);
-            setCollectionFilter(nextFilter);
-          }}
-        />
-      </div>
+      {toolbar}
       <Table<RoleCollectionRecord>
         rowKey="name"
         loading={request.loading}
-        dataSource={pagedRecords}
+        dataSource={rows}
         columns={columns}
         pagination={pagination}
         scroll={{ x: 'max-content', y: '100%' }}
         className={tableFillClassName}
       />
     </div>
-  );
-}
-
-function CollectionActionPermissions(props: CollectionActionPermissionsProps) {
-  return (
-    <ExtendCollectionsProvider collections={[ROLE_COLLECTIONS_FILTER_COLLECTION]}>
-      <CollectionActionPermissionsContent {...props} />
-    </ExtendCollectionsProvider>
   );
 }
 
