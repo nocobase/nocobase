@@ -161,10 +161,16 @@ export class PluginFilePreviewerOfficeServer extends Plugin {
   }
 
   async load() {
-    // Every logged-in user needs the settings to render previews; only administrators may change them.
-    // `acl.allow` defaults to the `public` scope when no scope is given, which must not happen here.
+    // Every logged-in user needs the settings to render previews, so reading stays open to all of them.
     this.app.acl.allow(PREVIEWER_RESOURCE, ['list', 'get'], 'loggedIn');
-    this.app.acl.allow(PREVIEWER_RESOURCE, ['create', 'update'], 'admin');
+    // Writing is limited to the roles the ACL UI lets configure plugins: that permission is the `pm.*` snippet (the
+    // "Allows to configure plugins" checkbox), so the write actions have to be registered under that namespace.
+    // `acl.allow` cannot express this: its third argument is a condition name (`loggedIn` / `public` / `allowConfigure`),
+    // never a role, so the previous `'admin'` matched nothing and only the root role could save.
+    this.app.acl.registerSnippet({
+      name: `pm.${this.name}`,
+      actions: [`${PREVIEWER_RESOURCE}:create`, `${PREVIEWER_RESOURCE}:update`],
+    });
     // Issuing a preview URL requires a session; consuming it does not, because the external preview service has no
     // NocoBase session. The token itself is the authorization for the proxy route.
     this.app.acl.allow(PREVIEWER_RESOURCE, CREATE_PREVIEW_URL_ACTION, 'loggedIn');
