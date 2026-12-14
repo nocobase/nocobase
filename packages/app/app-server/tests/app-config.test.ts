@@ -85,6 +85,7 @@ describe('AppConfig', () => {
     }
   });
   it('replaces named variants across restarts and restores deployment and environment values on reset', async () => {
+    // SYSTEM_HOST sets a field of the file's SMTP entry that a Resend replacement does not accept.
     const file = path.join(directory(), 'config.yml');
     writeFileSync(
       file,
@@ -99,11 +100,40 @@ describe('AppConfig', () => {
         env: mailerEnvironment('system', 'SYSTEM'),
       });
       config.defineSections(new Map([['mailers', factory.rules!]]));
-      await config.loadSectionEnvironment({ SYSTEM_FROM: 'ops@example.org' });
+      await config.loadSectionEnvironment({
+        SYSTEM_FROM: 'ops@example.org',
+        SYSTEM_HOST: 'env-host',
+      });
       await config.attachStore(store);
       return config;
     };
     const config = await start();
+    // An unset default selects a mailer, so it is never shown as a secret.
+    expect(
+      config.items().find((item) => item.path === 'mailers.default'),
+    ).toMatchObject({ value: null, secret: false });
+    // A missing field is reported on the field itself, so an editor can mark its input.
+    await expect(
+      config.update(
+        [
+          {
+            op: 'set',
+            path: 'mailers.ops',
+            value: { provider: 'resend', from: 'ops@example.org' },
+          },
+        ],
+        { expectedRevision: '0', dryRun: true },
+      ),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+      issues: [
+        {
+          level: 'error',
+          path: 'mailers.ops.apiKey',
+          message: 'Resend API key is required.',
+        },
+      ],
+    });
     expect(config.manifest()).toMatchObject({
       schemaVersion: 1,
       sections: {
@@ -150,7 +180,7 @@ describe('AppConfig', () => {
     });
     expect((await start()).get(pathName)).toEqual({
       provider: 'smtp',
-      host: 'base',
+      host: 'env-host',
       port: 25,
       from: 'ops@example.org',
     });

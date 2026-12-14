@@ -68,13 +68,16 @@ import {
   isConfigMapping,
   isFixedPath,
   isSecret,
+  acceptsVariantField,
   matchApply,
   matchesConfigPath,
   overlapsSecret,
+  own,
   prefixes,
   readonlyReason,
   variantOf,
   type ConfigReadonlyReason,
+  type ConfigVariantRule,
 } from './config-rules.js';
 import {
   deploymentFile,
@@ -609,8 +612,13 @@ export class AppConfig {
     // Asking whether a pattern could match somewhere below it would mark every value a globstar pattern such as
     // `channels.*.**.secret` passes through, such as a channel's `templates` or a list of recipients. Only a path
     // whose value is unknown is sensitive when a secret could be below it.
+    // A declared scalar, such as `mailers.default`, holds nothing below it, so a secret pattern under a sibling
+    // wildcard (`*.apiKey`) never reaches it even while it has no value.
+    const scalar = ['string', 'number', 'boolean'].includes(
+      configFieldFor(rules, relative)?.type ?? '',
+    );
     if (
-      value === undefined
+      value === undefined && !scalar
         ? overlapsSecret(rules, relative)
         : isSecret(rules, relative)
     )
@@ -929,6 +937,11 @@ export class AppConfig {
     const beforeEnv = mergedConfig(this.defaults, sources.deployed);
     const store = new Config();
     const warnings: AppConfigWarning[] = [];
+    // Entries the store writes whole, by root, with the variant their stored discriminator selects.
+    const replaced = new Map<
+      string,
+      { readonly variant: ConfigVariantRule; readonly selected: string }
+    >();
     normalizeNotificationChannelAliases(known);
     const knownValues = known.raw();
     for (const [key, value] of Object.entries(snapshot.entries)) {
@@ -951,11 +964,13 @@ export class AppConfig {
           !(entry.protected && entry.field === entry.variant.by)
         ) {
           // A discriminator belongs to a whole entry write. Never merge the old variant's deployment fields into it.
-          if (
-            entry.field === entry.variant.by &&
-            beforeEnv.get(selector) !== value
-          )
-            beforeEnv.delete(root);
+          if (entry.field === entry.variant.by) {
+            if (beforeEnv.get(selector) !== value) beforeEnv.delete(root);
+            replaced.set(root, {
+              variant: entry.variant,
+              selected: value as string,
+            });
+          }
           store.set(key, value);
           continue;
         }
@@ -992,6 +1007,23 @@ export class AppConfig {
       );
     }
     const desired = mergedConfig(beforeEnv, store.raw(), sources.env);
+    // A whole entry write replaces the entry: a field an inherited layer, such as an environment variable mapped for
+    // another provider, sets but the stored variant does not accept is left out instead of failing validation.
+    for (const [root, { variant, selected }] of replaced) {
+      const fields = own(variant.fields, selected) ?? [];
+      const aliases = variant.aliases && own(variant.aliases, selected);
+      const value = desired.get(root);
+      if (!isConfigMapping(value)) continue;
+      for (const field of Object.keys(value)) {
+        if (
+          field !== variant.by &&
+          !acceptsVariantField(fields, field) &&
+          !fields.some((accepted) => accepted.startsWith(field + '.')) &&
+          !(aliases && own(aliases, field) !== undefined)
+        )
+          desired.delete(root + '.' + field);
+      }
+    }
     for (const [key, value] of this.runtimeOverrides) desired.set(key, value);
     normalizeNotificationChannelAliases(desired);
     return { sources, known, store, desired, warnings };
