@@ -139,7 +139,11 @@ function useCurrentTaskType(
 ) {
   const taskTypeKeys = useMemo(() => getWorkflowTaskTypeKeys(taskTypes), [taskTypes]);
   const availableTaskTypeKeys = useMemo(() => getAvailableWorkflowTaskTypeKeys(taskTypes, counts), [counts, taskTypes]);
-  const currentTaskTypeKey = taskType ?? availableTaskTypeKeys[0] ?? taskTypeKeys[0];
+  const currentTaskTypeKey =
+    taskType ??
+    availableTaskTypeKeys.find((key) => key === 'approval-todos') ??
+    availableTaskTypeKeys[0] ??
+    taskTypeKeys[0];
   const currentTaskType = currentTaskTypeKey ? taskTypes?.get(currentTaskTypeKey) : undefined;
 
   return {
@@ -527,12 +531,12 @@ function WorkflowTasksPageContent(props: {
   }, [currentTaskType?.title, t]);
 
   useEffect(() => {
-    if (!route.taskType && availableTaskTypeKeys.length) {
-      navigate(route.getPath(availableTaskTypeKeys[0], route.status), {
+    if (!route.taskType && currentTaskTypeKey && availableTaskTypeKeys.length) {
+      navigate(route.getPath(currentTaskTypeKey, route.status), {
         replace: true,
       });
     }
-  }, [availableTaskTypeKeys, navigate, route]);
+  }, [availableTaskTypeKeys.length, currentTaskTypeKey, navigate, route]);
 
   useEffect(() => {
     if (paginationState.signature !== listSignature) {
