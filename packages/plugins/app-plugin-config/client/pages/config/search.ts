@@ -47,7 +47,10 @@ export function sectionHits(
     const entries = buildEntries(group, shell.items).filter(
       (entry) =>
         entry.leaves.some(itemMatches) ||
-        (filters.status === 'all' &&
+        // A state filter keeps the entries with a leaf in that state, which a name or type title then narrows.
+        (entry.leaves.some((leaf) =>
+          matchesStatus(leaf, filters.status, pending),
+        ) &&
           matchesQuery(query, [
             entry.name,
             entry.variant,

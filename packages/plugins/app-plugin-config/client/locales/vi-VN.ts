@@ -429,6 +429,8 @@ const viVN: ConfigClientResource = {
     readOnlyFile: 'Chỉ đọc · config.yml',
     empty: 'Không có mục nào.',
     emptyWritable: 'Chưa có mục nào. Thêm một mục để sử dụng.',
+    noReferences:
+      'Chưa có {{group}}. Hãy thêm trong mục tương ứng trước, rồi chọn ở đây.',
     currentDefault: 'Mặc định hiện tại',
     protected: 'Tích hợp sẵn, được bảo vệ',
     removing: 'Xóa sau khi khởi động lại',

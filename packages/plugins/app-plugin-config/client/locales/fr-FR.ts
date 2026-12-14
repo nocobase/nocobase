@@ -451,6 +451,8 @@ const frFR: ConfigClientResource = {
     empty: 'Aucune entrée.',
     emptyWritable:
       'Aucune entrée pour l’instant. Ajoutez-en une pour l’utiliser.',
+    noReferences:
+      'Aucun élément {{group}} pour l’instant. Ajoutez-en un dans sa section, puis choisissez-le ici.',
     currentDefault: 'Par défaut actuel',
     protected: 'Intégré, protégé',
     removing: 'Supprimé après redémarrage',

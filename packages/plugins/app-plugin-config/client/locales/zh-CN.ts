@@ -331,6 +331,7 @@ const zhCN: ConfigClientResource = {
     readOnlyFile: '只读 · config.yml',
     empty: '暂无条目。',
     emptyWritable: '暂无条目，添加后即可使用。',
+    noReferences: '还没有{{group}}，请先到对应配置段添加，再回到这里选择。',
     currentDefault: '当前默认',
     protected: '内置受保护',
     removing: '待删除（重启生效）',

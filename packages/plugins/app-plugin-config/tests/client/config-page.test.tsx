@@ -7,6 +7,7 @@ import type {
   ConfigFieldComponentProps,
   ConfigNamedEntryGroupView,
   ConfigSectionComponentProps,
+  ConfigVariantFormProps,
 } from '@nocobase/app-client/config';
 import { useLocation } from 'react-router';
 
@@ -1763,6 +1764,11 @@ it('adds a mail provider to an empty group after a dry run, pointing at the fiel
   expect(
     api.mock.calls.filter(([call]) => call.method === 'PATCH'),
   ).toHaveLength(1);
+  // Another type starts over: the refused check's note and marks on fields not filled yet go away.
+  await userEvent.click(dialog.getByRole('button', { name: /gmail/u }));
+  expect(dialog.queryByRole('alert')).toBeNull();
+  expect(dialog.queryByText('Required.')).toBeNull();
+  await userEvent.click(dialog.getByRole('button', { name: /imap-smtp/u }));
   await userEvent.clear(dialog.getByRole('textbox', { name: /imap\.host/u }));
   await userEvent.type(
     dialog.getByRole('textbox', { name: /imap\.host/u }),
@@ -1997,6 +2003,93 @@ it('composes a registered panel from the building blocks and uses a field contro
   });
 });
 
+it('hands a registered type form what the built-in form knows: kept secrets, overriding variables and secrets keys', async () => {
+  const received: ConfigVariantFormProps[] = [];
+  function GmailForm(props: ConfigVariantFormProps) {
+    received.push(props);
+    return <p>Gmail console</p>;
+  }
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [
+              ...ITEMS,
+              ...GOOGLE.map((leaf) =>
+                leaf.path.endsWith('.clientId')
+                  ? {
+                      ...leaf,
+                      source: 'env' as const,
+                      variable: 'GOOGLE_CLIENT_ID',
+                    }
+                  : leaf,
+              ),
+            ],
+            meta: meta(
+              { store: { name: 'database', shared: true, sealed: false } },
+              [JOBS_BACKENDS, MAIL_PROVIDERS],
+            ),
+          }
+        : defaultHandler(call),
+    '/?section=mail',
+    config({
+      variants: [
+        { path: 'mail.providers', variant: 'gmail', component: GmailForm },
+      ],
+    }),
+  );
+  await userEvent.click(
+    within(
+      document.querySelector<HTMLElement>(
+        '[data-entry="mail.providers.google"]',
+      )!,
+    ).getByRole('button', { name: 'Edit' }),
+  );
+  expect(await screen.findByText('Gmail console')).toBeInTheDocument();
+  expect(received.at(-1)).toMatchObject({
+    mode: 'edit',
+    keepsSecret: ['clientSecret'],
+    shadowed: { clientId: 'GOOGLE_CLIENT_ID' },
+    sealed: false,
+  });
+});
+
+it('says to add an entry first when a field refers to a group that has none', async () => {
+  const senders: ConfigNamedEntryGroupView = {
+    ...MAIL_PROVIDERS,
+    path: 'acme.senders',
+    section: 'acme',
+    discriminator: 'provider',
+    variants: { smtp: { hasSecret: false, fields: [] } },
+  };
+  const channels: ConfigNamedEntryGroupView = {
+    ...MAIL_PROVIDERS,
+    path: 'notification.channels',
+    section: 'notification',
+    variants: {
+      email: {
+        hasSecret: false,
+        fields: [
+          { path: 'mailer', type: 'string', references: 'acme.senders' },
+        ],
+      },
+    },
+  };
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? { data: ITEMS, meta: meta({}, [senders, channels]) }
+        : defaultHandler(call),
+    '/?section=notification',
+  );
+  await userEvent.click(within(panel()).getByRole('button', { name: 'Add' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('combobox', { name: /mailer/u })).toHaveValue('');
+  expect(
+    dialog.getByText(/^No .+ yet\. Add one in its section first/u),
+  ).toBeInTheDocument();
+});
+
 it('shows read-only groups and an entry group without permission on the same card, only to view', async () => {
   permission.canUpdate = false;
   await renderPage(
@@ -2065,6 +2158,11 @@ it('searches across sections, opens one from the results and keeps the open sect
           }
         : defaultHandler(call),
     '/?section=logging',
+    config({
+      variants: [
+        { path: 'mail.providers', variant: 'gmail', title: 'Workspace mail' },
+      ],
+    }),
   );
   expect(screen.getByTestId('location')).toHaveTextContent('?section=logging');
   expect(
@@ -2092,6 +2190,15 @@ it('searches across sections, opens one from the results and keeps the open sect
   expect(
     document.querySelector('[data-entry="mail.providers.google"]'),
   ).not.toBeNull();
+  // A state filter still finds an entry by the title of its type.
+  const statuses = within(screen.getByRole('group', { name: 'All' }));
+  await userEvent.clear(screen.getByRole('searchbox'));
+  await userEvent.click(statuses.getByRole('button', { name: /^Customized/u }));
+  await userEvent.type(screen.getByRole('searchbox'), 'workspace');
+  expect(
+    document.querySelector('[data-entry="mail.providers.google"]'),
+  ).not.toBeNull();
+  await userEvent.click(statuses.getByRole('button', { name: /^All/u }));
   await userEvent.clear(screen.getByRole('searchbox'));
   await userEvent.type(screen.getByRole('searchbox'), 'redis');
   await userEvent.click(screen.getByRole('button', { name: 'Open jobs' }));

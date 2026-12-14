@@ -83,8 +83,14 @@ function mergeFields(
   target: Record<string, ConfigFieldRegistration>,
   fields: Readonly<Record<string, ConfigFieldRegistration>> | undefined,
 ): void {
+  // Like the registration itself, a field property given as `undefined` keeps what a lower priority set.
   for (const [key, field] of Object.entries(fields ?? {}))
-    target[key] = { ...target[key], ...field };
+    target[key] = {
+      ...target[key],
+      ...Object.fromEntries(
+        Object.entries(field).filter(([, item]) => item !== undefined),
+      ),
+    };
 }
 
 /** Lowest priority first, so each later registration overrides what it sets. */

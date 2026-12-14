@@ -434,6 +434,8 @@ const deDE: ConfigClientResource = {
     empty: 'Keine Einträge.',
     emptyWritable:
       'Noch keine Einträge. Fügen Sie einen hinzu, um ihn zu nutzen.',
+    noReferences:
+      'Noch keine {{group}}. Fügen Sie zuerst in ihrem Abschnitt einen Eintrag hinzu und wählen Sie ihn dann hier aus.',
     currentDefault: 'Aktueller Standard',
     protected: 'Integriert, geschützt',
     removing: 'Nach Neustart entfernt',

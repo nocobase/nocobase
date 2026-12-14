@@ -408,4 +408,10 @@ export interface ConfigVariantFormProps {
   readonly onChange: (values: Readonly<Record<string, unknown>>) => void;
   /** Messages by field path from the last check. */
   readonly errors: Readonly<Record<string, string>>;
+  /** Secret fields, by path, that keep their stored value when left blank, as the built-in form shows them. */
+  readonly keepsSecret?: readonly string[];
+  /** Fields an environment variable overrides, by path, with the variable's name. */
+  readonly shadowed?: Readonly<Record<string, string>>;
+  /** Whether the store can encrypt a new secret; without secrets keys a typed secret is refused. */
+  readonly sealed?: boolean;
 }

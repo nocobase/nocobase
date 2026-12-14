@@ -443,6 +443,8 @@ const esES: ConfigClientResource = {
     readOnlyFile: 'Solo lectura · config.yml',
     empty: 'Sin entradas.',
     emptyWritable: 'Aún no hay entradas. Añada una para usarla.',
+    noReferences:
+      'Aún no hay {{group}}. Añada una en su sección primero y luego selecciónela aquí.',
     currentDefault: 'Predeterminado actual',
     protected: 'Integrado, protegido',
     removing: 'Se elimina tras reiniciar',

@@ -418,6 +418,8 @@ const idID: ConfigClientResource = {
     readOnlyFile: 'Hanya baca · config.yml',
     empty: 'Tidak ada entri.',
     emptyWritable: 'Belum ada entri. Tambahkan untuk menggunakannya.',
+    noReferences:
+      'Belum ada {{group}}. Tambahkan dulu di bagiannya, lalu pilih di sini.',
     currentDefault: 'Bawaan saat ini',
     protected: 'Bawaan, dilindungi',
     removing: 'Dihapus setelah mulai ulang',
