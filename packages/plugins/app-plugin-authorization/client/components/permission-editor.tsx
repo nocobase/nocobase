@@ -148,6 +148,31 @@ export interface PermissionEditorLabels {
   readonly settingsTab: string;
   readonly noMenus: string;
   readonly openView: (action: string) => string;
+  /** @deprecated No longer shown; an empty page reads as "Opens empty" with its fix. */
+  readonly emptyPage?: ((menu: string, object: string) => string) | undefined;
+  /** @deprecated The editor shows no counts. */
+  readonly attention?: ((count: number) => string) | undefined;
+  /** @deprecated The editor shows no counts. */
+  readonly objectEnabled?:
+    ((enabled: number, total: number) => string) | undefined;
+  /** @deprecated The editor shows no counts. */
+  readonly objectOff?: string | undefined;
+  /** @deprecated View sits among the other operations; there is no View column. */
+  readonly viewColumn?: string | undefined;
+  /** @deprecated The editor shows no counts. */
+  readonly groupEnabled?:
+    ((enabled: number, total: number) => string) | undefined;
+  /** @deprecated The editor shows no counts. */
+  readonly operationCount?:
+    ((enabled: number, total: number) => string) | undefined;
+  /** @deprecated The editor shows no counts. */
+  readonly settingsGroupEnabled?:
+    ((enabled: number, total: number) => string) | undefined;
+  /** @deprecated The editor shows no counts. */
+  readonly groupChecked?:
+    ((checked: number, total: number) => string) | undefined;
+  /** @deprecated The editor shows no counts. */
+  readonly tabChanges?: ((count: number) => string) | undefined;
   /** A menu without a permission of its own: it shows while this action is on, set on the object. */
   readonly opensWith: (action: string) => string;
   readonly objects: string;

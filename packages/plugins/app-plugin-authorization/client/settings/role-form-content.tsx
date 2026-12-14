@@ -87,6 +87,8 @@ export interface RolesOutletContext {
   readonly base: string;
 }
 
+const NO_TAB_BADGES: Readonly<Record<string, number>> = Object.freeze({});
+
 type Translate = ReturnType<typeof useTranslation>['t'];
 /** Application validation for a role draft before it reaches review. */
 export interface RoleFormOptions {
@@ -141,6 +143,8 @@ interface RoleFormModel {
     readonly risky: number;
   }[];
   extraTabs: readonly PermissionEditorExtraTab[];
+  /** @deprecated The editor's tabs show no change counts; always empty, kept for pages that still pass it on. */
+  tabBadges: Readonly<Record<string, number>>;
   reviewing: boolean;
   setReviewing: Dispatch<SetStateAction<boolean>>;
   persist: () => Promise<void>;
@@ -808,6 +812,7 @@ export function useRoleForm(
     notes,
     extensionChanges,
     extraTabs,
+    tabBadges: NO_TAB_BADGES,
     reviewing,
     setReviewing,
     persist,
