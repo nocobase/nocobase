@@ -41,7 +41,14 @@ import type {
   AuthorizationRoleTabProps,
 } from './extensions.js';
 import { useSettingsData } from './hooks.js';
-import { grantsOfTypes, tabsFor, withTabGrants } from './tab-grants.js';
+import {
+  ownedGrants,
+  tabOwnership,
+  tabsFor,
+  withOwnedGrants,
+  type TabOwnership,
+} from './tab-grants.js';
+import { tabOwnsSurface } from './extensions.js';
 import { usePermissionEditorLabels } from './permission-editor-labels.js';
 import { permissionWorkspace } from './permission-workspace.js';
 import {
@@ -53,6 +60,7 @@ import { SettingsError, SettingsLoading } from './shared.js';
 import { KeyHiddenPermissions, KeyQuickBar } from './key-permission-parts.js';
 import {
   ALL_RECORDS,
+  keyReadGrants,
   keyWorkspace,
   quickKeyGrants,
   SELECTED_RECORDS,
@@ -256,6 +264,33 @@ function KeyPermissionTable({
             }),
     [t],
   );
+  const keyTabs = useKeyTabs();
+  // A resource on a surface an extension tab owns, such as a portal's, is set in that tab, not in the built-in ones.
+  const ownedSurface = useCallback(
+    (surface: string) =>
+      keyTabs.some((tab) => tabOwnsSurface(tab.surfaces, surface)),
+    [keyTabs],
+  );
+  // Each extension tab's ownership, as the role editor decides it: the one rule for its grants, saves and lapsed ones.
+  const owners = useMemo(() => {
+    const surfaces = new Map<string, string>();
+    for (const section of options.data?.data.sections ?? [])
+      for (const sub of section.subsections)
+        for (const resource of sub.resources)
+          if (resource.type === 'resource' && resource.surface)
+            surfaces.set(resource.id, resource.surface);
+    return new Map<string, TabOwnership>(
+      keyTabs.map((tab) => [
+        tab.key,
+        tabOwnership(tab, (id) => surfaces.get(id)),
+      ]),
+    );
+  }, [options.data, keyTabs]);
+  const ownedByTab = useCallback(
+    (resource: PermissionGrant['resource']) =>
+      [...owners.values()].some((owns) => owns(resource)),
+    [owners],
+  );
   const workspace = useMemo(
     () =>
       options.data
@@ -266,9 +301,10 @@ function KeyPermissionTable({
             { text, t: (key, values) => t(key, values) },
             settings.workspace,
             'apiKey',
+            ownedSurface,
           )
         : undefined,
-    [options.data, app, settings, t, text],
+    [options.data, app, settings, t, text, ownedSurface],
   );
   const shownKeys = useMemo(
     () => (readOnly ? grantKeys([...value, ...(lapsed ?? [])]) : undefined),
@@ -336,9 +372,10 @@ function KeyPermissionTable({
     (
       next: PermissionValue,
       chosen: Readonly<Record<string, readonly string[]>>,
+      base: readonly PermissionGrant[] = value,
     ): readonly PermissionGrant[] => {
       if (!workspace || !draft) return value;
-      const grants = grantsFromDraft(next, draft.filters, value, workspace);
+      const grants = grantsFromDraft(next, draft.filters, base, workspace);
       return grants.map((grant) => ({
         ...grant,
         actions: grant.actions.map((entry) => {
@@ -513,7 +550,6 @@ function KeyPermissionTable({
     if (workspace) reportRef.current?.(JSON.parse(riskyKey) as typeof risky);
   }, [riskyKey, workspace]);
 
-  const keyTabs = useKeyTabs();
   // The giver's holdings as grants, for a tab to list no more than they hold.
   const ceilingGrants = useMemo<readonly PermissionGrant[]>(
     () =>
@@ -553,27 +589,15 @@ function KeyPermissionTable({
               props={{
                 target: 'apiKey',
                 editable: !readOnly && Boolean(onChange),
-                value: grantsOfTypes(
-                  readOnly ? [...value, ...(lapsed ?? [])] : value,
-                  tab.resourceTypes,
-                  tab.ownsResource,
-                ),
+                value: ownedGrants(value, owners.get(tab.key) ?? none),
+                lapsed: ownedGrants(lapsed ?? [], owners.get(tab.key) ?? none),
                 onChange: (next) =>
                   onChange?.(
-                    withTabGrants(
-                      value,
-                      tab.resourceTypes,
-                      next,
-                      tab.ownsResource,
-                    ),
+                    withOwnedGrants(value, owners.get(tab.key) ?? none, next),
                   ),
                 ceiling: ceiling?.unrestricted
                   ? null
-                  : grantsOfTypes(
-                      ceilingGrants,
-                      tab.resourceTypes,
-                      tab.ownsResource,
-                    ),
+                  : ownedGrants(ceilingGrants, owners.get(tab.key) ?? none),
                 onSummary: (summary) => summarize(tab.key, summary.enabled),
               }}
             />
@@ -589,6 +613,7 @@ function KeyPermissionTable({
       lapsed,
       ceiling,
       ceilingGrants,
+      owners,
       tabSummaries,
       summarize,
     ],
@@ -602,15 +627,29 @@ function KeyPermissionTable({
     onChange(grantsOf(next, draft.chosen));
   };
   const settingsObjects = limited.settings.flatMap((page) => page.objects);
-  const quickSet = (mode: 'everything' | 'readOnly' | 'clear') => (): void =>
-    change({
+  // A quick setting sets the key's whole permissions, not only the built-in tables: Clear leaves nothing, Read only
+  // keeps only reading, in the tables and in the extension tabs, and Everything keeps what extension tabs set.
+  // Grants shown nowhere are dropped, so nothing the person cannot see survives.
+  const quickSet = (mode: 'everything' | 'readOnly' | 'clear') => (): void => {
+    if (readOnly || !onChange) return;
+    if (mode === 'clear') {
+      onChange([]);
+      return;
+    }
+    const table: PermissionValue = {
       ...draft.draft,
       grants: quickKeyGrants(
         [...limited.objects, ...settingsObjects],
         draft.draft.grants,
         mode,
       ),
-    });
+    };
+    const extensions =
+      mode === 'everything'
+        ? ownedGrants(value, ownedByTab)
+        : keyReadGrants(ceiling, ownedByTab);
+    onChange(grantsOf(table, draft.chosen, extensions));
+  };
   const quickBar =
     quick && !readOnly && onChange ? (
       <KeyQuickBar
@@ -677,6 +716,8 @@ function KeyPermissionTable({
 }
 
 type KeyTab = AuthorizationContentTab<AuthorizationRoleTabProps>;
+
+const none: TabOwnership = () => false;
 
 const keyTabModules = new WeakMap<
   KeyTab['component'],

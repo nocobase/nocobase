@@ -11,7 +11,10 @@ import type {
   PermissionScopeSlot,
   PermissionSettingsPage,
 } from '#components/permission-editor';
-import type { LocalizedText } from '../authorization-client.js';
+import type {
+  LocalizedText,
+  PermissionGrant,
+} from '../authorization-client.js';
 import type {
   KeyHiddenObject,
   KeyPermissionCeiling,
@@ -187,4 +190,26 @@ export function quickKeyGrants(
     }),
     'view',
   ).grants;
+}
+
+const READ_ACTIONS = new Set(['access', 'read', 'view']);
+
+/**
+ * The reading actions the giver holds on resources `owned` picks, such as those of the extension tabs: what Read only
+ * turns on there. People-only, high-risk and sensitive actions are left out.
+ */
+export function keyReadGrants(
+  ceiling: KeyPermissionCeiling | undefined,
+  owned: (resource: PermissionGrant['resource']) => boolean,
+): readonly PermissionGrant[] {
+  return (ceiling?.grants ?? []).flatMap((grant) => {
+    if (!owned(grant.resource)) return [];
+    const actions = grant.actions
+      .filter(
+        (entry) =>
+          READ_ACTIONS.has(entry.action) && !entry.humanOnly && !entry.risk,
+      )
+      .map((entry) => ({ action: entry.action }));
+    return actions.length ? [{ resource: grant.resource, actions }] : [];
+  });
 }

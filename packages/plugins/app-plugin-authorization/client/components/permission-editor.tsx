@@ -1427,6 +1427,11 @@ export function PermissionEditor({
   const menuTotals = menuCount(menus, value);
   const objectTotals = objectCount(objects, value.grants);
   const settingsTotals = settingsCount(settings, value.grants);
+  // A credential counts the operations it may perform, as its own permissions read; a role counts objects and pages.
+  const enabledActions = (targets: readonly PermissionObject[]): number =>
+    targets
+      .flatMap((object) => object.actions)
+      .filter((action) => value.grants[action.id]).length;
   const hintsOf = (objectId: string): readonly PermissionObjectHint[] =>
     objectHints?.[objectId] ?? [];
   const warnedObject = (objectId: string): boolean =>
@@ -2078,7 +2083,8 @@ export function PermissionEditor({
                 </Button>
               )}
             </div>
-          ) : (
+          ) : credential && !pages.length ? null : (
+            // A credential opens no page, so it has nothing to say about an object no page uses.
             <p
               data-slot='permission-object-used-on'
               className='text-xs break-words text-muted-foreground'
@@ -2830,7 +2836,14 @@ export function PermissionEditor({
                 <TabsTrigger value='objects' className={TAB_TRIGGER}>
                   <BriefcaseBusinessIcon aria-hidden />
                   {words.objectsTab}
-                  {tabCount(String(objectTotals.enabled), 'objects')}
+                  {tabCount(
+                    String(
+                      credential
+                        ? enabledActions(objects)
+                        : objectTotals.enabled,
+                    ),
+                    'objects',
+                  )}
                   <TabBadge count={tabBadges?.objects} labels={words} />
                 </TabsTrigger>
               )}
@@ -2839,10 +2852,16 @@ export function PermissionEditor({
                   <SlidersHorizontalIcon aria-hidden />
                   {words.settingsTab}
                   {tabCount(
-                    words.tabCount(
-                      settingsTotals.enabled,
-                      settingsTotals.total,
-                    ),
+                    credential
+                      ? String(
+                          enabledActions(
+                            settings.flatMap((page) => page.objects),
+                          ),
+                        )
+                      : words.tabCount(
+                          settingsTotals.enabled,
+                          settingsTotals.total,
+                        ),
                     'settings',
                   )}
                   <TabBadge count={tabBadges?.settings} labels={words} />

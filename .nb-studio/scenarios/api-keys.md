@@ -67,12 +67,13 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-key-quick",
     "title": "An administrator sets a system key to read only",
-    "expected": "On the system key's Permissions section, Read only turns on View for every listed object and settings module except sensitive ones such as View users, and Clear turns everything off. After Save, the reopened key shows exactly the saved permissions, and Activity lists the change."
+    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same operation counts, its effective permissions list nothing else, and Activity lists the change."
   },
   {
     "key": "api-keys.same-as-me-boundary",
     "title": "A member checks what a Same as me key inherits",
-    "expected": "Choosing Same as me states that the key follows every action of the member's roles that is not people-only, under all four layers of data rules, and never includes page access or people-only actions. The created key's detail repeats this boundary."
+    "expected": "Choosing Same as me states that the key follows the member's role actions under all four layers of data rules, never includes page access or people-only actions, and cannot read the user directory without a Custom key that selects View users. The created key reads the plugin list but is refused the user directory, and its detail repeats this boundary.",
+    "permission": true
   },
   {
     "key": "api-keys.page-exclusion",
