@@ -19,3 +19,4 @@ export {
   useNotificationPreferences,
   type PreferenceState,
 } from './preferences/use-notification-preferences.js';
+export { ConfigSectionLink as NotificationConfigLink } from './components/config-section-link.js';

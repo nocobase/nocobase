@@ -675,6 +675,119 @@ const idID: LocaleResource<typeof enUS> = {
     unknown:
       'Operasi email gagal karena alasan yang tidak terduga. Bagikan kode kesalahan di bawah ini kepada administrator email.',
   },
+  configForms: {
+    section: {
+      title: "Kotak surat",
+      description: "Penyedia email yang dipakai anggota untuk menghubungkan kotak surat, dan cara email disinkronkan",
+      providers: "Penyedia email",
+    },
+    callback: {
+      title: "URL pengalihan OAuth",
+      description: "Daftarkan URL ini di Google Cloud Console atau Microsoft Entra ID sebelum menambahkan penyedia Gmail atau Microsoft 365.",
+    },
+    links: {
+      configure: "Atur penyedia",
+      addProvider: "Tambah penyedia",
+    },
+    variants: {
+      gmail: {
+        title: "Gmail",
+        description: "Gmail atau Google Workspace, melalui Google OAuth",
+        hint: "Buat klien OAuth berjenis Aplikasi web di Google Cloud Console dan tambahkan URL pengalihan OAuth yang tampil di atas daftar penyedia ke URI pengalihan yang diizinkan. Lalu salin ID klien dan rahasia kliennya ke sini.",
+      },
+      microsoft: {
+        title: "Microsoft 365",
+        description: "Exchange Online, melalui Microsoft Entra ID",
+        hint: "Daftarkan aplikasi di Microsoft Entra ID, tambahkan URL pengalihan OAuth yang tampil di atas daftar penyedia sebagai URI pengalihan Web, buat rahasia klien, lalu salin ID aplikasi (klien) dan rahasianya ke sini.",
+      },
+      "imap-smtp": {
+        title: "IMAP / SMTP",
+        description: "Layanan email apa pun dengan IMAP dan SMTP, seperti server email perusahaan",
+        hint: "Di sini hanya disimpan alamat server, jadi tidak perlu rahasia. Anggota memasukkan alamat dan kata sandi atau kata sandi aplikasinya sendiri saat menghubungkan kotak surat.",
+      },
+    },
+    fields: {
+      enabled: {
+        title: "Aktif",
+        description: "Anggota dapat menghubungkan kotak surat baru melalui penyedia ini.",
+      },
+      clientId: {
+        title: "ID klien",
+      },
+      clientSecret: {
+        title: "Rahasia klien",
+        description: "Disimpan terenkripsi. Saat mengedit, kosongkan untuk mempertahankan yang sekarang.",
+      },
+      scopes: {
+        title: "Cakupan",
+        description: "Cakupan OAuth yang diminta sebagai pengganti cakupan default.",
+      },
+      pushTopicName: {
+        title: "Topik Pub/Sub",
+        description: "Topik Google Cloud Pub/Sub untuk sinkronisasi waktu nyata, seperti projects/<project>/topics/<topic>. Atur juga URL webhook push.",
+      },
+      tenant: {
+        title: "Tenant",
+        description: "common, organizations, atau ID direktori (tenant) Anda.",
+      },
+      imapHost: {
+        title: "Host IMAP",
+      },
+      imapPort: {
+        title: "Port IMAP",
+      },
+      imapSecure: {
+        title: "IMAP lewat TLS",
+        description: "Terhubung dengan TLS sejak awal, biasanya di port 993.",
+      },
+      smtpHost: {
+        title: "Host SMTP",
+      },
+      smtpPort: {
+        title: "Port SMTP",
+      },
+      smtpSecure: {
+        title: "SMTP lewat TLS",
+        description: "Terhubung dengan TLS sejak awal, biasanya di port 465.",
+      },
+      sentCopyMode: {
+        title: "Salinan terkirim",
+        description: "server: server email menyimpan email terkirim. client: aplikasi menyimpan salinan ke folder Terkirim, untuk server yang tidak melakukannya.",
+      },
+      automaticSyncIntervalMs: {
+        title: "Interval sinkronisasi otomatis (ms)",
+        description: "Seberapa sering kotak surat yang terhubung disinkronkan; minimal 60000.",
+      },
+      syncBatchSize: {
+        title: "Pesan per batch sinkronisasi",
+        description: "Dari 1 sampai 200.",
+      },
+      logRetentionDays: {
+        title: "Retensi log (hari)",
+        description: "Berapa lama sinkronisasi dan pengiriman yang selesai disimpan; 0 menyimpannya selamanya.",
+      },
+      oauthCallbackUrl: {
+        title: "Jalur pengalihan OAuth",
+        description: "Tujuan Google dan Microsoft kembali setelah otorisasi. Atur di config.yml atau dengan MAIL_OAUTH_CALLBACK_URL.",
+      },
+      oauthReturnUrl: {
+        title: "Halaman setelah otorisasi",
+        description: "Tujuan anggota setelah menghubungkan kotak surat.",
+      },
+      pushWebhookUrl: {
+        title: "URL webhook push",
+        description: "URL publik penerima notifikasi push Gmail.",
+      },
+      pushWebhookSecret: {
+        title: "Rahasia webhook push",
+        description: "Memastikan notifikasi push berasal dari langganan Pub/Sub Anda.",
+      },
+      jobs: {
+        title: "Konfigurasi tugas",
+        description: "Konfigurasi tugas tempat sinkronisasi dan pengiriman terjadwal berjalan; kosong mengikuti jobs.default.",
+      },
+    },
+  },
 };
 
 export default idID;

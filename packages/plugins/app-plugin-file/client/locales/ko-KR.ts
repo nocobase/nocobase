@@ -263,6 +263,111 @@ const koKR: LocaleResource<typeof enUS> = {
   'files.status.uploading': '업로드 중',
   'files.status.pending': '대기 중',
   'files.status.error': '실패',
+  configForms: {
+    section: {
+      title: "파일 저장소",
+      description: "파일을 저장하는 디스크와 새 업로드의 기본 디스크",
+      disks: "저장 디스크",
+    },
+    links: {
+      configure: "디스크 구성",
+    },
+    setDefault: "기본값으로 설정",
+    check: {
+      run: "연결 테스트",
+      pending: "이 디스크는 아직 실행되지 않습니다. 적용하는 재시작 후에 테스트하세요.",
+      pendingNote: "재시작을 기다리는 디스크는 재시작으로 적용된 후 테스트할 수 있습니다.",
+    },
+    variants: {
+      fs: {
+        title: "로컬 디스크",
+        description: "애플리케이션 서버의 디렉터리",
+        hint: "여기서 추가하는 디스크는 storage/uploads/ 아래에 파일을 저장합니다. 위치는 storage/uploads/archive 같은 상대 경로로 지정하세요. 다른 디렉터리는 config.yml에서만 설정할 수 있습니다.",
+      },
+      s3: {
+        title: "Amazon S3 또는 호환 서비스",
+        description: "Amazon S3, MinIO, Cloudflare R2 등 S3 호환 서비스",
+        hint: "액세스 키를 비워 두면 서버의 IAM 역할 등 AWS SDK 기본 자격 증명 체인을 사용합니다. 엔드포인트는 S3 호환 서비스일 때만 설정하세요.",
+      },
+      oss: {
+        title: "Alibaba Cloud OSS",
+        description: "Alibaba Cloud 객체 스토리지 서비스",
+        hint: "AccessKey를 쓰거나, 자격 증명 공급자를 aliyun-ecs-ram-role로 설정해 ECS 인스턴스의 RAM 역할을 사용하세요. 둘을 함께 쓸 수는 없습니다. 리전은 항상 oss-cn-hangzhou 같은 oss-<region> 형식입니다.",
+      },
+    },
+    fields: {
+      default: {
+        title: "기본 디스크",
+        description: "새로 업로드한 파일을 저장하는 곳입니다. 기존 파일은 옮기지 않습니다.",
+      },
+      visibility: {
+        title: "공개 범위",
+        description: "private: 다운로드에 로그인과 권한이 필요합니다. public: 파일에 공개 링크가 생깁니다.",
+      },
+      maxFileSizeMb: {
+        title: "최대 파일 크기(MB)",
+        description: "이 디스크가 받는 가장 큰 파일입니다.",
+      },
+      location: {
+        title: "위치",
+        description: "storage/uploads/ 아래의 상대 경로(예: storage/uploads/archive).",
+      },
+      url: {
+        title: "공개 URL",
+        description: "웹 서버가 이 디렉터리를 직접 제공할 때 공개 파일의 URL.",
+      },
+      bucket: {
+        title: "버킷",
+      },
+      region: {
+        title: "리전",
+        description: "예: us-east-1.",
+      },
+      ossRegion: {
+        title: "리전",
+        description: "항상 oss-<region> 형식(예: oss-cn-hangzhou).",
+      },
+      accessKeyId: {
+        title: "액세스 키 ID",
+      },
+      secretAccessKey: {
+        title: "비밀 액세스 키",
+        description: "암호화해 저장합니다. IAM 역할을 쓰려면 두 키를 모두 비워 두세요.",
+      },
+      accessKeySecret: {
+        title: "AccessKey 시크릿",
+        description: "암호화해 저장합니다. ECS RAM 역할을 쓰려면 두 키를 모두 비워 두세요.",
+      },
+      endpoint: {
+        title: "엔드포인트",
+        description: "S3 호환 서비스일 때만(예: https://minio.example.com).",
+      },
+      cdnUrl: {
+        title: "CDN URL",
+        description: "공개 링크에 쓰는, 버킷 앞의 CDN.",
+      },
+      forcePathStyle: {
+        title: "경로 스타일 URL",
+        description: "MinIO 등 일부 S3 호환 서비스에 필요합니다.",
+      },
+      domain: {
+        title: "사용자 지정 도메인",
+        description: "버킷에 연결한 선택적 HTTPS 사용자 지정 도메인.",
+      },
+      internal: {
+        title: "내부 네트워크",
+        description: "같은 리전의 ECS에서 Alibaba Cloud 내부 네트워크로 OSS에 접속합니다.",
+      },
+      credentialsProvider: {
+        title: "자격 증명 공급자",
+        description: "aliyun-ecs-ram-role은 AccessKey 대신 ECS 인스턴스의 RAM 역할을 사용합니다.",
+      },
+      roleName: {
+        title: "RAM 역할 이름",
+        description: "사용할 ECS RAM 역할입니다. 비우면 인스턴스에 연결된 역할을 씁니다.",
+      },
+    },
+  },
 };
 
 export default koKR;

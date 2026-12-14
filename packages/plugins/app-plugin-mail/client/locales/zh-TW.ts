@@ -622,6 +622,119 @@ const zhTW: LocaleResource<typeof enUS> = {
     provider: '郵件提供者拒絕了該操作。檢查提供者設定和下面的錯誤程式碼。',
     unknown: '郵件操作因意外原因失敗。與郵件管理員分享以下錯誤程式碼。',
   },
+  configForms: {
+    section: {
+      title: "信箱",
+      description: "成員連接信箱所用的郵件服務商，以及郵件同步方式",
+      providers: "郵件服務商",
+    },
+    callback: {
+      title: "OAuth 回呼網址",
+      description: "新增 Gmail 或 Microsoft 365 服務商前，先把這個網址登記到 Google Cloud Console 或 Microsoft Entra ID。",
+    },
+    links: {
+      configure: "設定服務商",
+      addProvider: "新增服務商",
+    },
+    variants: {
+      gmail: {
+        title: "Gmail",
+        description: "透過 Google OAuth 連接 Gmail 或 Google Workspace",
+        hint: "在 Google Cloud Console 建立「網頁應用程式」類型的 OAuth 用戶端，把服務商上方顯示的 OAuth 回呼網址加入「已授權的重新導向 URI」，再把用戶端 ID 和用戶端密鑰填到這裡。",
+      },
+      microsoft: {
+        title: "Microsoft 365",
+        description: "透過 Microsoft Entra ID 連接 Exchange Online",
+        hint: "在 Microsoft Entra ID 註冊應用程式，把服務商上方顯示的 OAuth 回呼網址新增為 Web 重新導向 URI 並建立用戶端密鑰，再把應用程式（用戶端）ID 和密鑰填到這裡。",
+      },
+      "imap-smtp": {
+        title: "IMAP / SMTP",
+        description: "任何支援 IMAP 和 SMTP 的郵件服務，例如企業信箱",
+        hint: "這裡只儲存伺服器位址，不需要密鑰。成員連接信箱時自行填寫信箱位址和密碼或應用程式密碼。",
+      },
+    },
+    fields: {
+      enabled: {
+        title: "啟用",
+        description: "成員可以透過這個服務商連接新的信箱。",
+      },
+      clientId: {
+        title: "用戶端 ID",
+      },
+      clientSecret: {
+        title: "用戶端密鑰",
+        description: "加密儲存。編輯時留空即保留目前的密鑰。",
+      },
+      scopes: {
+        title: "授權範圍",
+        description: "取代預設值申請的 OAuth 授權範圍。",
+      },
+      pushTopicName: {
+        title: "Pub/Sub 主題",
+        description: "用於即時同步的 Google Cloud Pub/Sub 主題，如 projects/<project>/topics/<topic>。同時需要設定推送 Webhook 網址。",
+      },
+      tenant: {
+        title: "租用戶",
+        description: "common、organizations 或你的目錄（租用戶）ID。",
+      },
+      imapHost: {
+        title: "IMAP 主機",
+      },
+      imapPort: {
+        title: "IMAP 連接埠",
+      },
+      imapSecure: {
+        title: "IMAP 直連 TLS",
+        description: "一開始就用 TLS 連線，通常是 993 連接埠。",
+      },
+      smtpHost: {
+        title: "SMTP 主機",
+      },
+      smtpPort: {
+        title: "SMTP 連接埠",
+      },
+      smtpSecure: {
+        title: "SMTP 直連 TLS",
+        description: "一開始就用 TLS 連線，通常是 465 連接埠。",
+      },
+      sentCopyMode: {
+        title: "寄件備份",
+        description: "server：郵件伺服器保留寄件。client：伺服器不保留時，由應用程式把備份存到「寄件備份」資料夾。",
+      },
+      automaticSyncIntervalMs: {
+        title: "自動同步間隔（毫秒）",
+        description: "已連接信箱多久同步一次，至少 60000。",
+      },
+      syncBatchSize: {
+        title: "每批同步郵件數",
+        description: "1 到 200。",
+      },
+      logRetentionDays: {
+        title: "日誌保留天數",
+        description: "已完成的同步和寄送記錄保留多久，0 表示永久保留。",
+      },
+      oauthCallbackUrl: {
+        title: "OAuth 回呼路徑",
+        description: "Google 和 Microsoft 授權後返回的網址。在 config.yml 或 MAIL_OAUTH_CALLBACK_URL 中設定。",
+      },
+      oauthReturnUrl: {
+        title: "授權完成後的頁面",
+        description: "成員連接信箱後進入的頁面。",
+      },
+      pushWebhookUrl: {
+        title: "推送 Webhook 網址",
+        description: "接收 Gmail 推送通知的公開網址。",
+      },
+      pushWebhookSecret: {
+        title: "推送 Webhook 密鑰",
+        description: "用於確認推送通知來自你的 Pub/Sub 訂閱。",
+      },
+      jobs: {
+        title: "工作設定",
+        description: "同步和排程寄送使用的工作設定，留空則使用 jobs.default。",
+      },
+    },
+  },
 };
 
 export default zhTW;

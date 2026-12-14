@@ -629,6 +629,119 @@ const zhCN: MailResource = {
     provider: '邮件服务商拒绝了此操作，请检查服务配置以及下方错误码。',
     unknown: '邮件操作因未知原因失败，请将下方错误码提供给邮件管理员排查。',
   },
+  configForms: {
+    section: {
+      title: "邮箱",
+      description: "成员连接邮箱所用的邮件服务商，以及邮件同步方式",
+      providers: "邮件服务商",
+    },
+    callback: {
+      title: "OAuth 回调地址",
+      description: "添加 Gmail 或 Microsoft 365 服务商前，先把这个地址登记到 Google Cloud Console 或 Microsoft Entra ID。",
+    },
+    links: {
+      configure: "配置服务商",
+      addProvider: "添加服务商",
+    },
+    variants: {
+      gmail: {
+        title: "Gmail",
+        description: "通过 Google OAuth 连接 Gmail 或 Google Workspace",
+        hint: "在 Google Cloud Console 创建“Web 应用”类型的 OAuth 客户端，把服务商上方显示的 OAuth 回调地址加入“已获授权的重定向 URI”，再把客户端 ID 和客户端密钥填到这里。",
+      },
+      microsoft: {
+        title: "Microsoft 365",
+        description: "通过 Microsoft Entra ID 连接 Exchange Online",
+        hint: "在 Microsoft Entra ID 注册应用，把服务商上方显示的 OAuth 回调地址添加为 Web 重定向 URI 并创建客户端密钥，再把应用（客户端）ID 和密钥填到这里。",
+      },
+      "imap-smtp": {
+        title: "IMAP / SMTP",
+        description: "任何支持 IMAP 和 SMTP 的邮件服务，例如企业邮箱",
+        hint: "这里只保存服务器地址，不需要密钥。成员连接邮箱时自行填写邮箱地址和密码或授权码。",
+      },
+    },
+    fields: {
+      enabled: {
+        title: "启用",
+        description: "成员可以通过这个服务商连接新的邮箱。",
+      },
+      clientId: {
+        title: "客户端 ID",
+      },
+      clientSecret: {
+        title: "客户端密钥",
+        description: "加密保存。编辑时留空即保留当前密钥。",
+      },
+      scopes: {
+        title: "授权范围",
+        description: "代替默认值申请的 OAuth 授权范围。",
+      },
+      pushTopicName: {
+        title: "Pub/Sub 主题",
+        description: "用于实时同步的 Google Cloud Pub/Sub 主题，如 projects/<project>/topics/<topic>。同时需要设置推送 Webhook 地址。",
+      },
+      tenant: {
+        title: "租户",
+        description: "common、organizations 或你的目录（租户）ID。",
+      },
+      imapHost: {
+        title: "IMAP 主机",
+      },
+      imapPort: {
+        title: "IMAP 端口",
+      },
+      imapSecure: {
+        title: "IMAP 直连 TLS",
+        description: "一开始就用 TLS 连接，通常是 993 端口。",
+      },
+      smtpHost: {
+        title: "SMTP 主机",
+      },
+      smtpPort: {
+        title: "SMTP 端口",
+      },
+      smtpSecure: {
+        title: "SMTP 直连 TLS",
+        description: "一开始就用 TLS 连接，通常是 465 端口。",
+      },
+      sentCopyMode: {
+        title: "已发送副本",
+        description: "server：邮件服务器保留已发送邮件。client：服务器不保留时，由应用把副本存到“已发送”文件夹。",
+      },
+      automaticSyncIntervalMs: {
+        title: "自动同步间隔（毫秒）",
+        description: "已连接邮箱多久同步一次，至少 60000。",
+      },
+      syncBatchSize: {
+        title: "每批同步邮件数",
+        description: "1 到 200。",
+      },
+      logRetentionDays: {
+        title: "日志保留天数",
+        description: "已完成的同步和发送记录保留多久，0 表示永久保留。",
+      },
+      oauthCallbackUrl: {
+        title: "OAuth 回调路径",
+        description: "Google 和 Microsoft 授权后返回的地址。在 config.yml 或 MAIL_OAUTH_CALLBACK_URL 中设置。",
+      },
+      oauthReturnUrl: {
+        title: "授权完成后的页面",
+        description: "成员连接邮箱后进入的页面。",
+      },
+      pushWebhookUrl: {
+        title: "推送 Webhook 地址",
+        description: "接收 Gmail 推送通知的公网地址。",
+      },
+      pushWebhookSecret: {
+        title: "推送 Webhook 密钥",
+        description: "用于确认推送通知来自你的 Pub/Sub 订阅。",
+      },
+      jobs: {
+        title: "任务配置",
+        description: "同步和定时发送使用的任务配置，留空则使用 jobs.default。",
+      },
+    },
+  },
 };
 
 export default zhCN;

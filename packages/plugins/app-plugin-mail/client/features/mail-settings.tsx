@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { ConfigSectionLink } from '../components/config-section-link.js';
 import { MailPageTabs } from '../components/mail-page-tabs.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
@@ -126,6 +127,9 @@ export function MailSettingsView<TExtra extends string>({
         actions={
           <>
             {headerActions}
+            <ConfigSectionLink section='mail'>
+              {t('configForms.links.configure')}
+            </ConfigSectionLink>
             <Button disabled={loading} onClick={refresh} variant='outline'>
               <RefreshCw
                 aria-hidden='true'

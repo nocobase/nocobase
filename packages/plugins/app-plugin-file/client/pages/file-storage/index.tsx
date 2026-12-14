@@ -7,6 +7,7 @@ import {
   FileStorageOverview,
   FileStorageDiskDetail,
   FileStorageRefreshButton,
+  FileStorageConfigLink,
 } from '@nocobase/app-plugin-file/client/page-kit';
 
 import { PageContainer } from '#components/page-container';
@@ -47,13 +48,18 @@ export default function FileStoragePage(): ReactElement {
         title={t('storage.title')}
         description={t('storage.description')}
         actions={
-          storage.data ? (
-            <FileStorageRefreshButton
-              onReload={storage.reload}
-              reloading={storage.loading}
-              t={t}
-            />
-          ) : undefined
+          <>
+            <FileStorageConfigLink section='drive'>
+              {t('configForms.links.configure')}
+            </FileStorageConfigLink>
+            {storage.data ? (
+              <FileStorageRefreshButton
+                onReload={storage.reload}
+                reloading={storage.loading}
+                t={t}
+              />
+            ) : null}
+          </>
         }
       />
       {storage.data ? (

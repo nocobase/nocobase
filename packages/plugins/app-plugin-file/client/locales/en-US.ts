@@ -265,4 +265,109 @@ export default {
   'files.status.uploading': 'Uploading',
   'files.status.pending': 'Pending',
   'files.status.error': 'Failed',
+  configForms: {
+    section: {
+      title: "File storage",
+      description: "Disks files are stored on, and the default disk for new uploads",
+      disks: "Storage disks",
+    },
+    links: {
+      configure: "Configure disks",
+    },
+    setDefault: "Set as default",
+    check: {
+      run: "Test connection",
+      pending: "This disk is not running yet. Test it after the restart that applies it.",
+      pendingNote: "Disks waiting for a restart can be tested once the restart applies them.",
+    },
+    variants: {
+      fs: {
+        title: "Local disk",
+        description: "A directory on the application server",
+        hint: "A disk added here stores files under storage/uploads/: give its location as a relative path such as storage/uploads/archive. Other directories can only be set in config.yml.",
+      },
+      s3: {
+        title: "Amazon S3 or compatible",
+        description: "Amazon S3, MinIO, Cloudflare R2 and other S3-compatible services",
+        hint: "Leave the access keys empty to use the AWS SDK default credential chain, such as the server’s IAM role. Set the endpoint only for an S3-compatible service.",
+      },
+      oss: {
+        title: "Alibaba Cloud OSS",
+        description: "Alibaba Cloud Object Storage Service",
+        hint: "Use an AccessKey pair, or set the credential provider to aliyun-ecs-ram-role to use the ECS instance’s RAM role, never both. The region always looks like oss-<region>, such as oss-cn-hangzhou.",
+      },
+    },
+    fields: {
+      default: {
+        title: "Default disk",
+        description: "Where new uploads are stored; existing files are not moved.",
+      },
+      visibility: {
+        title: "Visibility",
+        description: "private: downloads need sign-in and permission. public: files get public links.",
+      },
+      maxFileSizeMb: {
+        title: "Max file size (MB)",
+        description: "The largest file accepted on this disk.",
+      },
+      location: {
+        title: "Location",
+        description: "A relative path under storage/uploads/, such as storage/uploads/archive.",
+      },
+      url: {
+        title: "Public URL",
+        description: "Where public files are served from, when a web server serves this directory.",
+      },
+      bucket: {
+        title: "Bucket",
+      },
+      region: {
+        title: "Region",
+        description: "Such as us-east-1.",
+      },
+      ossRegion: {
+        title: "Region",
+        description: "Always oss-<region>, such as oss-cn-hangzhou.",
+      },
+      accessKeyId: {
+        title: "Access key ID",
+      },
+      secretAccessKey: {
+        title: "Secret access key",
+        description: "Stored encrypted. Leave both keys empty to use an IAM role.",
+      },
+      accessKeySecret: {
+        title: "AccessKey secret",
+        description: "Stored encrypted. Leave both keys empty when using an ECS RAM role.",
+      },
+      endpoint: {
+        title: "Endpoint",
+        description: "Only for an S3-compatible service, such as https://minio.example.com.",
+      },
+      cdnUrl: {
+        title: "CDN URL",
+        description: "A CDN in front of the bucket, used for public links.",
+      },
+      forcePathStyle: {
+        title: "Path-style URLs",
+        description: "Needed by some S3-compatible services, such as MinIO.",
+      },
+      domain: {
+        title: "Custom domain",
+        description: "An optional custom HTTPS domain bound to the bucket.",
+      },
+      internal: {
+        title: "Internal network",
+        description: "Reach OSS over the Alibaba Cloud internal network from ECS in the same region.",
+      },
+      credentialsProvider: {
+        title: "Credential provider",
+        description: "aliyun-ecs-ram-role uses the ECS instance’s RAM role instead of an AccessKey.",
+      },
+      roleName: {
+        title: "RAM role name",
+        description: "The ECS RAM role to use; empty uses the role attached to the instance.",
+      },
+    },
+  },
 };

@@ -671,6 +671,119 @@ const ownEnUS = {
     unknown:
       'The mail operation failed for an unexpected reason. Share the error code below with the mail administrator.',
   },
+  configForms: {
+    section: {
+      title: "Mailboxes",
+      description: "Mail Providers members connect their mailboxes through, and how mail is synchronized",
+      providers: "Mail Providers",
+    },
+    callback: {
+      title: "OAuth redirect URL",
+      description: "Register this URL with Google Cloud Console or Microsoft Entra ID before you add a Gmail or Microsoft 365 Provider.",
+    },
+    links: {
+      configure: "Configure Providers",
+      addProvider: "Add a Provider",
+    },
+    variants: {
+      gmail: {
+        title: "Gmail",
+        description: "Gmail or Google Workspace, through Google OAuth",
+        hint: "Create an OAuth client of type Web application in Google Cloud Console and add the OAuth redirect URL shown above the Providers to its Authorized redirect URIs. Then copy its client ID and client secret here.",
+      },
+      microsoft: {
+        title: "Microsoft 365",
+        description: "Exchange Online, through Microsoft Entra ID",
+        hint: "Register an application in Microsoft Entra ID, add the OAuth redirect URL shown above the Providers as a Web redirect URI, create a client secret, then copy the application (client) ID and the secret here.",
+      },
+      "imap-smtp": {
+        title: "IMAP / SMTP",
+        description: "Any mail service with IMAP and SMTP, such as a company mail server",
+        hint: "Only the server addresses are stored here, so no secret is needed. Members enter their own address and password or app password when they connect a mailbox.",
+      },
+    },
+    fields: {
+      enabled: {
+        title: "Enabled",
+        description: "Members can connect new mailboxes through this Provider.",
+      },
+      clientId: {
+        title: "Client ID",
+      },
+      clientSecret: {
+        title: "Client secret",
+        description: "Stored encrypted. When editing, leave it empty to keep the current secret.",
+      },
+      scopes: {
+        title: "Scopes",
+        description: "OAuth scopes to request instead of the defaults.",
+      },
+      pushTopicName: {
+        title: "Pub/Sub topic",
+        description: "The Google Cloud Pub/Sub topic for real-time sync, such as projects/<project>/topics/<topic>. Also set the push webhook URL.",
+      },
+      tenant: {
+        title: "Tenant",
+        description: "common, organizations, or your directory (tenant) ID.",
+      },
+      imapHost: {
+        title: "IMAP host",
+      },
+      imapPort: {
+        title: "IMAP port",
+      },
+      imapSecure: {
+        title: "IMAP over TLS",
+        description: "Connect with TLS from the start, usually on port 993.",
+      },
+      smtpHost: {
+        title: "SMTP host",
+      },
+      smtpPort: {
+        title: "SMTP port",
+      },
+      smtpSecure: {
+        title: "SMTP over TLS",
+        description: "Connect with TLS from the start, usually on port 465.",
+      },
+      sentCopyMode: {
+        title: "Sent copy",
+        description: "server: the mail server keeps sent mail. client: the application saves a copy to the Sent folder, for servers that do not.",
+      },
+      automaticSyncIntervalMs: {
+        title: "Automatic sync interval (ms)",
+        description: "How often connected mailboxes are synchronized; at least 60000.",
+      },
+      syncBatchSize: {
+        title: "Messages per sync batch",
+        description: "From 1 to 200.",
+      },
+      logRetentionDays: {
+        title: "Log retention (days)",
+        description: "How long finished sync runs and sends are kept; 0 keeps them forever.",
+      },
+      oauthCallbackUrl: {
+        title: "OAuth redirect URL path",
+        description: "Where Google and Microsoft return after authorization. Set it in config.yml or with MAIL_OAUTH_CALLBACK_URL.",
+      },
+      oauthReturnUrl: {
+        title: "Page after authorization",
+        description: "Where members land after connecting a mailbox.",
+      },
+      pushWebhookUrl: {
+        title: "Push webhook URL",
+        description: "The public URL Gmail push notifications are delivered to.",
+      },
+      pushWebhookSecret: {
+        title: "Push webhook secret",
+        description: "Proves that push notifications come from your Pub/Sub subscription.",
+      },
+      jobs: {
+        title: "Jobs configuration",
+        description: "The jobs configuration synchronization and scheduled sends run on; empty follows jobs.default.",
+      },
+    },
+  },
 };
 
 const enUS: typeof ownEnUS & typeof pagesEnUS = { ...ownEnUS, ...pagesEnUS };

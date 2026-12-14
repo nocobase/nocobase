@@ -408,6 +408,150 @@ const jaJP: LocaleResource<typeof enUS> = {
     rowsPerPage: '1 ページの行数',
     selectedCount: '{{total}} 行中 {{selected}} 行を選択。',
   },
+  configForms: {
+    section: {
+      title: "通知チャネル",
+      description: "通知を送るチャネル。アプリ内の受信箱は組み込みです",
+      channels: "通知チャネル",
+    },
+    links: {
+      configure: "チャネルを設定",
+    },
+    builtIn: {
+      title: "組み込みのチャネル",
+      description: "常に利用できます。ここでは変更も削除もできません。",
+      protected: "組み込み・保護済み",
+      plugin: "プラグインが提供し、そのセクションで設定します",
+      view: "表示",
+    },
+    variants: {
+      email: {
+        title: "メール",
+        description: "システムのメール送信者で送信",
+        hint: "システムのメール送信者（mailers）から送信者を選びます。送信者の追加と変更はそのセクションで行い、このチャネルはそのひとつを参照するだけです。",
+      },
+      smtp: {
+        title: "SMTP",
+        description: "独自の SMTP サーバー",
+        hint: "独自の SMTP サーバーを使うチャネル向けです。複数の機能がメールを送るなら、共有のメール送信者を参照するメールチャネルをおすすめします。",
+      },
+      resend: {
+        title: "Resend",
+        description: "Resend のメール API",
+        hint: "Resend のダッシュボードで API キーを作成し、差出人アドレスのドメインを認証してください。",
+      },
+      sms: {
+        title: "SMS",
+        description: "Alibaba Cloud または Tencent Cloud の SMS",
+        hint: "サービスを選び、aliyun または tencent の下に認証情報を入力します。通知の種類ごとに承認済みテンプレートが必要です。templates.<kind>.templateId を設定し、templates.<kind>.params.<name> でテンプレートのパラメーターを埋めます。",
+      },
+      "feishu-webhook": {
+        title: "Feishu Webhook",
+        description: "Feishu のグループボット",
+        hint: "Feishu のグループにカスタムボットを追加し、Webhook URL を貼り付けます。署名検証がオンなら署名シークレットも設定します。",
+      },
+      "dingtalk-webhook": {
+        title: "DingTalk Webhook",
+        description: "DingTalk のグループロボット",
+        hint: "DingTalk のグループにカスタムロボットを追加し、Webhook URL を貼り付けます。ロボットが署名を使うなら署名シークレットも設定します。",
+      },
+      "wecom-webhook": {
+        title: "WeCom Webhook",
+        description: "WeCom のグループロボット",
+        hint: "WeCom でグループロボットを追加し、https://qyapi.weixin.qq.com/ で始まる Webhook URL を貼り付けます。",
+      },
+    },
+    fields: {
+      enabled: {
+        title: "有効",
+        description: "このチャネルで通知を送ります。",
+      },
+      mailer: {
+        title: "メール送信者",
+        description: "このチャネルが使うシステムのメール送信者の項目。",
+      },
+      from: {
+        title: "差出人",
+        description: "例: NocoBase <noreply@example.com>。",
+      },
+      replyTo: {
+        title: "返信先",
+      },
+      host: {
+        title: "SMTP ホスト",
+      },
+      port: {
+        title: "SMTP ポート",
+      },
+      secure: {
+        title: "最初から TLS",
+        description: "最初から TLS で接続します。通常はポート 465 です。",
+      },
+      authUser: {
+        title: "ユーザー名",
+      },
+      authPass: {
+        title: "パスワード",
+        description: "暗号化して保存します。編集時に空のままにすると現在の値を保持します。",
+      },
+      apiKey: {
+        title: "API キー",
+        description: "暗号化して保存します。編集時に空のままにすると現在の値を保持します。",
+      },
+      service: {
+        title: "SMS サービス",
+        description: "aliyun または tencent。対応する認証情報を入力します。",
+      },
+      signName: {
+        title: "署名",
+        description: "承認済みの SMS 署名。",
+      },
+      templateId: {
+        title: "テンプレート ID",
+        description: "この種類の通知に使う承認済みテンプレート。",
+      },
+      templateParam: {
+        title: "テンプレートのパラメーター",
+        description: "通知の値でテンプレートのパラメーターを埋めます。",
+      },
+      aliyunAccessKeyId: {
+        title: "Alibaba Cloud AccessKey ID",
+      },
+      aliyunAccessKeySecret: {
+        title: "Alibaba Cloud AccessKey シークレット",
+      },
+      aliyunEndpoint: {
+        title: "Alibaba Cloud エンドポイント",
+      },
+      aliyunRegionId: {
+        title: "Alibaba Cloud リージョン",
+      },
+      tencentSecretId: {
+        title: "Tencent Cloud SecretId",
+      },
+      tencentSecretKey: {
+        title: "Tencent Cloud SecretKey",
+      },
+      tencentSdkAppId: {
+        title: "SMS SdkAppId",
+        description: "Tencent Cloud コンソールの SMS アプリケーション ID。",
+      },
+      tencentEndpoint: {
+        title: "Tencent Cloud エンドポイント",
+      },
+      tencentRegion: {
+        title: "Tencent Cloud リージョン",
+      },
+      webhookUrl: {
+        title: "Webhook URL",
+        description: "ボットのトークンを含むため暗号化して保存します。",
+      },
+      secret: {
+        title: "署名シークレット",
+        description: "ボットが署名を検証する場合のみ。",
+      },
+    },
+  },
 };
 
 export default jaJP;

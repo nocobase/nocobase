@@ -272,6 +272,111 @@ const jaJP: LocaleResource<typeof enUS> = {
   'files.status.uploading': 'アップロード中',
   'files.status.pending': '保留中',
   'files.status.error': '失敗しました',
+  configForms: {
+    section: {
+      title: "ファイルストレージ",
+      description: "ファイルを保存するディスクと、新しいアップロードの既定ディスク",
+      disks: "ストレージディスク",
+    },
+    links: {
+      configure: "ディスクを設定",
+    },
+    setDefault: "既定にする",
+    check: {
+      run: "接続をテスト",
+      pending: "このディスクはまだ動作していません。適用する再起動の後にテストしてください。",
+      pendingNote: "再起動待ちのディスクは、再起動で適用された後にテストできます。",
+    },
+    variants: {
+      fs: {
+        title: "ローカルディスク",
+        description: "アプリケーションサーバー上のディレクトリ",
+        hint: "ここで追加するディスクは storage/uploads/ の下にファイルを保存します。場所は storage/uploads/archive のような相対パスで指定します。ほかのディレクトリは config.yml でのみ設定できます。",
+      },
+      s3: {
+        title: "Amazon S3 または互換サービス",
+        description: "Amazon S3、MinIO、Cloudflare R2 などの S3 互換サービス",
+        hint: "アクセスキーを空にすると、サーバーの IAM ロールなど AWS SDK の既定の認証情報チェーンを使います。エンドポイントは S3 互換サービスの場合だけ設定します。",
+      },
+      oss: {
+        title: "Alibaba Cloud OSS",
+        description: "Alibaba Cloud オブジェクトストレージサービス",
+        hint: "AccessKey を使うか、認証情報プロバイダーを aliyun-ecs-ram-role にして ECS インスタンスの RAM ロールを使います。両方は使えません。リージョンは常に oss-cn-hangzhou のような oss-<region> 形式です。",
+      },
+    },
+    fields: {
+      default: {
+        title: "既定のディスク",
+        description: "新しくアップロードされたファイルの保存先。既存のファイルは移動しません。",
+      },
+      visibility: {
+        title: "公開範囲",
+        description: "private: ダウンロードにはサインインと権限が必要です。public: ファイルに公開リンクが付きます。",
+      },
+      maxFileSizeMb: {
+        title: "最大ファイルサイズ（MB）",
+        description: "このディスクで受け付ける最大のファイル。",
+      },
+      location: {
+        title: "場所",
+        description: "storage/uploads/ の下の相対パス（例: storage/uploads/archive）。",
+      },
+      url: {
+        title: "公開 URL",
+        description: "Web サーバーがこのディレクトリを直接配信する場合の、公開ファイルの URL。",
+      },
+      bucket: {
+        title: "バケット",
+      },
+      region: {
+        title: "リージョン",
+        description: "例: us-east-1。",
+      },
+      ossRegion: {
+        title: "リージョン",
+        description: "常に oss-<region> 形式（例: oss-cn-hangzhou）。",
+      },
+      accessKeyId: {
+        title: "アクセスキー ID",
+      },
+      secretAccessKey: {
+        title: "シークレットアクセスキー",
+        description: "暗号化して保存します。IAM ロールを使うなら両方のキーを空にします。",
+      },
+      accessKeySecret: {
+        title: "AccessKey シークレット",
+        description: "暗号化して保存します。ECS RAM ロールを使うなら両方のキーを空にします。",
+      },
+      endpoint: {
+        title: "エンドポイント",
+        description: "S3 互換サービスの場合のみ（例: https://minio.example.com）。",
+      },
+      cdnUrl: {
+        title: "CDN URL",
+        description: "公開リンクに使う、バケットの前段の CDN。",
+      },
+      forcePathStyle: {
+        title: "パス形式の URL",
+        description: "MinIO など一部の S3 互換サービスで必要です。",
+      },
+      domain: {
+        title: "カスタムドメイン",
+        description: "バケットに割り当てた任意の HTTPS カスタムドメイン。",
+      },
+      internal: {
+        title: "内部ネットワーク",
+        description: "同じリージョンの ECS から Alibaba Cloud の内部ネットワーク経由で OSS に接続します。",
+      },
+      credentialsProvider: {
+        title: "認証情報プロバイダー",
+        description: "aliyun-ecs-ram-role は AccessKey の代わりに ECS インスタンスの RAM ロールを使います。",
+      },
+      roleName: {
+        title: "RAM ロール名",
+        description: "使用する ECS RAM ロール。空ならインスタンスに割り当てられたロールを使います。",
+      },
+    },
+  },
 };
 
 export default jaJP;
