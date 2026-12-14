@@ -2546,3 +2546,44 @@ it('shows a registered variant icon and summary on the rows of a shared entry ca
   )!;
   expect(within(texts).queryByTestId('bot-icon')).toBeNull();
 });
+
+it('previews a logo config.yml sets as one path, and turns the default watermark off for it', async () => {
+  const empty = CLIENT_ITEMS.map((leaf) =>
+    leaf.path === 'client.app.title' ? leaf : { ...leaf, value: null },
+  );
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [
+              ...ITEMS,
+              ...empty,
+              // One path for every variant: the list has the parent alone, without its four fields.
+              item('client.app.logo', {
+                value: '/assets/custom-logo.svg',
+                source: 'deployment',
+                sourceName: 'config.yml',
+              }),
+            ],
+            meta: meta(),
+          }
+        : defaultHandler(call),
+    '/?section=client',
+  );
+  const preview = await screen.findByRole('figure', { name: 'Live preview' });
+  expect(preview.querySelector('img')).toHaveAttribute(
+    'src',
+    '/assets/custom-logo.svg',
+  );
+  expect(preview.querySelector('[data-preview-watermark]')).toBeNull();
+  expect(
+    screen.getByRole('switch', { name: 'Show the brand watermark' }),
+  ).not.toBeChecked();
+  // The setting itself stays listed with the other settings.
+  expect(rowNow('client.app.logo')).not.toBeNull();
+  await userEvent.click(screen.getByRole('radio', { name: /^Dark/u }));
+  expect(preview.querySelector('img')).toHaveAttribute(
+    'src',
+    '/assets/custom-logo.svg',
+  );
+});

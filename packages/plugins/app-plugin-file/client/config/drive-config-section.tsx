@@ -12,7 +12,13 @@ import type {
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckCircle2, CircleAlert, Star, Stethoscope } from 'lucide-react';
-import { useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import type { CheckResult } from '../../shared/storage.js';
 import { FILE_STORAGE_CHECK } from '../../shared/storage-access.js';
@@ -20,21 +26,34 @@ import { Button } from '../components/ui/button.js';
 import { FILE_NAMESPACE } from '../namespace.js';
 import { DRIVE_DISKS_PATH } from './register.js';
 
-type Check = (
+type Check =
   | { readonly state: 'running' }
   | { readonly state: 'done'; readonly result: CheckResult }
-  | { readonly state: 'error' }
-) & {
-  /** The disk's settings the check ran against; another value means another disk, never checked. */
-  readonly settings: string;
-  readonly request: number;
-};
+  | { readonly state: 'error' };
 
-/** A disk's settings as one comparable value. */
-const settingsOf = (entry: ConfigNamedEntryRowInput): string =>
-  JSON.stringify(
-    Object.entries(entry.values).sort(([a], [b]) => a.localeCompare(b)),
-  );
+/**
+ * Results by disk, valid for the configuration revision they were taken at. A secret such as a rotated access key is
+ * listed as `[redacted]` before and after, so no visible value tells that the disk changed; the revision does.
+ */
+interface Checks {
+  readonly revision: string;
+  readonly byDisk: Readonly<Record<string, Check>>;
+}
+
+/** Disks with a setting saved, or removed, and waiting for a restart: what runs is not what the card shows. */
+function waitingDisks(
+  items: ConfigSectionComponentProps['items'],
+): ReadonlySet<string> {
+  const prefix = `${DRIVE_DISKS_PATH}.`;
+  const names = new Set<string>();
+  for (const item of items)
+    if (
+      item.path.startsWith(prefix) &&
+      (item.status === 'pendingRestart' || item.pendingValue !== undefined)
+    )
+      names.add(item.path.slice(prefix.length).split('.')[0]);
+  return names;
+}
 
 /** The value a setting has once a waiting restart applies, or its draft. */
 function chosen(props: ConfigSectionComponentProps, path: string): unknown {
@@ -48,11 +67,40 @@ function chosen(props: ConfigSectionComponentProps, path: string): unknown {
 export default function DriveConfigSection(
   props: ConfigSectionComponentProps,
 ): ReactElement {
-  const { section, items, namedEntries, ui, canEdit, onDraft } = props;
+  const { section, items, namedEntries, ui, canEdit, onDraft, meta } = props;
   const { t } = useTranslation(FILE_NAMESPACE);
   const api = useApiClient();
   const { can: canCheck } = useCan(FILE_STORAGE_CHECK);
-  const [checks, setChecks] = useState<Readonly<Record<string, Check>>>({});
+  const { store, deployment, env } = meta.revision;
+  const revision = `${store}/${deployment}/${env}`;
+  const [checks, setChecks] = useState<Checks>({ revision, byDisk: {} });
+  // Results taken at another revision are gone, and answers still on their way are dropped.
+  const byDisk = checks.revision === revision ? checks.byDisk : {};
+  const waiting = waitingDisks(items);
+  const waitingKey = [...waiting].sort().join('\u0000');
+  // The request each disk's result may still come from; a waiting disk's is forgotten, so its answer is dropped.
+  const latest = useRef(new Map<string, number>());
+  const currentRevision = useRef(revision);
+  useEffect(() => {
+    currentRevision.current = revision;
+    latest.current.clear();
+  }, [revision]);
+  // A disk that starts waiting loses its result at once, so it does not come back when the restart applies its new
+  // settings at the same revision; its request still on its way is forgotten too.
+  const [seenWaiting, setSeenWaiting] = useState(waitingKey);
+  if (seenWaiting !== waitingKey) {
+    setSeenWaiting(waitingKey);
+    setChecks((previous) => ({
+      revision: previous.revision,
+      byDisk: Object.fromEntries(
+        Object.entries(previous.byDisk).filter(([name]) => !waiting.has(name)),
+      ),
+    }));
+  }
+  useEffect(() => {
+    for (const name of waitingKey ? waitingKey.split('\u0000') : [])
+      latest.current.delete(name);
+  }, [waitingKey]);
   const disks = namedEntries.find((group) => group.path === DRIVE_DISKS_PATH);
   const defaultPath = `${section}.default`;
   const defaultItem = items.find((item) => item.path === defaultPath);
@@ -75,37 +123,41 @@ export default function DriveConfigSection(
   const check = async (entry: ConfigNamedEntryRowInput) => {
     const { name } = entry;
     const request = ++requests.current;
-    const settings = settingsOf(entry);
-    const finish = (next: Check) =>
-      // An answer for an older request, or for settings changed since, is dropped.
-      setChecks((previous) =>
-        previous[name]?.request === request
-          ? { ...previous, [name]: next }
-          : previous,
-      );
-    setChecks((previous) => ({
-      ...previous,
-      [name]: { state: 'running', settings, request },
-    }));
+    const startedAt = revision;
+    latest.current.set(name, request);
+    const record = (next: Check) =>
+      setChecks((previous) => ({
+        revision: startedAt,
+        byDisk: {
+          ...(previous.revision === startedAt ? previous.byDisk : {}),
+          [name]: next,
+        },
+      }));
+    // An answer counts only while it is the disk's latest request at the revision it was sent at.
+    const finish = (next: Check) => {
+      if (
+        latest.current.get(name) === request &&
+        currentRevision.current === startedAt
+      )
+        record(next);
+    };
+    record({ state: 'running' });
     try {
       const response = await api.request<{ data: CheckResult }>({
         method: 'POST',
         path: `/file/disks/${encodeURIComponent(name)}/check`,
       });
-      finish({ state: 'done', result: response.data, settings, request });
+      finish({ state: 'done', result: response.data });
     } catch {
-      finish({ state: 'error', settings, request });
+      finish({ state: 'error' });
     }
   };
 
   const renderActions = (entry: ConfigNamedEntryRowInput): ReactNode => {
     if (entry.removing) return null;
-    const recorded = checks[entry.name];
-    // A result stands for the running disk with these settings only: not once they change or wait for a restart.
+    // A disk waiting for a restart is not what runs: no result stands for it.
     const status =
-      recorded && !entry.pending && recorded.settings === settingsOf(entry)
-        ? recorded
-        : undefined;
+      entry.pending || waiting.has(entry.name) ? undefined : byDisk[entry.name];
     return (
       <>
         {status && status.state !== 'running' && (

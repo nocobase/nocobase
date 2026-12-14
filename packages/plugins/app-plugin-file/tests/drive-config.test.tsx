@@ -92,15 +92,20 @@ const ROWS = [
   row('archive', { pending: true }),
   row('old', { removing: true }),
 ];
+interface Listed {
+  readonly rows: readonly ConfigNamedEntryRowInput[];
+  /** Disks with a leaf saved and waiting for a restart, as the list reports them. */
+  readonly waiting?: readonly string[];
+  readonly revision?: string;
+}
 const Rows = createContext<readonly ConfigNamedEntryRowInput[]>(ROWS);
-/** How a test changes the card's rows, as a reload would; set once the harness mounts. */
-const harness: {
-  setRows: (rows: readonly ConfigNamedEntryRowInput[]) => void;
-} = { setRows: () => undefined };
-const setRows = (rows: readonly ConfigNamedEntryRowInput[]) =>
-  harness.setRows(rows);
+/** How a test reloads the list, as the page does after a save or a refresh; set once the harness mounts. */
+const harness: { reload: (listed: Listed) => void } = {
+  reload: () => undefined,
+};
+const reload = (listed: Listed) => harness.reload(listed);
 
-/** The page's entry card, reduced to the row actions the panel adds; a test changes its rows as a reload would. */
+/** The page's entry card, reduced to the row actions the panel adds. */
 function Card({ renderActions }: ConfigNamedEntriesCardProps) {
   return (
     <ul>
@@ -114,13 +119,30 @@ function Card({ renderActions }: ConfigNamedEntriesCardProps) {
 }
 
 function Harness(props: ConfigSectionComponentProps) {
-  const [shown, setShown] = useState<readonly ConfigNamedEntryRowInput[]>(ROWS);
+  const [listed, setListed] = useState<Listed>({ rows: ROWS });
   useEffect(() => {
-    harness.setRows = setShown;
+    harness.reload = setListed;
   }, []);
+  const waiting = (listed.waiting ?? []).map(
+    (name) =>
+      ({
+        path: `drive.disks.${name}.credentials.accessKeyId`,
+        value: '[redacted]',
+        pendingValue: '[redacted]',
+        status: 'pendingRestart',
+      }) as ConfigItemView,
+  );
+  const revision = listed.revision ?? '1';
   return (
-    <Rows.Provider value={shown}>
-      <DriveConfigSection {...props} />
+    <Rows.Provider value={listed.rows}>
+      <DriveConfigSection
+        {...props}
+        items={[...props.items, ...waiting]}
+        meta={{
+          ...props.meta,
+          revision: { store: revision, deployment: 'd', env: 'e' },
+        }}
+      />
     </Rows.Provider>
   );
 }
@@ -140,6 +162,7 @@ async function renderPanel(
       { path: 'drive.default', value: 'local', actions: ['set'] },
     ] as ConfigItemView[],
     namedEntries: [DISKS],
+    meta: { revision: { store: '1', deployment: 'd', env: 'e' } },
     canEdit: true,
     drafts: {},
     onDraft,
@@ -290,7 +313,15 @@ describe('drive in Application configuration', () => {
     );
   });
 
-  it('drops a result once the disk it was for changes, waits for a restart, or the answer arrives late', async () => {
+  /** An S3 disk whose access key is rotated: the list shows the same `[redacted]` values before and after. */
+  const S3 = row('local', {
+    variant: 's3',
+    values: { bucket: 'assets', 'credentials.accessKeyId': '[redacted]' },
+  });
+
+  async function rotation() {
+    let answer: (() => void) | undefined;
+    let defer = false;
     const ok = (disk: string) =>
       json({
         data: {
@@ -300,37 +331,77 @@ describe('drive in Application configuration', () => {
           steps: [],
         },
       });
-    let defer = false;
-    let late: (() => void) | undefined;
-    const { entry } = await renderPanel({}, (disk) =>
+    const panel = await renderPanel({}, (disk) =>
       defer
-        ? new Promise<Response>((resolve) => (late = () => resolve(ok(disk))))
+        ? new Promise<Response>((resolve) => (answer = () => resolve(ok(disk))))
         : ok(disk),
     );
-    const check = () =>
-      userEvent.click(
-        entry('local').getByRole('button', { name: 'Check local' }),
-      );
-    await check();
+    act(() => reload({ rows: [S3] }));
+    return {
+      ...panel,
+      run: async (deferred: boolean) => {
+        defer = deferred;
+        await userEvent.click(
+          panel.entry('local').getByRole('button', { name: 'Check local' }),
+        );
+      },
+      answer: () => act(async () => answer?.()),
+    };
+  }
+
+  it('drops a result once a rotated key is saved, and does not bring it back after the restart', async () => {
+    const { entry, run } = await rotation();
+    await run(false);
     expect(await entry('local').findByRole('status')).toHaveTextContent(
       'Read and write OK',
     );
-    // Another location saved online and waiting for a restart: the result was for the old one.
-    const moved = { location: 'storage/uploads/two' };
-    act(() => setRows([row('local', { values: moved, pending: true })]));
-    expect(entry('local').queryByRole('status')).toBe(null);
-    // Once the restart applies it, the disk has not been checked yet.
-    act(() => setRows([row('local', { values: moved })]));
-    expect(entry('local').queryByRole('status')).toBe(null);
-    // An answer that arrives after the settings changed again is not shown either.
-    defer = true;
-    await check();
+    // The new key is saved: a new revision, the disk waiting for a restart.
     act(() =>
-      setRows([
-        row('local', { values: { location: 'storage/uploads/three' } }),
-      ]),
+      reload({
+        rows: [{ ...S3, pending: true }],
+        waiting: ['local'],
+        revision: '2',
+      }),
     );
-    await act(async () => late?.());
+    expect(entry('local').queryByRole('status')).toBe(null);
+    // The restart applies it; the values read the same, but the disk has not been checked with the new key.
+    act(() => reload({ rows: [S3], revision: '2' }));
+    expect(entry('local').queryByRole('status')).toBe(null);
+  });
+
+  it('drops an answer that arrives after a rotated key was saved, before or after the restart', async () => {
+    const { entry, run, answer } = await rotation();
+    await run(true);
+    act(() =>
+      reload({
+        rows: [{ ...S3, pending: true }],
+        waiting: ['local'],
+        revision: '2',
+      }),
+    );
+    await answer();
+    expect(entry('local').queryByRole('status')).toBe(null);
+    act(() => reload({ rows: [S3], revision: '2' }));
+    expect(entry('local').queryByRole('status')).toBe(null);
+  });
+
+  it('forgets a disk that starts waiting for a restart, even at the same revision, and one being removed', async () => {
+    const { entry, run, answer } = await rotation();
+    await run(true);
+    act(() => reload({ rows: [{ ...S3, pending: true }], waiting: ['local'] }));
+    await answer();
+    act(() => reload({ rows: [S3] }));
+    expect(entry('local').queryByRole('status')).toBe(null);
+    await run(false);
+    expect(await entry('local').findByRole('status')).toBeVisible();
+    act(() =>
+      reload({
+        rows: [{ ...S3, removing: true }],
+        waiting: ['local'],
+        revision: '3',
+      }),
+    );
+    expect(entry('local').queryAllByRole('button')).toHaveLength(0);
     expect(entry('local').queryByRole('status')).toBe(null);
   });
 

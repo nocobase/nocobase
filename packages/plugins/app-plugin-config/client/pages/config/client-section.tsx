@@ -148,12 +148,19 @@ export default function ClientSection(
   // What the Default template's shell uses while a setting is empty: the first preset the server allows, the watermark
   // unless a logo of the application's own replaces the NocoBase mark, and each logo falling back as the shell's do.
   const defaultTheme = themes[0] ?? 'default';
-  const logo = resolveLogo({
-    light: text(logos.light.value),
-    dark: text(logos.dark.value),
-    mark: text(logos.mark.value),
-    markDark: text(logos.markDark.value),
-  });
+  // `client.app.logo` may be one path for every variant, which config.yml sets as a string; the list then has that
+  // setting alone, listed below with the other settings.
+  const single = text(field('app.logo').value);
+  const logo = resolveLogo(
+    single
+      ? { light: single, dark: single, mark: single, markDark: single }
+      : {
+          light: text(logos.light.value),
+          dark: text(logos.dark.value),
+          mark: text(logos.mark.value),
+          markDark: text(logos.markDark.value),
+        },
+  );
   const showsWatermark =
     typeof watermark.value === 'boolean' ? watermark.value : !logo;
   const rest = props.items.filter(
