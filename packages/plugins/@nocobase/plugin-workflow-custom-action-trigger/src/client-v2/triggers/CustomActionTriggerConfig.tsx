@@ -74,7 +74,9 @@ function TriggerRolesField() {
     <Form.Item
       name={['config', 'triggerRoles']}
       label={t('Allowed roles')}
-      extra={t('Leave empty to allow everyone to trigger this workflow.')}
+      extra={t(
+        'Leave empty to allow everyone to trigger this workflow. The root role can always trigger this workflow.',
+      )}
     >
       <RemoteSelect<{ name: string; title?: string }>
         mode="multiple"
