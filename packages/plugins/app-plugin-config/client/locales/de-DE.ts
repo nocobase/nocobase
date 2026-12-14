@@ -421,6 +421,8 @@ const deDE: ConfigClientResource = {
     },
   },
   clientPanel: {
+    shorthand:
+      'In config.yml als einzelner Wert {{path}} festgelegt; ändern Sie ihn in der Liste unten.',
     preview: {
       label: 'Live-Vorschau',
       unsaved: 'Enthält ungespeicherte Änderungen',

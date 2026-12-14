@@ -2346,6 +2346,65 @@ it('edits the client section in its own panel, previewing every unsaved change, 
   );
 });
 
+it('keeps a cleared title empty while config.yml has one, and drops the stored title only on an explicit reset', async () => {
+  const overridden = CLIENT_ITEMS.map((leaf) =>
+    leaf.path === 'client.app.title'
+      ? {
+          ...leaf,
+          value: 'Acme Cloud',
+          source: 'store' as const,
+          baseValue: 'NocoBase',
+          baseSource: {
+            source: 'deployment' as const,
+            sourceName: 'config.yml',
+          },
+          actions: ['set', 'reset'] as ConfigItem['actions'],
+        }
+      : leaf,
+  );
+  const api = await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? { data: [...ITEMS, ...overridden], meta: meta() }
+        : defaultHandler(call),
+    '/?section=client',
+  );
+  const title = await screen.findByRole('textbox', {
+    name: 'Application title',
+  });
+  await userEvent.clear(title);
+  // Cleared to retype, not back to config.yml's title.
+  expect(title).toHaveValue('');
+  await userEvent.type(title, 'Acme');
+  expect(title).toHaveValue('Acme');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Reset to default: Application title' }),
+  );
+  expect(title).toHaveValue('NocoBase');
+  expect(
+    screen.queryByRole('button', {
+      name: 'Reset to default: Application title',
+    }),
+  ).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: /Check and save/u }),
+  );
+  const dialog = within(await screen.findByRole('dialog'));
+  await userEvent.click(await dialog.findByRole('button', { name: 'Save' }));
+  await vi.waitFor(() =>
+    expect(
+      api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.method === 'PATCH' && !isDryRun(call)),
+    ).toHaveLength(1),
+  );
+  const saved = api.mock.calls
+    .map(([call]) => call)
+    .filter((call) => call.method === 'PATCH')
+    .at(-1)!;
+  expect(changesOf(saved)).toEqual([{ op: 'unset', path: 'client.app.title' }]);
+});
+
 it('disables every control of the client panel for a caller who cannot change settings', async () => {
   permission.canUpdate = false;
   await renderPage(
@@ -2476,6 +2535,15 @@ it('previews the shell as the template shows empty settings: the first preset, t
   expect(
     screen.getByRole('switch', { name: 'Show the brand watermark' }),
   ).toBeChecked();
+  // An address the shell would not load, such as one with no leading slash or blanks only, is no logo of its own.
+  for (const value of ['mark.svg', '   ', '//cdn.example.com/mark.svg']) {
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Logo mark (light mode)' }),
+      { target: { value } },
+    );
+    expect(preview.querySelector('img')).toBeNull();
+    expect(preview.querySelector('[data-preview-watermark]')).not.toBeNull();
+  }
   // A mark alone stands in for the main logo too, and a logo of its own turns the watermark off.
   fireEvent.change(
     screen.getByRole('textbox', { name: 'Logo mark (light mode)' }),
@@ -2548,7 +2616,9 @@ it('shows a registered variant icon and summary on the rows of a shared entry ca
 });
 
 it('previews a logo config.yml sets as one path, and turns the default watermark off for it', async () => {
-  const empty = CLIENT_ITEMS.map((leaf) =>
+  const empty = CLIENT_ITEMS.filter(
+    (leaf) => leaf.path !== 'client.layout.sidebarFooter.title',
+  ).map((leaf) =>
     leaf.path === 'client.app.title' ? leaf : { ...leaf, value: null },
   );
   await renderPage(
@@ -2564,6 +2634,12 @@ it('previews a logo config.yml sets as one path, and turns the default watermark
                 source: 'deployment',
                 sourceName: 'config.yml',
               }),
+              item('client.layout.sidebarFooter', {
+                type: 'boolean',
+                value: false,
+                source: 'deployment',
+                sourceName: 'config.yml',
+              }),
             ],
             meta: meta(),
           }
@@ -2575,6 +2651,17 @@ it('previews a logo config.yml sets as one path, and turns the default watermark
     'src',
     '/assets/custom-logo.svg',
   );
+  // No empty, unexplained fields for the parts config.yml does not have: a note points at the setting below.
+  expect(
+    screen.queryByRole('textbox', { name: 'Logo (light mode)' }),
+  ).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+  for (const path of ['client.app.logo', 'client.layout.sidebarFooter'])
+    expect(
+      screen.getByText(
+        `config.yml sets ${path} as a single value; change it in the list below.`,
+      ),
+    ).toBeVisible();
   expect(preview.querySelector('[data-preview-watermark]')).toBeNull();
   expect(
     screen.getByRole('switch', { name: 'Show the brand watermark' }),

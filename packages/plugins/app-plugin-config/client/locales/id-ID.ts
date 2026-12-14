@@ -406,6 +406,8 @@ const idID: ConfigClientResource = {
     },
   },
   clientPanel: {
+    shorthand:
+      'Ditetapkan di config.yml sebagai satu nilai {{path}}; ubah di daftar di bawah.',
     preview: {
       label: 'Pratinjau langsung',
       unsaved: 'Termasuk perubahan yang belum disimpan',

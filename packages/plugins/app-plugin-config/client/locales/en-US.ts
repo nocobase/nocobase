@@ -409,6 +409,8 @@ const enUS = {
     },
   },
   clientPanel: {
+    shorthand:
+      'config.yml sets {{path}} as a single value; change it in the list below.',
     preview: {
       label: 'Live preview',
       unsaved: 'Includes unsaved changes',

@@ -417,6 +417,8 @@ const viVN: ConfigClientResource = {
     },
   },
   clientPanel: {
+    shorthand:
+      'Được đặt trong config.yml dưới dạng một giá trị duy nhất {{path}}; hãy thay đổi trong danh sách bên dưới.',
     preview: {
       label: 'Xem trước trực tiếp',
       unsaved: 'Bao gồm thay đổi chưa lưu',

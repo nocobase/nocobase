@@ -14,6 +14,7 @@ import {
   Box,
   Lock,
   Monitor,
+  RotateCcw,
   Moon,
   Settings,
   Sun,
@@ -27,6 +28,7 @@ import {
 } from 'react';
 
 import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 
@@ -69,6 +71,8 @@ interface Field {
   readonly editable: boolean;
   readonly draft: ConfigDraft | undefined;
   readonly set: (next: unknown) => void;
+  /** Drops the stored value for the one config.yml or the defaults give; undefined when there is nothing to drop. */
+  readonly reset: (() => void) | undefined;
 }
 
 const isEmpty = (value: unknown) =>
@@ -91,25 +95,41 @@ function useFields(
           ? item?.baseValue
           : original;
     const editable = props.canEdit && !!item?.actions.includes('set');
+    const resettable =
+      editable && item?.source === 'store' && item.actions.includes('reset');
     const set = (next: unknown) => {
       if (!item) return;
-      // Back to the value in use is no change; clearing a stored value returns to the value without the store.
+      // Back to the value in use is no change. Clearing a stored value returns to the value without the store only
+      // when that is empty too: were it config.yml's, the field would show it again while the user is retyping.
       if (Object.is(next, original) || (isEmpty(next) && isEmpty(original)))
         props.onDraft(path, undefined);
-      else if (
-        isEmpty(next) &&
-        item.source === 'store' &&
-        item.actions.includes('reset')
-      )
+      else if (isEmpty(next) && resettable && isEmpty(item.baseValue))
         props.onDraft(path, { op: 'unset' });
       else props.onDraft(path, { op: 'set', value: next });
     };
-    return { path, item, value, editable, draft, set };
+    const reset =
+      resettable && draft?.op !== 'unset'
+        ? () => props.onDraft(path, { op: 'unset' })
+        : undefined;
+    return { path, item, value, editable, draft, set, reset };
   };
 }
 
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
+
+/**
+ * A logo or icon address the shell would show, by the Default template's rule (`imageUrl` in its
+ * `client/lib/shell-config.ts`): a path served by the application, an `http(s)` URL or an inline image.
+ */
+function imageUrl(value: unknown): string {
+  const url = text(value).trim();
+  return /^\/(?!\/)/u.test(url) ||
+    /^https?:\/\//iu.test(url) ||
+    /^data:image\//iu.test(url)
+    ? url
+    : '';
+}
 
 /** The color scheme a `system` choice shows on this browser. */
 function useSystemDark(): boolean {
@@ -150,17 +170,24 @@ export default function ClientSection(
   const defaultTheme = themes[0] ?? 'default';
   // `client.app.logo` may be one path for every variant, which config.yml sets as a string; the list then has that
   // setting alone, listed below with the other settings.
-  const single = text(field('app.logo').value);
+  const logoShorthand = field('app.logo');
+  const single = imageUrl(logoShorthand.value);
   const logo = resolveLogo(
     single
       ? { light: single, dark: single, mark: single, markDark: single }
       : {
-          light: text(logos.light.value),
-          dark: text(logos.dark.value),
-          mark: text(logos.mark.value),
-          markDark: text(logos.markDark.value),
+          light: imageUrl(logos.light.value),
+          dark: imageUrl(logos.dark.value),
+          mark: imageUrl(logos.mark.value),
+          markDark: imageUrl(logos.markDark.value),
         },
   );
+  // config.yml may set either as one value, such as `logo: /logo.svg` or `sidebarFooter: false`: the list then has
+  // that setting alone, listed below, and none of the fields these controls edit.
+  const hasLogoFields = LOGOS.some((name) => logos[name].item);
+  const footerFields = [footerTitle, footerSubtitle, footerHref];
+  const footerShorthand = field('layout.sidebarFooter');
+  const hasFooterFields = footerFields.some((footer) => footer.item);
   const showsWatermark =
     typeof watermark.value === 'boolean' ? watermark.value : !logo;
   const rest = props.items.filter(
@@ -177,8 +204,8 @@ export default function ClientSection(
         theme={text(theme.value) || defaultTheme}
         sidebar={text(sidebar.value) || 'sidebar'}
         entry={text(entry.value) || 'sidebar'}
-        footerTitle={text(footerTitle.value)}
-        footerSubtitle={text(footerSubtitle.value)}
+        footerTitle={text(footerTitle.value).trim()}
+        footerSubtitle={text(footerSubtitle.value).trim()}
         watermark={showsWatermark}
         logo={logo}
         unsaved={unsaved}
@@ -208,20 +235,26 @@ export default function ClientSection(
           description={t('clientPanel.brand.watermarkDescription')}
           t={t}
         />
-        <div className='grid gap-3 sm:grid-cols-2'>
-          {LOGOS.map((logo) => (
-            <TextField
-              key={logo}
-              field={logos[logo]}
-              label={t(`clientPanel.brand.logos.${logo}`)}
-              tag={logo}
-              placeholder={t('clientPanel.brand.imagePlaceholder')}
-              image
-              boxed
-              t={t}
-            />
-          ))}
-        </div>
+        {hasLogoFields ? (
+          <div className='grid gap-3 sm:grid-cols-2'>
+            {LOGOS.map((logo) => (
+              <TextField
+                key={logo}
+                field={logos[logo]}
+                label={t(`clientPanel.brand.logos.${logo}`)}
+                tag={logo}
+                placeholder={t('clientPanel.brand.imagePlaceholder')}
+                image
+                boxed
+                t={t}
+              />
+            ))}
+          </div>
+        ) : (
+          logoShorthand.item && (
+            <ShorthandNote path={logoShorthand.path} t={t} />
+          )
+        )}
       </Card>
 
       <Card
@@ -297,24 +330,30 @@ export default function ClientSection(
           <p className='text-xs text-muted-foreground'>
             {t('clientPanel.layout.footerDescription')}
           </p>
-          <div className='grid gap-3 md:grid-cols-3'>
-            <TextField
-              field={footerTitle}
-              label={t('clientPanel.layout.footerTitle')}
-              t={t}
-            />
-            <TextField
-              field={footerSubtitle}
-              label={t('clientPanel.layout.footerSubtitle')}
-              t={t}
-            />
-            <TextField
-              field={footerHref}
-              label={t('clientPanel.layout.footerHref')}
-              placeholder='https://'
-              t={t}
-            />
-          </div>
+          {hasFooterFields ? (
+            <div className='grid gap-3 md:grid-cols-3'>
+              <TextField
+                field={footerTitle}
+                label={t('clientPanel.layout.footerTitle')}
+                t={t}
+              />
+              <TextField
+                field={footerSubtitle}
+                label={t('clientPanel.layout.footerSubtitle')}
+                t={t}
+              />
+              <TextField
+                field={footerHref}
+                label={t('clientPanel.layout.footerHref')}
+                placeholder='https://'
+                t={t}
+              />
+            </div>
+          ) : (
+            footerShorthand.item && (
+              <ShorthandNote path={footerShorthand.path} t={t} />
+            )
+          )}
         </div>
       </Card>
 
@@ -372,6 +411,24 @@ function LockNote({
   );
 }
 
+/** Says a group of fields is set as one value in config.yml, which the list below edits. */
+function ShorthandNote({
+  path,
+  t,
+}: {
+  readonly path: string;
+  readonly t: Translate;
+}): ReactElement {
+  return (
+    <p
+      data-shorthand={path}
+      className='rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground'
+    >
+      {t('clientPanel.shorthand', { path })}
+    </p>
+  );
+}
+
 function Unsaved({
   field,
   t,
@@ -404,6 +461,8 @@ function TextField({
 }): ReactElement {
   const id = useId();
   const value = text(field.value);
+  const src = image ? imageUrl(value) : '';
+  const base = text(field.item?.baseValue);
   return (
     <div
       data-path={field.path}
@@ -424,9 +483,9 @@ function TextField({
       <div className='flex items-center gap-2'>
         {image && (
           <span className='flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background'>
-            {value ? (
+            {src ? (
               <img
-                src={value}
+                src={src}
                 alt=''
                 className='max-h-full max-w-full object-contain'
               />
@@ -440,6 +499,20 @@ function TextField({
           disabled={!field.editable}
           onChange={(event) => field.set(event.target.value)}
         />
+        {field.reset && (
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={`${t('item.reset')}: ${label}`}
+            title={
+              base ? t('item.willReset', { value: base }) : t('item.reset')
+            }
+            onClick={field.reset}
+          >
+            <RotateCcw aria-hidden />
+          </Button>
+        )}
       </div>
     </div>
   );

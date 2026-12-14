@@ -431,6 +431,8 @@ const esES: ConfigClientResource = {
     },
   },
   clientPanel: {
+    shorthand:
+      'Definido en config.yml como un único valor en {{path}}; cámbielo en la lista de abajo.',
     preview: {
       label: 'Vista previa en directo',
       unsaved: 'Incluye cambios sin guardar',

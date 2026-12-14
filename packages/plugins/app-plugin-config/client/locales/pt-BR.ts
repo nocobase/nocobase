@@ -423,6 +423,8 @@ const ptBR: ConfigClientResource = {
     },
   },
   clientPanel: {
+    shorthand:
+      'Definido no config.yml como um único valor em {{path}}; altere-o na lista abaixo.',
     preview: {
       label: 'Pré-visualização ao vivo',
       unsaved: 'Inclui alterações não salvas',
