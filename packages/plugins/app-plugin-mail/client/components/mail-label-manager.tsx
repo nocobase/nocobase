@@ -1,4 +1,5 @@
-import { Check, Plus, Tag, Trash2 } from 'lucide-react';
+import { useToaster } from '@nocobase/app-client';
+import { Check, Tag, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -14,6 +15,10 @@ import { MAIL_LABEL_COLORS, mailLabelColorSwatch } from '../lib/mail-label.js';
 import { MailLabelTag } from './mail-label-tag.js';
 import { MailManagementFormActions } from './mail-management-form-actions.js';
 import { MailManagementListItem } from './mail-management-list-item.js';
+import { MailManagementListHeader } from './mail-management-list-header.js';
+import { matchesMailSearch } from '../lib/mail-search.js';
+import { useMailDiscardConfirm } from '../hooks/use-mail-discard-confirm.js';
+import { useReportDirty } from '../hooks/use-report-dirty.js';
 import { cn } from '../lib/utils.js';
 import { Button } from './ui/button.js';
 import {
@@ -45,16 +50,36 @@ interface LabelDraft {
   readonly color: MailLabelColor;
 }
 
-export function MailLabelManager(): ReactElement {
+export interface MailLabelManagerProps {
+  /** Told whether the form holds changes that are not saved, such as to ask before the page moves on. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
+}
+
+export function MailLabelManager({
+  onDirtyChange,
+}: MailLabelManagerProps = {}): ReactElement {
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const toaster = useToaster();
   const [labels, setLabels] = useState<readonly MailLabel[]>([]);
   const [draft, setDraft] = useState<LabelDraft>(() => emptyDraft());
   const [editingId, setEditingId] = useState<string>();
   const [labelToDelete, setLabelToDelete] = useState<MailLabel>();
+  const [deleteError, setDeleteError] = useState<string>();
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const saved = labels.find((label) => label.id === editingId);
+  const baseline = saved ?? emptyDraft();
+  const dirty =
+    draft.name !== baseline.name ||
+    (draft.name.trim() !== '' && draft.color !== baseline.color);
+  useReportDirty(dirty, onDirtyChange);
+  const discard = useMailDiscardConfirm(dirty);
+  const visibleLabels = labels.filter((label) =>
+    matchesMailSearch(query, label.name),
+  );
 
   const showError = useCallback(
     (cause: unknown): void =>
@@ -108,7 +133,13 @@ export function MailLabelManager(): ReactElement {
             compareLabels,
           ),
         );
-        resetDraft();
+        // The saved label stays open, ready for another change.
+        setEditingId(label.id);
+        setDraft({ name: label.name, color: label.color });
+        toaster.show({
+          type: 'success',
+          title: t('personal.labelSaved', { defaultValue: 'Label saved' }),
+        });
       })
       .catch(showError)
       .finally(() => setBusy(false));
@@ -118,7 +149,7 @@ export function MailLabelManager(): ReactElement {
     const label = labelToDelete;
     if (!label || busy) return;
     setBusy(true);
-    setError(undefined);
+    setDeleteError(undefined);
     void mail
       .deleteLabel(label.id)
       .then(() => {
@@ -126,7 +157,14 @@ export function MailLabelManager(): ReactElement {
         if (editingId === label.id) resetDraft();
         setLabelToDelete(undefined);
       })
-      .catch(showError)
+      .catch((cause: unknown) =>
+        setDeleteError(
+          mailErrorMessage(
+            cause,
+            t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
+          ),
+        ),
+      )
       .finally(() => setBusy(false));
   };
 
@@ -138,32 +176,23 @@ export function MailLabelManager(): ReactElement {
   return (
     <>
       <div className='grid min-h-0 w-full gap-4 lg:h-full lg:grid-cols-[18rem_minmax(0,1fr)]'>
-        <Card className='flex min-h-0 flex-col overflow-hidden rounded-2xl bg-background shadow-sm'>
-          <div className='flex shrink-0 items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3'>
-            <div className='flex min-w-0 items-center gap-2'>
-              <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary'>
-                <Tag aria-hidden='true' className='size-4' />
-              </span>
-              <span className='sr-only'>
-                {t('labels.list', { defaultValue: 'Labels' })}
-              </span>
-            </div>
-            <div className='flex items-center gap-2'>
-              <span className='inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border bg-background px-2 text-xs font-semibold'>
-                {labels.length}
-              </span>
-              <Button
-                className='h-8 shrink-0 px-3 text-xs'
-                disabled={busy}
-                onClick={resetDraft}
-                type='button'
-                variant='outline'
-              >
-                <Plus aria-hidden='true' className='size-3.5' />
-                {t('labels.new', { defaultValue: 'New label' })}
-              </Button>
-            </div>
-          </div>
+        <Card className='flex min-h-0 flex-col overflow-hidden shadow-sm'>
+          <MailManagementListHeader
+            clearSearchLabel={t('personal.clearSearch', {
+              defaultValue: 'Clear search',
+            })}
+            count={labels.length}
+            icon={<Tag aria-hidden='true' className='size-4' />}
+            newDisabled={busy}
+            newLabel={t('labels.new', { defaultValue: 'New label' })}
+            onNew={() => discard.confirm(resetDraft)}
+            onQueryChange={setQuery}
+            query={query}
+            searchLabel={t('personal.searchLabels', {
+              defaultValue: 'Search labels',
+            })}
+            title={t('labels.list', { defaultValue: 'Labels' })}
+          />
 
           {error ? (
             <p className='border-b border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive'>
@@ -191,20 +220,27 @@ export function MailLabelManager(): ReactElement {
                 </p>
               </div>
             </div>
+          ) : visibleLabels.length === 0 ? (
+            <p className='p-4 text-sm text-muted-foreground'>
+              {t('pages.settings.noMatches', { defaultValue: 'No matches' })}
+            </p>
           ) : (
             <div
               aria-label={t('labels.list', { defaultValue: 'Labels' })}
               className='min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain'
               role='region'
             >
-              {labels.map((label) => (
+              {visibleLabels.map((label) => (
                 <MailManagementListItem
                   ariaLabel={t('labels.editAction', {
                     name: label.name,
                     defaultValue: `Edit ${label.name}`,
                   })}
                   key={label.id}
-                  onSelect={() => edit(label)}
+                  onSelect={() => {
+                    if (label.id !== editingId)
+                      discard.confirm(() => edit(label));
+                  }}
                   selected={editingId === label.id}
                   actions={
                     <Button
@@ -213,7 +249,11 @@ export function MailLabelManager(): ReactElement {
                         defaultValue: `Delete ${label.name}`,
                       })}
                       className='size-8 p-0'
-                      onClick={() => setLabelToDelete(label)}
+                      disabled={busy}
+                      onClick={() => {
+                        setDeleteError(undefined);
+                        setLabelToDelete(label);
+                      }}
                       type='button'
                       variant='ghost'
                     >
@@ -228,7 +268,7 @@ export function MailLabelManager(): ReactElement {
           )}
         </Card>
 
-        <Card className='min-h-0 space-y-5 overflow-y-auto p-5'>
+        <Card className='min-h-0 space-y-5 overflow-y-auto p-5 shadow-sm'>
           <div className='flex items-start justify-between gap-3'>
             <div>
               <p className='text-xs font-medium tracking-wide text-muted-foreground uppercase'>
@@ -247,7 +287,6 @@ export function MailLabelManager(): ReactElement {
               {t('labels.name', { defaultValue: 'Label name' })}
             </label>
             <Input
-              autoFocus
               disabled={busy}
               id='mail-label-name'
               onChange={(event) =>
@@ -270,7 +309,7 @@ export function MailLabelManager(): ReactElement {
             <legend className='mb-2 text-sm font-medium'>
               {t('labels.color', { defaultValue: 'Color' })}
             </legend>
-            <div className='grid grid-cols-3 gap-2'>
+            <div className='flex flex-wrap gap-2'>
               {MAIL_LABEL_COLORS.map((color) => {
                 const selected = draft.color === color;
                 return (
@@ -281,7 +320,7 @@ export function MailLabelManager(): ReactElement {
                     })}
                     aria-pressed={selected}
                     className={cn(
-                      'h-auto justify-start gap-2 rounded-lg border-border px-2.5 py-2 text-left text-xs font-normal hover:bg-muted',
+                      'h-auto w-28 justify-start gap-2 rounded-lg border-border px-2.5 py-2 text-left text-xs font-normal hover:bg-muted',
                       selected &&
                         'border-primary bg-primary/5 ring-2 ring-primary/20',
                     )}
@@ -370,6 +409,11 @@ export function MailLabelManager(): ReactElement {
               <MailLabelTag label={labelToDelete} size='md' />
             </div>
           ) : null}
+          {deleteError ? (
+            <p role='alert' className='mt-4 text-sm text-destructive'>
+              {deleteError}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button
               disabled={busy}
@@ -393,6 +437,7 @@ export function MailLabelManager(): ReactElement {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {discard.dialog}
     </>
   );
 }

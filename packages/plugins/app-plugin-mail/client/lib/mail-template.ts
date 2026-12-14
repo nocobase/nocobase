@@ -216,3 +216,8 @@ function isSafeImageSource(src: string): boolean {
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null;
 }
+
+/** A body as unsaved-change checks compare it: one with neither text nor an image counts as empty. */
+export function comparableMailHtml(html: string): string {
+  return htmlToPlainText(html).trim() || /<img\b/iu.test(html) ? html : '';
+}

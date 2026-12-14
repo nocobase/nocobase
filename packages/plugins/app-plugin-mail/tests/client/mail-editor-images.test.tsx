@@ -2,6 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { MailRichTextEditor } from '../../client/components/mail-rich-text-editor.js';
 import {
+  embedEditorImage,
+  MAIL_EMBEDDED_IMAGE_MAX_BYTES,
+  MailEmbeddedImageError,
   removeEditorImage,
   editorImageHtml,
   serializeEditorImages,
@@ -69,6 +72,42 @@ it('uploads an image and inserts its preview while emitting portable HTML', asyn
   );
   expect(change.mock.calls[0][0].html).toContain('src="cid:new"');
   expect(change.mock.calls[0][0].html).not.toContain('/api/');
+});
+
+it('keeps an uploaded image without a CID in the body, as signatures and templates embed it', async () => {
+  const change = vi.fn();
+  render(
+    <MailRichTextEditor
+      ariaLabel='Signature'
+      labels={{ ...labels, uploadImage: 'Upload image' }}
+      onChange={change}
+      onUploadImage={embedEditorImage}
+      value=''
+    />,
+  );
+  const file = new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', {
+    type: 'image/png',
+  });
+  fireEvent.change(document.querySelector('input[type=file]')!, {
+    target: { files: [file] },
+  });
+  await waitFor(() => expect(change).toHaveBeenCalled());
+  expect(change.mock.lastCall?.[0].html).toMatch(
+    /^<img src="data:image\/png;base64,[^"]+" alt="logo\.png">$/u,
+  );
+  // An image too large or of another type to travel in every message is refused.
+  await expect(
+    embedEditorImage(
+      new File([new Uint8Array(MAIL_EMBEDDED_IMAGE_MAX_BYTES + 1)], 'big.png', {
+        type: 'image/png',
+      }),
+    ),
+  ).rejects.toEqual(new MailEmbeddedImageError('size'));
+  await expect(
+    embedEditorImage(
+      new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
+    ),
+  ).rejects.toEqual(new MailEmbeddedImageError('type'));
 });
 
 it('keeps unresolved CIDs portable without loading untrusted URLs', () => {

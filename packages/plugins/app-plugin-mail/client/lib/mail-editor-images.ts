@@ -103,3 +103,50 @@ export function normalizeImageId(value: string): string {
   }
   return id.replace(/^<|>$/gu, '').trim().toLowerCase();
 }
+
+/** The largest local image a signature or a template keeps in its body, which travels with every message using it. */
+export const MAIL_EMBEDDED_IMAGE_MAX_BYTES: number = 512 * 1024;
+
+/** The image types a body may embed, as `sanitizeMailHtml` keeps them. */
+const EMBEDDED_IMAGE_TYPES: ReadonlySet<string> = new Set([
+  'image/gif',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+/**
+ * A local image a signature or template keeps in its body as a `data:` address, for an editor that has no message to
+ * attach it to. Rejects an image of another type or larger than `MAIL_EMBEDDED_IMAGE_MAX_BYTES` with
+ * `MailEmbeddedImageError`.
+ */
+export function embedEditorImage(
+  file: File,
+): Promise<{ readonly src: string }> {
+  if (!EMBEDDED_IMAGE_TYPES.has(file.type))
+    return Promise.reject(new MailEmbeddedImageError('type'));
+  if (file.size > MAIL_EMBEDDED_IMAGE_MAX_BYTES)
+    return Promise.reject(new MailEmbeddedImageError('size'));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+      if (typeof reader.result === 'string') resolve({ src: reader.result });
+      else reject(new MailEmbeddedImageError('read'));
+    });
+    reader.addEventListener('error', () =>
+      reject(new MailEmbeddedImageError('read')),
+    );
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Why `embedEditorImage` refused a file. */
+export class MailEmbeddedImageError extends Error {
+  public readonly reason: 'type' | 'size' | 'read';
+
+  public constructor(reason: 'type' | 'size' | 'read') {
+    super(`The image could not be embedded (${reason}).`);
+    this.name = 'MailEmbeddedImageError';
+    this.reason = reason;
+  }
+}

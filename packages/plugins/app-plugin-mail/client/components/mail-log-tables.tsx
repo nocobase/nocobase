@@ -48,6 +48,15 @@ function LogTable({
   readonly loading: boolean;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  // Nothing to list: one line in the card's width, rather than a row of a table wider than a phone.
+  if (empty)
+    return (
+      <p className='px-4 py-10 text-center text-sm text-muted-foreground'>
+        {loading
+          ? t('pages.loading', { defaultValue: 'Loading…' })
+          : t('pages.empty', { defaultValue: 'Nothing to show.' })}
+      </p>
+    );
   return (
     <div className='overflow-x-auto'>
       <table className='w-full min-w-[720px] text-left text-sm'>
@@ -60,22 +69,7 @@ function LogTable({
             ))}
           </tr>
         </thead>
-        <tbody className='divide-y'>
-          {empty ? (
-            <tr>
-              <td
-                className='px-4 py-10 text-center text-muted-foreground'
-                colSpan={headers.length}
-              >
-                {loading
-                  ? t('pages.loading', { defaultValue: 'Loading…' })
-                  : t('pages.empty', { defaultValue: 'Nothing to show.' })}
-              </td>
-            </tr>
-          ) : (
-            children
-          )}
-        </tbody>
+        <tbody className='divide-y'>{children}</tbody>
       </table>
     </div>
   );

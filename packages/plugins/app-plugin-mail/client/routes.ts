@@ -9,7 +9,7 @@ import {
 } from '@nocobase/app-client/plugins';
 import { Mail, UsersRound } from 'lucide-react';
 
-import { MAIL_PAGES } from '../shared/access.js';
+import { MAIL_ACCESS, MAIL_PAGES } from '../shared/access.js';
 import { useMailNavigationBadge } from './hooks/use-mail-navigation-badge.js';
 
 /** Where a business page sits in the application's navigation; `false` leaves it out of the menu. */
@@ -74,6 +74,8 @@ export function mailRoutes(
         parent: PERSONAL_SETTINGS_CATEGORIES.integrations,
         name: 'mailAccounts',
         path: '/mail',
+        // Only people who may use Mail see the entry; the rest have nothing to connect an account for.
+        authz: MAIL_ACCESS.workspace,
         navigation: {
           title: 'navigation.mailAccounts',
           icon: Mail,

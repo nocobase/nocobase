@@ -205,6 +205,11 @@ const zhCN: MailResource = {
       fontSizeSmall: '小号',
       fontSizeNormal: '中号',
       fontSizeLarge: '大号',
+      linkAddress: '链接地址',
+      imageAddress: '图片地址',
+      insert: '插入',
+      removeLink: '移除链接',
+      invalidAddress: '请输入以 https:// 开头的地址。',
     },
     scheduledAt: '定时发送（可选）',
     scheduleSendToggle: '定时发送',
@@ -276,7 +281,7 @@ const zhCN: MailResource = {
     cancel: '取消',
     saving: '正在保存…',
     variablesHelp:
-      '支持使用 {{record.customer.name}} 等占位符；需由接入页面提供对应数据，未匹配的占位符将保留原样。',
+      '要填入所写记录中的信息（例如客户名称），请用双花括号写出对应字段：{{record.customer.name}}。记录中没有的信息会按原样保留。',
   },
   labels: {
     list: '标签',
@@ -317,11 +322,36 @@ const zhCN: MailResource = {
       pink: '粉色',
     },
   },
+  personal: {
+    discardTitle: '放弃未保存的修改？',
+    discardDescription: '你的修改尚未保存，继续操作将丢失这些修改。',
+    keepEditing: '继续编辑',
+    discard: '放弃修改',
+    clearSearch: '清除搜索',
+    searchSignatures: '搜索签名',
+    searchTemplates: '搜索模板',
+    searchLabels: '搜索标签',
+    signatureSaved: '签名已保存',
+    templateSaved: '模板已保存',
+    labelSaved: '标签已保存',
+    defaultSignature: '设为默认签名',
+    defaultSignatureHint:
+      '用此账号写新邮件时自动添加。每个账号只有一个默认签名。',
+    imageTooLarge: '请选择不超过 512 KB 的图片。',
+    imageUnsupported: '请选择 PNG、JPEG、GIF 或 WebP 图片。',
+    goToMail: '前往邮件',
+    goToMailSettings: '前往邮箱接入',
+    goToAccounts: '前往账号',
+    signaturesNeedAccount: '签名属于邮箱账号，请先连接一个账号。',
+    moreActions: '更多操作',
+    showPassword: '显示密码',
+    hidePassword: '隐藏密码',
+  },
   settings: {
     eyebrow: '通信',
     loading: '正在加载邮件配置…',
     authorizationSuccess:
-      '账号已连接。请选择要同步的文件夹，选择后开始导入邮件。首次同步可能需要一些时间，可在同步日志中查看进度。',
+      '账号已连接。请选择要同步的文件夹，选择后开始导入邮件。首次同步可能需要一些时间，可在“活动”中查看进度。',
     authorizationFailure: '邮箱账号连接失败，请重试。',
     initialSync: {
       title: '首次同步起始日期',
@@ -365,8 +395,8 @@ const zhCN: MailResource = {
     providers: {
       title: '添加邮箱账号',
       description:
-        '先选择邮箱账号类型，再完成授权或填写邮箱凭据。连接后选择要同步的文件夹，系统按首次同步起始日期导入邮件。同步可能需要一些时间，具体取决于邮件数量和网络状况。你可以在“同步日志”中查看进度。',
-      accountType: '邮箱账号类型',
+        '先选择账号类型，再完成授权或填写邮箱凭据。连接后选择要同步的文件夹，系统按首次同步起始日期导入邮件。同步可能需要一些时间，具体取决于邮件数量和网络状况。你可以在“活动”中查看进度。',
+      accountType: '账号类型',
       chooseAccountType: '请选择账号类型',
       emptyTitle: '未配置邮件服务商',
       emptyDescription:
