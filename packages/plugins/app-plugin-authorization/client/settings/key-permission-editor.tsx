@@ -17,7 +17,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
   type ComponentType,
   type ReactElement,
@@ -561,16 +560,6 @@ function KeyPermissionTable({
       }),
     [ceiling],
   );
-  const [tabSummaries, setTabSummaries] = useState<ReadonlyMap<string, number>>(
-    () => new Map(),
-  );
-  const summarize = useCallback((key: string, enabled: number): void => {
-    setTabSummaries((current) =>
-      current.get(key) === enabled
-        ? current
-        : new Map(current).set(key, enabled),
-    );
-  }, []);
   const extraTabs = useMemo<readonly PermissionEditorExtraTab[]>(
     () =>
       keyTabs.map((tab) => ({
@@ -578,9 +567,6 @@ function KeyPermissionTable({
         label: text(tab.title),
         ...(tab.icon
           ? { icon: <tab.icon aria-hidden className='size-4' /> }
-          : {}),
-        ...(tabSummaries.has(tab.key)
-          ? { count: String(tabSummaries.get(tab.key)) }
           : {}),
         content: (
           <Suspense fallback={<SettingsLoading />}>
@@ -598,7 +584,6 @@ function KeyPermissionTable({
                 ceiling: ceiling?.unrestricted
                   ? null
                   : ownedGrants(ceilingGrants, owners.get(tab.key) ?? none),
-                onSummary: (summary) => summarize(tab.key, summary.enabled),
               }}
             />
           </Suspense>
@@ -614,8 +599,6 @@ function KeyPermissionTable({
       ceiling,
       ceilingGrants,
       owners,
-      tabSummaries,
-      summarize,
     ],
   );
 

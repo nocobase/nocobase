@@ -1133,21 +1133,6 @@ export function settingsPageObject(
   };
 }
 
-/** Settings pages with any action on, of all pages, for the tab's count like the other tabs. */
-export function settingsCount(
-  pages: readonly PermissionSettingsPage[],
-  grants: PermissionGrants,
-): { readonly enabled: number; readonly total: number } {
-  return {
-    enabled: pages.filter((page) =>
-      page.objects.some((object) =>
-        object.actions.some((action) => grants[action.id]),
-      ),
-    ).length,
-    total: pages.length,
-  };
-}
-
 // Pages and the actions used on them
 
 /** The actions of the objects a menu lists, primary ones or else related ones, for its "x / y operations". */

@@ -70,7 +70,6 @@ describe('the permission table of a credential', () => {
         value={{ menus: [], grants: { view: {}, rollback: {} } }}
         onChange={vi.fn()}
         builtInTabs={['objects', 'settings']}
-        showTabCounts={false}
         defaultTab='menus'
       />,
     );
@@ -396,10 +395,9 @@ describe('the whole permissions of an API key', () => {
     const { saved, received } = await mount();
     expect(await screen.findByText('Orders')).toBeVisible();
     expect(screen.queryByText('Supplier quotes')).not.toBeInTheDocument();
-    // The Business operations count is the operations turned on, not the objects.
-    expect(
-      screen.getByRole('tab', { name: /Business operations/ }),
-    ).toHaveTextContent('2');
+    // Every tab shows only its title, so no number can disagree with what the key holds.
+    for (const tab of screen.getAllByRole('tab'))
+      expect(tab.textContent).not.toMatch(/\d/);
     const tab = await screen.findByRole('tab', { name: /Multi-portal/ });
     // The tab's module loads while the click is in progress; awaiting it lets React render the loaded tab.
     await act(async () => {
@@ -431,9 +429,9 @@ describe('the whole permissions of an API key', () => {
         'portal.quotes/view',
       ]),
     );
-    expect(
-      screen.getByRole('tab', { name: /Business operations/ }),
-    ).toHaveTextContent('1');
+    expect(screen.getByRole('tab', { name: /Multi-portal/ }).textContent).toBe(
+      'Multi-portal',
+    );
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(saved.at(-1)).toEqual([]);
   });

@@ -657,15 +657,13 @@ it.each([
         ).not.toBeInTheDocument(),
       );
     }
-    // Leave for Permissions and come back: the list and the count show what is saved.
+    // Leave for Permissions and come back: the list shows what is saved. The section shows only its title.
     await user.click(
       within(
         screen.getByRole('tablist', { name: words.roleSections }),
       ).getByRole('tab', { name: new RegExp(words.sectionPermissions) }),
     );
-    expect(await membersTab()).toHaveTextContent(
-      words.sectionInstantCount.replace('{{count}}', String(expected.length)),
-    );
+    expect((await membersTab()).textContent?.trim()).toBe(words.members.tab);
     await user.click(await membersTab());
     await waitFor(() =>
       expect(
@@ -792,17 +790,9 @@ it.each([
       }),
     );
     release();
-    await waitFor(() =>
-      expect(membersTab()).toHaveTextContent(
-        words.sectionInstantCount.replace('{{count}}', String(expected.length)),
-      ),
-    );
     for (let round = 0; round < 2; round += 1) {
       await user.click(membersTab());
       await waitFor(() => expect(listed()).toEqual(expected));
-      expect(membersTab()).toHaveTextContent(
-        words.sectionInstantCount.replace('{{count}}', String(expected.length)),
-      );
       await user.click(
         sections().getByRole('tab', {
           name: new RegExp(words.sectionPermissions),
