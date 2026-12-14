@@ -540,12 +540,17 @@ describe('role permission workspace', () => {
 
   it('lists every menu with the objects its page uses, for reference only', async () => {
     const { workspace: ws } = await workspace();
-    // Top-level pages sit at the top of the tree, with no Main menu group around them.
-    expect(ws.menus.some((node) => node.id === 'group:main')).toBe(false);
+    // Two groups: the sidebar's pages, as it shows them, under Menu pages, then the pages no menu reaches.
+    expect(ws.menus.map((node) => node.label)).toEqual([
+      enUS.settings.menuPages,
+      enUS.settings.otherPages,
+    ]);
+    const navigation = ws.menus[0]?.children ?? [];
+    expect(navigation.some((node) => node.id === 'group:main')).toBe(false);
     expect(
-      ws.menus.find((node) => node.label === enUS.navigation.home),
+      navigation.find((node) => node.label === enUS.navigation.home),
     ).toMatchObject({ public: true });
-    const sales = ws.menus.find((node) => node.label === 'Fixture sales');
+    const sales = navigation.find((node) => node.label === 'Fixture sales');
     expect(sales?.children?.map((menu) => menu.label)).toEqual([
       'Fixture contracts',
       'Fixture reports',

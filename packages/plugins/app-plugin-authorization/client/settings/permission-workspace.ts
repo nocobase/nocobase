@@ -719,8 +719,14 @@ export function permissionWorkspace(
         configuration.has(JSON.stringify([resource.type, resource.id])),
       ),
   );
-  // Top-level pages and groups are listed as the sidebar shows them, without a group around the top-level pages.
-  for (const item of businessNavigation) menus.push(...branch([item]));
+  // Pages in the sidebar, as it shows them, under Menu pages; the pages no menu reaches follow under Other pages.
+  const navigation = businessNavigation.flatMap((item) => branch([item]));
+  if (navigation.length)
+    menus.push({
+      id: 'group:menu-pages',
+      label: t('settings.menuPages'),
+      children: navigation,
+    });
 
   // System settings: one page per settings module, grouped by the settings home's categories, in their own tab. A
   // settings page has no menu checkbox: it shows in the sidebar while the action that opens it is on.
@@ -882,7 +888,7 @@ export function permissionWorkspace(
   if (outside.length)
     menus.push({
       id: 'group:outside-navigation',
-      label: t('settings.pagesOutsideNavigation'),
+      label: t('settings.otherPages'),
       children: outside,
     });
 
@@ -898,16 +904,9 @@ export function permissionWorkspace(
           menu.uses?.related?.includes(object.id),
       )
       .map((menu) => menu.label);
-    return {
-      ...object,
-      usedOn,
-      // An object no page uses serves integrations, automations and scheduled tasks.
-      ...(usedOn.length
-        ? {}
-        : { group: t('settings.permissionEditor.otherOperations') }),
-    };
+    return { ...object, usedOn };
   });
-  // Objects used on pages come first, in their groups; the rest are listed last under Other operations.
+  // Objects used on pages come first; the rest, which serve integrations, automations and scheduled tasks, follow.
   const ordered = [
     ...placed.filter((object) => object.usedOn?.length),
     ...placed.filter((object) => !object.usedOn?.length),

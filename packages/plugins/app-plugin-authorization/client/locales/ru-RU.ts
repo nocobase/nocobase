@@ -11,10 +11,6 @@ const ruRU: LocaleResource<typeof enUS> = {
   ...components,
   settings: {
     ...settings,
-    unsavedCount_few: settings.unsavedCount_other,
-    unsavedCount_many: settings.unsavedCount_other,
-    unsavedCountRisky_few: settings.unsavedCountRisky_other,
-    unsavedCountRisky_many: settings.unsavedCountRisky_other,
     review: {
       ...settings.review,
       description_few: settings.review.description_other,
@@ -29,8 +25,6 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
     permissionEditor: {
       ...settings.permissionEditor,
-      attention_few: settings.permissionEditor.attention_other,
-      attention_many: settings.permissionEditor.attention_other,
       confirmDisable_few: settings.permissionEditor.confirmDisable_other,
       confirmDisable_many: settings.permissionEditor.confirmDisable_other,
       noticeScopeReset_few: settings.permissionEditor.noticeScopeReset_other,
@@ -45,8 +39,6 @@ const ruRU: LocaleResource<typeof enUS> = {
         settings.permissionEditor.noticeManagedDependent_other,
       noticeManagedDependent_many:
         settings.permissionEditor.noticeManagedDependent_other,
-      tabChanges_few: settings.permissionEditor.tabChanges_other,
-      tabChanges_many: settings.permissionEditor.tabChanges_other,
     },
   },
   permissionSets: {

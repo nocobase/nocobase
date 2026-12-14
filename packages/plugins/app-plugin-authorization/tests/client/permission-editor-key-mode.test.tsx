@@ -63,16 +63,19 @@ describe('the permission table of a credential', () => {
     );
   });
   it('shows only the tabs asked for, an action only a person may take greyed out with its reason, and lapsed ones', () => {
-    render(
-      <PermissionEditor
-        menus={[]}
-        objects={[releases]}
-        value={{ menus: [], grants: { view: {}, rollback: {} } }}
-        onChange={vi.fn()}
-        builtInTabs={['objects', 'settings']}
-        defaultTab='menus'
-      />,
-    );
+    const props = {
+      menus: [],
+      objects: [releases],
+      value: { menus: [], grants: { view: {}, rollback: {} } },
+      onChange: vi.fn(),
+      builtInTabs: ['objects', 'settings'] as const,
+      defaultTab: 'menus' as const,
+    };
+    // A role is edited for people, so it never tags what only a person may do.
+    const role = render(<PermissionEditor {...props} />);
+    expect(screen.queryByText('People only')).toBeNull();
+    role.unmount();
+    render(<PermissionEditor {...props} credential />);
     expect(screen.queryByRole('tab', { name: /Page access/ })).toBeNull();
     expect(
       screen.getByRole('tab', { name: 'Business operations' }),
@@ -537,7 +540,7 @@ describe('the role permission editor', () => {
       within(logs).getByRole('button', { name: 'Open the page' }),
     );
     expect(
-      within(logs).getAllByRole('checkbox', { name: 'Allow access' })[0],
+      within(logs).getByRole('switch', { name: 'Enter page' }),
     ).toBeChecked();
     expect(within(logs).queryByRole('note')).not.toBeInTheDocument();
   });
@@ -589,14 +592,14 @@ describe('the role permission editor', () => {
     render(<Editor initial={{ menus: [], grants: {} }} settings={[roles]} />);
     const region = screen.getByRole('region', { name: 'Roles' });
     await user.click(
-      within(region).getByRole('checkbox', { name: 'Allow access' }),
+      within(region).getByRole('switch', { name: 'Enter page' }),
     );
     expect(
       within(region).getByRole('checkbox', { name: 'View roles' }),
     ).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(
-      within(region).getByRole('checkbox', { name: 'Allow access' }),
+      within(region).getByRole('switch', { name: 'Enter page' }),
     ).toBeChecked();
     expect(
       within(region).getByRole('checkbox', { name: 'View roles' }),
@@ -608,5 +611,164 @@ describe('the role permission editor', () => {
       within(region).getByRole('button', { name: 'Turn on “View roles”' }),
     );
     expect(within(region).queryByRole('note')).not.toBeInTheDocument();
+  });
+  it('lists settings actions in one grid by risk, behind a switch that opens the page, in groups that fold', async () => {
+    const user = userEvent.setup();
+    const keys: PermissionSettingsPage = {
+      id: 'keys',
+      label: 'API keys',
+      group: 'Accounts',
+      objects: [
+        {
+          id: 'page:keys',
+          label: 'API keys',
+          actions: [{ id: 'keys/open', label: 'Open page', view: true }],
+        },
+        {
+          id: 'resource:system-keys',
+          label: 'System keys',
+          actions: [
+            { id: 'system/delete', label: 'Delete', risk: 'high' },
+            { id: 'system/view', label: 'View', view: true },
+          ],
+        },
+        {
+          id: 'resource:personal-keys',
+          label: 'Personal keys',
+          actions: [
+            { id: 'personal/revoke', label: 'Revoke', risk: 'sensitive' },
+            { id: 'personal/create', label: 'Create' },
+            { id: 'personal/view', label: 'View', view: true },
+          ],
+        },
+      ],
+    };
+    const jobs: PermissionSettingsPage = {
+      id: 'jobs',
+      label: 'Schedules',
+      group: 'Automation',
+      objects: [
+        {
+          id: 'page:jobs',
+          label: 'Schedules',
+          actions: [{ id: 'jobs/open', label: 'Open page', view: true }],
+        },
+      ],
+    };
+    render(
+      <Editor initial={{ menus: [], grants: {} }} settings={[keys, jobs]} />,
+    );
+    const region = screen.getByRole('region', { name: 'API keys' });
+    // No subheading per object: one grid, View first, then ordinary, sensitive and high-risk actions.
+    expect(
+      [
+        ...region.querySelectorAll(
+          '[data-slot=permission-actions] [data-slot=permission-action] label',
+        ),
+      ].map((label) => label.textContent),
+    ).toEqual([
+      // A name two objects share says whose it is.
+      'System keys · View',
+      'Personal keys · View',
+      'Create',
+      'Revoke',
+      'Delete',
+    ]);
+    expect(within(region).queryByText(/\d+\s*\/\s*\d+/)).toBeNull();
+    await user.click(
+      within(region).getByRole('switch', { name: 'Enter page' }),
+    );
+    expect(
+      within(region).getByRole('switch', { name: 'Enter page' }),
+    ).toBeChecked();
+    // A group folds away and back.
+    const fold = screen.getByRole('button', {
+      name: 'Show or hide Automation',
+    });
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await user.click(fold);
+    expect(screen.queryByRole('region', { name: 'Schedules' })).toBeNull();
+    await user.click(fold);
+    expect(screen.getByRole('region', { name: 'Schedules' })).toBeVisible();
+  });
+
+  it('groups business objects only when more than one group is named, with the rest under Other', () => {
+    const object = (id: string, group?: string): PermissionObject => ({
+      id,
+      label: id,
+      ...(group ? { group } : {}),
+      actions: [{ id: `${id}/view`, label: `View ${id}`, view: true }],
+    });
+    const props = {
+      menus: [],
+      value: { menus: [], grants: {} },
+      onChange: vi.fn(),
+      defaultTab: 'objects' as const,
+    };
+    const flat = render(
+      <PermissionEditor
+        {...props}
+        objects={[object('Mail', 'Mail'), object('Agents')]}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Show or hide/ })).toBeNull();
+    expect(
+      screen.getByRole('checkbox', { name: 'All operations' }),
+    ).toBeVisible();
+    flat.unmount();
+    render(
+      <PermissionEditor
+        {...props}
+        objects={[
+          object('Agents'),
+          object('Mail', 'Mail'),
+          object('Crm', 'Sales'),
+        ]}
+      />,
+    );
+    const groups = [
+      ...document.querySelectorAll('[data-slot=permission-object-group]'),
+    ].map((group) => group.getAttribute('aria-label'));
+    expect(groups).toEqual(['Mail', 'Sales', 'Other']);
+    expect(
+      within(screen.getByRole('group', { name: 'Other' })).getByRole('region', {
+        name: 'Agents',
+      }),
+    ).toBeVisible();
+  });
+
+  it('shows a public page checked and fixed, and a page that would open empty with its fix on its own row', async () => {
+    const user = userEvent.setup();
+    render(
+      <Editor
+        tab='menus'
+        initial={{ menus: ['menu:orders'], grants: {} }}
+        menus={[
+          {
+            id: 'group:menu-pages',
+            label: 'Menu pages',
+            children: [
+              { id: 'menu:home', label: 'Home', public: true },
+              {
+                id: 'menu:orders',
+                label: 'Order list',
+                uses: { primary: ['resource:orders'] },
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+    const home = screen.getByRole('checkbox', { name: 'Home' });
+    expect(home).toBeChecked();
+    expect(home).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Everyone')).toBeVisible();
+    expect(screen.getByText('Opens empty')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Turn on “View”' }));
+    expect(screen.queryByText('Opens empty')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Adjust operations/ }));
+    expect(
+      screen.getByRole('tab', { name: 'Business operations' }),
+    ).toHaveAttribute('aria-selected', 'true');
   });
 });

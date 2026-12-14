@@ -246,21 +246,16 @@ it('turns on the operations a page declares when it is checked and lists where e
   );
   expect(flash).toBeVisible();
   expect(screen.queryByText(editor.opensEmpty)).not.toBeInTheDocument();
-  // With a change, the Permissions section still shows only its icon and title; the count is in the save bar.
+  // With a change, the Permissions section still shows only its icon and title, and the save bar counts nothing.
   const permissionsSection = within(
     screen.getByRole('tablist', { name: words.roleSections }),
   ).getByRole('tab', { name: new RegExp(words.sectionPermissions) });
   expect(permissionsSection.textContent?.trim()).toBe(words.sectionPermissions);
   expect(permissionsSection.querySelector('svg')).not.toBeNull();
+  expect(screen.getByText(words.unsaved)).toBeVisible();
+  // The page links to its operations, without counting them.
   expect(
-    screen.getByText(words.unsavedCount_other.replace('{{count}}', '2')),
-  ).toBeVisible();
-  expect(
-    screen.getByRole('button', {
-      name: editor.operationCount
-        .replace('{{enabled}}', '1')
-        .replace('{{total}}', '2'),
-    }),
+    screen.getByRole('button', { name: editor.adjustOperations }),
   ).toBeVisible();
 
   await user.click(
@@ -271,10 +266,12 @@ it('turns on the operations a page declares when it is checked and lists where e
     '[data-slot=permission-object-used-on]',
   );
   expect(usedOn).toHaveTextContent(crmTitle);
-  // Reports are used on no page, so they are listed last, under Other operations.
-  expect(
-    screen.getByRole('group', { name: editor.otherOperations }),
-  ).toBeVisible();
+  // Reports are used on no page: listed last, in the same flat list, as nothing names a group.
+  const titles = screen
+    .getAllByRole('heading', { level: 3 })
+    .map((heading) => heading.textContent);
+  expect(titles.at(-1)).toBe('Reports');
+  expect(screen.queryByRole('group', { name: editor.otherGroup })).toBeNull();
   // Checking the page left Customers at View only: its checkbox is partly checked.
   const customers = screen.getByRole('checkbox', {
     name: editor.selectObject.replace('{{object}}', 'Customers'),
@@ -331,9 +328,7 @@ it('reviews every change before saving and marks high-risk permissions', async (
     }),
   );
   expect(screen.getByRole('checkbox', { name: 'Change roles' })).toBeChecked();
-  expect(
-    screen.getByText(words.unsavedCountRisky_other.replace('{{count}}', '4')),
-  ).toBeVisible();
+  expect(screen.getByText(words.unsavedRisky)).toBeVisible();
 
   await user.click(
     screen.getByRole('button', { name: words.reviewAndSave, exact: true }),

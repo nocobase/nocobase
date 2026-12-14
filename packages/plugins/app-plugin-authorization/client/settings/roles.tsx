@@ -144,6 +144,7 @@ export default function RolesPage(): ReactElement {
             </InputGroup>
             {canCreate && (
               <Button
+                variant='outline'
                 size='icon-sm'
                 aria-label={t('settings.newRole')}
                 title={t('settings.newRole')}

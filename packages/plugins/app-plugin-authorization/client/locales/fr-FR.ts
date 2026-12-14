@@ -11,8 +11,6 @@ const frFR: LocaleResource<typeof enUS> = {
   ...components,
   settings: {
     ...settings,
-    unsavedCount_many: settings.unsavedCount_other,
-    unsavedCountRisky_many: settings.unsavedCountRisky_other,
     review: {
       ...settings.review,
       description_many: settings.review.description_other,
@@ -25,7 +23,6 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     permissionEditor: {
       ...settings.permissionEditor,
-      attention_many: settings.permissionEditor.attention_other,
       confirmDisable_many: settings.permissionEditor.confirmDisable_other,
       noticeScopeReset_many: settings.permissionEditor.noticeScopeReset_other,
       noticeTurnOnFirst_many: settings.permissionEditor.noticeTurnOnFirst_other,
@@ -33,7 +30,6 @@ const frFR: LocaleResource<typeof enUS> = {
         settings.permissionEditor.noticeManagedRequirement_other,
       noticeManagedDependent_many:
         settings.permissionEditor.noticeManagedDependent_other,
-      tabChanges_many: settings.permissionEditor.tabChanges_other,
     },
   },
   permissionSets: {

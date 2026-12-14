@@ -252,9 +252,7 @@ it('saves menu access apart from the actions, explains escalation and asks befor
       name: new RegExp(editor.menusTab),
     }),
   ).toBeVisible();
-  expect(
-    screen.getByText(words.unsavedCount_one.replace('{{count}}', '1')),
-  ).toBeVisible();
+  expect(screen.getByText(words.unsaved)).toBeVisible();
 
   // System settings: changing roles needs reading them and is explained as an escalation.
   await user.click(

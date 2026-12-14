@@ -141,7 +141,6 @@ interface RoleFormModel {
     readonly risky: number;
   }[];
   extraTabs: readonly PermissionEditorExtraTab[];
-  tabBadges: Record<string, number>;
   reviewing: boolean;
   setReviewing: Dispatch<SetStateAction<boolean>>;
   persist: () => Promise<void>;
@@ -439,16 +438,6 @@ export function useRoleForm(
     removedLapsedLabels,
     t,
   ]);
-  const tabBadges = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const change of changes)
-      counts[change.tab] = (counts[change.tab] ?? 0) + 1;
-    for (const [key, draft] of tabDrafts)
-      counts['extension:' + key] = draft.review.length;
-    if (removedLapsed.size)
-      counts.objects = (counts.objects ?? 0) + removedLapsed.size;
-    return counts;
-  }, [changes, tabDrafts, removedLapsed]);
   // What each extension tab reports of itself: its count pill, and its high-risk actions for the review.
   const [tabSummaries, setTabSummaries] = useState<
     ReadonlyMap<string, AuthorizationRoleTabSummary>
@@ -819,7 +808,6 @@ export function useRoleForm(
     notes,
     extensionChanges,
     extraTabs,
-    tabBadges,
     reviewing,
     setReviewing,
     persist,

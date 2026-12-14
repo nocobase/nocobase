@@ -55,7 +55,6 @@ function RoleEditor(): ReactElement {
     notes,
     extensionChanges,
     extraTabs,
-    tabBadges,
     reviewing,
     setReviewing,
     persist,
@@ -259,29 +258,12 @@ function RoleEditor(): ReactElement {
               header={showMembers ? undefined : header}
               footer={footer}
               labels={
-                dirty
-                  ? {
-                      ...labels,
-                      unsaved: t(
-                        highRisk
-                          ? 'settings.unsavedCountRisky'
-                          : 'settings.unsavedCount',
-                        {
-                          count:
-                            changes.length +
-                            notes.length +
-                            extensionChanges.reduce(
-                              (sum, tab) => sum + tab.items.length,
-                              0,
-                            ),
-                        },
-                      ),
-                    }
+                dirty && highRisk
+                  ? { ...labels, unsaved: t('settings.unsavedRisky') }
                   : labels
               }
               menuDefaults={workspace?.menuDefaults}
               tabs={extraTabs}
-              tabBadges={tabBadges}
               objectHints={objectHints}
               lapsed={lapsed}
               onRemoveLapsed={readOnly ? undefined : removeLapsed}
