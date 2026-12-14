@@ -48,7 +48,7 @@ const route: AppApiRouteContribution<
   };
   router.onError(notificationErrorHandler).put(
     '/notifications/kinds/:kindId/template',
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     // Every save, refusal and conflict is audited with the signed-in user, the kind, the language and the revision it
     // replaced; the text itself is not recorded.

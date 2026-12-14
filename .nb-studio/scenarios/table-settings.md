@@ -43,7 +43,7 @@ function: Table settings
   {
     "key": "table-settings.grant-in-roles",
     "title": "An administrator grants table settings to a role",
-    "expected": "Editing a role on Roles and permissions shows a Table settings object with Use table settings and Set everyone's table default, and members of a role granted Use table settings see the Table settings button on lists that offer it.",
+    "expected": "Editing a role on Roles and permissions shows a Table settings object with Use table settings and Set everyone's table default, and members of a role granted Use table settings see the Table settings button on lists that offer it. Use table settings allows personal changes. Setting the default for everyone still requires a separate grant.",
     "permission": true
   },
   {

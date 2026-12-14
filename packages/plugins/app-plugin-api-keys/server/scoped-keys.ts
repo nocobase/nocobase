@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 /**
  * Keys with scopes: creating, listing, rotating and revoking a user's keys, and recognizing the key behind a request.
  * The caller authorizes who may manage whose keys; this service only ever acts on the user it is told.
@@ -419,16 +420,14 @@ export class ScopedApiKeys {
 
   /**
    * Whether `userId` may create keys of their own: the application's policy when it set one; otherwise whether their
-   * roles hold `settings:personalApiKeys/create`, when that permission is registered; otherwise true.
+   * roles hold `resource:personalApiKeys/create`, when that permission is registered; otherwise true.
    */
   async mayCreateOwn(userId: string): Promise<boolean> {
     if (this.ownKeyPolicy) return this.ownKeyPolicy(userId);
     const authz = this.options.authorization?.();
-    const resource = { type: 'settings', id: PERSONAL_API_KEYS_SETTINGS };
-    if (!authz?.resourceTypes.action(resource, 'create')) return true;
-    return authz
-      .for(await this.identityOf(userId))
-      .can({ resource, action: 'create' });
+    const check = actionAccess(PERSONAL_API_KEYS_SETTINGS, 'create');
+    if (!authz?.resourceTypes.action(check.resource, check.action)) return true;
+    return authz.for(await this.identityOf(userId)).can(check);
   }
 
   /** The rules for keys now: those an administrator saved, or the application's configuration. */

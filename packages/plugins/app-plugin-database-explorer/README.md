@@ -16,16 +16,7 @@ Register Authentication and Authorization before it on both runtimes; the routes
 
 ## Access
 
-Every endpoint requires authentication and then `page:database-explorer/access`. The client entry exports it as `DATABASE_EXPLORER_ACCESS`; an application that builds a page on these endpoints declares its route with the same grant, so one grant governs its menu entry and a direct API call alike and the entry can never be visible to someone the API refuses.
-
-The seeded System Administrator permission set grants `page:*/access`, so an administrator reaches the endpoints with no further configuration. Any other role needs an explicit grant:
-
-```json
-{
-  "resource": { "type": "page", "id": "database-explorer" },
-  "actions": [{ "action": "access" }]
-}
-```
+`DATABASE_EXPLORER_ACCESS` is the `pageAccess('settings.databaseExplorer')` check for the menu and route. Every endpoint requires authentication and `databaseExplorer/read` independently. Grant both to a role that browses the page. An API key needs only the read operation, within its holder's permissions.
 
 ## Endpoints
 

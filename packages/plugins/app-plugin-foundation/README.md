@@ -19,7 +19,7 @@ The page is `/settings/plugins`, route id `@nocobase/app-plugin-foundation:plugi
 
 ## Who can see it
 
-The settings item «Plugins · View» (`foundation.plugins`, action `read`, exported as `PLUGINS_ACCESS`) opens the page and `GET /api/foundation/plugins`. It is listed in the permission workspace's System subsection of administration. Root holds it; other roles need it granted. Without it the settings menu has no Plugins entry and the API answers `403`.
+`page:settings.plugins/access` controls the menu entry and the page. `GET /api/foundation/plugins` requires `foundation.plugins/read` (exported as `PLUGINS_ACCESS`) and answers `403` without it. A scoped key can read the list without a page grant.
 
 ## What it lists
 

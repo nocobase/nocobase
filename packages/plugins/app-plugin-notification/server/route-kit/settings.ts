@@ -3,7 +3,7 @@ import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import {
-  NOTIFICATION_SETTINGS_RESOURCE,
+  notificationAccess,
   type NotificationSettingsAction,
 } from '../../shared/access.js';
 import { DEFAULT_LOG_PAGE_SIZE, MAX_LOG_PAGE_SIZE } from '../routes/schemas.js';
@@ -123,9 +123,7 @@ export const kindSchema: z.ZodIntersection<
 export const access =
   (action: NotificationSettingsAction): MiddlewareHandler<SettingsEnv> =>
   async (context, next) => {
-    await context
-      .get('authz')
-      .require({ resource: NOTIFICATION_SETTINGS_RESOURCE, action });
+    await context.get('authz').require(notificationAccess(action));
     context.header('Cache-Control', 'no-store');
     await next();
   };

@@ -5,10 +5,8 @@ import {
 } from '@nocobase/app-client/plugins';
 import { KeyRound, ListFilter, SearchCheck, ShieldCheck } from 'lucide-react';
 
-const PERMISSION_SETS = {
-  type: 'settings',
-  id: 'authorization.permission-sets',
-} as const;
+import { PERMISSION_SETS } from '../shared.js';
+
 const DEFAULT_ACCESS = {
   type: 'settings',
   id: 'authorization.default-access',

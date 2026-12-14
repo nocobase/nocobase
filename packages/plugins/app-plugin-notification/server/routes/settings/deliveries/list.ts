@@ -43,7 +43,7 @@ const route: AppApiRouteContribution<
   const runtime = () => container.resolve(notificationRuntimeToken);
   router.onError(notificationErrorHandler).get(
     '/notifications/deliveries',
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     access('read'),
     describeRoute({

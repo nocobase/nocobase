@@ -48,7 +48,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     router.onError(explorerErrorHandler(logger)).get(
       '/databaseExplorer/connections/:connection/collections/:collection/physicalSchema',
       noStore,
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireExplorerAccess,
       requireDatabase(container),
@@ -57,7 +57,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         summary: 'Get the physical schema behind a Collection',
         operationId: 'databaseExplorerGetPhysicalSchema',
         description:
-          'Runs a full inspection of the table or view on every request, so it is read separately from the Collection definition.',
+          'Requires databaseExplorer/read. Runs a full inspection of the table or view on every request, so it is read separately from the Collection definition.',
         responses: {
           200: dataResponse(PhysicalCollectionDetailSchema),
           ...apiErrorResponses,

@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ApiError, apiErrorResponse } from '@nocobase/app-server/router';
@@ -66,7 +67,7 @@ export const LanguageInput: z.ZodObject<{
 
 /** Reusable description for this plugin's API routes. */
 export const description = (text: string): string =>
-  `${text} Requires the \`settings:${DEMO_DATA_SETTINGS}\` grant (\`read\` for the status, \`manage\` otherwise).`;
+  `${text} Requires the \`resource:${DEMO_DATA_SETTINGS}\` grant (\`read\` for the status, \`manage\` otherwise).`;
 
 /** Reusable busy for this plugin's API routes. */
 export const busy: ReturnType<typeof apiErrorResponse> = apiErrorResponse(
@@ -81,14 +82,12 @@ export const requireDataAccess =
   ): MiddlewareHandler<AuthorizationEnv> =>
   async (context: Context<AuthorizationEnv>, next: () => Promise<void>) => {
     container.resolve(demoConfigurationToken).requireEnabled();
-    await context.get('authz').require({
-      resource: { type: 'settings', id: DEMO_DATA_SETTINGS },
-      action: 'read',
-    });
-    const allowed = await context.get('authz').can({
-      resource: { type: 'settings', id: DEMO_DATA_SETTINGS },
-      action,
-    });
+    await context
+      .get('authz')
+      .require(actionAccess(DEMO_DATA_SETTINGS, 'read'));
+    const allowed = await context
+      .get('authz')
+      .can(actionAccess(DEMO_DATA_SETTINGS, action));
     if (!allowed)
       throw new ApiError({
         status: 'PERMISSION_DENIED',

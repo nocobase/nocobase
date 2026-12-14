@@ -30,7 +30,7 @@
     {
       "on": ["configEntries", "configMeta", "configNodes"],
       "access": "none",
-      "reason": "The configuration provider reads and writes these tables itself. The configuration API exposes their content as configuration items and node status, guarded by the config.application settings item, never as records."
+      "reason": "The configuration provider reads and writes these tables itself. The configuration API exposes their content as configuration items and node status, guarded by the config.application read and manage operations, never as records."
     }
   ]
 }

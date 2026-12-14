@@ -1,12 +1,11 @@
 import {
+  pageAccess,
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRoutePageDefinition,
   type AppClientSystemSettingsRoutesContribution,
 } from '@nocobase/app-client/plugins';
 import { Blocks } from 'lucide-react';
-
-import { PLUGINS_ACCESS } from '../shared/access.js';
 
 /** Where the plugins page is mounted, below the System settings path. */
 export const PLUGINS_PATH = '/plugins';
@@ -20,7 +19,7 @@ export const pluginsRoute: AppClientRoutePageDefinition = {
   name: 'plugins',
   path: PLUGINS_PATH,
   auth: 'required',
-  authz: PLUGINS_ACCESS,
+  authz: pageAccess('settings.plugins'),
   navigation: {
     title: 'nav.plugins',
     description: 'nav.pluginsDescription',
@@ -46,7 +45,7 @@ function legacyRedirect([
     name,
     path,
     auth: 'required',
-    authz: PLUGINS_ACCESS,
+    authz: 'skip',
     componentLoader: () => import('./pages/legacy-plugins-redirect.js'),
   };
 }

@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { useCallback, useMemo, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useApiClient, useClientApplication } from '@nocobase/app-client';
@@ -5,7 +6,6 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import {
   USERS_ROUTE_ID,
   USERS_PAGE,
-  USERS_ACTIONS,
 } from '@nocobase/app-plugin-users/client/routes';
 import { UsersClient } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -41,9 +41,9 @@ export function RequiredRoleSetup({
     [routes],
   );
   const enabled = roles.length > 0;
-  const read = useCan(USERS_ACTIONS.view, { enabled });
+  const read = useCan(actionAccess('users', 'view'), { enabled });
   const page = useCan(USERS_PAGE, { enabled });
-  const assign = useCan(USERS_ACTIONS.assignRole, { enabled });
+  const assign = useCan(actionAccess('users', 'assignRole'), { enabled });
   const source = `${location.pathname}${location.search}${location.hash}`;
   const checks = useMemo(
     () => [

@@ -1,7 +1,3 @@
-/**
- * Registers the «Application configuration · View / Change» settings item from `shared/access.ts` and lists it in the
- * permission workspace's System subsection of administration, beside Plugins.
- */
 import {
   authorizationToken,
   type AppAuthorization,
@@ -12,29 +8,27 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import {
   CONFIG_PACKAGE,
   CONFIG_SETTINGS_ID,
-  SYSTEM_SECTION,
   accessText,
 } from '../../shared/access.js';
 
 export function registerConfigAccess(authz: AppAuthorization): void {
-  authz.ui.sections.add({
-    name: SYSTEM_SECTION,
-    title: accessText('section'),
-    parent: 'administration',
-    extend: true,
-  });
-  authz.settings.add({
+  authz.resources.define({
     id: CONFIG_SETTINGS_ID,
+    surface: 'settings',
     title: accessText('settings.application'),
-    actions: [
-      { name: 'read', title: accessText('actions.read') },
-      { name: 'update', title: accessText('actions.update') },
+    usedOn: ['settings.config'],
+    legacyAliases: [
+      {
+        type: 'settings',
+        id: CONFIG_SETTINGS_ID,
+        actions: { read: 'read', update: 'manage' },
+      },
     ],
+    actions: {
+      read: { title: accessText('actions.read') },
+      manage: { title: accessText('actions.update'), risk: 'high' },
+    },
   });
-  authz.ui.place(
-    { type: 'settings', id: CONFIG_SETTINGS_ID },
-    { section: SYSTEM_SECTION },
-  );
 }
 
 export class ConfigAuthorizationProvider extends ServiceProvider<AppPluginApplication> {

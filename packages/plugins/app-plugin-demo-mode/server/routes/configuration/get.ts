@@ -38,7 +38,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     };
     router.onError(apiErrorHandler).get(
       '/demoMode/configuration',
-      container.resolve(authenticationToken).required(),
+      container.resolve(authenticationToken).required({ scopedKeys: true }),
       container.resolve(authorizationToken).middleware(),
       configurationAccess(service, 'read'),
       describeRoute({

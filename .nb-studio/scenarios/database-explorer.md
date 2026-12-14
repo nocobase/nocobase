@@ -32,8 +32,8 @@ function: Database Explorer
   },
   {
     "key": "database-explorer.access",
-    "title": "Only a role with Database Explorer access browses table structures",
-    "expected": "An identity holding Database Explorer access opens System settings › System › Database Explorer and browses table structures read-only. A member without it does not see the entry, its URL shows \"Access denied\", and every Database Explorer API answers 403 without revealing table names.",
+    "title": "A member browses database structures within their role",
+    "expected": "Page access opens Database Explorer but reveals no table names without Read. Read alone lets an authorized key list connections without granting a menu entry. A member with both sees the read-only tables and fields.",
     "permission": true
   }
 ]

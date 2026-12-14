@@ -63,6 +63,7 @@ export const owner = (context: { get: (key: never) => unknown }): string => {
 };
 /** Describe a Web Push device operation. */
 export const describe = (
+  access: 'read' | 'session',
   operationId: string,
   summary: string,
   response: ReturnType<typeof dataResponse>,
@@ -74,10 +75,17 @@ export const describe = (
     operationId,
     summary,
     tags: ['WebPush'],
+    ...(access === 'session'
+      ? {
+          description:
+            'Requires a signed-in session. API keys cannot change or test subscriptions.',
+        }
+      : {}),
     ...cliRoute(false),
     responses: {
       [status]: response,
       401: apiErrorResponse(401),
+      ...(access === 'session' ? { 403: apiErrorResponse(403) } : {}),
       500: apiErrorResponse(500),
       ...Object.fromEntries(
         errors.map((code) => [code, apiErrorResponse(code)]),

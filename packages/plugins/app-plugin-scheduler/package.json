@@ -62,6 +62,7 @@
   },
   "files": [
     "client",
+    "shared",
     "server",
     "dist",
     "README.md",
@@ -120,6 +121,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/authorization": "workspace:^",
     "@base-ui/react": "catalog:",
     "@nocobase/app-cli": "workspace:^",
     "@nocobase/app-client": "workspace:^",

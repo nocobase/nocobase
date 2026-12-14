@@ -2,10 +2,7 @@ import type { MiddlewareHandler } from 'hono';
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { ApiError, apiErrorResponse } from '@nocobase/app-server/router';
 import { createMiddleware } from 'hono/factory';
-import {
-  SCHEDULER_SETTINGS_ID,
-  type SchedulerAction,
-} from './authorization.js';
+import { scheduleAccess, type SchedulerAction } from '../shared/access.js';
 /** The URL namespace of this plugin, and the `domain` of every error it reports. */
 export const SCHEDULER_ERROR_DOMAIN: string = 'scheduler';
 
@@ -41,10 +38,7 @@ export function requireSettings(
   action: SchedulerAction,
 ): MiddlewareHandler<AuthorizationEnv> {
   return createMiddleware<AuthorizationEnv>(async (context, next) => {
-    const allowed = await context.get('authz').can({
-      resource: { type: 'settings', id: SCHEDULER_SETTINGS_ID },
-      action,
-    });
+    const allowed = await context.get('authz').can(scheduleAccess(action));
     if (!allowed)
       throw new ApiError({
         status: 'PERMISSION_DENIED',

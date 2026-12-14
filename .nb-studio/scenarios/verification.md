@@ -14,7 +14,7 @@ function: Verification codes
   {
     "key": "verification.step-up",
     "title": "A user verifies an identity challenge for a protected action",
-    "expected": "A valid code completes the challenge and the intended action becomes available.",
+    "expected": "A valid code completes the challenge for a signed-in user. API keys, including keys with the same permissions as their owner, receive no step-up token.",
     "permission": true
   },
   {

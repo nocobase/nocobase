@@ -7,7 +7,7 @@ function: Browser push notifications
   {
     "key": "web-push.subscribe",
     "title": "A user enables notifications on a browser",
-    "expected": "The current browser appears among the user's registered devices.",
+    "expected": "The browser appears among the signed-in user’s registered devices. An API key acting as that user cannot register a device or change a subscription.",
     "permission": true,
     "requires": ["device"]
   },
