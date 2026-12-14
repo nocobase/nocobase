@@ -3703,6 +3703,49 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('clears the selection when the filters or the page size change', async () => {
+      mail.listManagedMessages.mockResolvedValue({
+        items: [member('one'), member('two')],
+        total: 30,
+      });
+      await renderPage(<MailTeamPage />);
+      await user.click(
+        (await screen.findAllByRole('checkbox', { name: 'one' }))[0]!,
+      );
+      expect(
+        screen.getByRole('toolbar', { name: 'Actions for selected messages' }),
+      ).toHaveTextContent('1 selected');
+      await setFormValue(
+        screen.getByRole('combobox', { name: 'Read status' }),
+        'Read',
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('toolbar', {
+            name: 'Actions for selected messages',
+          }),
+        ).not.toBeInTheDocument(),
+      );
+
+      await user.click(
+        (await screen.findAllByRole('checkbox', { name: 'two' }))[0]!,
+      );
+      expect(
+        screen.getByRole('toolbar', { name: 'Actions for selected messages' }),
+      ).toHaveTextContent('1 selected');
+      await setFormValue(
+        screen.getByRole('combobox', { name: 'Rows per page' }),
+        '50 per page',
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('toolbar', {
+            name: 'Actions for selected messages',
+          }),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
     it('confirms marking read and archiving, and applies the reverse actions at once', async () => {
       mail.manageMessages.mockResolvedValue({
         items: [],

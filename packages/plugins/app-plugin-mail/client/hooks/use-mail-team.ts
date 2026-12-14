@@ -129,7 +129,13 @@ export function useMailTeam(
     const timer = window.setTimeout(() => {
       const participant = participantInput.trim();
       if (participant && !parseMailParticipant(participant)) return;
-      setFilters({ participant, q: queryInput.trim() });
+      const q = queryInput.trim();
+      // Unchanged filters keep their object, so the list is neither fetched again nor its selection cleared.
+      setFilters((current) =>
+        current.participant === participant && current.q === q
+          ? current
+          : { participant, q },
+      );
     }, 300);
     return () => window.clearTimeout(timer);
   }, [participantInput, queryInput]);
@@ -160,6 +166,19 @@ export function useMailTeam(
     [accountId, filters, folder, mail, readState, starredOnly, userId],
   );
   const messages = useMailLogPage(load);
+  // A selection belongs to the list it was made on: new filters, another page or another page size clear it, so the
+  // count and the confirmation never include messages no longer shown. Adjusted while rendering, like the paging itself.
+  const shown = { load, page: messages.page, pageSize: messages.pageSize };
+  const [selectionOf, setSelectionOf] = useState(shown);
+  if (
+    selectionOf.load !== shown.load ||
+    selectionOf.page !== shown.page ||
+    selectionOf.pageSize !== shown.pageSize
+  ) {
+    setSelectionOf(shown);
+    setSelected(new Set());
+    setPending(undefined);
+  }
   const key = (message: MailMessageSummary) =>
     `${message.accountId}\n${message.id}`;
   const allSelected =
@@ -187,7 +206,6 @@ export function useMailTeam(
     setStarredOnly(false);
     setFolder('');
     setFilters({ participant: '', q: '' });
-    setSelected(new Set());
   };
 
   const apply = (action: MailManagementMessageAction): void => {

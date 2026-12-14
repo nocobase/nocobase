@@ -543,10 +543,7 @@ export function MailTeamView({
         )}
         <MailLogPagination
           loading={messages.loading}
-          onPageChange={(page) => {
-            setSelected(new Set());
-            messages.setPage(page);
-          }}
+          onPageChange={messages.setPage}
           onPageSizeChange={messages.setPageSize}
           page={messages.page}
           pageSize={messages.pageSize}
