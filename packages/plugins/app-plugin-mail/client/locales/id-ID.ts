@@ -27,6 +27,9 @@ const idID: LocaleResource<typeof enUS> = {
     selectPage: 'Halaman {{page}}',
     jumpTo: 'Buka halaman',
     go: 'Pergi',
+    pageOf: 'Halaman {{page}} dari {{pageCount}}',
+    firstPage: 'Halaman pertama',
+    lastPage: 'Halaman terakhir',
   },
   logs: {
     pagination: 'Penomoran halaman log',

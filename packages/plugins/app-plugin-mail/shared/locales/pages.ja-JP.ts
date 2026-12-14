@@ -23,98 +23,24 @@ const pagesJaJP: MailPagesResource = {
     },
     settings: {
       title: 'メールボックス接続',
-      actions: {
-        read: '表示',
-        manage: '管理（メンバーの同期と送信の再試行・キャンセル）',
-      },
-    },
-  },
-  pages: {
-    loading: '読み込み中…',
-    empty: '表示する項目はありません。',
-    member: 'メンバー',
-    allMembers: 'すべてのメンバー',
-    workspace: {
-      reauthorizationNotice:
-        '{{addresses}} を再接続する必要があります。再接続するまで同期も送信も行われません。',
-      reauthorize: 'メールアカウントで再接続',
-      needsReauthorization: '再認証が必要',
-    },
-    accounts: {
-      title: 'メールアカウント',
       description:
-        'メールボックスを接続すると、メールで送受信できます。あなたのメールはあなただけが見られます。チームメールの権限を持つ人は変更せずに閲覧できます。',
-      reauthorizationNotice:
-        '{{addresses}} の認証は受け付けられなくなりました。同じプロバイダーで再接続するまで、同期も送信も行われません。',
-      reauthorize: '再接続',
-      tabs: {
-        accounts: 'アカウント',
-        signatures: '署名',
-        templates: 'テンプレート',
-        labels: 'ラベル',
-        activity: 'アクティビティ',
-      },
-    },
-    activity: {
-      sends: '送信',
-      syncs: '同期',
-    },
-    logs: {
-      started: '開始日時',
-      time: '日時',
-      account: 'アカウント',
-      accountMember: 'アカウント · メンバー',
-      mode: 'モード',
-      initial: '初回同期',
-      incremental: '差分同期',
-      result: '結果',
-      allResults: 'すべての結果',
-      detail: '詳細',
-      reason: '理由',
-      processed: '{{count}} 件のメッセージ',
-      subject: '件名',
-      recipients: '宛先',
-      recipientCount: '宛先',
-      bulk: '一括送信',
-      bulkCount: '{{count}}（一括）',
-      showRecipients: '受信者を表示',
-      hideRecipients: '受信者を隠す',
-      scheduled: '予約送信',
+        'メンバーが接続できるメールプロバイダーと、各アカウントの接続・同期・送信の状態です。メールの内容はここには表示されません。',
+      refresh: '更新',
       retry: '再試行',
-      cancel: 'キャンセル',
-      window: '期間',
-      windows: {
-        day: '過去 24 時間',
-        week: '過去 7 日間',
-        month: '過去 30 日間',
-        all: '全期間',
-      },
-    },
-    team: {
-      title: 'チームメール',
-      description:
-        'メンバーが同期したメールを、引き継ぎやコンプライアンス確認のために閲覧します。メッセージを開いても既読にはならず、返信もできません。',
-      account: 'アカウント',
-      allAccounts: 'すべてのアカウント',
-      participant: 'アドレスまたは @ドメイン',
-      keyword: '件名のキーワード',
-      memberAccount: 'メンバー · アカウント',
-      counterpart: '相手',
-      view: '表示',
-      selectAll: 'このページをすべて選択',
-      empty: '一致する同期済みメールはありません。',
-      readOnly: '閲覧のみ。開いても既読にはなりません。',
-      applied: '{{succeeded}} 件を更新、{{failed}} 件が失敗しました。',
-      actions: {
-        markRead: '既読にする',
-        star: 'スター',
-        archive: 'アーカイブ',
-      },
-    },
-    settings: {
-      title: 'メールボックス接続',
-      description:
-        'メンバーが接続できるメールプロバイダーと、各アカウントの接続・同期・送信の状態です。メッセージの内容はここには表示されません。システム通知メールは「通知」で設定します。',
+      close: '閉じる',
+      copy: 'コピー',
+      copied: 'コピーしました',
+      copyItem: '{{item}}をコピー',
+      callbackUrl: 'OAuth リダイレクト URL',
+      copyCallbackUrl: 'OAuth リダイレクト URL をコピー',
+      howToChange: '変更方法',
+      set: '設定済み',
+      notSet: '未設定',
+      on: 'オン',
+      off: 'オフ',
+      clearSearch: '検索をクリア',
+      clearFilters: 'フィルターをクリア',
+      noMatches: '一致する項目がありません',
       tabs: {
         providers: 'プロバイダー',
         accounts: 'アカウント',
@@ -125,76 +51,242 @@ const pagesJaJP: MailPagesResource = {
       sources: {
         environment: '環境変数',
         config: 'config.yml',
-        default: 'デフォルト',
+        default: '既定値',
         code: 'コード',
         unknown: '不明',
       },
+      providerTypes: {
+        'imap-smtp': 'IMAP / SMTP',
+        gmail: 'Gmail',
+        microsoft: 'Microsoft 365',
+      },
+      alerts: {
+        reauthorization_one:
+          '{{count}} 件のアカウントで再認証が必要です。メンバーが再接続するまで同期も送信も行われません',
+        reauthorization_other:
+          '{{count}} 件のアカウントで再認証が必要です。メンバーが再接続するまで同期も送信も行われません',
+        syncFailures_one: '過去 24 時間に同期が {{count}} 回失敗しました',
+        syncFailures_other: '過去 24 時間に同期が {{count}} 回失敗しました',
+        sendFailures_one: '過去 24 時間に送信が {{count}} 件失敗しました',
+        sendFailures_other: '過去 24 時間に送信が {{count}} 件失敗しました',
+        separator: '。',
+        join: '{{items}}。',
+        showAccounts: 'アカウントを表示',
+        showSyncFailures: '失敗した同期を表示',
+        showSendFailures: '失敗した送信を表示',
+      },
+      notes: {
+        certificateCheckOff:
+          'TLS 証明書の検証がオフです（rejectUnauthorized: false）。社内ネットワークの自己署名証明書にのみ使用してください。それ以外では通信が傍受されるおそれがあります。',
+        reauthorization_one:
+          '{{count}} 件のアカウントでメンバーによる再認証が必要です。',
+        reauthorization_other:
+          '{{count}} 件のアカウントでメンバーによる再認証が必要です。',
+        disabledWithAccounts_one:
+          '無効化されています。接続済みの {{count}} 件のアカウントは同期と送信を停止しています。',
+        disabledWithAccounts_other:
+          '無効化されています。接続済みの {{count}} 件のアカウントは同期と送信を停止しています。',
+        secretMissing:
+          '{{secret}} が設定されていないため、メンバーは接続できません。',
+        noPushTopic:
+          'pushTopicName が未設定のため、新着メールは同期間隔で確認されます。',
+      },
       providers: {
-        name: '名前',
+        attention: '要確認',
+        disabled: '無効',
+        accountCount_one: '{{count}} 件のアカウント',
+        accountCount_other: '{{count}} 件のアカウント',
+        reauthorization: '{{count}} 件が再認証待ち',
+        allHealthy: 'すべて正常',
+        view: '表示',
+        viewNamed: '{{name}} を表示',
+        howTo: 'プロバイダーの追加・変更方法',
+        howToAdd: 'プロバイダーの追加方法',
+        emptyTitle: '利用できるメールプロバイダーがありません',
+        emptyDescription:
+          'メンバーが 個人設定 › メールアカウント でメールボックスを接続するには、プロバイダーが必要です。config.yml の mail.providers にプロバイダーを追加し、アプリケーションを再起動してください。',
+      },
+      provider: {
+        title: 'プロバイダー設定',
+        description:
+          '読み取り専用です。変更するには config.yml を編集してアプリケーションを再起動してください。',
+        name: 'インスタンス名',
         type: '種類',
+        status: '状態',
+        enabled: '有効',
+        source: '設定元',
+        accounts: '接続済みアカウント',
+        settings: '設定項目',
         capabilities: '機能',
-        accounts: 'アカウント',
-        source: 'ソース',
-        attention: '{{count}} 件が再認証を必要としています',
-        howTo: 'プロバイダーの追加方法',
-        howToDescription:
-          'アプリケーション設定の mail.providers にエントリを追加し、シークレットは環境変数に保存します。アプリケーションを再起動すると反映されます。',
-        callbackHint:
-          'この OAuth リダイレクト URL を Google または Microsoft に登録してください：',
+        sentCopyServer: 'メールサーバーが保存',
+        sentCopyClient: 'アプリケーションが {{folder}} に保存',
+        noPushTopic: '未設定。新着メールは同期間隔で確認されます',
+        quotaPerUser: 'ユーザーごとに毎分 {{count}} ユニット',
+        quotaPerProject: 'プロジェクトごとに毎分 {{count}} ユニット',
+        defaultQuota: 'Gmail の既定値',
+        noSettings: 'このプロバイダーに表示できる設定はありません。',
+        fields: {
+          imap: 'IMAP サーバー',
+          smtp: 'SMTP サーバー',
+          certificateCheck: '証明書の検証',
+          sentCopy: '送信済みのコピー',
+          clientId: 'Client ID',
+          clientSecret: 'Client Secret',
+          pushTopic: 'プッシュトピック',
+          quota: 'クォータ',
+          tenant: 'テナント',
+          password: 'パスワード',
+          apiKey: 'API キー',
+          secret: 'シークレット',
+        },
+      },
+      guide: {
+        title: 'プロバイダーの追加・変更方法',
+        description:
+          'プロバイダーと実行時設定は config.yml でのみ管理され、アプリケーションの再起動後に反映されます。',
+        configYml: 'config.yml',
+        environment: '環境変数',
+        prompt: '開発エージェントへのプロンプト',
+        'imap-smtp': {
+          step1:
+            'メールサービスの IMAP・SMTP サーバーのアドレス、ポート、暗号化方式を確認します。',
+          step2:
+            '下の例のように config.yml の mail.providers にインスタンスを追加し、アプリケーションを再起動します。',
+          step3:
+            'メンバーは 個人設定 › メールアカウント で自分のメールアドレスとパスワードを使って接続します。共有シークレットはここに保存されません。',
+          prompt:
+            'この NocoBase 3 アプリケーションに IMAP / SMTP メールプロバイダーを追加してください：\n- config.yml の mail.providers に type: imap-smtp のインスタンスを追加する\n- 当社のメールサービスに合わせて imap と smtp の host、port、secure を設定し、証明書の検証はオンのままにする\n- SMTP サーバーが送信済みメールを保存しない場合は sentCopyMode: client と sentFolder を設定する\n変更後、設定が起動時の検証を通ることを確認してください。',
+        },
+        gmail: {
+          step1:
+            'Google Cloud Console で Gmail API を有効にし、「ウェブ アプリケーション」タイプの OAuth クライアントを作成します。',
+          step2:
+            '下の OAuth リダイレクト URL を「承認済みのリダイレクト URI」に登録します。',
+          step3:
+            'Client ID と Client Secret を環境変数に設定し、config.yml からは変数名で参照して、アプリケーションを再起動します。',
+          prompt:
+            'この NocoBase 3 アプリケーションに Gmail をメールプロバイダーとして追加してください：\n- config.yml の mail.providers に type: gmail のインスタンス gmail を追加する\n- clientId と clientSecret は環境変数 GMAIL_CLIENT_ID と GMAIL_CLIENT_SECRET で参照し、シークレットをリポジトリに含めない\n- Google Cloud Console に登録する OAuth リダイレクト URL を教えてください：{{callbackUrl}}\n- リアルタイムのプッシュを使う場合、pushTopicName と mail.pushWebhookUrl の設定方法を説明する\n変更後、設定が起動時の検証を通ることを確認し、設定が必要な環境変数を一覧にしてください。',
+        },
+        microsoft: {
+          step1:
+            'Microsoft Entra 管理センターでアプリケーションを登録し、Web プラットフォームを追加します。',
+          step2:
+            '下の OAuth リダイレクト URL をリダイレクト URI に登録し、クライアント シークレットを作成します。',
+          step3:
+            'アプリケーション (クライアント) ID とシークレットを環境変数に設定し、config.yml からは変数名で参照して、アプリケーションを再起動します。',
+          prompt:
+            'この NocoBase 3 アプリケーションに Microsoft 365 をメールプロバイダーとして追加してください：\n- config.yml の mail.providers に type: microsoft のインスタンス microsoft を追加する\n- clientId と clientSecret は環境変数 MICROSOFT_CLIENT_ID と MICROSOFT_CLIENT_SECRET で参照し、シークレットをリポジトリに含めない\n- tenant は common、organizations、または当社のディレクトリ (テナント) ID にする\n- Microsoft Entra に登録する OAuth リダイレクト URL を教えてください：{{callbackUrl}}\n変更後、設定が起動時の検証を通ることを確認し、設定が必要な環境変数を一覧にしてください。',
+        },
+        runtime: {
+          step1:
+            '実行時設定は config.yml の mail の直下に書くか、下の MAIL_* 環境変数で設定します。環境変数が config.yml より優先されます。',
+          step2: 'プッシュのシークレットは環境変数にのみ置いてください。',
+          step3: 'アプリケーションを再起動すると反映されます。',
+          prompt:
+            'この NocoBase 3 アプリケーションのメール実行時設定を調整してください：\n- config.yml の mail の設定、または対応する MAIL_* 環境変数を変更する\n- MAIL_PUSH_WEBHOOK_SECRET などのシークレットは環境変数にのみ置く\n変更後、設定が起動時の検証を通ることを確認し、変更点を一覧にしてください。',
+        },
+        custom: {
+          step1:
+            '{{title}} はこのアプリケーションのプラグインが登録しています。設定項目はそのプラグインのドキュメントを参照してください。',
+          step2:
+            'config.yml の mail.providers に type: {{type}} のインスタンスを追加し、アプリケーションを再起動します。',
+          step3: '',
+          prompt:
+            'この NocoBase 3 アプリケーションに種類 {{type}}（{{title}}）のメールプロバイダーを追加してください：\n- config.yml の mail.providers に type: {{type}} のインスタンスを追加する\n- 登録しているプラグインが必要とする設定を記入し、シークレットは環境変数に置く\n変更後、設定が起動時の検証を通ることを確認してください。',
+        },
       },
       accounts: {
         filter: {
           all: 'すべて',
-          attention: '再認証が必要',
-          suspended: '無効化済み',
+        },
+        statuses: {
+          active: '正常',
+          reauthorizationRequired: '再認証が必要',
+          connecting: '接続中',
+          suspended: '無効化',
+          revoked: '認証取り消し',
+          removing: '削除中',
+          removalFailed: '削除失敗',
         },
         provider: 'プロバイダー',
         allProviders: 'すべてのプロバイダー',
         search: 'メンバーまたはアドレス',
         lastSynced: '最終同期',
         status: '状態',
-        showRuns: '同期履歴',
-        note: '管理者はメンバーのアカウントを認証したり削除したりできません。メンバーは「個人設定 › メールアカウント」で自分のアカウントを再接続します。',
+        showRuns: '同期ログ',
+        showRunsOf: '{{address}} の同期ログ',
+        noMatches: '条件に一致するアカウントはありません。',
+        empty: 'まだアカウントを接続したメンバーはいません。',
+        note: '管理者はメンバーのアカウントを認証または削除できません。メンバーは 個人設定 › メールアカウント で自分のアカウントを再接続します。',
+      },
+      logs: {
+        accountFilter: 'アカウント：{{address}}',
+        removeAccountFilter: 'アカウントの絞り込みを解除',
+        asOf: '{{time}} 時点（ページ移動で変わりません）',
+        empty: 'この期間の記録はありません。',
+        keep: '戻る',
+        retrySyncTitle: 'この同期を再試行しますか？',
+        retrySyncDescription:
+          'このメンバーのアカウントで新しい同期を開始します。',
+        retrySyncDone: '同期を再開しました。',
+        cancelSyncTitle: 'この同期をキャンセルしますか？',
+        cancelSyncDescription:
+          '同期は停止します。取り込み済みのメールは残り、次回の自動同期はそこから続行します。',
+        cancelSync: '同期をキャンセル',
+        cancelSyncDone: '同期をキャンセルしました。',
+        retrySendTitle: 'このメールを再送信しますか？',
+        retrySendDescription:
+          'このメンバーのアカウントから、メールをもう一度プロバイダーに渡します。',
+        retryUnknownDescription:
+          '最初の送信をプロバイダーが受け付けたか不明なため、受信者に同じメールが 2 通届く可能性があります。',
+        retrySend: '再送信',
+        retrySendDone: '再送信の待機列に追加しました。',
+        cancelSendTitle: 'この送信をキャンセルしますか？',
+        cancelSendDescription:
+          'メールは送信されません。メンバーは送信履歴で引き続き確認できます。',
+        cancelSend: '送信をキャンセル',
+        cancelSendDone: '送信をキャンセルしました。',
       },
       runtime: {
-        setting: '設定',
-        value: '現在の値',
-        effect: '影響',
+        groups: {
+          sync: '同期とログ',
+          oauth: 'OAuth とリダイレクト',
+          push: 'リアルタイムプッシュとジョブキュー',
+        },
         automaticSyncInterval: '自動同期の間隔',
         automaticSyncIntervalEffect:
           'プッシュ通知のないアカウントで新着メールを確認する頻度です。',
-        syncBatchSize: '同期バッチあたりのメッセージ数',
+        syncBatchSize: '同期バッチあたりのメール数',
         syncBatchSizeEffect:
-          'バッチを大きくすると初回同期は早く終わりますが、プロバイダーのレート制限に達しやすくなります。',
+          'バッチが大きいほど初回同期は早く終わりますが、プロバイダーのレート制限に達しやすくなります。',
+        logRetention: 'ログの保持期間',
+        logRetentionEffect:
+          'この期間を過ぎた完了済みの同期と送信の記録は自動的に削除されます。',
         oauthCallbackUrl: 'OAuth リダイレクト URL',
         oauthCallbackUrlEffect:
-          'Google または Microsoft の開発者コンソールに登録してください。',
-        oauthReturnUrl: '認証後のページ',
-        oauthReturnUrlEffect: 'OAuth アカウントを接続した後に戻るページです。',
+          'Google または Microsoft の開発者コンソールに登録します。',
+        oauthReturnUrl: '認証後に戻るページ',
+        oauthReturnUrlEffect: 'OAuth アカウントの接続後に戻るページです。',
         pushWebhook: 'プッシュ Webhook',
         pushWebhookEffect:
           '未設定の場合、Gmail と Microsoft 365 も同期間隔で確認されます。',
+        pushSecret: 'プッシュのシークレット',
+        pushSecretEffect:
+          'プッシュ要求を検証する共有シークレットです。値は表示されません。',
         jobs: 'バックグラウンドジョブ',
-        jobsEffect: '複数インスタンスでのデプロイには共有キューが必要です。',
-        logRetention: 'ログの保持期間',
-        logRetentionEffect:
-          'これより古い完了済みの同期履歴と送信は自動的に削除されます。',
-        credentialVault: '認証情報の保存先',
+        jobsEffect: '複数インスタンスの構成では共有キューが必要です。',
+        credentialVault: '資格情報の保存先',
         credentialVaultEffect:
-          '接続済みアカウントの OAuth トークンとパスワードの保存場所です。',
+          '接続済みアカウントの OAuth トークンとパスワードの保存先です。',
         minutes: '{{count}} 分',
         days: '{{count}} 日',
         keepForever: '無期限に保持',
         notConfigured: '未設定',
-        secretConfigured: 'シークレット設定済み',
-        secretMissing: 'シークレット未設定',
         jobsDefault: 'jobs.default に従う',
-        vaultBuiltin: '組み込み（アプリケーションのデータベース内）',
+        vaultBuiltin: '組み込み（アプリケーションのデータベース）',
         vaultApplication: 'アプリケーションが登録',
-        copy: 'コピー',
-        copied: 'コピーしました',
         readOnly:
-          '閲覧のみ：これらの設定は config.yml と MAIL_* 環境変数から読み込まれ、再起動後に反映されます。',
+          '読み取り専用：これらの設定は config.yml と MAIL_* 環境変数から読み込まれ、再起動後に反映されます。',
       },
     },
   },

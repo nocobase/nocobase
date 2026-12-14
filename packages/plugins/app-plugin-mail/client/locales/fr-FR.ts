@@ -27,6 +27,9 @@ const frFR: LocaleResource<typeof enUS> = {
     selectPage: 'Page {{page}}',
     jumpTo: 'Aller à la page',
     go: 'Allez',
+    pageOf: 'Page {{page}} sur {{pageCount}}',
+    firstPage: 'Première page',
+    lastPage: 'Dernière page',
   },
   logs: {
     pagination: 'Pagination du journal',

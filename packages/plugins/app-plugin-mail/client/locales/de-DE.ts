@@ -28,6 +28,9 @@ const deDE: LocaleResource<typeof enUS> = {
     selectPage: 'Seite {{page}}',
     jumpTo: 'Gehe zur Seite',
     go: 'Geh',
+    pageOf: 'Seite {{page}} von {{pageCount}}',
+    firstPage: 'Erste Seite',
+    lastPage: 'Letzte Seite',
   },
   logs: {
     pagination: 'Protokoll-Paginierung',

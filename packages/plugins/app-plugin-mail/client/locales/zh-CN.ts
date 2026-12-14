@@ -22,6 +22,9 @@ const zhCN: MailResource = {
     selectPage: '第 {{page}} 页',
     jumpTo: '跳转页码',
     go: '跳转',
+    pageOf: '第 {{page}} 页，共 {{pageCount}} 页',
+    firstPage: '首页',
+    lastPage: '末页',
   },
   logs: {
     pagination: '日志分页',

@@ -27,6 +27,9 @@ const esES: LocaleResource<typeof enUS> = {
     selectPage: 'Página {{page}}',
     jumpTo: 'Ir a la página',
     go: 'Ir',
+    pageOf: 'Página {{page}} de {{pageCount}}',
+    firstPage: 'Primera página',
+    lastPage: 'Última página',
   },
   logs: {
     pagination: 'Paginación de registros',

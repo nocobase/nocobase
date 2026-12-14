@@ -24,6 +24,9 @@ const ownEnUS = {
     selectPage: 'Page {{page}}',
     jumpTo: 'Go to page',
     go: 'Go',
+    pageOf: 'Page {{page}} of {{pageCount}}',
+    firstPage: 'First page',
+    lastPage: 'Last page',
   },
   logs: {
     pagination: 'Log pagination',

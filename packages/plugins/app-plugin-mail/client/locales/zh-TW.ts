@@ -25,6 +25,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     selectPage: '頁{{page}}',
     jumpTo: '前往頁面',
     go: '去',
+    pageOf: '第 {{page}} 頁，共 {{pageCount}} 頁',
+    firstPage: '第一頁',
+    lastPage: '最後一頁',
   },
   logs: {
     pagination: '日誌分頁',
