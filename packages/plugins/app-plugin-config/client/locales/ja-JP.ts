@@ -499,6 +499,8 @@ const jaJP: ConfigClientResource = {
       sealed: 'シークレットキーを設定するまで保存できません。',
     },
     secretKeep: '暗号化して保存済み · 空欄で保持',
+    shadowed:
+      '現在は {{variable}} の値が使われています。保存するとここに表示された値が保持されます。',
     mapPlaceholder: 'JSON オブジェクト（例: {"name": {...}}）',
   },
   catalog: {

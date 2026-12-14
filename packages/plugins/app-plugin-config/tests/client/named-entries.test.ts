@@ -12,10 +12,12 @@ import {
   formFields,
   initialValues,
   nameError,
+  placeErrors,
 } from '../../client/pages/config/entry-form.js';
 import {
   buildCategories,
   buildEntries,
+  entryFieldRegistration,
   optionsOf,
 } from '../../client/pages/config/model.js';
 
@@ -86,6 +88,9 @@ const PRIMARY = [
     pendingValue: '[redacted]',
     status: 'pendingRestart',
   }),
+  // Accepted under `auth` though the form has no input for it: an edit keeps it.
+  leaf('mailers.primary.auth.method', 'LOGIN'),
+  // Not a field of the smtp variant: the server refuses it, so an edit leaves it out.
   leaf('mailers.primary.tls.ciphers', 'HIGH'),
 ];
 
@@ -101,6 +106,7 @@ it('gathers an entry from its leaves as it will be after a restart, leaving rese
       host: 'smtp.example.com',
       port: 465,
       'auth.pass': '[redacted]',
+      'auth.method': 'LOGIN',
       'tls.ciphers': 'HIGH',
     },
     stored: true,
@@ -109,24 +115,45 @@ it('gathers an entry from its leaves as it will be after a restart, leaving rese
     pending: true,
     removing: false,
   });
-  // Every leaf waiting with nothing after the restart: removed once the instances restart.
+  // A running entry deleted from the store, as the server lists it before a restart: every leaf is read-only with
+  // `pendingValue: null`. It shows what runs until then.
   const removed = buildEntries(
     MAILERS,
     PRIMARY.filter((item) => item.path !== 'mailers.default').map((item) => ({
       ...item,
-      pendingValue: undefined,
-      status: 'pendingRestart' as const,
+      value: item.pendingValue ?? item.value,
+      pendingValue: null,
+      status: 'readonly' as const,
+      readonlyReason: 'unknownPath' as const,
     })),
   );
-  expect(removed[0]?.removing).toBe(true);
-  // Removed entries are not offered where an entry is named.
+  expect(removed[0]).toMatchObject({
+    removing: true,
+    pending: true,
+    variant: 'smtp',
+    values: { host: 'smtp.example.com', port: 465 },
+  });
+  expect(
+    optionsOf(
+      leaf('mailers.default', 'primary'),
+      PRIMARY.filter((item) => item.path !== 'mailers.default').map((item) => ({
+        ...item,
+        pendingValue: null,
+        status: 'readonly' as const,
+      })),
+      [MAILERS],
+      undefined,
+    ),
+  ).toEqual(['primary']);
+  // Removed entries are not offered where an entry is named, except as the value in use.
   expect(
     optionsOf(
       leaf('drive.default', 'local'),
       [
         leaf('drive.disks.local.driver', 'fs'),
         leaf('drive.disks.old.driver', 's3', {
-          status: 'pendingRestart',
+          pendingValue: null,
+          status: 'readonly',
         }),
         leaf('drive.disks.assets.driver', 's3', {
           value: undefined,
@@ -163,9 +190,276 @@ it('keeps an unchanged secret as [redacted] and leaves the form does not show wh
     provider: 'smtp',
     host: 'smtp.example.com',
     port: 587,
-    auth: { user: 'noreply', pass: '[redacted]' },
-    tls: { ciphers: 'HIGH' },
+    auth: { user: 'noreply', pass: '[redacted]', method: 'LOGIN' },
   });
+});
+
+it('writes what the store or config.yml holds for a field an environment variable overrides, never the variable', () => {
+  const host = (overrides: Partial<ConfigItemView>) =>
+    leaf('mailers.system.host', 'env.example.com', {
+      source: 'env',
+      variable: 'MAILERS_SYSTEM_HOST',
+      status: 'lockedByEnv',
+      ...overrides,
+    });
+  const entryWith = (item: ConfigItemView) =>
+    buildEntries(MAILERS, [
+      leaf('mailers.system.provider', 'smtp'),
+      item,
+      leaf('mailers.system.port', 465),
+    ])[0]!;
+  const fields = formFields(MAILERS.variants.smtp);
+  const write = (entry: ReturnType<typeof entryWith>) => {
+    const values = initialValues(fields, entry, 'smtp');
+    return {
+      shown: values.host,
+      value: buildEntryValue({
+        group: MAILERS,
+        variant: 'smtp',
+        fields,
+        values: { ...values, 'auth.user': 'sender' },
+        entry,
+        sealed: true,
+      }).value,
+    };
+  };
+  const stored = entryWith(
+    host({
+      storeValue: 'stored.example.com',
+      shadowedBy: 'MAILERS_SYSTEM_HOST',
+      baseValue: 'file.example.com',
+      baseSource: { source: 'deployment', sourceName: 'config.yml' },
+    }),
+  );
+  // The row shows what runs; the form starts from, and keeps, the stored value.
+  expect(stored.values.host).toBe('env.example.com');
+  expect(stored.shadowed).toEqual({ host: 'MAILERS_SYSTEM_HOST' });
+  expect(write(stored)).toEqual({
+    shown: 'stored.example.com',
+    value: {
+      provider: 'smtp',
+      host: 'stored.example.com',
+      port: 465,
+      auth: { user: 'sender' },
+    },
+  });
+  expect(
+    write(
+      entryWith(
+        host({
+          baseValue: 'file.example.com',
+          baseSource: { source: 'deployment', sourceName: 'config.yml' },
+        }),
+      ),
+    ).value.host,
+  ).toBe('file.example.com');
+  // Nothing below the variable: the field stays empty rather than saving the variable's value.
+  const bare = write(entryWith(host({})));
+  expect(bare.shown).toBe('');
+  expect(bare.value).not.toHaveProperty('host');
+});
+
+it('edits an entry whose type change waits for a restart from the new type, without the old fields or an alias', () => {
+  // smtp → resend saved: the old fields are removed after the restart, the new key waits.
+  const [switched] = buildEntries(MAILERS, [
+    leaf('mailers.system.provider', 'smtp', {
+      pendingValue: 'resend',
+      status: 'pendingRestart',
+    }),
+    leaf('mailers.system.host', 'smtp.example.com', {
+      pendingValue: null,
+      status: 'pendingRestart',
+    }),
+    leaf('mailers.system.port', 465, {
+      pendingValue: null,
+      status: 'pendingRestart',
+    }),
+    leaf('mailers.system.apiKey', null, {
+      secret: true,
+      pendingValue: '[redacted]',
+      status: 'pendingRestart',
+    }),
+  ]);
+  expect(switched).toMatchObject({ variant: 'resend', removing: false });
+  expect(switched!.values).toEqual({
+    provider: 'resend',
+    apiKey: '[redacted]',
+  });
+  const resend = {
+    ...MAILERS.variants.resend!,
+    fields: [
+      ...MAILERS.variants.resend!.fields,
+      { path: 'from', type: 'string' as const },
+    ],
+  };
+  const group = { ...MAILERS, variants: { ...MAILERS.variants, resend } };
+  const fields = formFields(resend);
+  expect(
+    buildEntryValue({
+      group,
+      variant: 'resend',
+      fields,
+      values: {
+        ...initialValues(fields, switched, 'resend'),
+        from: 'a@example.com',
+      },
+      entry: switched,
+      sealed: true,
+    }),
+  ).toEqual({
+    value: { provider: 'resend', apiKey: '[redacted]', from: 'a@example.com' },
+    errors: {},
+    newSecrets: [],
+  });
+  // A channel listed with its legacy `provider` alias beside `type` is written without the alias.
+  const channels: ConfigNamedEntryGroupView = {
+    ...MAILERS,
+    path: 'notification.channels',
+    section: 'notification',
+    discriminator: 'type',
+    reserved: [],
+    variants: {
+      email: {
+        hasSecret: false,
+        fields: [{ path: 'mailer', type: 'string', references: 'mailers' }],
+      },
+    },
+  };
+  const [mail] = buildEntries(channels, [
+    leaf('notification.channels.mail.type', 'email'),
+    leaf('notification.channels.mail.provider', 'email'),
+    leaf('notification.channels.mail.mailer', 'system'),
+  ]);
+  expect(
+    buildEntryValue({
+      group: channels,
+      variant: 'email',
+      fields: formFields(channels.variants.email),
+      values: { mailer: 'backup' },
+      entry: mail,
+      sealed: true,
+    }).value,
+  ).toEqual({ type: 'email', mailer: 'backup' });
+});
+
+it('takes a typed value from a custom control and checks it against the field type', () => {
+  const group: ConfigNamedEntryGroupView = {
+    ...MAILERS,
+    path: 'drive.disks',
+    section: 'drive',
+    discriminator: 'driver',
+    reserved: [],
+    variants: {
+      fs: {
+        hasSecret: false,
+        fields: [
+          { path: 'maxFileSizeMb', type: 'number' },
+          { path: 'mimeTypes', type: 'array' },
+        ],
+      },
+    },
+  };
+  const fields = formFields(group.variants.fs);
+  const build = (values: Record<string, unknown>) =>
+    buildEntryValue({
+      group,
+      variant: 'fs',
+      fields,
+      values,
+      entry: undefined,
+      sealed: true,
+    });
+  expect(build({ maxFileSizeMb: 50, mimeTypes: ['image/png'] })).toEqual({
+    value: { driver: 'fs', maxFileSizeMb: 50, mimeTypes: ['image/png'] },
+    errors: {},
+    newSecrets: [],
+  });
+  expect(build({ maxFileSizeMb: '50' }).value).toEqual({
+    driver: 'fs',
+    maxFileSizeMb: 50,
+  });
+  expect(build({ maxFileSizeMb: ['50'], mimeTypes: 3 }).errors).toEqual({
+    maxFileSizeMb: 'number',
+    mimeTypes: 'json',
+  });
+});
+
+it('puts a refused parent path on its first input, and keeps what no input shows in the summary', () => {
+  const fields = formFields({
+    hasSecret: true,
+    fields: [
+      { path: 'bucket', type: 'string', required: true },
+      { path: 'credentials.accessKeyId', type: 'string' },
+      { path: 'credentials.accessKeySecret', type: 'string', secret: true },
+    ],
+  });
+  const paths = [
+    {
+      path: 'drive.disks.oss.credentials',
+      message: 'Credentials are required.',
+    },
+    { path: 'drive.disks.oss.region', message: 'Unknown region.' },
+    { path: 'drive.disks.oss', message: 'Unsupported fields.' },
+    { path: 'drive.default', message: 'No such disk.' },
+  ];
+  expect(placeErrors('drive.disks.oss', paths, fields)).toEqual({
+    fields: { 'credentials.accessKeyId': 'Credentials are required.' },
+    other: [
+      'region: Unknown region.',
+      'Unsupported fields.',
+      'drive.default: No such disk.',
+    ],
+  });
+  // A custom form receives every error inside the entry by its path.
+  expect(placeErrors('drive.disks.oss', paths, undefined)).toEqual({
+    fields: {
+      credentials: 'Credentials are required.',
+      region: 'Unknown region.',
+    },
+    other: ['Unsupported fields.', 'drive.default: No such disk.'],
+  });
+});
+
+it("finds an entry field's registration on its variant, then on its section, and only titles for a startup group", () => {
+  const registry = createConfigFormRegistry();
+  const Control = (() => null) as ComponentType<never>;
+  const providers = {
+    ...MAILERS,
+    path: 'mail.providers',
+    section: 'mail',
+    reserved: [],
+  };
+  registry.sections.register({
+    section: 'mail',
+    fields: {
+      'providers.*.clientId': { title: 'Client ID', component: Control },
+    },
+  });
+  registry.variants.register({
+    path: 'mail.providers',
+    variant: 'gmail',
+    fields: { clientSecret: { title: 'Client secret' } },
+  });
+  expect(
+    entryFieldRegistration(registry, providers, 'gmail', 'google', 'clientId'),
+  ).toEqual({ title: 'Client ID', component: Control });
+  // A new entry has no name yet.
+  expect(
+    entryFieldRegistration(registry, providers, 'gmail', '', 'clientId')
+      ?.component,
+  ).toBe(Control);
+  expect(
+    entryFieldRegistration(registry, providers, 'gmail', '', 'clientSecret'),
+  ).toEqual({ title: 'Client secret' });
+  expect(
+    entryFieldRegistration(
+      registry,
+      { ...providers, writable: false, readonlyReason: 'bootstrap' },
+      'gmail',
+      'google',
+      'clientId',
+    ),
+  ).toEqual({ title: 'Client ID' });
 });
 
 it('replaces the whole entry when the type changes, and needs secrets keys for a new secret', () => {
@@ -276,6 +570,14 @@ it('lists every section under its category, startup sections last and never take
     },
   });
   registry.sections.register({ section: 'acme', category: 'missing' });
+  // Nor move the startup category first or unfold it; only its title applies.
+  registry.categories.register({
+    id: 'bootstrap',
+    title: 'Boot',
+    order: -100,
+    collapsible: false,
+  });
+  registry.sections.register({ section: 'database', order: -5 });
   const categories = buildCategories(
     [
       leaf('logging.level', 'info'),
@@ -310,6 +612,7 @@ it('lists every section under its category, startup sections last and never take
     ['extensions', ['acme', 'knowledge']],
     ['bootstrap', ['database']],
   ]);
+  expect(categories.at(-1)).toMatchObject({ title: 'Boot', collapsible: true });
   const database = categories.at(-1)!.sections[0]!;
   expect(database.registration?.title).toBe('Databases');
   expect(database.registration?.component).toBeUndefined();

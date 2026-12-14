@@ -23,7 +23,8 @@ export interface ConfigClientOptions {
 
 /**
  * Binds the configuration form registry, with this plugin's own registrations and the application's from the plugin
- * options. Other plugins register theirs in `register()` or `boot()` after checking `container.has()`.
+ * options. Other plugins register theirs in `boot()` after checking `container.has()`: in `register()` the token is bound
+ * only when this plugin is listed before theirs.
  */
 export class ConfigFormsServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-config/client';

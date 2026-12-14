@@ -52,16 +52,20 @@ export function matchesQuery(
   );
 }
 
-/** What a search reads of a setting: its path and title, its description, its variable and a value that is not secret. */
+/**
+ * What a search reads of a setting: its path and title, its description, its variable and a value that is not secret,
+ * as it will be after a waiting restart, so a value just saved is found.
+ */
 export function searchTexts(
   item: ConfigItem,
   title: string,
   description: string | undefined,
 ): (string | undefined)[] {
+  const desired =
+    item.pendingValue !== undefined ? item.pendingValue : item.value;
   const value =
-    !item.secret &&
-    (typeof item.value === 'string' || typeof item.value === 'number')
-      ? String(item.value)
+    !item.secret && (typeof desired === 'string' || typeof desired === 'number')
+      ? String(desired)
       : undefined;
   return [
     item.path,

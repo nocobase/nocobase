@@ -529,6 +529,8 @@ const esES: ConfigClientResource = {
       sealed: 'No se puede guardar hasta configurar las claves de secretos.',
     },
     secretKeep: 'Guardado cifrado · déjelo en blanco para conservarlo',
+    shadowed:
+      'Se usa el valor de {{variable}}. Al guardar se conserva el valor que se muestra aquí.',
     mapPlaceholder: 'Objeto JSON, como {"name": {...}}',
   },
   catalog: {

@@ -523,6 +523,8 @@ const deDE: ConfigClientResource = {
         'Kann erst gespeichert werden, wenn Geheimnisschlüssel gesetzt sind.',
     },
     secretKeep: 'Verschlüsselt gespeichert · leer lassen zum Beibehalten',
+    shadowed:
+      'Aktiv ist der Wert von {{variable}}. Beim Speichern bleibt der hier angezeigte Wert erhalten.',
     mapPlaceholder: 'JSON-Objekt, etwa {"name": {...}}',
   },
   catalog: {

@@ -522,6 +522,8 @@ const ptBR: ConfigClientResource = {
         'Não pode ser salvo até que as chaves de segredos sejam definidas.',
     },
     secretKeep: 'Armazenado criptografado · deixe em branco para manter',
+    shadowed:
+      'Em uso: o valor de {{variable}}. Ao salvar, o valor mostrado aqui é mantido.',
     mapPlaceholder: 'Objeto JSON, como {"name": {...}}',
   },
   catalog: {

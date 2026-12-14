@@ -1,7 +1,8 @@
 /**
  * The entry dialog's form as data: which inputs a variant has, what they start from, and the whole entry they write.
- * An entry is always written whole (`set <group>.<name>`), so editing keeps leaves the form does not show, and a
- * secret left blank is sent back as `[redacted]`, which keeps the stored secret.
+ * An entry is always written whole (`set <group>.<name>`), so editing keeps leaves the variant accepts but the form does
+ * not show, and a secret left blank is sent back as `[redacted]`, which keeps the stored secret. A leaf an environment
+ * variable hides is written as the store or config.yml holds it, never as the variable's value.
  */
 import type {
   ConfigNamedEntryFieldView,
@@ -10,7 +11,7 @@ import type {
 } from '@nocobase/app-client/config';
 
 import { REDACTED } from '../../lib/format.js';
-import { desiredValue, type NamedEntry } from './model.js';
+import type { NamedEntry } from './model.js';
 
 /** One input: a declared field, or a map such as `templates` that wildcard fields (`templates.*.templateId`) describe. */
 export interface FormField extends ConfigNamedEntryFieldView {
@@ -122,8 +123,29 @@ const textOf = (value: unknown): string =>
         : JSON.stringify(value);
 
 /**
- * What the inputs start with: the entry's values when it keeps its variant, else the variant's defaults. A secret
- * starts blank, which keeps it.
+ * The entry's leaves a write of `variant` keeps: those under a top-level key one of its fields names, plus the
+ * discriminator. A leaf of another variant, or an alias such as a channel's legacy `provider`, is left out, since the
+ * server refuses to store it.
+ */
+function acceptedValues(
+  entry: NamedEntry,
+  variant: ConfigNamedEntryVariantView | undefined,
+): Record<string, unknown> {
+  const roots = new Set(
+    (variant?.fields ?? []).map((field) => field.path.split('.')[0]),
+  );
+  return Object.fromEntries(
+    Object.entries(entry.writeValues).filter(
+      ([path]) =>
+        path === entry.group.discriminator || roots.has(path.split('.')[0]),
+    ),
+  );
+}
+
+/**
+ * What the inputs start with: what the entry keeps when it keeps its variant, else the variant's defaults. A secret
+ * starts blank, which keeps it. A leaf an environment variable hides starts from the stored value, since that is what
+ * the write keeps.
  */
 export function initialValues(
   fields: readonly FormField[],
@@ -131,7 +153,7 @@ export function initialValues(
   variant: string,
 ): FormValues {
   const same = entry !== undefined && entry.variant === variant;
-  const current = same ? nest(entry.values) : {};
+  const current = same ? nest(entry.writeValues) : {};
   const values: Record<string, unknown> = {};
   for (const field of fields) {
     const value = same ? getPath(current, field.path) : field.default;
@@ -152,10 +174,8 @@ export function storedSecrets(
   return new Set(
     entry.leaves
       .filter((leaf) => {
-        const value = desiredValue(leaf);
-        return (
-          leaf.secret && value !== undefined && value !== null && value !== ''
-        );
+        const value = entry.writeValues[leaf.path.slice(entry.path.length + 1)];
+        return leaf.secret && value !== undefined && value !== '';
       })
       .map((leaf) => leaf.path.slice(entry.path.length + 1)),
   );
@@ -168,9 +188,28 @@ export interface BuiltEntry {
   readonly newSecrets: readonly string[];
 }
 
+/** A value a custom control hands over already typed, checked against the field's type. */
+function typedValue(field: FormField, raw: unknown): unknown {
+  switch (field.type) {
+    case 'number':
+      return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined;
+    case 'boolean':
+      return typeof raw === 'boolean' ? raw : undefined;
+    case 'array':
+      return Array.isArray(raw) ? raw : undefined;
+    case 'object':
+      return raw && typeof raw === 'object' && !Array.isArray(raw)
+        ? raw
+        : undefined;
+    default:
+      return typeof raw === 'number' ? String(raw) : undefined;
+  }
+}
+
 /**
- * The whole entry the form writes. Editing without changing the variant starts from the entry, so leaves the form
- * does not show stay; changing the variant replaces it.
+ * The whole entry the form writes. Editing without changing the variant starts from what the entry keeps, so leaves
+ * the form does not show stay; changing the variant replaces it. Inputs hold text; a custom control may hand over a
+ * typed value instead.
  */
 export function buildEntryValue({
   group,
@@ -188,7 +227,9 @@ export function buildEntryValue({
   readonly sealed: boolean;
 }): BuiltEntry {
   const same = entry !== undefined && entry.variant === variant;
-  const value = same ? nest(entry.values) : {};
+  const value = same
+    ? nest(acceptedValues(entry, group.variants[variant]))
+    : {};
   const kept = storedSecrets(entry, variant);
   const errors: Record<string, FieldError> = {};
   const newSecrets: string[] = [];
@@ -210,6 +251,13 @@ export function buildEntryValue({
     if (field.type === 'boolean') {
       if (typeof raw === 'boolean') setPath(value, field.path, raw);
       else deletePath(value, field.path);
+      continue;
+    }
+    if (raw !== undefined && raw !== null && typeof raw !== 'string') {
+      const typed = typedValue(field, raw);
+      if (typed === undefined)
+        errors[field.path] = field.type === 'number' ? 'number' : 'json';
+      else setPath(value, field.path, typed);
       continue;
     }
     const text = typeof raw === 'string' ? raw.trim() : '';
@@ -258,32 +306,9 @@ export function nameError(
   return undefined;
 }
 
-/** The fields a refused write names, by their path within the entry. */
-export function fieldErrorsOf(
-  entryPath: string,
-  paths: readonly {
-    readonly path: string;
-    readonly message?: string;
-    readonly reason?: string;
-  }[],
-): { fields: Record<string, string>; other: string[] } {
-  const fields: Record<string, string> = {};
-  const other: string[] = [];
-  for (const entry of paths) {
-    const message = entry.message ?? entry.reason ?? entry.path;
-    if (entry.path.startsWith(entryPath + '.'))
-      fields[entry.path.slice(entryPath.length + 1)] = message;
-    else
-      other.push(
-        entry.path === entryPath ? message : `${entry.path}: ${message}`,
-      );
-  }
-  return { fields, other };
-}
-
 /**
- * The fields an error names belong to a map input, such as `templates.otp.templateId` to `templates`; the error goes
- * to the nearest input.
+ * The input an error names: the nearest input at or above its path, such as `templates` for
+ * `templates.otp.templateId`, else the first input below it, such as `credentials.accessKeyId` for `credentials`.
  */
 export function inputOf(
   fields: readonly FormField[],
@@ -296,7 +321,49 @@ export function inputOf(
       (!best || field.path.length > best.length)
     )
       best = field.path;
-  return best;
+  return (
+    best ?? fields.find((field) => field.path.startsWith(path + '.'))?.path
+  );
+}
+
+/**
+ * Where a refused write's errors go: by input when an input of `fields` shows the path, else into the summary. With no
+ * fields to place them on, as for a custom form, every error inside the entry is kept by its path within the entry.
+ */
+export function placeErrors(
+  entryPath: string,
+  paths: readonly {
+    readonly path: string;
+    readonly message?: string;
+    readonly reason?: string;
+  }[],
+  fields: readonly FormField[] | undefined,
+): { fields: Record<string, string>; other: string[] } {
+  const placed: Record<string, string> = {};
+  const other: string[] = [];
+  for (const entry of paths) {
+    const message = entry.message ?? entry.reason ?? entry.path;
+    const relative = entry.path.startsWith(entryPath + '.')
+      ? entry.path.slice(entryPath.length + 1)
+      : undefined;
+    const input =
+      relative === undefined
+        ? undefined
+        : fields
+          ? inputOf(fields, relative)
+          : relative;
+    if (input !== undefined && placed[input] === undefined)
+      placed[input] = message;
+    else
+      other.push(
+        entry.path === entryPath || relative !== undefined
+          ? relative === undefined
+            ? message
+            : `${relative}: ${message}`
+          : `${entry.path}: ${message}`,
+      );
+  }
+  return { fields: placed, other };
 }
 
 /** A short line of an entry's leading values, such as `smtp.example.com · 465`, without secrets or switches. */

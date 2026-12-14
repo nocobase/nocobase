@@ -504,6 +504,8 @@ const idID: ConfigClientResource = {
       sealed: 'Tidak dapat disimpan sampai kunci rahasia diatur.',
     },
     secretKeep: 'Disimpan terenkripsi · kosongkan untuk mempertahankan',
+    shadowed:
+      'Yang dipakai adalah nilai {{variable}}. Menyimpan mempertahankan nilai yang ditampilkan di sini.',
     mapPlaceholder: 'Objek JSON, misalnya {"name": {...}}',
   },
   catalog: {

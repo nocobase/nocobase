@@ -407,6 +407,7 @@ const zhCN: ConfigClientResource = {
       sealed: '配置密钥前无法保存。',
     },
     secretKeep: '已加密保存 · 留空保留',
+    shadowed: '当前生效的是 {{variable}} 的值，保存时保留此处显示的值。',
     mapPlaceholder: 'JSON 对象，如 {"name": {...}}',
   },
   catalog: {

@@ -118,12 +118,12 @@ The built-in `caching.providers.*` declaration describes the accepted fields of 
 
 ## Show a section on the configuration page
 
-System settings › Application configuration lists every top-level section of the configuration by its key, under a category, and renders each from `GET /api/config` without any client code: scalar settings get a control by type, and named entry groups (`meta.namedEntries`) get one card with a dialog that adds, edits, replaces and removes entries, or only shows them when the group is read-only. A section nobody registers appears under Extensions by its key. To give it a category, translated titles, field controls or a whole panel, register it from the plugin's client through `configFormRegistryToken` from `@nocobase/app-client/config`; never import `@nocobase/app-plugin-config`, and guard the call because the page's plugin may be absent:
+System settings › Application configuration lists every top-level section of the configuration by its key, under a category, and renders each from `GET /api/config` without any client code: scalar settings get a control by type, and named entry groups (`meta.namedEntries`) get one card with a dialog that adds, edits, replaces and removes entries, or only shows them when the group is read-only. A section nobody registers appears under Extensions by its key. To give it a category, translated titles, field controls or a whole panel, register it from the plugin's client through `configFormRegistryToken` from `@nocobase/app-client/config`; never import `@nocobase/app-plugin-config`, and guard the call because the page's plugin may be absent. Register in `boot()`: every provider's `register()` has run by then, while in `register()` the token is bound only if the configuration plugin is listed before yours, and the Default template lists some plugins, such as file and notification, before it, so the guard would skip silently:
 
 ```ts
 import { configFormRegistryToken } from '@nocobase/app-client/config';
 
-// In a client ServiceProvider's register() or boot().
+// In a client ServiceProvider's boot(), after every provider has registered.
 if (this.app.container.has(configFormRegistryToken))
   this.app.container.resolve(configFormRegistryToken).sections.register({
     section: 'readingList',
@@ -131,7 +131,8 @@ if (this.app.container.has(configFormRegistryToken))
     title: { ns: '@acme/app-plugin-reading-list', key: 'config.title' },
     fields: { pageSize: { title: { ns: '@acme/app-plugin-reading-list', key: 'config.pageSize' } } },
     // Optional: a whole panel, loaded only when the page shows it. It receives the section's items, drafts,
-    // onCommit and the page's building blocks in props.ui (DefaultSection, NamedEntriesCard, EntryDialog, ItemList, ItemRow).
+    // onCommit and the page's building blocks in props.ui (DefaultSection, NamedEntriesCard, EntryDialog, ItemList, ItemRow);
+    // <ui.DefaultSection /> renders this section, and <ui.ItemList items={items} /> leaves out the leaves the entry cards show.
     lazy: () => import('./config-section.js'),
   });
 ```

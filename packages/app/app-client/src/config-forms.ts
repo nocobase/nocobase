@@ -5,6 +5,7 @@
  * a plugin that extends the page never depends on that plugin.
  *
  * ```ts
+ * // In a client ServiceProvider's boot(), after every provider has registered.
  * if (container.has(configFormRegistryToken))
  *   container.resolve(configFormRegistryToken).sections.register({ section: 'agents', category: 'business' });
  * ```
@@ -349,10 +350,11 @@ export interface ConfigSectionComponentProps {
 
 /** The page's building blocks, so a custom form needs no import of the configuration plugin. */
 export interface ConfigSectionUIKit {
-  /** The generic panel of a section: its named entry cards, then its other settings. */
+  /** The generic panel of a section, the one being shown when `section` is left out: its entry cards, then the rest. */
   readonly DefaultSection: ComponentType<{ readonly section?: string }>;
   readonly NamedEntriesCard: ComponentType<ConfigNamedEntriesCardProps>;
   readonly EntryDialog: ComponentType<ConfigEntryDialogProps>;
+  /** Rows of settings; leaves of named entries are left out, since their cards show them. */
   readonly ItemList: ComponentType<{
     readonly items: readonly ConfigItemView[];
   }>;

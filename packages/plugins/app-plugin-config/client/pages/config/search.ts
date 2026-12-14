@@ -6,7 +6,7 @@ import {
   type ItemFilters,
 } from './filters.js';
 import type { ConfigItem } from '../../lib/api.js';
-import { groupTitle } from './labels.js';
+import { groupTitle, variantTitle } from './labels.js';
 import { buildEntries, type SectionInfo } from './model.js';
 import type { ConfigShell } from './shell.js';
 
@@ -40,18 +40,21 @@ export function sectionHits(
       ));
   const groups = new Map<string, readonly string[] | undefined>();
   for (const group of section.groups) {
+    // The types a group offers are not its entries: only the group's own path and title show the whole card.
     const groupNamed =
       sectionNamed ||
-      matchesQuery(query, [
-        group.path,
-        groupTitle(shell, group),
-        ...Object.keys(group.variants),
-      ]);
+      matchesQuery(query, [group.path, groupTitle(shell, group)]);
     const entries = buildEntries(group, shell.items).filter(
       (entry) =>
         entry.leaves.some(itemMatches) ||
         (filters.status === 'all' &&
-          matchesQuery(query, [entry.name, entry.variant])),
+          matchesQuery(query, [
+            entry.name,
+            entry.variant,
+            entry.variant !== undefined
+              ? variantTitle(shell, group, entry.variant)
+              : undefined,
+          ])),
     );
     if (entries.length)
       groups.set(

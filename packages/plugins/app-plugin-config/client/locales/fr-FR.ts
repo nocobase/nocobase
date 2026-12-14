@@ -540,6 +540,8 @@ const frFR: ConfigClientResource = {
         'Impossible d’enregistrer tant que les clés de secrets ne sont pas définies.',
     },
     secretKeep: 'Stocké chiffré · laisser vide pour conserver',
+    shadowed:
+      'La valeur de {{variable}} est utilisée. L’enregistrement conserve la valeur affichée ici.',
     mapPlaceholder: 'Objet JSON, par exemple {"name": {...}}',
   },
   catalog: {

@@ -513,6 +513,8 @@ const viVN: ConfigClientResource = {
       sealed: 'Không thể lưu cho đến khi đặt khóa bí mật.',
     },
     secretKeep: 'Đã lưu mã hóa · để trống để giữ nguyên',
+    shadowed:
+      'Đang dùng giá trị của {{variable}}. Khi lưu, giá trị hiển thị ở đây được giữ nguyên.',
     mapPlaceholder: 'Đối tượng JSON, ví dụ {"name": {...}}',
   },
   catalog: {

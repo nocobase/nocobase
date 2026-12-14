@@ -414,6 +414,7 @@ const zhTW: ConfigClientResource = {
       sealed: '設定金鑰前無法儲存。',
     },
     secretKeep: '已加密儲存 · 留空保留',
+    shadowed: '目前生效的是 {{variable}} 的值，儲存時保留此處顯示的值。',
     mapPlaceholder: 'JSON 物件，如 {"name": {...}}',
   },
   catalog: {

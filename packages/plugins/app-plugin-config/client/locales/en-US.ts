@@ -507,6 +507,8 @@ const enUS = {
       sealed: 'Cannot be saved until secrets keys are set.',
     },
     secretKeep: 'Stored encrypted · leave blank to keep',
+    shadowed:
+      'In use: the value of {{variable}}. Saving keeps the value shown here.',
     mapPlaceholder: 'JSON object, such as {"name": {...}}',
   },
   catalog: {

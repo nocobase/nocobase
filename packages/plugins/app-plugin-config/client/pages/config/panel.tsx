@@ -8,7 +8,13 @@ import type {
   ConfigSectionUIKit,
 } from '@nocobase/app-client/config';
 import { ArrowRight, Lock } from 'lucide-react';
-import { Suspense, type ComponentType, type ReactElement } from 'react';
+import {
+  createContext,
+  Suspense,
+  useContext,
+  type ComponentType,
+  type ReactElement,
+} from 'react';
 
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -73,16 +79,23 @@ export function ItemRowBlock({
   );
 }
 
+/** The section whose panel is shown, so `ui.DefaultSection` without a `section` renders it. */
+const CurrentSection = createContext<string | undefined>(undefined);
+
+/** Rows of settings. Leaves of named entries are left out: the entry cards show them. */
 export function ItemList({
   items,
 }: {
   readonly items: readonly ConfigItemView[];
 }): ReactElement | null {
   const shell = useConfigShell();
-  if (!items.length) return null;
+  const rows = items.filter(
+    (item) => !isEntryLeaf(shell.meta.namedEntries, item.path),
+  );
+  if (!rows.length) return null;
   return (
     <div className='overflow-hidden rounded-lg border'>
-      {[...items].sort(byRelevance(shell)).map((item) => (
+      {rows.sort(byRelevance(shell)).map((item) => (
         <ItemRowBlock key={item.path} item={item} />
       ))}
     </div>
@@ -96,7 +109,8 @@ export function DefaultSection({
   readonly section?: string;
 }): ReactElement {
   const shell = useConfigShell();
-  const key = section ?? '';
+  const current = useContext(CurrentSection);
+  const key = section ?? current ?? '';
   const groups = shell.meta.namedEntries.filter(
     (group) => group.section === key,
   );
@@ -219,20 +233,22 @@ export function SectionPanel({
     >
       <SectionHeader section={section} />
       <div className='p-3 sm:p-4'>
-        {Custom ? (
-          <Suspense
-            fallback={
-              <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-                <Spinner />
-                {shell.t('common.loading')}
-              </div>
-            }
-          >
-            <SectionForm Component={Custom} {...props} />
-          </Suspense>
-        ) : (
-          <DefaultSection section={section.key} />
-        )}
+        <CurrentSection.Provider value={section.key}>
+          {Custom ? (
+            <Suspense
+              fallback={
+                <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+                  <Spinner />
+                  {shell.t('common.loading')}
+                </div>
+              }
+            >
+              <SectionForm Component={Custom} {...props} />
+            </Suspense>
+          ) : (
+            <DefaultSection section={section.key} />
+          )}
+        </CurrentSection.Provider>
       </div>
     </section>
   );
