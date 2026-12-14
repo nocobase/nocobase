@@ -45,18 +45,20 @@ export function defaultAccess(
         surface: 'settings',
         usedOn: ['settings.defaultAccess'],
         humanOnly: { key: 'settings.ruleSessionOnly', ns: APP_NAMESPACE },
+        // Ejected routes still use settings guards with the installed plugin's current ID.
         legacyAliases: [
-          {
-            type: 'settings',
-            id: 'authorization.default-access',
-            actions: {
-              read: 'view',
-              update: 'edit',
-              create: 'create',
-              delete: 'delete',
-            },
+          'authorization.default-access',
+          DEFAULT_ACCESS_SETTINGS,
+        ].map((id) => ({
+          type: 'settings',
+          id,
+          actions: {
+            read: 'view',
+            update: 'edit',
+            create: 'create',
+            delete: 'delete',
           },
-        ],
+        })),
         actions: Object.fromEntries(
           Object.entries({
             view: 'read',

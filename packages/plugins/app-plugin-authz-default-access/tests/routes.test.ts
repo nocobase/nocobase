@@ -121,6 +121,25 @@ function fixture(permitted = true, anonymous = false) {
 }
 
 describe('default access settings routes', () => {
+  it('maps both generations of settings IDs to the same rule actions', () => {
+    const { authz } = fixture();
+    for (const id of ['authorization.default-access', SETTINGS.id]) {
+      for (const [action, expected] of [
+        ['read', 'view'],
+        ['update', 'edit'],
+        ['create', 'create'],
+        ['delete', 'delete'],
+      ]) {
+        expect(
+          authz.resources.normalize({
+            resource: { type: 'settings', id },
+            action,
+          }),
+        ).toEqual({ resource: SETTINGS, action: expected });
+      }
+    }
+  });
+
   it('registers its settings item and service', () => {
     const { authz } = fixture();
     expect(authz.resources.projection(SETTINGS.id)).toMatchObject({

@@ -71,6 +71,12 @@ function: Default access, sharing, and restrictions
     "permission": true
   },
   {
+    "key": "data-rules.ejected-access",
+    "title": "An administrator maintains rules through previously ejected routes after an upgrade",
+    "expected": "An administrator with View and Edit can still read and update rules, but cannot create or delete them. API keys are denied all four operations, even when the key belongs to a super administrator.",
+    "permission": true
+  },
+  {
     "key": "data-rules.specific-records",
     "title": "An administrator shares specific records",
     "expected": "Reopening the rule shows the same selected records. The recipient can read those records within the applicable restrictions.",

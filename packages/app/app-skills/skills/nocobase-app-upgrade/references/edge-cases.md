@@ -279,7 +279,17 @@ When a target template removes the generic Page access section description, reco
 
 ## Default data scope administration source upgrades
 
-When upgrading Data rules, keep existing URLs and move ejected pages to their owning plugins. The page units `settingsDefaultAccess`, `settingsSharingRules` and `settingsRestrictionRules` belong to `authz-default-access`, `authz-sharing-rules` and `authz-restriction-rules` respectively. Merge customizations into those pages and remove duplicate route registrations. Run the authorization migrations to convert legacy grants and stored user rules. Preserve rule selections and unknown catalog values. Do not reseed rules or default missing selections to all records.
+If the application ejected any of the five Data rules pages from `@nocobase/app-plugin-authorization`, migrate its `client/overrides/` copies to the new owners. The page names and URLs stay the same.
+
+| Ejected pages                                                                       | New owner                                      |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `settingsDefaultAccess`, `settingsDefaultAccessCreate`, `settingsDefaultAccessEdit` | `@nocobase/app-plugin-authz-default-access`    |
+| `settingsSharingRules`                                                              | `@nocobase/app-plugin-authz-sharing-rules`     |
+| `settingsRestrictionRules`                                                          | `@nocobase/app-plugin-authz-restriction-rules` |
+
+Back up the old copies, eject the affected pages from the new owners and merge the application's customizations into the fresh copies. Keep the new origin headers. Remove the obsolete copies and run `pnpm nocobase plugin eject --sync` to regenerate the override registrations.
+
+Run the authorization migrations to convert legacy grants and stored user rules. Preserve rule selections and unknown catalog values. Do not reseed rules or default missing selections to all records.
 
 Verify page grants (`settings.defaultAccess`, `settings.sharingRules` and `settings.restrictionRules`) separately from the corresponding `authorization.*` resource actions (`view`, `create`, `edit` and `delete`). Rule administration requires a signed-in person. Remove custom calls to the two obsolete Default access subject endpoints. Only sharing and restriction rules use subject pickers.
 

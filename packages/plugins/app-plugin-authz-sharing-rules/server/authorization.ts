@@ -45,18 +45,20 @@ export function sharingRules(
         surface: 'settings',
         usedOn: ['settings.sharingRules'],
         humanOnly: { key: 'settings.ruleSessionOnly', ns: APP_NAMESPACE },
+        // Ejected routes still use settings guards with the installed plugin's current ID.
         legacyAliases: [
-          {
-            type: 'settings',
-            id: 'authorization.sharing-rules',
-            actions: {
-              read: 'view',
-              update: 'edit',
-              create: 'create',
-              delete: 'delete',
-            },
+          'authorization.sharing-rules',
+          SHARING_RULES_SETTINGS,
+        ].map((id) => ({
+          type: 'settings',
+          id,
+          actions: {
+            read: 'view',
+            update: 'edit',
+            create: 'create',
+            delete: 'delete',
           },
-        ],
+        })),
         actions: Object.fromEntries(
           Object.entries({
             view: 'read',

@@ -46,18 +46,20 @@ export function restrictionRules(
         surface: 'settings',
         usedOn: ['settings.restrictionRules'],
         humanOnly: { key: 'settings.ruleSessionOnly', ns: APP_NAMESPACE },
+        // Ejected routes still use settings guards with the installed plugin's current ID.
         legacyAliases: [
-          {
-            type: 'settings',
-            id: 'authorization.restriction-rules',
-            actions: {
-              read: 'view',
-              update: 'edit',
-              create: 'create',
-              delete: 'delete',
-            },
+          'authorization.restriction-rules',
+          RESTRICTION_RULES_SETTINGS,
+        ].map((id) => ({
+          type: 'settings',
+          id,
+          actions: {
+            read: 'view',
+            update: 'edit',
+            create: 'create',
+            delete: 'delete',
           },
-        ],
+        })),
         actions: Object.fromEntries(
           Object.entries({
             view: 'read',
