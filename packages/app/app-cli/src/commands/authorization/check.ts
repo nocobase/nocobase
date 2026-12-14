@@ -26,7 +26,7 @@ export default class AuthorizationCheck extends AppCommand {
         for (const p of problems)
           this.logToStderr(`${p.file}:${p.line} [${p.code}] ${p.message}`);
       throw new CommandError(
-        `Found ${problems.length} authorization problems.`,
+        `Found ${problems.length} authorization problem${problems.length === 1 ? '' : 's'}.`,
         { code: 'AUTHORIZATION_CHECK_FAILED', details: { problems } },
       );
     }

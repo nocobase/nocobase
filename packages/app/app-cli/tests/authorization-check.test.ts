@@ -53,7 +53,36 @@ it('accepts separate page and action grants, inherited children, optional pages 
   expect(checkAuthorization(root)).toEqual([]);
 });
 
+it('qualifies local portal page keys for resource placements and grants', () => {
+  write(
+    'client/portal.ts',
+    `import manifest from '../package.json' with { type: 'json' };
+    definePortalRoutes({manifest,routes:[{componentLoader:load,authz:pageAccess('orders')}]});`,
+  );
+  write(
+    'server/portal.ts',
+    `import manifest from '../package.json' with { type: 'json' };
+    authz.resources.define({id:'warehouse',surface:portalSurface(manifest.name),usedOn:['portal:sales/orders'],title:'Warehouse',actions:{}});`,
+  );
+  write(
+    'database/seeds/portal.ts',
+    `definePermissionSet('staff').grant(pageAccess('portal:sales/orders')).grant(portalAllPagesAccess('sales'));`,
+  );
+  expect(checkAuthorization(root)).toEqual([]);
+});
+
 it.each([
+  [
+    'server/loop.ts',
+    `for(const check of [actionAccess('sales.orders','view'),pageAccess('orders')]) ctx.require(check);`,
+    'SERVER_PAGE',
+  ],
+  [
+    'client/portal.ts',
+    `import manifest from '../package.json' with { type: 'json' };
+    definePortalRoutes({manifest,routes:[{componentLoader:load,authz:actionAccess('sales.orders','view')}]});`,
+    'ROUTE_SURFACE',
+  ],
   [
     'client/portal.ts',
     `definePortalRoutes({id:'store',routes:[{name:'overview',componentLoader:load}]});`,

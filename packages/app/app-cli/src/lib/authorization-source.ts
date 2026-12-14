@@ -49,8 +49,15 @@ export class Source {
   private readonly modules: Map<string, Source>;
   private readonly imports = new Map<string, { file: string; key: string }>();
   private readonly declarations = new Map<string, Declaration[]>();
+  private readonly manifest: Fields;
   private readonly active = new Set<t.Node>();
-  constructor(file: string, code: string, modules: Map<string, Source>) {
+  constructor(
+    file: string,
+    code: string,
+    modules: Map<string, Source>,
+    manifest: Fields,
+  ) {
+    this.manifest = manifest;
     this.file = file;
     this.modules = modules;
     this.tree = parse(code, {
@@ -169,6 +176,12 @@ export class Source {
     if (t.isAwaitExpression(node)) return read(node.argument);
     if (t.isIdentifier(node)) {
       if (env.has(node.name)) return env.get(node.name);
+      const imported = this.imports.get(node.name);
+      if (
+        imported?.key === 'default' &&
+        /^(?:\.{1,2}\/)+package\.json$/.test(imported.file)
+      )
+        return this.manifest;
       const ref = this.lookup(node.name, node.start!);
       if (!ref) return;
       const value = ref.source.value(
@@ -250,7 +263,17 @@ export class Source {
           action: page ? 'access' : read(second),
         };
       }
-      if (helper === 'portalSurface') return 'portal:' + String(read(first));
+      if (helper === 'portalSurface' || helper === 'portalAllPagesAccess') {
+        const id = read(first);
+        if (typeof id !== 'string') return;
+        const surface = 'portal:' + id;
+        return helper === 'portalSurface'
+          ? surface
+          : {
+              resource: { type: 'page', id: surface + '/*' },
+              action: 'access',
+            };
+      }
       const ref = this.lookup(method, node.start!);
       if (
         ref &&

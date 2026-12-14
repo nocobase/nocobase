@@ -56,6 +56,7 @@ const checks = new Set([
   'policy',
   'policies',
   'authorize',
+  'check',
   'can',
 ]);
 
@@ -176,14 +177,20 @@ class Catalog {
       for (const check of items(row.authz)) {
         const resource = fields(fields(check).resource);
         if (resource.type === 'page' && typeof resource.id === 'string') {
-          const previous = this.pages.get(resource.id);
+          // Portal page keys are local to the manifest. Seeds and usedOn use the qualified ID.
+          const id = surface.startsWith('portal:')
+            ? surface + '/' + resource.id
+            : resource.id;
+          if (surface.startsWith('portal:'))
+            this.pages.set(surface + '/*', surface);
+          const previous = this.pages.get(id);
           if (previous && previous !== surface)
             this.report(
               site,
               'PAGE_SURFACE',
-              `Page ${resource.id} is shared by ${previous} and ${surface}.`,
+              `Page ${id} is shared by ${previous} and ${surface}.`,
             );
-          this.pages.set(resource.id, surface);
+          this.pages.set(id, surface);
         } else this.usages.push({ ...site, check, kind: 'client', surface });
       }
       if (row.children)
@@ -429,7 +436,11 @@ function scan(unit: Unit, catalog: Catalog): void {
       const options = source.value(first);
       if (surface === 'portal' && !Array.isArray(options)) {
         const portal = fields(options);
-        const id = portal.id ?? portal.portalId ?? portal.key;
+        const id =
+          fields(portal.manifest).name ??
+          portal.id ??
+          portal.portalId ??
+          portal.key;
         catalog.client(
           site,
           portal.routes,
@@ -509,8 +520,9 @@ function scan(unit: Unit, catalog: Catalog): void {
       (r) => r.node.start! <= node.start! && r.node.end! >= node.end!,
     )?.route;
     if (checks.has(method) && receiver) {
-      for (const check of items(source.value(first)))
-        catalog.usages.push({ ...site, check, kind: method, route });
+      for (const env of source.variants(node, loops))
+        for (const check of items(source.value(first, env)))
+          catalog.usages.push({ ...site, check, kind: method, route });
     }
     if (method === 'withPolicy') {
       const table = fields(source.value(receiver)).repositoryTable;
@@ -602,7 +614,7 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
       const code = readFileSync(full, 'utf8');
       if (relative.includes('locales/') && !/(en-US|zh-CN)\./.test(relative))
         continue;
-      const source = new Source(full, code, modules);
+      const source = new Source(full, code, modules, metadata);
       const key = relative.replace(/\.[jt]sx?$/, '');
       modules.set(path.join(dir, key), source);
       modules.set(packageName + '/' + key, source);
