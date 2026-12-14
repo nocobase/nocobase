@@ -399,6 +399,10 @@ function ResourcePermissionForm(props: ResourcePermissionFormProps) {
   );
 }
 
+const getCollectionNameCellProps = () => ({
+  style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } as const,
+});
+
 interface CollectionActionPermissionsProps {
   activeRole?: DataSourcePermissionRole | null;
   availableActions: AvailableAction[];
@@ -482,14 +486,14 @@ function CollectionActionPermissionsContent(props: CollectionActionPermissionsPr
         title: tClient('Collection display name'),
         dataIndex: 'title',
         width: token.sizeXXL * 5,
-        ellipsis: true,
+        onCell: getCollectionNameCellProps,
         render: (value) => compileLegacyTemplate(value, props.t),
       },
       {
         title: tClient('Collection name'),
         dataIndex: 'name',
         width: token.sizeXXL * 5,
-        ellipsis: true,
+        onCell: getCollectionNameCellProps,
       },
       {
         title: props.t('Permission policy'),
