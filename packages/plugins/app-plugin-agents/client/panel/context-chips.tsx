@@ -65,10 +65,10 @@ export function SentContext({
         aria-label={t('chat.context.sent')}
       >
         {tags.map((tag) => (
-          <li key={tag.key} className='max-w-full'>
+          <li key={tag.key} className='flex max-w-full min-w-0'>
             <ChatTag
               tone='grey'
-              className='max-w-60'
+              className='max-w-full min-w-0'
               title={tag.title ?? tag.label}
             >
               <button

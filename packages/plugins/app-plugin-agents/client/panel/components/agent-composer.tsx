@@ -371,8 +371,9 @@ export function ComposerContextChips({
         return (
           <li
             key={chip.key}
-            // At most half a row each, so a narrow panel still sets two side by side; the last takes what it needs.
-            className='flex max-w-[min(15rem,calc(50%-0.125rem))] min-w-0 last:max-w-60'
+            // At most half a row each, so a narrow panel still sets two side by side; the last, often the only one,
+            // takes the rest of the row before it truncates.
+            className='flex max-w-[min(15rem,calc(50%-0.125rem))] min-w-0 last:max-w-full'
             data-chip={chip.key}
           >
             <Badge
