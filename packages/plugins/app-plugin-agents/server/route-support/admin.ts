@@ -295,7 +295,7 @@ export function adminRequestHelpers(
     await next();
   };
 
-  /** Agent variables and team defaults are only available through settings routes. */
+  /** Ejected routes may only check sign-in before delegating scope authorization here. */
   const scopeOf =
     (withAgent: boolean, manage: boolean): MiddlewareHandler<ScopedEnv> =>
     async (context, next) => {
@@ -306,6 +306,13 @@ export function adminRequestHelpers(
         await services.agents.get(scopeId);
       } else if (scope !== 'global' || scopeId !== 'default')
         throw notFound('Scope');
+      const who = context.get('caller');
+      const item = scope === 'agent' ? 'agents.agents' : 'agents.skills';
+      if (!(await who.can(item, manage ? 'manage' : 'read'))) {
+        if (manage && (await who.can(item, 'read')))
+          throw forbidden('You may not change this.');
+        throw notFound(scope === 'agent' ? 'Agent' : 'Scope');
+      }
       context.set('target', { scope, scopeId, manage });
       await next();
     };
@@ -397,12 +404,14 @@ export function adminRequestHelpers(
       await visibleRun(context, action);
       await next();
     };
-  /** The host may further narrow a usage reader's report. */
+  /** Ejected routes rely on this check to restrict all-run reports to usage readers by default. */
   const usageOfAll = async (who: AdminCaller): Promise<boolean> => {
     const policy = container.has(usagePolicyToken)
       ? container.resolve(usagePolicyToken)
       : undefined;
-    return policy ? await policy.coversAllRuns(who) : true;
+    return policy
+      ? await policy.coversAllRuns(who)
+      : await who.can('agents.prices', 'read');
   };
   // Agents, last: `/:agentId` would otherwise shadow the fixed segments above.
   const agentParam = apiValidator('param', AgentParams);

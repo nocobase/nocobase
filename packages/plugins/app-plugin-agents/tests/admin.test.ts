@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  adminRoutes,
+  agentsGuards,
+  domainRouter,
+  requireRunnerAdmin,
+  runnerAdminRoutes,
+} from '@nocobase/app-plugin-agents/server/route-kit';
+import { createAgentsTestApplication } from './helpers/api-routes.js';
 import { AGENT_LAYER_PREFIX } from '../server/core/brief/index.js';
 import { inputsRepo } from '../server/core/runs/run.store.js';
 import type { AgentsNotice } from '../server/tokens.js';
@@ -15,6 +23,68 @@ describe('admin API', () => {
   let h: Harness;
   afterEach(async () => {
     await h?.close();
+  });
+
+  it('protects scopes in ejected routes that only required a signed-in person', async () => {
+    h = await createHarness();
+    const agentId = await h.createAgent();
+    const { container } = createAgentsTestApplication(h.services);
+    const { person } = agentsGuards(container);
+    const { scopeOf } = adminRoutes.adminRequestHelpers(h.services, container);
+    for (const [route, scope, id, resource] of [
+      ['variables', 'agent', agentId, 'agents.agents'],
+      ['skillAttachments', 'global', 'default', 'agents.skills'],
+    ] as const) {
+      const path = '/agents/' + route + '/:scopeKind/:scopeId';
+      const url = '/agents/' + route + '/' + scope + '/' + id;
+      const app = domainRouter()
+        .get(path, person, scopeOf(scope === 'agent', false), (c) =>
+          c.json(c.get('target')),
+        )
+        .put(path, person, scopeOf(scope === 'agent', true), (c) =>
+          c.json(c.get('target')),
+        );
+      for (const [grant, read, write] of [
+        ['', 404, 404],
+        [resource + '/read', 200, 403],
+        [resource + '/manage', 200, 200],
+      ] as const) {
+        const headers = { 'x-test-user': 'alice', 'x-test-can': grant };
+        expect((await app.request(url, { headers })).status).toBe(read);
+        const result = await app.request(url, { headers, method: 'PUT' });
+        expect(result.status).toBe(write);
+        if (result.ok)
+          expect(await result.json()).toEqual({
+            scope,
+            scopeId: id,
+            manage: true,
+          });
+      }
+    }
+  });
+
+  it('keeps runner visibility checks in ejected routes using the one-argument guard', async () => {
+    h = await createHarness();
+    const { runnerId } = await h.registerRunner({ ownerUserId: 'alice' });
+    const { container } = createAgentsTestApplication(h.services);
+    const { visibleRunner } = runnerAdminRoutes.runnerAdminRequestHelpers(
+      h.services,
+    );
+    const app = domainRouter().get(
+      '/agents/runners/:runnerId',
+      requireRunnerAdmin(container),
+      async (c) => c.json({ id: (await visibleRunner(c)).id }),
+    );
+    const path = '/agents/runners/' + runnerId;
+    expect((await app.request(path)).status).toBe(401);
+    for (const [user, grant, status] of [
+      ['alice', '', 200],
+      ['bob', '', 404],
+      ['bob', 'agents.runners/read', 200],
+    ] as const) {
+      const headers = { 'x-test-user': user, 'x-test-can': grant };
+      expect((await app.request(path, { headers })).status).toBe(status);
+    }
   });
 
   it('lists only usable registration token metadata within the caller visibility, with pagination', async () => {

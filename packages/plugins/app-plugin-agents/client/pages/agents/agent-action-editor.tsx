@@ -99,18 +99,11 @@ export function AgentActionEditor({
         >
           {sections.map((id) => (
             <TabsTrigger
-              className='h-auto min-w-0 px-1 text-xs whitespace-normal max-sm:min-h-14 max-sm:flex-col max-sm:gap-0.5 max-sm:after:hidden max-sm:data-active:bg-muted! sm:text-sm'
+              className='h-auto min-w-0 px-1 text-xs whitespace-normal max-sm:min-h-14 max-sm:after:hidden max-sm:data-active:bg-muted! sm:text-sm'
               key={id}
               value={id}
             >
-              {t('actionEditor.' + id)}{' '}
-              <span className='rounded bg-muted px-1.5 text-xs tabular-nums'>
-                {
-                  available.filter(
-                    (item) => section(item) === id && selected.has(item.key),
-                  ).length
-                }
-              </span>
+              {t('actionEditor.' + id)}
             </TabsTrigger>
           ))}
         </TabsList>

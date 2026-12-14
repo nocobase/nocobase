@@ -7,7 +7,7 @@ function: Agent configuration and runs
   {
     "key": "agents.action-scope",
     "title": "An administrator limits an agent’s business and portal actions",
-    "expected": "The Business actions and Multi-portal tabs retain their separate selections after reopening the agent. The agent can use a selected portal action only when the person running it has access to that portal and action.",
+    "expected": "The three action tabs show labels without counts. Business actions and Multi-portal retain their separate selections after the agent is reopened. The agent can use a selected portal action only when the person running it has access to that portal and action.",
     "permission": true
   },
   {

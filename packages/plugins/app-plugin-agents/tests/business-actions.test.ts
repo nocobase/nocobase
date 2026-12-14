@@ -3,6 +3,8 @@
  * with the authorization plugin, offered to every agent where the plugin says so, and held within the person's roles.
  */
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
+import { cliRoute, describeRoute } from '@nocobase/app-server/router';
+import { Hono } from 'hono';
 import { type ResourceRef } from '@nocobase/authorization/core';
 import { describe, expect, it } from 'vitest';
 
@@ -15,6 +17,7 @@ import {
 import {
   businessActionGate,
   businessActions,
+  runActionPolicy,
   installBusinessActionFallbacks,
 } from '../server/providers/business-actions.js';
 
@@ -51,7 +54,15 @@ const resources = [
 ];
 function authorization(): AppAuthorization {
   return {
-    resources: { list: () => resources },
+    resources: {
+      list: () => resources,
+      getAction: (id: string, action: string) => {
+        const actions: Record<string, unknown> | undefined = resources.find(
+          (item) => item.id === id,
+        )?.actions;
+        return actions?.[action];
+      },
+    },
     subjects: { resolveFor: () => Promise.resolve([]) },
     for: (identity: {
       principal: { id: string };
@@ -132,6 +143,33 @@ describe('business actions from the authorization plugin', () => {
     expect(await gate.allowed({ ...identity, agent: undefined })).toEqual(
       new Set([AGENTS_VIEW_ACTION, RUN_SELF_ACTION]),
     );
+  });
+
+  it('refuses a direct write by a consultation even when its parent can perform it', async () => {
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const run: { parentRunId?: string } = {};
+    const app = new Hono().post(
+      '/export',
+      async (context, next) => {
+        const decision = await policy(context, {
+          type: 'run',
+          id: 'child',
+          userId: 'bob',
+          scheme: 'runToken',
+          data: { run: { run }, agent: { actions: ['crm.deals/export'] } },
+        });
+        if (decision === false) return context.body(null, 403);
+        await next();
+      },
+      describeRoute({ ...cliRoute({ action: 'crm.deals/export' }) }),
+      (context) => context.body(null, 204),
+    );
+    expect((await app.request('/export', { method: 'POST' })).status).toBe(204);
+    run.parentRunId = 'parent';
+    expect((await app.request('/export', { method: 'POST' })).status).toBe(403);
   });
 
   it('gives way to what the application provides itself', async () => {

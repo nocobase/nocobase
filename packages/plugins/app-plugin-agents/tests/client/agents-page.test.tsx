@@ -2133,13 +2133,15 @@ describe('the Agent page', () => {
     renderPage(<AgentsPage />);
     await editAgent('sonnet');
     const form = within(await screen.findByTestId('agent-dialog'));
+    expect(form.getByRole('tab', { name: 'actionEditor.app' })).toBeVisible();
     await userEvent.click(
-      form.getByRole('tab', { name: /actionEditor.portals/ }),
+      form.getByRole('tab', { name: 'actionEditor.portals' }),
     );
     await userEvent.click(await form.findByRole('checkbox', { name: 'view' }));
-    const settings = form.getByRole('tab', { name: /actionEditor.settings/ });
-    expect(settings).toHaveTextContent('0');
-    await userEvent.click(settings);
+    await userEvent.click(
+      form.getByRole('tab', { name: 'actionEditor.settings' }),
+    );
+    expect(form.getByRole('checkbox', { name: 'read' })).not.toBeChecked();
     expect(form.getAllByRole('checkbox', { name: 'manage' })).toHaveLength(1);
     await userEvent.click(form.getByRole('checkbox', { name: 'manage' }));
     await userEvent.click(form.getByText('actionEditor.preset'));

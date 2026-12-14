@@ -3,6 +3,11 @@
  * scope into the caller the gate is asked about, the admin API accepts them only where a settings check decides everything, and refuses them on
  * what a person does for themselves.
  */
+import {
+  adminRoutes,
+  agentsGuards,
+  domainRouter,
+} from '@nocobase/app-plugin-agents/server/route-kit';
 import { Auth, authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createAppPaths } from '@nocobase/app-server/config';
@@ -62,7 +67,11 @@ function fakeAuthorization(): { middleware(): MiddlewareHandler } {
         }: {
           resource: { type: string; id: string };
           action: string;
-        }) => Promise.resolve(!scope || scope.allows(resource, action)),
+        }) =>
+          Promise.resolve(
+            context.req.header('x-test-member') !== 'yes' &&
+              (!scope || scope.allows(resource, action)),
+          ),
       } as never);
       await next();
     },
@@ -70,6 +79,7 @@ function fakeAuthorization(): { middleware(): MiddlewareHandler } {
 }
 
 let h: Harness;
+let container: ServiceContainer;
 let router: Hono;
 let api: Hono;
 let authentication: Auth;
@@ -113,7 +123,7 @@ beforeEach(async () => {
   authentication.addScopedCredentialCheck(
     (_session, request) => request.headers.get('x-test-scoped') === 'yes',
   );
-  const container = new ServiceContainer();
+  container = new ServiceContainer();
   container.instance(authenticationToken, authentication);
   container.instance(authorizationToken, fakeAuthorization() as never);
   container.instance(agentsToken, h.services);
@@ -134,6 +144,27 @@ afterEach(() => h.close());
 const scoped = { 'x-test-scoped': 'yes', 'x-api-key': 'k' };
 
 describe('scoped API keys', () => {
+  it('restricts all-run usage in ejected routes that accept a person or a scoped key', async () => {
+    const { usageOfAll } = adminRoutes.adminRequestHelpers(
+      h.services,
+      container,
+    );
+    const legacy = domainRouter().get(
+      '/agents/usage',
+      agentsGuards(container).personOrScopedKey,
+      async (c) => c.json({ allRuns: await usageOfAll(adminRoutes.caller(c)) }),
+    );
+    for (const [headers, allRuns] of [
+      [{ 'x-test-member': 'yes' }, false],
+      [scoped, false],
+      [{}, true],
+    ] as const) {
+      const result = await legacy.request('/agents/usage', { headers });
+      expect(result.status).toBe(200);
+      expect(await result.json()).toEqual({ allRuns });
+    }
+  });
+
   it('requires a sign-in for personal and human-only runtime writes even for a key acting as its owner', async () => {
     const post = {
       method: 'POST',

@@ -245,12 +245,14 @@ export async function chatRoles(
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AdminEnv as RunnerAdminEnv } from './runner-admin.js';
 
-/** Each runner endpoint chooses its boundary at registration. */
+/** Older ejected routes check runner rights after sign-in. New routes specify their boundary here. */
 export function requireRunnerAdmin(
   container: Container,
-  access: 'own' | 'read' | 'manage',
+  access?: 'own' | 'read' | 'manage',
 ): MiddlewareHandler<RunnerAdminEnv> {
   const guards = agentsGuards(container);
+  if (access === undefined)
+    return guards.person as unknown as MiddlewareHandler<RunnerAdminEnv>;
   return (access === 'own'
     ? guards.personal
     : guards.settings(
