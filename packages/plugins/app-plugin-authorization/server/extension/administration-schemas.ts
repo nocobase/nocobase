@@ -305,6 +305,7 @@ export const ConfigurationHealthSchema: z.ZodObject = z
           permissionSet: z.string().meta({
             description: 'The key of the Permission Set holding the grant.',
           }),
+          title: TitleSchema.optional(),
           resource: ReferenceSchema.optional(),
           action: z.string().optional(),
           field: z.string().optional().meta({

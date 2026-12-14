@@ -313,6 +313,7 @@ export interface ConfigurationHealth {
   /** Stored grants that no longer apply, such as an action a resource no longer declares. */
   readonly storedGrants: readonly {
     readonly permissionSet: string;
+    readonly title?: LocalizedText;
     readonly resource?: { readonly type: string; readonly id: string };
     readonly action?: string;
     /** Where in the set's grants a write grant's problem is, when no resource is named. */

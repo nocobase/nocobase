@@ -220,7 +220,6 @@ const settings = {
     overviewHint:
       'What this subject may do now, as the server decides it, laid out like the role editor. Read only: change it in Roles.',
     fromOther: 'Allowed',
-    noneAllowed: 'Nothing allowed',
     scopeOf: '{{action}}: within a data scope',
     why: 'Why?',
     nothingInTab: 'Nothing in this tab can be checked.',
@@ -258,6 +257,19 @@ const settings = {
         '“{{page}}” opens, but “{{object}} · {{action}}” is off: the page opens empty or answers 403.',
       unreachable:
         '“{{object}}” has operations on, but none of the pages that use it opens ({{pages}}): they work only through the API.',
+    },
+    editor: {
+      objectsHint:
+        'A checked operation is one this subject may take now. “Why?” shows the roles and data rules behind it.',
+      missingPage:
+        'This subject cannot open {{pages}}: these operations work only through other pages or the API.',
+      settingsVisible: 'This subject sees in System settings: {{pages}}.',
+      settingsNoneVisible: 'This subject sees no System settings pages.',
+      pageOpens: 'This subject opens this page',
+      pageClosed: 'This subject cannot open this page',
+      pageNotOpen: 'Actions are on, but this subject cannot open the page.',
+      pageMissingView:
+        'The page opens, but this subject cannot view what it lists, so it opens empty.',
     },
     lowLevel: {
       title: 'Low-level debug view',

@@ -115,36 +115,48 @@ export function PermissionOverview({
     },
     [workspace, decisions],
   );
-  const withFootnote = useCallback(
-    (object: PermissionObject): PermissionObject => {
-      const shown = checkObject(object, workspace, credential);
-      return {
-        ...shown,
-        footnote: (
-          <ObjectFootnote
-            object={shown}
-            workspace={workspace}
-            decisionOf={decisionOf}
-            context={context}
-            roleTitle={roleTitle}
-            onPick={onPick}
-          />
-        ),
-      };
+  // The objects shown in one row, with one line under the last for the row as a whole: the roles its operations
+  // come from and where the records of each one within a data scope come from. A row with nothing allowed has none.
+  const shownRow = useCallback(
+    (row: readonly PermissionObject[]): PermissionObject[] => {
+      const shown = row.map((object) =>
+        checkObject(object, workspace, credential),
+      );
+      const last = shown.length - 1;
+      const allowed = shown.some((object) =>
+        object.actions.some((action) => isAllowed(decisionOf(action.id))),
+      );
+      return shown.map((object, index) =>
+        index === last && allowed
+          ? {
+              ...object,
+              footnote: (
+                <ObjectFootnote
+                  objects={shown}
+                  workspace={workspace}
+                  decisionOf={decisionOf}
+                  context={context}
+                  roleTitle={roleTitle}
+                  onPick={onPick}
+                />
+              ),
+            }
+          : object,
+      );
     },
     [workspace, credential, decisionOf, context, roleTitle, onPick],
   );
   const objects = useMemo(
-    () => workspace.objects.map(withFootnote),
-    [workspace, withFootnote],
+    () => workspace.objects.flatMap((object) => shownRow([object])),
+    [workspace, shownRow],
   );
   const settings = useMemo(
     () =>
       workspace.settings.map((page) => ({
         ...page,
-        objects: page.objects.map(withFootnote),
+        objects: shownRow(page.objects),
       })),
-    [workspace, withFootnote],
+    [workspace, shownRow],
   );
   const extraTabs = useMemo<readonly PermissionEditorExtraTab[]>(
     () =>
@@ -163,6 +175,30 @@ export function PermissionOverview({
         ),
       })),
     [tabs, decisions, context, roleTitle, onPick],
+  );
+  // The editor's words for a role, said of whoever is checked.
+  const checkLabels = useMemo(
+    () => ({
+      ...labels,
+      readOnly: t('settings.permissionCheck.overviewHint'),
+      objectsHint: t('settings.permissionCheck.editor.objectsHint'),
+      missingPage: (pages: readonly string[]) =>
+        t('settings.permissionCheck.editor.missingPage', {
+          pages: pages.map((page) => `“${page}”`).join(', '),
+        }),
+      settingsVisible: (pages: readonly string[]) =>
+        t('settings.permissionCheck.editor.settingsVisible', {
+          pages: pages.join(', '),
+        }),
+      settingsNoneVisible: t(
+        'settings.permissionCheck.editor.settingsNoneVisible',
+      ),
+      pageOpens: t('settings.permissionCheck.editor.pageOpens'),
+      pageClosed: t('settings.permissionCheck.editor.pageClosed'),
+      pageNotOpen: t('settings.permissionCheck.editor.pageNotOpen'),
+      pageMissingView: t('settings.permissionCheck.editor.pageMissingView'),
+    }),
+    [labels, t],
   );
   const issues = useMemo(
     () => (credential ? [] : consistencyIssues(workspace, value)),
@@ -258,10 +294,7 @@ export function PermissionOverview({
           : {})}
         defaultTab={credential ? 'objects' : 'menus'}
         tabs={extraTabs}
-        labels={{
-          ...labels,
-          readOnly: t('settings.permissionCheck.overviewHint'),
-        }}
+        labels={checkLabels}
       />
       <LowLevelView subject={subject} context={context} roleTitle={roleTitle} />
     </div>
@@ -270,14 +303,14 @@ export function PermissionOverview({
 
 /** The roles an object's operations come from, and for each one within a data scope, where its records come from. */
 function ObjectFootnote({
-  object,
+  objects,
   workspace,
   decisionOf,
   context,
   roleTitle,
   onPick,
 }: {
-  readonly object: PermissionObject;
+  readonly objects: readonly PermissionObject[];
   readonly workspace: PermissionWorkspace;
   readonly decisionOf: (actionId: string) => AuthorizationDecision | undefined;
   readonly context: CheckContext;
@@ -286,11 +319,13 @@ function ObjectFootnote({
 }): ReactElement {
   const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const operatorNames = useOperatorNames();
-  const decided = object.actions.flatMap((action) => {
-    const decision = decisionOf(action.id);
-    const binding = workspace.bindings.get(action.id);
-    return decision && binding ? [{ action, decision, binding }] : [];
-  });
+  const decided = objects
+    .flatMap((object) => object.actions)
+    .flatMap((action) => {
+      const decision = decisionOf(action.id);
+      const binding = workspace.bindings.get(action.id);
+      return decision && binding ? [{ action, decision, binding }] : [];
+    });
   const roles = [
     ...new Set(
       decided.flatMap(({ decision }) =>
@@ -307,7 +342,8 @@ function ObjectFootnote({
       decision.effect === 'conditional' &&
       scopeDetails(decision, operatorNames).length > 0,
   );
-  const first = decided[0];
+  const first =
+    decided.find(({ decision }) => isAllowed(decision)) ?? decided[0];
   return (
     <span
       className='flex flex-wrap items-center gap-x-2 gap-y-1'
@@ -316,9 +352,7 @@ function ObjectFootnote({
       <span>
         {roles.length
           ? t('settings.permissionCheck.fromRoles', { roles: roles.join(', ') })
-          : decided.some(({ decision }) => isAllowed(decision))
-            ? t('settings.permissionCheck.fromOther')
-            : t('settings.permissionCheck.noneAllowed')}
+          : t('settings.permissionCheck.fromOther')}
       </span>
       {scoped.map(({ action, decision, binding }) => (
         <ScopeBadge

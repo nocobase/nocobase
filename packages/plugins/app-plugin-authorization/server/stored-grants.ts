@@ -6,6 +6,8 @@ import { databaseGrantViolations } from './database/grant-validation.js';
 export interface StoredGrantIssue {
   /** The key of the Permission Set that holds the grant. */
   readonly permissionSet: string;
+  /** The Permission Set's title, when it has one. */
+  readonly title?: string | { readonly key: string; readonly ns: string };
   /** The resource and action granted; absent for a write grant found by its place in the set (`field`). */
   readonly resource?: { readonly type: string; readonly id: string };
   readonly action?: string;
@@ -47,6 +49,7 @@ export async function storedGrantIssues(
         if (reason !== undefined) {
           issues.push({
             permissionSet: set.key,
+            ...(set.title === undefined ? {} : { title: set.title }),
             resource,
             action: action.action,
             reason,
@@ -68,6 +71,7 @@ export async function storedGrantIssues(
         ))
           issues.push({
             permissionSet: set.key,
+            ...(set.title === undefined ? {} : { title: set.title }),
             resource,
             action: action.action,
             reason: violation.description,
@@ -79,6 +83,7 @@ export async function storedGrantIssues(
     for (const violation of await databaseGrantViolations(checker, set.grants))
       issues.push({
         permissionSet: set.key,
+        ...(set.title === undefined ? {} : { title: set.title }),
         field: violation.field,
         reason: violation.description,
         message: `Permission set ${set.key} has a write grant that no longer applies at ${violation.field}: ${violation.description}`,

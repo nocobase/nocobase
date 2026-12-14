@@ -63,8 +63,14 @@ export function ConfigurationHealth({
         { type: resource.type, id: resource.id },
       ]),
     );
+    // A resource placed in no section is still listed under Other, unless no tab shows it at all.
+    const shown = new Set(
+      [...workspace.bindings.values()].map(
+        (binding) => `${binding.resource.type}:${binding.resource.id}`,
+      ),
+    );
     for (const resource of health.data?.unplaced ?? [])
-      if (!owned(resource))
+      if (!owned(resource) && !shown.has(`${resource.type}:${resource.id}`))
         found.set(`${resource.type}:${resource.id}`, resource);
     return [...found.values()];
   }, [catalog, workspace, owned, health.data]);
@@ -111,7 +117,9 @@ export function ConfigurationHealth({
                   pathname: `${rolesPath}/${encodeURIComponent(grant.permissionSet)}/edit`,
                 }}
               >
-                {grant.permissionSet}
+                {grant.title === undefined
+                  ? grant.permissionSet
+                  : text(grant.title)}
               </Link>
               <span>
                 {grant.resource

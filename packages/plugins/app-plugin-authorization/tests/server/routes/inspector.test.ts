@@ -429,6 +429,54 @@ function inspect(id: string = 'permitted'): RequestInit {
  * The caller is 'admin', holding the root Permission Set, which confers unrestricted access, or an ordinary set that
  * still stores the old `settings:authorization.inspector` `inspect` grant, which no longer admits anyone.
  */
+describe('the configuration health endpoint', () => {
+  it('lists stored grants that no longer apply, to an unrestricted role only', async () => {
+    const forbidden = await mountedRouter(
+      await authorization({ unrestricted: false }),
+    );
+    expect(
+      (await forbidden.request('/api/authorization/inspector/health')).status,
+    ).toBe(403);
+    const authz = await authorization({ unrestricted: true });
+    authz.resources.define({
+      id: 'orders',
+      title: 'Orders',
+      actions: { view: { title: 'View' } },
+    });
+    // Saved while `archive` was declared; the routes refuse such a grant now, a seed or an old release did not.
+    await authz.permissionSets.create({
+      key: 'sales',
+      title: 'Sales',
+      grants: [
+        {
+          resource: { type: 'resource', id: 'orders' },
+          actions: [{ action: 'view' }, { action: 'archive' }],
+        },
+      ],
+    });
+    const response = await (
+      await mountedRouter(authz)
+    ).request('/api/authorization/inspector/health');
+    expect(response.status).toBe(200);
+    const { data } = (await response.json()) as {
+      data: {
+        storedGrants: readonly Record<string, unknown>[];
+        unplaced: readonly unknown[];
+      };
+    };
+    expect(data.storedGrants).toEqual([
+      {
+        permissionSet: 'sales',
+        title: 'Sales',
+        resource: { type: 'resource', id: 'orders' },
+        action: 'archive',
+        reason: expect.any(String),
+      },
+    ]);
+    expect(data.unplaced).toEqual([]);
+  });
+});
+
 async function authorization({
   unrestricted,
 }: {

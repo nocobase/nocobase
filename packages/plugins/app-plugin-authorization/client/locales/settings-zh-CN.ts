@@ -211,7 +211,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     overviewHint:
       '按服务端的实际判定，以角色编辑器相同的布局展示此主体现在能做的事。只读：如需修改，请到「角色」中调整。',
     fromOther: '已允许',
-    noneAllowed: '均未允许',
     scopeOf: '{{action}}：限数据范围',
     why: '为什么？',
     nothingInTab: '这个标签页没有可检查的内容。',
@@ -247,6 +246,19 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         '「{{page}}」可以打开，但「{{object}} · {{action}}」未开启：页面会显示为空或返回 403。',
       unreachable:
         '「{{object}}」开启了操作，但用到它的页面都打不开（{{pages}}）：这些操作只能通过 API 使用。',
+    },
+    editor: {
+      objectsHint:
+        '勾选的操作表示此主体现在可以执行。点「为什么？」查看背后的角色和数据规则。',
+      missingPage:
+        '此主体打不开 {{pages}}：这些操作只能通过其他页面或 API 使用。',
+      settingsVisible: '此主体在系统设置中可见：{{pages}}。',
+      settingsNoneVisible: '此主体看不到任何系统设置页面。',
+      pageOpens: '此主体可以打开这个页面',
+      pageClosed: '此主体不能打开这个页面',
+      pageNotOpen: '已开启操作，但此主体打不开这个页面。',
+      pageMissingView:
+        '页面可以打开，但此主体无法查看其中列出的内容，因此页面为空。',
     },
     lowLevel: {
       title: '底层调试视图',
