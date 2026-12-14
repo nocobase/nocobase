@@ -15,6 +15,13 @@ const CLI_CLIENT_IDS: readonly string[] = ['nocobase-cli'];
 // Select a named sender with passwordReset.mailer; defineAuthConfig retains AUTH_EMAIL_* for legacy inline senders.
 // Automatic recovery requires passwordReset.enabled: true; leave the switch absent for custom callback compatibility.
 const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
+  fields: {
+    'passwordReset.mailer': {
+      type: 'string',
+      references: 'mailers',
+      description: 'Name of an application mailer.',
+    },
+  },
   defaults: {
     plugins: [
       username({ displayUsername: false }),

@@ -228,7 +228,12 @@ export function variantOf(
     if (field === by) return { ...match, status: 'selector' };
     if (value === undefined || !accepted)
       return { ...match, status: 'unknown' };
-    if (accepted.includes(field)) return { ...match, status: 'field' };
+    const relative = path.slice(entryPath.length + 1);
+    if (
+      acceptsVariantField(accepted, relative) ||
+      accepted.some((key) => key.startsWith(relative + '.'))
+    )
+      return { ...match, status: 'field' };
     const variantAliases = aliases && own(aliases, value);
     const canonicalField = variantAliases && own(variantAliases, field);
     return canonicalField === undefined
@@ -236,6 +241,13 @@ export function variantOf(
       : { ...match, status: 'alias', canonicalField };
   }
   return fallback;
+}
+
+export function acceptsVariantField(
+  fields: readonly string[],
+  path: string,
+): boolean {
+  return fields.some((field) => path === field || path.startsWith(field + '.'));
 }
 
 export interface DynamicEntry {

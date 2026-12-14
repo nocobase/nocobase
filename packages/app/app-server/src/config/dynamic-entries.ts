@@ -7,6 +7,7 @@ import {
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
 import {
+  acceptsVariantField,
   configValueAt,
   dynamicEntryOf,
   isConfigMapping,
@@ -31,7 +32,7 @@ export function acceptsEntryLeaf(
     entry.valid &&
     !rules.bootstrap &&
     (entry.field === entry.variant.by ||
-      fields.includes(entry.field.split('.')[0])) &&
+      acceptsVariantField(fields, entry.field)) &&
     rules.writable.some((pattern) => matchesConfigPath(pattern, relative)) &&
     !rules.readonly.some((pattern) => matchesConfigPath(pattern, relative))
   );

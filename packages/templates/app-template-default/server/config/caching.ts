@@ -5,6 +5,12 @@ import {
 import type { CachingConfig } from '@nocobase/caching';
 
 const caching: AppConfigFactory<CachingConfig> = defineAppConfig({
+  fields: {
+    default: { references: 'caching.providers' },
+    'providers.*.maxSize': { type: 'number' },
+    'providers.*.useClone': { type: 'boolean' },
+  },
+  secret: ['providers.*.connection.password', 'providers.*.connection.url'],
   defaults: {
     default: 'memory',
     providers: {

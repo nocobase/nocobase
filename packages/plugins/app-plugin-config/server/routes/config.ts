@@ -17,6 +17,7 @@ import {
   summarizeConfigNodes,
   type AppConfigAccessor,
 } from '@nocobase/app-server/config';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   ApiError,
@@ -52,6 +53,7 @@ import {
   ConfigUpdateBody,
   ConfigUpdateSchema,
   type ConfigItemView,
+  type ConfigListMeta,
 } from './schemas.js';
 
 const tags = ['Config'];
@@ -314,7 +316,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             columns: ['path', 'value', 'source', 'status'],
           }),
           description:
-            'Lists every configuration leaf with the value the application resolves, where it comes from, its value without the store (`baseValue`), its `status` and the store operations the caller may perform (`actions`). Secrets and connection credentials are `[redacted]`. The list is bounded and not paged; `meta.total` counts the filtered items, `meta.revision.store` is the revision to pass as `expectedRevision`. Requires `resource:config.application` `read`; without `manage`, every item is read-only with `readonlyReason: noPermission`.',
+            'Lists every configuration leaf with the value the application resolves, where it comes from, its value without the store (`baseValue`), its `status` and the store operations the caller may perform (`actions`). Secrets and connection credentials are `[redacted]`. `meta.sections` and `meta.namedEntries` describe all registered sections and entry groups, even when empty or filtered out. The list is bounded and not paged; `meta.total` counts the filtered items, `meta.revision.store` is the revision to pass as `expectedRevision`. Requires `resource:config.application` `read`; without `manage`, every item is read-only with `readonlyReason: noPermission`.',
           responses: {
             200: listResponse(ConfigItemSchema, ConfigListMetaSchema),
             ...apiErrorResponses,
@@ -369,8 +371,23 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             meta: {
               total: items.length,
               revision: config.revisions(),
+              sections: config.sectionMetadata?.() ?? [],
+              namedEntries: (config.namedEntries?.() ?? []).map((group) =>
+                canUpdate
+                  ? group
+                  : {
+                      ...group,
+                      writable: false,
+                      readonlyReason: 'noPermission' as const,
+                    },
+              ),
               status: {
-                store: status.store,
+                store: {
+                  ...status.store,
+                  sealed:
+                    container.has(secretsServiceToken) &&
+                    container.resolve(secretsServiceToken).ready,
+                },
                 pendingRestart: status.pendingRestart,
                 pendingRestartAll: status.pendingRestartAll,
                 // Issue messages pass the configuration's redaction; the issue's fix is left out.
@@ -380,7 +397,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
                 })),
                 warnings: status.warnings,
               },
-            },
+            } satisfies ConfigListMeta,
           });
         },
       )

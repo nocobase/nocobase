@@ -194,6 +194,13 @@ export function buildConfigManifest(
                     type,
                     ...(safe(value) ? { default: value } : {}),
                     ...(env ? { env } : {}),
+                    ...(field?.references && { references: field.references }),
+                    ...(field?.required !== undefined && {
+                      required: field.required,
+                    }),
+                    ...(field?.advanced !== undefined && {
+                      advanced: field.advanced,
+                    }),
                     ...(field?.description === undefined
                       ? {}
                       : { description: field.description }),

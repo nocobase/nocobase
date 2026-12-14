@@ -1,5 +1,9 @@
 import type {
   AppConfigItem,
+  ConfigNamedEntryField,
+  ConfigNamedEntryVariant,
+  ConfigNamedEntryGroup,
+  ConfigSectionMeta,
   AppConfigRevisions,
   AppConfigUpdateResult,
   AppConfigWarning,
@@ -17,12 +21,28 @@ export type ConfigItemView = Omit<
   readonly actions: readonly ('set' | 'reset')[];
 };
 
+export type ConfigSectionMetaView = ConfigSectionMeta;
+export type ConfigNamedEntryFieldView = ConfigNamedEntryField;
+export type ConfigNamedEntryVariantView = ConfigNamedEntryVariant;
+export type ConfigNamedEntryGroupView = Omit<
+  ConfigNamedEntryGroup,
+  'readonlyReason'
+> & {
+  readonly readonlyReason?: ConfigItemView['readonlyReason'];
+};
+
 /** `meta` of `GET /api/config`: the list is bounded, so it is not paged. */
 export interface ConfigListMeta {
   readonly total: number;
   readonly revision: AppConfigRevisions;
+  readonly sections: readonly ConfigSectionMetaView[];
+  readonly namedEntries: readonly ConfigNamedEntryGroupView[];
   readonly status: {
-    readonly store: { readonly name: string; readonly shared: boolean };
+    readonly store: {
+      readonly name: string;
+      readonly shared: boolean;
+      readonly sealed: boolean;
+    };
     readonly pendingRestart: readonly string[];
     readonly pendingRestartAll: readonly string[];
     readonly errors: readonly {
@@ -160,12 +180,67 @@ const Revisions: z.ZodType<AppConfigRevisions> = z
   })
   .meta({ ref: 'ConfigRevisions' });
 
+const NamedEntryField: z.ZodType<ConfigNamedEntryFieldView> = z
+  .object({
+    path: z.string().meta({
+      description: 'Field path relative to an entry, such as imap.port.',
+    }),
+    type: z.enum(['string', 'number', 'boolean', 'array', 'object']),
+    required: z.boolean().optional(),
+    secret: z.boolean().optional(),
+    enum: z.array(z.unknown()).optional(),
+    default: z.unknown().optional(),
+    advanced: z.boolean().optional(),
+    references: z
+      .string()
+      .optional()
+      .meta({ description: 'Path of the named group this field selects.' }),
+  })
+  .meta({ ref: 'ConfigNamedEntryField' });
+
+const NamedEntryGroup: z.ZodType<ConfigNamedEntryGroupView> = z
+  .object({
+    path: z.string().meta({
+      description: 'Group path without the entry name, such as drive.disks.',
+    }),
+    section: z.string(),
+    keyPattern: z.string().optional(),
+    reserved: z.array(z.string()),
+    protected: z.array(z.string()),
+    discriminator: z.string(),
+    writable: z.boolean(),
+    readonlyReason: z.enum(readonlyReasons).optional(),
+    apply: z.enum(['live', 'restart', 'restart-all']),
+    variants: z.record(
+      z.string(),
+      z.object({
+        hasSecret: z.boolean().meta({
+          description:
+            'The variant accepts secret fields. They may be optional.',
+        }),
+        fields: z.array(NamedEntryField),
+      }),
+    ),
+  })
+  .meta({ ref: 'ConfigNamedEntryGroup' });
+
 export const ConfigListMetaSchema: z.ZodType<ConfigListMeta> = z
   .object({
     total: z.number().int(),
     revision: Revisions,
+    sections: z.array(
+      z.object({ section: z.string(), bootstrap: z.boolean() }),
+    ),
+    namedEntries: z.array(NamedEntryGroup),
     status: z.object({
-      store: z.object({ name: z.string(), shared: z.boolean() }),
+      store: z.object({
+        name: z.string(),
+        shared: z.boolean(),
+        sealed: z.boolean().meta({
+          description:
+            'Whether application secrets keys are ready to seal credentials.',
+        }),
+      }),
       pendingRestart: z.array(z.string()),
       pendingRestartAll: z.array(z.string()),
       errors: z.array(z.object({ path: z.string(), message: z.string() })),

@@ -13,5 +13,10 @@ export {
 export { tryStorageLock, type ReleaseStorageLock } from './storage-lock.js';
 export {
   driveDiskConfigFields,
+  driveDiskEntryFields,
   driveDiskConfigAliases,
 } from './config-fields.js';
+export {
+  storedUploadLocation,
+  validateStoredUploadLocation,
+} from './upload-location.js';
