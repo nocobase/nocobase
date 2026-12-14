@@ -1,3 +1,5 @@
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { actionAccess } from '@nocobase/authorization/core/access';
 import {
   apiErrorResponse,
   type ApiResponseObject,
@@ -252,49 +254,82 @@ export interface KnowledgeRouteContext {
   readonly readSecurity: Pick<DescribeRouteOptions, 'security'>;
 }
 
+function scopedKeyForbidden(): ApiError {
+  return new ApiError({
+    status: 'PERMISSION_DENIED',
+    reason: 'SCOPED_KEY_FORBIDDEN',
+    domain: 'authentication',
+    message: 'This credential cannot perform the Knowledge operation.',
+  });
+}
+
 /** Resolves the existing Knowledge access policy for native sessions and supported online-agent credentials. */
 export async function knowledgeRouteContext(
   container: ServiceContainer,
+  keyAction?: 'read' | 'propose',
 ): Promise<{
   readonly context: KnowledgeRouteContext;
   readonly authenticate: MiddlewareHandler<AuthEnv>;
 }> {
+  type KeyEnv = AuthEnv & {
+    Variables: { knowledgeKey?: KnowledgeReader['keyAccess'] };
+  };
   const knowledge = container.resolve(knowledgeToken);
   const authentication = container.resolve(authenticationToken);
   const integration = await knowledgeOnlineAgent(container);
-  const requireSession = authentication.required(
-    integration ? { scopedKeys: true } : undefined,
-  );
-  const authenticate: MiddlewareHandler<AuthEnv> = integration
-    ? (context, next) =>
-        requireSession(context, async () => {
-          const auth = context.get('auth');
-          if (
-            auth &&
-            !(
-              auth.credential?.type === integration.credentialType &&
-              auth.credential.scheme === 'runToken'
-            ) &&
-            !(
-              auth.credential &&
-              (await authentication.credentialRouteDecision(
-                context as Context,
-                auth.credential,
-              )) === true
-            ) &&
-            (await authentication.isScopedSession(auth, context.req.raw))
-          ) {
-            throw new ApiError({
-              status: 'PERMISSION_DENIED',
-              reason: 'SCOPED_KEY_FORBIDDEN',
-              domain: 'authentication',
-              message:
-                'This endpoint does not accept scoped API keys or service-account keys.',
+  // The host owns space relations and tree ACLs. A credential may only narrow this access.
+  const requireSession = authentication.required({
+    scopedKeys: Boolean(keyAction),
+  });
+  const authenticate: MiddlewareHandler<AuthEnv> = (context, next) =>
+    requireSession(context, async () => {
+      const auth = context.get('auth')!;
+      if (auth.credential) {
+        // Authentication has already checked the credential scheme and host admission.
+        if (
+          keyAction &&
+          integration &&
+          (auth.credential.type === integration.credentialType ||
+            (await authentication.credentialRouteDecision(
+              context as Context,
+              auth.credential,
+            )) === true)
+        )
+          return next();
+      } else {
+        const key = context.req.header('x-api-key');
+        if (
+          !(key && key === auth.session.token) &&
+          !(await authentication.isScopedSession(auth, context.req.raw))
+        )
+          return next();
+        if (keyAction && container.has(authorizationToken)) {
+          const http = context as unknown as Context<AuthorizationEnv, string>;
+          const authorization = container.resolve(authorizationToken);
+          await authorization.middleware()(http, async () => {
+            const access = http.var.authz;
+            if (!access.identity.keyScope) throw scopedKeyForbidden();
+            const all = await access.can(
+              actionAccess('kb.knowledge', keyAction + '.all'),
+            );
+            if (
+              !all &&
+              !(await access.can(
+                actionAccess('kb.knowledge', keyAction + '.related'),
+              ))
+            )
+              throw scopedKeyForbidden();
+            (context as Context<KeyEnv>).set('knowledgeKey', {
+              action: keyAction,
+              related: !all,
             });
-          }
-          await next();
-        })
-    : requireSession;
+            await next();
+          });
+          return;
+        }
+      }
+      throw scopedKeyForbidden();
+    });
   const context: KnowledgeRouteContext = {
     knowledge,
     viewer: (c) => {
@@ -306,6 +341,8 @@ export async function knowledgeRouteContext(
           domain: 'authentication',
           message: 'Sign in first.',
         });
+      const keyAccess = (c as Context<KeyEnv>).get('knowledgeKey');
+      if (keyAccess) return { userId: auth.user.id, keyAccess };
       return integration?.readerOf(auth) ?? { userId: auth.user.id };
     },
     spaceOf: (space) =>
@@ -334,9 +371,7 @@ export const resolveKnowledgeSpace: typeof check.space = check.space;
 export const requireIndexingAccess =
   (action: string): MiddlewareHandler<AuthorizationEnv> =>
   async (context, next) => {
-    await context
-      .get('authz')
-      .require({ resource: { type: 'settings', id: 'kb.indexing' }, action });
+    await context.get('authz').require(actionAccess('kb.indexing', action));
     await next();
   };
 /** Bounds the body of an indexing request. */

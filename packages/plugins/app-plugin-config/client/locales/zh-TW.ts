@@ -263,6 +263,43 @@ const zhTW: ConfigClientResource = {
       title: '應用程式名稱',
       description: '顯示在瀏覽器分頁與登入頁面上。',
     },
+    defaultColorScheme: {
+      title: '預設配色方案',
+      description: '使用者尚未自行選擇前使用的配色方案。',
+    },
+    defaultTheme: {
+      title: '預設主題',
+      description: '使用者尚未自行選擇前使用的主題預設集。',
+    },
+    appLogoLight: {
+      title: 'Logo（淺色模式）',
+      description:
+        '展開側邊欄於淺色模式顯示的完整 Logo：支援根路徑（/assets/...）、HTTP(S) 網址或內嵌圖片。',
+    },
+    appLogoDark: {
+      title: 'Logo（深色模式）',
+      description:
+        '展開側邊欄於深色模式顯示的完整 Logo；未設定時回退至淺色 Logo。',
+    },
+    appLogoMark: {
+      title: '圖示標誌（淺色模式）',
+      description: '收合側邊欄、登入頁與分享連結所使用的方形標誌。',
+    },
+    appLogoMarkDark: {
+      title: '圖示標誌（深色模式）',
+      description:
+        '深色模式下的方形標誌；未設定時依序回退至淺色標誌、深色 Logo 或淺色 Logo。',
+    },
+    appFavicon: {
+      title: '瀏覽器分頁圖示',
+      description:
+        '瀏覽器分頁圖示，支援根路徑（/assets/...）、HTTP(S) 網址或內嵌圖片。',
+    },
+    appWatermark: {
+      title: '背景浮水印',
+      description:
+        '在內容後方顯示 NocoBase 幾何浮水印；設定自訂 Logo 後預設關閉。',
+    },
     systemSettingsEntry: {
       title: '系統設定入口',
       description: '從哪裡開啟系統設定：側邊欄、頂端列或不顯示。',
@@ -270,6 +307,19 @@ const zhTW: ConfigClientResource = {
     personalSettingsOpenMode: {
       title: '個人設定開啟方式',
       description: '從帳號選單以頁面或對話框開啟個人設定。',
+    },
+    sidebarFooterTitle: {
+      title: '側邊欄頁尾標題',
+      description: '顯示於側邊欄底部的自訂標題，用來取代預設標語。',
+    },
+    sidebarFooterSubtitle: {
+      title: '側邊欄頁尾副標題',
+      description: '顯示於自訂側邊欄頁尾標題下方的副文字；須同時設定標題。',
+    },
+    sidebarFooterHref: {
+      title: '側邊欄頁尾連結',
+      description:
+        '點擊自訂側邊欄頁尾標題時開啟的 HTTP(S) 網址；須同時設定標題。',
     },
     settingsMenuStyle: {
       title: '設定選單樣式',

@@ -43,35 +43,24 @@ describe('actor authorization policy', () => {
         ).rejects.toBeTruthy();
         return;
       }
-      // Space inheritance follows the initiator; audit retains the actor.
-      const made = await h.knowledge.docs.create(leadAgent, {
-        ...space,
-        title: 'By agent',
-        content: 'Body',
-      });
-      expect(
-        (await h.knowledge.docs.version(lead, made.id, 1)).author,
-      ).toMatchObject({ kind: 'agent', id: 'a1' });
-      expect((await h.knowledge.docs.get(reader, doc.id)).access.edit).toBe(
-        true,
-      );
-      const catalogue = await h.knowledge.docs.summaries(reader, [space]);
-      expect(catalogue).toHaveLength(1);
-      expect(catalogue).toEqual(
-        await h.knowledge.docs.summaries(h.user('member'), [space]),
+      // The initiator supplies ACL subjects, but edit and manage are still human-only.
+      expect((await h.knowledge.docs.get(reader, doc.id)).access).toMatchObject(
+        { read: true, propose: true, edit: false, manage: false },
       );
       await expect(
         h.knowledge.docs.update(reader, doc.id, {
-          content: 'Updated by initiator ACL',
-          expectedVersion: 1,
-        }),
-      ).resolves.toBeTruthy();
-      await expect(
-        h.knowledge.docs.update(h.agent('other', 'a1'), doc.id, {
           content: 'Denied',
           expectedVersion: 1,
         }),
       ).rejects.toBeTruthy();
+      await expect(
+        h.knowledge.docs.create(leadAgent, { ...space, title: 'Denied' }),
+      ).rejects.toBeTruthy();
+      const made = await h.knowledge.docs.create(lead, {
+        ...space,
+        title: 'By owner',
+        content: 'Body',
+      });
       // Online agents keep the default ceiling even when the host enables run initiator authorization.
       const online = {
         userId: 'lead',
@@ -98,13 +87,13 @@ describe('actor authorization policy', () => {
       ).not.toEqual(
         expect.arrayContaining([expect.objectContaining({ id: made.id })]),
       );
-      // A space manager keeps the same override as its initiating user.
+      // Managing the space as a person does not delegate permission changes.
       await expect(
         h.knowledge.permissions.replace(leadAgent, doc.id, {
           mode: 'inherit',
           entries: [],
         }),
-      ).resolves.toBeTruthy();
+      ).rejects.toBeTruthy();
     });
   }
 });

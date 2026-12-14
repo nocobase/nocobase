@@ -41,7 +41,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       .onError((error, context) => apiErrorHandler(error, context))
       .get(
         '/foundation/plugins',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         async (context, next) => {
           await context.get('authz').require(PLUGINS_ACCESS);

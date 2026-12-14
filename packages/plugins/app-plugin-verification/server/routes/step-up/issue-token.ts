@@ -1,7 +1,7 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import {
   handleVerificationError,
   noVerificationCache,
-  requireUnscopedPerson,
 } from '@nocobase/app-plugin-verification/server/route-kit';
 import {
   authenticationToken,
@@ -40,7 +40,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       '/verification/stepUpTokens',
       noVerificationCache,
       auth.required(),
-      requireUnscopedPerson(auth),
+      requireSignInSession(),
       describeRoute({
         tags,
         summary: 'Exchange a code for a step-up credential',

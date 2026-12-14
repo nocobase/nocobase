@@ -284,6 +284,44 @@ const jaJP: ConfigClientResource = {
       title: 'アプリケーション名',
       description: 'ブラウザーのタブとサインインページに表示されます。',
     },
+    defaultColorScheme: {
+      title: 'デフォルトのカラースキーム',
+      description: 'ユーザーが選択する前に使用されるカラースキーム。',
+    },
+    defaultTheme: {
+      title: 'デフォルトのテーマ',
+      description: 'ユーザーが選択する前に使用されるテーマプリセット。',
+    },
+    appLogoLight: {
+      title: 'ロゴ（ライトモード）',
+      description:
+        '展開時のサイドバーに表示するライトモード用ロゴ。ルート相対パス（/assets/...）、HTTP(S) URL、またはインライン画像を指定します。',
+    },
+    appLogoDark: {
+      title: 'ロゴ（ダークモード）',
+      description:
+        'ダークモード用のフルロゴ。未設定時はライトモード用ロゴにフォールバックします。',
+    },
+    appLogoMark: {
+      title: 'ロゴマーク（ライトモード）',
+      description:
+        '折りたたみ時のサイドバー、サインインページ、共有リンクで使用する正方形マーク。',
+    },
+    appLogoMarkDark: {
+      title: 'ロゴマーク（ダークモード）',
+      description:
+        'ダークモード用の正方形マーク。未設定時はライトマーク、ダークロゴ、ライトロゴの順にフォールバックします。',
+    },
+    appFavicon: {
+      title: 'ブラウザーのタブアイコン',
+      description:
+        'タブアイコン用のルート相対パス（/assets/...）、HTTP(S) URL、またはインライン画像。',
+    },
+    appWatermark: {
+      title: '背景透かし',
+      description:
+        'コンテンツ背面の NocoBase 幾何学透かしを表示します。カスタムロゴ設定時はデフォルトでオフになります。',
+    },
     systemSettingsEntry: {
       title: 'システム設定の入口',
       description:
@@ -293,6 +331,21 @@ const jaJP: ConfigClientResource = {
       title: '個人設定の開き方',
       description:
         'アカウントメニューから個人設定をページまたはダイアログで開きます。',
+    },
+    sidebarFooterTitle: {
+      title: 'サイドバーフッターのタイトル',
+      description:
+        'NocoBase のスローガンに代えてサイドバー下部に表示するカスタムタイトル。',
+    },
+    sidebarFooterSubtitle: {
+      title: 'サイドバーフッターのサブタイトル',
+      description:
+        'カスタムタイトルの下に表示する補足テキスト。タイトルの設定が必要です。',
+    },
+    sidebarFooterHref: {
+      title: 'サイドバーフッターのリンク',
+      description:
+        'カスタムタイトルから開く HTTP(S) URL。タイトルの設定が必要です。',
     },
     settingsMenuStyle: {
       title: '設定メニューのスタイル',

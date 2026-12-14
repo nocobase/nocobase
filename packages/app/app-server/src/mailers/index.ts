@@ -210,11 +210,13 @@ export function resolveMailSenderFactory(
 export class MailSenderFactoryProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-server/mailers';
   public override register(): void {
-    this.app.container.instance(
+    // Business providers resolve the factory after the runtime store has been attached.
+    this.app.container.singleton(
       mailSenderFactoryToken,
-      new MailSenderFactory(
-        this.app.config.get<MailersConfig>('mailers') ?? {},
-      ),
+      () =>
+        new MailSenderFactory(
+          this.app.config.get<MailersConfig>('mailers') ?? {},
+        ),
     );
   }
 }

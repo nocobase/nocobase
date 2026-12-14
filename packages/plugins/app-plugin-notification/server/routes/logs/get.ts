@@ -81,7 +81,7 @@ const route: AppApiRouteContribution<
     notificationsGetLogRoute(
       '/notifications/logs/:logId',
       container.resolve(notificationRuntimeToken).logs,
-      container.resolve(authenticationToken).required(),
+      container.resolve(authenticationToken).required({ scopedKeys: true }),
       container.resolve(authorizationToken).middleware(),
       requireLogAccess,
     ),

@@ -42,6 +42,7 @@ export interface ConfigItem {
   readonly readonlyReason?: ConfigReadonlyReason;
   readonly apply: ConfigApply;
   readonly secret: boolean;
+  readonly enum?: readonly unknown[];
   readonly status: ConfigItemStatus;
   readonly actions: readonly ('set' | 'reset')[];
 }

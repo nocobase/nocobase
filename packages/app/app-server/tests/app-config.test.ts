@@ -20,6 +20,11 @@ import {
   type ConfigStoreSnapshot,
 } from '@nocobase/config';
 import { ServiceProvider } from '@nocobase/service-provider';
+import { mailSenderFactoryToken } from '../src/mailers/index.js';
+import {
+  defineMailersConfig,
+  mailerEnvironment,
+} from '../src/mailers/config.js';
 import { Application } from '../src/application/index.js';
 import {
   AppConfig,
@@ -44,6 +49,146 @@ afterEach(() =>
 );
 
 describe('AppConfig', () => {
+  it('builds the sender factory with the stored default at application startup', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { name: 'stored-sender' },
+      config: { store: { type: 'memory' } },
+      mailers: {},
+    });
+    config.defineSections(new Map([['mailers', defineMailersConfig().rules!]]));
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: directory() }),
+    });
+    app.addServiceProvider(
+      storeRegistrar('memory', () =>
+        memoryStore({
+          initial: {
+            'mailers.default': 'stored',
+            'mailers.stored.provider': 'smtp',
+            'mailers.stored.port': 25,
+            'mailers.stored.host': 'example.org',
+          },
+        }),
+      ),
+    );
+    try {
+      await app.start();
+      expect(app.container.resolve(mailSenderFactoryToken).defaultMailer).toBe(
+        'stored',
+      );
+      expect(config.status().warnings).toEqual([]);
+    } finally {
+      await app.shutdown();
+    }
+  });
+  it('replaces named variants across restarts and restores deployment and environment values on reset', async () => {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(
+      file,
+      'mailers:\n  system: { provider: smtp, host: base, port: 25 }\n',
+    );
+    const store = memoryStore();
+    const start = async () => {
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      const factory = defineMailersConfig({
+        defaults: {},
+        env: mailerEnvironment('system', 'SYSTEM'),
+      });
+      config.defineSections(new Map([['mailers', factory.rules!]]));
+      await config.loadSectionEnvironment({ SYSTEM_FROM: 'ops@example.org' });
+      await config.attachStore(store);
+      return config;
+    };
+    const config = await start();
+    expect(config.manifest()).toMatchObject({
+      schemaVersion: 1,
+      sections: {
+        mailers: { dynamicEntries: { '*': { reserved: ['default'] } } },
+      },
+    });
+    const pathName = 'mailers.system';
+    await config.update(
+      [
+        { op: 'set', path: pathName + '.host', value: 'override' },
+        { op: 'set', path: 'mailers.default', value: 'system' },
+      ],
+      { expectedRevision: '0' },
+    );
+    await expect(
+      config.update(
+        [{ op: 'set', path: pathName + '.enabled', value: false }],
+        { expectedRevision: '1' },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_INVALID' });
+    const change = await config.update(
+      [
+        {
+          op: 'set',
+          path: pathName,
+          value: {
+            provider: 'resend',
+            from: 'store@example.org',
+            apiKey: 'synthetic',
+          },
+        },
+      ],
+      { expectedRevision: '1' },
+    );
+    expect(change.pendingRestartAll).toEqual([]);
+    const restarted = await start();
+    expect(restarted.get(pathName)).toEqual({
+      provider: 'resend',
+      from: 'ops@example.org',
+      apiKey: 'synthetic',
+    });
+    await restarted.update([{ op: 'unset', path: pathName }], {
+      expectedRevision: '2',
+    });
+    expect((await start()).get(pathName)).toEqual({
+      provider: 'smtp',
+      host: 'base',
+      port: 25,
+      from: 'ops@example.org',
+    });
+    expect((await store.read()).entries).toEqual({
+      'mailers.default': 'system',
+    });
+  });
+
+  it('keeps nested locks, malformed entries and unrelated paths out of a named batch', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({ config: { locked: ['mailers.locked.host'] } });
+    config.defineSections(new Map([['mailers', defineMailersConfig().rules!]]));
+    const store = memoryStore();
+    await config.attachStore(store);
+    const value = { provider: 'smtp', host: 'test', port: 25 };
+    for (const [path, input] of [
+      ['mailers.locked', value],
+      ['mailers.default', value],
+      ['mailers.bad name', value],
+      ['mailers.1bad', value],
+      ['mailers.ops', { ...value, provider: 'unknown' }],
+      ['mailers.ops', { ...value, apiKey: 'unused' }],
+      ['mailers.ops', { ...value, 'auth.user': 'nested' }],
+      ['mailers.ops', { ...value, auth: { extra: true } }],
+      ['mailers.ops', { provider: 'smtp' }],
+      ['audit.transports.ops.host', 'test'],
+      ['jobs.backends.ops.host', 'test'],
+    ] as const) {
+      await expect(
+        config.update([{ op: 'set', path, value: input }], {
+          expectedRevision: '0',
+        }),
+      ).rejects.toMatchObject({ code: expect.stringMatching(/^CONFIG_/u) });
+    }
+    expect((await store.read()).entries).toEqual({});
+  });
+
   it('defers load diagnostics to the configured logger without writing CLI output', async () => {
     const output = vi
       .spyOn(console, 'error')
@@ -763,6 +908,142 @@ describe('runtime configuration', () => {
       ]);
     },
   );
+
+  it('omits declared child leaves when a polymorphic ancestor holds a scalar value', async () => {
+    const section = defineAppConfig({
+      defaults: {},
+      fields: {
+        'app.logo.light': { type: 'string' },
+        'layout.footer.title': { type: 'string' },
+      },
+      writable: ['app.logo.light', 'layout.footer.title'],
+      apply: 'live',
+      liveMode: 'read-on-use',
+    });
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(new Map([['client', section.rules!]]));
+    config.mergeDefaults({
+      client: {
+        app: { logo: '/assets/single.svg' },
+        layout: { footer: false },
+      },
+    });
+    await config.attachStore(memoryStore());
+    const paths = new Set(config.items().map(({ path }) => path));
+    expect(paths.has('client.app.logo')).toBe(true);
+    expect(paths.has('client.layout.footer')).toBe(true);
+    expect(paths.has('client.app.logo.light')).toBe(false);
+    expect(paths.has('client.layout.footer.title')).toBe(false);
+    expect(config.canWriteToStore('client.app.logo.light')).toBe(false);
+    expect(config.canWriteToStore('client.layout.footer.title')).toBe(false);
+  });
+
+  it('exposes declared field enums on non-secret items and omits them on secrets', async () => {
+    const section = defineAppConfig({
+      defaults: { secretToken: 'alpha' },
+      fields: {
+        'app.defaultTheme': {
+          type: 'string',
+          enum: ['compact', 'default', 'brand'],
+        },
+        secretToken: {
+          type: 'string',
+          enum: ['alpha', 'beta'],
+        },
+      },
+      writable: ['app.defaultTheme'],
+      apply: 'live',
+      liveMode: 'read-on-use',
+    });
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(new Map([['client', section.rules!]]));
+    await config.attachStore(memoryStore());
+    const byPath = new Map(config.items().map((item) => [item.path, item]));
+    expect(byPath.get('client.app.defaultTheme')?.enum).toEqual([
+      'compact',
+      'default',
+      'brand',
+    ]);
+    expect(byPath.get('client.secretToken')?.secret).toBe(true);
+    expect(byPath.get('client.secretToken')?.enum).toBeUndefined();
+  });
+
+  it('does not harvest strings from runtime plugin objects into secret copies or issue redaction', async () => {
+    const clientSection = defineAppConfig<{
+      readonly app?: { readonly defaultTheme?: string };
+    }>({
+      defaults: { app: { defaultTheme: 'default' } },
+      fields: {
+        'app.defaultTheme': {
+          type: 'string',
+          enum: ['compact', 'default'],
+        },
+      },
+      writable: ['app.defaultTheme'],
+      apply: 'live',
+      liveMode: 'read-on-use',
+      validate({ app }, context) {
+        if (
+          app?.defaultTheme !== undefined &&
+          !['compact', 'default'].includes(app.defaultTheme)
+        )
+          context.error(
+            'app.defaultTheme',
+            'Use one of compact, default (non-empty string).',
+          );
+      },
+    });
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(new Map([['client', clientSection.rules!]]));
+    config.mergeDefaults({
+      auth: {
+        plugins: [
+          {
+            id: 'api-key',
+            endpoints: { create: () => undefined },
+            schema: {
+              apikey: {
+                fields: {
+                  configId: { type: 'string', defaultValue: 'default' },
+                },
+              },
+            },
+          },
+        ],
+      },
+      client: { app: { defaultTheme: 'default' } },
+    });
+    await config.attachStore(memoryStore());
+    const theme = config
+      .items()
+      .find((item) => item.path === 'client.app.defaultTheme');
+    expect(theme?.value).toBe('default');
+    expect(theme?.enum).toEqual(['compact', 'default']);
+    expect(
+      config
+        .manifest(['client'])
+        .sections.client.knownPaths.find(
+          (entry) => entry.path === 'app.defaultTheme',
+        )?.enum,
+    ).toEqual(['compact', 'default']);
+    await expect(
+      config.update(
+        [{ op: 'set', path: 'client.app.defaultTheme', value: 'unknown' }],
+        { dryRun: true, expectedRevision: '0' },
+      ),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+      issues: [
+        {
+          path: 'client.app.defaultTheme',
+          message: 'Use one of compact, default (non-empty string).',
+        },
+      ],
+    });
+  });
 
   it('keeps the running and pending values of non-secret scalars separate without sealing them', async () => {
     const config = new AppConfig();

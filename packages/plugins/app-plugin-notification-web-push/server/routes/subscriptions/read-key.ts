@@ -25,6 +25,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         noStore,
         app.container.resolve(authenticationToken).required(),
         describe(
+          'read',
           'webPushReadPushKey',
           'Read the Web Push public key',
           dataResponse(z.object({ publicKey: z.string().nullable() })),

@@ -7,7 +7,7 @@ function: Roles and permission inspection
   {
     "key": "roles.list",
     "title": "An administrator reviews configured roles",
-    "expected": "The Roles page lists built-in and application roles with their scopes.",
+    "expected": "The Roles page lists built-in and application roles with their scopes. Non-root administrators see controls to create, edit, delete, and assign custom roles only for the actions they have been granted.",
     "permission": true
   },
   {

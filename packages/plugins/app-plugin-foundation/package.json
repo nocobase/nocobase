@@ -150,6 +150,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/authorization": "workspace:^",
     "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",

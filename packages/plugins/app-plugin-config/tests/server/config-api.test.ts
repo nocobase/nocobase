@@ -301,6 +301,137 @@ async function routerFor(
 }
 
 describe('configuration API', () => {
+  it('seals named entries by leaf, preserves masked secrets and cascades a variant replacement and reset', async () => {
+    const fixture = await application();
+    const { call } = await routerFor(fixture, () => 'update');
+    const audit = vi.fn();
+    fixture.application.config.setRuntimeHooks!({ audit });
+    const root = 'mailers.system';
+    const smtp = {
+      provider: 'smtp',
+      host: 'test',
+      port: 25,
+      auth: { user: 'ops', pass: secret },
+    };
+    const patch = async (
+      expectedRevision: string,
+      changes: unknown[],
+      dryRun = false,
+    ) => {
+      const response = await call('PATCH', '/config', {
+        expectedRevision,
+        changes,
+        dryRun,
+      });
+      expect(JSON.stringify(response.body)).not.toContain(secret);
+      return response;
+    };
+    const create = [{ op: 'set', path: root, value: smtp }];
+    const rows = () =>
+      fixture.connection.query
+        .selectFrom('configEntries')
+        .select(['path', 'value', 'sealedValue'])
+        .execute<{
+          path: string;
+          value: unknown;
+          sealedValue: string | null;
+        }>();
+    expect((await patch('0', create, true)).body.data).toMatchObject({
+      revision: '0',
+      takesEffect: 'restart',
+      pendingRestartAll: [],
+    });
+    expect(await rows()).toEqual([]);
+    expect((await patch('0', create)).status).toBe(200);
+    const password = (await rows()).find(
+      (row) => row.path === root + '.auth.pass',
+    );
+    expect(password).toMatchObject({
+      value: null,
+      sealedValue: expect.any(String),
+    });
+    expect(JSON.stringify(await call('GET', '/config'))).not.toContain(secret);
+    expect(
+      (
+        await patch('1', [
+          {
+            op: 'set',
+            path: root,
+            value: {
+              ...smtp,
+              port: 465,
+              auth: { user: 'ops', pass: '[redacted]' },
+            },
+          },
+        ])
+      ).body.data.changedPaths,
+    ).toEqual([root + '.port']);
+    expect(await rows()).toContainEqual(password);
+    expect(
+      (
+        await patch('2', [
+          { op: 'set', path: root + '.provider', value: 'resend' },
+        ])
+      ).body.error.metadata.paths,
+    ).toMatchObject([{ reason: 'variantKey' }]);
+    expect(
+      (await patch('2', [{ op: 'set', path: 'feature.label', value: smtp }]))
+        .body.error.reason,
+    ).toBe('CONFIG_VALUE_NOT_LEAF');
+    expect(
+      (
+        await patch('2', [
+          {
+            op: 'set',
+            path: root,
+            value: {
+              provider: 'resend',
+              from: 'ops@example.org',
+              apiKey: secret,
+            },
+          },
+        ])
+      ).status,
+    ).toBe(200);
+    expect((await rows()).map((row) => row.path).sort()).toEqual([
+      'mailers.system.apiKey',
+      'mailers.system.from',
+      'mailers.system.provider',
+    ]);
+    expect(await rows()).toContainEqual({
+      path: 'mailers.system.apiKey',
+      value: null,
+      sealedValue: expect.any(String),
+    });
+    expect((await patch('3', [{ op: 'unset', path: root }])).status).toBe(200);
+    expect(await rows()).toEqual([]);
+    expect(JSON.stringify(audit.mock.calls)).not.toContain(secret);
+  });
+
+  it('refuses even a preview of a credential without sealing keys', async () => {
+    const fixture = await application({ env: { SECRETS_KEYS: '' } });
+    const { call } = await routerFor(fixture, () => 'update');
+    const response = await call('PATCH', '/config', {
+      expectedRevision: '0',
+      dryRun: true,
+      changes: [
+        {
+          op: 'set',
+          path: 'mailers.ops',
+          value: {
+            provider: 'resend',
+            from: 'ops@example.org',
+            apiKey: secret,
+          },
+        },
+      ],
+    });
+    expect(response.body.error.reason).toBe(
+      'CONFIG_SECRET_REQUIRES_SEALED_STORE',
+    );
+    expect(JSON.stringify(response.body)).not.toContain(secret);
+  });
+
   it('lists items with sources, defaults and permissions, and refuses callers without a grant', async () => {
     let identity: Identity = 'update';
     const fixture = await application({

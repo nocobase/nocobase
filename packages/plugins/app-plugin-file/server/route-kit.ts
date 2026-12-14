@@ -5,7 +5,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { ApiError } from '@nocobase/app-server/router';
 import type { AppDriveConfig, NocoBaseDriveDisk } from '@nocobase/drive';
-import { FILE_STORAGE_PAGE } from '../shared/storage-access.js';
+import { FILE_STORAGE_READ } from '../shared/storage-access.js';
 import type { CheckResult, DiskDescription } from '../shared/storage.js';
 import { describeDisks, runCheck, type ConfigProvenance } from './storage.js';
 import { type MiddlewareHandler } from 'hono';
@@ -17,7 +17,7 @@ export const tags: string[] = ['File'];
 
 /** Reusable accessDescription for this plugin's API routes. */
 export const accessDescription =
-  'Requires the `page:file-storage/access` grant; without it the route answers 403 `FILE_STORAGE_ACCESS_REQUIRED`.';
+  'Requires the `resource:fileStorage/read` grant; without it the route answers 403 `FILE_STORAGE_ACCESS_REQUIRED`.';
 
 interface LayeredConfig {
   provenance?(key: string): ConfigProvenance | undefined;
@@ -31,12 +31,12 @@ export const selectStorageDisk = (
   app: AppPluginApplication,
   name: string,
 ): NocoBaseDriveDisk => app.container.resolve(driveManagerToken).use(name);
-/** Guard the file storage settings page. */
+/** Guard reads of file storage settings. */
 export const requireStorageAccess: MiddlewareHandler<AuthorizationEnv> = async (
   context,
   next,
 ) => {
-  const allowed = await context.get('authz').can(FILE_STORAGE_PAGE);
+  const allowed = await context.get('authz').can(FILE_STORAGE_READ);
   if (!allowed)
     throw new ApiError({
       status: 'PERMISSION_DENIED',

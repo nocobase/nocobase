@@ -1,3 +1,4 @@
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   defineApiRoutes,
@@ -30,7 +31,9 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         '/webPush/subscriptions',
         noStore,
         app.container.resolve(authenticationToken).required(),
+        requireSignInSession(),
         describe(
+          'session',
           'webPushSavePushSubscription',
           'Subscribe this browser for the caller',
           dataResponse(Device),

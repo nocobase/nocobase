@@ -166,7 +166,7 @@ test('serves all index status reads when database writes are refused', async ({
   }
 });
 
-test('authenticates before parsing, distinguishes read/configure/rebuild and retains standard conflict receipts', async ({
+test('authenticates before parsing, distinguishes read/manage/rebuild and retains standard conflict receipts', async ({
   app,
   testApp,
   request,
@@ -188,7 +188,7 @@ test('authenticates before parsing, distinguishes read/configure/rebuild and ret
       key,
       grants: [
         {
-          resource: { type: 'settings', id: 'kb.indexing' },
+          resource: { type: 'resource', id: 'kb.indexing' },
           actions: actions.map((action) => ({ action })),
         },
       ],
@@ -214,7 +214,7 @@ test('authenticates before parsing, distinguishes read/configure/rebuild and ret
     (await user.fetch('/knowledge/indexingSettings', json('PUT', save())))
       .status,
   ).toBe(403);
-  await grant('configurer', ['configure']);
+  await grant('configurer', ['manage']);
   const input = save();
   const accepted = await user.fetch(
     '/knowledge/indexingSettings',
@@ -376,7 +376,7 @@ test('keeps a restricted key scope on the exact HTTP authorization context even 
       objects: () => 'all',
       permissions: [
         {
-          resource: { type: 'settings', id: 'kb.indexing' },
+          resource: { type: 'resource', id: 'kb.indexing' },
           actions: ['read'],
         },
       ],

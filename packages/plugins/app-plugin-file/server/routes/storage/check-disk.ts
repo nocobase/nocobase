@@ -21,8 +21,6 @@ import {
   DiskParams,
   DOMAIN,
   tags,
-  accessDescription,
-  requireStorageAccess,
   storageRouteState,
 } from '@nocobase/app-plugin-file/server/route-kit';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -49,9 +47,8 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       .post(
         '/file/disks/:disk/check',
         noStore,
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
-        requireStorageAccess,
         async (context, next) => {
           const allowed = await context.get('authz').can(FILE_STORAGE_CHECK);
           if (!allowed)
@@ -68,7 +65,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           tags,
           summary: 'Check a disk',
           operationId: 'fileCheckDisk',
-          description: `Writes a temporary file under the disk's \`nocobase-check/\` directory, reads it back and compares it, asks for its URL, and deletes it, reporting each step. No other file is touched, and only this application instance is checked. Each step fails with \`TimeoutError\` after 15 seconds, and a request for a disk that is already being checked on this instance waits for that check instead of starting another. A disk whose configuration is incomplete is not contacted: its first step fails with \`CONFIG_INCOMPLETE\`. A failure names a fixed reason and the error's own name, never its message. ${accessDescription} The check also requires the \`settings:file-storage/check\` grant, else 403 \`FILE_STORAGE_CHECK_REQUIRED\`.`,
+          description: `Writes a temporary file under the disk's \`nocobase-check/\` directory, reads it back and compares it, asks for its URL, and deletes it, reporting each step. No other file is touched, and only this application instance is checked. Each step fails with \`TimeoutError\` after 15 seconds, and a request for a disk that is already being checked on this instance waits for that check instead of starting another. A disk whose configuration is incomplete is not contacted: its first step fails with \`CONFIG_INCOMPLETE\`. A failure names a fixed reason and the error's own name, never its message. Requires the \`resource:fileStorage/check\` grant, else 403 \`FILE_STORAGE_CHECK_REQUIRED\`.`,
           responses: {
             200: dataResponse(CheckResultSchema, 'The steps of the check.'),
             ...apiErrorResponses,
