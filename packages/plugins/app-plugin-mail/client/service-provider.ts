@@ -10,6 +10,8 @@ import { MailClient } from './mail-client.js';
 export class MailClientServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-mail/client';
 
+  private unregisterForms: (() => void) | undefined;
+
   public override register(): void {
     this.app.container.singleton(
       mailClientToken,
@@ -24,7 +26,13 @@ export class MailClientServiceProvider extends ServiceProvider<ClientApplication
 
   /** The `mail` section of Application configuration, when that plugin is installed. */
   public override boot(): Promise<void> {
-    registerMailConfigForms(this.app.container);
+    this.unregisterForms = registerMailConfigForms(this.app.container);
+    return Promise.resolve();
+  }
+
+  public override shutdown(): Promise<void> {
+    this.unregisterForms?.();
+    this.unregisterForms = undefined;
     return Promise.resolve();
   }
 }

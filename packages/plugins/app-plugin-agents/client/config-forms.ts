@@ -3,13 +3,12 @@
  * settings, registered through `configFormRegistryToken` when the application configuration plugin is installed. The
  * page renders the section with its generic panel.
  */
-import type { ClientApplication } from '@nocobase/app-client';
+import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import {
-  configFormRegistryToken,
+  defineConfigFormsProvider,
   type ConfigFieldRegistration,
   type ConfigFormText,
 } from '@nocobase/app-client/config';
-import { ServiceProvider } from '@nocobase/service-provider';
 
 const NAMESPACE = '@nocobase/app-plugin-agents';
 
@@ -23,13 +22,10 @@ const field = (key: string): ConfigFieldRegistration => ({
   description: text(`fields.${key}.description`),
 });
 
-export class AgentsConfigFormsProvider extends ServiceProvider<ClientApplication> {
-  public readonly name: string = '@nocobase/app-plugin-agents/config-forms';
-
-  public override boot(): Promise<void> {
-    const { container } = this.app;
-    if (container.has(configFormRegistryToken))
-      container.resolve(configFormRegistryToken).sections.register({
+export const AgentsConfigFormsProvider: ClientServiceProviderConstructor =
+  defineConfigFormsProvider(`${NAMESPACE}/config-forms`, {
+    sections: [
+      {
         section: 'agents',
         category: 'business',
         title: text('section.title'),
@@ -44,7 +40,6 @@ export class AgentsConfigFormsProvider extends ServiceProvider<ClientApplication
           'cli.name': field('cliName'),
           'cli.package.kind': field('cliPackageKind'),
         },
-      });
-    return Promise.resolve();
-  }
-}
+      },
+    ],
+  });

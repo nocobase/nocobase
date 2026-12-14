@@ -6,7 +6,7 @@
  */
 import type { ServiceContainer } from '@nocobase/service-provider';
 import {
-  configFormRegistryToken,
+  registerConfigForms,
   type ConfigFieldRegistration,
   type ConfigFormText,
   type ConfigNamedEntrySummaryInput,
@@ -111,31 +111,28 @@ const VARIANTS: Readonly<
 export function registerDriveConfigForms(
   container: ServiceContainer,
 ): () => void {
-  if (!container.has(configFormRegistryToken)) return () => undefined;
-  const registry = container.resolve(configFormRegistryToken);
-  const removals = [
-    registry.sections.register({
-      section: 'drive',
-      category: 'business',
-      title: text('section.title'),
-      description: text('section.description'),
-      lazy: () => import('./drive-config-section.js'),
-      fields: {
-        default: field('default', true),
-        disks: { title: text('section.disks') },
+  return registerConfigForms(container, {
+    sections: [
+      {
+        section: 'drive',
+        category: 'business',
+        title: text('section.title'),
+        description: text('section.description'),
+        lazy: () => import('./drive-config-section.js'),
+        fields: {
+          default: field('default', true),
+          disks: { title: text('section.disks') },
+        },
       },
-    }),
-    ...Object.entries(VARIANTS).map(([variant, fields]) =>
-      registry.variants.register({
-        path: DRIVE_DISKS_PATH,
-        variant,
-        title: text(`variants.${variant}.title`),
-        description: text(`variants.${variant}.description`),
-        hint: text(`variants.${variant}.hint`),
-        summarize: summarizeDisk,
-        fields,
-      }),
-    ),
-  ];
-  return () => removals.forEach((remove) => remove());
+    ],
+    variants: Object.entries(VARIANTS).map(([variant, fields]) => ({
+      path: DRIVE_DISKS_PATH,
+      variant,
+      title: text(`variants.${variant}.title`),
+      description: text(`variants.${variant}.description`),
+      hint: text(`variants.${variant}.hint`),
+      summarize: summarizeDisk,
+      fields,
+    })),
+  });
 }

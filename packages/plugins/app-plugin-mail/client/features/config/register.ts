@@ -6,7 +6,7 @@
  */
 import type { ServiceContainer } from '@nocobase/service-provider';
 import {
-  configFormRegistryToken,
+  registerConfigForms,
   type ConfigFieldRegistration,
   type ConfigFormText,
   type ConfigNamedEntrySummaryInput,
@@ -95,38 +95,35 @@ const VARIANTS = {
 export function registerMailConfigForms(
   container: ServiceContainer,
 ): () => void {
-  if (!container.has(configFormRegistryToken)) return () => undefined;
-  const registry = container.resolve(configFormRegistryToken);
-  const removals = [
-    registry.sections.register({
-      section: 'mail',
-      category: 'business',
-      title: text('section.title'),
-      description: text('section.description'),
-      lazy: () => import('./mail-config-section.js'),
-      fields: {
-        providers: { title: text('section.providers') },
-        automaticSyncIntervalMs: field('automaticSyncIntervalMs', true),
-        syncBatchSize: field('syncBatchSize', true),
-        logRetentionDays: field('logRetentionDays', true),
-        oauthCallbackUrl: field('oauthCallbackUrl', true),
-        oauthReturnUrl: field('oauthReturnUrl', true),
-        pushWebhookUrl: field('pushWebhookUrl', true),
-        pushWebhookSecret: field('pushWebhookSecret', true),
-        jobs: field('jobs', true),
+  return registerConfigForms(container, {
+    sections: [
+      {
+        section: 'mail',
+        category: 'business',
+        title: text('section.title'),
+        description: text('section.description'),
+        lazy: () => import('./mail-config-section.js'),
+        fields: {
+          providers: { title: text('section.providers') },
+          automaticSyncIntervalMs: field('automaticSyncIntervalMs', true),
+          syncBatchSize: field('syncBatchSize', true),
+          logRetentionDays: field('logRetentionDays', true),
+          oauthCallbackUrl: field('oauthCallbackUrl', true),
+          oauthReturnUrl: field('oauthReturnUrl', true),
+          pushWebhookUrl: field('pushWebhookUrl', true),
+          pushWebhookSecret: field('pushWebhookSecret', true),
+          jobs: field('jobs', true),
+        },
       },
-    }),
-    ...Object.entries(VARIANTS).map(([variant, { fields }]) =>
-      registry.variants.register({
-        path: MAIL_PROVIDERS_PATH,
-        variant,
-        title: text(`variants.${variant}.title`),
-        description: text(`variants.${variant}.description`),
-        hint: text(`variants.${variant}.hint`),
-        summarize: summarizeMailProvider,
-        fields,
-      }),
-    ),
-  ];
-  return () => removals.forEach((remove) => remove());
+    ],
+    variants: Object.entries(VARIANTS).map(([variant, { fields }]) => ({
+      path: MAIL_PROVIDERS_PATH,
+      variant,
+      title: text(`variants.${variant}.title`),
+      description: text(`variants.${variant}.description`),
+      hint: text(`variants.${variant}.hint`),
+      summarize: summarizeMailProvider,
+      fields,
+    })),
+  });
 }
