@@ -280,7 +280,8 @@ function RoleEditor(): ReactElement {
               unrestricted={unrestricted}
               readOnly={readOnly}
               dirty={dirty}
-              header={header}
+              // The members view shows the header itself; the hidden editor keeps none, so it appears once.
+              header={showMembers ? undefined : header}
               footer={footer}
               labels={
                 dirty

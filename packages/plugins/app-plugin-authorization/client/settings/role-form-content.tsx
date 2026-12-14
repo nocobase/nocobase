@@ -505,19 +505,20 @@ export function useRoleForm(
       `${parent.base.slice(0, parent.base.lastIndexOf('/'))}/permission-check?${new URLSearchParams({ user: userId })}`,
     [parent.base],
   );
-  const [memberCount, setMemberCount] = useState<number>();
-  // The Members section's count shows before it is opened; the list reuses these assignments for its first load and
-  // reports its count after every change.
+  // One list of the role's members, for the Members section's count and for the list's first load each time it opens:
+  // the list reports what it reads after every addition or removal, so leaving Members and coming back shows the same
+  // members as the count.
   const [assignments, setAssignments] =
     useState<readonly PermissionSetAssignment[]>();
+  const memberCount = assignments?.length;
   useEffect(() => {
     if (creating || !key) return;
     let active = true;
     void authz.listAssignments(key).then(
       (list) => {
         if (!active) return;
-        setAssignments(list);
-        setMemberCount(list.length);
+        // A list the Members section has already read since stays.
+        setAssignments((current) => current ?? list);
       },
       () => undefined,
     );
@@ -532,13 +533,13 @@ export function useRoleForm(
         types={memberTypes}
         editable={canAssign}
         checkHref={inspector ? checkHref : undefined}
-        onCount={setMemberCount}
+        onAssignments={setAssignments}
         initialAssignments={assignments}
       />
     );
-  // A new role keeps every permission tab, extension tabs included; only Members waits until the role exists.
+  // A new role keeps every permission tab, extension tabs included; only Members waits until the role exists. An
+  // unrestricted role shows them too, read-only like the built-in tabs, each showing what such a role reaches.
   const extraTabs = useMemo<readonly PermissionEditorExtraTab[]>(() => {
-    if (unrestricted) return [];
     return [
       ...roleTabs.map((tab) => ({
         value: `extension:${tab.key}`,
@@ -562,7 +563,8 @@ export function useRoleForm(
               props={{
                 target: 'role',
                 ...(initial ? { permissionSet: initial } : {}),
-                editable: allowed,
+                editable: allowed && !unrestricted,
+                unrestricted,
                 ceiling: null,
                 lapsed: lapsed.flatMap((grant) =>
                   owners.get(tab.key)?.(grant.grant.resource)

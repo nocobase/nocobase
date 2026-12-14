@@ -609,3 +609,107 @@ it('lists a grant for an action no longer declared and drops it from the draft a
   );
   await waitFor(() => expect(roles[0]?.grants).toEqual([]));
 });
+
+it.each([
+  ['adding', ['u1'], 'Bob', ['Alice', 'Bob']],
+  ['removing', ['u1', 'u2'], 'Bob', ['Alice']],
+] as const)(
+  'shows the saved members and their count after %s a member and coming back from Permissions',
+  async (change, initial, name, expected) => {
+    const user = userEvent.setup();
+    const assignments: PermissionSetAssignment[] = initial.map((id) => ({
+      id: `a-${id}`,
+      subject: { type: 'user', id },
+      permissionSet: 'sales',
+    }));
+    await mount(api(role(), assignments));
+    const membersTab = () =>
+      screen.findByRole('tab', { name: new RegExp(words.members.tab) });
+    await user.click(await membersTab());
+    await screen.findByRole('listitem', { name: /Alice/ });
+    if (change === 'adding') {
+      await user.click(screen.getByRole('button', { name: words.members.add }));
+      const dialog = await screen.findByRole('dialog', {
+        name: words.members.addTitle,
+      });
+      await user.click(
+        await within(dialog).findByRole('button', {
+          name: words.members.addMember.replace('{{name}}', name),
+        }),
+      );
+      await screen.findByText(words.members.added.replace('{{name}}', name));
+      await user.keyboard('{Escape}');
+      await screen.findByRole('listitem', { name: new RegExp(name) });
+    } else {
+      await user.click(
+        screen.getByRole('button', {
+          name: words.members.removeMember.replace('{{name}}', name),
+        }),
+      );
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: words.members.remove,
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('listitem', { name: new RegExp(name) }),
+        ).not.toBeInTheDocument(),
+      );
+    }
+    // Leave for Permissions and come back: the list and the count show what is saved.
+    await user.click(
+      within(
+        screen.getByRole('tablist', { name: words.roleSections }),
+      ).getByRole('tab', { name: new RegExp(words.sectionPermissions) }),
+    );
+    expect(await membersTab()).toHaveTextContent(
+      words.sectionInstantCount.replace('{{count}}', String(expected.length)),
+    );
+    await user.click(await membersTab());
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll('[data-slot=role-member]')].map((item) =>
+          item.getAttribute('aria-label'),
+        ),
+      ).toEqual(expected),
+    );
+    expect(assignments.map((item) => item.subject.id)).toEqual(
+      expected.map(
+        (title) => people.find((person) => person.title === title)!.id,
+      ),
+    );
+  },
+);
+
+it('shows the extension tabs a system administrator may open, read-only', async () => {
+  const user = userEvent.setup();
+  const roles: PermissionSet[] = [
+    { key: 'sales', title: 'Administrator', grants: [], unrestricted: true },
+  ];
+  const view = await mount(api(roles));
+  const seen: { editable: boolean; unrestricted?: boolean }[] = [];
+  view.app.container.resolve(authorizationSettingsToken).roleTabs.add({
+    key: 'portals',
+    title: 'Multi-portal',
+    surfaces: ['portal:*'],
+    resourceTypes: ['portal'],
+    component: async () => ({
+      default: ({ editable, unrestricted }) => {
+        seen.push({ editable, unrestricted });
+        return <p>Portal access</p>;
+      },
+    }),
+  });
+  await user.click(await screen.findByRole('tab', { name: /Multi-portal/ }));
+  expect(await screen.findByText('Portal access')).toBeVisible();
+  expect(seen.at(-1)).toEqual({ editable: false, unrestricted: true });
+  // The built-in tabs are read-only and fully on.
+  await user.click(
+    screen.getByRole('tab', { name: new RegExp(editor.menusTab) }),
+  );
+  for (const box of screen.getAllByRole('checkbox')) {
+    expect(box).toBeChecked();
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+  }
+});

@@ -58,6 +58,7 @@ export function RoleMembers({
   editable,
   checkHref,
   onCount,
+  onAssignments,
   initialAssignments,
 }: {
   readonly permissionSet: string;
@@ -71,7 +72,13 @@ export function RoleMembers({
   readonly checkHref?: ((userId: string) => string) | undefined;
   /** Told how many members hold the role whenever the list loads. */
   readonly onCount?: ((count: number) => void) | undefined;
-  /** The assignments the host already read, used for the first load instead of reading them again. */
+  /**
+   * Told the assignments each time the list reads them, after adding or removing a member too, so a host keeping them
+   * for the count and the next first load always holds the latest list.
+   */
+  readonly onAssignments?:
+    ((assignments: readonly PermissionSetAssignment[]) => void) | undefined;
+  /** The latest assignments the host holds, used for the first load instead of reading them again. */
   readonly initialAssignments?: readonly PermissionSetAssignment[] | undefined;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
@@ -113,6 +120,7 @@ export function RoleMembers({
           attempt === 0 && initial
             ? initial
             : await authz.listAssignments(permissionSet);
+        if (active && assignments !== initial) onAssignments?.(assignments);
         const byType = new Map<string, string[]>();
         for (const assignment of assignments) {
           const ids = byType.get(assignment.subject.type) ?? [];
@@ -155,7 +163,7 @@ export function RoleMembers({
     return () => {
       active = false;
     };
-  }, [authz, permissionSet, types, text, attempt]);
+  }, [authz, permissionSet, types, text, attempt, onAssignments]);
 
   const reload = (): void => setAttempt((value) => value + 1);
 

@@ -141,6 +141,11 @@ export interface AuthorizationRoleTabProps {
   readonly permissionSet?: PermissionSet;
   /** Whether the person may change it. */
   readonly editable: boolean;
+  /**
+   * The role grants unrestricted access, such as the system administrator's: the tab is read-only and should show what
+   * such a role reaches, which its stored grants do not list. Absent from hosts and targets that predate it.
+   */
+  readonly unrestricted?: boolean;
   /** The grants of the tab's `resourceTypes`. */
   readonly value: readonly PermissionGrant[];
   readonly onChange: (

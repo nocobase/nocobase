@@ -85,7 +85,7 @@ function: Roles and permission inspection
   {
     "key": "roles.workbench-sections",
     "title": "An administrator edits a role's permissions apart from its members",
-    "expected": "The role shows a Permissions section, marked Draft or with its unsaved count, and a Members section marked Instant with the member count. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. New role in the role list opens a new role with Page access, Business operations and System settings and without Members, saved once with its permissions. The system administrator shows every page and action on, read-only.",
+    "expected": "The role shows a Permissions section, marked Draft or with its unsaved count, and a Members section marked Instant with the member count. Permission changes, including those made in extension tabs, wait for Review and save and are listed there with their high-risk count; members change at once. New role in the role list opens a new role with Page access, Business operations and System settings and without Members, saved once with its permissions. The system administrator shows every page and action on, read-only, together with the extension tabs it may open, also read-only. After adding or removing a member and switching to Permissions and back, Members lists the saved members and its count matches them.",
     "permission": true
   },
   {
