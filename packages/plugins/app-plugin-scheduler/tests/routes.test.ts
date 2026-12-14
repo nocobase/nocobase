@@ -63,7 +63,7 @@ describe('@nocobase/app-plugin-scheduler', () => {
       });
     }
     expect(can).toHaveBeenCalledWith({
-      resource: { type: 'settings', id: 'scheduler.schedules' },
+      resource: { type: 'resource', id: 'scheduler.schedules' },
       action: 'read',
     });
     expect(get).not.toHaveBeenCalled();
@@ -411,7 +411,7 @@ async function createRouter(options: {
       resource: { type: string; id: string };
       action: string;
     }) =>
-      requirement.resource.type === 'settings' &&
+      requirement.resource.type === 'resource' &&
       requirement.resource.id === 'scheduler.schedules' &&
       granted.includes(requirement.action as 'read' | 'manage'),
   );

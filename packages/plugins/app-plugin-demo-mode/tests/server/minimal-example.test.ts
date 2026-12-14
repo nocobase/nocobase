@@ -82,12 +82,12 @@ it('runs the published non-AI example through authorized HTTP, visitor entry and
       key: 'demo.manager',
       grants: [
         {
-          resource: { type: 'settings', id: 'demoMode.data' },
+          resource: { type: 'resource', id: 'demoMode.data' },
           actions: [{ action: 'read' }, { action: 'manage' }],
         },
         {
-          resource: { type: 'settings', id: 'demoMode.configuration' },
-          actions: [{ action: 'read' }, { action: 'configure' }],
+          resource: { type: 'resource', id: 'demoMode.configuration' },
+          actions: [{ action: 'read' }, { action: 'manage' }],
         },
       ],
     });

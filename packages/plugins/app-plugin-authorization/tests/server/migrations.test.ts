@@ -13,6 +13,7 @@ import {
   describeMigration,
 } from '@nocobase/app-testing/server';
 import { describe, expect, it } from 'vitest';
+import pluginGrants from '../../database/migrations/202612130002_authorization_plugin_grants.js';
 import { defineAuthorizationMigrationV1 } from '../../server/migration-v1.js';
 import {
   migratePlugins,
@@ -39,6 +40,7 @@ describe('@nocobase/app-plugin-authorization database', () => {
     ).resolves.toMatchObject([
       { name: '202608210001_create_permission_set_tables' },
       { name: '202610150001_authorization_permission_set_revision' },
+      { name: '202612130002_authorization_plugin_grants' },
       { name: '202612140001_authorization_role_grants' },
     ]);
     await expect(validateSeeds(seedsDirectory)).resolves.toMatchObject([
@@ -154,6 +156,108 @@ describeMigration('202610150001_authorization_permission_set_revision', {
     await expectCollection('authorizationPermissionSets').not.toHaveField(
       'revision',
     );
+  },
+});
+
+const grant = (type: string, id: string, ...actions: string[]) => ({
+  resource: { type, id },
+  actions: actions.map((action) => ({ action })),
+});
+const oldGrants = [
+  grant('page', 'database-explorer', 'access'),
+  grant('page', 'file-storage', 'access'),
+  grant('settings', 'file-storage', 'check'),
+  grant('settings', 'authentication.settings', 'read'),
+  grant('settings', 'personalApiKeys', 'create'),
+  grant('settings', 'config.application', 'read', 'update'),
+  grant('kb', 'kb.knowledge', 'read.related', 'edit.all'),
+  grant('settings', 'kb.indexing', 'configure', 'rebuild'),
+  grant('tableViews', 'tableViews', 'publish'),
+  grant('settings', 'demoMode.data', 'manage'),
+  grant('settings', 'demoMode.configuration', 'configure'),
+  grant('custom', 'host', 'view'),
+];
+const decode = (value: unknown): unknown =>
+  typeof value === 'string' ? JSON.parse(value) : value;
+
+describeMigration('202612130002_authorization_plugin_grants', {
+  sources: [pluginMigrations('app-plugin-authorization')],
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('authorizationPermissionSets')
+      .values({
+        key: 'wildcard',
+        id: 'wildcard',
+        grants: JSON.stringify([grant('page', '*', 'access')]),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .execute();
+    for (const key of ['operator', 'system-key-import']) {
+      await connection.query
+        .insertInto('authorizationPermissionSets')
+        .values({
+          key,
+          id: key,
+          grants: JSON.stringify(oldGrants),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+    }
+  },
+  up: async ({ connection }) => {
+    const read = () =>
+      connection.query
+        .selectFrom('authorizationPermissionSets')
+        .select(['key', 'grants', 'revision'])
+        .orderBy('key')
+        .execute();
+    const rows = await read();
+    expect(decode(rows[0]!.grants)).toEqual([
+      grant('resource', 'databaseExplorer', 'read'),
+      grant('page', 'settings.databaseExplorer', 'access'),
+      grant('resource', 'fileStorage', 'read', 'check'),
+      grant('page', 'settings.fileStorage', 'access'),
+      grant('resource', 'authentication.settings', 'read'),
+      grant('page', 'settings.authentication', 'access'),
+      grant('resource', 'personalApiKeys', 'create'),
+      grant('resource', 'config.application', 'read', 'manage'),
+      grant('page', 'settings.config', 'access'),
+      grant('resource', 'kb.knowledge', 'read.related', 'edit.all'),
+      grant('resource', 'kb.indexing', 'manage', 'rebuild'),
+      grant('resource', 'tableViews', 'publish'),
+      grant('resource', 'demoMode.data', 'manage'),
+      grant('resource', 'demoMode.configuration', 'manage'),
+      grant('custom', 'host', 'view'),
+    ]);
+    expect(decode(rows[1]!.grants)).toEqual([
+      grant('resource', 'fileStorage', 'check'),
+      grant('resource', 'config.application', 'read', 'manage'),
+      grant('resource', 'kb.knowledge', 'read.related'),
+      grant('resource', 'kb.indexing', 'rebuild'),
+      grant('resource', 'tableViews', 'publish'),
+      grant('custom', 'host', 'view'),
+    ]);
+    expect(decode(rows[2]!.grants)).toEqual([
+      grant('page', '*', 'access'),
+      grant('resource', 'databaseExplorer', 'read'),
+      grant('resource', 'fileStorage', 'read'),
+    ]);
+    await pluginGrants.up(migrationContext(connection));
+    expect(await read()).toEqual(rows);
+  },
+  down: async ({ connection }) => {
+    const rows = await connection.query
+      .selectFrom('authorizationPermissionSets')
+      .select('grants')
+      .orderBy('key')
+      .execute();
+    expect(rows.map((row) => decode(row.grants))).toEqual([
+      oldGrants,
+      oldGrants,
+      [grant('page', '*', 'access')],
+    ]);
   },
 });
 

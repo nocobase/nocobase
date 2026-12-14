@@ -55,7 +55,7 @@ test('checks notification read and manage on settings routes, and preferences on
       key,
       grants: [
         {
-          resource: { type: 'settings', id: 'notification' },
+          resource: { type: 'resource', id: 'notification' },
           actions: actions.map((action) => ({ action })),
         },
       ],
@@ -179,7 +179,7 @@ test('filters and pages the delivery log, and retries a failed delivery with its
     key: 'notification-operators',
     grants: [
       {
-        resource: { type: 'settings', id: 'notification' },
+        resource: { type: 'resource', id: 'notification' },
         actions: [{ action: 'read' }, { action: 'manage' }],
       },
     ],
@@ -383,7 +383,7 @@ test('audits who saved the text of a kind, and a conflicting save as a failure',
     key: 'notification-editor',
     grants: [
       {
-        resource: { type: 'settings', id: 'notification' },
+        resource: { type: 'resource', id: 'notification' },
         actions: [{ action: 'read' }, { action: 'manage' }],
       },
     ],

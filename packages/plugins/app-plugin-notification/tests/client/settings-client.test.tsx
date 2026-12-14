@@ -233,7 +233,7 @@ function renderDeliveries(actions: readonly string[], calls: Call[]) {
           data: {
             unrestricted: false,
             permissions: [
-              { resource: { type: 'settings', id: 'notification' }, actions },
+              { resource: { type: 'resource', id: 'notification' }, actions },
             ],
           },
         };
@@ -386,7 +386,7 @@ describe('delivery log pages', () => {
 });
 
 describe('notification routes', () => {
-  it('registers the settings page behind the notification read grant and the personal page for every account', () => {
+  it('registers the settings page behind the notification page grant and the personal page for every account', () => {
     const [settings, personal] = createNotificationRoutes();
     expect(settings).toMatchObject({
       parent: 'systemSettings',
@@ -396,8 +396,8 @@ describe('notification routes', () => {
           name: 'notificationSettings',
           path: '/notifications',
           authz: {
-            resource: { type: 'settings', id: 'notification' },
-            action: 'read',
+            resource: { type: 'page', id: 'settings.notifications' },
+            action: 'access',
           },
         },
       ],
@@ -423,7 +423,7 @@ const permissions = (actions: readonly string[]) => ({
   data: {
     unrestricted: false,
     permissions: [
-      { resource: { type: 'settings', id: 'notification' }, actions },
+      { resource: { type: 'resource', id: 'notification' }, actions },
     ],
   },
 });

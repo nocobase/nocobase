@@ -11,6 +11,7 @@ import {
 } from '@nocobase/authorization/core';
 import type { ServiceContainer } from '@nocobase/service-provider';
 import type { MiddlewareHandler, ErrorHandler } from 'hono';
+import { PERMISSION_SETS } from '../shared.js';
 import { authorizationToken } from './tokens.js';
 import {
   requireSettings,
@@ -67,7 +68,8 @@ export interface PermissionSetSummary extends PermissionSet {
  * @deprecated Role administration is the `authorization.roles` resource; use `ROLE_ACTIONS` with `roleGuard`. The id
  * stays an alias of it, so a route copied before the change keeps its meaning.
  */
-export const PERMISSION_SETS_SETTINGS = 'authorization.permission-sets';
+export const PERMISSION_SETS_SETTINGS: typeof PERMISSION_SETS.id =
+  PERMISSION_SETS.id;
 export {
   ROLE_ACTIONS,
   ROLES_PAGE,

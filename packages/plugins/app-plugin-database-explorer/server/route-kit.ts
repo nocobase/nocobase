@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { ServiceToken } from '@nocobase/service-provider';
@@ -15,12 +16,7 @@ import {
 } from './types.js';
 import type { MiddlewareHandler } from 'hono';
 import type { ErrorHandler } from 'hono';
-/**
- * The page this plugin owns. The Client Route declares the same resource, so a
- * single `page:database-explorer/access` grant governs both the navigation
- * entry and a direct call to these endpoints.
- */
-export const DATABASE_EXPLORER_PAGE: string = 'database-explorer';
+export const DATABASE_EXPLORER_PAGE = 'settings.databaseExplorer';
 
 /**
  * The plugin's URL namespace, which is also the domain of its error reasons.
@@ -72,7 +68,7 @@ export const collectionErrors: Record<
 
 /**
  * Keeps every answer out of shared and browser caches. A schema is not a
- * secret, but it is only for those holding the page grant, and a cached copy
+ * secret, but it is only for those holding the read permission, and a cached copy
  * would outlive both that grant and the schema it describes.
  */
 export const noStore: MiddlewareHandler = async (context, next) => {
@@ -109,14 +105,13 @@ function classifyCause(cause: unknown): string {
   if (isSchemaInspectorError(cause)) return cause.code;
   return cause instanceof Error ? cause.name : typeof cause;
 }
-/** Check the Database Explorer page grant. */
+/** Check the Database Explorer read permission. */
 export const requireExplorerAccess: MiddlewareHandler<
   AuthorizationEnv
 > = async (context, next) => {
-  const allowed = await context.get('authz').can({
-    resource: { type: 'page', id: DATABASE_EXPLORER_PAGE },
-    action: 'access',
-  });
+  const allowed = await context
+    .get('authz')
+    .can(actionAccess('databaseExplorer', 'read'));
   if (!allowed) {
     throw new ApiError({
       status: 'PERMISSION_DENIED',

@@ -6,6 +6,7 @@ import {
   defineAppConfig,
   envString,
 } from '@nocobase/app-server/config';
+import { defineMailersConfig } from '@nocobase/app-server/mailers/config';
 import {
   DatabaseProvider,
   defineAppDatabaseConfig,
@@ -53,6 +54,7 @@ export const defineTestRuntime = (plugins: readonly AppServerPlugin[] = []) =>
         connections: {},
       })),
       secrets: defineSecretsConfig(),
+      mailers: defineMailersConfig(),
       feature: defineAppConfig({
         defaults: {
           label: 'deployment',

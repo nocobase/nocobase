@@ -45,3 +45,12 @@ export const LEGACY_ROLE_ACTIONS: Readonly<Record<string, RoleAction>> =
     delete: 'delete',
     assign: 'assign',
   });
+
+/**
+ * @deprecated The former settings item of role administration, kept as an alias of the `authorization.roles` resource
+ * for code that still names it.
+ */
+export const PERMISSION_SETS = {
+  type: 'settings',
+  id: 'authorization.permission-sets',
+} as const;

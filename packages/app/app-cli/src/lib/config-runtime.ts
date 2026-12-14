@@ -8,6 +8,7 @@ import {
   AppConfigRevisionConflictError,
   configNodeStatusReaderToken,
   configStoreHints,
+  dynamicEntryOf,
   configStoreRegistryToken,
   resolveConfigStoreType,
   type ConfigStoreHints,
@@ -20,6 +21,9 @@ import {
 import { prepareRuntimeDatabaseDrivers } from '@nocobase/app-server/runtime';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import {
+  Config,
+  checkConfigStorePath,
+  configStoreValue,
   ConfigStoreError,
   type ConfigChange,
   type ConfigMap,
@@ -518,8 +522,7 @@ export function importChanges(
     ([path, value]) => ({ op: 'set', path, value: value as never }),
   );
   const sealed = Object.entries(document.sealed ?? {});
-  if (sealed.length === 0) return changes;
-  const secrets = secretsOf(app);
+  const secrets = sealed.length ? secretsOf(app) : undefined;
   for (const [parent, text] of sealed) {
     if (!secrets?.ready)
       throw invalid(
@@ -546,7 +549,40 @@ export function importChanges(
       changes.push({ op: 'set', path, value: value as never });
     }
   }
-  return changes;
+  // A flat export includes the discriminator only for a whole stored entry. Restore those entries atomically.
+  const entryOf = namedEntries(app);
+  const paths = new Set(changes.map(({ path }) => path));
+  const entries = new Map<string, Config>();
+  const result: ConfigChange[] = [];
+  for (const change of changes) {
+    const entry = entryOf(change.path);
+    if (
+      change.op !== 'set' ||
+      !entry?.field ||
+      !paths.has(entry.root + '.' + entry.variant.by)
+    ) {
+      result.push(change);
+      continue;
+    }
+    checkConfigStorePath(change.path);
+    const value = entries.get(entry.root) ?? new Config();
+    value.set(entry.field, configStoreValue(change.value));
+    entries.set(entry.root, value);
+  }
+  for (const [path, value] of entries)
+    result.push({ op: 'set', path, value: value.raw() });
+  return result;
+}
+
+function namedEntries(app: Application) {
+  const sections = configOf(app).sectionRules();
+  return (path: string) => {
+    const [section, ...parts] = path.split('.');
+    const rules = sections.get(section);
+    const entry = rules && dynamicEntryOf(rules, parts.join('.'));
+    if (entry?.valid && !entry.protected)
+      return { ...entry, root: section + '.' + entry.path };
+  };
 }
 
 /**
@@ -557,15 +593,18 @@ export function storedPaths(
   app: Application,
   prefixes: readonly string[],
 ): string[] {
-  return configOf(app)
-    .storePaths()
-    .filter(
-      (path) =>
-        prefixes.length === 0 ||
-        prefixes.some(
-          (prefix) => path === prefix || path.startsWith(`${prefix}.`),
-        ),
-    );
+  const entryOf = namedEntries(app);
+  const selected = (path: string) =>
+    !prefixes.length ||
+    prefixes.some((prefix) => path === prefix || path.startsWith(prefix + '.'));
+  const paths = new Set<string>();
+  for (const path of configOf(app).storePaths()) {
+    if (!selected(path)) continue;
+    const entry = entryOf(path);
+    // Selecting only a leaf never clears its siblings or bypasses discriminator protection.
+    paths.add(entry && selected(entry.root) ? entry.root : path);
+  }
+  return [...paths];
 }
 
 /** Explains how one path resolves, layer by layer, from items and redacted layers of an attached configuration. */

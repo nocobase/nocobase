@@ -36,7 +36,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     const service = container.resolve(demoDataToken);
     router.onError(apiErrorHandler).get(
       '/demoMode/data',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireDataAccess(container, 'read'),
       describeRoute({

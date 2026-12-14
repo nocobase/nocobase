@@ -188,6 +188,8 @@ export interface AppConfigItem {
   readonly stored: boolean;
   readonly apply: 'live' | 'restart' | 'restart-all';
   readonly secret: boolean;
+  /** Allowed scalar values declared for this field; omitted for secrets. */
+  readonly enum?: readonly unknown[];
   readonly status: AppConfigItemStatus;
 }
 

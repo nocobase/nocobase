@@ -41,10 +41,10 @@ describe('config.example.yml', () => {
       config.get<Record<string, Record<string, unknown>>>('client');
     expect(client?.systemSettings).toEqual({ entry: 'sidebar' });
     expect(client?.layout).toEqual({
-      sidebarFooter: 'default',
       settingsMenuStyle: 'collapsible',
       sidebarVariant: 'sidebar',
     });
+    expect(await read()).toContain('# sidebarFooter: default');
     expect(await read()).not.toMatch(/navigation:|\b(?:top|mix)\b.*layout/u);
   });
 

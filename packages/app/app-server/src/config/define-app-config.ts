@@ -21,6 +21,8 @@ export interface ConfigValidationContext {
   warning(path: string, message: string, options?: ConfigIssueOptions): void;
   /** Whether the value at `path` came from a configuration file or the environment rather than code defaults. */
   isUserProvided(path: string): boolean;
+  /** Whether a runtime store override contributes to this path. */
+  isStored?(path: string): boolean;
 }
 
 export interface ConfigIssueOptions {
@@ -140,6 +142,7 @@ export function defineAppConfig<T extends object>(
       liveMode: definition.liveMode,
       secret: definition.secret,
       variants: definition.variants,
+      dynamicEntries: definition.dynamicEntries,
     }),
   });
 }
@@ -166,6 +169,9 @@ export function normalizeAppConfigRules(
           .map((mapping) => mapping.path),
       ),
     ),
+    ...(input?.dynamicEntries
+      ? { dynamicEntries: Object.freeze({ ...input.dynamicEntries }) }
+      : {}),
     variants: Object.freeze({ ...input?.variants }),
     variantConflicts: Object.freeze(union(input?.variantConflicts)),
   });
@@ -178,6 +184,15 @@ export function mergeAppConfigRules(
   const incoming = normalizeAppConfigRules(input);
   const variants = { ...existing.variants };
   const conflicts = union(existing.variantConflicts, incoming.variantConflicts);
+  const dynamicEntries = {
+    ...existing.dynamicEntries,
+    ...incoming.dynamicEntries,
+  };
+  for (const [path, rule] of Object.entries(incoming.dynamicEntries ?? {})) {
+    const previous =
+      existing.dynamicEntries && own(existing.dynamicEntries, path);
+    if (previous && !isDeepStrictEqual(previous, rule)) conflicts.push(path);
+  }
   for (const [path, variant] of Object.entries(incoming.variants)) {
     const previous = own(variants, path);
     const merged = previous ? mergeVariant(previous, variant) : variant;
@@ -222,6 +237,7 @@ export function mergeAppConfigRules(
       existing.liveMode === 'subscribe' ? 'subscribe' : incoming.liveMode,
     secret: union(existing.secret, incoming.secret),
     variants,
+    ...(Object.keys(dynamicEntries).length ? { dynamicEntries } : {}),
     variantConflicts: conflicts,
   });
 }

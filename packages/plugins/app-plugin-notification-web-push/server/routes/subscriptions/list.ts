@@ -25,6 +25,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         noStore,
         app.container.resolve(authenticationToken).required(),
         describe(
+          'read',
           'webPushListPushSubscriptions',
           'List the caller’s subscribed devices',
           listResponse(

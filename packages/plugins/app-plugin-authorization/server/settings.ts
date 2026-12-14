@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   ResourceItems,
   type AuthorizationPlugin,
+  type ResourceRegistry,
   type AuthorizationTitle,
   type PermissionGrant,
 } from '@nocobase/authorization/core';
@@ -35,6 +36,7 @@ export interface SettingsAuthorizationApi {
 export type SettingsPlugin = AuthorizationPlugin<SettingsAuthorizationApi>;
 
 class SettingsService implements SettingsApi {
+  resources?: ResourceRegistry;
   readonly items: ResourceItems = new ResourceItems();
   private readonly definitions = new Map<string, SettingsItemDefinition>();
 
@@ -54,7 +56,29 @@ class SettingsService implements SettingsApi {
 
   grant(id: string, actions: readonly string[]): PermissionGrant {
     const item = this.items.get(id);
-    if (!item) throw new TypeError(`Unknown settings item: ${id}`);
+    if (!item) {
+      // Existing application seeds can still grant actions of a migrated settings item.
+      const mapped = actions.map((action) =>
+        this.resources?.normalize({
+          resource: { type: 'settings', id },
+          action,
+        }),
+      );
+      const resource = mapped[0]?.resource;
+      if (
+        resource?.type !== 'resource' ||
+        mapped.some(
+          (check) =>
+            check?.resource.type !== 'resource' ||
+            check.resource.id !== resource.id,
+        )
+      )
+        throw new TypeError('Unknown settings item: ' + id);
+      return {
+        resource,
+        actions: mapped.map((check) => ({ action: check!.action })),
+      };
+    }
     for (const action of actions)
       if (!item.actions.some((entry) => entry.name === action))
         throw new TypeError(`Settings item ${id} has no action ${action}`);
@@ -75,6 +99,7 @@ export function settingsPlugin(): SettingsPlugin {
     id: 'settings',
     authorizationApi: { settings: service },
     setup(authz): void {
+      service.resources = authz.resources;
       authz.resourceTypes.add({
         type: 'settings',
         items: service.items,

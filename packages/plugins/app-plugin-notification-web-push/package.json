@@ -142,6 +142,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/app-plugin-api-keys": "workspace:^",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/db": "workspace:^",

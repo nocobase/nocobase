@@ -1,7 +1,7 @@
 import type { AuthEnv } from '@nocobase/app-plugin-authentication';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import type { MiddlewareHandler } from 'hono';
-import { NOTIFICATION_SETTINGS_RESOURCE } from '../../shared/access.js';
+import { notificationAccess } from '../../shared/access.js';
 import type { NotificationLogs } from '../logs.js';
 
 /** Reusable tags for this plugin's API routes. */
@@ -29,9 +29,7 @@ export const requireLogAccess: MiddlewareHandler<NotificationLogsEnv> = async (
   context,
   next,
 ) => {
-  await context
-    .get('authz')
-    .require({ resource: NOTIFICATION_SETTINGS_RESOURCE, action: 'read' });
+  await context.get('authz').require(notificationAccess('read'));
   await next();
 };
 /** Reusable notificationErrorHandler for this plugin's API routes. */

@@ -50,3 +50,4 @@ export type { AuthorizationClientOptions } from './plugin.js';
 export { useAuthorizationRevision } from './use-authorization-revision.js';
 export { useCan, type UseCanOptions, type UseCanResult } from './use-can.js';
 export { useAuthorizationClient } from './use-authorization-client.js';
+export { useRolePermission } from './use-role-permission.js';

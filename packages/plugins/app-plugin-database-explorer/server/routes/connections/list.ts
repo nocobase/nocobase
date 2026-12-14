@@ -42,7 +42,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     router.onError(explorerErrorHandler(logger)).get(
       '/databaseExplorer/connections',
       noStore,
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireExplorerAccess,
       requireDatabase(container),
@@ -51,7 +51,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         summary: 'List the configured database connections',
         operationId: 'databaseExplorerListConnections',
         description:
-          'Every connection in the application configuration, in one unpaged response with `meta.total`. Reading the list opens no database. Requires the `page:database-explorer/access` grant.',
+          'Every connection in the application configuration, in one unpaged response with `meta.total`. Reading the list opens no database. Requires the `resource:databaseExplorer/read` grant.',
         responses: {
           200: listResponse(ConnectionSummarySchema),
           ...apiErrorResponses,

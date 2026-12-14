@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import type { Dispatch, SetStateAction } from 'react';
 import { useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -12,7 +13,6 @@ import type { SystemKeysOutletContext } from './system-keys.js';
 import { useApiKeysAdminApi, type SystemKey } from '../lib/admin-api.js';
 import { useApiKeysApi } from '../lib/api.js';
 
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
 interface SystemKeyDetailState {
   identityId: string;
   key: SystemKey | undefined;
@@ -51,7 +51,7 @@ export function useSystemKeyDetail(
   const toaster = useToaster();
   const navigate = useNavigate();
   const outlet = useOutletContext<SystemKeysOutletContext | undefined>();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
+  const { can: mayManage } = useCan(actionAccess('apiKeys', 'manage'));
   // Permission check reads anyone's permissions, so it opens for an unrestricted role only.
   const { can: mayCheck } = useCan('unrestricted');
   const [key, setKey] = useState<SystemKey>();

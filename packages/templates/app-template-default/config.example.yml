@@ -98,9 +98,10 @@ client:
     entry: sidebar
     # enabled: true
   layout:
-    # The sidebar's footer: default (the NocoBase slogan and template version), compact (one line), false (none), or
-    # your own text. Settings pages show default as compact.
-    sidebarFooter: default
+    # The sidebar's footer: default (the NocoBase slogan and template version, built-in default when omitted),
+    # compact (one line), false (none), or your own text. Settings pages show default as compact.
+    # Leave unset (or use the object form below) to edit custom footer text online from Application configuration.
+    # sidebarFooter: default
     # sidebarFooter:
     #   title: Acme Cloud
     #   subtitle: Internal platform v3.2

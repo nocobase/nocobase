@@ -47,7 +47,7 @@ const route: AppApiRouteContribution<
   };
   router.onError(notificationErrorHandler).post(
     '/notifications/kinds/:kindId/preview',
-    container.resolve(authenticationToken).required(),
+    container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
     access('read'),
     notificationRateLimit('kindPreview', config),

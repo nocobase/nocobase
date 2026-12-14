@@ -70,7 +70,10 @@ export function knowledgeListUnindexedDocsRoute(
 
 const knowledgeListUnindexedDocs: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(async ({ container }) => {
-    const { context, authenticate } = await knowledgeRouteContext(container);
+    const { context, authenticate } = await knowledgeRouteContext(
+      container,
+      'read',
+    );
     return knowledgeListUnindexedDocsRoute(context, authenticate);
   });
 

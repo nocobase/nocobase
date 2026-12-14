@@ -1,4 +1,6 @@
 import {
+  actionAccess,
+  pageAccess,
   definePersonalSettingsRoutes,
   defineSystemSettingsRoutes,
   PERSONAL_SETTINGS_CATEGORIES,
@@ -67,8 +69,6 @@ export const personalRoutes: AppClientRouteContribution =
     },
   ]);
 
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
-
 export const systemRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
     {
@@ -76,7 +76,7 @@ export const systemRoutes: AppClientRouteContribution =
       name: NAMES.system,
       path: '/api-keys',
       auth: 'required',
-      authz: { resource: API_KEYS, action: 'read' },
+      authz: pageAccess('settings.apiKeys'),
       navigation: {
         title: 'navigation.system',
         order: 200,
@@ -89,7 +89,7 @@ export const systemRoutes: AppClientRouteContribution =
         {
           name: NAMES.systemCreate,
           path: 'create',
-          authz: { resource: API_KEYS, action: 'manage' },
+          authz: actionAccess('apiKeys', 'manage'),
           breadcrumb: { title: 'system.create.breadcrumb' },
           presentation: { kind: 'child-page' },
           componentLoader: () => import('./pages/system-key-create.js'),
@@ -104,7 +104,6 @@ export const systemRoutes: AppClientRouteContribution =
         {
           name: NAMES.members,
           path: 'members',
-          authz: { resource: API_KEYS, action: 'read' },
           breadcrumb: { title: 'system.memberReview' },
           presentation: { kind: 'child-page' },
           componentLoader: () => import('./pages/member-keys.js'),
@@ -112,7 +111,6 @@ export const systemRoutes: AppClientRouteContribution =
         {
           name: NAMES.rules,
           path: 'rules',
-          authz: { resource: API_KEYS, action: 'read' },
           breadcrumb: { title: 'system.keyRules' },
           presentation: { kind: 'child-page' },
           componentLoader: () => import('./pages/key-rules.js'),

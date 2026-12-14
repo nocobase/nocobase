@@ -300,7 +300,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       })
       .get(
         '/config',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         allow('read'),
         describeRoute({
@@ -314,7 +314,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             columns: ['path', 'value', 'source', 'status'],
           }),
           description:
-            'Lists every configuration leaf with the value the application resolves, where it comes from, its value without the store (`baseValue`), its `status` and the store operations the caller may perform (`actions`). Secrets and connection credentials are `[redacted]`. The list is bounded and not paged; `meta.total` counts the filtered items, `meta.revision.store` is the revision to pass as `expectedRevision`. Requires `settings:config.application` `read`; without `update`, every item is read-only with `readonlyReason: noPermission`.',
+            'Lists every configuration leaf with the value the application resolves, where it comes from, its value without the store (`baseValue`), its `status` and the store operations the caller may perform (`actions`). Secrets and connection credentials are `[redacted]`. The list is bounded and not paged; `meta.total` counts the filtered items, `meta.revision.store` is the revision to pass as `expectedRevision`. Requires `resource:config.application` `read`; without `manage`, every item is read-only with `readonlyReason: noPermission`.',
           responses: {
             200: listResponse(ConfigItemSchema, ConfigListMetaSchema),
             ...apiErrorResponses,
@@ -327,7 +327,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
           const paths = asList(query.path);
           const canUpdate = await context
             .get('authz')
-            .can(configAccess('update'));
+            .can(configAccess('manage'));
           const items = config
             .items()
             .map(
@@ -337,7 +337,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
                 readonlyReason,
                 ...item
               }): ConfigItemView => {
-                // Without update permission nothing is writable for this caller, whatever else would also stop it.
+                // Without manage permission nothing is writable for this caller, whatever else would also stop it.
                 const reason = canUpdate ? readonlyReason : 'noPermission';
                 return {
                   ...item,
@@ -386,21 +386,21 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       )
       .patch(
         '/config',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         // The configuration records config.update itself, once per committed write and never for a dry run.
         describeAudit(false),
-        allow('update'),
+        allow('manage'),
         describeRoute({
           tags,
           summary: 'Change the application configuration',
           operationId: 'configUpdate',
           ...cliRoute({
             command: 'config update',
-            action: 'config.application/update',
+            action: 'config.application/manage',
           }),
           description:
-            'Writes up to 100 changes to the configuration store in one revision, or previews them with `dryRun`. A `set` whose value is `[redacted]` leaves that secret unchanged; `unset` removes the stored value so the default applies again. Read `takesEffect` in the result: only `now` means the running instance uses the new values; `shadowed` means a higher layer, such as an environment variable named in `hint`, keeps its value. Other instances apply the change when notified, or at their next poll. Requires `settings:config.application` `update`.',
+            'Writes up to 100 changes to the configuration store in one revision, or previews them with `dryRun`. A `set` whose value is `[redacted]` leaves that secret unchanged. Set a declared named entry as a complete object to replace its variant. Unset the entry to remove all its stored fields and restore deployment values. Read `takesEffect` in the result: only `now` means the running instance uses the new values; `shadowed` means a higher layer, such as an environment variable named in `hint`, keeps its value. Other instances apply the change when notified, or at their next poll. Requires `resource:config.application` `manage`.',
           responses: {
             200: dataResponse(ConfigUpdateSchema),
             ...apiErrorResponses,
@@ -446,7 +446,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       )
       .get(
         '/config/status',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         allow('read'),
         describeRoute({
@@ -459,7 +459,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             action: 'config.application/read',
           }),
           description:
-            'Summarizes the node status of every instance: how many instances are online, run the latest store revision, wait for a restart or report errors, whether their deployment or environment layers differ, and a warning when several instances run with a notifier that reaches only its own process. Requires an active store that provides node status (such as `database`) and `settings:config.application` `read`.',
+            'Summarizes the node status of every instance: how many instances are online, run the latest store revision, wait for a restart or report errors, whether their deployment or environment layers differ, and a warning when several instances run with a notifier that reaches only its own process. Requires an active store that provides node status (such as `database`) and `resource:config.application` `read`.',
           responses: {
             200: dataResponse(ConfigStatusSchema),
             ...apiErrorResponses,
@@ -496,21 +496,21 @@ const route: AppApiRouteContribution<AppPluginApplication> =
       )
       .post(
         '/config/restart',
-        authentication.required(),
+        authentication.required({ scopedKeys: true }),
         authorization.middleware(),
         // The configuration records config.restart with its scope and paths.
         describeAudit(false),
-        allow('update'),
+        allow('manage'),
         describeRoute({
           tags,
           summary: 'Restart instances for settings waiting for a restart',
           operationId: 'configRestart',
           ...cliRoute({
             command: 'config restart',
-            action: 'config.application/update',
+            action: 'config.application/manage',
           }),
           description:
-            "Asks the registered restart orchestrator, such as the Host, to restart instances and answers `202` once it accepted. `auto` restarts all instances when a waiting setting needs it and one at a time otherwise. Without a store that tracks node status, only this instance's waiting settings count. Without an orchestrator, restart the instances by hand. Requires `settings:config.application` `update`.",
+            "Asks the registered restart orchestrator, such as the Host, to restart instances and answers `202` once it accepted. `auto` restarts all instances when a waiting setting needs it and one at a time otherwise. Without a store that tracks node status, only this instance's waiting settings count. Without an orchestrator, restart the instances by hand. Requires `resource:config.application` `manage`.",
           responses: {
             202: dataResponse(ConfigRestartSchema, 'Restart requested.'),
             ...apiErrorResponses,

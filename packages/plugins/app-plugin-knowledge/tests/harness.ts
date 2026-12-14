@@ -120,6 +120,13 @@ export async function createKnowledgeHarness(
           : null,
     inherits: (space) => (space.scope === 'project' ? [SYSTEM] : []),
     forReader: (reader) => ({
+      related(space) {
+        return Promise.resolve(
+          space.scope === 'system' ||
+            projects.get(space.scopeId)?.seenBy?.includes(reader.userId) ===
+              true,
+        );
+      },
       access(space) {
         const held = levels.get(reader.userId) ?? CONTRIBUTOR;
         if (space.scope === 'system')

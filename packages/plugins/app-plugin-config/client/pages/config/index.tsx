@@ -54,7 +54,7 @@ export default function ConfigPage(): ReactElement {
   const tab: Tab = params.get('tab') === 'nodes' ? 'nodes' : 'items';
   const list = useLoad(() => api.list());
   const status = useLoad(() => api.status());
-  const access = useCan(configAccess('update'));
+  const access = useCan(configAccess('manage'));
   const canUpdate = access.can;
   const [filters, setFilters] = useState<ItemFilters>(NO_FILTERS);
   const [drafts, setDrafts] = useState<Readonly<Record<string, Draft>>>({});

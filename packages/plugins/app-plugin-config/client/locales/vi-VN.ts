@@ -289,6 +289,44 @@ const viVN: ConfigClientResource = {
       title: 'Tên ứng dụng',
       description: 'Hiển thị trên tab trình duyệt và trang đăng nhập.',
     },
+    defaultColorScheme: {
+      title: 'Bảng màu mặc định',
+      description: 'Bảng màu được dùng trước khi người dùng chọn riêng.',
+    },
+    defaultTheme: {
+      title: 'Chủ đề mặc định',
+      description: 'Chủ đề cài sẵn được dùng trước khi người dùng chọn riêng.',
+    },
+    appLogoLight: {
+      title: 'Logo (chế độ sáng)',
+      description:
+        'Logo đầy đủ của thanh bên ở chế độ sáng: đường dẫn từ gốc (/assets/...), URL HTTP(S) hoặc ảnh nội tuyến.',
+    },
+    appLogoDark: {
+      title: 'Logo (chế độ tối)',
+      description:
+        'Logo đầy đủ ở chế độ tối; quay về logo sáng khi chưa thiết lập.',
+    },
+    appLogoMark: {
+      title: 'Biểu tượng logo (chế độ sáng)',
+      description:
+        'Biểu tượng vuông cho thanh bên thu gọn, trang đăng nhập và liên kết chia sẻ.',
+    },
+    appLogoMarkDark: {
+      title: 'Biểu tượng logo (chế độ tối)',
+      description:
+        'Biểu tượng vuông ở chế độ tối; quay về biểu tượng sáng, logo tối hoặc logo sáng.',
+    },
+    appFavicon: {
+      title: 'Biểu tượng tab trình duyệt',
+      description:
+        'Đường dẫn từ gốc (/assets/...), URL HTTP(S) hoặc ảnh nội tuyến cho biểu tượng tab.',
+    },
+    appWatermark: {
+      title: 'Hình mờ nền',
+      description:
+        'Hiển thị họa tiết hình học NocoBase phía sau nội dung; mặc định tắt khi đã đặt logo riêng.',
+    },
     systemSettingsEntry: {
       title: 'Lối vào cài đặt hệ thống',
       description:
@@ -298,6 +336,21 @@ const viVN: ConfigClientResource = {
       title: 'Cách mở cài đặt cá nhân',
       description:
         'Mở cài đặt cá nhân từ menu tài khoản dưới dạng trang hoặc hộp thoại.',
+    },
+    sidebarFooterTitle: {
+      title: 'Tiêu đề chân thanh bên',
+      description:
+        'Tiêu đề tùy chỉnh hiển thị ở cuối thanh bên thay cho khẩu hiệu NocoBase.',
+    },
+    sidebarFooterSubtitle: {
+      title: 'Phụ đề chân thanh bên',
+      description:
+        'Dòng phụ bên dưới tiêu đề chân thanh bên tùy chỉnh; cần có tiêu đề.',
+    },
+    sidebarFooterHref: {
+      title: 'Liên kết chân thanh bên',
+      description:
+        'URL HTTP(S) mở ra khi nhấp vào tiêu đề chân thanh bên tùy chỉnh; cần có tiêu đề.',
     },
     settingsMenuStyle: {
       title: 'Kiểu menu cài đặt',
