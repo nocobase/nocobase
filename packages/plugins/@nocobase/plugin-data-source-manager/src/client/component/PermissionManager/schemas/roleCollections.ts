@@ -9,49 +9,10 @@
 
 import { ISchema } from '@formily/react';
 import { uid } from '@formily/shared';
-import { useCollectionRecordData } from '@nocobase/client';
-import JSON5 from 'json5';
-import { useTranslation } from 'react-i18next';
+import { RoleCollectionsTable } from '../RoleCollectionsTable';
 import { useRoleResourceValues } from './useRoleResourceValues';
 import { useSaveRoleResourceAction } from './useSaveRoleResourceAction';
 import { PermissionResourceActionProvider } from '../PermissionResourceActionProvider';
-
-// db2cm marks preset collections synced into the collection manager.
-function useCollectionTitleProps({ value }: { value?: string }) {
-  const record = useCollectionRecordData<{ from?: string }>();
-  const { t } = useTranslation();
-  if (record?.from !== 'db2cm' || typeof value !== 'string') {
-    return {};
-  }
-  const marker = /^{{\s*t\s*\(([\s\S]*)\)\s*}}$/.exec(value.trim());
-  if (!marker) {
-    return {};
-  }
-  // Only translate t(key) and t(key, { ns }) so other options are never silently dropped.
-  try {
-    const args = JSON5.parse<unknown[]>(`[${marker[1]}]`);
-    const [key, options] = args;
-    if (typeof key !== 'string') {
-      return {};
-    }
-    if (args.length === 1) {
-      return { value: t(key) };
-    }
-    if (args.length !== 2 || !options || typeof options !== 'object') {
-      return {};
-    }
-    if (Object.keys(options).length !== 1 || !('ns' in options)) {
-      return {};
-    }
-    const { ns } = options;
-    if (typeof ns === 'string' || (Array.isArray(ns) && ns.every((item) => typeof item === 'string'))) {
-      return { value: t(key, { ns }) };
-    }
-  } catch {
-    // Keep unsupported expressions as display text.
-  }
-  return {};
-}
 
 const collection = {
   name: 'dataSourcesCollections',
@@ -66,7 +27,6 @@ const collection = {
         title: '{{t("Collection display name")}}',
         type: 'number',
         'x-component': 'Input',
-        'x-use-component-props': useCollectionTitleProps,
         required: true,
       } as ISchema,
     },
@@ -146,39 +106,10 @@ export const roleCollectionsSchema: ISchema = {
         },
       },
       properties: {
-        [uid()]: {
-          type: 'void',
-          'x-component': 'ActionBar',
-          'x-component-props': {
-            style: {
-              marginBottom: 16,
-            },
-          },
-          properties: {
-            filter: {
-              type: 'void',
-              title: '{{ t("Filter") }}',
-              default: {
-                $and: [{ title: { $includes: '' } }, { name: { $includes: '' } }],
-              },
-              'x-action': 'filter',
-              'x-component': 'Filter.Action',
-              'x-use-component-props': 'cm.useFilterActionProps',
-              'x-component-props': {
-                icon: 'FilterOutlined',
-              },
-              'x-align': 'left',
-            },
-          },
-        },
         table1: {
           type: 'void',
           'x-uid': 'input',
-          'x-component': 'Table.Void',
-          'x-component-props': {
-            rowKey: 'name',
-            useDataSource: '{{ cm.useDataSourceFromRAC }}',
-          },
+          'x-component': RoleCollectionsTable,
           properties: {
             column0: {
               type: 'void',
