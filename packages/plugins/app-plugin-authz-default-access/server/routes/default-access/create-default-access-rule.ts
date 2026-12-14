@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -24,14 +25,12 @@ import {
   assertRuleKeyAvailable,
   DataScopeRuleBody,
   rethrowRuleConflict,
-  requireSettings,
   submitSettingsMutation,
 } from '@nocobase/app-plugin-authorization/server/extension';
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
   settingsSubmission,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
@@ -47,12 +46,12 @@ const authorizationCreateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
       .onError(settingsRouteError(translateDefaultAccessError))
       .post(
         '/authorization/defaultAccess',
-        requireAuthorization(container),
+        requireRuleAccess(container, DEFAULT_ACCESS_SETTINGS, 'create'),
         settingsSubmission(container),
         describeAudit({
           operationName: auditOperationName('createRule'),
           action: 'create',
-          resource: `settings:${DEFAULT_ACCESS_SETTINGS}`,
+          resource: `resource:${DEFAULT_ACCESS_SETTINGS}`,
           target: (context) => ({
             collection: auditCollection,
             key: context.req.param('key'),
@@ -69,13 +68,12 @@ const authorizationCreateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
             };
           },
         }),
-        settingsGuard(DEFAULT_ACCESS_SETTINGS, 'create'),
         describeRoute({
           tags,
           summary: 'Create a default-access rule',
           operationId: 'authorizationCreateDefaultAccessRule',
           description:
-            'A default-access rule gives every identity records for each action of one resource, in addition to its grants. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `settings:authorization.default-access` `create`.',
+            'A default-access rule gives every identity records for each action of one resource, in addition to its grants. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.defaultAccess` `create`.',
           responses: {
             201: dataResponse(RuleSchema, 'The created rule.'),
             ...apiErrorResponses,
@@ -113,10 +111,8 @@ const authorizationCreateDefaultAccessRule: AppApiRouteContribution<AppPluginApp
               return bound.create(rule).catch(rethrowRuleConflict(rule.key));
             },
             () =>
-              requireSettings(
-                context.var.authz,
-                DEFAULT_ACCESS_SETTINGS,
-                'read',
+              context.var.authz.require(
+                actionAccess(DEFAULT_ACCESS_SETTINGS, 'view'),
               ),
           );
           return context.json({ data }, 201);

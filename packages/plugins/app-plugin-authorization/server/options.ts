@@ -31,6 +31,7 @@ export interface AuthorizationOptionsDataScope {
   /** Record access keys a grant or rule may choose here. */
   readonly recordAccess: readonly string[];
   readonly defaultValue?: string;
+  readonly wideDefault?: boolean;
 }
 
 /** One grantable resource, listed on the right when its subsection is selected. */
@@ -131,11 +132,11 @@ function actionOption(action: ResourceItemAction): AuthorizationOptionsAction {
 /**
  * The workspace catalogue: sections, their subsections and each
  * subsection's resources, placed by `authz.ui`. `rules` narrows it to
- * composites with data scopes, which is all a rule plugin can target.
+ * unified resources and legacy composites with data scopes.
  */
 export async function authorizationOptions(
   host: AuthorizationExtensionHost,
-  options: { rules?: boolean } = {},
+  options: { rules?: boolean; roleEditor?: boolean } = {},
 ): Promise<AuthorizationOptions> {
   const database = databaseHost(host.database);
   const described = await Promise.all(
@@ -152,6 +153,34 @@ export async function authorizationOptions(
   );
   const collections = described.filter((item) => item !== undefined);
   const fields = new Map(collections.map((item) => [item.name, item.fields]));
+  // Role editors need the effect of defaults, never their keys, filters or selected records.
+  const defaults = options.roleEditor
+    ? await (
+        host as Partial<
+          import('@nocobase/authorization/default-access').DefaultAccessAuthorizationApi
+        >
+      ).defaultAccess?.list()
+    : undefined;
+  const wide = new Set(
+    defaults?.flatMap((rule) =>
+      rule.actions.flatMap((entry) =>
+        entry.selection.type === 'all' ||
+        (entry.selection.type === 'recordAccess' &&
+          entry.selection.key === 'allRecords')
+          ? [
+              JSON.stringify([
+                rule.resource.type,
+                rule.resource.id,
+                entry.action,
+                entry.scopeKey,
+              ]),
+            ]
+          : [],
+      ),
+    ),
+  );
+  const available = await host.recordAccess.listAvailable();
+  const visible = new Set(available.map(({ key }) => key));
   const placed = new Map<
     string,
     { order: number; resource: AuthorizationOptionsResource }[]
@@ -190,7 +219,22 @@ export async function authorizationOptions(
               .find((entry) => entry.name === item.id)
           : undefined;
       const dataScopes = composite
-        ? compositeDataScopes(host, composite, fields)
+        ? compositeDataScopes(
+            host,
+            composite,
+            fields,
+            visible,
+            (action, slot, collection, operation) =>
+              wide.has(JSON.stringify([type.type, item.id, action, slot])) ||
+              wide.has(
+                JSON.stringify([
+                  'database.collection',
+                  collection,
+                  operation,
+                  undefined,
+                ]),
+              ),
+          )
         : undefined;
       if (options.rules && !Object.keys(dataScopes ?? {}).length) continue;
       const group =
@@ -307,7 +351,7 @@ export async function authorizationOptions(
         },
       ];
     }),
-    recordAccess: host.recordAccess.list().map((definition) => ({
+    recordAccess: available.map((definition) => ({
       key: definition.key,
       title: title(definition.title, definition.key),
       ...(definition.description === undefined
@@ -347,6 +391,13 @@ function compositeDataScopes(
   host: AuthorizationExtensionHost,
   resource: import('@nocobase/authorization/core').CompositeResource,
   fields: ReadonlyMap<string, readonly string[]>,
+  visible: ReadonlySet<string>,
+  wide: (
+    action: string,
+    slot: string,
+    collection: string,
+    operation: string | undefined,
+  ) => boolean,
 ): Record<string, readonly AuthorizationOptionsDataScope[]> {
   const result: Record<string, readonly AuthorizationOptionsDataScope[]> = {};
   for (const action of resource?.actions ?? []) {
@@ -358,8 +409,19 @@ function compositeDataScopes(
         title: title(scope.title, scope.key),
         collection,
         fields: collectionFields,
+        ...(wide(
+          action.name,
+          scope.key,
+          collection,
+          action.grants
+            .flatMap((grant) => grant.actions)
+            .find((op) => op.scopeKey === scope.key)?.action,
+        )
+          ? { wideDefault: true }
+          : {}),
         recordAccess: host.recordAccess
           .listFor(collection)
+          .filter(({ key }) => visible.has(key))
           .filter((definition) =>
             databaseRecordAccessApplicable(definition, collectionFields),
           )

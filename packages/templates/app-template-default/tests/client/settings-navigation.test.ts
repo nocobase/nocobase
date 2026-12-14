@@ -36,7 +36,7 @@ function resolve(...extra: AppClientRouteContribution[]) {
       routes: [shell, ...extra],
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
 }
 
@@ -90,8 +90,8 @@ describe('System settings navigation', () => {
         'settingsDefaultAccess',
         '/settings/default-access',
         {
-          resource: { type: 'settings', id: 'authorization.default-access' },
-          action: 'read',
+          resource: { type: 'page', id: 'settings.defaultAccess' },
+          action: 'access',
         },
       ],
     ]);
@@ -273,7 +273,7 @@ it('places database browsing in System and hides its card when access is denied'
       routes: createApplicationRoutes(),
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
   const page = find(routes, 'databaseExplorer');
   expect(page.path).toBe('/settings/database-explorer');

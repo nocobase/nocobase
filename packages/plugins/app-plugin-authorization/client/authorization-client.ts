@@ -120,6 +120,7 @@ export interface AuthorizationOptionsResponse {
               collection: string;
               fields: readonly string[];
               recordAccess: readonly string[];
+              wideDefault?: boolean;
               defaultValue?: string;
             }[]
           >
@@ -540,11 +541,11 @@ export class AuthorizationClient {
   listRecords(
     path: string,
     collection: string,
+    page: number = 1,
   ): Promise<readonly AuthorizationRecordOption[]> {
-    // The first page at the largest size the endpoint allows; `meta.total` says how many there are in all.
     return this.get(
       `authorization/${path}/records/${encodeURIComponent(collection)}`,
-      { pageSize: 100 },
+      { page, pageSize: 100 },
     );
   }
 

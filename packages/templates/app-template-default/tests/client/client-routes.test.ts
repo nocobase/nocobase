@@ -91,24 +91,20 @@ describe('app client routes', () => {
         authorizedAs: 'resource:authorization.roles',
       },
       { name: 'settingsRoleEdit', authorizedAs: 'settings.roles' },
-      ...[
-        'settingsDefaultAccess',
-        'settingsDefaultAccessCreate',
-        'settingsDefaultAccessEdit',
-      ].map((name) => ({
-        name,
-        authorizedAs: 'settings:authorization.default-access',
-      })),
-      // Each kind of data rule opens at its own address, guarded by its own read permission.
+      { name: 'settingsDefaultAccess', authorizedAs: 'settings.defaultAccess' },
       {
-        name: 'settingsSharingRules',
-        authorizedAs: 'settings:authorization.sharing-rules',
+        name: 'settingsDefaultAccessCreate',
+        authorizedAs: 'resource:authorization.defaultAccess',
       },
+      {
+        name: 'settingsDefaultAccessEdit',
+        authorizedAs: 'settings.defaultAccess',
+      },
+      { name: 'settingsSharingRules', authorizedAs: 'settings.sharingRules' },
       {
         name: 'settingsRestrictionRules',
-        authorizedAs: 'settings:authorization.restriction-rules',
+        authorizedAs: 'settings.restrictionRules',
       },
-      // Reading anyone's permissions is for an unrestricted role only.
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       { name: 'databaseExplorer', authorizedAs: 'settings.databaseExplorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
@@ -162,7 +158,7 @@ function resolveRoutes() {
       source: 'application',
     },
     registeredPluginRoutes('@nocobase/app-plugin-users'),
-    authorizationPages(),
+    ...authorizationPages(),
   ]);
 }
 

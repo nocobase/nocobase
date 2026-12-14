@@ -24,7 +24,7 @@ function find(
   return undefined;
 }
 
-const { routes } = resolveAppClientContributions([authorizationPages()]);
+const { routes } = resolveAppClientContributions([...authorizationPages()]);
 const defaultAccess = find(routes, 'settingsDefaultAccess')!;
 
 function Where() {

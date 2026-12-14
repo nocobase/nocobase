@@ -18,8 +18,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -32,15 +31,13 @@ const authorizationListRestrictionRules: AppApiRouteContribution<AppPluginApplic
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/restrictionRules',
-      requireAuthorization(container),
-
-      settingsGuard(RESTRICTION_RULES_SETTINGS, 'read'),
+      requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'view'),
       describeRoute({
         tags,
         summary: 'List restriction rules',
         operationId: 'authorizationListRestrictionRules',
         description:
-          'Every restriction rule. A bounded configuration list: it is not paged. Requires `settings:authorization.restriction-rules` `read`.',
+          'Every restriction rule. A bounded configuration list: it is not paged. Requires a signed-in session with `resource:authorization.restrictionRules` `view`.',
         responses: {
           200: listResponse(RuleSchema, TotalMetaSchema),
           ...apiErrorResponses,

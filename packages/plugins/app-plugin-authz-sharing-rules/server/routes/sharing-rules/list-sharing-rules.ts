@@ -18,8 +18,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -32,15 +31,13 @@ const authorizationListSharingRules: AppApiRouteContribution<AppPluginApplicatio
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/sharingRules',
-      requireAuthorization(container),
-
-      settingsGuard(SHARING_RULES_SETTINGS, 'read'),
+      requireRuleAccess(container, SHARING_RULES_SETTINGS, 'view'),
       describeRoute({
         tags,
         summary: 'List sharing rules',
         operationId: 'authorizationListSharingRules',
         description:
-          'Every sharing rule. A bounded configuration list: it is not paged. Requires `settings:authorization.sharing-rules` `read`.',
+          'Every sharing rule. A bounded configuration list: it is not paged. Requires a signed-in session with `resource:authorization.sharingRules` `view`.',
         responses: {
           200: listResponse(RuleSchema, TotalMetaSchema),
           ...apiErrorResponses,

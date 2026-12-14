@@ -28,8 +28,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -42,12 +41,12 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
 
     return new Hono().onError(settingsRouteError()).patch(
       '/authorization/sharingRules/:key',
-      requireAuthorization(container),
+      requireRuleAccess(container, SHARING_RULES_SETTINGS, 'edit'),
 
       describeAudit({
         operationName: auditOperationName('updateRule'),
         action: 'update',
-        resource: `settings:${SHARING_RULES_SETTINGS}`,
+        resource: `resource:${SHARING_RULES_SETTINGS}`,
         target: (context) => ({
           collection: auditCollection,
           key: context.req.param('key'),
@@ -64,13 +63,12 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
           };
         },
       }),
-      settingsGuard(SHARING_RULES_SETTINGS, 'update'),
       describeRoute({
         tags,
         summary: 'Update a sharing rule',
         operationId: 'authorizationUpdateSharingRule',
         description:
-          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `settings:authorization.sharing-rules` `update`.',
+          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires a signed-in session with `resource:authorization.sharingRules` `edit`.',
         responses: {
           200: dataResponse(RuleSchema),
           ...apiErrorResponses,

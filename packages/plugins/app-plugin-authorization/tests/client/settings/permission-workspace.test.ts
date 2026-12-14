@@ -621,11 +621,14 @@ describe('role permission workspace', () => {
     expect(roles.defaults).toEqual([
       permissionRowId({ type: 'resource', id: 'authorization.roles' }, 'view'),
     ]);
-    // Data rules is a card of its own: granting it never asks to open Roles.
-    const rules = page(enUS.settings.dataRules)!;
-    expect(rules.objects.map((object) => object.id)).toEqual([
-      'settings:authorization.default-access',
-    ]);
+    // Data rules never joins Roles, so granting it never asks to open Roles. Its page belongs to its rule plugin, which
+    // this fixture does not register, so it is listed with the capabilities that have no page here.
+    expect(
+      ws.settings.find(
+        (item) =>
+          item.id === 'standalone:settings:authorization.default-access',
+      ),
+    ).toMatchObject({ standalone: true });
     const sets = roles.objects.find(
       (object) => object.id === 'resource:authorization.roles',
     )!;
@@ -700,7 +703,13 @@ describe('role permission workspace', () => {
       standalone: true,
       group: enUS.settings.permissionEditor.noSettingsPage,
     });
-    expect(ws.settings.at(-1)).toBe(personal);
+    const firstStandalone = ws.settings.findIndex((item) => item.standalone);
+    expect(
+      ws.settings.slice(firstStandalone).every((item) => item.standalone),
+    ).toBe(true);
+    expect(ws.settings.indexOf(personal)).toBeGreaterThanOrEqual(
+      firstStandalone,
+    );
     const personalAction = personal.objects[0]!.actions[0]!;
     expect(personalAction).toMatchObject({
       label: 'Create personal tool',

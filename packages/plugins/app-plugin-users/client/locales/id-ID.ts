@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const idID: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Akun saya',
+    myDepartment: 'Departemen saya',
+    nonProtected: 'Akun tidak dilindungi (kecuali eksekutif)',
+  },
   actions: {
     close: 'Tutup',
   },

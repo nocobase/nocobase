@@ -19,8 +19,7 @@ import {
   RecordsParams,
   RecordsQuery,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
   ruleRecords,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
@@ -35,14 +34,12 @@ const authorizationListRestrictionRuleRecords: AppApiRouteContribution<AppPlugin
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/restrictionRules/records/:collection',
-      requireAuthorization(container),
-
-      settingsGuard(RESTRICTION_RULES_SETTINGS, 'read'),
+      requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'view'),
       describeRoute({
         tags,
         summary: `List a collection's records for the restriction rule record picker`,
         operationId: 'authorizationListRestrictionRuleRecords',
-        description: `A page of the collection's records, each with its id and a label read from the first of \`title\`, \`name\`, \`orderNumber\`, \`username\` and \`email\` it has. Requires \`settings:authorization.restriction-rules\` \`read\`.`,
+        description: `A page of the collection's records, each with its id and a label read from the first of \`title\`, \`name\`, \`orderNumber\`, \`username\` and \`email\` it has. Requires a signed-in session with \`resource:authorization.restrictionRules\` \`view\`.`,
         responses: {
           200: listResponse(RecordOptionSchema, PageMetaSchema),
           ...apiErrorResponses,

@@ -20,8 +20,7 @@ import {
   RecordsParams,
   RecordsQuery,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
   ruleRecords,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
@@ -38,14 +37,12 @@ const authorizationListDefaultAccessRuleRecords: AppApiRouteContribution<AppPlug
       .onError(settingsRouteError(translateDefaultAccessError))
       .get(
         '/authorization/defaultAccess/records/:collection',
-        requireAuthorization(container),
-
-        settingsGuard(DEFAULT_ACCESS_SETTINGS, 'read'),
+        requireRuleAccess(container, DEFAULT_ACCESS_SETTINGS, 'view'),
         describeRoute({
           tags,
           summary: `List a collection's records for the default access rule record picker`,
           operationId: 'authorizationListDefaultAccessRuleRecords',
-          description: `A page of the collection's records, each with its id and a label read from the first of \`title\`, \`name\`, \`orderNumber\`, \`username\` and \`email\` it has. Requires \`settings:authorization.default-access\` \`read\`.`,
+          description: `A page of the collection's records, each with its id and a label read from the first of \`title\`, \`name\`, \`orderNumber\`, \`username\` and \`email\` it has. Requires a signed-in session with \`resource:authorization.defaultAccess\` \`view\`.`,
           responses: {
             200: listResponse(RecordOptionSchema, PageMetaSchema),
             ...apiErrorResponses,

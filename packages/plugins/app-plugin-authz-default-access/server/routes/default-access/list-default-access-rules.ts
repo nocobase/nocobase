@@ -19,8 +19,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -35,15 +34,13 @@ const authorizationListDefaultAccessRules: AppApiRouteContribution<AppPluginAppl
       .onError(settingsRouteError(translateDefaultAccessError))
       .get(
         '/authorization/defaultAccess',
-        requireAuthorization(container),
-
-        settingsGuard(DEFAULT_ACCESS_SETTINGS, 'read'),
+        requireRuleAccess(container, DEFAULT_ACCESS_SETTINGS, 'view'),
         describeRoute({
           tags,
           summary: 'List default-access rules',
           operationId: 'authorizationListDefaultAccessRules',
           description:
-            'Every default-access rule. A bounded configuration list: it is not paged. Requires `settings:authorization.default-access` `read`.',
+            'Every default-access rule. A bounded configuration list: it is not paged. Requires a signed-in session with `resource:authorization.defaultAccess` `view`.',
           responses: {
             200: listResponse(RuleSchema, TotalMetaSchema),
             ...apiErrorResponses,

@@ -107,6 +107,16 @@ export function permissionFilterFieldLabel(
     : field;
 }
 
+/**
+ * The data rule pages' resources, named as the Data rules tabs name them rather than by the titles their packages
+ * register for the API.
+ */
+const SETTINGS_TITLES: Readonly<Record<string, string>> = {
+  'resource:authorization.defaultAccess': 'settings.defaultAccess.title',
+  'resource:authorization.sharingRules': 'settings.sharingRules.title',
+  'resource:authorization.restrictionRules': 'settings.restrictionRules.title',
+};
+
 /** Objects whose actions change what others may do: their notice explains why, once any action is on. */
 const ESCALATION_NOTICES: Readonly<Record<string, string>> = {
   'resource:users': 'settings.escalation.users',
@@ -350,6 +360,9 @@ export function permissionWorkspace(
         const leader = follows(scope.collection);
         return {
           id: scope.key,
+          ...(scope.wideDefault
+            ? { warning: t('settings.wideRoleDefault') }
+            : {}),
           ...(scopes.length > 1
             ? {
                 label: text(
@@ -496,7 +509,10 @@ export function permissionWorkspace(
       );
       if (!object) return undefined;
       const notice = ESCALATION_NOTICES[key];
-      const settings = notice ? { ...object, notice: t(notice) } : object;
+      const titled = SETTINGS_TITLES[key]
+        ? { ...object, label: t(SETTINGS_TITLES[key]) }
+        : object;
+      const settings = notice ? { ...titled, notice: t(notice) } : titled;
       settingsObjects.push(settings);
       return settings;
     }

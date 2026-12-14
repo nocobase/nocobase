@@ -6,6 +6,7 @@ import {
   repositoryIdempotencyToken,
 } from '@nocobase/app-server/router';
 import {
+  actionAccess,
   AuthorizationDeniedError,
   type AuthorizationEnv,
 } from '@nocobase/authorization/core';
@@ -547,6 +548,23 @@ export function roleGuard(
     await context.var.authz.require(ROLE_ACTIONS[action]);
     await next();
   };
+}
+
+// Scoped credentials stop at authentication. The human-only resource check also rejects unscoped keys.
+export function requireRuleAccess(
+  container: ServiceContainer,
+  id: string,
+  action: 'view' | 'create' | 'edit' | 'delete',
+): MiddlewareHandler<AuthorizationEnv> {
+  const guard: MiddlewareHandler<AuthorizationEnv> = async (context, next) => {
+    await context.var.authz.require(actionAccess(id, action));
+    await next();
+  };
+  return every(
+    container.resolve(authenticationToken).required(),
+    container.resolve(authorizationToken).middleware(),
+    guard,
+  );
 }
 
 /** Requires a settings grant before validating the endpoint's input. */

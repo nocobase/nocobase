@@ -19,7 +19,8 @@ export { RuleSchema } from './schemas.js';
 
 export const RESTRICTION_RULES_RULE = 'restriction-rules';
 
-export const RESTRICTION_RULES_SETTINGS: string = `authorization.${RESTRICTION_RULES_RULE}`;
+export const RESTRICTION_RULES_SETTINGS: string =
+  'authorization.restrictionRules';
 
 export const auditCollection = 'authorizationRestrictionRules';
 

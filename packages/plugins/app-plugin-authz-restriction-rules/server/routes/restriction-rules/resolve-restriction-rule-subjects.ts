@@ -18,8 +18,7 @@ import {
   SubjectOptionSchema,
   SubjectTypeParams,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
   subjectDirectory,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
@@ -35,14 +34,12 @@ const authorizationResolveRestrictionRuleSubjects: AppApiRouteContribution<AppPl
 
     return new Hono().onError(settingsRouteError()).post(
       '/authorization/restrictionRules/subjects/:type/resolve',
-      requireAuthorization(container),
-
-      settingsGuard(RESTRICTION_RULES_SETTINGS, 'read'),
+      requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'view'),
       describeRoute({
         tags,
         summary: `Resolve subjects by id for restriction rule settings`,
         operationId: 'authorizationResolveRestrictionRuleSubjects',
-        description: `The titles of up to 100 subjects of \`type\`, for displaying stored assignments or rules. An id that names no subject is left out. Requires \`settings:authorization.restriction-rules\` \`read\`.`,
+        description: `The titles of up to 100 subjects of \`type\`, for displaying stored assignments or rules. An id that names no subject is left out. Requires a signed-in session with \`resource:authorization.restrictionRules\` \`view\`.`,
         responses: {
           200: dataResponse(z.array(SubjectOptionSchema)),
           ...apiErrorResponses,

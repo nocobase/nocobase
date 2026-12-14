@@ -15,8 +15,7 @@ import {
   authorizationOptions,
   AuthorizationOptionsSchema,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { Hono } from 'hono';
@@ -30,14 +29,12 @@ const authorizationListSharingRuleOptions: AppApiRouteContribution<AppPluginAppl
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/sharingRules/options',
-      requireAuthorization(container),
-
-      settingsGuard(SHARING_RULES_SETTINGS, 'read'),
+      requireRuleAccess(container, SHARING_RULES_SETTINGS, 'view'),
       describeRoute({
         tags,
         summary: `List what a sharing rule can target`,
         operationId: 'authorizationListSharingRuleOptions',
-        description: `The workspace catalogue narrowed to composites with data scopes, which is all a rule can target, with the subject types, record access definitions and collections the settings page offers. Requires \`settings:authorization.sharing-rules\` \`read\`.`,
+        description: `The workspace catalogue narrowed to resources with data scopes, which is all a rule can target, with the subject types, record access definitions and collections the settings page offers. Requires a signed-in session with \`resource:authorization.sharingRules\` \`view\`.`,
         responses: {
           200: dataResponse(AuthorizationOptionsSchema),
           ...apiErrorResponses,

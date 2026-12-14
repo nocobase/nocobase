@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const koKR: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: '내 계정',
+    myDepartment: '내 부서',
+    nonProtected: '보호되지 않은 계정(임원 제외)',
+  },
   actions: {
     close: '닫기',
   },

@@ -15,8 +15,7 @@ import {
   authorizationOptions,
   AuthorizationOptionsSchema,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { Hono } from 'hono';
@@ -30,14 +29,12 @@ const authorizationListRestrictionRuleOptions: AppApiRouteContribution<AppPlugin
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/restrictionRules/options',
-      requireAuthorization(container),
-
-      settingsGuard(RESTRICTION_RULES_SETTINGS, 'read'),
+      requireRuleAccess(container, RESTRICTION_RULES_SETTINGS, 'view'),
       describeRoute({
         tags,
         summary: `List what a restriction rule can target`,
         operationId: 'authorizationListRestrictionRuleOptions',
-        description: `The workspace catalogue narrowed to composites with data scopes, which is all a rule can target, with the subject types, record access definitions and collections the settings page offers. Requires \`settings:authorization.restriction-rules\` \`read\`.`,
+        description: `The workspace catalogue narrowed to resources with data scopes, which is all a rule can target, with the subject types, record access definitions and collections the settings page offers. Requires a signed-in session with \`resource:authorization.restrictionRules\` \`view\`.`,
         responses: {
           200: dataResponse(AuthorizationOptionsSchema),
           ...apiErrorResponses,

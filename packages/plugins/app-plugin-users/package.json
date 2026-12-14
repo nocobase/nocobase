@@ -197,6 +197,9 @@
     "react-router": "catalog:"
   },
   "devDependencies": {
+    "@nocobase/app-plugin-authz-default-access": "workspace:*",
+    "@nocobase/app-plugin-authz-restriction-rules": "workspace:*",
+    "@nocobase/app-plugin-authz-sharing-rules": "workspace:*",
     "@nocobase/app-plugin-notification-providers": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
@@ -205,9 +208,9 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "jsdom": "catalog:",
     "prettier": "catalog:",
     "shadcn": "catalog:",
     "tailwindcss": "catalog:",

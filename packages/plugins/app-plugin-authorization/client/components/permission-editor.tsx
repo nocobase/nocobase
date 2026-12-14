@@ -833,6 +833,11 @@ function ScopeTag({
               labels={labels}
               onScope={onScope}
             />
+            {slot.warning && (
+              <p role='note' className='text-xs font-medium text-destructive'>
+                {slot.warning}
+              </p>
+            )}
             {slot.configuration && (
               <SlotConfiguration
                 locked={disabled || configurationLocked(object, slot, objects)}

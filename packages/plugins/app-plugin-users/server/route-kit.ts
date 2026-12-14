@@ -252,11 +252,26 @@ export async function submitUserChange<T>(
   options?: SubmitUserChangeOptions,
 ): Promise<T> {
   const service = container.resolve(userManagementServiceToken);
+  const policies = context.get('userPolicies');
+  // A view resolver may query the directory. Finish that lookup before locking the account
+  // in a write transaction, which owns the only connection on SQLite.
+  const scopedTarget =
+    context.req.param('userId') &&
+    policies.some(
+      ({ read }) => read !== true && (!read || read.scope !== true),
+    );
+  const view = scopedTarget
+    ? await context
+        .get('authz')
+        .policy(USERS_ACTIONS.view)
+        .catch((error: unknown) => {
+          if (error instanceof AuthorizationDeniedError) return undefined;
+          throw error;
+        })
+    : undefined;
   const users = service.withTargetPolicies(
-    context.get('userPolicies'),
-    context.req.param('userId')
-      ? () => context.get('authz').policy(USERS_ACTIONS.view)
-      : undefined,
+    policies,
+    view ? async () => view : undefined,
   );
   const protection = container.has(repositoryIdempotencyToken)
     ? container.resolve(repositoryIdempotencyToken)
