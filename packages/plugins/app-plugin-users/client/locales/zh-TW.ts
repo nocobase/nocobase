@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const zhTW: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: '僅自己',
+    myDepartment: '本部門成員',
+    nonProtected: '非受保護帳號（不含高階主管）',
+  },
   actions: {
     close: '關閉',
   },

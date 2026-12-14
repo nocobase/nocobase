@@ -13,6 +13,7 @@ import {
   describeMigration,
 } from '@nocobase/app-testing/server';
 import { describe, expect, it } from 'vitest';
+import dataRules from '../../database/migrations/202612130002_authorization_data_rules.js';
 import pluginGrants from '../../database/migrations/202612130002_authorization_plugin_grants.js';
 import { defineAuthorizationMigrationV1 } from '../../server/migration-v1.js';
 import {
@@ -40,6 +41,7 @@ describe('@nocobase/app-plugin-authorization database', () => {
     ).resolves.toMatchObject([
       { name: '202608210001_create_permission_set_tables' },
       { name: '202610150001_authorization_permission_set_revision' },
+      { name: dataRules.name },
       { name: '202612130002_authorization_plugin_grants' },
     ]);
     await expect(validateSeeds(seedsDirectory)).resolves.toMatchObject([
@@ -448,4 +450,111 @@ it('replays and rolls back grants, key scopes and imports, data rules and agent 
   } finally {
     await fixture.destroy();
   }
+});
+
+const ruleTables = [
+  'authorizationDefaultAccessRules',
+  'authorizationSharingRules',
+  'authorizationRestrictionRules',
+];
+describeMigration(dataRules.name, {
+  sources: [
+    'app-plugin-authorization',
+    'app-plugin-authz-default-access',
+    'app-plugin-authz-sharing-rules',
+    'app-plugin-authz-restriction-rules',
+  ].map(pluginMigrations),
+  before: async ({ connection: { query } }) => {
+    const dates = { createdAt: new Date(), updatedAt: new Date() };
+    for (const table of ruleTables) {
+      await query
+        .insertInto(table)
+        .values({
+          id: '1',
+          key: 'one',
+          ...dates,
+          resourceType: 'composite',
+          resourceId: 'users',
+          actions: JSON.stringify([
+            {
+              action: 'read',
+              scopeKey: 'users',
+              selection: { type: 'records', ids: ['a'] },
+            },
+          ]),
+        })
+        .execute();
+    }
+    await query
+      .insertInto('authorizationPermissionSets')
+      .values({
+        id: '1',
+        key: 'operator',
+        ...dates,
+        grants: JSON.stringify([
+          {
+            resource: { type: 'settings', id: 'authorization.default-access' },
+            actions: [{ action: 'read' }, { action: 'update' }],
+          },
+        ]),
+      })
+      .execute();
+  },
+  up: async ({ connection }) => {
+    const { query } = connection;
+    await dataRules.up(migrationContext(connection));
+    for (const table of ruleTables) {
+      const row = await query
+        .selectFrom(table)
+        .selectAll()
+        .executeTakeFirstOrThrow();
+      expect(row).toMatchObject({
+        resourceType: 'resource',
+        resourceId: 'users',
+      });
+      expect(
+        typeof row.actions === 'string' ? JSON.parse(row.actions) : row.actions,
+      ).toEqual([
+        {
+          action: 'view',
+          scopeKey: 'user',
+          selection: { type: 'records', ids: ['a'] },
+        },
+      ]);
+    }
+    const { grants } = await query
+      .selectFrom('authorizationPermissionSets')
+      .select('grants')
+      .executeTakeFirstOrThrow();
+    expect(typeof grants === 'string' ? JSON.parse(grants) : grants).toEqual(
+      expect.arrayContaining([
+        {
+          resource: { type: 'resource', id: 'authorization.defaultAccess' },
+          actions: expect.arrayContaining([
+            { action: 'view' },
+            { action: 'edit' },
+          ]),
+        },
+        {
+          resource: { type: 'page', id: 'settings.defaultAccess' },
+          actions: [{ action: 'access' }],
+        },
+      ]),
+    );
+  },
+  down: async ({ connection: { query } }) => {
+    for (const table of ruleTables) {
+      const row = await query
+        .selectFrom(table)
+        .selectAll()
+        .executeTakeFirstOrThrow();
+      expect(row).toMatchObject({
+        resourceType: 'composite',
+        resourceId: 'users',
+      });
+      expect(
+        typeof row.actions === 'string' ? JSON.parse(row.actions) : row.actions,
+      ).toMatchObject([{ action: 'read', scopeKey: 'users' }]);
+    }
+  },
 });

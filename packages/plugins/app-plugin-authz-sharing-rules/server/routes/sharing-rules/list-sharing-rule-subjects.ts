@@ -19,8 +19,7 @@ import {
   SubjectOptionSchema,
   SubjectTypeParams,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
   subjectDirectory,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
@@ -35,14 +34,12 @@ const authorizationListSharingRuleSubjects: AppApiRouteContribution<AppPluginApp
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/sharingRules/subjects/:type',
-      requireAuthorization(container),
-
-      settingsGuard(SHARING_RULES_SETTINGS, 'read'),
+      requireRuleAccess(container, SHARING_RULES_SETTINGS, 'view'),
       describeRoute({
         tags,
         summary: `List the subjects of one type for sharing rule settings`,
         operationId: 'authorizationListSharingRuleSubjects',
-        description: `A page of the subjects of \`type\` an administrator can pick, such as users. \`q\` searches them. Requires \`settings:authorization.sharing-rules\` \`read\`.`,
+        description: `A page of the subjects of \`type\` an administrator can pick, such as users. \`q\` searches them. Requires a signed-in session with \`resource:authorization.sharingRules\` \`view\`.`,
         responses: {
           200: listResponse(SubjectOptionSchema, PageMetaSchema),
           ...apiErrorResponses,

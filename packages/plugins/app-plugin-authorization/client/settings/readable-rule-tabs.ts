@@ -17,6 +17,16 @@ import type {
 } from './extensions.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
 
+// Page frames can remount while switching tabs. Share in-flight requests within the same client and permission revision.
+const availability = new WeakMap<
+  ReturnType<typeof useAuthorizationClient>,
+  {
+    revision: unknown;
+    tabs: readonly RuleTab[];
+    result: Promise<readonly RuleTab[]>;
+  }
+>();
+
 export type RuleTab = AuthorizationContentTab<AuthorizationRuleTabProps>;
 
 /**
@@ -84,45 +94,58 @@ export function useReadableRuleTabs(): readonly RuleTab[] | undefined {
     readonly readable: readonly RuleTab[];
   }>();
   useEffect(() => {
-    const controller = new AbortController();
-    void Promise.all(
-      tabs.map(async (tab) => {
-        if (tab.authz && !(await client.can(tab.authz).catch(() => false)))
-          return false;
-        const kind = [
-          DEFAULT_ACCESS_RULES,
-          SHARING_RULES,
-          RESTRICTION_RULES,
-        ].find((item) => item.key === tab.key);
-        if (!kind) return true;
-        const path = `authorization/${kind.path}`;
-        try {
-          const catalog = await api.request<{
-            data: AuthorizationOptionsResponse;
-          }>({ path: `${path}/options`, signal: controller.signal });
-          const resources = ruleResources(catalog.data, settings.workspace);
-          if (newRuleResources(resources, settings.workspace).length > 0)
+    let active = true;
+    const cached = availability.get(client);
+    function load() {
+      if (cached && cached.revision === revision && cached.tabs === tabs)
+        return cached.result;
+      function invalidate() {
+        if (availability.get(client)?.result === result)
+          availability.delete(client);
+      }
+      const result = Promise.all(
+        tabs.map(async (tab) => {
+          if (
+            tab.authz &&
+            !(await client.can(tab.authz).catch(() => {
+              invalidate();
+              return false;
+            }))
+          )
+            return false;
+          const kind = [
+            DEFAULT_ACCESS_RULES,
+            SHARING_RULES,
+            RESTRICTION_RULES,
+          ].find((item) => item.key === tab.key);
+          if (!kind) return true;
+          const path = `authorization/${kind.path}`;
+          try {
+            const catalog = await api.request<{
+              data: AuthorizationOptionsResponse;
+            }>({ path: `${path}/options` });
+            const resources = ruleResources(catalog.data, settings.workspace);
+            if (newRuleResources(resources, settings.workspace).length > 0)
+              return true;
+            const rules = await api.request<{ data: readonly unknown[] }>({
+              path,
+            });
+            return rules.data.length > 0;
+          } catch {
+            invalidate();
+            // Keep the page reachable so its request error and retry action remain available.
             return true;
-          const rules = await api.request<{ data: readonly unknown[] }>({
-            path,
-            signal: controller.signal,
-          });
-          return rules.data.length > 0;
-        } catch {
-          // Keep the page reachable so its request error and retry action remain available.
-          return true;
-        }
-      }),
-    ).then((answers) => {
-      if (!controller.signal.aborted)
-        setAnswer({
-          tabs,
-          revision,
-          readable: tabs.filter((_, index) => answers[index]),
-        });
+          }
+        }),
+      ).then((answers) => tabs.filter((_, index) => answers[index]));
+      availability.set(client, { tabs, revision, result });
+      return result;
+    }
+    void load().then((readable) => {
+      if (active) setAnswer({ tabs, revision, readable });
     });
     return () => {
-      controller.abort();
+      active = false;
     };
   }, [api, client, revision, settings, tabs]);
   return answer?.tabs === tabs && answer.revision === revision

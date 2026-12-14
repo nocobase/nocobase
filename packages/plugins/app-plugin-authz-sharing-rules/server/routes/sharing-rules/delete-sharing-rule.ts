@@ -23,8 +23,7 @@ import {
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -37,24 +36,23 @@ const authorizationDeleteSharingRule: AppApiRouteContribution<AppPluginApplicati
 
     return new Hono().onError(settingsRouteError()).delete(
       '/authorization/sharingRules/:key',
-      requireAuthorization(container),
+      requireRuleAccess(container, SHARING_RULES_SETTINGS, 'delete'),
 
       describeAudit({
         operationName: auditOperationName('deleteRule'),
         action: 'delete',
-        resource: `settings:${SHARING_RULES_SETTINGS}`,
+        resource: `resource:${SHARING_RULES_SETTINGS}`,
         target: (context) => ({
           collection: auditCollection,
           key: context.req.param('key'),
         }),
       }),
-      settingsGuard(SHARING_RULES_SETTINGS, 'delete'),
       describeRoute({
         tags,
         summary: 'Delete a sharing rule',
         operationId: 'authorizationDeleteSharingRule',
         description:
-          'Requires `settings:authorization.sharing-rules` `delete`.',
+          'Requires a signed-in session with `resource:authorization.sharingRules` `delete`.',
         responses: {
           204: emptyResponse('The rule was deleted.'),
           ...apiErrorResponses,

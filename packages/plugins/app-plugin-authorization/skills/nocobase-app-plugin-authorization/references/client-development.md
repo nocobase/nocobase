@@ -479,23 +479,22 @@ authorization({
 });
 ```
 
-Every option is optional. Without `pageCatalog` the editor reads the registered routes through `defaultPermissionPageCatalog`; without `workspace` it lists no business objects. Route names (`permissionManagement`, `roles`, `defaultAccess` and their detail routes, and `settingsPermissionCheck`) and the settings items they check (`authorization.permission-sets`, `authorization.default-access`) are stable, so existing grants keep working.
+Every option is optional. Without `pageCatalog` the editor reads the registered routes through `defaultPermissionPageCatalog`; without `workspace` it lists no business objects. Each rule plugin owns its page under `permissionManagement`. The page grant controls navigation. The matching `authorization.defaultAccess`, `authorization.sharingRules` or `authorization.restrictionRules` resource controls `view`, `create`, `edit` and `delete` for signed-in people.
 
 Another package extends the page from its client service provider through `authorizationSettingsToken`, imported from `@nocobase/app-plugin-authorization/client/settings`. That entry point holds only types, the token and lazy loaders, so importing it at startup loads no page code. It offers three ordered registries; `add` returns a function that removes the tab, and adding a key twice throws.
 
 - `pageTabs`: a top tab of the page. Each one is a System settings page of its own that its package registers with `defineSystemSettingsRoutes` under the `permissionManagement` module, rendered inside `AuthorizationPage` so a link, Back and a reload keep the tab. The entry names its `path` and the page's own `authz`; the tab shows only to those it admits, and the tab bar hides when only one tab is open to the person.
-- `ruleTabs`: one kind of data rule under the Data rules tab, chosen with `?rule=<key>`, loaded lazily through `component` and shown to those who pass its `authz`. The Default access, Sharing rules and Restriction rules plugins each add theirs with the loaders `loadDefaultAccessRules`, `loadSharingRules` and `loadRestrictionRules` (orders 10, 20 and 30). Their lists share one component: a rule opens in a side sheet over its list through `?create=1` or `?edit=<key>`, so closing the sheet with unsaved changes asks once, and the old `default-access/create` and `default-access/:key/edit` addresses redirect there.
+- `ruleTabs`: one kind of data rule under the Data rules tab, opened at its own settings path (additional kinds use `?rule=<key>` under Default access), loaded lazily through `component` and shown to those who pass its `authz`. The Default access, Sharing rules and Restriction rules plugins each add theirs with the loaders `loadDefaultAccessRules`, `loadSharingRules` and `loadRestrictionRules` (orders 10, 20 and 30). Their lists share one component: a rule opens in a side sheet over its list through `?create=1` or `?edit=<key>`, so closing the sheet with unsaved changes asks once, and the old `default-access/create` and `default-access/:key/edit` addresses redirect there.
 - `roleTabs`: a tab of a role's detail after Members, loaded lazily through `component` and shown to those who pass its `authz`. It receives `permissionSet`, the saved role, and `editable`, whether the person may change it.
 
 ```ts
+import { pageAccess } from '@nocobase/authorization/core';
+
 this.app.container.resolve(authorizationSettingsToken).ruleTabs.add({
   key: 'default-access',
   title: { key: 'settings.defaultAccess.title', ns: AUTHORIZATION_NAMESPACE },
   order: 10,
-  authz: {
-    resource: { type: 'settings', id: 'authorization.default-access' },
-    action: 'read',
-  },
+  authz: pageAccess('settings.defaultAccess'),
   component: loadDefaultAccessRules,
 });
 ```

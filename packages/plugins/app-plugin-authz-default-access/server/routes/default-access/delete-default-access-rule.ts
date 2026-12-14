@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -20,15 +21,13 @@ import {
 } from '@nocobase/app-server/router';
 import {
   AUTHORIZATION_API_TAGS as tags,
-  requireSettings,
   submitSettingsMutation,
   RuleParams,
 } from '@nocobase/app-plugin-authorization/server/extension';
 import { Hono } from 'hono';
 import {
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRuleAccess,
   settingsRouteError,
   settingsSubmission,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
@@ -44,24 +43,23 @@ const authorizationDeleteDefaultAccessRule: AppApiRouteContribution<AppPluginApp
       .onError(settingsRouteError(translateDefaultAccessError))
       .delete(
         '/authorization/defaultAccess/:key',
-        requireAuthorization(container),
+        requireRuleAccess(container, DEFAULT_ACCESS_SETTINGS, 'delete'),
         settingsSubmission(container),
         describeAudit({
           operationName: auditOperationName('deleteRule'),
           action: 'delete',
-          resource: `settings:${DEFAULT_ACCESS_SETTINGS}`,
+          resource: `resource:${DEFAULT_ACCESS_SETTINGS}`,
           target: (context) => ({
             collection: auditCollection,
             key: context.req.param('key'),
           }),
         }),
-        settingsGuard(DEFAULT_ACCESS_SETTINGS, 'delete'),
         describeRoute({
           tags,
           summary: 'Delete a default-access rule',
           operationId: 'authorizationDeleteDefaultAccessRule',
           description:
-            'Requires `settings:authorization.default-access` `delete`.',
+            'Requires a signed-in session with `resource:authorization.defaultAccess` `delete`.',
           responses: {
             204: emptyResponse('The rule was deleted.'),
             ...apiErrorResponses,
@@ -89,10 +87,8 @@ const authorizationDeleteDefaultAccessRule: AppApiRouteContribution<AppPluginApp
               return null;
             },
             () =>
-              requireSettings(
-                context.var.authz,
-                DEFAULT_ACCESS_SETTINGS,
-                'read',
+              context.var.authz.require(
+                actionAccess(DEFAULT_ACCESS_SETTINGS, 'view'),
               ),
           );
           return context.body(null, 204);

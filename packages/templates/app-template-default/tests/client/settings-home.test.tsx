@@ -64,7 +64,7 @@ const { routes } = resolveAppClientContributions([
     routes: [shellRoutes, sampleRoutes],
   },
   registeredPluginRoutes('@nocobase/app-plugin-users'),
-  authorizationPages(),
+  ...authorizationPages(),
 ]);
 
 function Shell({ children }: { children: ReactNode }) {
@@ -118,8 +118,8 @@ it('opens a restricted viewer on the first page they may open', async () => {
     member: true,
     grants: [
       {
-        resource: { type: 'settings', id: 'authorization.default-access' },
-        actions: [{ action: 'read' }],
+        resource: { type: 'page', id: 'settings.defaultAccess' },
+        actions: [{ action: 'access' }],
       },
     ],
   });

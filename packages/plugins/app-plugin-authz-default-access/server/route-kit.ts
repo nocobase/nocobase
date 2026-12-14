@@ -20,7 +20,7 @@ export { RuleSchema } from './schemas.js';
 
 export const DEFAULT_ACCESS_RULE = 'default-access';
 
-export const DEFAULT_ACCESS_SETTINGS: string = `authorization.${DEFAULT_ACCESS_RULE}`;
+export const DEFAULT_ACCESS_SETTINGS: string = 'authorization.defaultAccess';
 
 export const auditCollection = 'authorizationDefaultAccessRules';
 

@@ -19,10 +19,12 @@
       "zh-CN": "新角色默认能看什么"
     },
     "ejectable": {
-      "client": {},
+      "client": {
+        "settingsDefaultAccess": "client/data-rules.tsx",
+        "settingsDefaultAccessCreate": "client/default-access-form.tsx",
+        "settingsDefaultAccessEdit": "client/default-access-form.tsx"
+      },
       "server": {
-        "authorizationListDefaultAccessRuleSubjects": "server/routes/default-access/list-default-access-rule-subjects.ts",
-        "authorizationResolveDefaultAccessRuleSubjects": "server/routes/default-access/resolve-default-access-rule-subjects.ts",
         "authorizationListDefaultAccessRuleOptions": "server/routes/default-access/list-default-access-rule-options.ts",
         "authorizationListDefaultAccessRuleRecords": "server/routes/default-access/list-default-access-rule-records.ts",
         "authorizationListDefaultAccessRules": "server/routes/default-access/list-default-access-rules.ts",
@@ -103,7 +105,9 @@
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
-    "@nocobase/service-provider": "workspace:^"
+    "@nocobase/service-provider": "workspace:^",
+    "react": "^19.0.0",
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",

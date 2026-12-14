@@ -32,6 +32,12 @@ export interface AuthorizationMigrationV1 {
   readonly mappings: readonly Mapping[];
   /** Normalize legacy record grants before applying the frozen action map. Import digests describe requests, not effective scopes. */
   readonly prepareGrants?: (grants: Grant[], digest: boolean) => Grant[];
+  /** Normalize historical rule slots independently of role and credential grants. */
+  readonly prepareRule?: (rule: {
+    resourceType: string;
+    resourceId: string;
+    actions: RuleEntry[];
+  }) => { resourceType: string; resourceId: string; actions: RuleEntry[] };
   readonly humanOnly?: readonly Operation[];
   readonly audit?: (event: {
     migration: string;
@@ -43,6 +49,7 @@ export interface AuthorizationMigrationV1 {
 
 type Row = Record<string, unknown>;
 type Action = { action: string; policy?: unknown };
+type RuleEntry = Action & { scopeKey?: string };
 type Grant = { resource: { type: string; id: string }; actions: Action[] };
 type Permissions = { grants: Grant[]; objects?: Record<string, string[]> };
 type Digest = { grants: string[]; objects: Record<string, string[]> };
@@ -196,10 +203,16 @@ function transformations(options: AuthorizationMigrationV1) {
 
   function rule(row: Row) {
     let target: Operation | undefined;
-    const actions = parse<Action[]>(row.actions).flatMap((entry) => {
+    const original = {
+      resourceType: String(row.resourceType),
+      resourceId: String(row.resourceId),
+      actions: parse<RuleEntry[]>(row.actions),
+    };
+    const rule = options.prepareRule?.(original) ?? original;
+    const actions = rule.actions.flatMap((entry) => {
       const from = {
-        type: String(row.resourceType),
-        id: String(row.resourceId),
+        type: rule.resourceType,
+        id: rule.resourceId,
         action: entry.action,
       };
       const next = targets(from).filter((op) => op.type !== 'page');
@@ -212,18 +225,13 @@ function transformations(options: AuthorizationMigrationV1) {
       });
     });
     const unique = new Set(
-      actions.map((entry) =>
-        JSON.stringify([
-          entry.action,
-          (entry as Action & { scopeKey?: string }).scopeKey,
-        ]),
-      ),
+      actions.map((entry) => JSON.stringify([entry.action, entry.scopeKey])),
     );
     if (unique.size !== actions.length)
       throw new Error('Resolve overlapping data rule actions before migration');
     return target
       ? { resourceType: target.type, resourceId: target.id, actions }
-      : {};
+      : rule;
   }
 
   return (table: string, row: Row, removed: Removal[]): Row => {

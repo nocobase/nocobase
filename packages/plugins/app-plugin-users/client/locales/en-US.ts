@@ -3,6 +3,11 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const messages = {
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'My account',
+    myDepartment: 'My department',
+    nonProtected: 'Non-protected accounts (excluding executives)',
+  },
   actions: {
     close: 'Close',
   },

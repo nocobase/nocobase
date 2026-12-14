@@ -32,7 +32,7 @@ import {
 import { defaultAccess } from '../server/authorization.js';
 
 const PATH = '/defaultAccess';
-const SETTINGS = { type: 'settings', id: 'authorization.default-access' };
+const SETTINGS = { type: 'resource', id: 'authorization.defaultAccess' };
 
 class MemoryStore {
   readonly rules = new Map<string, DefaultAccessRule>();
@@ -77,7 +77,20 @@ function fixture(permitted = true, anonymous = false) {
     },
   } as Pick<Auth, 'required'> as Auth);
   authz.middleware = () => async (context, next) => {
-    context.set('authz', { require } as unknown as AuthorizationContext);
+    context.set(
+      'authz',
+      context.req.header('x-api-key')
+        ? authz.for({
+            principal: { type: 'user', id: 'alice' },
+            keyScope: {
+              keyId: 'test',
+              permissions: null,
+              allows: () => true,
+              objects: () => 'all',
+            },
+          })
+        : ({ require } as unknown as AuthorizationContext),
+    );
     await next();
   };
   container.instance(authorizationToken, authz);
@@ -108,13 +121,30 @@ function fixture(permitted = true, anonymous = false) {
 }
 
 describe('default access settings routes', () => {
+  it('maps both generations of settings IDs to the same rule actions', () => {
+    const { authz } = fixture();
+    for (const id of ['authorization.default-access', SETTINGS.id]) {
+      for (const [action, expected] of [
+        ['read', 'view'],
+        ['update', 'edit'],
+        ['create', 'create'],
+        ['delete', 'delete'],
+      ]) {
+        expect(
+          authz.resources.normalize({
+            resource: { type: 'settings', id },
+            action,
+          }),
+        ).toEqual({ resource: SETTINGS, action: expected });
+      }
+    }
+  });
+
   it('registers its settings item and service', () => {
     const { authz } = fixture();
-    expect(
-      authz.resourceTypes.get('settings').items?.get(SETTINGS.id),
-    ).toMatchObject({
-      actions: ['read', 'create', 'update', 'delete'].map((name) =>
-        expect.objectContaining({ name }),
+    expect(authz.resources.projection(SETTINGS.id)).toMatchObject({
+      actions: ['view', 'create', 'edit', 'delete'].map((name) =>
+        expect.objectContaining({ name, humanOnly: expect.anything() }),
       ),
     });
     expect(authz.ui.placementOf(SETTINGS)).toEqual({
@@ -130,7 +160,7 @@ describe('default access settings routes', () => {
       expect((await call(path)).status).toBe(200);
       expect(require).toHaveBeenLastCalledWith({
         resource: SETTINGS,
-        action: 'read',
+        action: 'view',
       });
     }
     // `orders` is registered for authorization but no database holds it, so it has no records to page.
@@ -141,9 +171,12 @@ describe('default access settings routes', () => {
     });
     expect(require).toHaveBeenLastCalledWith({
       resource: SETTINGS,
-      action: 'read',
+      action: 'view',
     });
     expect((await call(`${PATH}/subjects/user`)).status).toBe(404);
+    expect(
+      (await call(`${PATH}/subjects/user/resolve`, { method: 'POST' })).status,
+    ).toBe(404);
   });
 
   it('answers 403 when the settings check fails, before reading the body', async () => {
@@ -176,7 +209,7 @@ describe('default access settings routes', () => {
     ).toBe(200);
     expect(require).toHaveBeenLastCalledWith({
       resource: SETTINGS,
-      action: 'update',
+      action: 'edit',
     });
     expect((await call(`${PATH}/missing`, json('PATCH', updated))).status).toBe(
       404,
@@ -371,6 +404,19 @@ describe('default access settings routes', () => {
     }
   });
 
+  it('refuses an API key even with an unrestricted credential scope before validating input', async () => {
+    const { mounted } = fixture();
+    const api = await mounted;
+    const routes = inspectApiRoutes(api, '');
+    expect(routes).toHaveLength(6);
+    for (const { method, path } of routes) {
+      const response = await api.request(path.replace(/:[^/]+/g, 'test'), {
+        method,
+        headers: { 'x-api-key': 'test' },
+      });
+      expect(response.status).toBe(403);
+    }
+  });
   it('declares its routes for the API document', async () => {
     const { mounted } = fixture();
     const docs = new ApiDocsService();
@@ -395,9 +441,7 @@ describe('default access settings routes', () => {
         'authorizationDeleteDefaultAccessRule',
         'authorizationListDefaultAccessRuleOptions',
         'authorizationListDefaultAccessRuleRecords',
-        'authorizationListDefaultAccessRuleSubjects',
         'authorizationListDefaultAccessRules',
-        'authorizationResolveDefaultAccessRuleSubjects',
         'authorizationUpdateDefaultAccessRule',
       ].sort(),
     );

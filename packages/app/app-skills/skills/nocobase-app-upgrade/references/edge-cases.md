@@ -279,7 +279,19 @@ When a target template removes the generic Page access section description, reco
 
 ## Default data scope administration source upgrades
 
-When the target introduces the default-access administration surface, reconcile `client/components/default-access-editor.tsx`, `client/pages/settings/default-access.tsx`, `default-access-form.tsx` and `default-access-model.ts`, the exported filter-label helper, confirmation error slot, route contribution, role-form link and locales together. Register the settings contribution in applications already exposing system management; preserve Default's intentionally bare Home-only startup when no settings are used. Merge the Permission management single-entry navigation transform, active-route aliases, `client/pages/settings/permission-management-page.tsx` and localized title with the existing role/default-scope pages; retain their route ids, URLs and guards, and do not create placeholder rule pages. Use the existing `settings:authorization.default-access` permissions and API. Preserve stored default rules and role grants: do not rerun seeds, rename resources, reset selections or default to All records. Keep unknown catalog values read-only, and merge into customized pages rather than overwriting them. Verify that the upgraded application reads existing rules and opens their independent scopes without writes; dependency updates or Registry publication alone do not install these source pages.
+If the application ejected any of the five Data rules pages from `@nocobase/app-plugin-authorization`, migrate its `client/overrides/` copies to the new owners. The page names and URLs stay the same.
+
+| Ejected pages                                                                       | New owner                                      |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `settingsDefaultAccess`, `settingsDefaultAccessCreate`, `settingsDefaultAccessEdit` | `@nocobase/app-plugin-authz-default-access`    |
+| `settingsSharingRules`                                                              | `@nocobase/app-plugin-authz-sharing-rules`     |
+| `settingsRestrictionRules`                                                          | `@nocobase/app-plugin-authz-restriction-rules` |
+
+Back up the old copies, eject the affected pages from the new owners and merge the application's customizations into the fresh copies. Keep the new origin headers. Remove the obsolete copies and run `pnpm nocobase plugin eject --sync` to regenerate the override registrations.
+
+Run the authorization migrations to convert legacy grants and stored user rules. Preserve rule selections and unknown catalog values. Do not reseed rules or default missing selections to all records.
+
+Verify page grants (`settings.defaultAccess`, `settings.sharingRules` and `settings.restrictionRules`) separately from the corresponding `authorization.*` resource actions (`view`, `create`, `edit` and `delete`). Rule administration requires a signed-in person. Remove custom calls to the two obsolete Default access subject endpoints. Only sharing and restriction rules use subject pickers.
 
 ## Standard process management source upgrades
 

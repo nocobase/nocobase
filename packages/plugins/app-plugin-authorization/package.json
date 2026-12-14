@@ -24,11 +24,6 @@
         "settingsRoles": "client/settings/roles.tsx",
         "settingsRoleCreate": "client/settings/role-form.tsx",
         "settingsRoleEdit": "client/settings/role-form.tsx",
-        "settingsDefaultAccess": "client/settings/data-rules.tsx",
-        "settingsDefaultAccessCreate": "client/settings/default-access-form.tsx",
-        "settingsDefaultAccessEdit": "client/settings/default-access-form.tsx",
-        "settingsSharingRules": "client/settings/data-rules.tsx",
-        "settingsRestrictionRules": "client/settings/data-rules.tsx",
         "settingsPermissionCheck": "client/settings/permission-check.tsx"
       },
       "server": {
