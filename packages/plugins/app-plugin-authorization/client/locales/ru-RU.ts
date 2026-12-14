@@ -29,7 +29,9 @@ const ruRU: LocaleResource<typeof enUS> = {
       confirmDisable_many: settings.permissionEditor.confirmDisable_other,
       noticeScopeReset_few: settings.permissionEditor.noticeScopeReset_other,
       noticeScopeReset_many: settings.permissionEditor.noticeScopeReset_other,
+      noticeStaysOff_few: settings.permissionEditor.noticeStaysOff_other,
       noticeTurnOnFirst_few: settings.permissionEditor.noticeTurnOnFirst_other,
+      noticeStaysOff_many: settings.permissionEditor.noticeStaysOff_other,
       noticeTurnOnFirst_many: settings.permissionEditor.noticeTurnOnFirst_other,
       noticeManagedRequirement_few:
         settings.permissionEditor.noticeManagedRequirement_other,

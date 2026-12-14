@@ -453,19 +453,29 @@ describe('the role permission editor', () => {
       { id: 'orders/delete', label: 'Delete', risk: 'high' },
     ],
   };
+  const users: PermissionObject = {
+    id: 'resource:users',
+    label: 'Users',
+    actions: [
+      { id: 'users/view', label: 'View users', view: true, risk: 'sensitive' },
+      { id: 'users/create', label: 'Create users', requires: ['users/view'] },
+      { id: 'users/edit', label: 'Edit users', requires: ['users/view'] },
+    ],
+  };
   function Editor(props: {
     readonly initial: PermissionValue;
     readonly settings?: readonly PermissionSettingsPage[];
     readonly menus?: readonly PermissionMenuNode[];
     readonly menuDefaults?: Readonly<Record<string, readonly string[]>>;
     readonly tab?: 'menus' | 'objects' | 'settings';
+    readonly objects?: readonly PermissionObject[];
   }) {
     const [value, setValue] = useState(props.initial);
     return (
       <PermissionEditor
         menus={props.menus ?? []}
         menuDefaults={props.menuDefaults}
-        objects={[orders]}
+        objects={props.objects ?? [orders]}
         settings={props.settings}
         value={value}
         onChange={setValue}
@@ -770,5 +780,131 @@ describe('the role permission editor', () => {
     expect(
       screen.getByRole('tab', { name: 'Business operations' }),
     ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('selects a whole group from a search, with what each of its pages opens with', async () => {
+    const user = userEvent.setup();
+    const clients: PermissionObject = {
+      id: 'resource:clients',
+      label: 'Clients',
+      actions: [{ id: 'clients/view', label: 'View clients', view: true }],
+    };
+    render(
+      <Editor
+        tab='menus'
+        objects={[orders, clients]}
+        initial={{ menus: [], grants: {} }}
+        menus={[
+          {
+            id: 'group:menu-pages',
+            label: 'Menu pages',
+            children: [
+              {
+                id: 'menu:orders',
+                label: 'Order list',
+                uses: { primary: ['resource:orders'] },
+              },
+              {
+                id: 'menu:clients',
+                label: 'Clients',
+                uses: { primary: ['resource:clients'] },
+              },
+            ],
+          },
+        ]}
+        menuDefaults={{
+          'menu:orders': ['orders/view'],
+          'menu:clients': ['clients/view'],
+        }}
+      />,
+    );
+    const search = screen.getByRole('textbox', { name: 'Search this tab' });
+    await user.type(search, 'Order');
+    expect(screen.queryByRole('checkbox', { name: 'Clients' })).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: 'Menu pages' }));
+    await user.clear(search);
+    expect(screen.getByRole('checkbox', { name: 'Clients' })).toBeChecked();
+    // Both pages open with their View, so neither opens empty.
+    expect(screen.queryByText('Opens empty')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Clients' }));
+    await user.type(search, 'Order');
+    // The narrowed group still reads the menus the search hides.
+    expect(
+      screen.getByRole('checkbox', { name: 'Menu pages' }),
+    ).toHaveAttribute('aria-checked', 'mixed');
+  });
+
+  it('says once what a whole module needs first, and turns it on in one click', async () => {
+    const user = userEvent.setup();
+    render(<Editor objects={[users]} initial={{ menus: [], grants: {} }} />);
+    await user.click(
+      screen.getByRole('checkbox', { name: 'All operations on Users' }),
+    );
+    const toast = screen.getByRole('status');
+    expect(toast).toHaveTextContent(
+      'Create users and Edit users stay off. Turn on View users first: it is never turned on automatically.',
+    );
+    await user.click(
+      within(toast).getByRole('button', { name: 'Turn on “View users”' }),
+    );
+    expect(screen.getByRole('checkbox', { name: 'View users' })).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Create users' }),
+    ).not.toBeChecked();
+  });
+
+  it('unfolds the group of the module a page jumps to', async () => {
+    const user = userEvent.setup();
+    render(
+      <Editor
+        tab='objects'
+        objects={[
+          { ...orders, group: 'Sales' },
+          { ...users, group: 'Accounts' },
+        ]}
+        initial={{ menus: ['menu:orders'], grants: { 'orders/view': {} } }}
+        menus={[
+          {
+            id: 'menu:orders',
+            label: 'Order list',
+            uses: { primary: ['resource:orders'] },
+          },
+        ]}
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Show or hide Sales' }),
+    );
+    expect(screen.queryByRole('region', { name: 'Orders' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Page access' }));
+    await user.click(screen.getByRole('button', { name: /Adjust operations/ }));
+    expect(screen.getByRole('region', { name: 'Orders' })).toBeVisible();
+  });
+
+  it('offers each View a page misses, naming its object', async () => {
+    const user = userEvent.setup();
+    render(
+      <Editor
+        tab='menus'
+        objects={[orders, users]}
+        initial={{ menus: ['menu:desk'], grants: {} }}
+        menus={[
+          {
+            id: 'menu:desk',
+            label: 'Service desk',
+            uses: { primary: ['resource:orders', 'resource:users'] },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText('Opens empty')).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Turn on “Orders · View”' }),
+    );
+    expect(screen.getByText('Opens empty')).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Turn on “View users”' }),
+    );
+    expect(screen.queryByText('Opens empty')).not.toBeInTheDocument();
   });
 });

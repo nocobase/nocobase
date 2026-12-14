@@ -450,15 +450,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     noticeScopeReset_other:
       '查看已收窄，{{actions}}已改回和查看一样（{{view}}）。',
     noticeAutoEnabled: '已同时开启它依赖的{{actions}}。',
-    noticeStaysOff: '{{action}}保持关闭。',
-    noticeTurnOnFirst_one:
-      '它依赖{{actions}}，这类权限不会自动开启，请先开启。',
-    noticeTurnOnFirst_other:
-      '它依赖{{actions}}，这类权限不会自动开启，请先开启。',
+    noticeStaysOff_one: '{{actions}}保持关闭。',
+    noticeStaysOff_other: '{{actions}}保持关闭。',
+    noticeTurnOnFirst_one: '需先开启{{actions}}，这类权限不会自动开启。',
+    noticeTurnOnFirst_other: '需先开启{{actions}}，这类权限不会自动开启。',
     noticeManagedRequirement_one:
-      '它依赖{{actions}}，这些由应用管理，无法在这里开启。',
+      '依赖的{{actions}}由应用管理，无法在这里开启。',
     noticeManagedRequirement_other:
-      '它依赖{{actions}}，这些由应用管理，无法在这里开启。',
+      '依赖的{{actions}}由应用管理，无法在这里开启。',
     noticeManagedDependent_one:
       '没有关闭任何操作：由应用管理的{{actions}}依赖它。',
     noticeManagedDependent_other:
@@ -479,7 +478,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     searchSettings: '搜索设置页面或操作',
     settingsVisible: '成员在系统设置里能看到：{{pages}}。',
     settingsNoneVisible:
-      '这个角色在系统设置里看不到任何页面。勾选「进入页面」即可开放。',
+      '这个角色在系统设置里看不到任何页面。打开「进入页面」即可开放。',
     publicPage: '所有人可见',
     searchPages: '搜索页面',
     onlyChecked: '只看已勾选',

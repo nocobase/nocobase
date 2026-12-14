@@ -87,6 +87,7 @@ import {
   isMenuToggleable,
   menuCheckState,
   menuWarnings,
+  mergeNotices,
   narrowerOptions,
   objectStatus,
   orderedActions,
@@ -104,6 +105,7 @@ import {
   type PermissionChange,
   type PermissionGrants,
   type PermissionMenuNode,
+  type PermissionMenuWarning,
   type PermissionNotice,
   type PermissionObject,
   type PermissionPageGap,
@@ -425,12 +427,12 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
         ? `Also turned on ${list(notice.actions)}, which this needs.`
         : notice.kind === 'missing-requirement'
           ? [
-              `${notice.action} stays off.`,
+              `${list(notice.blocked)} ${notice.blocked.length === 1 ? 'stays' : 'stay'} off.`,
               notice.actions.length
-                ? `It needs ${list(notice.actions)}, which ${notice.actions.length === 1 ? 'is' : 'are'} never turned on automatically. Turn ${notice.actions.length === 1 ? 'it' : 'them'} on first.`
+                ? `Turn on ${list(notice.actions)} first: ${notice.actions.length === 1 ? 'it is' : 'they are'} never turned on automatically.`
                 : '',
               notice.managed.length
-                ? `It needs ${list(notice.managed)}, which ${notice.managed.length === 1 ? 'is' : 'are'} managed by the application and cannot be turned on here.`
+                ? `${list(notice.managed)} ${notice.managed.length === 1 ? 'is' : 'are'} managed by the application and cannot be turned on here.`
                 : '',
             ]
               .filter(Boolean)
@@ -663,7 +665,13 @@ const OBJECT_ROW =
  * module, page and actions, once its list is wide.
  */
 const SETTINGS_ROW =
-  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[minmax(8rem,11rem)_4.5rem_minmax(0,1fr)]';
+  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[8rem_3.5rem_minmax(0,1fr)] @min-[40rem]/list:gap-x-3 @min-[50rem]/list:grid-cols-[11rem_4rem_minmax(0,1fr)] @min-[50rem]/list:gap-x-4';
+/**
+ * The operations of a settings module: four aligned columns from a list as wide as a tablet, three-column rows
+ * included, two on a phone.
+ */
+const OPERATION_GRID =
+  'grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-1.5 @min-[30rem]/list:grid-cols-4';
 /** The cell under or beside a module: its operations and the lines about them, aligned with the module's title. */
 const ROW_BODY =
   'col-span-full grid min-w-0 content-start gap-2 pl-6.5 @min-[40rem]/list:col-span-1 @min-[40rem]/list:pl-0';
@@ -1102,9 +1110,12 @@ function labelWidth(text: string): number {
   return width;
 }
 
-/** An action whose name and risk tag would not fit one column of the settings grid takes two. */
+/**
+ * An action whose name and risk tag would not fit one column of the settings grid takes two: five CJK characters or
+ * ten Latin ones, a risk tag counting as two more characters.
+ */
 function wideAction(action: PermissionAction): boolean {
-  return labelWidth(action.label) + (action.risk ? 8 : 0) > 16;
+  return labelWidth(action.label) + (action.risk ? 4 : 0) >= 10;
 }
 
 /** The order of actions in a settings row: View, then ordinary, sensitive and high-risk ones, each as declared. */
@@ -1166,6 +1177,7 @@ function MenuRows({
   readOnly,
   labels,
   idPrefix,
+  source,
   empty,
   flash,
   collapsed,
@@ -1184,8 +1196,10 @@ function MenuRows({
   readonly readOnly: boolean;
   readonly labels: PermissionEditorLabels;
   readonly idPrefix: string;
-  /** Checked menus that would open empty, with the View that fixes each. */
-  readonly empty: ReadonlyMap<string, PermissionAction>;
+  /** Every menu by id, as declared: a group a search narrowed still checks, and shows, all its menus. */
+  readonly source: ReadonlyMap<string, PermissionMenuNode>;
+  /** Checked menus that would open empty, with each object they cannot view and the action that fixes it. */
+  readonly empty: ReadonlyMap<string, readonly PermissionMenuWarning[]>;
   readonly flash: MenuFlash | undefined;
   /** Groups folded away; a search unfolds every group it keeps. */
   readonly collapsed: ReadonlySet<string>;
@@ -1202,7 +1216,8 @@ function MenuRows({
     <>
       {nodes.map((node) => {
         const group = Boolean(node.children?.length);
-        const state = menuCheckState(node, value);
+        const whole = source.get(node.id) ?? node;
+        const state = menuCheckState(whole, value);
         const controlId = `${idPrefix}-${node.id}`;
         const uses = [
           ...(node.uses?.primary ?? []),
@@ -1213,7 +1228,7 @@ function MenuRows({
         const count = group
           ? undefined
           : menuActionCount(node, objects, value.grants);
-        const emptyView = empty.get(node.id);
+        const missing = empty.get(node.id) ?? [];
         const folded = group && collapsed.has(node.id);
         const checkbox = (
           <Checkbox
@@ -1222,7 +1237,7 @@ function MenuRows({
             // A public page opens for everyone: it shows checked, and cannot be changed.
             checked={state === 'checked'}
             indeterminate={state === 'mixed'}
-            disabled={readOnly || !isMenuToggleable(node)}
+            disabled={readOnly || !isMenuToggleable(whole)}
             className={SELECT_BOX}
             onCheckedChange={(checked: boolean) =>
               onCheck(node, state === 'mixed' ? true : checked)
@@ -1276,7 +1291,7 @@ function MenuRows({
                         {labels.publicPage}
                       </span>
                     )}
-                    {emptyView && (
+                    {missing.length > 0 && (
                       <>
                         <span
                           data-slot='permission-menu-empty'
@@ -1284,11 +1299,23 @@ function MenuRows({
                         >
                           {labels.opensEmpty}
                         </span>
-                        {!readOnly && (
-                          <HintAction onClick={() => onTurnOn(emptyView)}>
-                            {labels.openView(emptyView.label)}
-                          </HintAction>
-                        )}
+                        {!readOnly &&
+                          missing.map((warning) => (
+                            <HintAction
+                              key={warning.action.id}
+                              onClick={() => onTurnOn(warning.action)}
+                            >
+                              {labels.openView(
+                                // Several objects missing: each fix names its object.
+                                missing.length > 1 &&
+                                  !warning.action.label.includes(
+                                    warning.object.label,
+                                  )
+                                  ? `${warning.object.label} · ${warning.action.label}`
+                                  : warning.action.label,
+                              )}
+                            </HintAction>
+                          ))}
                       </>
                     )}
                     {!group && node.opensWith && (
@@ -1388,6 +1415,7 @@ function MenuRows({
                 readOnly={readOnly}
                 labels={labels}
                 idPrefix={idPrefix}
+                source={source}
                 empty={empty}
                 flash={flash}
                 collapsed={collapsed}
@@ -1471,6 +1499,8 @@ interface PendingRisk {
 interface Toast {
   readonly messages: readonly string[];
   readonly undo?: PermissionValue | undefined;
+  /** Requirements that are never turned on automatically, each offered as one click that turns it on. */
+  readonly fixes?: readonly string[];
 }
 
 const FILTERS: readonly PermissionFilter[] = [
@@ -1575,9 +1605,23 @@ export function PermissionEditor({
     [objects, settings],
   );
   const warnings = menuWarnings(menus, objects, value);
-  const emptyMenus = new Map(
-    warnings.map((warning) => [warning.menu.id, warning.action] as const),
-  );
+  const emptyMenus = new Map<string, PermissionMenuWarning[]>();
+  for (const warning of warnings)
+    emptyMenus.set(warning.menu.id, [
+      ...(emptyMenus.get(warning.menu.id) ?? []),
+      warning,
+    ]);
+  const menuIndex = useMemo(() => {
+    const index = new Map<string, PermissionMenuNode>();
+    const walk = (nodes: readonly PermissionMenuNode[]): void => {
+      for (const node of nodes) {
+        index.set(node.id, node);
+        if (node.children) walk(node.children);
+      }
+    };
+    walk(menus);
+    return index;
+  }, [menus]);
   const gaps = pageAccessGaps(menus, objects, value);
   const hintsOf = (objectId: string): readonly PermissionObjectHint[] =>
     objectHints?.[objectId] ?? [];
@@ -1592,12 +1636,25 @@ export function PermissionEditor({
     const first = page.objects[0];
     return first ? (viewActionOf(first) ?? first.actions[0]) : undefined;
   };
-  /** Shows an object in Business operations, clearing what would hide it, before the focus moves to it. */
-  const reveal = (): void => {
+  // Objects are grouped only while the application names more than one group; then the ungrouped ones form Other.
+  const grouped =
+    new Set(objects.flatMap((object) => (object.group ? [object.group] : [])))
+      .size > 1;
+  const groupOf = (object: PermissionObject): string =>
+    grouped ? (object.group ?? words.otherGroup) : '';
+  /** Shows an object in Business operations, clearing what would hide it and unfolding its group, before the focus moves to it. */
+  const reveal = (object: PermissionObject): void => {
     setQuery('');
     setFilter('all');
     setToast(undefined);
     setPending(undefined);
+    setCollapsedGroups((current) => {
+      const key = `objects:${groupOf(object)}`;
+      if (!current.has(key)) return current;
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
   };
   const focusObject = (objectId: string): void => {
     requestAnimationFrame(() => {
@@ -1641,22 +1698,34 @@ export function PermissionEditor({
         ),
       ),
     ];
-    const merged = changeNotices.some(
-      (notice) => notice.kind === 'auto-enabled',
-    )
-      ? [
-          ...changeNotices.filter((notice) => notice.kind !== 'auto-enabled'),
-          { kind: 'auto-enabled', actions: turnedOn } as PermissionNotice,
-        ]
-      : changeNotices;
+    // Actions kept off for the same requirement, too.
+    const merged = mergeNotices(
+      changeNotices.some((notice) => notice.kind === 'auto-enabled')
+        ? [
+            ...changeNotices.filter((notice) => notice.kind !== 'auto-enabled'),
+            { kind: 'auto-enabled', actions: turnedOn },
+          ]
+        : changeNotices,
+    );
     const messages = [...new Set([...extra, ...merged.map(words.notice)])];
+    const fixes = [
+      ...new Set(
+        merged.flatMap((notice) =>
+          notice.kind === 'missing-requirement' ? notice.ids : [],
+        ),
+      ),
+    ];
     const changedOthers =
       extra.length > 0 ||
       changeNotices.some((notice) => notice.kind === 'auto-enabled');
     setShown({ value, expected: next });
     setToast(
       messages.length
-        ? { messages, ...(changedOthers ? { undo: undoTo } : {}) }
+        ? {
+            messages,
+            ...(changedOthers ? { undo: undoTo } : {}),
+            ...(fixes.length ? { fixes } : {}),
+          }
         : undefined,
     );
     setPending(undefined);
@@ -1788,7 +1857,9 @@ export function PermissionEditor({
         : [],
     );
   };
-  const check = (node: PermissionMenuNode, checked: boolean): void => {
+  const check = (shown: PermissionMenuNode, checked: boolean): void => {
+    // A group a search narrowed checks all its menus, and turns on what each of them opens with.
+    const node = menuIndex.get(shown.id) ?? shown;
     if (readOnly || node.public || !isMenuToggleable(node)) return;
     const next = setMenuChecked(menus, value, node.id, checked);
     // Checking a page turns on the operations it opens with, so it does not open empty.
@@ -1828,8 +1899,9 @@ export function PermissionEditor({
     commitValue(next, []);
   };
   const openObject = (objectId: string): void => {
-    if (!objects.some((object) => object.id === objectId)) return;
-    reveal();
+    const object = objects.find((item) => item.id === objectId);
+    if (!object) return;
+    reveal(object);
     setRequestedTab('objects');
     setFlash(undefined);
     focusObject(objectId);
@@ -1837,7 +1909,7 @@ export function PermissionEditor({
   const openAction = (actionId: string): void => {
     const found = findAction(allObjects, actionId);
     if (!found) return;
-    reveal();
+    reveal(found.object);
     setRequestedTab('objects');
     focusObject(found.object.id);
   };
@@ -1913,7 +1985,23 @@ export function PermissionEditor({
               </span>
             ))}
           </div>
-          <div className='flex shrink-0 items-center gap-1.5'>
+          <div className='flex shrink-0 flex-wrap items-center gap-1.5'>
+            {!readOnly &&
+              toast.fixes?.map((fix) => {
+                const found = findAction(allObjects, fix);
+                return found ? (
+                  <Button
+                    key={fix}
+                    type='button'
+                    variant='outline'
+                    size='xs'
+                    data-slot='permission-toast-fix'
+                    onClick={() => toggle(found.action, true)}
+                  >
+                    {words.openView(found.action.label)}
+                  </Button>
+                ) : null;
+              })}
             {toast.undo && !readOnly && (
               <Button
                 type='button'
@@ -2066,6 +2154,7 @@ export function PermissionEditor({
               readOnly={readOnly}
               labels={words}
               idPrefix={`${id}-menu`}
+              source={menuIndex}
               empty={emptyMenus}
               flash={flash}
               onCheck={check}
@@ -2432,24 +2521,16 @@ export function PermissionEditor({
         )}
         <div className={ROW_BODY}>
           {named.length > 0 && (
-            <div className='@container/ops min-w-0'>
-              <ul
-                data-slot='permission-actions'
-                className='grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-1.5 @min-[30rem]/ops:grid-cols-4'
-              >
-                {named.map(({ object, action }) => (
-                  <li
-                    key={action.id}
-                    className={cn(
-                      'min-w-0',
-                      wideAction(action) && 'col-span-2',
-                    )}
-                  >
-                    {operationItem(object, action)}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul data-slot='permission-actions' className={OPERATION_GRID}>
+              {named.map(({ object, action }) => (
+                <li
+                  key={action.id}
+                  className={cn('min-w-0', wideAction(action) && 'col-span-2')}
+                >
+                  {operationItem(object, action)}
+                </li>
+              ))}
+            </ul>
           )}
           {access === 'warn' && entry && (
             <InlineHint
@@ -2608,12 +2689,6 @@ export function PermissionEditor({
       (filter !== 'risky' || objectRisky(object)) &&
       (filter !== 'warnings' || objectWarned(object)),
   );
-  // Objects are grouped only while the application names more than one group; then the ungrouped ones form Other.
-  const grouped =
-    new Set(objects.flatMap((object) => (object.group ? [object.group] : [])))
-      .size > 1;
-  const groupOf = (object: PermissionObject): string =>
-    grouped ? (object.group ?? words.otherGroup) : '';
   const groups = [...new Set(shownObjects.map(groupOf))].sort(
     (left, right) =>
       Number(left === words.otherGroup) - Number(right === words.otherGroup),

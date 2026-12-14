@@ -468,15 +468,16 @@ const settings = {
     noticeScopeReset_other:
       '{{actions}} now follow the view scope ({{view}}) again.',
     noticeAutoEnabled: 'Also turned on {{actions}}, which this needs.',
-    noticeStaysOff: '{{action}} stays off.',
+    noticeStaysOff_one: '{{actions}} stays off.',
+    noticeStaysOff_other: '{{actions}} stay off.',
     noticeTurnOnFirst_one:
-      'It needs {{actions}}, which is never turned on automatically. Turn it on first.',
+      'Turn on {{actions}} first: it is never turned on automatically.',
     noticeTurnOnFirst_other:
-      'It needs {{actions}}, which are never turned on automatically. Turn them on first.',
+      'Turn on {{actions}} first: they are never turned on automatically.',
     noticeManagedRequirement_one:
-      'It needs {{actions}}, which is managed by the application and cannot be turned on here.',
+      '{{actions}} is managed by the application and cannot be turned on here.',
     noticeManagedRequirement_other:
-      'It needs {{actions}}, which are managed by the application and cannot be turned on here.',
+      '{{actions}} are managed by the application and cannot be turned on here.',
     noticeManagedDependent_one:
       'Nothing was turned off: {{actions}} is managed by the application and needs it.',
     noticeManagedDependent_other:
@@ -497,7 +498,7 @@ const settings = {
     searchSettings: 'Search settings pages or operations',
     settingsVisible: 'This role sees in System settings: {{pages}}.',
     settingsNoneVisible:
-      'This role sees no System settings pages. Check Page access to show one.',
+      'This role sees no System settings pages. Turn on Enter page to show one.',
     publicPage: 'Everyone',
     searchPages: 'Search pages',
     onlyChecked: 'Only checked',

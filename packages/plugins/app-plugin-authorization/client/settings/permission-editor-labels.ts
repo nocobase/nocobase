@@ -126,7 +126,10 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
             return k('noticeAutoEnabled', { actions: list(notice.actions) });
           case 'missing-requirement':
             return [
-              k('noticeStaysOff', { action: notice.action }),
+              k('noticeStaysOff', {
+                actions: list(notice.blocked),
+                count: notice.blocked.length,
+              }),
               notice.actions.length
                 ? k('noticeTurnOnFirst', {
                     actions: list(notice.actions),

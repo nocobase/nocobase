@@ -25,6 +25,7 @@ const frFR: LocaleResource<typeof enUS> = {
       ...settings.permissionEditor,
       confirmDisable_many: settings.permissionEditor.confirmDisable_other,
       noticeScopeReset_many: settings.permissionEditor.noticeScopeReset_other,
+      noticeStaysOff_many: settings.permissionEditor.noticeStaysOff_other,
       noticeTurnOnFirst_many: settings.permissionEditor.noticeTurnOnFirst_other,
       noticeManagedRequirement_many:
         settings.permissionEditor.noticeManagedRequirement_other,
