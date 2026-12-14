@@ -6,7 +6,7 @@
  * filters.
  */
 import { Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Button } from '#components/ui/button';
@@ -96,9 +96,22 @@ function Workspace(): ReactElement {
   const [params, setParams] = useSearchParams();
   const filters = filtersOf(params);
   const browsing = isBrowsing(filters);
-  // The search box answers at once; the address follows it.
+  // The search box answers at once and the address follows it; only a change the box did not make, such as a reset,
+  // going back or another tab's link, is copied back into it.
   const [query, setQuery] = useState(filters.query);
-  useEffect(() => setQuery(filters.query), [filters.query]);
+  // The values the box wrote that the address has not caught up with, oldest first: typing outpaces the address, so
+  // an older value can arrive after a newer one was typed and must not replace it.
+  const written = useRef<string[]>([filters.query]);
+  const write = (value: string) => written.current.push(value);
+  useEffect(() => {
+    const index = written.current.lastIndexOf(filters.query);
+    if (index >= 0) {
+      written.current = written.current.slice(index);
+      return;
+    }
+    written.current = [filters.query];
+    setQuery(filters.query);
+  }, [filters.query]);
   const categories = useMemo(
     () => buildCategories(items, meta, registry, canEdit),
     [items, meta, registry, canEdit],
@@ -145,8 +158,10 @@ function Workspace(): ReactElement {
   const selected =
     sections.find((section) => section.key === requested) ?? sections[0];
 
-  const setFilters = (next: ItemFilters) =>
+  const setFilters = (next: ItemFilters) => {
+    write(next.query);
     setParams((previous) => withFilters(previous, next), { replace: true });
+  };
   const openSection = (section: string, keepFilters: boolean) =>
     setParams(
       (previous) => {
@@ -273,8 +288,18 @@ function Workspace(): ReactElement {
               placeholder={t('filters.search')}
               value={query}
               onChange={(event) => {
-                setQuery(event.target.value);
-                setFilters({ ...filters, query: event.target.value });
+                const next = event.target.value;
+                setQuery(next);
+                write(next);
+                setParams(
+                  (previous) => {
+                    return withFilters(previous, {
+                      ...filtersOf(previous),
+                      query: next,
+                    });
+                  },
+                  { replace: true },
+                );
               }}
             />
             {query && (

@@ -9,6 +9,8 @@ const enUS = {
   },
   common: { close: 'Close', loading: 'Loading' },
   workspace: {
+    entryDiscard:
+      'What you entered in this form has not been saved and will be lost.',
     summary:
       'Manage runtime settings, see where each value comes from and keep instances in step.',
     help: 'How values combine',

@@ -8,6 +8,8 @@ const deDE: ConfigClientResource = {
   },
   common: { close: 'Schließen', loading: 'Wird geladen' },
   workspace: {
+    entryDiscard:
+      'Ihre Eingaben in diesem Formular sind nicht gespeichert und gehen verloren.',
     summary:
       'Laufzeiteinstellungen verwalten, die Herkunft jedes Werts sehen und Instanzen synchron halten.',
     help: 'Wie Werte kombiniert werden',

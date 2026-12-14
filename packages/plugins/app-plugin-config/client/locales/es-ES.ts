@@ -8,6 +8,8 @@ const esES: ConfigClientResource = {
   },
   common: { close: 'Cerrar', loading: 'Cargando' },
   workspace: {
+    entryDiscard:
+      'Lo que has introducido en este formulario no se ha guardado y se perderá.',
     summary:
       'Gestiona los ajustes de ejecución, consulta el origen de cada valor y mantén las instancias sincronizadas.',
     help: 'Cómo se combinan los valores',

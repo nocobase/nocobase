@@ -11,8 +11,7 @@ import type {
 } from '@nocobase/app-client/config';
 import {
   AlertTriangle,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
   Eye,
   KeyRound,
   Lock,
@@ -21,6 +20,12 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
+import {
+  UnsavedChangesContext,
+  useGuardedClose,
+  useUnsavedChanges,
+  useUnsavedChangesGuard,
+} from '@nocobase/app-client';
 import {
   Suspense,
   useEffect,
@@ -33,9 +38,29 @@ import {
   type ReactNode,
 } from 'react';
 
+import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
-import { Badge } from '#components/ui/badge';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 import {
   Dialog,
   DialogContent,
@@ -44,7 +69,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#components/ui/dialog';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '#components/ui/field';
 import { Input } from '#components/ui/input';
+import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 
@@ -69,13 +110,9 @@ import {
   isBootstrapGroup,
   type NamedEntry,
 } from './model.js';
+import { CopyCommand } from './copy-command.js';
 import { groupTitle, lazyComponent, variantTitle } from './labels.js';
 import { useConfigShell, type ConfigShell } from './shell.js';
-
-const selectClass =
-  'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30';
-
-const amber = 'border-amber-500/40 text-amber-700 dark:text-amber-400';
 
 /** Why an entry is shown read-only, or `undefined` when the caller may change it. */
 function lockOf(
@@ -120,51 +157,59 @@ export function NamedEntriesCard({
           : (defaultItem.pendingValue ?? defaultItem.value)
       : undefined;
   return (
-    <section
+    <Card
       data-group={group.path}
       aria-label={groupTitle(shell, group)}
-      className='overflow-hidden rounded-lg border'
+      role='region'
+      className='gap-0 py-0'
     >
-      <header className='flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2 sm:px-4'>
-        <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-          <h3 className='text-sm font-semibold'>{groupTitle(shell, group)}</h3>
-          <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
+      <CardHeader className='border-b py-3'>
+        <CardTitle className='flex flex-wrap items-center gap-1.5 text-sm font-semibold'>
+          <h3>{groupTitle(shell, group)}</h3>
+          <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-normal text-muted-foreground'>
             {group.path}.*
           </code>
-          <Badge variant='outline' className='text-muted-foreground'>
+          <StatusBadge>
             {t('entries.count', { count: entries.length })}
-          </Badge>
+          </StatusBadge>
           {group.apply !== 'live' && (
-            <Badge variant='outline' className='text-muted-foreground'>
+            <StatusBadge>
               {group.apply === 'restart-all'
                 ? t('item.needsRestartAll')
                 : t('item.needsRestart')}
-            </Badge>
+            </StatusBadge>
           )}
           {groupLock && (
-            <Badge variant='outline' className='text-muted-foreground'>
+            <StatusBadge>
               <Lock aria-hidden />
               {groupLock === 'noPermission' || groupLock === 'storeDisabled'
                 ? t('entries.readOnly')
                 : t('entries.readOnlyFile')}
-            </Badge>
+            </StatusBadge>
           )}
-        </div>
+        </CardTitle>
         {!groupLock && (
-          // Outline, so the page's one primary action stays the restart banner's (one primary per view).
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            onClick={() => setDialog({ mode: 'add' })}
-          >
-            <Plus aria-hidden />
-            {t('entries.add')}
-          </Button>
+          <CardDescription className='text-xs'>
+            {t('workspace.entriesNote')}
+          </CardDescription>
         )}
-      </header>
+        {!groupLock && (
+          <CardAction>
+            {/* Outline, so the page's one primary action stays the restart banner's (one primary per view). */}
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              onClick={() => setDialog({ mode: 'add' })}
+            >
+              <Plus aria-hidden />
+              {t('entries.add')}
+            </Button>
+          </CardAction>
+        )}
+      </CardHeader>
       {entries.length === 0 ? (
-        <p className='px-3 py-6 text-center text-sm text-muted-foreground sm:px-4'>
+        <p className='px-4 py-6 text-center text-sm text-muted-foreground'>
           {groupLock ? t('entries.empty') : t('entries.emptyWritable')}
         </p>
       ) : (
@@ -187,7 +232,7 @@ export function NamedEntriesCard({
         open={dialog !== undefined}
         onOpenChange={(open) => !open && setDialog(undefined)}
       />
-    </section>
+    </Card>
   );
 }
 
@@ -239,13 +284,13 @@ function EntryRow({
   return (
     <li
       data-entry={entry.path}
-      className='flex flex-col gap-2 border-b px-3 py-2.5 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:px-4'
+      className='flex flex-col gap-2 border-b px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between'
     >
       <div className='flex min-w-0 items-start gap-2.5'>
         {Icon && (
           <span
             aria-hidden
-            className='flex size-8 shrink-0 items-center justify-center rounded-md border bg-background'
+            className='flex size-8 shrink-0 items-center justify-center rounded-md border bg-card'
           >
             <Icon className='size-4' />
           </span>
@@ -257,35 +302,33 @@ function EntryRow({
             >
               {entry.name}
             </span>
-            <Badge variant='outline'>
+            <StatusBadge>
               {variantTitle(shell, group, entry.variant)}
-            </Badge>
+            </StatusBadge>
             {isDefault && (
-              <Badge variant='secondary'>{t('entries.currentDefault')}</Badge>
+              <StatusBadge tone='info'>
+                {t('entries.currentDefault')}
+              </StatusBadge>
             )}
             {entry.protected ? (
-              <Badge variant='outline' className='text-muted-foreground'>
+              <StatusBadge>
                 <Lock aria-hidden />
                 {t('entries.protected')}
-              </Badge>
+              </StatusBadge>
             ) : entry.stored ? (
-              <Badge variant='secondary'>{t('item.source.store')}</Badge>
+              <StatusBadge tone='info'>{t('item.source.store')}</StatusBadge>
             ) : entry.baseSourceName ? (
-              <Badge variant='outline'>{entry.baseSourceName}</Badge>
+              <StatusBadge>{entry.baseSourceName}</StatusBadge>
             ) : (
-              <Badge variant='outline' className='text-muted-foreground'>
-                {t('item.source.defaults')}
-              </Badge>
+              <StatusBadge>{t('item.source.defaults')}</StatusBadge>
             )}
             {entry.removing ? (
-              <Badge variant='outline' className={amber}>
-                {t('entries.removing')}
-              </Badge>
+              <StatusBadge tone='warning'>{t('entries.removing')}</StatusBadge>
             ) : (
               pending && (
-                <Badge variant='outline' className={amber}>
+                <StatusBadge tone='warning'>
                   {t('item.pendingRestart')}
-                </Badge>
+                </StatusBadge>
               )
             )}
           </div>
@@ -356,9 +399,12 @@ export function EntryDialog({
   const lock = lockOf(shell, group, entry);
   // While a write is being stored the dialog stays open, so what it reports is not lost.
   const [saving, setSaving] = useState(false);
+  // Closing a form with unsaved input asks first, by Escape, the backdrop, × and Cancel alike.
+  const guard = useUnsavedChangesGuard();
+  const close = useGuardedClose(guard, () => onOpenChange(false));
   const changeOpen = (next: boolean) => {
-    if (!next && saving) return;
-    onOpenChange(next);
+    if (next) onOpenChange(true);
+    else if (!saving) close();
   };
   // A dialog asked to change what the caller cannot change shows it instead.
   const effective =
@@ -367,6 +413,20 @@ export function EntryDialog({
         ? 'view'
         : mode
       : 'view';
+  if (effective === 'remove')
+    return (
+      <AlertDialog open={open} onOpenChange={changeOpen}>
+        {open && (
+          <AlertDialogContent className='sm:max-w-md'>
+            <EntryRemove
+              entry={entry!}
+              onSaving={setSaving}
+              onClose={() => onOpenChange(false)}
+            />
+          </AlertDialogContent>
+        )}
+      </AlertDialog>
+    );
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       {open && (
@@ -382,22 +442,49 @@ export function EntryDialog({
               lock={lock}
               onClose={() => onOpenChange(false)}
             />
-          ) : effective === 'remove' ? (
-            <EntryRemove
-              entry={entry!}
-              onSaving={setSaving}
-              onClose={() => onOpenChange(false)}
-            />
           ) : (
-            <EntryForm
-              group={group}
-              entry={effective === 'edit' ? entry : undefined}
-              onSaving={setSaving}
-              onClose={() => onOpenChange(false)}
-            />
+            <UnsavedChangesContext.Provider value={guard.scope}>
+              <EntryForm
+                group={group}
+                entry={effective === 'edit' ? entry : undefined}
+                onSaving={setSaving}
+                onClose={close}
+              />
+            </UnsavedChangesContext.Provider>
           )}
         </DialogContent>
       )}
+      <AlertDialog
+        open={guard.asking}
+        onOpenChange={(next) => !next && guard.answer(false)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {shell.t('workspace.leaveTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {shell.t('workspace.entryDiscard')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              type='button'
+              variant='outline'
+              onClick={() => guard.answer(false)}
+            >
+              {shell.t('workspace.stay')}
+            </Button>
+            <Button
+              type='button'
+              variant='destructive'
+              onClick={() => guard.answer(true)}
+            >
+              {shell.t('draft.discard')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }
@@ -424,10 +511,10 @@ function EntryView({
         <DialogTitle className='flex flex-wrap items-center gap-2'>
           {groupTitle(shell, group)} · {name}
           {lock && (
-            <Badge variant='outline' className='text-muted-foreground'>
+            <StatusBadge>
               <Lock aria-hidden />
               {t('entries.readOnly')}
-            </Badge>
+            </StatusBadge>
           )}
         </DialogTitle>
         <DialogDescription className='font-mono text-xs break-all'>
@@ -444,8 +531,8 @@ function EntryView({
         </Alert>
       )}
       {entry?.removing && (
-        <Alert className='border-amber-500/40'>
-          <AlertTriangle aria-hidden />
+        <Alert>
+          <AlertTriangle aria-hidden className='text-(--status-warning)' />
           <AlertDescription>{t('entries.removingNote')}</AlertDescription>
         </Alert>
       )}
@@ -476,9 +563,15 @@ function EntryView({
       )}
       <div className='space-y-1'>
         <p className='text-xs font-medium'>{t('item.provenance.cli')}</p>
-        <code className='block rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all'>
-          {`nocobase config get ${path} --explain`}
-        </code>
+        <div className='flex items-center gap-2 rounded-lg bg-muted py-1 pr-1 pl-3'>
+          <code className='min-w-0 flex-1 font-mono text-xs break-all'>
+            {`nocobase config get ${path} --explain`}
+          </code>
+          <CopyCommand
+            command={`nocobase config get ${path} --explain`}
+            t={t}
+          />
+        </div>
       </div>
       <DialogFooter>
         <Button type='button' variant='outline' onClick={onClose}>
@@ -595,25 +688,25 @@ function EntryRemove({
   const restore = entry.hasBase;
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>
+      <AlertDialogHeader>
+        <AlertDialogTitle>
           {restore
             ? t('entries.restoreTitle', { name: entry.name })
             : t('entries.removeTitle', { name: entry.name })}
-        </DialogTitle>
-        <DialogDescription className='font-mono text-xs break-all'>
+        </AlertDialogTitle>
+        <AlertDialogDescription>
+          {restore
+            ? t('entries.restoreNote', {
+                source: entry.baseSourceName ?? t('item.builtIn'),
+              })
+            : t('entries.removeNote')}
+        </AlertDialogDescription>
+        <p className='font-mono text-xs break-all text-muted-foreground'>
           {entry.path}
-        </DialogDescription>
-      </DialogHeader>
-      <p className='text-sm'>
-        {restore
-          ? t('entries.restoreNote', {
-              source: entry.baseSourceName ?? t('item.builtIn'),
-            })
-          : t('entries.removeNote')}
-      </p>
+        </p>
+      </AlertDialogHeader>
       <FailureNote failure={failure} other={errors.other} />
-      <DialogFooter>
+      <AlertDialogFooter>
         <Button
           type='button'
           variant='outline'
@@ -643,7 +736,7 @@ function EntryRemove({
                 ? t('entries.restore')
                 : t('entries.remove')}
         </Button>
-      </DialogFooter>
+      </AlertDialogFooter>
     </>
   );
 }
@@ -678,12 +771,22 @@ function EntryForm({
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const entryPath = `${group.path}.${entry?.name ?? name}`;
+  // What the form held when it opened, so closing asks only once something was typed or chosen.
+  const [opened] = useState(() => JSON.stringify(values));
+  const dirty =
+    name !== (entry?.name ?? '') ||
+    variant !== startVariant ||
+    JSON.stringify(values) !== opened;
+  const markSaved = useUnsavedChanges(dirty);
   const {
     busy,
     failure,
     submit,
     clear: clearFailure,
-  } = useEntryCommit(onClose, onSaving);
+  } = useEntryCommit(() => {
+    markSaved();
+    onClose();
+  }, onSaving);
   // A startup group's entries are never edited; it takes no form from registrations either.
   const registration = isBootstrapGroup(shell.meta, group)
     ? undefined
@@ -771,8 +874,8 @@ function EntryForm({
         </DialogDescription>
       </DialogHeader>
       {!sealed && group.variants[variant]?.hasSecret && (
-        <Alert className='border-amber-500/40' role='alert'>
-          <KeyRound aria-hidden />
+        <Alert role='alert'>
+          <KeyRound aria-hidden className='text-(--status-warning)' />
           <AlertTitle>{t('entries.sealed.title')}</AlertTitle>
           <AlertDescription>{t('entries.sealed.description')}</AlertDescription>
         </Alert>
@@ -789,14 +892,22 @@ function EntryForm({
           />
         )}
         {variants.length > 1 || !entry ? (
-          <fieldset className='space-y-1.5'>
-            <legend className='mb-1.5 text-sm font-medium'>
+          <FieldSet className='gap-2'>
+            <FieldLegend variant='label' className='mb-0'>
               {t('entries.variant')}{' '}
-              <code className='rounded bg-muted px-1 font-mono text-xs text-muted-foreground'>
+              <code className='rounded bg-muted px-1 font-mono text-xs font-normal text-muted-foreground'>
                 {group.discriminator}
               </code>
-            </legend>
-            <div className='grid gap-2 sm:grid-cols-3'>
+            </FieldLegend>
+            <RadioGroup
+              value={variant}
+              onValueChange={(next) =>
+                typeof next === 'string' &&
+                next !== variant &&
+                switchVariant(next)
+              }
+              className='grid gap-2 sm:grid-cols-3'
+            >
               {variants.map((option) => {
                 const registered = shell.registry.variants.get(
                   group.path,
@@ -804,36 +915,33 @@ function EntryForm({
                 );
                 const description = shell.text(registered?.description);
                 return (
-                  <button
+                  <FieldLabel
                     key={option}
-                    type='button'
-                    aria-pressed={variant === option}
-                    onClick={() => variant !== option && switchVariant(option)}
-                    className={`rounded-lg border px-3 py-2 text-left transition-colors ${
-                      variant === option
-                        ? 'border-primary bg-primary/5'
-                        : 'hover:bg-muted/50'
-                    }`}
+                    data-variant-option={option}
+                    className='w-full cursor-pointer items-start rounded-lg border px-3 py-2 has-data-checked:border-primary has-data-checked:bg-primary/5'
                   >
-                    <span className='block text-sm font-medium'>
-                      {variantTitle(shell, group, option)}
+                    <RadioGroupItem value={option} className='mt-0.5' />
+                    <span className='min-w-0'>
+                      <span className='block text-sm font-medium'>
+                        {variantTitle(shell, group, option)}
+                      </span>
+                      <span className='block font-mono text-xs font-normal text-muted-foreground'>
+                        {description ?? option}
+                      </span>
                     </span>
-                    <span className='block font-mono text-xs text-muted-foreground'>
-                      {description ?? option}
-                    </span>
-                  </button>
+                  </FieldLabel>
                 );
               })}
-            </div>
+            </RadioGroup>
             {entry && variant !== entry.variant && (
-              <p className='text-xs text-amber-700 dark:text-amber-400'>
+              <FieldDescription className='text-xs text-(--status-warning)'>
                 {t('entries.replaceNote')}
-              </p>
+              </FieldDescription>
             )}
-          </fieldset>
+          </FieldSet>
         ) : null}
         {registration?.hint && (
-          <p className='rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground'>
+          <p className='rounded-lg border bg-muted/50 px-3 py-2 text-xs text-muted-foreground'>
             {shell.text(registration.hint)}
           </p>
         )}
@@ -865,27 +973,34 @@ function EntryForm({
           </div>
         )}
         {!Custom && advanced.length > 0 && (
-          <div className='rounded-lg border'>
-            <button
-              type='button'
-              aria-expanded={showAdvanced}
-              className='flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium'
-              onClick={() => setShowAdvanced((shown) => !shown)}
+          <Collapsible
+            open={
+              showAdvanced || advanced.some((field) => fieldError(field.path))
+            }
+            onOpenChange={setShowAdvanced}
+            className='rounded-lg border'
+          >
+            <CollapsibleTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  className='group/advanced w-full justify-between rounded-lg px-3'
+                />
+              }
             >
               {t('entries.advanced', { count: advanced.length })}
-              {showAdvanced ? (
-                <ChevronUp className='size-4' aria-hidden />
-              ) : (
-                <ChevronDown className='size-4' aria-hidden />
-              )}
-            </button>
-            {(showAdvanced ||
-              advanced.some((field) => fieldError(field.path))) && (
+              <ChevronRight
+                aria-hidden
+                className='transition-transform group-data-panel-open/advanced:rotate-90'
+              />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
               <div className='grid gap-3 border-t p-3 sm:grid-cols-2'>
                 {advanced.map(renderField)}
               </div>
-            )}
-          </div>
+            </CollapsibleContent>
+          </Collapsible>
         )}
       </fieldset>
       <FailureNote failure={failure} other={errors.other} />
@@ -945,10 +1060,10 @@ function NameInput({
   const { t } = useConfigShell();
   const id = useId();
   return (
-    <div className='space-y-1'>
-      <label htmlFor={id} className='text-sm font-medium'>
+    <Field data-invalid={error !== undefined || undefined} className='gap-1.5'>
+      <FieldLabel htmlFor={id}>
         {t('entries.name')} <span className='text-destructive'>*</span>
-      </label>
+      </FieldLabel>
       <Input
         id={id}
         className='font-mono'
@@ -957,12 +1072,14 @@ function NameInput({
         value={value}
         onChange={(event) => onChange(event.target.value.trim())}
       />
-      <p
-        className={`text-xs ${error ? 'text-destructive' : 'text-muted-foreground'}`}
-      >
-        {error ? t(`entries.nameErrors.${error}`) : t('entries.nameHint')}
-      </p>
-    </div>
+      {error ? (
+        <FieldError>{t(`entries.nameErrors.${error}`)}</FieldError>
+      ) : (
+        <FieldDescription className='text-xs'>
+          {t('entries.nameHint')}
+        </FieldDescription>
+      )}
+    </Field>
   );
 }
 
@@ -1032,7 +1149,7 @@ function EntryField({
     );
   else if (field.type === 'boolean')
     control = (
-      <label className='flex h-8 items-center gap-2 text-sm'>
+      <label className='flex h-8 items-center gap-2 text-sm font-normal'>
         <Switch
           id={id}
           checked={value === true}
@@ -1056,24 +1173,39 @@ function EntryField({
         onChange={(event) => onChange(event.target.value)}
       />
     );
-  else if (options)
+  else if (options) {
+    const offered = [...new Set([...options, ...(text ? [text] : [])])];
+    const fallback =
+      typeof field.default === 'string' && field.default !== ''
+        ? t('workspace.inherited', { value: field.default })
+        : t('workspace.notSet');
     control = (
-      <select
-        id={id}
-        className={selectClass}
-        aria-invalid={error !== undefined}
-        value={text}
-        onChange={(event) => onChange(event.target.value)}
+      <Select
+        value={text === '' ? null : text}
+        onValueChange={(next) => onChange(next ?? '')}
+        items={[
+          { value: null, label: fallback },
+          ...offered.map((option) => ({ value: option, label: option })),
+        ]}
       >
-        <option value=''>{t('item.empty')}</option>
-        {[...new Set([...options, ...(text ? [text] : [])])].map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger
+          id={id}
+          className='w-full min-w-0'
+          aria-invalid={error !== undefined}
+        >
+          <SelectValue placeholder={fallback} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={null}>{fallback}</SelectItem>
+          {offered.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     );
-  else
+  } else
     control = (
       <Input
         id={id}
@@ -1096,47 +1228,48 @@ function EntryField({
       />
     );
   return (
-    <div
+    <Field
       data-field={field.path}
-      className={`min-w-0 space-y-1 ${wide ? 'sm:col-span-2' : ''}`}
+      data-invalid={error !== undefined || undefined}
+      className={`min-w-0 gap-1.5 ${wide ? 'sm:col-span-2' : ''}`}
     >
       <div className='flex flex-wrap items-center gap-1.5'>
-        <label htmlFor={id} className='text-sm font-medium'>
+        <FieldLabel htmlFor={id}>
           {title}
           {field.required && <span className='text-destructive'> *</span>}
-        </label>
+        </FieldLabel>
         {title !== field.path && (
           <code className='font-mono text-xs text-muted-foreground'>
             {field.path}
           </code>
         )}
         {field.secret && (
-          <Badge variant='outline' className='text-muted-foreground'>
+          <StatusBadge>
             <Lock aria-hidden />
             {t('item.encrypted')}
-          </Badge>
+          </StatusBadge>
         )}
       </div>
       {control}
       {shadowedBy && (
-        <p className='text-xs text-amber-700 dark:text-amber-400'>
+        <FieldDescription className='text-xs text-(--status-warning)'>
           {t('entries.shadowed', { variable: shadowedBy })}
-        </p>
+        </FieldDescription>
       )}
       {references?.length === 0 && !text && (
-        <p className='text-xs text-muted-foreground'>
+        <FieldDescription className='text-xs'>
           {t('entries.noReferences', {
             group: referenced
               ? groupTitle(shell, referenced)
               : String(field.references),
           })}
-        </p>
+        </FieldDescription>
       )}
       {error ? (
-        <p className='text-xs text-destructive'>{error}</p>
+        <FieldError className='text-xs'>{error}</FieldError>
       ) : description ? (
-        <p className='text-xs text-muted-foreground'>{description}</p>
+        <FieldDescription className='text-xs'>{description}</FieldDescription>
       ) : null}
-    </div>
+    </Field>
   );
 }

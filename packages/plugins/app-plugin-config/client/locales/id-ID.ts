@@ -8,6 +8,7 @@ const idID: ConfigClientResource = {
   },
   common: { close: 'Tutup', loading: 'Memuat' },
   workspace: {
+    entryDiscard: 'Isian di formulir ini belum disimpan dan akan hilang.',
     summary:
       'Kelola pengaturan runtime, lihat asal setiap nilai, dan jaga agar instans tetap sinkron.',
     help: 'Cara nilai digabungkan',

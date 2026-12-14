@@ -299,6 +299,43 @@ async function expectNoEditors(): Promise<void> {
   }
 }
 
+/** Opens a select and picks an option by its name. */
+async function selectOption(
+  combobox: HTMLElement,
+  name: string | RegExp,
+): Promise<void> {
+  await userEvent.click(combobox);
+  await userEvent.click(await screen.findByRole('option', { name }));
+}
+
+/**
+ * Picks an option without a pointer, as a draft changed behind an open dialog would be: the dialog keeps pointer events
+ * away from the page, so the events go to the select directly.
+ */
+async function selectOptionBehind(
+  combobox: HTMLElement,
+  name: string,
+): Promise<void> {
+  fireEvent.click(combobox);
+  const option = await screen.findByRole('option', { name, hidden: true });
+  fireEvent.pointerDown(option);
+  fireEvent.mouseDown(option);
+  fireEvent.pointerUp(option);
+  fireEvent.mouseUp(option);
+  fireEvent.click(option);
+}
+
+/** The names of the options a select offers, read by opening it. */
+async function optionNames(combobox: HTMLElement): Promise<string[]> {
+  await userEvent.click(combobox);
+  const listbox = await screen.findByRole('listbox');
+  const names = within(listbox)
+    .getAllByRole('option')
+    .map((option) => option.textContent ?? '');
+  await userEvent.keyboard('{Escape}');
+  return names;
+}
+
 /** A setting's row as it shows now, without opening its section. */
 const rowNow = (path: string) =>
   document.querySelector<HTMLElement>(`[data-path="${path}"]`);
@@ -333,9 +370,7 @@ it('shows where each value comes from, what waits for a restart, and never a sec
   ).toBeInTheDocument();
   // `jobs.default` offers the jobs configurations the list shows.
   expect(
-    within(await row('jobs.default'))
-      .getAllByRole('option')
-      .map((option) => option.textContent),
+    await optionNames(within(await row('jobs.default')).getByRole('combobox')),
   ).toEqual(['memory', 'redis']);
   // A stored value an environment variable hides: the value in use and the stored one, each named.
   expect(
@@ -373,16 +408,26 @@ it('shows where each value comes from, what waits for a restart, and never a sec
   expect(
     within(await row('acme.allowedHosts')).getByRole('textbox'),
   ).toHaveValue('["a.example.com"]');
-  // Startup sections are listed last, folded until asked for, and read-only.
+  // Startup sections are listed last, open like every category, and read-only.
   const startup = within(nav).getByRole('button', {
     name: 'Startup infrastructure',
   });
-  expect(startup).toHaveAttribute('aria-expanded', 'false');
-  expect(nav.querySelector('[data-section-link="server"]')).toBeNull();
-  await userEvent.click(startup);
+  expect(startup).toHaveAttribute('aria-expanded', 'true');
   expect(
     within(await row('server.port')).getByText('Loaded at startup'),
   ).toBeInTheDocument();
+  // A category folds on its own, and every category folds and opens at once.
+  await userEvent.click(startup);
+  expect(startup).toHaveAttribute('aria-expanded', 'false');
+  expect(nav.querySelector('[data-section-link="server"]')).toBeNull();
+  await userEvent.click(
+    within(nav).getByRole('button', { name: 'Collapse all' }),
+  );
+  expect(nav.querySelectorAll('[data-section-link]')).toHaveLength(0);
+  await userEvent.click(
+    within(nav).getByRole('button', { name: 'Expand all' }),
+  );
+  expect(nav.querySelector('[data-section-link="server"]')).not.toBeNull();
 });
 
 it('edits automatic sign-in and a token limit as a boolean and a number and shows both pending values', async () => {
@@ -464,7 +509,7 @@ it('edits automatic sign-in and a token limit as a boolean and a number and show
 
 it('saves a change after a dry run and reports that it applies now', async () => {
   const api = await renderPage(defaultHandler);
-  await userEvent.selectOptions(
+  await selectOption(
     within(await row('logging.level')).getByRole('combobox'),
     'debug',
   );
@@ -558,15 +603,16 @@ it('shows an empty placeholder for unset select options and uses server-declared
   ).toBeInTheDocument();
   const schemeSelect = within(await row(scheme)).getByRole('combobox');
   const themeSelect = within(await row(theme)).getByRole('combobox');
-  expect(schemeSelect).toHaveValue('');
-  expect(themeSelect).toHaveValue('');
-  expect(
-    within(themeSelect)
-      .getAllByRole('option')
-      .map((option) => (option as HTMLOptionElement).value),
-  ).toEqual(['', 'compact', 'default', 'brand']);
-  await userEvent.selectOptions(schemeSelect, 'light');
-  await userEvent.selectOptions(themeSelect, 'brand');
+  // Nothing stored: each select says which value applies instead of showing an empty one.
+  expect(schemeSelect).toHaveTextContent('Not set');
+  expect(themeSelect).toHaveTextContent('Not set');
+  expect(await optionNames(themeSelect)).toEqual([
+    'compact',
+    'default',
+    'brand',
+  ]);
+  await selectOption(schemeSelect, 'light');
+  await selectOption(themeSelect, 'brand');
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (2)' }),
   );
@@ -823,11 +869,13 @@ it('warns about a local notifier, diverging instances and a secret an instance c
       'mailers.system.auth.password: CONFIG_STORE_UNSEALABLE',
     ),
   ).toBeInTheDocument();
-  expect(rowOf('web-3').getByText('file:f08b1200')).toHaveClass(
-    'text-amber-700',
+  expect(rowOf('web-3').getByText('file:f08b1200')).toHaveAttribute(
+    'data-tone',
+    'warning',
   );
-  expect(rowOf('web-1').getByText('file:a91f3c00')).not.toHaveClass(
-    'text-amber-700',
+  expect(rowOf('web-1').getByText('file:a91f3c00')).toHaveAttribute(
+    'data-tone',
+    'neutral',
   );
   expect(rowOf('web-4').getByText('Waiting for restart')).toBeInTheDocument();
   expect(
@@ -889,12 +937,12 @@ it('saves exactly what the dry run checked, and keeps drafts made while saving',
     return defaultHandler(call);
   });
   const select = within(await row('logging.level')).getByRole('combobox');
-  await userEvent.selectOptions(select, 'debug');
+  await selectOption(select, 'debug');
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (1)' }),
   );
   // The draft changes while the dry run of `debug` is still running.
-  fireEvent.change(select, { target: { value: 'warn' } });
+  await selectOptionBehind(select, 'warn');
   dryRun.resolve({ data: { ...UPDATE, dryRun: true } });
   const dialog = await screen.findByRole('dialog');
   expect(
@@ -1145,7 +1193,7 @@ it('never puts a typed secret into an editor once the setting stops being secret
       ? { data: listed, meta: meta() }
       : defaultHandler(call),
   );
-  await userEvent.selectOptions(
+  await selectOption(
     within(await row('logging.level')).getByRole('combobox'),
     'debug',
   );
@@ -1233,7 +1281,7 @@ it.each([
       return defaultHandler(call);
     });
     const select = within(await row('logging.level')).getByRole('combobox');
-    await userEvent.selectOptions(select, 'debug');
+    await selectOption(select, 'debug');
     // A refresh is under way when the dry run is asked for.
     refreshing = true;
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -1247,7 +1295,7 @@ it.each([
       ).toBeEnabled(),
     );
     // The draft changes after the check, so the dialog offers to check again.
-    fireEvent.change(select, { target: { value: 'warn' } });
+    await selectOptionBehind(select, 'warn');
     expect(
       within(dialog).getByRole('button', { name: 'Check again' }),
     ).toBeEnabled();
@@ -1299,7 +1347,7 @@ it('blocks drafts whose setting changed type or that the caller may no longer ma
   );
   expect(screen.queryByRole('button', { name: /Check and save/u })).toBeNull();
   // Losing the update permission turns every draft into one that can only be undone.
-  await userEvent.selectOptions(
+  await selectOption(
     within(await row('logging.level')).getByRole('combobox'),
     'debug',
   );
@@ -1328,12 +1376,12 @@ it('drops a slow dry run that a newer check has replaced', async () => {
     return defaultHandler(call);
   });
   const select = within(await row('logging.level')).getByRole('combobox');
-  await userEvent.selectOptions(select, 'debug');
+  await selectOption(select, 'debug');
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (1)' }),
   );
   const dialog = await screen.findByRole('dialog');
-  fireEvent.change(select, { target: { value: 'warn' } });
+  await selectOptionBehind(select, 'warn');
   await userEvent.click(
     within(dialog).getByRole('button', { name: 'Check again' }),
   );
@@ -1740,7 +1788,7 @@ it('adds a mail provider to an empty group after a dry run, pointing at the fiel
     return defaultHandler(call);
   }, '/?section=mail');
   // An unsaved change elsewhere survives the entry being written.
-  await userEvent.selectOptions(
+  await selectOption(
     within(await row('logging.level')).getByRole('combobox'),
     'debug',
   );
@@ -1752,7 +1800,7 @@ it('adds a mail provider to an empty group after a dry run, pointing at the fiel
   await userEvent.click(providers.getByRole('button', { name: 'Add' }));
   const dialog = within(await screen.findByRole('dialog'));
   await userEvent.type(dialog.getByRole('textbox', { name: /^Name/u }), 'work');
-  await userEvent.click(dialog.getByRole('button', { name: /imap-smtp/u }));
+  await userEvent.click(dialog.getByRole('radio', { name: /imap-smtp/u }));
   expect(dialog.getByRole('spinbutton', { name: /imap\.port/u })).toHaveValue(
     993,
   );
@@ -1767,10 +1815,10 @@ it('adds a mail provider to an empty group after a dry run, pointing at the fiel
     api.mock.calls.filter(([call]) => call.method === 'PATCH'),
   ).toHaveLength(1);
   // Another type starts over: the refused check's note and marks on fields not filled yet go away.
-  await userEvent.click(dialog.getByRole('button', { name: /gmail/u }));
+  await userEvent.click(dialog.getByRole('radio', { name: /gmail/u }));
   expect(dialog.queryByRole('alert')).toBeNull();
   expect(dialog.queryByText('Required.')).toBeNull();
-  await userEvent.click(dialog.getByRole('button', { name: /imap-smtp/u }));
+  await userEvent.click(dialog.getByRole('radio', { name: /imap-smtp/u }));
   await userEvent.clear(dialog.getByRole('textbox', { name: /imap\.host/u }));
   await userEvent.type(
     dialog.getByRole('textbox', { name: /imap\.host/u }),
@@ -1868,7 +1916,7 @@ it('keeps a stored secret when an entry is edited, and blocks a new one without 
   });
   // A stored entry is deleted after a dry run.
   await userEvent.click(google.getByRole('button', { name: 'Delete' }));
-  const remove = within(await screen.findByRole('dialog'));
+  const remove = within(await screen.findByRole('alertdialog'));
   await userEvent.click(remove.getByRole('button', { name: 'Delete' }));
   await vi.waitFor(() =>
     expect(
@@ -1919,14 +1967,14 @@ it('writes nothing once the dialog is closed during the dry run, and cannot be c
   expect(writes()).toHaveLength(0);
   // Once the write is under way, neither Cancel nor Escape closes the dialog.
   await userEvent.click(google().getByRole('button', { name: 'Delete' }));
-  dialog = within(await screen.findByRole('dialog'));
+  dialog = within(await screen.findByRole('alertdialog'));
   await userEvent.click(dialog.getByRole('button', { name: 'Delete' }));
   await vi.waitFor(() => expect(writes()).toHaveLength(1));
   expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   await userEvent.keyboard('{Escape}');
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   await act(async () => write.resolve(undefined));
-  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 });
 
 /** A mail panel an application registers, made of the page's building blocks. */
@@ -1977,7 +2025,7 @@ it('composes a registered panel from the building blocks and uses a field contro
   await userEvent.click(screen.getByRole('button', { name: 'Add' }));
   const dialog = within(await screen.findByRole('dialog'));
   await userEvent.type(dialog.getByRole('textbox', { name: /^Name/u }), 'work');
-  await userEvent.click(dialog.getByRole('button', { name: /imap-smtp/u }));
+  await userEvent.click(dialog.getByRole('radio', { name: /imap-smtp/u }));
   await userEvent.type(
     dialog.getByRole('textbox', { name: /imap\.host/u }),
     'imap.example.com',
@@ -2086,7 +2134,9 @@ it('says to add an entry first when a field refers to a group that has none', as
   );
   await userEvent.click(within(panel()).getByRole('button', { name: 'Add' }));
   const dialog = within(await screen.findByRole('dialog'));
-  expect(dialog.getByRole('combobox', { name: /mailer/u })).toHaveValue('');
+  expect(dialog.getByRole('combobox', { name: /mailer/u })).toHaveTextContent(
+    'Not set',
+  );
   expect(
     dialog.getByText(/^No .+ yet\. Add one in its section first/u),
   ).toBeInTheDocument();
@@ -2193,7 +2243,9 @@ it('searches across sections, opens one from the results and keeps the open sect
     document.querySelector('[data-entry="mail.providers.google"]'),
   ).not.toBeNull();
   // A state filter still finds an entry by the title of its type.
-  const statuses = within(screen.getByRole('group', { name: 'All' }));
+  const statuses = within(
+    screen.getByRole('group', { name: 'Filter by state' }),
+  );
   await userEvent.clear(screen.getByRole('searchbox'));
   await userEvent.click(statuses.getByRole('button', { name: /^Customized/u }));
   await userEvent.type(screen.getByRole('searchbox'), 'workspace');
@@ -2207,10 +2259,15 @@ it('searches across sections, opens one from the results and keeps the open sect
   expect(screen.getByRole('searchbox')).toHaveValue('');
   expect(screen.getByTestId('location')).toHaveTextContent('?section=jobs');
   expect(within(panel()).getByText('Background jobs')).toBeInTheDocument();
-  // On a narrow screen the list is a native select.
-  await userEvent.selectOptions(
+  // With the list folded to its icons, the toolbar offers the sections in a select.
+  await userEvent.click(
+    screen.getAllByRole('button', {
+      name: 'Show or hide the section list',
+    })[0]!,
+  );
+  await selectOption(
     screen.getByRole('combobox', { name: 'Section' }),
-    'api',
+    /API and rate limits/u,
   );
   expect(screen.getByTestId('location')).toHaveTextContent('?section=api');
   expect(await row('api.timeout')).not.toBeNull();
@@ -2295,12 +2352,10 @@ it('renders a section form the application registers, with the page building blo
   ).toBeInTheDocument();
   expect(
     within(
-      nav.querySelector<HTMLElement>('[data-section-link="acme"]')!,
-    ).getByTitle('Unsaved changes'),
+      nav.querySelector<HTMLElement>('[data-section-link="acme"]')!
+        .parentElement!,
+    ).getByLabelText('Unsaved changes: 1'),
   ).toHaveTextContent('1');
-  await userEvent.click(
-    within(nav).getByRole('button', { name: 'Startup infrastructure' }),
-  );
   const server = within(await openSection('server'));
   expect(server.getByText('Web server')).toBeInTheDocument();
   expect(server.queryByText('Acme console')).toBeNull();
@@ -2525,8 +2580,10 @@ it('disables every control of the client panel for a caller who cannot change se
   expect(
     screen.getByRole('textbox', { name: 'Application title' }),
   ).toBeDisabled();
-  for (const radio of screen.getAllByRole('radio'))
-    expect(radio).toBeDisabled();
+  const radios = screen.getAllByRole('radio');
+  expect(radios.length).toBeGreaterThan(0);
+  for (const radio of radios)
+    expect(radio).toHaveAttribute('aria-disabled', 'true');
 });
 
 it('gives a registered panel row actions on the entry card and shows an unsaved default there at once', async () => {

@@ -8,6 +8,8 @@ const ptBR: ConfigClientResource = {
   },
   common: { close: 'Fechar', loading: 'Carregando' },
   workspace: {
+    entryDiscard:
+      'O que você inseriu neste formulário não foi salvo e será perdido.',
     summary:
       'Gerencie as configurações de execução, veja a origem de cada valor e mantenha as instâncias sincronizadas.',
     help: 'Como os valores se combinam',

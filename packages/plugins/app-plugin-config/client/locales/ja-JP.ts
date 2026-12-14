@@ -8,6 +8,8 @@ const jaJP: ConfigClientResource = {
   },
   common: { close: '閉じる', loading: '読み込み中' },
   workspace: {
+    entryDiscard:
+      'このフォームに入力した内容はまだ保存されておらず、失われます。',
     summary:
       '実行時の設定を管理し、各値の出どころを確認して、インスタンスを同期させます。',
     help: '値の優先順位',

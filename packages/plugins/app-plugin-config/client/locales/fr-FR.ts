@@ -8,6 +8,8 @@ const frFR: ConfigClientResource = {
   },
   common: { close: 'Fermer', loading: 'Chargement' },
   workspace: {
+    entryDiscard:
+      "Ce que vous avez saisi dans ce formulaire n'est pas enregistré et sera perdu.",
     summary:
       "Gérez les paramètres d'exécution, voyez d'où vient chaque valeur et gardez les instances synchronisées.",
     help: 'Ordre de priorité des valeurs',

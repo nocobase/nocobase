@@ -3,7 +3,7 @@ import type {
   ConfigDraftChange,
   ConfigFieldComponentProps,
 } from '@nocobase/app-client/config';
-import { ChevronDown, ChevronUp, Lock, Undo2 } from 'lucide-react';
+import { Info, Lock, RotateCcw, Undo2 } from 'lucide-react';
 import {
   useId,
   type ComponentType,
@@ -11,12 +11,26 @@ import {
   type ReactNode,
 } from 'react';
 
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { Collapsible, CollapsibleContent } from '#components/ui/collapsible';
 import { Input } from '#components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 import type { ConfigItem } from '../../lib/api.js';
+import { CopyCommand } from './copy-command.js';
 import type { RestartTarget, StaleReason } from './review.js';
 import {
   baseSourceText,
@@ -45,8 +59,38 @@ function inputText(value: unknown): string {
   return JSON.stringify(value);
 }
 
-const selectClass =
-  'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30';
+/** An icon button that acts on its own, named by its tooltip. */
+export function IconAction({
+  label,
+  onClick,
+  pressed,
+  children,
+}: {
+  readonly label: string;
+  readonly onClick: () => void;
+  readonly pressed?: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={label}
+            {...(pressed !== undefined ? { 'aria-expanded': pressed } : {})}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 /** One setting: what it is and where its value comes from on the left, its value or editor on the right. */
 export function ItemRow({
@@ -94,16 +138,18 @@ export function ItemRow({
   const canSet = canEdit && item.actions.includes('set');
   const canReset = canEdit && item.actions.includes('reset');
   return (
-    <div
+    <Collapsible
+      open={expanded}
       data-path={item.path}
-      className={`grid gap-3 border-b px-3 py-3 last:border-b-0 sm:px-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-6 ${
+      data-pending={pending ? 'true' : undefined}
+      className={`grid gap-3 border-b px-3 py-3 last:border-b-0 sm:px-4 md:grid-cols-12 md:gap-6 ${
         draft ? 'bg-primary/5' : ''
-      } ${pending ? 'border-l-2 border-l-amber-500' : ''}`}
+      } ${pending ? 'border-l-2 border-l-(--status-warning)' : ''}`}
     >
-      <div className='min-w-0 space-y-1'>
+      <div className='min-w-0 space-y-1 md:col-span-5'>
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
           {title !== item.path && (
-            <label htmlFor={id} className='text-sm font-semibold'>
+            <label htmlFor={id} className='text-sm font-medium'>
               {title}
             </label>
           )}
@@ -123,78 +169,84 @@ export function ItemRow({
         <div className='flex flex-wrap gap-1'>
           <SourceBadge item={item} t={t} />
           {pending && (
-            <Badge
-              variant='outline'
-              className='border-amber-500/40 text-amber-700 dark:text-amber-400'
-            >
-              {t('item.pendingRestart')}
-            </Badge>
+            <StatusBadge tone='warning'>{t('item.pendingRestart')}</StatusBadge>
           )}
           {item.secret && (
-            <Badge variant='outline'>
+            <StatusBadge>
               <Lock aria-hidden />
               {t('item.encrypted')}
-            </Badge>
+            </StatusBadge>
           )}
           {canSet && item.apply !== 'live' && (
-            <Badge variant='outline' className='text-muted-foreground'>
+            <StatusBadge>
               {item.apply === 'restart-all'
                 ? t('item.needsRestartAll')
                 : t('item.needsRestart')}
-            </Badge>
+            </StatusBadge>
           )}
-          {draft && <Badge variant='secondary'>{t('item.unsaved')}</Badge>}
+          {draft && <StatusBadge tone='info'>{t('item.unsaved')}</StatusBadge>}
         </div>
       </div>
-      <div className='min-w-0 space-y-1.5'>
-        {draft && stale ? (
-          <StaleDraft id={id} reason={stale} onUndo={onUndo} t={t} />
-        ) : canSet ? (
-          <Editor
-            id={id}
-            item={item}
-            draft={draft}
-            options={options}
-            onChange={onChange}
-            onUndo={onUndo}
-            onReset={canReset ? onReset : undefined}
-            fieldComponent={fieldComponent}
-            t={t}
-          />
-        ) : (
-          <ReadOnlyValue
-            id={id}
-            item={
-              item.actions.includes('set')
-                ? { ...item, readonlyReason: lockedReason }
-                : item
-            }
-            t={t}
-          />
-        )}
-        <div className='flex flex-wrap items-start justify-between gap-2 text-xs text-muted-foreground'>
-          <div className='min-w-0 break-words'>
-            {draft?.op === 'unset' ? null : (
-              <SubInfo item={item} pending={pending} t={t} />
+      <div className='min-w-0 space-y-1.5 md:col-span-7'>
+        <div className='flex items-start gap-1'>
+          <div className='min-w-0 flex-1'>
+            {draft && stale ? (
+              <StaleDraft id={id} reason={stale} onUndo={onUndo} t={t} />
+            ) : canSet ? (
+              <Editor
+                id={id}
+                item={item}
+                draft={draft}
+                options={options}
+                onChange={onChange}
+                fieldComponent={fieldComponent}
+                t={t}
+              />
+            ) : (
+              <ReadOnlyValue
+                id={id}
+                item={
+                  item.actions.includes('set')
+                    ? { ...item, readonlyReason: lockedReason }
+                    : item
+                }
+                t={t}
+              />
             )}
           </div>
-          <button
-            type='button'
-            className='ml-auto inline-flex shrink-0 items-center gap-1 hover:text-foreground'
-            aria-expanded={expanded}
-            onClick={onToggle}
-          >
-            {expanded ? t('item.hideDetails') : t('item.details')}
-            {expanded ? (
-              <ChevronUp className='size-3' aria-hidden />
-            ) : (
-              <ChevronDown className='size-3' aria-hidden />
+          <div className='flex shrink-0 items-center'>
+            {draft && !stale && (
+              <IconAction label={t('item.undo')} onClick={onUndo}>
+                <Undo2 aria-hidden />
+              </IconAction>
             )}
-          </button>
+            {canSet && canReset && draft?.op !== 'unset' && !stale && (
+              <IconAction
+                label={item.secret ? t('item.clearSecret') : t('item.reset')}
+                onClick={onReset}
+              >
+                <RotateCcw aria-hidden />
+              </IconAction>
+            )}
+            <IconAction
+              label={expanded ? t('item.hideDetails') : t('item.details')}
+              pressed={expanded}
+              onClick={onToggle}
+            >
+              <Info aria-hidden />
+            </IconAction>
+          </div>
         </div>
+        {draft?.op === 'unset' ? null : (
+          <div className='text-xs break-words text-muted-foreground'>
+            <SubInfo item={item} pending={pending} t={t} />
+          </div>
+        )}
       </div>
-      {expanded && <Provenance item={item} t={t} />}
-    </div>
+      <CollapsibleContent className='md:col-span-12'>
+        <Provenance item={item} t={t} />
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -206,29 +258,20 @@ function SourceBadge({
   readonly t: Translate;
 }): ReactElement {
   if (item.source === 'store')
-    return <Badge variant='secondary'>{t('item.source.store')}</Badge>;
+    return <StatusBadge tone='info'>{t('item.source.store')}</StatusBadge>;
   if (item.source === 'env')
     return (
-      <Badge
-        variant='outline'
-        className='border-amber-500/40 font-mono text-amber-700 dark:text-amber-400'
-      >
+      <StatusBadge tone='warning' className='font-mono'>
         {item.variable ?? t('item.source.env')}
-      </Badge>
+      </StatusBadge>
     );
   if (item.source === 'deployment')
-    return <Badge variant='outline'>{item.sourceName ?? 'config.yml'}</Badge>;
+    return <StatusBadge>{item.sourceName ?? 'config.yml'}</StatusBadge>;
   if (item.source === 'runtime')
     return (
-      <Badge variant='outline'>
-        {item.variable ?? t('item.source.runtime')}
-      </Badge>
+      <StatusBadge>{item.variable ?? t('item.source.runtime')}</StatusBadge>
     );
-  return (
-    <Badge variant='outline' className='text-muted-foreground'>
-      {t('item.source.defaults')}
-    </Badge>
-  );
+  return <StatusBadge>{t('item.source.defaults')}</StatusBadge>;
 }
 
 function readonlyText(item: ConfigItem, t: Translate): string {
@@ -264,7 +307,7 @@ function ReadOnlyValue({
   return (
     <div
       id={id}
-      className='flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-dashed bg-muted/40 px-2.5 py-1.5'
+      className='flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-dashed bg-muted/50 px-2.5 py-1.5'
     >
       <span className='min-w-0 font-mono text-xs break-all'>
         {formatValue(item.value, item.secret, t)}
@@ -320,12 +363,12 @@ export function RemoteRow({
   return (
     <div
       data-path={target.path}
-      className='grid gap-3 border-b border-l-2 border-l-amber-500 px-3 py-3 last:border-b-0 sm:px-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-6'
+      className='grid gap-3 border-b border-l-2 border-l-(--status-warning) px-3 py-3 last:border-b-0 sm:px-4 md:grid-cols-12 md:gap-6'
     >
-      <div className='min-w-0 space-y-1'>
+      <div className='min-w-0 space-y-1 md:col-span-5'>
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
           {title !== target.path && (
-            <span className='text-sm font-semibold'>{title}</span>
+            <span className='text-sm font-medium'>{title}</span>
           )}
           <code
             className={`max-w-full rounded bg-muted px-1.5 py-0.5 font-mono text-xs break-all ${
@@ -338,18 +381,13 @@ export function RemoteRow({
           </code>
         </div>
         <div className='flex flex-wrap gap-1'>
-          <Badge
-            variant='outline'
-            className='border-amber-500/40 text-amber-700 dark:text-amber-400'
-          >
-            {t('item.pendingRestart')}
-          </Badge>
-          <Badge variant='outline' className='text-muted-foreground'>
+          <StatusBadge tone='warning'>{t('item.pendingRestart')}</StatusBadge>
+          <StatusBadge>
             {target.all ? t('item.needsRestartAll') : t('item.needsRestart')}
-          </Badge>
+          </StatusBadge>
         </div>
       </div>
-      <div className='flex min-h-8 items-center gap-1 rounded-lg border border-dashed bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground'>
+      <div className='flex min-h-8 items-center gap-1 self-start rounded-lg border border-dashed bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground md:col-span-7'>
         <Lock className='size-3 shrink-0' aria-hidden />
         {t('restart.remote')}
       </div>
@@ -419,8 +457,6 @@ function Editor({
   draft,
   options,
   onChange,
-  onUndo,
-  onReset,
   fieldComponent: FieldComponent,
   t,
 }: {
@@ -429,28 +465,17 @@ function Editor({
   readonly draft: Draft | undefined;
   readonly options: readonly string[] | undefined;
   readonly onChange: (draft: DraftChange | undefined) => void;
-  readonly onUndo: () => void;
-  readonly onReset: (() => void) | undefined;
   readonly fieldComponent: ComponentType<ConfigFieldComponentProps> | undefined;
   readonly t: Translate;
 }): ReactElement {
-  const undo = draft ? (
-    <Button type='button' variant='ghost' size='sm' onClick={onUndo}>
-      <Undo2 aria-hidden />
-      {t('item.undo')}
-    </Button>
-  ) : null;
   if (draft?.op === 'unset')
     return (
-      <div className='flex items-center gap-2'>
-        <div className='flex min-h-8 flex-1 items-center rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-sm text-primary'>
-          {t('item.willReset', {
-            value: item.secret
-              ? t('item.empty')
-              : formatValue(item.baseValue, false, t),
-          })}
-        </div>
-        {undo}
+      <div className='flex min-h-8 items-center rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-sm text-primary'>
+        {t('item.willReset', {
+          value: item.secret
+            ? t('item.empty')
+            : formatValue(item.baseValue, false, t),
+        })}
       </div>
     );
   const original = currentValue(item);
@@ -460,26 +485,18 @@ function Editor({
     onChange(
       Object.is(next, original) ? undefined : { op: 'set', value: next },
     );
-  const reset = onReset ? (
-    <Button type='button' variant='ghost' size='sm' onClick={onReset}>
-      {item.secret ? t('item.clearSecret') : t('item.reset')}
-    </Button>
-  ) : null;
-  let control: ReactNode;
   if (FieldComponent)
-    control = (
-      <div className='min-w-0 flex-1'>
-        <FieldComponent
-          path={item.path}
-          item={item}
-          value={value}
-          onChange={(next) => set(next)}
-        />
-      </div>
+    return (
+      <FieldComponent
+        path={item.path}
+        item={item}
+        value={value}
+        onChange={(next) => set(next)}
+      />
     );
-  else if (item.type === 'boolean')
-    control = (
-      <label className='flex flex-1 items-center gap-2 text-sm'>
+  if (item.type === 'boolean')
+    return (
+      <label className='flex min-h-8 items-center gap-2 text-sm'>
         <Switch
           id={id}
           checked={value === true}
@@ -488,13 +505,13 @@ function Editor({
         {value === true ? t('item.on') : t('item.off')}
       </label>
     );
-  else if (item.secret)
-    control = (
+  if (item.secret)
+    return (
       <Input
         id={id}
         type='password'
         autoComplete='new-password'
-        className='flex-1 font-mono'
+        className='font-mono'
         placeholder={t('item.secretPlaceholder')}
         value={draft?.op === 'set' ? String(draft.value) : ''}
         // Blank keeps the stored secret; the page never fills in what it is.
@@ -507,51 +524,59 @@ function Editor({
         }
       />
     );
-  else if (options) {
+  if (options) {
     const selected = inputText(value);
-    control = (
-      <select
-        id={id}
-        className={`${selectClass} flex-1`}
-        value={selected}
-        onChange={(event) =>
-          event.target.value === ''
-            ? onChange(undefined)
-            : set(event.target.value)
+    // Nothing chosen: say what applies instead, the value without the store when there is one.
+    const inherited =
+      item.baseValue !== undefined &&
+      item.baseValue !== null &&
+      item.baseValue !== ''
+        ? t('workspace.inherited', {
+            value: formatValue(item.baseValue, false, t),
+          })
+        : t('workspace.notSet');
+    return (
+      <Select
+        value={selected === '' ? null : selected}
+        onValueChange={(next) =>
+          next === null || next === '' ? onChange(undefined) : set(next)
         }
+        items={options.map((option) => ({ value: option, label: option }))}
       >
-        {selected === '' ? (
-          <option value='' disabled>
-            {t('item.empty')}
-          </option>
-        ) : null}
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger id={id} className='w-full min-w-0'>
+          <SelectValue placeholder={inherited} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     );
-  } else if (item.type === 'number')
-    control = (
+  }
+  if (item.type === 'number')
+    return (
       <Input
         id={id}
         type='number'
-        className='flex-1 font-mono'
+        inputMode='decimal'
+        className='font-mono'
         value={inputText(value)}
         onChange={(event) =>
           set(event.target.value === '' ? null : Number(event.target.value))
         }
       />
     );
-  else if (item.type === 'array') {
+  if (item.type === 'array') {
     const text =
       draft?.op === 'set' && draft.text !== undefined
         ? draft.text
         : JSON.stringify(value ?? []);
     const invalid = draft?.op === 'set' && draft.invalid === true;
-    control = (
-      <div className='flex-1 space-y-1'>
+    return (
+      <div className='space-y-1'>
         <Input
           id={id}
           className='font-mono'
@@ -578,25 +603,16 @@ function Editor({
         )}
       </div>
     );
-  } else if (item.type === 'string' || item.type === 'null')
-    control = (
+  }
+  if (item.type === 'string' || item.type === 'null')
+    return (
       <Input
         id={id}
-        className='flex-1'
         value={inputText(value)}
         onChange={(event) => set(event.target.value)}
       />
     );
-  else control = <ReadOnlyValue id={id} item={item} t={t} />;
-  return (
-    <div className='flex flex-wrap items-center gap-1 sm:flex-nowrap'>
-      {control}
-      <div className='flex shrink-0 items-center'>
-        {undo}
-        {reset}
-      </div>
-    </div>
-  );
+  return <ReadOnlyValue id={id} item={item} t={t} />;
 }
 
 function Provenance({
@@ -606,8 +622,9 @@ function Provenance({
   readonly item: ConfigItem;
   readonly t: Translate;
 }): ReactElement {
+  const command = cliCommand(item);
   return (
-    <div className='rounded-lg border bg-muted/30 p-3 text-xs md:col-span-2'>
+    <div className='rounded-lg border bg-muted/50 p-3 text-xs'>
       <dl className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
         <Fact label={t('item.provenance.path')}>{item.path}</Fact>
         <Fact label={t('item.provenance.apply')}>
@@ -622,11 +639,12 @@ function Provenance({
           {item.variable ?? item.shadowedBy ?? t('item.provenance.none')}
         </Fact>
       </dl>
-      <div className='mt-3 border-t pt-2'>
-        <span className='text-muted-foreground'>
-          {t('item.provenance.cli')}:{' '}
+      <div className='mt-3 flex items-center gap-2 border-t pt-2'>
+        <span className='shrink-0 text-muted-foreground'>
+          {t('item.provenance.cli')}:
         </span>
-        <code className='font-mono break-all'>{cliCommand(item)}</code>
+        <code className='min-w-0 flex-1 font-mono break-all'>{command}</code>
+        <CopyCommand command={command} t={t} />
       </div>
     </div>
   );

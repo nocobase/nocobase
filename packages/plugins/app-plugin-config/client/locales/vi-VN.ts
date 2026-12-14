@@ -8,6 +8,8 @@ const viVN: ConfigClientResource = {
   },
   common: { close: 'Đóng', loading: 'Đang tải' },
   workspace: {
+    entryDiscard:
+      'Nội dung bạn đã nhập trong biểu mẫu này chưa được lưu và sẽ bị mất.',
     summary:
       'Quản lý cài đặt khi chạy, xem nguồn gốc của từng giá trị và giữ các phiên bản đồng bộ.',
     help: 'Cách các giá trị kết hợp',
