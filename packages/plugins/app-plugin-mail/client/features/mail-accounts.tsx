@@ -556,6 +556,7 @@ export function MailAccountsView({
               <Button
                 nativeButton={false}
                 render={<Link to={mailHref} />}
+                role='link'
                 size='sm'
                 variant='outline'
               >
@@ -841,6 +842,7 @@ export function MailAccountsView({
                       <Button
                         nativeButton={false}
                         render={<Link to={settingsHref} />}
+                        role='link'
                         variant='outline'
                       >
                         {t('personal.goToMailSettings', {
