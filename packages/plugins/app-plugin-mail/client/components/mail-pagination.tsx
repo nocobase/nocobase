@@ -24,16 +24,17 @@ export function MailPagination({
   readonly total?: number;
   readonly hasNext: boolean;
   /**
-   * The furthest page that can be opened now, for a list paged by token whose pages are reached one after another;
-   * any page up to the last when absent.
+   * The furthest page that can be opened now, for a list paged by token whose pages are reached one after another:
+   * such a list offers only the previous and the next page. Any page up to the last when absent.
    */
   readonly maxPage?: number;
   readonly disabled?: boolean;
   readonly onPageChange: (page: number) => void;
   readonly onPageSizeChange: (pageSize: number) => void;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const [draft, setDraft] = useState<{ page: number; value: string }>();
+  const byToken = maxPage !== undefined;
   const pageCount =
     total === undefined ? undefined : Math.max(1, Math.ceil(total / pageSize));
   const lastPage =
@@ -66,6 +67,9 @@ export function MailPagination({
     setDraft(undefined);
     onPageChange(next);
   };
+  // Nothing to page through: no rows, or every row on the first page.
+  if (total === 0 || (page <= 1 && !hasNext && (pageCount ?? 1) <= 1))
+    return null;
   return (
     <nav
       aria-label={t('pagination.label', { defaultValue: 'Pagination' })}
@@ -114,7 +118,7 @@ export function MailPagination({
       >
         <ChevronLeft aria-hidden='true' className='size-4' />
       </Button>
-      {pages.map((number, index) => (
+      {(byToken ? [] : pages).map((number, index) => (
         <span key={number} className='flex items-center gap-2'>
           {index > 0 && number - pages[index - 1] > 1 ? (
             <span aria-hidden='true' className='text-muted-foreground'>
@@ -150,33 +154,35 @@ export function MailPagination({
       >
         <ChevronRight aria-hidden='true' className='size-4' />
       </Button>
-      <form
-        className='flex items-center gap-2'
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (valid) changePage(target);
-        }}
-      >
-        <Input
-          aria-label={t('pagination.jumpTo', { defaultValue: 'Go to page' })}
-          className='h-8 w-16'
-          type='number'
-          min={1}
-          max={lastPage}
-          step={1}
-          disabled={disabled}
-          value={value}
-          onChange={(event) => setDraft({ page, value: event.target.value })}
-        />
-        <Button
-          type='submit'
-          variant='outline'
-          className='h-8 min-w-8 px-2'
-          disabled={disabled || !valid || target === page}
+      {byToken ? null : (
+        <form
+          className='flex items-center gap-2'
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid) changePage(target);
+          }}
         >
-          {t('pagination.go', { defaultValue: 'Go' })}
-        </Button>
-      </form>
+          <Input
+            aria-label={t('pagination.jumpTo', { defaultValue: 'Go to page' })}
+            className='h-8 w-16'
+            type='number'
+            min={1}
+            max={lastPage}
+            step={1}
+            disabled={disabled}
+            value={value}
+            onChange={(event) => setDraft({ page, value: event.target.value })}
+          />
+          <Button
+            type='submit'
+            variant='outline'
+            className='h-8 min-w-8 px-2'
+            disabled={disabled || !valid || target === page}
+          >
+            {t('pagination.go', { defaultValue: 'Go' })}
+          </Button>
+        </form>
+      )}
     </nav>
   );
 }

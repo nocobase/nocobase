@@ -41,7 +41,7 @@ const zhCN: MailServerResource = {
     requestFailed: '无法完成邮件请求。',
     providerRateLimited: '邮件服务请求过于频繁，请稍后重试。',
     providerUnavailable: '无法连接邮件服务，请稍后重试。',
-    reauthorizationRequired: '需要重新连接此邮件账户后才能继续使用。',
+    reauthorizationRequired: '需要重新连接此邮箱账号后才能继续使用。',
     syncRunNotFound: '未找到邮件同步任务。',
     messageNotFound: '未找到邮件。',
     authorizationStateRequired: '必须提供邮件授权状态。',
