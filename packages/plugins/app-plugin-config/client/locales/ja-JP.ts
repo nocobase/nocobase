@@ -412,6 +412,8 @@ const jaJP: ConfigClientResource = {
     readOnlyFile: '読み取り専用 · config.yml',
     empty: 'エントリーはありません。',
     emptyWritable: 'エントリーはまだありません。追加すると使えます。',
+    noReferences:
+      '{{group}}はまだありません。先に該当するセクションで追加してから、ここで選択してください。',
     currentDefault: '現在の既定',
     protected: '組み込み・保護',
     removing: '再起動後に削除',

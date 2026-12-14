@@ -421,6 +421,8 @@ const enUS = {
     readOnlyFile: 'Read-only · config.yml',
     empty: 'No entries.',
     emptyWritable: 'No entries yet. Add one to use it.',
+    noReferences:
+      'No {{group}} yet. Add one in its section first, then choose it here.',
     currentDefault: 'Current default',
     protected: 'Built-in, protected',
     removing: 'Removed after restart',

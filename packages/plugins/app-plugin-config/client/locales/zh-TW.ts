@@ -338,6 +338,7 @@ const zhTW: ConfigClientResource = {
     readOnlyFile: '唯讀 · config.yml',
     empty: '尚無項目。',
     emptyWritable: '尚無項目，新增後即可使用。',
+    noReferences: '還沒有{{group}}，請先到對應設定區段新增，再回到這裡選擇。',
     currentDefault: '目前預設',
     protected: '內建受保護',
     removing: '待刪除（重新啟動後生效）',

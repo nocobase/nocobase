@@ -435,6 +435,8 @@ const ptBR: ConfigClientResource = {
     readOnlyFile: 'Somente leitura · config.yml',
     empty: 'Nenhuma entrada.',
     emptyWritable: 'Nenhuma entrada ainda. Adicione uma para usá-la.',
+    noReferences:
+      'Ainda não há {{group}}. Adicione uma na seção correspondente primeiro e depois escolha-a aqui.',
     currentDefault: 'Padrão atual',
     protected: 'Integrado, protegido',
     removing: 'Removido após reiniciar',

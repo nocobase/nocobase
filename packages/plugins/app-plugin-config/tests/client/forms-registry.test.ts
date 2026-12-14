@@ -22,7 +22,11 @@ it('merges a section by priority, the application over a plugin over the built-i
     section: 'agents',
     category: 'business',
     title: 'Agents',
-    fields: { 'runs.retryBaseDelayMs': { title: 'Retry delay' } },
+    // A property given as undefined keeps the lower priority's value.
+    fields: {
+      'runs.retryBaseDelayMs': { title: 'Retry delay' },
+      'runs.retentionDays': { description: undefined },
+    },
     source: 'app',
   });
   registry.sections.register({

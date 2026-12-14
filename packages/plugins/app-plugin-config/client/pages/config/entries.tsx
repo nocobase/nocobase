@@ -144,9 +144,11 @@ export function NamedEntriesCard({
           )}
         </div>
         {!groupLock && (
+          // Outline, so the page's one primary action stays the restart banner's (one primary per view).
           <Button
             type='button'
             size='sm'
+            variant='outline'
             onClick={() => setDialog({ mode: 'add' })}
           >
             <Plus aria-hidden />
@@ -504,7 +506,9 @@ function useEntryCommit(
       if (!closed.current) setBusy(undefined);
     }
   };
-  return { busy, failure, submit };
+  /** Forget the last failure, as when the form changes so much that it no longer applies. */
+  const clear = () => setFailure(undefined);
+  return { busy, failure, submit, clear };
 }
 
 function FailureNote({
@@ -642,7 +646,12 @@ function EntryForm({
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const entryPath = `${group.path}.${entry?.name ?? name}`;
-  const { busy, failure, submit } = useEntryCommit(onClose, onSaving);
+  const {
+    busy,
+    failure,
+    submit,
+    clear: clearFailure,
+  } = useEntryCommit(onClose, onSaving);
   // A startup group's entries are never edited; it takes no form from registrations either.
   const registration = isBootstrapGroup(shell.meta, group)
     ? undefined
@@ -675,9 +684,12 @@ function EntryForm({
   const kept = storedSecrets(entry, variant);
   const hasErrors =
     Object.keys(built.errors).length > 0 || naming !== undefined;
+  // Another type has other fields: the last check's failure and the marks on fields not yet filled start over.
   const switchVariant = (next: string) => {
     setVariant(next);
     setValues(initialValues(formFields(group.variants[next]), entry, next));
+    setTouched(false);
+    clearFailure();
   };
   const save = () => {
     setTouched(true);
@@ -810,6 +822,9 @@ function EntryForm({
               values={values}
               onChange={setValues}
               errors={customErrors}
+              keepsSecret={[...kept]}
+              shadowed={entry?.shadowed ?? {}}
+              sealed={sealed}
             />
           </Suspense>
         ) : (
@@ -958,13 +973,13 @@ function EntryField({
   const description = shell.text(registration?.description);
   const placeholder = shell.text(registration?.placeholder);
   const text = typeof value === 'string' ? value : '';
-  const references = field.references
-    ? entryNames(
-        shell.meta.namedEntries.find(
-          (candidate) => candidate.path === field.references,
-        ),
-        shell.items,
+  const referenced = field.references
+    ? shell.meta.namedEntries.find(
+        (candidate) => candidate.path === field.references,
       )
+    : undefined;
+  const references = field.references
+    ? entryNames(referenced, shell.items)
     : undefined;
   const options =
     references ??
@@ -1074,6 +1089,15 @@ function EntryField({
       {shadowedBy && (
         <p className='text-xs text-amber-700 dark:text-amber-400'>
           {t('entries.shadowed', { variable: shadowedBy })}
+        </p>
+      )}
+      {references?.length === 0 && !text && (
+        <p className='text-xs text-muted-foreground'>
+          {t('entries.noReferences', {
+            group: referenced
+              ? groupTitle(shell, referenced)
+              : String(field.references),
+          })}
         </p>
       )}
       {error ? (
