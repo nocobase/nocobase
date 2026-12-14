@@ -327,7 +327,8 @@ const zhCN: ConfigClientResource = {
   entries: {
     count: '条目：{{count}}',
     add: '添加',
-    readOnly: '只读 · config.yml',
+    readOnly: '只读',
+    readOnlyFile: '只读 · config.yml',
     empty: '暂无条目。',
     emptyWritable: '暂无条目，添加后即可使用。',
     currentDefault: '当前默认',
@@ -341,6 +342,10 @@ const zhCN: ConfigClientResource = {
     unknownVariant: '未知类型',
     missing: '该条目已不在列表中。',
     locks: {
+      unknownVariant: {
+        title: '此类型不可在此编辑',
+        description: '该条目的类型由插件或 config.yml 提供，这里只能查看。',
+      },
       protected: {
         title: '内置受保护',
         description: '应用依赖此条目，不能在线修改或删除。',

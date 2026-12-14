@@ -278,7 +278,10 @@ export function SearchResults({
         </section>
       ))}
       {remote.length > 0 && (
-        <div className='overflow-hidden rounded-lg border'>
+        <section
+          aria-label={shell.t('restart.remote')}
+          className='overflow-hidden rounded-lg border'
+        >
           {remote.map((path) => (
             <RemoteRow
               key={path}
@@ -287,7 +290,7 @@ export function SearchResults({
               t={shell.t}
             />
           ))}
-        </div>
+        </section>
       )}
     </div>
   );

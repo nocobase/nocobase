@@ -3,6 +3,12 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import type {
+  ConfigNamedEntryGroupView,
+  ConfigSectionComponentProps,
+} from '@nocobase/app-client/config';
+import { useLocation } from 'react-router';
+
 import config, {
   CONFIG_NAMESPACE,
   type ConfigClusterStatus,
@@ -122,14 +128,36 @@ const ITEMS: ConfigItem[] = [
   }),
 ];
 
+/** The read-only job backends, as the server describes them, so their leaves show as entries on one card. */
+const JOBS_BACKENDS: ConfigNamedEntryGroupView = {
+  path: 'jobs.backends',
+  section: 'jobs',
+  reserved: [],
+  protected: [],
+  discriminator: 'adapter',
+  writable: false,
+  readonlyReason: 'notWritable',
+  apply: 'restart',
+  variants: {
+    memory: { hasSecret: false, fields: [] },
+    redis: { hasSecret: false, fields: [] },
+  },
+};
+
 function meta(
   overrides: Partial<ConfigListMeta['status']> = {},
+  namedEntries: readonly ConfigNamedEntryGroupView[] = [JOBS_BACKENDS],
 ): ConfigListMeta {
   return {
     total: ITEMS.length,
     revision: { store: '14', deployment: 'a91f3c00', env: '4d20e100' },
+    sections: [
+      { section: 'server', bootstrap: true },
+      { section: 'logging', bootstrap: false },
+    ],
+    namedEntries,
     status: {
-      store: { name: 'database', shared: true },
+      store: { name: 'database', shared: true, sealed: true },
       pendingRestart: ['api.timeout'],
       pendingRestartAll: ['jobs.default'],
       errors: [],
@@ -207,14 +235,29 @@ type Handler = (call: {
   json?: unknown;
 }) => unknown;
 
-async function renderPage(handler: Handler, route = '/') {
+/** The page's query string, as the router holds it. */
+function Location() {
+  return <output data-testid='location'>{useLocation().search}</output>;
+}
+
+async function renderPage(
+  handler: Handler,
+  route = '/',
+  plugin: ReturnType<typeof config> = config(),
+) {
   const api = vi.fn(handler);
-  await renderWithApp(<ConfigPage />, {
-    plugins: [config()],
-    namespace: CONFIG_NAMESPACE,
-    route,
-    fetch: answerApi(api),
-  });
+  await renderWithApp(
+    <>
+      <ConfigPage />
+      <Location />
+    </>,
+    {
+      plugins: [plugin],
+      namespace: CONFIG_NAMESPACE,
+      route,
+      fetch: answerApi(api),
+    },
+  );
   await screen.findByRole('heading', { name: /Application configuration/u });
   return api;
 }
@@ -233,8 +276,41 @@ const defaultHandler: Handler = ({ method, path, json }) => {
   return new Response(null, { status: 404 });
 };
 
-const row = (path: string) =>
-  document.querySelector<HTMLElement>(`[data-path="${path}"]`)!;
+/** The panel on the right: the open section, or what a search finds. */
+const panel = () =>
+  document.querySelector<HTMLElement>('[data-section]')!.parentElement!;
+
+/** Opens a section from the section list. */
+async function openSection(section: string): Promise<HTMLElement> {
+  await userEvent.click(
+    document.querySelector<HTMLElement>(`[data-section-link="${section}"]`)!,
+  );
+  return panel();
+}
+
+/** No section offers an editor: neither a select nor a switch, in any panel. */
+async function expectNoEditors(): Promise<void> {
+  for (const section of ['logging', 'acme', 'api']) {
+    const shown = within(await openSection(section));
+    expect(shown.queryByRole('combobox')).toBeNull();
+    expect(shown.queryByRole('switch')).toBeNull();
+  }
+}
+
+/** A setting's row as it shows now, without opening its section. */
+const rowNow = (path: string) =>
+  document.querySelector<HTMLElement>(`[data-path="${path}"]`);
+
+/** A setting's row, opening its section from the section list when the panel shows another one. */
+async function row(path: string): Promise<HTMLElement> {
+  const shown = rowNow(path);
+  if (shown) return shown;
+  const link = document.querySelector<HTMLElement>(
+    `[data-section-link="${path.split('.')[0]}"]`,
+  );
+  if (link) await userEvent.click(link);
+  return rowNow(path)!;
+}
 
 it('shows where each value comes from, what waits for a restart, and never a secret', async () => {
   await renderPage(defaultHandler);
@@ -245,55 +321,65 @@ it('shows where each value comes from, what waits for a restart, and never a sec
     ),
   ).toBeInTheDocument();
   // A waiting setting shows the running value beside the one after the restart.
-  const timeout = within(row('api.timeout'));
+  const timeout = within(await row('api.timeout'));
   expect(timeout.getByText('30s')).toHaveClass('line-through');
   expect(timeout.getByText('60s')).toBeInTheDocument();
   expect(
-    within(row('jobs.default')).getByText('Needs every instance restarted'),
+    within(await row('jobs.default')).getByText(
+      'Needs every instance restarted',
+    ),
   ).toBeInTheDocument();
   // `jobs.default` offers the jobs configurations the list shows.
   expect(
-    within(row('jobs.default'))
+    within(await row('jobs.default'))
       .getAllByRole('option')
       .map((option) => option.textContent),
   ).toEqual(['memory', 'redis']);
   // A stored value an environment variable hides: the value in use and the stored one, each named.
   expect(
-    within(row('api.bodyLimit')).getByText('In use: 20mb from API_BODY_LIMIT'),
+    within(await row('api.bodyLimit')).getByText(
+      'In use: 20mb from API_BODY_LIMIT',
+    ),
   ).toBeInTheDocument();
   expect(
-    within(row('api.bodyLimit')).getByText(
+    within(await row('api.bodyLimit')).getByText(
       'Stored value 10mb is overridden by API_BODY_LIMIT',
     ),
   ).toBeInTheDocument();
   expect(
-    within(row('api.bodyLimit')).getByText('API_BODY_LIMIT'),
+    within(await row('api.bodyLimit')).getByText('API_BODY_LIMIT'),
   ).toBeInTheDocument();
   // A secret is a blank password field and the server's placeholder is never shown.
   const secret = within(
-    row('mailers.system.auth.password'),
+    await row('mailers.system.auth.password'),
   ).getByPlaceholderText(/leave blank to keep/u);
   expect(secret).toHaveAttribute('type', 'password');
   expect(secret).toHaveValue('');
   expect(screen.queryByText('[redacted]')).toBeNull();
-  // Settings the catalog does not know fall into Other, under their path, with a control by type.
-  const other = screen.getByRole('region', { name: 'Other' });
-  expect(within(other).getByText('acme.feature.enabled')).toBeInTheDocument();
+  // A section no plugin registers is listed under Extensions by its key, with a control by type.
+  const nav = screen.getByRole('navigation', {
+    name: 'Configuration sections',
+  });
   expect(
-    within(row('acme.feature.enabled')).getByRole('switch'),
+    nav.querySelector(
+      '[data-category="extensions"] [data-section-link="acme"]',
+    ),
+  ).not.toBeNull();
+  expect(
+    within(await row('acme.feature.enabled')).getByRole('switch'),
   ).toBeInTheDocument();
-  expect(within(row('acme.allowedHosts')).getByRole('textbox')).toHaveValue(
-    '["a.example.com"]',
-  );
-  // Startup settings fold away until asked for.
-  expect(row('server.port')).toBeNull();
-  await userEvent.click(
-    screen.getByRole('button', {
-      name: /Startup infrastructure.*Database, keys/u,
-    }),
-  );
   expect(
-    within(row('server.port')).getByText('Loaded at startup'),
+    within(await row('acme.allowedHosts')).getByRole('textbox'),
+  ).toHaveValue('["a.example.com"]');
+  // Startup sections are listed last, folded until asked for, and read-only.
+  const startup = within(nav).getByRole('button', {
+    name: 'Startup infrastructure',
+  });
+  expect(startup).toHaveAttribute('aria-expanded', 'false');
+  expect(nav.querySelector('[data-section-link="server"]')).toBeNull();
+  await userEvent.click(startup);
+  expect(
+    within(await row('server.port')).getByText('Loaded at startup'),
   ).toBeInTheDocument();
 });
 
@@ -344,7 +430,7 @@ it('edits automatic sign-in and a token limit as a boolean and a number and show
   const toggle = await screen.findByRole('switch');
   expect(toggle).toBeChecked();
   await userEvent.click(toggle);
-  const count = within(row(limit)).getByRole('spinbutton');
+  const count = within(await row(limit)).getByRole('spinbutton');
   expect(count).toHaveValue(8000);
   fireEvent.change(count, { target: { value: '16000' } });
   await userEvent.click(
@@ -366,7 +452,7 @@ it('edits automatic sign-in and a token limit as a boolean and a number and show
   );
   expect(await screen.findByText('16000')).toBeInTheDocument();
   for (const path of paths) {
-    const setting = within(row(path));
+    const setting = within(await row(path));
     expect(setting.getByText('Waiting for restart')).toBeInTheDocument();
     expect(
       setting.getByRole('button', { name: 'Reset to default' }),
@@ -377,10 +463,12 @@ it('edits automatic sign-in and a token limit as a boolean and a number and show
 it('saves a change after a dry run and reports that it applies now', async () => {
   const api = await renderPage(defaultHandler);
   await userEvent.selectOptions(
-    within(row('logging.level')).getByRole('combobox'),
+    within(await row('logging.level')).getByRole('combobox'),
     'debug',
   );
-  expect(within(row('logging.level')).getByText('Unsaved')).toBeInTheDocument();
+  expect(
+    within(await row('logging.level')).getByText('Unsaved'),
+  ).toBeInTheDocument();
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (1)' }),
   );
@@ -459,11 +547,13 @@ it('shows an empty placeholder for unset select options and uses server-declared
     return defaultHandler(call);
   });
   expect(
-    within(row(scheme)).getByText('Default color scheme'),
+    within(await row(scheme)).getByText('Default color scheme'),
   ).toBeInTheDocument();
-  expect(within(row(theme)).getByText('Default theme')).toBeInTheDocument();
-  const schemeSelect = within(row(scheme)).getByRole('combobox');
-  const themeSelect = within(row(theme)).getByRole('combobox');
+  expect(
+    within(await row(theme)).getByText('Default theme'),
+  ).toBeInTheDocument();
+  const schemeSelect = within(await row(scheme)).getByRole('combobox');
+  const themeSelect = within(await row(theme)).getByRole('combobox');
   expect(schemeSelect).toHaveValue('');
   expect(themeSelect).toHaveValue('');
   expect(
@@ -495,19 +585,19 @@ it('shows an empty placeholder for unset select options and uses server-declared
 it('sends a secret only when one is typed, and resets a stored value', async () => {
   const api = await renderPage(defaultHandler);
   const secret = within(
-    row('mailers.system.auth.password'),
+    await row('mailers.system.auth.password'),
   ).getByPlaceholderText(/leave blank to keep/u);
   await userEvent.type(secret, 'x');
   await userEvent.clear(secret);
   expect(screen.queryByRole('button', { name: /Check and save/u })).toBeNull();
   await userEvent.type(secret, 'n3w-pass');
   await userEvent.click(
-    within(row('api.timeout')).getByRole('button', {
+    within(await row('api.timeout')).getByRole('button', {
       name: 'Reset to default',
     }),
   );
   expect(
-    within(row('api.timeout')).getByText('Resets to 30s'),
+    within(await row('api.timeout')).getByText('Resets to 30s'),
   ).toBeInTheDocument();
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (2)' }),
@@ -544,7 +634,7 @@ it('keeps the draft and offers a refresh when someone saved first', async () => 
       : defaultHandler(call),
   );
   await userEvent.click(
-    within(row('acme.feature.enabled')).getByRole('switch'),
+    within(await row('acme.feature.enabled')).getByRole('switch'),
   );
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (1)' }),
@@ -617,11 +707,10 @@ it('shows a viewer the values without any way to change them or restart', async 
     screen.getByText('You can view the configuration but not change it'),
   ).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Restart to apply' })).toBeNull();
-  expect(screen.queryByRole('combobox')).toBeNull();
-  expect(screen.queryByRole('switch')).toBeNull();
+  await expectNoEditors();
   expect(screen.queryByRole('button', { name: /Editable/u })).toBeNull();
   expect(
-    within(row('logging.level')).getByText('View only'),
+    within(await row('logging.level')).getByText('View only'),
   ).toBeInTheDocument();
 });
 
@@ -643,7 +732,7 @@ it('falls back to a read-only view without a store, and explains the single-inst
       return {
         data: stored,
         meta: meta({
-          store: { name: 'none', shared: false },
+          store: { name: 'none', shared: false, sealed: true },
           pendingRestart: [],
           pendingRestartAll: [],
         }),
@@ -656,10 +745,10 @@ it('falls back to a read-only view without a store, and explains the single-inst
   expect(
     screen.getByText('Read-only: the runtime configuration store is off'),
   ).toBeInTheDocument();
-  expect(screen.queryByRole('combobox')).toBeNull();
-  expect(screen.queryByRole('textbox', { name: '' })).toBeNull();
+  await expectNoEditors();
+  expect(within(panel()).queryByRole('textbox', { name: '' })).toBeNull();
   expect(
-    within(row('logging.level')).getByText('Store is off'),
+    within(await row('logging.level')).getByText('Store is off'),
   ).toBeInTheDocument();
   await userEvent.click(screen.getByRole('tab', { name: /Instance sync/u }));
   expect(
@@ -761,7 +850,7 @@ it('never shows a typed secret once its setting leaves the list, and refuses to 
       : defaultHandler(call),
   );
   await userEvent.type(
-    within(row('mailers.system.auth.password')).getByPlaceholderText(
+    within(await row('mailers.system.auth.password')).getByPlaceholderText(
       /leave blank to keep/u,
     ),
     'n3w-pass',
@@ -795,7 +884,7 @@ it('saves exactly what the dry run checked, and keeps drafts made while saving',
     if (call.method === 'PATCH') return write.promise;
     return defaultHandler(call);
   });
-  const select = within(row('logging.level')).getByRole('combobox');
+  const select = within(await row('logging.level')).getByRole('combobox');
   await userEvent.selectOptions(select, 'debug');
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (1)' }),
@@ -821,7 +910,7 @@ it('saves exactly what the dry run checked, and keeps drafts made while saving',
   );
   // A draft made while the save is under way survives its success.
   await userEvent.click(
-    within(row('acme.feature.enabled')).getByRole('switch'),
+    within(await row('acme.feature.enabled')).getByRole('switch'),
   );
   write.resolve({ data: UPDATE });
   expect(await screen.findByText(/Saved revision #15/u)).toBeInTheDocument();
@@ -847,12 +936,11 @@ it('offers no editor to someone without the update permission, whatever the list
   expect(
     screen.getByText('You can view the configuration but not change it'),
   ).toBeInTheDocument();
-  expect(screen.queryByRole('combobox')).toBeNull();
-  expect(screen.queryByRole('switch')).toBeNull();
+  await expectNoEditors();
   expect(screen.queryByRole('button', { name: 'Reset to default' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Restart to apply' })).toBeNull();
   expect(
-    within(row('logging.level')).getByText('View only'),
+    within(await row('logging.level')).getByText('View only'),
   ).toBeInTheDocument();
 });
 
@@ -932,11 +1020,11 @@ it('trusts the dry run for a mix of a waiting value set back and an overridden o
         }
       : defaultHandler(call),
   );
-  const timeout = within(row('api.timeout')).getByRole('textbox');
+  const timeout = within(await row('api.timeout')).getByRole('textbox');
   await userEvent.clear(timeout);
   await userEvent.type(timeout, '30s');
   // The editor starts from the stored value, not the one the variable sets.
-  const bodyLimit = within(row('api.bodyLimit')).getByRole('textbox');
+  const bodyLimit = within(await row('api.bodyLimit')).getByRole('textbox');
   expect(bodyLimit).toHaveValue('10mb');
   await userEvent.clear(bodyLimit);
   await userEvent.type(bodyLimit, '15mb');
@@ -978,7 +1066,7 @@ it('shows the value in use beside an overridden stored one, and masks both when 
       ? { data: listed, meta: meta() }
       : defaultHandler(call),
   );
-  const secret = within(row('mailers.system.auth.password'));
+  const secret = within(await row('mailers.system.auth.password'));
   expect(
     secret.getByText('In use: •••••••• from MAIL_PASSWORD'),
   ).toBeInTheDocument();
@@ -996,7 +1084,7 @@ it('says when a refresh fails, and drops instance status once the store is off',
       if (mode === 'off')
         return {
           data: ITEMS,
-          meta: meta({ store: { name: 'none', shared: false } }),
+          meta: meta({ store: { name: 'none', shared: false, sealed: true } }),
         };
     }
     if (call.path === 'config/status' && mode === 'off')
@@ -1054,11 +1142,11 @@ it('never puts a typed secret into an editor once the setting stops being secret
       : defaultHandler(call),
   );
   await userEvent.selectOptions(
-    within(row('logging.level')).getByRole('combobox'),
+    within(await row('logging.level')).getByRole('combobox'),
     'debug',
   );
   await userEvent.type(
-    within(row('mailers.system.auth.password')).getByPlaceholderText(
+    within(await row('mailers.system.auth.password')).getByPlaceholderText(
       /leave blank to keep/u,
     ),
     'n3w-pass',
@@ -1070,7 +1158,7 @@ it('never puts a typed secret into an editor once the setting stops being secret
       : entry,
   );
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  const password = within(row('mailers.system.auth.password'));
+  const password = within(await row('mailers.system.auth.password'));
   expect(
     await password.findByText(/whether the setting is secret has changed/u),
   ).toBeInTheDocument();
@@ -1140,7 +1228,7 @@ it.each([
         return refreshed.promise;
       return defaultHandler(call);
     });
-    const select = within(row('logging.level')).getByRole('combobox');
+    const select = within(await row('logging.level')).getByRole('combobox');
     await userEvent.selectOptions(select, 'debug');
     // A refresh is under way when the dry run is asked for.
     refreshing = true;
@@ -1186,7 +1274,7 @@ it('blocks drafts whose setting changed type or that the caller may no longer ma
       : defaultHandler(call),
   );
   await userEvent.click(
-    within(row('acme.feature.enabled')).getByRole('switch'),
+    within(await row('acme.feature.enabled')).getByRole('switch'),
   );
   listed = ITEMS.map((entry) =>
     entry.path === 'acme.feature.enabled'
@@ -1195,7 +1283,7 @@ it('blocks drafts whose setting changed type or that the caller may no longer ma
   );
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(
-    await within(row('acme.feature.enabled')).findByText(
+    await within(await row('acme.feature.enabled')).findByText(
       /the setting's type has changed/u,
     ),
   ).toBeInTheDocument();
@@ -1208,13 +1296,13 @@ it('blocks drafts whose setting changed type or that the caller may no longer ma
   expect(screen.queryByRole('button', { name: /Check and save/u })).toBeNull();
   // Losing the update permission turns every draft into one that can only be undone.
   await userEvent.selectOptions(
-    within(row('logging.level')).getByRole('combobox'),
+    within(await row('logging.level')).getByRole('combobox'),
     'debug',
   );
   permission.canUpdate = false;
   await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(
-    await within(row('logging.level')).findByText(
+    await within(await row('logging.level')).findByText(
       /you can no longer change settings/u,
     ),
   ).toBeInTheDocument();
@@ -1235,7 +1323,7 @@ it('drops a slow dry run that a newer check has replaced', async () => {
     }
     return defaultHandler(call);
   });
-  const select = within(row('logging.level')).getByRole('combobox');
+  const select = within(await row('logging.level')).getByRole('combobox');
   await userEvent.selectOptions(select, 'debug');
   await userEvent.click(
     screen.getByRole('button', { name: 'Check and save (1)' }),
@@ -1338,14 +1426,19 @@ it('agrees on what waits for a restart across the banner, the filter and the dia
   await userEvent.click(
     screen.getByRole('button', { name: 'Show only these' }),
   );
+  // The waiting scalar shows as a row, the waiting backend on its entry's card.
   const shown = [
     ...document.querySelectorAll<HTMLElement>('section [data-path]'),
   ].map((element) => element.dataset.path);
-  expect(shown.sort()).toEqual(expected);
-  for (const path of expected)
-    expect(
-      within(row(path)).getByText('Waiting for restart'),
-    ).toBeInTheDocument();
+  expect(shown).toEqual(['jobs.default']);
+  expect(
+    within(await row('jobs.default')).getByText('Waiting for restart'),
+  ).toBeInTheDocument();
+  expect(
+    [...panel().querySelectorAll<HTMLElement>('[data-entry]')].map(
+      (element) => element.dataset.entry,
+    ),
+  ).toEqual(['jobs.backends.redis']);
   await userEvent.click(
     screen.getByRole('button', { name: 'Restart to apply' }),
   );
@@ -1457,7 +1550,7 @@ it('lists a setting only another instance has, and opens startup settings when s
   expect(
     screen.getByRole('button', { name: /^Waiting for restart/u }),
   ).toHaveTextContent('2');
-  expect(row('jobs.default')).toBeNull();
+  expect(await row('jobs.default')).toBeNull();
   await userEvent.click(
     screen.getByRole('button', { name: 'Show only these' }),
   );
@@ -1465,7 +1558,7 @@ it('lists a setting only another instance has, and opens startup settings when s
     ...document.querySelectorAll<HTMLElement>('section [data-path]'),
   ].map((element) => element.dataset.path);
   expect(shown.sort()).toEqual(expected);
-  const remote = within(row('jobs.default'));
+  const remote = within(await row('jobs.default'));
   expect(remote.getByText('Jobs backend')).toBeInTheDocument();
   expect(
     remote.getByText('Needs every instance restarted'),
@@ -1475,9 +1568,9 @@ it('lists a setting only another instance has, and opens startup settings when s
   ).toBeInTheDocument();
   expect(remote.queryByRole('combobox')).toBeNull();
   // A search over every setting finds it as well.
-  await userEvent.click(screen.getByRole('button', { name: /^All\b/u }));
+  await userEvent.click(screen.getByRole('button', { name: /^All\d+$/u }));
   await userEvent.type(screen.getByRole('searchbox'), 'jobs.default');
-  expect(row('jobs.default')).not.toBeNull();
+  expect(await row('jobs.default')).not.toBeNull();
   await userEvent.click(
     screen.getByRole('button', { name: 'Restart to apply' }),
   );
@@ -1520,22 +1613,407 @@ it('shows the running and after-restart values on a read-only waiting row, besid
         }
       : defaultHandler(call),
   );
-  const adapter = within(row('jobs.backends.redis.adapter'));
+  // A read-only backend waits on its entry's card; viewing it shows the value after the restart.
+  await openSection('jobs');
+  const adapter = within(
+    document.querySelector<HTMLElement>('[data-entry="jobs.backends.redis"]')!,
+  );
   expect(adapter.getByText('Waiting for restart')).toBeInTheDocument();
-  expect(adapter.getAllByText('redis').at(-1)).toHaveClass('line-through');
-  expect(adapter.getByText('redis-cluster')).toBeInTheDocument();
+  await userEvent.click(adapter.getByRole('button', { name: 'View' }));
+  const view = await screen.findByRole('dialog');
+  expect(within(view).getByText('redis-cluster')).toBeInTheDocument();
+  expect(within(view).getByText('Managed in config.yml')).toBeInTheDocument();
+  await userEvent.click(
+    within(view).getAllByRole('button', { name: 'Close' })[0]!,
+  );
   // An overridden setting keeps both: the restart, and what the variable sets.
-  const limit = within(row('api.bodyLimit'));
+  const limit = within(await row('api.bodyLimit'));
   expect(limit.getByText('20mb')).toHaveClass('line-through');
   expect(limit.getByText('30mb')).toBeInTheDocument();
   expect(
     limit.getByText('In use: 20mb from API_BODY_LIMIT'),
   ).toBeInTheDocument();
   // A secret is masked on both sides.
-  const secret = within(row('mailers.system.auth.password'));
+  const secret = within(await row('mailers.system.auth.password'));
   expect(
     secret.getByText('after restart', { exact: false }),
   ).toBeInTheDocument();
   expect(secret.getAllByText('••••••••').length).toBeGreaterThanOrEqual(2);
   expect(document.body.textContent).not.toContain('[redacted]');
+});
+
+const MAIL_PROVIDERS: ConfigNamedEntryGroupView = {
+  path: 'mail.providers',
+  section: 'mail',
+  keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$',
+  reserved: [],
+  protected: [],
+  discriminator: 'type',
+  writable: true,
+  apply: 'restart',
+  variants: {
+    gmail: {
+      hasSecret: true,
+      fields: [
+        { path: 'clientId', type: 'string', required: true },
+        { path: 'clientSecret', type: 'string', required: true, secret: true },
+      ],
+    },
+    'imap-smtp': {
+      hasSecret: true,
+      fields: [
+        { path: 'imap.host', type: 'string', required: true },
+        { path: 'imap.port', type: 'number', required: true, default: 993 },
+        { path: 'password', type: 'string', secret: true, advanced: true },
+      ],
+    },
+  },
+};
+
+const GOOGLE = [
+  item('mail.providers.google.type', {
+    value: 'gmail',
+    source: 'store',
+    readonlyReason: 'variantKey',
+    status: 'customized',
+  }),
+  item('mail.providers.google.clientId', {
+    ...editable,
+    value: 'client.apps.googleusercontent.com',
+    source: 'store',
+    status: 'customized',
+    actions: ['set', 'reset'],
+  }),
+  item('mail.providers.google.clientSecret', {
+    ...editable,
+    value: '[redacted]',
+    source: 'store',
+    secret: true,
+    status: 'customized',
+    actions: ['set', 'reset'],
+  }),
+];
+
+const changesOf = (call: { json?: unknown }) =>
+  (call.json as { changes: unknown[] }).changes;
+
+it('adds a mail provider to an empty group after a dry run, pointing at the field the server refuses', async () => {
+  let stored = false;
+  const api = await renderPage((call) => {
+    if (call.method === 'GET' && call.path === 'config')
+      return {
+        data: stored
+          ? [
+              ...ITEMS,
+              item('mail.providers.work.type', {
+                value: undefined,
+                pendingValue: 'imap-smtp',
+                source: 'store',
+                status: 'pendingRestart',
+              }),
+            ]
+          : ITEMS,
+        meta: meta({}, [JOBS_BACKENDS, MAIL_PROVIDERS]),
+      };
+    if (call.method === 'PATCH') {
+      const [change] = changesOf(call) as [
+        { value: { imap: { host: string } } },
+      ];
+      if (change.value.imap.host === 'bad')
+        return apiError(400, 'CONFIG_INVALID', {
+          paths: [
+            {
+              path: 'mail.providers.work.imap.host',
+              message: 'Not a host name.',
+            },
+          ],
+        });
+      stored = !isDryRun(call);
+      return {
+        data: { ...UPDATE, dryRun: isDryRun(call), takesEffect: 'restart' },
+      };
+    }
+    return defaultHandler(call);
+  }, '/?section=mail');
+  // An unsaved change elsewhere survives the entry being written.
+  await userEvent.selectOptions(
+    within(await row('logging.level')).getByRole('combobox'),
+    'debug',
+  );
+  const providers = within(await openSection('mail'));
+  expect(providers.getByText('Mail providers')).toBeInTheDocument();
+  expect(
+    providers.getByText('No entries yet. Add one to use it.'),
+  ).toBeInTheDocument();
+  await userEvent.click(providers.getByRole('button', { name: 'Add' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await userEvent.type(dialog.getByRole('textbox', { name: /^Name/u }), 'work');
+  await userEvent.click(dialog.getByRole('button', { name: /imap-smtp/u }));
+  expect(dialog.getByRole('spinbutton', { name: /imap\.port/u })).toHaveValue(
+    993,
+  );
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /imap\.host/u }),
+    'bad',
+  );
+  await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
+  expect(await dialog.findByText('Not a host name.')).toBeInTheDocument();
+  // The refused check never wrote anything.
+  expect(
+    api.mock.calls.filter(([call]) => call.method === 'PATCH'),
+  ).toHaveLength(1);
+  await userEvent.clear(dialog.getByRole('textbox', { name: /imap\.host/u }));
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /imap\.host/u }),
+    'imap.example.com',
+  );
+  await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
+  expect(
+    await screen.findByText(
+      'Saved revision #15; some changes take effect after a restart.',
+    ),
+  ).toBeInTheDocument();
+  const writes = api.mock.calls
+    .map(([call]) => call)
+    .filter((call) => call.method === 'PATCH')
+    .slice(1);
+  const change = {
+    op: 'set',
+    path: 'mail.providers.work',
+    value: { type: 'imap-smtp', imap: { host: 'imap.example.com', port: 993 } },
+  };
+  expect(writes.map((call) => call.json)).toEqual([
+    { expectedRevision: '14', dryRun: true, changes: [change] },
+    { expectedRevision: '14', changes: [change] },
+  ]);
+  const work = within(await screen.findByText('work')).getByText;
+  expect(work).toBeDefined();
+  expect(
+    within(
+      document.querySelector<HTMLElement>(
+        '[data-entry="mail.providers.work"]',
+      )!,
+    ).getByText('Waiting for restart'),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  ).toBeInTheDocument();
+});
+
+it('keeps a stored secret when an entry is edited, and blocks a new one without secrets keys', async () => {
+  const api = await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [...ITEMS, ...GOOGLE],
+            meta: meta(
+              { store: { name: 'database', shared: true, sealed: false } },
+              [JOBS_BACKENDS, MAIL_PROVIDERS],
+            ),
+          }
+        : defaultHandler(call),
+    '/?section=mail',
+  );
+  const google = within(
+    document.querySelector<HTMLElement>(
+      '[data-entry="mail.providers.google"]',
+    )!,
+  );
+  expect(
+    google.getByText('client.apps.googleusercontent.com'),
+  ).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain('[redacted]');
+  await userEvent.click(google.getByRole('button', { name: 'Edit' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByText('Secrets keys are not set')).toBeInTheDocument();
+  const secret = dialog.getByPlaceholderText(
+    'Stored encrypted · leave blank to keep',
+  );
+  expect(secret).toHaveValue('');
+  await userEvent.type(secret, 'new-secret');
+  expect(
+    dialog.getByText('Cannot be saved until secrets keys are set.'),
+  ).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Check and save' })).toBeDisabled();
+  await userEvent.clear(secret);
+  await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(
+    api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.method === 'PATCH')
+      .at(-1)?.json,
+  ).toEqual({
+    expectedRevision: '14',
+    changes: [
+      {
+        op: 'set',
+        path: 'mail.providers.google',
+        value: {
+          type: 'gmail',
+          clientId: 'client.apps.googleusercontent.com',
+          clientSecret: '[redacted]',
+        },
+      },
+    ],
+  });
+  // A stored entry is deleted after a dry run.
+  await userEvent.click(google.getByRole('button', { name: 'Delete' }));
+  const remove = within(await screen.findByRole('dialog'));
+  await userEvent.click(remove.getByRole('button', { name: 'Delete' }));
+  await vi.waitFor(() =>
+    expect(
+      api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.method === 'PATCH')
+        .at(-1)?.json,
+    ).toEqual({
+      expectedRevision: '14',
+      changes: [{ op: 'unset', path: 'mail.providers.google' }],
+    }),
+  );
+});
+
+it('shows read-only groups and an entry group without permission on the same card, only to view', async () => {
+  permission.canUpdate = false;
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [...ITEMS, ...GOOGLE],
+            meta: meta({}, [
+              JOBS_BACKENDS,
+              {
+                ...MAIL_PROVIDERS,
+                writable: false,
+                readonlyReason: 'noPermission',
+              },
+            ]),
+          }
+        : defaultHandler(call),
+    '/?section=jobs',
+  );
+  const jobs = within(panel());
+  expect(jobs.getByText('Read-only · config.yml')).toBeInTheDocument();
+  expect(jobs.queryByRole('button', { name: 'Add' })).toBeNull();
+  await userEvent.click(
+    within(
+      document.querySelector<HTMLElement>(
+        '[data-entry="jobs.backends.memory"]',
+      )!,
+    ).getByRole('button', { name: 'View' }),
+  );
+  const view = within(await screen.findByRole('dialog'));
+  expect(view.getByText('Managed in config.yml')).toBeInTheDocument();
+  expect(
+    view.getByText('nocobase config get jobs.backends.memory --explain'),
+  ).toBeInTheDocument();
+  await userEvent.click(view.getAllByRole('button', { name: 'Close' })[0]!);
+  const mail = within(await openSection('mail'));
+  expect(
+    within(
+      document.querySelector<HTMLElement>('[data-group="mail.providers"]')!,
+    ).getByText('Read-only'),
+  ).toBeInTheDocument();
+  expect(mail.queryByRole('button', { name: /Add|Edit|Delete/u })).toBeNull();
+  await userEvent.click(mail.getByRole('button', { name: 'View' }));
+  expect(await screen.findByText('View only')).toBeInTheDocument();
+  expect(screen.getByText('••••••••')).toBeInTheDocument();
+});
+
+it('searches across sections, opens one from the results and keeps the open section in the address', async () => {
+  await renderPage(defaultHandler, '/?section=logging');
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=logging');
+  expect(
+    document.querySelector('[data-section-link="logging"]'),
+  ).toHaveAttribute('aria-current', 'page');
+  await userEvent.type(screen.getByRole('searchbox'), 'redis');
+  // The list narrows to the matching sections, each with a way into its panel.
+  const nav = screen.getByRole('navigation', {
+    name: 'Configuration sections',
+  });
+  expect(
+    [...nav.querySelectorAll<HTMLElement>('[data-section-link]')].map(
+      (link) => link.dataset.sectionLink,
+    ),
+  ).toEqual(['jobs']);
+  expect(
+    document.querySelector('[data-entry="jobs.backends.redis"]'),
+  ).not.toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Open jobs' }));
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=jobs');
+  expect(within(panel()).getByText('Background jobs')).toBeInTheDocument();
+  // On a narrow screen the list is a native select.
+  await userEvent.selectOptions(
+    screen.getByRole('combobox', { name: 'Section' }),
+    'api',
+  );
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=api');
+  expect(await row('api.timeout')).not.toBeNull();
+});
+
+function AcmeForm({ items, ui, onDraft }: ConfigSectionComponentProps) {
+  return (
+    <div>
+      <p>Acme console</p>
+      <button
+        type='button'
+        onClick={() =>
+          onDraft('acme.feature.enabled', { op: 'set', value: true })
+        }
+      >
+        Turn on
+      </button>
+      <ui.ItemList items={items.filter((entry) => entry.type === 'array')} />
+    </div>
+  );
+}
+
+it('renders a section form the application registers, with the page building blocks, but never for a startup section', async () => {
+  await renderPage(
+    defaultHandler,
+    '/?section=acme',
+    config({
+      categories: [{ id: 'business', title: 'Our business', order: 1 }],
+      sections: [
+        {
+          section: 'acme',
+          category: 'business',
+          title: 'Acme',
+          lazy: () => Promise.resolve({ default: AcmeForm }),
+        },
+        { section: 'server', title: 'Web server', component: AcmeForm },
+      ],
+    }),
+  );
+  const nav = screen.getByRole('navigation', {
+    name: 'Configuration sections',
+  });
+  expect(
+    within(
+      nav.querySelector<HTMLElement>('[data-category="business"]')!,
+    ).getByText('Our business'),
+  ).toBeInTheDocument();
+  expect(await screen.findByText('Acme console')).toBeInTheDocument();
+  expect(rowNow('acme.allowedHosts')).not.toBeNull();
+  expect(rowNow('acme.feature.enabled')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+  expect(
+    screen.getByRole('button', { name: 'Check and save (1)' }),
+  ).toBeInTheDocument();
+  expect(
+    within(
+      nav.querySelector<HTMLElement>('[data-section-link="acme"]')!,
+    ).getByTitle('Unsaved changes'),
+  ).toHaveTextContent('1');
+  await userEvent.click(
+    within(nav).getByRole('button', { name: 'Startup infrastructure' }),
+  );
+  const server = within(await openSection('server'));
+  expect(server.getByText('Web server')).toBeInTheDocument();
+  expect(server.queryByText('Acme console')).toBeNull();
+  expect(
+    within(await row('server.port')).getByText('Loaded at startup'),
+  ).toBeInTheDocument();
 });

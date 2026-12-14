@@ -116,6 +116,28 @@ Deployment sources are read in order. The store overlays deployment sources and 
 
 The built-in `caching.providers.*` declaration describes the accepted fields of the `memory` driver. A declaration for that same variant must agree on fields and aliases or configuration validation reports a conflicting variant. Keep the built-in memory shape and use a distinct driver name and declaration for your custom provider.
 
+## Show a section on the configuration page
+
+System settings › Application configuration lists every top-level section of the configuration by its key, under a category, and renders each from `GET /api/config` without any client code: scalar settings get a control by type, and named entry groups (`meta.namedEntries`) get one card with a dialog that adds, edits, replaces and removes entries, or only shows them when the group is read-only. A section nobody registers appears under Extensions by its key. To give it a category, translated titles, field controls or a whole panel, register it from the plugin's client through `configFormRegistryToken` from `@nocobase/app-client/config`; never import `@nocobase/app-plugin-config`, and guard the call because the page's plugin may be absent:
+
+```ts
+import { configFormRegistryToken } from '@nocobase/app-client/config';
+
+// In a client ServiceProvider's register() or boot().
+if (this.app.container.has(configFormRegistryToken))
+  this.app.container.resolve(configFormRegistryToken).sections.register({
+    section: 'readingList',
+    category: 'business',
+    title: { ns: '@acme/app-plugin-reading-list', key: 'config.title' },
+    fields: { pageSize: { title: { ns: '@acme/app-plugin-reading-list', key: 'config.pageSize' } } },
+    // Optional: a whole panel, loaded only when the page shows it. It receives the section's items, drafts,
+    // onCommit and the page's building blocks in props.ui (DefaultSection, NamedEntriesCard, EntryDialog, ItemList, ItemRow).
+    lazy: () => import('./config-section.js'),
+  });
+```
+
+`variants.register({ path, variant, title, hint, summarize, fields, lazy })` describes one variant of a named entry group, such as a new mail provider type. Registrations merge by priority, the application (`config({ categories, sections, variants })` in `client/plugins.ts`) over plugins over the built-in ones; `fields` merge by key, and a second form at the same priority throws unless it passes `override: true`. A section the server marks `bootstrap` stays read-only under Startup infrastructure whatever is registered; only its titles and descriptions apply.
+
 ## Rename or remove a writable field
 
 Values an administrator saved at runtime live in the configuration store under their full path, such as `readingList.pageSize`. When a plugin renames or removes a field it declared writable, the saved value no longer matches a declared path: it stops applying and `config check` reports it as `CONFIG_STORE_ORPHAN`. A pull request that renames or removes a writable field must therefore include a store migration in the same pull request. Call `renameConfigStoreEntry(context, oldPath, newPath)` or `removeConfigStoreEntry(context, path)` from `@nocobase/app-plugin-config/server` in one of the plugin's own migrations, and declare `@nocobase/app-plugin-config` as a `peerDependency`. The helpers work on the store tables of the default connection without reading configuration declarations, so the migration stays self-contained:

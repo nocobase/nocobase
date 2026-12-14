@@ -431,7 +431,8 @@ const ptBR: ConfigClientResource = {
   entries: {
     count: 'Entradas: {{count}}',
     add: 'Adicionar',
-    readOnly: 'Somente leitura · config.yml',
+    readOnly: 'Somente leitura',
+    readOnlyFile: 'Somente leitura · config.yml',
     empty: 'Nenhuma entrada.',
     emptyWritable: 'Nenhuma entrada ainda. Adicione uma para usá-la.',
     currentDefault: 'Padrão atual',
@@ -446,6 +447,11 @@ const ptBR: ConfigClientResource = {
     unknownVariant: 'Tipo desconhecido',
     missing: 'Esta entrada não está mais na lista.',
     locks: {
+      unknownVariant: {
+        title: 'Este tipo não pode ser editado aqui',
+        description:
+          'O tipo desta entrada vem de um plugin ou do config.yml, então aqui ela só pode ser vista.',
+      },
       protected: {
         title: 'Integrado e protegido',
         description:

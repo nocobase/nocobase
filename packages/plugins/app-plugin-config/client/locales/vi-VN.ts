@@ -425,7 +425,8 @@ const viVN: ConfigClientResource = {
   entries: {
     count: 'Mục: {{count}}',
     add: 'Thêm',
-    readOnly: 'Chỉ đọc · config.yml',
+    readOnly: 'Chỉ đọc',
+    readOnlyFile: 'Chỉ đọc · config.yml',
     empty: 'Không có mục nào.',
     emptyWritable: 'Chưa có mục nào. Thêm một mục để sử dụng.',
     currentDefault: 'Mặc định hiện tại',
@@ -440,6 +441,11 @@ const viVN: ConfigClientResource = {
     unknownVariant: 'Loại không xác định',
     missing: 'Mục này không còn trong danh sách.',
     locks: {
+      unknownVariant: {
+        title: 'Không thể sửa loại này tại đây',
+        description:
+          'Loại của mục này do plugin hoặc config.yml cung cấp nên ở đây chỉ có thể xem.',
+      },
       protected: {
         title: 'Tích hợp sẵn và được bảo vệ',
         description:

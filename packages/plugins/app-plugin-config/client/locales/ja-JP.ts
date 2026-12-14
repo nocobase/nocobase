@@ -408,7 +408,8 @@ const jaJP: ConfigClientResource = {
   entries: {
     count: 'エントリー: {{count}}',
     add: '追加',
-    readOnly: '読み取り専用 · config.yml',
+    readOnly: '読み取り専用',
+    readOnlyFile: '読み取り専用 · config.yml',
     empty: 'エントリーはありません。',
     emptyWritable: 'エントリーはまだありません。追加すると使えます。',
     currentDefault: '現在の既定',
@@ -423,6 +424,11 @@ const jaJP: ConfigClientResource = {
     unknownVariant: '不明な種類',
     missing: 'このエントリーは一覧にありません。',
     locks: {
+      unknownVariant: {
+        title: 'この種類はここでは編集できません',
+        description:
+          'このエントリーの種類はプラグインまたは config.yml が提供しているため、ここでは表示のみできます。',
+      },
       protected: {
         title: '組み込み・保護',
         description:

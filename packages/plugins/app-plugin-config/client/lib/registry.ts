@@ -194,13 +194,14 @@ export function fieldFor(
 ): ConfigFieldRegistration | undefined {
   if (!fields) return undefined;
   if (Object.hasOwn(fields, path)) return fields[path];
-  let best: { key: string; wildcards: number } | undefined;
+  // The key naming the most segments literally is the most specific.
+  let best: { key: string; literals: number } | undefined;
   for (const key of Object.keys(fields)) {
     if (!key.includes('*') || !matchesFieldKey(key, path)) continue;
-    const wildcards = key
+    const literals = key
       .split('.')
-      .filter((segment) => segment.includes('*')).length;
-    if (!best || wildcards < best.wildcards) best = { key, wildcards };
+      .filter((segment) => !segment.includes('*')).length;
+    if (!best || literals > best.literals) best = { key, literals };
   }
   return best ? fields[best.key] : undefined;
 }

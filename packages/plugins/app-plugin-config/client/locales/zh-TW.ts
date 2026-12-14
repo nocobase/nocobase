@@ -334,7 +334,8 @@ const zhTW: ConfigClientResource = {
   entries: {
     count: '項目：{{count}}',
     add: '新增',
-    readOnly: '唯讀 · config.yml',
+    readOnly: '唯讀',
+    readOnlyFile: '唯讀 · config.yml',
     empty: '尚無項目。',
     emptyWritable: '尚無項目，新增後即可使用。',
     currentDefault: '目前預設',
@@ -348,6 +349,10 @@ const zhTW: ConfigClientResource = {
     unknownVariant: '未知類型',
     missing: '此項目已不在清單中。',
     locks: {
+      unknownVariant: {
+        title: '此類型無法在此編輯',
+        description: '此項目的類型由外掛或 config.yml 提供，這裡只能檢視。',
+      },
       protected: {
         title: '內建受保護',
         description: '應用依賴此項目，無法線上修改或刪除。',

@@ -414,7 +414,8 @@ const idID: ConfigClientResource = {
   entries: {
     count: 'Entri: {{count}}',
     add: 'Tambah',
-    readOnly: 'Hanya baca · config.yml',
+    readOnly: 'Hanya baca',
+    readOnlyFile: 'Hanya baca · config.yml',
     empty: 'Tidak ada entri.',
     emptyWritable: 'Belum ada entri. Tambahkan untuk menggunakannya.',
     currentDefault: 'Bawaan saat ini',
@@ -429,6 +430,11 @@ const idID: ConfigClientResource = {
     unknownVariant: 'Jenis tidak dikenal',
     missing: 'Entri ini sudah tidak ada di daftar.',
     locks: {
+      unknownVariant: {
+        title: 'Jenis ini tidak dapat diubah di sini',
+        description:
+          'Jenis entri ini berasal dari plugin atau config.yml, jadi di sini hanya dapat dilihat.',
+      },
       protected: {
         title: 'Bawaan dan dilindungi',
         description:

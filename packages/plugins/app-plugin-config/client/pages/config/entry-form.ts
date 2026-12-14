@@ -10,7 +10,7 @@ import type {
 } from '@nocobase/app-client/config';
 
 import { REDACTED } from '../../lib/format.js';
-import type { NamedEntry } from './model.js';
+import { desiredValue, type NamedEntry } from './model.js';
 
 /** One input: a declared field, or a map such as `templates` that wildcard fields (`templates.*.templateId`) describe. */
 export interface FormField extends ConfigNamedEntryFieldView {
@@ -143,7 +143,7 @@ export function initialValues(
   return values;
 }
 
-/** The secrets the entry already stores, which a blank input keeps. */
+/** The secrets the entry already stores, including one saved and waiting for a restart, which a blank input keeps. */
 export function storedSecrets(
   entry: NamedEntry | undefined,
   variant: string,
@@ -151,13 +151,12 @@ export function storedSecrets(
   if (!entry || entry.variant !== variant) return new Set();
   return new Set(
     entry.leaves
-      .filter(
-        (leaf) =>
-          leaf.secret &&
-          leaf.value !== undefined &&
-          leaf.value !== null &&
-          leaf.value !== '',
-      )
+      .filter((leaf) => {
+        const value = desiredValue(leaf);
+        return (
+          leaf.secret && value !== undefined && value !== null && value !== ''
+        );
+      })
       .map((leaf) => leaf.path.slice(entry.path.length + 1)),
   );
 }

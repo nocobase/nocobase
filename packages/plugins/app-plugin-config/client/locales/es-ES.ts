@@ -439,7 +439,8 @@ const esES: ConfigClientResource = {
   entries: {
     count: 'Entradas: {{count}}',
     add: 'Añadir',
-    readOnly: 'Solo lectura · config.yml',
+    readOnly: 'Solo lectura',
+    readOnlyFile: 'Solo lectura · config.yml',
     empty: 'Sin entradas.',
     emptyWritable: 'Aún no hay entradas. Añada una para usarla.',
     currentDefault: 'Predeterminado actual',
@@ -454,6 +455,11 @@ const esES: ConfigClientResource = {
     unknownVariant: 'Tipo desconocido',
     missing: 'Esta entrada ya no aparece en la lista.',
     locks: {
+      unknownVariant: {
+        title: 'Este tipo no se puede editar aquí',
+        description:
+          'El tipo de esta entrada lo aporta un plugin o config.yml, así que aquí solo se puede ver.',
+      },
       protected: {
         title: 'Integrado y protegido',
         description:

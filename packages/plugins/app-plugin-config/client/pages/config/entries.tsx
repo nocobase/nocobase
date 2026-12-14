@@ -77,6 +77,9 @@ function lockOf(
 ): string | undefined {
   if (entry?.protected) return 'protected';
   if (!group.writable) return group.readonlyReason ?? 'notWritable';
+  // A type the group does not offer, such as one a plugin adds by default, has no form to edit it with.
+  if (entry && (entry.variant === undefined || !group.variants[entry.variant]))
+    return 'unknownVariant';
   if (!shell.canEdit) return shell.lockedReason;
   return undefined;
 }
@@ -126,7 +129,9 @@ export function NamedEntriesCard({
           {groupLock && (
             <Badge variant='outline' className='text-muted-foreground'>
               <Lock aria-hidden />
-              {t('entries.readOnly')}
+              {groupLock === 'noPermission' || groupLock === 'storeDisabled'
+                ? t('entries.readOnly')
+                : t('entries.readOnlyFile')}
             </Badge>
           )}
         </div>
@@ -235,7 +240,8 @@ function EntryRow({
               {t('entries.removing')}
             </Badge>
           ) : (
-            entry.pending && (
+            (entry.pending ||
+              entry.leaves.some((leaf) => shell.pending.has(leaf.path))) && (
               <Badge variant='outline' className={amber}>
                 {t('item.pendingRestart')}
               </Badge>
@@ -428,6 +434,7 @@ function EntryView({
 
 const LOCKS = new Set([
   'protected',
+  'unknownVariant',
   'notWritable',
   'bootstrap',
   'locked',

@@ -417,7 +417,8 @@ const enUS = {
   entries: {
     count: 'Entries: {{count}}',
     add: 'Add',
-    readOnly: 'Read-only · config.yml',
+    readOnly: 'Read-only',
+    readOnlyFile: 'Read-only · config.yml',
     empty: 'No entries.',
     emptyWritable: 'No entries yet. Add one to use it.',
     currentDefault: 'Current default',
@@ -432,6 +433,11 @@ const enUS = {
     unknownVariant: 'Unknown type',
     missing: 'This entry is no longer listed.',
     locks: {
+      unknownVariant: {
+        title: 'Type not editable here',
+        description:
+          "This entry's type is provided by a plugin or config.yml, so it can only be viewed here.",
+      },
       protected: {
         title: 'Built-in and protected',
         description:

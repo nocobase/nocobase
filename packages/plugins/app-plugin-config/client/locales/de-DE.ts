@@ -429,7 +429,8 @@ const deDE: ConfigClientResource = {
   entries: {
     count: 'Einträge: {{count}}',
     add: 'Hinzufügen',
-    readOnly: 'Schreibgeschützt · config.yml',
+    readOnly: 'Schreibgeschützt',
+    readOnlyFile: 'Schreibgeschützt · config.yml',
     empty: 'Keine Einträge.',
     emptyWritable:
       'Noch keine Einträge. Fügen Sie einen hinzu, um ihn zu nutzen.',
@@ -445,6 +446,11 @@ const deDE: ConfigClientResource = {
     unknownVariant: 'Unbekannter Typ',
     missing: 'Dieser Eintrag ist nicht mehr aufgeführt.',
     locks: {
+      unknownVariant: {
+        title: 'Dieser Typ ist hier nicht bearbeitbar',
+        description:
+          'Der Typ dieses Eintrags stammt aus einem Plugin oder aus config.yml, daher kann er hier nur angezeigt werden.',
+      },
       protected: {
         title: 'Integriert und geschützt',
         description:
