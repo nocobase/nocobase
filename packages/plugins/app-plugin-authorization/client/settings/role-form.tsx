@@ -103,20 +103,6 @@ function RoleEditor(): ReactElement {
               ? 'settings.sectionPermissions'
               : 'settings.members.tab',
           )}
-          {item === 'permissions' && dirty && allowed ? (
-            // Only what needs attention, the unsaved changes; the sections otherwise show their icon and title.
-            <span className='rounded-full bg-amber-500/15 px-1.5 text-xs leading-5 font-normal text-amber-800 tabular-nums dark:text-amber-300'>
-              {t('settings.sectionUnsaved', {
-                count:
-                  changes.length +
-                  notes.length +
-                  extensionChanges.reduce(
-                    (sum, tab) => sum + tab.items.length,
-                    0,
-                  ),
-              })}
-            </span>
-          ) : null}
         </button>
       ))}
     </div>

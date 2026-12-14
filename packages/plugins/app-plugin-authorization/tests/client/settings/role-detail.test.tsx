@@ -246,6 +246,15 @@ it('turns on the operations a page declares when it is checked and lists where e
   );
   expect(flash).toBeVisible();
   expect(screen.queryByText(editor.opensEmpty)).not.toBeInTheDocument();
+  // With a change, the Permissions section still shows only its icon and title; the count is in the save bar.
+  const permissionsSection = within(
+    screen.getByRole('tablist', { name: words.roleSections }),
+  ).getByRole('tab', { name: new RegExp(words.sectionPermissions) });
+  expect(permissionsSection.textContent?.trim()).toBe(words.sectionPermissions);
+  expect(permissionsSection.querySelector('svg')).not.toBeNull();
+  expect(
+    screen.getByText(words.unsavedCount_other.replace('{{count}}', '2')),
+  ).toBeVisible();
   expect(
     screen.getByRole('button', {
       name: editor.operationCount
