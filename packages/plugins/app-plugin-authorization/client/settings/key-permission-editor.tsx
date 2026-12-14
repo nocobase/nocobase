@@ -25,18 +25,9 @@ import {
 } from 'react';
 
 import {
-  applyQuickSetMany,
-  higherRisk,
-  viewActionOf,
-  type PermissionGrants,
-} from '#components/permission-editor-model';
-import {
   PermissionEditor,
   type PermissionEditorExtraTab,
-  type PermissionAction,
   type PermissionObject,
-  type PermissionScopeSlot,
-  type PermissionSettingsPage,
   type PermissionValue,
 } from '#components/permission-editor';
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
@@ -57,12 +48,15 @@ import {
   draftFromGrants,
   filterKey,
   grantsFromDraft,
-  NO_SCOPE,
-  type PermissionBinding,
-  type PermissionWorkspace,
 } from './permissions-model.js';
 import { SettingsError, SettingsLoading } from './shared.js';
 import { KeyHiddenPermissions, KeyQuickBar } from './key-permission-parts.js';
+import {
+  ALL_RECORDS,
+  keyWorkspace,
+  quickKeyGrants,
+  SELECTED_RECORDS,
+} from './key-permission-model.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
 
 /** One action the person giving a key holds, as `GET /api/apiKeys/grantable` lists it. */
@@ -171,9 +165,7 @@ export interface KeyPermissionEditorProps {
 const resourceKey = (resource: { type: string; id: string }): string =>
   `${resource.type}:${resource.id}`;
 
-const ALL_RECORDS = 'allRecords';
-/** The choice of a system key's data scope limited to chosen records, stored as `{ type: 'records', ids }`. */
-export const SELECTED_RECORDS = '__records__';
+export { SELECTED_RECORDS };
 
 /** The ids a stored data scope value chooses; undefined for any other value. */
 function chosenIds(value: unknown): readonly string[] | undefined {
@@ -215,167 +207,6 @@ function grantKeys(
       ),
     ),
   );
-}
-
-/** A scope slot with the options wider than what is held disabled, and a default that is not one of them. */
-function narrowSlot(
-  slot: PermissionScopeSlot,
-  held: readonly string[] | undefined,
-  systemKey = false,
-  selectedLabel = '',
-): PermissionScopeSlot {
-  if (!slot.options) return slot;
-  const open = !held || held.includes(ALL_RECORDS);
-  if (open && !systemKey) return slot;
-  // A system key has no person to count records from: every record, when the giver holds every record, chosen records
-  // the giver can see, or none.
-  const allowed = (value: string): boolean =>
-    value === NO_SCOPE ||
-    (systemKey
-      ? (value === ALL_RECORDS && open) || value === SELECTED_RECORDS
-      : (held ?? []).includes(value));
-  const options = [
-    ...slot.options,
-    ...(systemKey && !slot.followsView
-      ? [{ value: SELECTED_RECORDS, label: selectedLabel }]
-      : []),
-  ].map((option) =>
-    allowed(option.value) ? option : { ...option, disabled: true },
-  );
-  const fallback = options.find((option) => !option.disabled)?.value;
-  return {
-    ...slot,
-    options,
-    ...(slot.defaultValue !== undefined &&
-    !allowed(slot.defaultValue) &&
-    fallback !== undefined
-      ? { defaultValue: fallback }
-      : {}),
-  };
-}
-
-/** The workspace's objects and settings pages limited to what may be shown, with the actions marked. */
-function keyWorkspace(
-  workspace: PermissionWorkspace,
-  options: {
-    readonly ceiling: KeyPermissionCeiling | undefined;
-    readonly systemKey: boolean;
-    readonly selectedLabel: string;
-    readonly shown: ReadonlySet<string> | undefined;
-    readonly lapsed: ReadonlySet<string>;
-    readonly text: (value: LocalizedText) => string;
-    readonly missing: (actions: readonly string[]) => string;
-  },
-): {
-  readonly objects: readonly PermissionObject[];
-  readonly settings: readonly PermissionSettingsPage[];
-  readonly hidden: readonly KeyHiddenObject[];
-} {
-  const hidden = new Map<string, string[]>();
-  const held = new Map<string, KeyPermissionCeilingAction>();
-  for (const grant of options.ceiling?.grants ?? [])
-    for (const action of grant.actions)
-      held.set(`${resourceKey(grant.resource)}/${action.action}`, action);
-  const bindingOf = (action: PermissionAction): PermissionBinding | undefined =>
-    workspace.bindings.get(action.id);
-  const limit = (
-    object: PermissionObject,
-    label = object.label,
-  ): PermissionObject | undefined => {
-    const missing: string[] = [];
-    const actions = object.actions.flatMap((action): PermissionAction[] => {
-      const binding = bindingOf(action);
-      if (!binding || binding.resource.type === 'page') return [];
-      const key = `${resourceKey(binding.resource)}/${binding.action}`;
-      // Read-only, a key shows the actions it has.
-      if (options.shown) {
-        if (!options.shown.has(key)) return [];
-        return [options.lapsed.has(key) ? { ...action, lapsed: true } : action];
-      }
-      const entry = held.get(key);
-      if (!entry && !options.ceiling?.unrestricted) {
-        missing.push(action.label);
-        return [];
-      }
-      // No key holds an action only a person may take: it is left out and listed under the table.
-      if (entry?.humanOnly || action.humanOnly) {
-        hidden.set(label, [...(hidden.get(label) ?? []), action.label]);
-        return [];
-      }
-      // Whichever says higher, the table or the server, so a high-risk action always asks first.
-      const risk = higherRisk(action.risk, entry?.risk);
-      return [
-        {
-          ...action,
-          ...(risk ? { risk } : {}),
-          ...(action.scopes
-            ? {
-                scopes: action.scopes.map((slot) =>
-                  narrowSlot(
-                    slot,
-                    entry?.scopes?.[slot.id],
-                    options.systemKey,
-                    options.selectedLabel,
-                  ),
-                ),
-              }
-            : {}),
-        },
-      ];
-    });
-    if (!actions.length) return undefined;
-    return {
-      ...object,
-      actions,
-      ...(missing.length ? { footnote: options.missing(missing) } : {}),
-    };
-  };
-  const objects = workspace.objects.flatMap((object) => {
-    const kept = limit(object);
-    return kept ? [kept] : [];
-  });
-  const settings = workspace.settings.flatMap((page) => {
-    const kept = page.objects.flatMap((object) => {
-      const limited = limit(
-        object,
-        page.objects.length > 1 && object.label !== page.label
-          ? `${page.label} · ${object.label}`
-          : page.label,
-      );
-      return limited ? [limited] : [];
-    });
-    return kept.length ? [{ ...page, objects: kept }] : [];
-  });
-  return {
-    objects,
-    settings,
-    hidden: [...hidden].map(([label, actions]) => ({ label, actions })),
-  };
-}
-
-/**
- * A quick setting applied to a key's draft: View of every object whose View is not risky, every action that is not
- * risky, or nothing. Actions a person may not give stay as they are.
- */
-export function quickKeyGrants(
-  objects: readonly PermissionObject[],
-  grants: PermissionGrants,
-  mode: 'everything' | 'readOnly' | 'clear',
-): PermissionGrants {
-  if (mode === 'clear')
-    return applyQuickSetMany(objects, grants, objects, 'none').grants;
-  if (mode === 'everything')
-    return applyQuickSetMany(objects, grants, objects, 'all').grants;
-  const cleared = applyQuickSetMany(objects, grants, objects, 'none').grants;
-  return applyQuickSetMany(
-    objects,
-    cleared,
-    objects.filter((object) => {
-      const view = viewActionOf(object);
-      return view && !view.risk && !view.managed;
-    }),
-    'view',
-  ).grants;
 }
 
 /**

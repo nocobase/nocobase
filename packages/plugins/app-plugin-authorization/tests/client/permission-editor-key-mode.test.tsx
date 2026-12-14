@@ -11,6 +11,11 @@ import {
   type PermissionSettingsPage,
   type PermissionValue,
 } from '../../client/components/permission-editor.js';
+import {
+  keyWorkspace,
+  quickKeyGrants,
+} from '../../client/settings/key-permission-model.js';
+import type { PermissionWorkspace } from '../../client/settings/permissions-model.js';
 
 const releases: PermissionObject = {
   id: 'rel:rel.apps',
@@ -84,6 +89,166 @@ describe('the permission table of a credential', () => {
     expect(
       within(screen.getByText('Deploy').parentElement!).getByText('High risk'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('the permission table of an API key', () => {
+  const orders: PermissionObject = {
+    id: 'orders',
+    label: 'Orders',
+    actions: [
+      { id: 'orders/view', label: 'View', view: true },
+      { id: 'orders/edit', label: 'Edit', requires: ['orders/view'] },
+      { id: 'orders/delete', label: 'Delete', risk: 'high' },
+    ],
+  };
+  const users: PermissionObject = {
+    id: 'users',
+    label: 'Users',
+    actions: [
+      { id: 'users/view', label: 'View users', view: true, risk: 'sensitive' },
+      {
+        id: 'users/create',
+        label: 'Create users',
+        humanOnly: 'Only a person manages accounts',
+      },
+    ],
+  };
+  const usersPage: PermissionSettingsPage = {
+    id: 'users',
+    label: 'Users',
+    objects: [users],
+  };
+
+  it('shows System settings as a module and its actions, with no page column, page warning or Warnings filter', async () => {
+    const user = userEvent.setup();
+    function Editor() {
+      const [value, setValue] = useState<PermissionValue>({
+        menus: [],
+        grants: {},
+      });
+      return (
+        <PermissionEditor
+          menus={[]}
+          objects={[orders]}
+          settings={[
+            {
+              id: 'audit',
+              label: 'Audit logs',
+              objects: [
+                {
+                  id: 'audit',
+                  label: 'Audit logs',
+                  actions: [
+                    { id: 'audit/read', label: 'Read', view: true },
+                    { id: 'audit/export', label: 'Export' },
+                  ],
+                },
+              ],
+            },
+          ]}
+          value={value}
+          onChange={setValue}
+          credential
+          builtInTabs={['objects', 'settings']}
+          defaultTab='settings'
+        />
+      );
+    }
+    render(<Editor />);
+    const table = document.querySelector(
+      '[data-slot=permission-settings-table]',
+    )!;
+    expect(table).not.toHaveTextContent('Page access');
+    expect(
+      screen.queryByRole('button', { name: 'Warnings' }),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('[data-slot=permission-settings-summary]'),
+    ).toBeNull();
+    // Read sits in the actions column beside Export, and no page is asked for.
+    await user.click(screen.getByRole('checkbox', { name: 'Export' }));
+    expect(screen.getByRole('checkbox', { name: 'Export' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Read' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Read' }).closest('ul')).toBe(
+      screen.getByRole('checkbox', { name: 'Export' }).closest('ul'),
+    );
+    expect(
+      document.querySelector('[data-slot=permission-settings-page-gap]'),
+    ).toBeNull();
+  });
+
+  it('leaves out what only a person may do and lists it, by object, with every page', () => {
+    const binding = (id: string, action: string) => ({
+      resource: { type: 'resource', id },
+      action,
+      view: action === 'view',
+      scopes: [],
+    });
+    const workspace: PermissionWorkspace = {
+      menus: [],
+      objects: [orders],
+      settings: [usersPage],
+      bindings: new Map([
+        ['orders/view', binding('orders', 'view')],
+        ['orders/edit', binding('orders', 'edit')],
+        ['orders/delete', binding('orders', 'delete')],
+        ['users/view', binding('users', 'view')],
+        ['users/create', binding('users', 'create')],
+      ]),
+      menuPages: new Map(),
+      menuDefaults: {},
+    };
+    const limited = keyWorkspace(workspace, {
+      ceiling: {
+        unrestricted: false,
+        grants: [
+          {
+            resource: { type: 'resource', id: 'orders' },
+            actions: [
+              { action: 'view', humanOnly: null },
+              { action: 'edit', humanOnly: 'Only a person edits orders' },
+            ],
+          },
+          {
+            resource: { type: 'resource', id: 'users' },
+            actions: [
+              { action: 'view', humanOnly: null, risk: 'sensitive' },
+              { action: 'create', humanOnly: null },
+            ],
+          },
+        ],
+      },
+      systemKey: false,
+      selectedLabel: 'Selected records',
+      shown: undefined,
+      lapsed: new Set(),
+      text: (value) => (typeof value === 'string' ? value : value.key),
+      missing: (actions) => `You don't have: ${actions.join(', ')}`,
+    });
+    expect(limited.objects[0]?.actions.map((action) => action.id)).toEqual([
+      'orders/view',
+    ]);
+    expect(limited.objects[0]?.footnote).toBe("You don't have: Delete");
+    expect(
+      limited.settings[0]?.objects[0]?.actions.map((action) => action.id),
+    ).toEqual(['users/view']);
+    expect(limited.hidden).toEqual([
+      { label: 'Orders', actions: ['Edit'] },
+      { label: 'Users', actions: ['Create users'] },
+    ]);
+  });
+
+  it('sets a draft read only, to everything or to nothing, never turning on what is risky or sensitive', () => {
+    const objects = [orders, users];
+    const grants = { 'orders/edit': {}, 'orders/view': {} };
+    expect(
+      Object.keys(quickKeyGrants(objects, grants, 'readOnly')).sort(),
+    ).toEqual(['orders/view']);
+    expect(
+      Object.keys(quickKeyGrants(objects, {}, 'everything')).sort(),
+    ).toEqual(['orders/edit', 'orders/view']);
+    expect(quickKeyGrants(objects, grants, 'clear')).toEqual({});
   });
 });
 

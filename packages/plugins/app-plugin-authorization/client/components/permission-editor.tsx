@@ -2572,7 +2572,8 @@ export function PermissionEditor({
   );
   const objectsPanel = (
     <div className={panelClass}>
-      {objects.length > 0 && (
+      {/* The hint explains how pages turn operations on; a credential opens no page. */}
+      {objects.length > 0 && !credential && (
         <p
           data-slot='permission-objects-hint'
           className='flex min-w-0 items-start gap-2 rounded-lg bg-primary/5 px-3 py-2 text-xs text-muted-foreground'
