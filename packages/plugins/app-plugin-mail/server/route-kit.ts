@@ -573,3 +573,5 @@ export {
 } from './config.js';
 /** Builds the settings overview for administrators. */
 export { buildMailSettingsOverview } from './settings-overview.js';
+/** The status the Mail settings account list files an account under. */
+export { mailAdminAccountStatus } from '../shared/mail.js';

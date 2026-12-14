@@ -10,6 +10,8 @@ import {
 } from './config.js';
 import { type MailProviderAccountCount } from './contracts/persistence.js';
 import {
+  type MailProviderServerSummary,
+  type MailProviderSettingsSummary,
   type MailProviderView,
   type MailSettingSource,
   type MailSettingsOverview,
@@ -18,6 +20,7 @@ import {
 
 export interface MailSettingsOverviewInput {
   readonly config: MailConfig;
+  /** The Providers to list, including configured ones with `enabled: false`. */
   readonly providers: readonly MailProviderView[];
   readonly accountCounts: readonly MailProviderAccountCount[];
   /** The origin OAuth redirects use, as the authorization route resolves it. */
@@ -100,6 +103,12 @@ export function buildMailSettingsOverview(
         attentionCount: counts
           .filter((count) => ATTENTION_STATUSES.has(count.status))
           .reduce((sum, count) => sum + count.count, 0),
+        enabled: provider.enabled !== false,
+        settings: summarizeProviderSettings(
+          provider.configured === false
+            ? undefined
+            : config.providers[provider.name],
+        ),
       };
     }),
     accounts: {
@@ -146,6 +155,94 @@ export function buildMailSettingsOverview(
       },
     },
   };
+}
+
+/** Secrets a Provider type always uses, reported as unset when they are missing. */
+const REQUIRED_SECRETS: Readonly<Record<string, readonly string[]>> = {
+  gmail: ['clientSecret'],
+  microsoft: ['clientSecret'],
+};
+/** Every configuration key treated as a secret, matching `mailConfig`'s `secret` paths. */
+const SECRET_KEYS = ['clientSecret', 'password', 'apiKey', 'secret'] as const;
+
+/**
+ * The configuration of one Provider without its secrets. Each value is copied by name and only when it has the
+ * expected type, so neither a secret nor an unexpected nested object can reach the response.
+ */
+export function summarizeProviderSettings(
+  entry: Readonly<Record<string, unknown>> | undefined,
+): MailProviderSettingsSummary {
+  if (!entry) return { secrets: {} };
+  const text = (key: string): string | undefined => {
+    const value = entry[key];
+    return typeof value === 'string' && value.trim() ? value : undefined;
+  };
+  const secrets: Record<string, boolean> = {};
+  for (const key of REQUIRED_SECRETS[String(entry.type)] ?? [])
+    secrets[key] = false;
+  for (const key of SECRET_KEYS)
+    if (entry[key] !== undefined || key in secrets)
+      secrets[key] = Boolean(text(key));
+  const quota = record(entry.quota);
+  const quotaSummary = quota
+    ? defined({
+        projectId:
+          typeof quota.projectId === 'string' ? quota.projectId : undefined,
+        unitsPerUserPerMinute: number(quota.unitsPerUserPerMinute),
+        unitsPerProjectPerMinute: number(quota.unitsPerProjectPerMinute),
+      })
+    : undefined;
+  return {
+    ...defined({
+      imap: server(entry.imap),
+      smtp: server(entry.smtp),
+      sentCopyMode: text('sentCopyMode'),
+      sentFolder: text('sentFolder'),
+      clientId: text('clientId'),
+      tenant: text('tenant'),
+      pushTopicName: text('pushTopicName'),
+      quota:
+        quotaSummary && Object.keys(quotaSummary).length
+          ? quotaSummary
+          : undefined,
+    }),
+    secrets,
+  };
+}
+
+function server(value: unknown): MailProviderServerSummary | undefined {
+  const entry = record(value);
+  if (!entry) return undefined;
+  const summary = defined({
+    host:
+      typeof entry.host === 'string' && entry.host.trim()
+        ? entry.host
+        : undefined,
+    port: number(entry.port),
+    secure: typeof entry.secure === 'boolean' ? entry.secure : undefined,
+    rejectUnauthorized:
+      typeof entry.rejectUnauthorized === 'boolean'
+        ? entry.rejectUnauthorized
+        : undefined,
+  });
+  return Object.keys(summary).length ? summary : undefined;
+}
+
+function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Readonly<Record<string, unknown>>)
+    : undefined;
+}
+
+function number(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/** The object without its undefined values. */
+function defined<T extends Record<string, unknown>>(value: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, item]) => item !== undefined),
+  ) as Partial<T>;
 }
 
 /** The `mail` section of one configuration layer, when it has one. */

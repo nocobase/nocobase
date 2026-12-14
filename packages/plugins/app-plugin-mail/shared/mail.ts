@@ -146,8 +146,20 @@ export interface MailAdminAccountView {
   readonly lastSyncedAt?: string;
 }
 
+/**
+ * The status the Mail settings page files an account under: `removalFailed` for an account whose removal failed, so it
+ * is told apart from one still being removed, and its stored status otherwise.
+ */
+export function mailAdminAccountStatus(account: {
+  readonly status: string;
+  readonly removalFailed?: boolean;
+}): string {
+  return account.removalFailed ? 'removalFailed' : account.status;
+}
+
 /** Narrows the Mail settings account list; every condition given must match. */
 export interface MailAdminAccountFilter {
+  /** Statuses as `mailAdminAccountStatus()` reports them, so `removalFailed` matches failed removals. */
   readonly statuses?: readonly string[];
   /** The configured Provider name. */
   readonly providerName?: string;
@@ -944,6 +956,14 @@ export interface MailProviderView {
   readonly connection?: 'oauth' | 'credentials';
   /** False when the Provider is registered but has no mail.providers entry. */
   readonly configured?: boolean;
+  /** False for a configured Provider with `enabled: false`, listed only when disabled Providers are asked for. */
+  readonly enabled?: boolean;
+}
+
+/** Narrows `MailService.listProviders()`. */
+export interface MailListProvidersOptions {
+  /** Also list configured Providers with `enabled: false`, marked `enabled: false`, as the Mail settings page does. */
+  readonly includeDisabled?: boolean;
 }
 
 export interface NormalizedMailAttachment {
@@ -983,6 +1003,40 @@ export interface MailSettingsProviderView {
   readonly accountCount: number;
   /** Accounts that need their owner's attention: reauthorization required or revoked. */
   readonly attentionCount: number;
+  /** False for a Provider `mail.providers` disables: members cannot connect it and its accounts do not sync or send. */
+  readonly enabled: boolean;
+  /** Its configuration without secrets: the values that are safe to show and whether each secret is set. */
+  readonly settings: MailProviderSettingsSummary;
+}
+
+/** One IMAP or SMTP server of a Provider's configuration. */
+export interface MailProviderServerSummary {
+  readonly host?: string;
+  readonly port?: number;
+  readonly secure?: boolean;
+  /** `false` when certificate verification is turned off. */
+  readonly rejectUnauthorized?: boolean;
+}
+
+/**
+ * A Provider's configuration as the Mail settings page shows it. Only the fields listed here are copied, each only when
+ * it is configured; secrets such as `clientSecret` and `password` are reported in `secrets` as set or not.
+ */
+export interface MailProviderSettingsSummary {
+  readonly imap?: MailProviderServerSummary;
+  readonly smtp?: MailProviderServerSummary;
+  readonly sentCopyMode?: string;
+  readonly sentFolder?: string;
+  readonly clientId?: string;
+  readonly tenant?: string;
+  readonly pushTopicName?: string;
+  readonly quota?: {
+    readonly projectId?: string;
+    readonly unitsPerUserPerMinute?: number;
+    readonly unitsPerProjectPerMinute?: number;
+  };
+  /** Whether each secret the Provider uses is set, such as `{ clientSecret: true }`; never the value. */
+  readonly secrets: Readonly<Record<string, boolean>>;
 }
 
 /**

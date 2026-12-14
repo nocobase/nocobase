@@ -5,6 +5,7 @@ import {
   type MailAdminAccountFilter,
   type MailAdminAccountView,
   type MailFolder,
+  mailAdminAccountStatus,
   type MailManagedLogFilter,
   type MailManagedSubmissionView,
   type MailTeamAccountView,
@@ -83,7 +84,7 @@ export class MailManagementService {
       .filter(
         (account) =>
           (!filter.statuses?.length ||
-            filter.statuses.includes(account.status)) &&
+            filter.statuses.includes(mailAdminAccountStatus(account))) &&
           (filter.providerName === undefined ||
             account.provider.name === filter.providerName) &&
           (filter.userId === undefined || account.userId === filter.userId) &&
