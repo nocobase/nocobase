@@ -59,6 +59,10 @@ export const useApplications = (adminLayoutModel?: AdminLayoutModel) => {
         if (canceled) {
           return;
         }
+        // loadModel sets the parent reference but does not mount the panel in the layout's subModels.
+        if (model?.parent === adminLayoutModel && !adminLayoutModel.subModels[options.subKey]) {
+          adminLayoutModel.setSubModel(options.subKey, model);
+        }
         model?.context.addDelegate(adminLayoutModel.context);
         modelWithLayoutContext = model ?? undefined;
         setAppSwitcherModel(modelWithLayoutContext);

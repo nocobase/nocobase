@@ -39,7 +39,7 @@ function setup() {
     const { appList } = useApplications(layout);
     return appList.length ? <div>Switcher</div> : null;
   });
-  return { flowEngine, repo, Switcher };
+  return { flowEngine, layout, repo, Switcher };
 }
 
 describe('useApplications', () => {
@@ -64,8 +64,10 @@ describe('useApplications', () => {
     expect(repo.save).toHaveBeenCalledTimes(1);
   });
 
-  it('shows saved actions and reuses the panel across editor toggles without writing', async () => {
-    const { flowEngine, repo, Switcher } = setup();
+  it('mounts the saved panel once and keeps its actions visible across editor toggles without writing', async () => {
+    const { flowEngine, layout, repo, Switcher } = setup();
+    const onAdded = vi.fn();
+    layout.emitter.on('onSubModelAdded', onAdded);
     repo.findOne.mockResolvedValue({
       uid: APP_SWITCHER_ACTION_PANEL_MODEL_UID,
       use: 'AppSwitcherActionPanelModel',
@@ -76,10 +78,20 @@ describe('useApplications', () => {
     });
     const view = render(<Switcher />);
     expect(await view.findByText('Switcher')).toBeTruthy();
+    const panel = flowEngine.getModel(APP_SWITCHER_ACTION_PANEL_MODEL_UID);
+    expect(flowEngine.findModelByParentId(layout.uid, 'appSwitcher')).toBe(panel);
+    expect(onAdded).toHaveBeenCalledWith(panel);
     await act(() => flowEngine.flowSettings.enable());
     await act(() => flowEngine.flowSettings.disable());
     expect(view.getByText('Switcher')).toBeTruthy();
+    expect(flowEngine.findModelByParentId(layout.uid, 'appSwitcher')).toBe(panel);
+    expect(onAdded).toHaveBeenCalledTimes(1);
     expect(repo.findOne).toHaveBeenCalledTimes(1);
     expect(repo.save).not.toHaveBeenCalled();
+
+    view.unmount();
+    flowEngine.removeModelWithSubModels(layout.uid);
+    expect(flowEngine.getModel(APP_SWITCHER_ACTION_PANEL_MODEL_UID)).toBeUndefined();
+    expect(flowEngine.getModel('action')).toBeUndefined();
   });
 });
