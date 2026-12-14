@@ -14,7 +14,6 @@ import {
   type LocalizedText,
   type PermissionGrant,
   type PermissionSet,
-  type PermissionSetAssignment,
 } from '../authorization-client.js';
 import {
   Suspense,
@@ -50,7 +49,8 @@ import { useCan } from '../use-can.js';
 import { lapsedGrants, withoutLapsed } from './lapsed-grants.js';
 import { useRuleHints } from './role-rule-hints.js';
 import { useAuthorizationRevision } from '../use-authorization-revision.js';
-import { RoleMembers, type RoleMemberType } from './role-members.js';
+import { RoleMembers } from './role-members.js';
+import { useRoleMembers, type RoleMemberType } from './use-role-members.js';
 import {
   useSettingsData,
   useSettingsLeave,
@@ -505,27 +505,18 @@ export function useRoleForm(
       `${parent.base.slice(0, parent.base.lastIndexOf('/'))}/permission-check?${new URLSearchParams({ user: userId })}`,
     [parent.base],
   );
-  // One list of the role's members, for the Members section's count and for the list's first load each time it opens:
-  // the list reports what it reads after every addition or removal, so leaving Members and coming back shows the same
-  // members as the count.
-  const [assignments, setAssignments] =
-    useState<readonly PermissionSetAssignment[]>();
-  const memberCount = assignments?.length;
-  useEffect(() => {
-    if (creating || !key) return;
-    let active = true;
-    void authz.listAssignments(key).then(
-      (list) => {
-        if (!active) return;
-        // A list the Members section has already read since stays.
-        setAssignments((current) => current ?? list);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [authz, creating, key]);
+  // The role's members live here, in the page that stays mounted, so a change made in Members keeps updating the list
+  // and its count after the person switches to Permissions, and coming back shows them without reading again.
+  const memberState = useRoleMembers({
+    permissionSet: creating ? undefined : key,
+    types: memberTypes,
+    text: useCallback(
+      (value: LocalizedText | undefined) =>
+        value === undefined ? '' : text(value),
+      [text],
+    ),
+  });
+  const memberCount = memberState.count;
   const members =
     creating || !key || !initial ? undefined : (
       <RoleMembers
@@ -533,8 +524,7 @@ export function useRoleForm(
         types={memberTypes}
         editable={canAssign}
         checkHref={inspector ? checkHref : undefined}
-        onAssignments={setAssignments}
-        initialAssignments={assignments}
+        state={memberState}
       />
     );
   // A new role keeps every permission tab, extension tabs included; only Members waits until the role exists. An

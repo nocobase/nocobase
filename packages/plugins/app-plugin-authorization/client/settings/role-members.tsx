@@ -6,7 +6,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactElement,
 } from 'react';
@@ -20,46 +19,31 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
-import type {
-  LocalizedText,
-  PermissionSetAssignment,
-  SubjectOption,
-} from '../authorization-client.js';
+import type { LocalizedText, SubjectOption } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
+import {
+  SURFACE,
+  subjectKey,
+  type Member,
+  type RoleMemberType,
+  type RoleMembersState,
+} from './use-role-members.js';
 
-/** The surface whose subject directory the members tab reads. */
-const SURFACE = 'permissionSets';
+export type { RoleMemberType, RoleMembersState } from './use-role-members.js';
+
 const PAGE_SIZE = 20;
-
-export interface RoleMemberType {
-  readonly type: string;
-  readonly title: LocalizedText;
-  /** Only a type with a directory can be listed and added here. */
-  readonly directory: boolean;
-}
-
-interface Member {
-  readonly assignment: PermissionSetAssignment;
-  readonly title: string;
-  readonly description?: string;
-}
-
-const subjectKey = (subject: { type: string; id: string }): string =>
-  `${subject.type}:${subject.id}`;
 
 /**
  * Who holds a role. Adding and removing a member takes effect at once, apart from the role's unsaved permission
- * changes, as the review before saving says.
+ * changes, as the review before saving says. The list comes from `state`, which the role page keeps.
  */
 export function RoleMembers({
   permissionSet,
   types,
   editable,
   checkHref,
-  onCount,
-  onAssignments,
-  initialAssignments,
+  state,
 }: {
   readonly permissionSet: string;
   readonly types: readonly RoleMemberType[];
@@ -70,16 +54,8 @@ export function RoleMembers({
    * who may open Permission check, so nobody follows a link to a page that refuses them.
    */
   readonly checkHref?: ((userId: string) => string) | undefined;
-  /** Told how many members hold the role whenever the list loads. */
-  readonly onCount?: ((count: number) => void) | undefined;
-  /**
-   * Told the assignments each time the list reads them, after adding or removing a member too, so a host keeping them
-   * for the count and the next first load always holds the latest list.
-   */
-  readonly onAssignments?:
-    ((assignments: readonly PermissionSetAssignment[]) => void) | undefined;
-  /** The latest assignments the host holds, used for the first load instead of reading them again. */
-  readonly initialAssignments?: readonly PermissionSetAssignment[] | undefined;
+  /** The role's members, from `useRoleMembers` in the page that stays mounted. */
+  readonly state: RoleMembersState;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
@@ -96,11 +72,8 @@ export function RoleMembers({
             }),
     [t],
   );
-  const [members, setMembers] = useState<readonly Member[]>();
-  // Read once, for the first load only: later loads always ask again.
-  const initialRef = useRef(initialAssignments);
-  const [error, setError] = useState<unknown>();
-  const [attempt, setAttempt] = useState(0);
+  const { members, error, reload, added, removed, showTitles } = state;
+  useEffect(() => showTitles(), [showTitles]);
   const [removing, setRemoving] = useState<string>();
   const [adding, setAdding] = useState(false);
   const typeTitle = useCallback(
@@ -110,62 +83,6 @@ export function RoleMembers({
     },
     [types, text],
   );
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const initial = initialRef.current;
-        const assignments =
-          attempt === 0 && initial
-            ? initial
-            : await authz.listAssignments(permissionSet);
-        if (active && assignments !== initial) onAssignments?.(assignments);
-        const byType = new Map<string, string[]>();
-        for (const assignment of assignments) {
-          const ids = byType.get(assignment.subject.type) ?? [];
-          ids.push(assignment.subject.id);
-          byType.set(assignment.subject.type, ids);
-        }
-        // A title that cannot be resolved falls back to the subject's id, so the member stays removable.
-        const titles = new Map<string, SubjectOption>();
-        await Promise.all(
-          [...byType].map(async ([type, ids]) => {
-            if (!types.some((item) => item.type === type && item.directory))
-              return;
-            for (let start = 0; start < ids.length; start += 100) {
-              const found = await authz
-                .resolveSubjects(SURFACE, type, ids.slice(start, start + 100))
-                .catch(() => []);
-              for (const option of found)
-                titles.set(subjectKey({ type, id: option.id }), option);
-            }
-          }),
-        );
-        if (!active) return;
-        setError(undefined);
-        setMembers(
-          assignments.map((assignment) => {
-            const option = titles.get(subjectKey(assignment.subject));
-            return {
-              assignment,
-              title: option ? text(option.title) : assignment.subject.id,
-              ...(option?.description === undefined
-                ? {}
-                : { description: text(option.description) }),
-            };
-          }),
-        );
-      } catch (next) {
-        if (active) setError(next);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [authz, permissionSet, types, text, attempt, onAssignments]);
-
-  const reload = (): void => setAttempt((value) => value + 1);
 
   // Removing a member takes effect at once, so it is confirmed first.
   const [confirming, setConfirming] = useState<Member>();
@@ -178,7 +95,8 @@ export function RoleMembers({
         title: t('settings.members.removed', { name: member.title }),
       });
       setConfirming(undefined);
-      reload();
+      // The page keeps the list, so this lands even when Members is left before the list is read again.
+      removed(member.assignment.id);
     } catch (next) {
       setConfirming(undefined);
       toaster.show({
@@ -201,9 +119,6 @@ export function RoleMembers({
       ),
     [members],
   );
-  useEffect(() => {
-    if (members) onCount?.(members.length);
-  }, [members, onCount]);
   const directories = types.filter((type) => type.directory);
   // The type tells members apart only when they are of more than one kind, such as users and teams.
   const showType =
@@ -318,7 +233,7 @@ export function RoleMembers({
           assigned={assigned}
           text={text}
           onClose={() => setAdding(false)}
-          onAdded={reload}
+          onAdded={added}
         />
       )}
       <ConfirmAction
@@ -349,7 +264,7 @@ function AddMembers({
   readonly assigned: ReadonlySet<string>;
   readonly text: (value: LocalizedText | undefined) => string;
   readonly onClose: () => void;
-  readonly onAdded: () => void;
+  readonly onAdded: (member: Member) => void;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
@@ -399,13 +314,19 @@ function AddMembers({
     const subject = { type, id: option.id };
     setBusy(subjectKey(subject));
     try {
-      await authz.assign(permissionSet, { subject });
+      const assignment = await authz.assign(permissionSet, { subject });
       setAdded((current) => new Set([...current, subjectKey(subject)]));
       toaster.show({
         type: 'success',
         title: t('settings.members.added', { name: text(option.title) }),
       });
-      onAdded();
+      onAdded({
+        assignment,
+        title: text(option.title),
+        ...(option.description === undefined
+          ? {}
+          : { description: text(option.description) }),
+      });
     } catch (next) {
       setError(next);
     } finally {

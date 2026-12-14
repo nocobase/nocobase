@@ -148,6 +148,7 @@ it('preserves the role draft on a conditional save conflict and submits the orig
         },
       };
     if (path === 'authorization/permissionSets') return { data: [role] };
+    if (path.endsWith('/assignments')) return { data: [] };
     if (method === 'PATCH')
       return Response.json(
         {

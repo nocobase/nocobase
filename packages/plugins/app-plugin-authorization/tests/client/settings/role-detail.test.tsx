@@ -713,3 +713,106 @@ it('shows the extension tabs a system administrator may open, read-only', async 
     expect(box).toHaveAttribute('aria-disabled', 'true');
   }
 });
+
+it.each([
+  ['adding', ['u1'], 'Bob', ['Alice', 'Bob']],
+  ['removing', ['u1', 'u2'], 'Bob', ['Alice']],
+] as const)(
+  'keeps updating the members after %s one when Permissions is opened before the list is read again',
+  async (change, initial, name, expected) => {
+    const user = userEvent.setup();
+    const assignments: PermissionSetAssignment[] = initial.map((id) => ({
+      id: `a-${id}`,
+      subject: { type: 'user', id },
+      permissionSet: 'sales',
+    }));
+    const answer = api(role(), assignments);
+    // The read that follows the change waits until the test lets it through, after Members was left.
+    let armed = false;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = vi.fn(async (request: Parameters<typeof answer>[0]) => {
+      if (
+        armed &&
+        request.path.endsWith('/assignments') &&
+        request.method !== 'POST'
+      ) {
+        armed = false;
+        await held;
+      }
+      const result = answer(request);
+      if (request.method === 'POST' || request.method === 'DELETE')
+        armed = true;
+      return result;
+    }) as unknown as typeof answer;
+    await mount(calls);
+    const sections = () =>
+      within(screen.getByRole('tablist', { name: words.roleSections }));
+    const membersTab = () =>
+      sections().getByRole('tab', { name: new RegExp(words.members.tab) });
+    const listed = () =>
+      [...document.querySelectorAll('[data-slot=role-member]')].map((item) =>
+        item.getAttribute('aria-label'),
+      );
+    await user.click(
+      await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
+    );
+    await screen.findByRole('listitem', { name: /Alice/ });
+    if (change === 'adding') {
+      await user.click(screen.getByRole('button', { name: words.members.add }));
+      const dialog = await screen.findByRole('dialog', {
+        name: words.members.addTitle,
+      });
+      await user.click(
+        await within(dialog).findByRole('button', {
+          name: words.members.addMember.replace('{{name}}', name),
+        }),
+      );
+      await screen.findByText(words.members.added.replace('{{name}}', name));
+      await user.keyboard('{Escape}');
+    } else {
+      await user.click(
+        screen.getByRole('button', {
+          name: words.members.removeMember.replace('{{name}}', name),
+        }),
+      );
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: words.members.remove,
+        }),
+      );
+      await screen.findByText(words.members.removed.replace('{{name}}', name));
+    }
+    // Leave at once, before the list is read again; the read answers while Members is closed.
+    await user.click(
+      sections().getByRole('tab', {
+        name: new RegExp(words.sectionPermissions),
+      }),
+    );
+    release();
+    await waitFor(() =>
+      expect(membersTab()).toHaveTextContent(
+        words.sectionInstantCount.replace('{{count}}', String(expected.length)),
+      ),
+    );
+    for (let round = 0; round < 2; round += 1) {
+      await user.click(membersTab());
+      await waitFor(() => expect(listed()).toEqual(expected));
+      expect(membersTab()).toHaveTextContent(
+        words.sectionInstantCount.replace('{{count}}', String(expected.length)),
+      );
+      await user.click(
+        sections().getByRole('tab', {
+          name: new RegExp(words.sectionPermissions),
+        }),
+      );
+    }
+    expect(assignments.map((item) => item.subject.id)).toEqual(
+      expected.map(
+        (title) => people.find((person) => person.title === title)!.id,
+      ),
+    );
+  },
+);
