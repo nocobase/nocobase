@@ -8,7 +8,7 @@ export interface TemplateDraft {
 
 const VARIABLE = /\{\{\s*([\w.]+)\s*\}\}/g;
 
-/** The `{{name}}` placeholders of `text` that name no declared variable. */
+/** The `{{name}}` placeholders of `text` that name no declared variable, a declared `a.b` or a field of a declared `a`. */
 export function unknownVariables(
   text: string,
   variables: readonly { readonly name: string }[],
@@ -17,7 +17,9 @@ export function unknownVariables(
   return [
     ...new Set(
       [...text.matchAll(VARIABLE)]
-        .filter(([, name]) => !known.has(name.split('.')[0]))
+        .filter(
+          ([, name]) => !known.has(name) && !known.has(name.split('.')[0]),
+        )
         .map(([match]) => match),
     ),
   ];
