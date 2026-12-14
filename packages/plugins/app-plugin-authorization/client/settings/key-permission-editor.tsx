@@ -97,9 +97,10 @@ export interface KeyPermissionCeiling {
 }
 
 /**
- * The quick settings above a key's table. Each button shows when set: `true` uses the table's own setting, a function
- * replaces it, such as a host applying a template the server resolved. High-risk and sensitive actions are never
- * turned on this way; they are turned on one by one.
+ * The quick settings above a key's table. Each button shows when set: `true` uses the table's own setting, which never
+ * turns on a high-risk or sensitive action, so those are turned on one by one. A function replaces it, such as a host
+ * applying a template the server resolved, and decides itself what it leaves out: the personal key's Everything I can
+ * do leaves out high-risk actions and the user directory, but keeps other sensitive actions the person holds.
  */
 export interface KeyQuickSettings {
   /** Templates offered in a menu, applied by `onTemplate`. */
