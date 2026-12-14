@@ -91,36 +91,50 @@ describe('stored filesystem locations', () => {
     );
   });
 
-  it('resolves against the instance storage directory and checks links before directory creation', async () => {
-    const storage = await mkdtemp(path.join(tmpdir(), 'disk-location-'));
-    tempDirs.push(storage);
-    const root = path.join(storage, 'uploads');
-    expect(storedUploadLocation(storage, 'storage/uploads')).toBe(root);
-    expect(storedUploadLocation(storage, 'storage/uploads/avatars')).toBe(
-      path.join(root, 'avatars'),
-    );
-    await mkdir(path.join(root, 'photos'), { recursive: true });
-    await symlink(path.join(root, 'photos'), path.join(root, 'inside'), 'dir');
-    await symlink(storage, path.join(root, 'outside'), 'dir');
-    await symlink(
-      path.join(storage, 'missing'),
-      path.join(root, 'broken'),
-      'dir',
-    );
-    await validateStoredUploadLocation(storage, 'storage/uploads/inside/new');
-    expect(existsSync(path.join(root, 'photos', 'new'))).toBe(false);
-    for (const link of ['outside', 'broken']) {
+  it.each(['direct', 'symlinked'])(
+    'checks upload links under a %s storage parent before directory creation',
+    async (parent) => {
+      const dir = await mkdtemp(path.join(tmpdir(), 'disk-location-'));
+      tempDirs.push(dir);
+      const app = path.join(dir, 'direct');
+      await mkdir(app);
+      if (parent === 'symlinked')
+        await symlink(app, path.join(dir, parent), 'dir');
+      const storage = path.join(dir, parent, 'storage');
+      const root = path.join(storage, 'uploads');
+      await validateStoredUploadLocation(storage, 'storage/uploads/avatars');
+      expect(storedUploadLocation(storage, 'storage/uploads')).toBe(root);
+      expect(storedUploadLocation(storage, 'storage/uploads/avatars')).toBe(
+        path.join(root, 'avatars'),
+      );
+      await mkdir(path.join(root, 'photos'), { recursive: true });
+      await symlink(
+        path.join(root, 'photos'),
+        path.join(root, 'inside'),
+        'dir',
+      );
+      await symlink(storage, path.join(root, 'outside'), 'dir');
+      await symlink(dir, path.join(root, 'external'), 'dir');
+      await symlink(
+        path.join(storage, 'missing'),
+        path.join(root, 'broken'),
+        'dir',
+      );
+      await validateStoredUploadLocation(storage, 'storage/uploads/inside/new');
+      expect(existsSync(path.join(root, 'photos', 'new'))).toBe(false);
+      for (const link of ['outside', 'external', 'broken']) {
+        await expect(
+          validateStoredUploadLocation(
+            storage,
+            'storage/uploads/' + link + '/new',
+          ),
+        ).rejects.toThrow('storage/uploads');
+      }
+      await rm(root, { recursive: true });
+      await symlink(storage, root, 'dir');
       await expect(
-        validateStoredUploadLocation(
-          storage,
-          'storage/uploads/' + link + '/new',
-        ),
+        validateStoredUploadLocation(storage, 'storage/uploads'),
       ).rejects.toThrow('storage/uploads');
-    }
-    await rm(root, { recursive: true });
-    await symlink(storage, root, 'dir');
-    await expect(
-      validateStoredUploadLocation(storage, 'storage/uploads'),
-    ).rejects.toThrow('storage/uploads');
-  });
+    },
+  );
 });

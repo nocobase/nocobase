@@ -33,11 +33,19 @@ export async function validateStoredUploadLocation(
   storageDir: string,
   location: string,
 ): Promise<void> {
-  const target = storedUploadLocation(storageDir, location);
-  const root = path.resolve(storageDir, 'uploads');
-  let current = storageDir;
+  const resolvedStorage = path.resolve(storageDir);
+  const target = storedUploadLocation(resolvedStorage, location);
   try {
-    for (const part of path.relative(storageDir, target).split(path.sep)) {
+    // Resolve storage only: a link at uploads must still be checked against this boundary.
+    const realStorage = await realpath(resolvedStorage).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return resolvedStorage;
+        throw error;
+      },
+    );
+    const realRoot = path.join(realStorage, 'uploads');
+    let current = resolvedStorage;
+    for (const part of path.relative(resolvedStorage, target).split(path.sep)) {
       current = path.join(current, part);
       const info = await lstat(current).catch(
         (error: NodeJS.ErrnoException) => {
@@ -47,7 +55,7 @@ export async function validateStoredUploadLocation(
       );
       if (!info) return;
       if (info.isSymbolicLink()) {
-        const relative = path.relative(root, await realpath(current));
+        const relative = path.relative(realRoot, await realpath(current));
         if (
           relative === '..' ||
           relative.startsWith('..' + path.sep) ||

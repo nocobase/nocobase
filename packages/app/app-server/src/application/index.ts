@@ -476,7 +476,7 @@ export class Application<
 
   private async startServiceProviders(): Promise<void> {
     const configIssues = await this.validateConfig();
-    if (this.config.get('database') || this.config.get('drive')) {
+    if (this.config.get('drive') || this.config.get('database')) {
       this.releaseStorage = await enterRunningApplication(this.paths);
     }
     this.registerProviders();
