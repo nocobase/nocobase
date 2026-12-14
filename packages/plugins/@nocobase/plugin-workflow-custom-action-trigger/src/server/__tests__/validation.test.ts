@@ -32,6 +32,19 @@ describe('workflow-custom-action-trigger > validation', () => {
   afterEach(() => app.destroy());
 
   describe('create', () => {
+    it('accepts unique role names and rejects invalid role lists', async () => {
+      const create = (triggerRoles: unknown) =>
+        agent.resource('workflows').create({
+          values: { type: 'custom-action', config: { type: CONTEXT_TYPE.GLOBAL, triggerRoles } },
+        });
+      const result = await create(['member', 'admin']);
+      expect(result.status).toBe(200);
+      expect(result.body.data.config.triggerRoles).toEqual(['member', 'admin']);
+      for (const invalid of ['member', [''], ['  '], ['member', 'member'], [1], null]) {
+        expect((await create(invalid)).status).toBe(400);
+      }
+    });
+
     it('custom-action workflow with valid GLOBAL config should create successfully', async () => {
       const { status } = await agent.resource('workflows').create({
         values: {
