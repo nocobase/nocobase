@@ -28,6 +28,26 @@ function: App Host capacity policy
     "key": "app-host-capacity.check-start",
     "title": "A control plane checks whether a managed host can start another application",
     "expected": "The status reports whether one additional cold start fits, the blocking resource when it cannot fit, and the remaining memory headroom."
+  },
+  {
+    "key": "app-host-capacity.rotation",
+    "title": "An operator checks whether restarting a managed host could relieve memory pressure",
+    "expected": "The host reports inactive loaded revisions and the current process identity. The controller recommends rotation only after three consecutive memory refusals in that process."
+  },
+  {
+    "key": "app-host-capacity.drain",
+    "title": "An operator drains a host with long-lived connections",
+    "expected": "After the connection grace period, the host closes remaining WebSockets as soon as pending HTTP responses finish or the drain deadline expires."
+  },
+  {
+    "key": "app-host-capacity.cancel-drain",
+    "title": "An operator cancels host maintenance after memory pressure clears",
+    "expected": "The same host accepts requests and new application versions again."
+  },
+  {
+    "key": "app-host-capacity.recover",
+    "title": "An operator retries a failed application after host maintenance",
+    "expected": "The recovered application serves requests and the healthy applications keep running."
   }
 ]
 ```

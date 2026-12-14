@@ -68,6 +68,7 @@ export interface HostManagementService {
     /** Gate incoming requests even while responses are active, then drain for this many milliseconds. */
     drainTimeoutMs?: number;
     resume?: boolean;
+    clearPause?: boolean;
   }): Promise<boolean>;
   cancelDeployment(
     operationId: string,
@@ -260,7 +261,11 @@ export class HostManager implements HostManagementService {
       deploymentSet?.scope ||
       (deploymentSet?.partial === true && deploymentSet.scope !== undefined)
     )
-      return scopes.applySet(deploymentSet, true);
+      return deploymentSet.partial && deploymentSet.rotationRecovery === true
+        ? this.registry.withoutCapacityEviction(() =>
+            scopes.applySet(deploymentSet, true),
+          )
+        : scopes.applySet(deploymentSet, true);
     scopes.assertAccepting();
     return reconciler.restoreDeploymentSet(deploymentSet, (spec) =>
       scopes.ownershipIssue(UNSCOPED, spec.appId),
@@ -522,6 +527,7 @@ export class HostManager implements HostManagementService {
     /** Gate incoming requests even while responses are active, then drain for this many milliseconds. */
     drainTimeoutMs?: number;
     resume?: boolean;
+    clearPause?: boolean;
   }): Promise<boolean> {
     if (
       options.drainTimeoutMs !== undefined &&
@@ -531,7 +537,7 @@ export class HostManager implements HostManagementService {
     )
       throw new Error('Invalid Host request drain timeout');
     if (options.resume) {
-      this.registry.resumeAfterRotationFailure();
+      this.registry.resumeAfterRotationFailure(options.clearPause);
       return false;
     }
     if (options.pauseOnly) {
@@ -552,11 +558,10 @@ export class HostManager implements HostManagementService {
       )
     )
       return false;
-    if (
-      options.drainTimeoutMs !== undefined &&
-      !(await this.registry.drainIngress(options.drainTimeoutMs))
-    )
-      this.closeRequests?.();
+    if (options.drainTimeoutMs !== undefined) {
+      const drained = await this.registry.drainIngress(options.drainTimeoutMs);
+      if (!drained || options.ignoreConnections) this.closeRequests?.();
+    }
     return true;
   }
 

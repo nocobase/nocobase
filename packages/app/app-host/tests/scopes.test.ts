@@ -885,6 +885,9 @@ describe('management over IPC', () => {
         client.startDeployment({ ...spec('c'), scope }),
       ).rejects.toMatchObject({ code: 'HOST_DRAINING' });
       expect(await client.prepareRotation({ resume: true })).toBe(false);
+      expect((await client.getStatus()).counters?.rotationPending).toBe(true);
+      await client.prepareRotation({ resume: true, clearPause: true });
+      expect((await client.getStatus()).counters?.rotationPending).toBe(false);
       expect(child.listenerCount('message')).toBe(0);
     } finally {
       server.close();

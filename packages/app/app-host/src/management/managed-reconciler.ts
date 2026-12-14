@@ -1557,6 +1557,7 @@ export class ManagedReconciler {
           startupTimeouts: metrics.startupTimeouts,
           memory,
           startCapacity: this.registry.startCapacity(memory),
+          inactiveRevisions: this.registry.inactiveRevisions(),
           rotationPending: this.registry.isRotationPending(),
           maxActiveApps: this.registry.activeAppLimit(),
           operationsInFlight: this.registry.pendingOperationCount(),
