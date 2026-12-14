@@ -18,11 +18,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       highRisk_few: settings.review.highRisk_other,
       highRisk_many: settings.review.highRisk_other,
     },
-    members: {
-      ...settings.members,
-      description_few: settings.members.description_other,
-      description_many: settings.members.description_other,
-    },
     permissionEditor: {
       ...settings.permissionEditor,
       confirmDisable_few: settings.permissionEditor.confirmDisable_other,

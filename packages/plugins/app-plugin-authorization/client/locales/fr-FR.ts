@@ -17,10 +17,6 @@ const frFR: LocaleResource<typeof enUS> = {
       description_zero: settings.review.description_other,
       highRisk_many: settings.review.highRisk_other,
     },
-    members: {
-      ...settings.members,
-      description_many: settings.members.description_other,
-    },
     permissionEditor: {
       ...settings.permissionEditor,
       confirmDisable_many: settings.permissionEditor.confirmDisable_other,

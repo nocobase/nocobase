@@ -24,13 +24,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import {
-  useLocation,
-  useNavigate,
-  useOutletContext,
-  useParams,
-  useSearchParams,
-} from 'react-router';
+import { useLocation, useOutletContext, useParams } from 'react-router';
 import {
   type PermissionEditorExtraTab,
   type PermissionLapsedGrant,
@@ -85,6 +79,8 @@ export interface RolesOutletContext {
   readonly setEditorLocked: (locked: boolean) => void;
   /** The roles list path, for links between roles. */
   readonly base: string;
+  /** Opens the New role dialog over the list, for the New role address. */
+  readonly openCreate: () => void;
 }
 
 const NO_TAB_BADGES: Readonly<Record<string, number>> = Object.freeze({});
@@ -99,15 +95,22 @@ export interface RoleFormOptions {
   }) => string | undefined;
 }
 interface RoleFormModel {
+  /** @deprecated A role is created from the New role dialog; the form only edits a saved role. Always false. */
   creating: boolean;
   name: string;
   roleKey: string;
   readOnly: boolean;
+  /** @deprecated The name is edited in the Rename dialog. Always false. */
   nameInvalid: boolean;
+  /** @deprecated The name is edited in the Rename dialog; does nothing. */
   setNameDraft: Dispatch<SetStateAction<string | undefined>>;
+  /** @deprecated A saved role's key does not change. Always false. */
   keyInvalid: boolean;
+  /** @deprecated A saved role's key does not change. Always false. */
   keyConflict: boolean;
+  /** @deprecated A saved role's key does not change; does nothing. */
   setKeyConflict: Dispatch<SetStateAction<boolean>>;
+  /** @deprecated A saved role's key does not change; does nothing. */
   setKeyDraft: Dispatch<SetStateAction<string | undefined>>;
   unrestricted: boolean;
   initial: PermissionSet | undefined;
@@ -127,7 +130,8 @@ interface RoleFormModel {
   setReloadConfirm: Dispatch<SetStateAction<boolean>>;
   sourceKey: string | undefined;
   location: ReturnType<typeof useLocation>;
-  save: (form: HTMLFormElement) => Promise<void>;
+  /** Checks the draft and opens the review; the form is no longer read. */
+  save: (form?: HTMLFormElement) => Promise<void>;
   workspace: ReturnType<typeof permissionWorkspace> | undefined;
   objects: ReturnType<typeof withPermissionFilters>;
   value: PermissionValue;
@@ -152,9 +156,8 @@ interface RoleFormModel {
   reloadConfirm: boolean;
   reload: () => void;
   validationError: string | undefined;
-  /** The role's members, managed apart from the draft; undefined for a role not saved yet. */
+  /** The role's members, managed apart from the draft; undefined until the role has loaded. */
   members: ReactElement | undefined;
-  /** How many members hold the role, once the members have loaded. */
   /** Stored actions nothing declares any more, listed under Business operations. */
   lapsed: readonly PermissionLapsedGrant[];
   removeLapsed: (id: string) => void;
@@ -162,32 +165,29 @@ interface RoleFormModel {
   objectHints: Readonly<Record<string, readonly PermissionObjectHint[]>>;
 }
 
-/** Loads the routed role and manages the draft, review and save. An application validator can block the review with a message. */
+/**
+ * Loads the routed role and manages the draft, review and save. A role is created, renamed and duplicated from the
+ * list's dialog, so the form edits the permissions of a saved role. An application validator can block the review
+ * with a message.
+ */
 export function useRoleForm(
   t: Translate,
   { validate }: RoleFormOptions = {},
 ): RoleFormModel {
   const { key } = useParams();
-  const [search] = useSearchParams();
-  const copyFrom = key ? undefined : (search.get('copy') ?? undefined);
-  const creating = !key;
   const app = useClientApplication();
   const authz = useAuthorizationClient();
   const toaster = useToaster();
-  const navigate = useNavigate();
   const location = useLocation();
   const parent = useOutletContext<RolesOutletContext>();
-  const sourceKey = key ?? copyFrom;
+  const sourceKey = key;
   const request = useSettingsData<{ data: PermissionSet }>(
-    sourceKey
-      ? `authorization/permissionSets/${encodeURIComponent(sourceKey)}`
-      : 'authorization/permissionSets/options',
+    `authorization/permissionSets/${encodeURIComponent(key ?? '')}`,
     {
       keepPreviousData: true,
-      // A new role reads nothing of its own: the catalog below is all it needs, read once, with one error.
-      active: Boolean(sourceKey),
-      scopes: sourceKey
-        ? [`authorization/permissionSets/${encodeURIComponent(sourceKey)}`]
+      active: Boolean(key),
+      scopes: key
+        ? [`authorization/permissionSets/${encodeURIComponent(key)}`]
         : [],
     },
   );
@@ -205,7 +205,6 @@ export function useRoleForm(
   const options = useSettingsData<{ data: AuthorizationOptionsResponse }>(
     'authorization/permissionSets/options',
   );
-  const canCreate = useRolePermission('create');
   const canUpdate = useRolePermission('edit');
   const text = useCallback(
     (value: LocalizedText): string =>
@@ -217,14 +216,11 @@ export function useRoleForm(
           }),
     [t],
   );
-  const source = sourceKey ? request.data?.data : undefined;
-  const initial = creating ? undefined : source;
+  const initial = key ? request.data?.data : undefined;
   const originalGrants = useMemo(
-    () => (sourceKey ? (request.data?.data.grants ?? []) : []),
-    [sourceKey, request.data],
+    () => (key ? (request.data?.data.grants ?? []) : []),
+    [key, request.data],
   );
-  const [nameDraft, setNameDraft] = useState<string>();
-  const [keyDraft, setKeyDraft] = useState<string>();
   const [draft, setDraft] = useState<PermissionValue>();
   const [filters, setFilters] = useState<PermissionFilters>();
   const [editingFilter, setEditingFilter] = useState<string>();
@@ -239,8 +235,6 @@ export function useRoleForm(
   const [error, setError] = useState<unknown>();
   const [reloadConfirm, setReloadConfirm] = useState(false);
   const [validationError, setValidationError] = useState<string>();
-  const [submitted, setSubmitted] = useState(false);
-  const [keyConflict, setKeyConflict] = useState(false);
   const labels = usePermissionEditorLabels();
   const settings = useAuthorizationSettings();
   const objectHints = useRuleHints(
@@ -353,50 +347,36 @@ export function useRoleForm(
       .filter((grant) => removedLapsed.has(grant.id))
       .map((grant) => `${text(grant.object)} · ${grant.label}`);
   }, [removedLapsed, options.data, originalGrants, text]);
-  const sourceName = source ? text(source.title ?? source.key) : '';
-  const defaultName = copyFrom
-    ? sourceName
-      ? t('settings.copyOfRole', { name: sourceName })
-      : ''
-    : sourceName;
-  const name = nameDraft ?? defaultName;
-  const roleKey =
-    keyDraft ?? (copyFrom ? `${copyFrom}-copy` : (initial?.key ?? ''));
+  const name = initial ? text(initial.title ?? initial.key) : '';
+  const roleKey = initial?.key ?? key ?? '';
   const dirty =
-    nameDraft !== undefined ||
-    keyDraft !== undefined ||
     tabDrafts.size > 0 ||
     removedLapsed.size > 0 ||
-    (creating
-      ? Boolean(copyFrom) ||
-        value.menus.length > 0 ||
-        Object.keys(value.grants).length > 0
-      : Boolean(
-          workspace &&
-          loaded &&
-          (draft || filters) &&
-          !sameGrants(
-            grants,
-            grantsFromDraft(
-              loaded.draft,
-              loaded.filters,
-              originalGrants,
-              workspace,
-            ),
-          ),
-        ));
+    Boolean(
+      workspace &&
+      loaded &&
+      (draft || filters) &&
+      !sameGrants(
+        grants,
+        grantsFromDraft(
+          loaded.draft,
+          loaded.filters,
+          originalGrants,
+          workspace,
+        ),
+      ),
+    );
   const leave = useSettingsLeave(dirty, busy);
   const { setEditorLocked } = parent;
   useEffect(() => {
     setEditorLocked(dirty || busy);
     return () => setEditorLocked(false);
   }, [dirty, busy, setEditorLocked]);
-  const unrestricted = Boolean(source?.unrestricted) && !creating;
-  const allowed = creating
-    ? canCreate
-    : canUpdate &&
-      !unrestricted &&
-      (!initial?.protection || initial.protection.allow.includes('update'));
+  const unrestricted = Boolean(initial?.unrestricted);
+  const allowed =
+    canUpdate &&
+    !unrestricted &&
+    (!initial?.protection || initial.protection.allow.includes('update'));
   const readOnly = !allowed || busy;
   const originalRevisionRef = useRef<string | undefined>(undefined);
   const canAssign = useRolePermission('assign');
@@ -406,42 +386,24 @@ export function useRoleForm(
     () =>
       workspace
         ? permissionChanges(
-            creating ? EMPTY_VALUE : (loaded?.draft ?? EMPTY_VALUE),
+            loaded?.draft ?? EMPTY_VALUE,
             value,
             workspace.menus,
             workspace.objects,
             workspace.settings,
           )
         : [],
-    [workspace, creating, loaded, value],
+    [workspace, loaded, value],
   );
   const notes = useMemo(() => {
     const list: string[] = [];
-    if (!creating && nameDraft !== undefined && name.trim() !== defaultName)
-      list.push(t('settings.review.renamed', { name: name.trim() }));
     for (const label of removedLapsedLabels)
       list.push(t('settings.review.lapsedRemoved', { name: label }));
     // Record filters are edited inside a scope and are not listed one by one.
-    if (
-      !creating &&
-      dirty &&
-      !changes.length &&
-      !list.length &&
-      !tabDrafts.size
-    )
+    if (dirty && !changes.length && !list.length && !tabDrafts.size)
       list.push(t('settings.review.other'));
     return list;
-  }, [
-    creating,
-    nameDraft,
-    name,
-    defaultName,
-    dirty,
-    changes,
-    tabDrafts,
-    removedLapsedLabels,
-    t,
-  ]);
+  }, [dirty, changes, tabDrafts, removedLapsedLabels, t]);
   // What each extension tab reports of itself: its count pill, and its high-risk actions for the review.
   const [tabSummaries, setTabSummaries] = useState<
     ReadonlyMap<string, AuthorizationRoleTabSummary>
@@ -500,7 +462,7 @@ export function useRoleForm(
   // The role's members live here, in the page that stays mounted, so a change made in Members keeps updating the list
   // and its count after the person switches to Permissions, and coming back shows them without reading again.
   const memberState = useRoleMembers({
-    permissionSet: creating ? undefined : key,
+    permissionSet: key,
     types: memberTypes,
     text: useCallback(
       (value: LocalizedText | undefined) =>
@@ -509,7 +471,7 @@ export function useRoleForm(
     ),
   });
   const members =
-    creating || !key || !initial ? undefined : (
+    !key || !initial ? undefined : (
       <RoleMembers
         permissionSet={key}
         types={memberTypes}
@@ -518,8 +480,8 @@ export function useRoleForm(
         state={memberState}
       />
     );
-  // A new role keeps every permission tab, extension tabs included; only Members waits until the role exists. An
-  // unrestricted role shows them too, read-only like the built-in tabs, each showing what such a role reaches.
+  // An unrestricted role shows the extension tabs too, read-only like the built-in tabs, each showing what such a role
+  // reaches.
   const extraTabs = useMemo<readonly PermissionEditorExtraTab[]>(() => {
     return [
       ...roleTabs.map((tab) => ({
@@ -619,14 +581,11 @@ export function useRoleForm(
   ]);
 
   const reset = (): void => {
-    setNameDraft(undefined);
-    setKeyDraft(undefined);
     setDraft(undefined);
     setFilters(undefined);
     setTabDrafts(new Map());
     setRemovedLapsed(new Set());
     setEditingFilter(undefined);
-    setSubmitted(false);
     setValidationError(undefined);
     setError(undefined);
     setReviewing(false);
@@ -639,13 +598,8 @@ export function useRoleForm(
     if (!request.error) reset();
   }
 
-  const save = async (form: HTMLFormElement): Promise<void> => {
-    if (options.error || !workspace || (!creating && request.error)) return;
-    setSubmitted(true);
-    if (!name.trim() || !roleKey.trim()) {
-      form.querySelector<HTMLInputElement>('input:invalid')?.focus();
-      return;
-    }
+  const save = async (): Promise<void> => {
+    if (options.error || !workspace || !initial || request.error) return;
     const incomplete = unconfiguredFilter(
       value.grants,
       currentFilters,
@@ -668,63 +622,32 @@ export function useRoleForm(
   };
 
   const persist = async (): Promise<void> => {
-    if (!workspace) return;
+    if (!workspace || !key || !initial) return;
     setRequestBusy(true);
     setError(undefined);
-    setKeyConflict(false);
     try {
-      originalRevisionRef.current ??= initial?.revision;
+      originalRevisionRef.current ??= initial.revision;
       const input = {
-        key: roleKey.trim(),
-        title:
-          !creating && initial && nameDraft === undefined
-            ? initial.title
-            : name.trim(),
+        key: initial.key,
+        title: initial.title,
         grants,
-        ...(!creating && initial?.revision
+        ...(initial.revision
           ? { expectedRevision: originalRevisionRef.current }
           : {}),
       };
-      const saved = await submission.run(
-        { key, creating, input },
-        (idempotencyKey) =>
-          creating
-            ? authz.createPermissionSet(input, idempotencyKey)
-            : authz.updatePermissionSet(key, input, idempotencyKey),
+      const saved = await submission.run({ key, input }, (idempotencyKey) =>
+        authz.updatePermissionSet(key, input, idempotencyKey),
       );
       if (!saved) return;
       setReviewing(false);
       parent.reload();
       toaster.show({ type: 'success', title: t('settings.saved', { name }) });
-      if (creating) {
-        // Only the navigation to the new role is allowed through; an edited role stays open and keeps its guard.
-        leave.allow();
-        void navigate(
-          {
-            pathname: `${parent.base}/${encodeURIComponent(input.key)}/edit`,
-            search: '',
-          },
-          { replace: true },
-        );
-      } else {
-        originalRevisionRef.current = undefined;
-        setSavedFrom(request.data);
-        request.reload();
-      }
+      originalRevisionRef.current = undefined;
+      setSavedFrom(request.data);
+      request.reload();
     } catch (next) {
-      if (
-        creating &&
-        next instanceof Error &&
-        'status' in next &&
-        next.status === 409
-      ) {
-        setReviewing(false);
-        setKeyConflict(true);
-        document.getElementById('role-key')?.focus();
-      } else {
-        setReviewing(false);
-        setError(next);
-      }
+      setReviewing(false);
+      setError(next);
     } finally {
       setRequestBusy(false);
     }
@@ -760,29 +683,23 @@ export function useRoleForm(
         )
       : [];
 
-  const keyInvalid = keyConflict || (submitted && !roleKey.trim());
-  const nameInvalid = submitted && !name.trim();
-
-  const discard = () => {
-    if (creating) void navigate({ pathname: parent.base, search: '' });
-    else reset();
-  };
+  const discard = reset;
   const reload = () => {
     reset();
     setReloadConfirm(false);
     request.reload();
   };
   return {
-    creating,
+    creating: false,
     name,
     roleKey,
     readOnly,
-    nameInvalid,
-    setNameDraft,
-    keyInvalid,
-    keyConflict,
-    setKeyConflict,
-    setKeyDraft,
+    nameInvalid: false,
+    setNameDraft: noop,
+    keyInvalid: false,
+    keyConflict: false,
+    setKeyConflict: noop,
+    setKeyDraft: noop,
     unrestricted,
     initial,
     dirty,
@@ -880,4 +797,5 @@ function useAllowedRoleTabs(): readonly RoleTab[] {
 }
 
 const NO_ROLE_TABS: readonly RoleTab[] = [];
+const noop = (): void => undefined;
 const none: TabOwnership = () => false;

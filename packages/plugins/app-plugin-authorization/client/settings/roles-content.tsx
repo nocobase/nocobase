@@ -89,17 +89,24 @@ export function useRoles(
   );
   const selected =
     matchPath(`${base}/:key/edit`, location.pathname)?.params.key ?? undefined;
-  // Only the bare list opens the first role; any child route, such as New role, keeps its own content.
+  // Only the bare list opens the first role; any other child route keeps its own content.
   const atList = Boolean(matchPath(base || '/', location.pathname));
   const first = roles[0];
   const canUpdate = useRolePermission('edit');
   const canDelete = useRolePermission('delete');
   const [action, setAction] = useState<RoleAction>();
   const [editorLocked, setEditorLocked] = useState(false);
+  // The New role address opens the same dialog as the list's New role button, over the list.
+  function openCreate() {
+    setAction((current) =>
+      current?.kind === 'create' ? current : { kind: 'create' },
+    );
+  }
   const context: RolesOutletContext = {
     reload: request.reload,
     base,
     setEditorLocked,
+    openCreate,
   };
   const current = roles.find((role) => role.key === selected);
   async function saved(result: PermissionSet | null) {

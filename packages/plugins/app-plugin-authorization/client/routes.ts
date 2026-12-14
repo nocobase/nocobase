@@ -39,7 +39,8 @@ export function authorizationSettingsRoutes(): AppClientSystemSettingsRoutesCont
               path: 'create',
               authz: ROLE_ACTIONS.create,
               breadcrumb: { title: 'settings.newRole' },
-              componentLoader: () => import('./settings/role-form.js'),
+              // Opens the New role dialog over the list; the address stays for links and stored page grants.
+              componentLoader: () => import('./settings/role-create.js'),
             },
             {
               name: 'settingsRoleEdit',

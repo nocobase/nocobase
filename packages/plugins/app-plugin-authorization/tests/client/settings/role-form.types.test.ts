@@ -29,3 +29,18 @@ it('accepts the labels an ejected page may still pass, without requiring them', 
     groupChecked: (checked: number, total: number) => string;
   }>().toExtend<Pick<PermissionEditorLabels, Removed>>();
 });
+
+it('keeps the creation fields an ejected role form page may still read', () => {
+  type Model = ReturnType<typeof useRoleForm>;
+  expectTypeOf<
+    Pick<Model, 'creating' | 'nameInvalid' | 'keyInvalid' | 'keyConflict'>
+  >().toEqualTypeOf<{
+    creating: boolean;
+    nameInvalid: boolean;
+    keyInvalid: boolean;
+    keyConflict: boolean;
+  }>();
+  expectTypeOf<Parameters<Model['save']>>().toEqualTypeOf<
+    [form?: HTMLFormElement]
+  >();
+});

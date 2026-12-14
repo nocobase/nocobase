@@ -253,7 +253,6 @@ const settings = {
   disable: 'Disable',
   revokeSessions: 'Revoke sessions',
   saved: 'Saved "{{name}}"',
-  required: 'Enter a value for this field',
   protected: 'Protected',
   protectedHint:
     'This role is protected. Only explicitly permitted changes are available.',
@@ -364,23 +363,16 @@ const settings = {
     restrictions: 'Restriction rules: {{count}}',
     wide: 'Default access opens every record of this table to every role that can view it. Consider narrowing it in Data rules.',
   },
-  roleSections: 'Role sections',
-  sectionPermissions: 'Permissions',
   roleCreated: 'Created the role “{{name}}”',
   roleRenamed: 'Renamed the role to “{{name}}”',
   roleDuplicated: 'Duplicated the role as “{{name}}”',
   roleDeleted: 'Deleted the role “{{name}}”',
   members: {
-    assigned: 'Assigned members',
-    immediateTitle: 'Takes effect at once.',
     removeTitle: 'Remove {{name}} from this role?',
     removeHint:
       'They lose what only this role allowed right away; unsaved permission changes are not affected.',
-    otherRoles: 'Other roles',
     checkPermissions: 'Check permissions',
     tab: 'Members',
-    description_one: '{{count}} member holds this role.',
-    description_other: '{{count}} members hold this role.',
     empty: 'Nobody holds this role yet.',
     member: 'Member',
     type: 'Type',
@@ -398,7 +390,7 @@ const settings = {
     removed: 'Removed {{name}}',
     keepOne: 'This role must keep at least one member.',
     immediate:
-      'Adding and removing members takes effect at once, without saving.',
+      'Adding and removing members takes effect at once and does not affect unsaved permission changes.',
     more: 'Showing {{shown}} of {{total}}. Search to narrow the list.',
   },
   keyPermissions: {
