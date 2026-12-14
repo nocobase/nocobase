@@ -39,6 +39,7 @@ export interface RoleCollectionRecord {
   type?: string;
   name: string;
   collectionName?: string;
+  from?: string;
   title?: ReactNode;
   roleName: string;
   usingConfig?: 'strategy' | 'resourceAction';
