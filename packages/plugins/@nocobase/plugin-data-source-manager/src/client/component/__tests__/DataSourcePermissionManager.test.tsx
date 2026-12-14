@@ -104,9 +104,18 @@ describe('role data source permission display names', () => {
     for (const title of unsupportedTitles) {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
+    const search = screen.getByPlaceholderText('Search by name or display name');
+    fireEvent.change(search, { target: { value: lng === 'zh-CN' ? '发票' : 'Invoices' } });
+    expect(await screen.findByRole('row', { name: /invoices/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /users/ })).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '  UsErS ' } });
+    expect(screen.queryByRole('row', { name: /invoices/ })).not.toBeInTheDocument();
     const usersRow = screen.getByRole('row', { name: /\busers\b/ });
     fireEvent.click(within(usersRow).getByText('Configure'));
-    fireEvent.click(await screen.findByText('Individual', { exact: true }));
+    const drawer = (await screen.findByText('Configure permission', { exact: true })).closest<HTMLElement>(
+      '[role="dialog"]',
+    );
+    fireEvent.click(await within(drawer).findByRole('radio', { name: 'Individual' }));
     const viewRow = await screen.findByRole('row', { name: /View/ });
     fireEvent.mouseDown(within(viewRow).getByRole('combobox'));
     expect(await screen.findByRole('cell', { name: label('All records') })).toBeInTheDocument();
