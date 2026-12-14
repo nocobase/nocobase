@@ -49,8 +49,17 @@ const DENIAL_TEXTS: Readonly<Record<string, string>> = {
   EMPTY_RECORD_ACCESS: 'noRecords',
   KEY_DISABLED: 'keyDisabled',
   KEY_EXPIRED: 'keyExpired',
+  KEY_SCOPE: 'keyScope',
   UNKNOWN_RESOURCE_ACTION: 'unknown',
 };
+
+/** Refusals a key gives before any role or data rule is read. */
+const KEY_REFUSALS: ReadonlySet<string> = new Set([
+  'KEY_HUMAN_ONLY',
+  'KEY_SCOPE',
+  'KEY_DISABLED',
+  'KEY_EXPIRED',
+]);
 
 /**
  * Check one page or operation: pick it as the role editor lists it, under its tab, and read whether the subject may,
@@ -107,15 +116,22 @@ export function CheckOne({
     useMemo(
       () =>
         target && actionEntry
-          ? () =>
-              authz.inspect({
-                subject,
-                resource: {
-                  type: target.resource.type,
-                  id: target.resource.id,
-                },
-                action: actionEntry.name,
-              })
+          ? async () => {
+              // A menu opening several pages opens when one of them does: the first that opens answers, else the first.
+              const answers = await Promise.all(
+                [target.resource, ...(target.alternatives ?? [])].map(
+                  (resource) =>
+                    authz.inspect({
+                      subject,
+                      resource: { type: resource.type, id: resource.id },
+                      action: actionEntry.name,
+                    }),
+                ),
+              );
+              return (
+                answers.find((answer) => answer.effect !== 'deny') ?? answers[0]
+              );
+            }
           : undefined,
       [authz, subject, target, actionEntry],
     ),
@@ -278,6 +294,11 @@ function Verdict({
     ? undefined
     : decision.reasons.find((reason) => DENIAL_TEXTS[reason.code]);
   const details = scopeDetails(decision, operatorNames);
+  // A key that refuses first leaves the roles and the data rules unread: their steps say so rather than "none allows".
+  const refusal = allowed
+    ? undefined
+    : decision.reasons.find((reason) => KEY_REFUSALS.has(reason.code))?.code;
+  const skipped = t('settings.permissionCheck.key.stepSkipped');
   return (
     <div className='flex flex-col gap-4'>
       <div
@@ -324,11 +345,14 @@ function Verdict({
               subject={subject}
               target={target}
               action={action}
+              refusal={refusal}
             />
           </Step>
         ) : null}
         <Step index={first} title={t('settings.permissionCheck.stepRole')}>
-          {roles.length ? (
+          {refusal ? (
+            <span data-slot='permission-step-skipped'>{skipped}</span>
+          ) : roles.length ? (
             // Each role opens in Roles, where the permission it gives can be read and changed.
             <span className='flex flex-wrap items-center gap-1.5'>
               {t('settings.permissionCheck.stepRoleBy')}{' '}
@@ -354,7 +378,17 @@ function Verdict({
             t('settings.permissionCheck.stepRoleNone')
           )}
         </Step>
-        {scoped ? (
+        {scoped && refusal ? (
+          RULE_KINDS.map((kind, index) => (
+            <Step
+              key={kind.key}
+              index={index + first + 1}
+              title={t(`settings.permissionCheck.step.${kind.texts}`)}
+            >
+              <span data-slot='permission-step-skipped'>{skipped}</span>
+            </Step>
+          ))
+        ) : scoped ? (
           RULE_KINDS.map((kind, index) => (
             <RuleStep
               key={kind.key}
@@ -437,13 +471,20 @@ function CredentialStep({
   subject,
   target,
   action,
+  refusal,
 }: {
   readonly credential: ConfiguredCredential;
   readonly subject: AuthorizationSubject;
   readonly target: CheckTarget;
   readonly action: string;
+  /** The key's own refusal, when it refused before any role was read. */
+  readonly refusal: string | undefined;
 }): ReactElement {
   const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+  if (refusal === 'KEY_HUMAN_ONLY')
+    return <>{t('settings.permissionCheck.key.stepHumanOnly')}</>;
+  if (refusal === 'KEY_SCOPE')
+    return <>{t('settings.permissionCheck.key.stepMissing')}</>;
   if (credential.state !== 'active')
     return <>{t(`settings.permissionCheck.key.${credential.state}`)}</>;
   if (credential.permissions === null)

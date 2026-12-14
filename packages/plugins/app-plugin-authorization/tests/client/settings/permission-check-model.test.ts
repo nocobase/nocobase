@@ -3,7 +3,9 @@ import { expect, it } from 'vitest';
 
 import {
   checkObject,
+  checkTargets,
   consistencyIssues,
+  decidedGrants,
   decisionKey,
   describeScopeFilter,
   effectiveValue,
@@ -288,6 +290,163 @@ it('explains a resource’s data scope by layer, restrictions included', () => {
     ['defaultAccess', []],
     ['sharingRules', ['expand:admins']],
     ['restrictionRules', ['restrict:hide']],
+  ]);
+  // A key's own limit is a layer of its own, after the four, and never read as a role's scope.
+  const keyed = scopeLayers({
+    ...details[0]!,
+    selections: [
+      ...details[0]!.selections,
+      {
+        effect: 'restrict',
+        source: { plugin: 'key-scope', id: 'k1' },
+        selection: { type: 'records', ids: ['p1', 'p2'] },
+      },
+    ],
+  });
+  expect(keyed.map(({ layer }) => layer)).toEqual([
+    'role',
+    'defaultAccess',
+    'sharingRules',
+    'restrictionRules',
+    'keyScope',
+  ]);
+  expect(keyed[0]!.entries.map((entry) => entry.source.id)).toEqual([
+    'support',
+  ]);
+  expect(keyed[4]!.entries.map((entry) => entry.source.id)).toEqual(['k1']);
+});
+
+it('checks every object a settings page links, and every page linking an object', () => {
+  const page = (id: string, label: string, links: readonly string[]) => ({
+    id: `admin:${id}`,
+    label,
+    objects: [
+      {
+        id: `page:settings.${id}`,
+        label,
+        actions: [{ id: `${id}.page`, label: 'Enter page', view: true }],
+      },
+      ...links.map((link) => linkedObjects[link]!),
+    ],
+  });
+  const linkedObjects: Record<string, PermissionWorkspace['objects'][number]> =
+    {
+      users: {
+        id: 'resource:users',
+        label: 'Users',
+        actions: [
+          { id: 'users.view', label: 'View users', view: true },
+          { id: 'users.update', label: 'Edit users' },
+        ],
+      },
+      policies: {
+        id: 'resource:policies',
+        label: 'Policies',
+        actions: [{ id: 'policies.update', label: 'Edit policies' }],
+      },
+    };
+  // Users and Audit both link users; Profile lists policies for reference only (`linkPage: false`). No `defaultFor`.
+  const settingsWorkspace: PermissionWorkspace = {
+    ...workspace,
+    menus: [],
+    objects: [],
+    settings: [
+      page('users', 'Users', ['users']),
+      page('audit', 'Audit', ['users']),
+      {
+        ...page('profile', 'Profile', ['policies']),
+        unlinked: ['resource:policies'],
+      },
+    ],
+    bindings: new Map([
+      ['users.page', binding('page', 'settings.users', 'access', true)],
+      ['audit.page', binding('page', 'settings.audit', 'access', true)],
+      ['profile.page', binding('page', 'settings.profile', 'access', true)],
+      ['users.view', binding('resource', 'users', 'view', true)],
+      ['users.update', binding('resource', 'users', 'update')],
+      ['policies.update', binding('resource', 'policies', 'update')],
+    ]),
+    menuPages: new Map(),
+  };
+  const issues = (grants: readonly string[]) =>
+    consistencyIssues(settingsWorkspace, {
+      menus: [],
+      grants: Object.fromEntries(grants.map((id) => [id, {}])),
+    });
+  // The Users page opens without View on users: it opens empty.
+  expect(issues(['users.page'])).toEqual([
+    {
+      kind: 'empty-page',
+      page: 'Users',
+      object: 'Users',
+      action: 'View users',
+      target: { resource: { type: 'resource', id: 'users' }, action: 'view' },
+    },
+  ]);
+  // Audit opens and lists users: they are reachable though Users stays closed.
+  expect(issues(['audit.page', 'users.view', 'users.update'])).toEqual([]);
+  // Neither page opens: every page linking users is named.
+  expect(issues(['users.update', 'policies.update'])).toEqual([
+    {
+      kind: 'unreachable',
+      object: 'Users',
+      pages: ['Users', 'Audit'],
+      target: {
+        resource: { type: 'resource', id: 'users' },
+        action: 'update',
+      },
+    },
+  ]);
+});
+
+it('offers a menu opening several pages once, and gives extension tabs what is allowed', () => {
+  const menus: PermissionWorkspace = {
+    ...workspace,
+    menus: [{ id: 'menu:reports', label: 'Reports' }],
+    menuPages: new Map([['menu:reports', ['reports.list', 'reports.board']]]),
+  };
+  const [pages] = checkTargets(menus, {
+    credential: false,
+    labels: {
+      menus: 'Pages',
+      objects: 'Objects',
+      settings: 'Settings',
+      access: 'Open',
+    },
+    tabs: [],
+    text: String,
+  });
+  expect(pages!.targets).toEqual([
+    {
+      key: 'page:reports.list',
+      resource: { type: 'page', id: 'reports.list' },
+      alternatives: [{ type: 'page', id: 'reports.board' }],
+      label: 'Reports',
+      actions: [{ name: 'access', label: 'Open' }],
+    },
+  ]);
+  const tickets = {
+    type: 'resource',
+    id: 'portal.tickets',
+    title: 'Tickets',
+    actions: [
+      { name: 'reply', title: 'Reply' },
+      { name: 'close', title: 'Close' },
+    ],
+  };
+  expect(
+    decidedGrants(
+      [tickets, { ...tickets, id: 'portal.faq' }],
+      new Map([
+        ['resource:portal.tickets.reply', decision('conditional')],
+        ['resource:portal.tickets.close', decision('deny')],
+      ]),
+    ),
+  ).toEqual([
+    {
+      resource: { type: 'resource', id: 'portal.tickets' },
+      actions: [{ action: 'reply' }],
+    },
   ]);
 });
 

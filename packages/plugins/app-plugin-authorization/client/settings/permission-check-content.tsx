@@ -40,9 +40,12 @@ import {
 } from './extensions.js';
 import { useLocalizedText } from './localized-text.js';
 import { CheckOne } from './permission-check-one.js';
-import { useLoad } from './permission-check-load.js';
+import { decideAll, useLoad } from './permission-check-load.js';
 import { ConfigurationHealth } from './permission-check-health.js';
-import type { CheckTabResource } from './permission-check-model.js';
+import {
+  overviewChecks,
+  type CheckTabResource,
+} from './permission-check-model.js';
 import {
   RULE_KINDS,
   type CheckContext,
@@ -163,6 +166,7 @@ export function PermissionCheckContent({
       const owns = tabOwnership(tab, (id) => surfaces.get(id));
       const seen = new Set<string>();
       return {
+        tab,
         key: tab.key,
         label: text(tab.title),
         ...(tab.icon
@@ -524,12 +528,36 @@ function UserAccess({
     },
     [sets, text],
   );
+  // A key's roles are those of the person or account it acts as.
+  const keyed = credential || configured.data?.credential !== undefined;
+  // Everything the overview shows, decided once the overview is first opened and kept for this subject, so going to
+  // Check one and back asks nothing again.
+  const [overviewOpened, setOverviewOpened] = useState(mode === 'all');
+  if (mode === 'all' && !overviewOpened) setOverviewOpened(true);
+  const { workspace, tabs } = context;
+  const ready = overviewOpened && configured.data !== undefined;
+  const decided = useLoad(
+    useMemo(
+      () =>
+        ready
+          ? () =>
+              decideAll(
+                authz,
+                subject,
+                overviewChecks(
+                  workspace,
+                  tabs.flatMap((tab) => tab.resources),
+                  keyed,
+                ),
+              )
+          : undefined,
+      [ready, authz, subject, workspace, tabs, keyed],
+    ),
+  );
   if (configured.error)
     return <SettingsError error={configured.error} retry={configured.retry} />;
   if (!configured.data) return <SettingsLoading />;
   const access = configured.data;
-  // A key's roles are those of the person or account it acts as.
-  const keyed = credential || access.credential !== undefined;
   return (
     <div className='flex flex-col gap-6'>
       <section className='flex flex-col gap-2'>
@@ -568,6 +596,7 @@ function UserAccess({
         <PermissionOverview
           subject={subject}
           credential={keyed}
+          decided={decided}
           context={context}
           roleTitle={roleTitle}
           onPick={onPick}

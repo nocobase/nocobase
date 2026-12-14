@@ -157,6 +157,10 @@ const settings = {
       objects: '{{business}}: limited to chosen records ({{count}}).',
       stepUnbounded: 'The key narrows nothing: its holder’s roles decide.',
       stepMissing: 'The key does not include this operation, so it is refused.',
+      stepHumanOnly:
+        'Only a person may take this operation: no key may, whatever it includes.',
+      stepSkipped:
+        'Not checked: the key refused the operation before roles and data rules were read.',
       stepCovers: 'The key includes this operation.',
       configured: 'Configured for {{scope}}: {{records}}.',
       reached: 'Reached now: {{records}}.',
@@ -222,7 +226,6 @@ const settings = {
     fromOther: 'Allowed',
     scopeOf: '{{action}}: within a data scope',
     why: 'Why?',
-    nothingInTab: 'Nothing in this tab can be checked.',
     openPage: 'Open the page',
     canOpen: 'Can open “{{object}}”',
     cannotOpen: 'Cannot open “{{object}}”',
@@ -238,6 +241,7 @@ const settings = {
       noRecords: 'A role grants it, but its data scope reaches no records.',
       keyDisabled: 'The key is disabled.',
       keyExpired: 'The key has expired.',
+      keyScope: 'The key does not include this operation.',
       unknown: 'This object no longer declares this operation.',
       other: 'Refused. The low-level debug view lists the reasons.',
     },
@@ -246,6 +250,7 @@ const settings = {
       defaultAccess: 'Default access:',
       sharingRules: 'Sharing rules:',
       restrictionRules: 'Restriction rules:',
+      keyScope: 'API key limit:',
       none: 'none',
     },
     consistency: {

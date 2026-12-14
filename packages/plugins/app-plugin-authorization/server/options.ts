@@ -8,6 +8,7 @@ import { databaseHost } from './database/api.js';
 import { PAGE_SECTION } from './pages-authorization.js';
 import { databaseRecordAccessApplicable } from './database/record-access.js';
 import type { AuthorizationExtensionHost } from './host.js';
+import type { AuthorizationUiPlacement } from './ui.js';
 import { optionText, type OptionText } from './i18n.js';
 
 export interface AuthorizationOptionsAction {
@@ -115,6 +116,38 @@ export interface AuthorizationOptions {
 const title = (value: AuthorizationTitle | undefined, fallback: string) =>
   optionText(value, fallback);
 
+/**
+ * Where the catalogue lists one registered item: its placement, or the "Other" subsection of its surface or of its
+ * type's default section. Undefined when it is listed nowhere: an item of a type without a default section that no
+ * placement names.
+ */
+export function displayedPlacement(
+  host: Pick<AuthorizationExtensionHost, 'ui' | 'resources'>,
+  type: string,
+  id: string,
+): {
+  readonly placement: AuthorizationUiPlacement | undefined;
+  readonly section: string | undefined;
+} {
+  // A placement production startup only warned about falls back to "Other".
+  const found = host.ui.placementOf({ type, id });
+  const placement =
+    found && host.ui.sections.isSubsection(found.section) ? found : undefined;
+  const unified = type === 'resource' ? host.resources?.get(id) : undefined;
+  const defaultSection = host.ui.defaultSectionOf(type);
+  const section =
+    placement?.section ??
+    (unified
+      ? host.ui.sections.other(
+          unified.surface === 'settings' ? 'administration' : 'business',
+        )
+      : undefined) ??
+    (defaultSection === undefined
+      ? undefined
+      : host.ui.sections.other(defaultSection));
+  return { placement, section };
+}
+
 function actionOption(action: ResourceItemAction): AuthorizationOptionsAction {
   return {
     name: action.name,
@@ -186,31 +219,18 @@ export async function authorizationOptions(
     { order: number; resource: AuthorizationOptionsResource }[]
   >();
   for (const type of host.resourceTypes.list()) {
-    const defaultSection = host.ui.defaultSectionOf(type.type);
     if (options.rules && type.type !== 'composite' && type.type !== 'resource')
       continue;
     if (!type.items) continue;
     for (const item of type.items.list()) {
-      // A placement production startup only warned about falls back to "Other".
-      const found = host.ui.placementOf({ type: type.type, id: item.id });
-      const placement =
-        found && host.ui.sections.isSubsection(found.section)
-          ? found
-          : undefined;
-      // Unplaced items of a type without a default section are not displayed.
+      const { placement, section } = displayedPlacement(
+        host,
+        type.type,
+        item.id,
+      );
+      if (section === undefined) continue;
       const unified =
         type.type === 'resource' ? host.resources?.get(item.id) : undefined;
-      const section =
-        placement?.section ??
-        (unified
-          ? host.ui.sections.other(
-              unified.surface === 'settings' ? 'administration' : 'business',
-            )
-          : undefined) ??
-        (defaultSection === undefined
-          ? undefined
-          : host.ui.sections.other(defaultSection));
-      if (section === undefined) continue;
       const composite = unified
         ? host.resources?.projection(item.id)
         : type.type === 'composite'

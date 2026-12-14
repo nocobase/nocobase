@@ -151,6 +151,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       objects: '{{business}}：限定为选定记录（{{count}} 条）。',
       stepUnbounded: '密钥不做限制，由持有者的角色决定。',
       stepMissing: '密钥不包含这项操作，因此被拒绝。',
+      stepHumanOnly:
+        '这项操作仅限本人执行，任何密钥都不能执行，无论密钥包含什么。',
+      stepSkipped: '未检查：密钥在读取角色和数据规则之前就已拒绝。',
       stepCovers: '密钥包含这项操作。',
       configured: '{{scope}} 的配置范围：{{records}}。',
       reached: '当前实际可访问：{{records}}。',
@@ -213,7 +216,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     fromOther: '已允许',
     scopeOf: '{{action}}：限数据范围',
     why: '为什么？',
-    nothingInTab: '这个标签页没有可检查的内容。',
     openPage: '打开页面',
     canOpen: '可以打开「{{object}}」',
     cannotOpen: '不能打开「{{object}}」',
@@ -227,6 +229,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       noRecords: '角色授予了这项操作，但其数据范围没有覆盖任何记录。',
       keyDisabled: '这把密钥已停用。',
       keyExpired: '这把密钥已过期。',
+      keyScope: '密钥不包含这项操作。',
       unknown: '这个对象已不再声明这项操作。',
       other: '已拒绝。原因见底层调试视图。',
     },
@@ -235,6 +238,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       defaultAccess: '默认访问：',
       sharingRules: '共享规则：',
       restrictionRules: '限制规则：',
+      keyScope: 'API 密钥收窄：',
       none: '无',
     },
     consistency: {

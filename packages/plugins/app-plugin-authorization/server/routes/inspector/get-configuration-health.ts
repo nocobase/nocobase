@@ -13,6 +13,7 @@ import {
   requireAuthorization,
   inspectorGuard,
   settingsRouteError,
+  displayedPlacement,
   storedGrantIssues,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { Hono } from 'hono';
@@ -31,21 +32,28 @@ const authorizationGetConfigurationHealth: AppApiRouteContribution<AppPluginAppl
         summary: 'Check the authorization configuration',
         operationId: 'authorizationGetConfigurationHealth',
         description:
-          'Stored grants that no longer apply and registered resources placed in no workspace section, as start-up reports them. Requires an unrestricted role.',
+          'Stored grants that no longer apply, as start-up reports them, and registered resources with actions that the catalogue lists in no section. Requires an unrestricted role.',
         responses: {
           200: dataResponse(ConfigurationHealthSchema),
           ...apiErrorResponses,
         },
       }),
       async (context) => {
+        // What the catalogue lists nowhere, so no tab can show it: registered items with actions that neither a
+        // placement nor their type's default section puts in a section. Pages are listed from the routes and data
+        // tables underneath in the low-level view, so neither counts.
         const unplaced = host.resourceTypes.list().flatMap((type) =>
-          host.ui.defaultSectionOf(type.type) === undefined || !type.items
+          type.type === 'page' ||
+          type.type === 'database.collection' ||
+          !type.items
             ? []
             : type.items
                 .list()
                 .filter(
                   (item) =>
-                    !host.ui.placementOf({ type: type.type, id: item.id }),
+                    item.actions.length > 0 &&
+                    displayedPlacement(host, type.type, item.id).section ===
+                      undefined,
                 )
                 .map((item) => ({ type: type.type, id: item.id })),
         );

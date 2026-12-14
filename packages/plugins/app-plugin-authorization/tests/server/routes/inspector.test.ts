@@ -2,9 +2,10 @@ import { databasePlugin } from '../../../server/database/plugin.js';
 import { createInspectorApi } from '../../../server/inspector-identities.js';
 import { createAuthorization } from '../../helpers/authorization-fixture.js';
 import { permissionSetsPlugin } from '@nocobase/authorization';
-import type {
-  AuthorizationDecision,
-  AuthorizationPlugin,
+import {
+  ResourceItems,
+  type AuthorizationDecision,
+  type AuthorizationPlugin,
 } from '@nocobase/authorization/core';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
@@ -425,10 +426,6 @@ function inspect(id: string = 'permitted'): RequestInit {
   };
 }
 
-/**
- * The caller is 'admin', holding the root Permission Set, which confers unrestricted access, or an ordinary set that
- * still stores the old `settings:authorization.inspector` `inspect` grant, which no longer admits anyone.
- */
 describe('the configuration health endpoint', () => {
   it('lists stored grants that no longer apply, to an unrestricted role only', async () => {
     const forbidden = await mountedRouter(
@@ -475,8 +472,42 @@ describe('the configuration health endpoint', () => {
     ]);
     expect(data.unplaced).toEqual([]);
   });
+
+  it('lists registered items with actions that the catalogue shows nowhere', async () => {
+    const authz = await authorization({ unrestricted: true });
+    // A type without a default section: its items show only where a placement puts them.
+    const reports = new ResourceItems();
+    reports.add({ id: 'sales', title: 'Sales report', actions: ['export'] });
+    reports.add({ id: 'stock', title: 'Stock report', actions: ['export'] });
+    authz.resourceTypes.add({ type: 'custom.report', items: reports });
+    authz.ui.sections.add({
+      name: 'reports',
+      title: 'Reports',
+      parent: 'business',
+    });
+    authz.ui.place(
+      { type: 'custom.report', id: 'stock' },
+      { section: 'reports' },
+    );
+    // A type with a default section lists the unplaced ones under "Other".
+    const tools = new ResourceItems();
+    tools.add({ id: 'cleanup', title: 'Clean up', actions: ['run'] });
+    authz.resourceTypes.add({ type: 'custom.tool', items: tools });
+    authz.ui.defaultSection('custom.tool', 'business');
+    const response = await (
+      await mountedRouter(authz)
+    ).request('/api/authorization/inspector/health');
+    const { data } = (await response.json()) as {
+      data: { unplaced: readonly unknown[] };
+    };
+    expect(data.unplaced).toEqual([{ type: 'custom.report', id: 'sales' }]);
+  });
 });
 
+/**
+ * The caller is 'admin', holding the root Permission Set, which confers unrestricted access, or an ordinary set that
+ * still stores the old `settings:authorization.inspector` `inspect` grant, which no longer admits anyone.
+ */
 async function authorization({
   unrestricted,
 }: {

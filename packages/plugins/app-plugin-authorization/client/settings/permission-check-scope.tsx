@@ -21,7 +21,8 @@ import { collectionTitles } from './permission-workspace.js';
 
 /**
  * Where the records a conditional decision reaches come from, one data scope after another under its registered title:
- * the role scope, default access and sharing rules that add records, then the restriction rules that limit them.
+ * the role scope, default access and sharing rules that add records, then the restriction rules that limit them, and
+ * last what an API key keeps of them.
  */
 export function ScopeChain({
   decision,
@@ -109,16 +110,18 @@ export function ScopeChain({
                 <span>
                   {entries.length
                     ? entries
-                        .map(
-                          (entry) =>
-                            `${selectionLabel(entry.selection)} · ${
-                              layer === 'role'
-                                ? roleTitle(entry.source.id)
-                                : ruleTitle(
-                                    entry.source.plugin,
-                                    entry.source.id,
-                                  )
-                            }`,
+                        .map((entry) =>
+                          // A key's limit is the key's own: it names no role or rule.
+                          layer === 'keyScope'
+                            ? selectionLabel(entry.selection)
+                            : `${selectionLabel(entry.selection)} · ${
+                                layer === 'role'
+                                  ? roleTitle(entry.source.id)
+                                  : ruleTitle(
+                                      entry.source.plugin,
+                                      entry.source.id,
+                                    )
+                              }`,
                         )
                         .join('; ')
                     : t('settings.permissionCheck.layer.none')}

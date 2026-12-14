@@ -1,5 +1,10 @@
 import type { ReactElement } from 'react';
 
+import type {
+  AuthorizationContentTab,
+  AuthorizationRoleTabProps,
+} from './extensions.js';
+
 import type { AuthorizationOptionsResponse } from '../authorization-client.js';
 import {
   DEFAULT_ACCESS_RULES,
@@ -32,6 +37,8 @@ export interface DataRules {
 
 /** An extension tab of the role editor, such as Multi-portal, with the resources it owns in the inspector's catalog. */
 export interface CheckExtensionTab {
+  /** The registered tab, whose own view shows what the subject may do there, read-only. */
+  readonly tab: AuthorizationContentTab<AuthorizationRoleTabProps>;
   readonly key: string;
   readonly label: string;
   readonly icon?: ReactElement;

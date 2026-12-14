@@ -55,7 +55,7 @@ function: Roles and permission inspection
   {
     "key": "roles.check-overview",
     "title": "An administrator reviews everything a member may do",
-    "expected": "Permission check shows the member's roles and, in the same Page access, Business operations and System settings tabs as the role editor, every page and operation the member is allowed now, each row naming the roles it comes from; nothing on the page can be changed."
+    "expected": "Permission check shows the member's roles and, in the same Page access, Business operations and System settings tabs as the role editor, every page and operation the member is allowed now, each row naming the roles it comes from, and each extension tab shows its own view filled with what the member may do there; nothing on the page can be changed."
   },
   {
     "key": "roles.check-page",
@@ -70,7 +70,7 @@ function: Roles and permission inspection
   {
     "key": "roles.check-api-key",
     "title": "An administrator checks what a system or personal API key may do",
-    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder, marks people-only operations as unavailable, and checking one of them says only a person may do it.",
+    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
     "permission": true
   },
   {

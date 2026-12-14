@@ -8,6 +8,7 @@ import { expect, it } from 'vitest';
 import type { AuthorizationOptionsResponse } from '../../../client/index.js';
 import enUS from '../../../client/locales/en-US.js';
 import PermissionCheckPage from '../../../client/settings/permission-check.js';
+import type { AuthorizationRoleTabProps } from '../../../client/settings/extensions.js';
 import { authorizationSettingsToken } from '../../../client/tokens.js';
 import { renderSettingsClient as renderWithApp } from '../../helpers/settings-client.js';
 
@@ -37,17 +38,20 @@ const catalog: AuthorizationOptionsResponse = {
                   humanOnly: 'Only a person purges projects',
                 },
               ],
-              dataScopes: {
-                view: [
-                  {
-                    key: 'project',
-                    title: 'project',
-                    collection: 'projects',
-                    fields: [],
-                    recordAccess: ['allRecords', 'mine'],
-                  },
-                ],
-              },
+              dataScopes: Object.fromEntries(
+                ['view', 'purge'].map((action) => [
+                  action,
+                  [
+                    {
+                      key: 'project',
+                      title: 'project',
+                      collection: 'projects',
+                      fields: [],
+                      recordAccess: ['allRecords', 'mine'],
+                    },
+                  ],
+                ]),
+              ),
             },
           ],
         },
@@ -158,6 +162,10 @@ interface Fixture {
   decide?: (action: string) => unknown;
   restrictionRules?: () => unknown;
   health?: unknown;
+  /** The overview's decision for one check, before the defaults. */
+  batch?: (check: { resource: { id: string }; action: string }) => unknown;
+  /** Which of a key's chosen records it reaches now. */
+  records?: () => unknown;
 }
 
 function fixture(overrides: Partial<Fixture> = {}): Fixture {
@@ -208,7 +216,7 @@ function fetch(state: Fixture) {
         };
       case 'authorization/inspector/batchDecide': {
         const checks = Reflect.get(request.json as object, 'checks') as {
-          resource: { type: string };
+          resource: { type: string; id: string };
           action: string;
         }[];
         state.checked.push(...checks);
@@ -216,15 +224,21 @@ function fetch(state: Fixture) {
           data: checks.map((check) => ({
             ...check,
             decision:
-              check.resource.type === 'page'
+              state.batch?.(check) ??
+              (check.resource.type === 'page'
                 ? permit
                 : check.action === 'view'
                   ? scoped
                   : check.action === 'purge'
                     ? humanOnly
-                    : deny,
+                    : deny),
           })),
         };
+      }
+      case 'authorization/inspector/records': {
+        const answer = state.records?.();
+        if (answer instanceof Response) return answer;
+        return { data: answer };
       }
       case 'authorization/inspector/decide': {
         const action = String(Reflect.get(request.json as object, 'action'));
@@ -314,10 +328,12 @@ it('lays out what a member may do as the role editor does, reading each part onc
     'Restriction rules:My projects · no-archived',
   ]);
 
-  // Switching to Check one and back reads nothing about the subject again.
+  // Switching to Check one and back reads nothing about the subject again, its decisions included.
+  expect(count(state, 'authorization/inspector/batchDecide')).toBe(1);
   await user.click(screen.getByRole('tab', { name: words.one }));
   await user.click(screen.getByRole('tab', { name: words.all }));
   await screen.findByRole('region', { name: words.summary });
+  expect(count(state, 'authorization/inspector/batchDecide')).toBe(1);
   expect(count(state, 'authorization/inspector/configuredAccess')).toBe(1);
   expect(count(state, 'authorization/inspector/options')).toBe(1);
   expect(count(state, 'authorization/sharingRules')).toBe(1);
@@ -520,19 +536,137 @@ it('checks an API key as a credential: no page access, and its holder’s roles'
       words.denial.humanOnly,
     ),
   );
-  expect(screen.getByText(words.key.stepRoleNone)).toBeVisible();
+  // The key refused it first: no role or data rule was read, so none is said to refuse it or to take no part.
+  const steps = screen
+    .getAllByRole('listitem')
+    .filter((item) => item.matches('[data-slot=permission-step]'));
+  expect(steps[0]).toHaveTextContent(words.key.stepHumanOnly);
+  expect(steps.slice(1).map((step) => step.textContent)).toEqual([
+    expect.stringContaining(words.key.stepSkipped),
+    expect.stringContaining(words.key.stepSkipped),
+    expect.stringContaining(words.key.stepSkipped),
+    expect.stringContaining(words.key.stepSkipped),
+  ]);
+  expect(document.body).not.toHaveTextContent(words.key.stepRoleNone);
 });
 
-it('gives an extension tab, such as Multi-portal, the resources of the surfaces it owns', async () => {
-  const user = userEvent.setup();
-  const tickets = {
-    type: 'resource',
-    id: 'help.tickets',
-    surface: 'portal:help',
-    title: 'Help tickets',
-    actions: [{ name: 'reply', title: 'reply' }],
-  };
-  const state = fixture({
+it.each([
+  ['a system key', 'systemKey', { type: 'apiKey', id: 'k1' }],
+  ['a personal key', 'personalKey', { type: 'user', id: 'u1' }],
+])(
+  'shows the records %s keeps as a layer of its own, and reads them again after a failure',
+  async (_name, kind, holder) => {
+    const user = userEvent.setup();
+    let failing = true;
+    const chosen = { type: 'records', ids: ['p1', 'p2'] };
+    const state = fixture({
+      configured: {
+        unrestricted: false,
+        types: [],
+        resources: [],
+        identity: { subjects: [] },
+        sets: [{ key: 'sales', title: 'Sales', sources: [] }],
+        credential: {
+          keyId: 'k1',
+          holder,
+          state: 'active',
+          expiresAt: null,
+          personless: kind === 'systemKey',
+          permissions: [
+            {
+              resource: { type: 'composite', id: 'projects' },
+              actions: [
+                { action: 'view', policy: { scopes: { project: chosen } } },
+              ],
+            },
+          ],
+          objects: {},
+        },
+      },
+      decide: () => ({
+        ...scoped,
+        conditions: {
+          ...scoped.conditions,
+          checks: scoped.conditions.checks.map((check) => ({
+            ...check,
+            decision: {
+              ...check.decision,
+              reasons: [
+                ...check.decision.reasons,
+                {
+                  code: 'SELECTION_RESTRICTED',
+                  message: 'key-scope:k1',
+                  details: {
+                    source: { plugin: 'key-scope', id: 'k1' },
+                    selection: chosen,
+                  },
+                },
+              ],
+            },
+          })),
+        },
+      }),
+      records: () => (failing ? failure() : { reached: ['p1'] }),
+    });
+    const view = await renderWithApp(page(), {
+      route: `/permission-check?as=${kind}&subject=k1&mode=check&resource=composite%3Aprojects&action=view`,
+      fetch: fetch(state),
+    });
+    view.app.container.resolve(authorizationSettingsToken).checkSubjects.add({
+      key: kind,
+      type: 'apiKey',
+      title: kind,
+      picker: () => Promise.resolve({ default: () => null }),
+    });
+    const chain = await screen.findByText('Registered projects');
+    const layers = [
+      ...chain.parentElement!.querySelectorAll(
+        '[data-slot=permission-scope-layer]',
+      ),
+    ].map((layer) => layer.textContent);
+    expect(layers[0]).toBe('Role scope:My projects · Sales');
+    expect(layers[4]).toBe('API key limit:Selected records (2)');
+    // A failed read says so, and reads again.
+    const records = document.querySelector(
+      '[data-slot=credential-records]',
+    ) as HTMLElement;
+    await waitFor(() =>
+      expect(records).toHaveTextContent(words.key.recordsFailed),
+    );
+    failing = false;
+    await user.click(within(records).getByRole('button', { name: /Retry/ }));
+    await waitFor(() =>
+      expect(
+        records.querySelector('[data-slot=credential-reached]'),
+      ).toHaveTextContent('p1'),
+    );
+    expect(
+      records.querySelector('[data-slot=credential-left-out]'),
+    ).toHaveTextContent('p2');
+  },
+);
+
+const portalTickets = {
+  type: 'resource',
+  id: 'help.tickets',
+  surface: 'portal:help',
+  title: 'Help tickets',
+  actions: [
+    { name: 'reply', title: 'reply' },
+    { name: 'close', title: 'close' },
+  ],
+};
+const appHosts = {
+  type: 'resource',
+  id: 'apps.main',
+  surface: 'app:main',
+  title: 'Main application',
+  actions: [{ name: 'enter', title: 'enter' }],
+};
+
+/** The catalog with a portal's and an application's resources, which their extension tabs own. */
+function extensionFixture(overrides: Partial<Fixture> = {}): Fixture {
+  return fixture({
     catalog: {
       ...catalog,
       sections: [
@@ -543,30 +677,140 @@ it('gives an extension tab, such as Multi-portal, the resources of the surfaces 
               ...catalog.sections[0]!.subsections[0]!,
               resources: [
                 ...catalog.sections[0]!.subsections[0]!.resources,
-                tickets,
+                portalTickets,
+                appHosts,
               ],
             },
           ],
         },
       ],
     },
+    batch: (check) =>
+      check.action === 'reply' || check.action === 'enter' ? permit : undefined,
+    ...overrides,
   });
+}
+
+/** Registers Portals (for roles and keys) and Applications (for roles only), recording what each view is given. */
+function addExtensionTabs(
+  view: Awaited<ReturnType<typeof renderWithApp>>,
+  seen: Map<string, AuthorizationRoleTabProps>,
+) {
+  const settings = view.app.container.resolve(authorizationSettingsToken);
+  const tab = (key: string, title: string) => () =>
+    Promise.resolve({
+      default: (props: AuthorizationRoleTabProps) => {
+        seen.set(key, props);
+        return (
+          <p data-slot={`${key}-view`}>
+            {title} view:{' '}
+            {props.value
+              .map(
+                (grant) =>
+                  `${grant.resource.id}.${grant.actions.map((item) => item.action).join('+')}`,
+              )
+              .join(', ')}
+          </p>
+        );
+      },
+    });
+  settings.roleTabs.add({
+    key: 'portals',
+    title: 'Portals',
+    surfaces: ['portal:*'],
+    targets: ['role', 'apiKey'],
+    component: tab('portals', 'Portals'),
+  });
+  settings.roleTabs.add({
+    key: 'apps',
+    title: 'Applications',
+    surfaces: ['app:*'],
+    component: tab('apps', 'Applications'),
+  });
+}
+
+it('shows each extension tab’s own view, read-only, filled with what the member may do there', async () => {
+  const user = userEvent.setup();
+  const state = extensionFixture();
+  const seen = new Map<string, AuthorizationRoleTabProps>();
   const view = await renderWithApp(page(), {
     route: '/permission-check?user=u1',
     fetch: fetch(state),
   });
-  view.app.container.resolve(authorizationSettingsToken).roleTabs.add({
-    key: 'portals',
-    title: 'Portals',
-    surfaces: ['portal:*'],
-    component: () => Promise.resolve({ default: () => null }),
-  });
+  addExtensionTabs(view, seen);
   await user.click(await screen.findByRole('tab', { name: 'Portals' }));
-  const list = await screen.findByText('Help tickets');
-  expect(list.closest('li')).toHaveTextContent('reply');
-  // Its resources are left to the tab, not listed under Business operations.
+  expect(
+    await screen.findByText('Portals view: help.tickets.reply'),
+  ).toBeVisible();
+  expect(seen.get('portals')).toMatchObject({
+    target: 'role',
+    editable: false,
+    ceiling: null,
+  });
+  // Under the view, each decided operation with a way to check it.
+  expect(screen.getByText('Help tickets').closest('li')).toHaveTextContent(
+    'close',
+  );
+  await user.click(screen.getByRole('tab', { name: 'Applications' }));
+  expect(
+    await screen.findByText('Applications view: apps.main.enter'),
+  ).toBeVisible();
+  // Their resources are left to the tabs, not listed under Business operations.
   await user.click(screen.getByRole('tab', { name: editorWords.objectsTab }));
   expect(screen.queryByText('Help tickets')).toBeNull();
+  expect(count(state, 'authorization/inspector/batchDecide')).toBe(1);
+});
+
+it('gives a key only the extension tabs for keys, listing no more than the key may do', async () => {
+  const user = userEvent.setup();
+  const state = extensionFixture({
+    configured: {
+      unrestricted: false,
+      types: [],
+      resources: [],
+      identity: { subjects: [] },
+      sets: [{ key: 'sales', title: 'Sales', sources: [] }],
+      credential: {
+        keyId: 'k1',
+        holder: { type: 'user', id: 'u1' },
+        state: 'active',
+        expiresAt: null,
+        personless: false,
+        permissions: null,
+        objects: {},
+      },
+    },
+  });
+  const seen = new Map<string, AuthorizationRoleTabProps>();
+  const view = await renderWithApp(page(), {
+    route: '/permission-check?as=personalKey&subject=k1',
+    fetch: fetch(state),
+  });
+  view.app.container.resolve(authorizationSettingsToken).checkSubjects.add({
+    key: 'personalKey',
+    type: 'apiKey',
+    title: 'Personal key',
+    picker: () => Promise.resolve({ default: () => null }),
+  });
+  addExtensionTabs(view, seen);
+  await user.click(await screen.findByRole('tab', { name: 'Portals' }));
+  expect(
+    await screen.findByText('Portals view: help.tickets.reply'),
+  ).toBeVisible();
+  const allowed = [
+    {
+      resource: { type: 'resource', id: 'help.tickets' },
+      actions: [{ action: 'reply' }],
+    },
+  ];
+  expect(seen.get('portals')).toMatchObject({
+    target: 'apiKey',
+    editable: false,
+    value: allowed,
+    ceiling: allowed,
+  });
+  expect(screen.queryByRole('tab', { name: 'Applications' })).toBeNull();
+  expect(seen.has('apps')).toBe(false);
 });
 
 it('lists what no longer holds together in the configuration', async () => {

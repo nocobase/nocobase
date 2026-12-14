@@ -13,6 +13,7 @@ import {
 import type {
   AuthorizationDecision,
   AuthorizationOptionsResponse,
+  PermissionGrant as AuthorizationPermissionGrant,
   AuthorizationSubject,
   LocalizedText,
 } from '../authorization-client.js';
@@ -270,6 +271,26 @@ export function overviewChecks(
   return [...checks.values()];
 }
 
+/**
+ * What the subject may do on an extension tab's resources, as grants the tab's own view reads: each resource with
+ * the actions it is allowed, on every record or on some. Resources with none allowed are left out.
+ */
+export function decidedGrants(
+  resources: readonly CheckTabResource[],
+  decisions: ReadonlyMap<string, AuthorizationDecision>,
+): readonly AuthorizationPermissionGrant[] {
+  return resources.flatMap((resource) => {
+    const actions = resource.actions
+      .filter((action) =>
+        isAllowed(decisions.get(decisionKey(resource, action.name))),
+      )
+      .map((action) => ({ action: action.name }));
+    return actions.length
+      ? [{ resource: { type: resource.type, id: resource.id }, actions }]
+      : [];
+  });
+}
+
 /** A check without its subject. */
 export interface AuthorizationCheckInput {
   readonly resource: { readonly type: string; readonly id: string };
@@ -343,7 +364,8 @@ export type ConsistencyIssue =
 
 /**
  * Both kinds of contradiction in the subject's decided permissions: business pages through their menus' `uses`, and
- * settings pages through the operations opening them turns on (`defaultFor`) and the objects they hold.
+ * settings pages through the objects they link (`usedOn`) and the operations opening them turns on (`defaultFor`). An
+ * object several settings pages link is unreachable only when none of them opens.
  */
 export function consistencyIssues(
   workspace: PermissionWorkspace,
@@ -376,42 +398,65 @@ export function consistencyIssues(
       }),
     ),
   ];
+  // Settings pages: a page opens through its own entry; each object it links (`usedOn`, not `linkPage: false`) needs
+  // View there, and an object with operations on needs one of the pages linking it to open.
+  const isPage = (object: PermissionObject): boolean =>
+    object.actions.some(
+      (action) => workspace.bindings.get(action.id)?.resource.type === 'page',
+    );
+  const reach = new Map<
+    string,
+    { object: PermissionObject; pages: string[]; open: boolean }
+  >();
   for (const page of workspace.settings) {
-    const entry = page.standalone
-      ? undefined
-      : page.objects[0] &&
-        (viewActionOf(page.objects[0]) ?? page.objects[0].actions[0]);
-    if (!entry) continue;
-    if (value.grants[entry.id]) {
-      const missing = (page.defaults ?? []).find((id) => !value.grants[id]);
-      const found = missing ? findAction(page.objects, missing) : undefined;
-      if (found)
+    if (page.standalone) continue;
+    const entries = page.objects.filter(isPage);
+    if (!entries.length) continue;
+    const open = entries.some((object) =>
+      object.actions.some((action) => value.grants[action.id]),
+    );
+    const linked = page.objects.filter(
+      (object) => !isPage(object) && !page.unlinked?.includes(object.id),
+    );
+    if (open) {
+      const reported = new Set<string>();
+      const report = (object: PermissionObject, action: PermissionAction) => {
+        if (reported.has(object.id)) return;
+        reported.add(object.id);
         issues.push({
           kind: 'empty-page',
           page: page.label,
-          object: found.object.label,
-          action: found.action.label,
-          target: target(found.action.id),
+          object: object.label,
+          action: action.label,
+          target: target(action.id),
         });
-      continue;
+      };
+      for (const object of linked) {
+        const view = viewActionOf(object);
+        if (view && !value.grants[view.id]) report(object, view);
+      }
+      for (const id of page.defaults ?? []) {
+        if (value.grants[id]) continue;
+        const found = findAction(page.objects, id);
+        if (found && !isPage(found.object)) report(found.object, found.action);
+      }
     }
-    const on = page.objects.find(
-      (object) =>
-        !page.unlinked?.includes(object.id) &&
-        object.actions.some(
-          (action) => action.id !== entry.id && value.grants[action.id],
-        ),
-    );
+    for (const object of linked) {
+      const entry = reach.get(object.id) ?? { object, pages: [], open: false };
+      if (!entry.pages.includes(page.label)) entry.pages.push(page.label);
+      entry.open ||= open;
+      reach.set(object.id, entry);
+    }
+  }
+  for (const { object, pages, open } of reach.values()) {
+    if (open) continue;
+    const on = object.actions.find((action) => value.grants[action.id]);
     if (on)
       issues.push({
         kind: 'unreachable',
-        object: on.label,
-        pages: [page.label],
-        target: target(
-          on.actions.find(
-            (action) => action.id !== entry.id && value.grants[action.id],
-          )?.id ?? '',
-        ),
+        object: object.label,
+        pages,
+        target: target(on.id),
       });
   }
   return issues;
@@ -422,6 +467,11 @@ export interface CheckTarget {
   /** `type:id` of the resource, as the page address names it. */
   readonly key: string;
   readonly resource: { readonly type: string; readonly id: string };
+  /** The other pages the same menu opens: it opens when `resource` or one of these does. */
+  readonly alternatives?: readonly {
+    readonly type: string;
+    readonly id: string;
+  }[];
   readonly label: string;
   readonly actions: readonly {
     readonly name: string;
@@ -468,17 +518,24 @@ export function checkTargets(
 ): readonly CheckTargetGroup[] {
   const pages: CheckTarget[] = [];
   const seenPages = new Set<string>();
-  for (const menu of menuLeaves(workspace.menus))
-    for (const page of workspace.menuPages.get(menu.id) ?? []) {
-      if (seenPages.has(page)) continue;
-      seenPages.add(page);
-      pages.push({
-        key: `page:${page}`,
-        resource: { type: 'page', id: page },
-        label: menu.label,
-        actions: [{ name: 'access', label: options.labels.access }],
-      });
-    }
+  // One entry per menu: a menu opening any of several pages is one choice, opening when one of them does.
+  for (const menu of menuLeaves(workspace.menus)) {
+    const [first, ...rest] = (workspace.menuPages.get(menu.id) ?? []).filter(
+      (page) => !seenPages.has(page),
+    );
+    if (first === undefined) continue;
+    seenPages.add(first);
+    rest.forEach((page) => seenPages.add(page));
+    pages.push({
+      key: `page:${first}`,
+      resource: { type: 'page', id: first },
+      ...(rest.length
+        ? { alternatives: rest.map((id) => ({ type: 'page', id })) }
+        : {}),
+      label: menu.label,
+      actions: [{ name: 'access', label: options.labels.access }],
+    });
+  }
   const targetsOf = (
     objects: readonly PermissionObject[],
     label: (object: PermissionObject) => string,
@@ -551,11 +608,19 @@ export function checkTargets(
   return groups.filter((group) => group.targets.length > 0);
 }
 
-/** The layers a data scope is made of, in the order the authorizer combines them. */
+/**
+ * The layers a data scope is made of, in the order the authorizer combines them; `keyScope` is what an API key keeps
+ * of the records, applied last like a restriction rule.
+ */
 export type ScopeLayer =
-  'role' | 'defaultAccess' | 'sharingRules' | 'restrictionRules' | 'other';
+  | 'role'
+  | 'defaultAccess'
+  | 'sharingRules'
+  | 'restrictionRules'
+  | 'keyScope'
+  | 'other';
 
-/** The layer of one source of a data scope: a role's own scope, or one of the three kinds of data rule. */
+/** The layer of one source of a data scope: a role's own scope, one of the three kinds of data rule, or a key. */
 export function scopeLayer(source: { readonly plugin: string }): ScopeLayer {
   switch (source.plugin) {
     case 'permission-sets':
@@ -566,12 +631,17 @@ export function scopeLayer(source: { readonly plugin: string }): ScopeLayer {
       return 'sharingRules';
     case 'restriction-rules':
       return 'restrictionRules';
+    case 'key-scope':
+      return 'keyScope';
     default:
       return 'other';
   }
 }
 
-/** A conditional decision's data scopes, each with its sources by layer, every layer listed even when empty. */
+/**
+ * A conditional decision's data scopes, each with its sources by layer: the four layers every time, even when empty,
+ * then the key's own limit when an API key narrows the records.
+ */
 export function scopeLayers(detail: ScopeDetail): readonly {
   readonly layer: Exclude<ScopeLayer, 'other'>;
   readonly entries: ScopeDetail['selections'];
@@ -581,15 +651,18 @@ export function scopeLayers(detail: ScopeDetail): readonly {
     'defaultAccess',
     'sharingRules',
     'restrictionRules',
+    'keyScope',
   ] as const;
-  return layers.map((layer) => ({
-    layer,
-    entries: detail.selections.filter(
-      (entry) =>
-        scopeLayer(entry.source) === layer ||
-        (layer === 'role' && scopeLayer(entry.source) === 'other'),
-    ),
-  }));
+  return layers
+    .map((layer) => ({
+      layer,
+      entries: detail.selections.filter(
+        (entry) =>
+          scopeLayer(entry.source) === layer ||
+          (layer === 'role' && scopeLayer(entry.source) === 'other'),
+      ),
+    }))
+    .filter(({ layer, entries }) => layer !== 'keyScope' || entries.length);
 }
 
 // Configuration health

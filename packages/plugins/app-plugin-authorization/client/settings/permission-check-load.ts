@@ -2,6 +2,15 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
+import type {
+  AuthorizationDecision,
+  AuthorizationSubject,
+} from '../authorization-client.js';
+import type { useAuthorizationClient } from '../use-authorization-client.js';
+import {
+  decisionKey,
+  type AuthorizationCheckInput,
+} from './permission-check-model.js';
 
 /** What a read gave: its answer or its error, and a way to read again. */
 export interface Loaded<T> {
@@ -57,4 +66,29 @@ export function useOperatorNames(): Readonly<Record<string, string>> {
     }),
     [t],
   );
+}
+
+/** The inspector decides at most this many checks a request. */
+const BATCH = 100;
+
+/** Decides every check, a batch per request, the batches at once. */
+export async function decideAll(
+  authz: ReturnType<typeof useAuthorizationClient>,
+  subject: AuthorizationSubject,
+  checks: readonly AuthorizationCheckInput[],
+): Promise<ReadonlyMap<string, AuthorizationDecision>> {
+  const batches: AuthorizationCheckInput[][] = [];
+  for (let start = 0; start < checks.length; start += BATCH)
+    batches.push(checks.slice(start, start + BATCH));
+  const answers = await Promise.all(
+    batches.map((batch) => authz.inspectBatch(subject, batch)),
+  );
+  const found = new Map<string, AuthorizationDecision>();
+  for (const list of answers)
+    for (const inspection of list)
+      found.set(
+        decisionKey(inspection.resource, inspection.action),
+        inspection.decision,
+      );
+  return found;
 }

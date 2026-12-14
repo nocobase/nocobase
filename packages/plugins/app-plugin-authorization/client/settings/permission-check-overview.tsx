@@ -1,6 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  createElement,
+  useCallback,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 
 import {
   PermissionEditor,
@@ -17,48 +23,28 @@ import type {
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import { useLocalizedText } from './localized-text.js';
 import type { CheckContext } from './permission-check-context.js';
-import { useLoad, useOperatorNames } from './permission-check-load.js';
+import {
+  decideAll,
+  useLoad,
+  useOperatorNames,
+  type Loaded,
+} from './permission-check-load.js';
 import {
   checkObject,
   consistencyIssues,
+  decidedGrants,
   decisionKey,
   effectiveValue,
   isAllowed,
   matchedSources,
-  overviewChecks,
   scopeDetails,
-  type AuthorizationCheckInput,
   type ConsistencyIssue,
 } from './permission-check-model.js';
 import { ScopeBadge } from './permission-check-scope.js';
 import { usePermissionEditorLabels } from './permission-editor-labels.js';
 import type { PermissionWorkspace } from './permissions-model.js';
+import { roleTabModule } from './role-tab-module.js';
 import { SettingsError, SettingsLoading } from './shared.js';
-
-/** The inspector decides at most this many checks a request. */
-const BATCH = 100;
-
-/** Decides every check, a batch per request, the batches at once. */
-async function decideAll(
-  authz: ReturnType<typeof useAuthorizationClient>,
-  subject: AuthorizationSubject,
-  checks: readonly AuthorizationCheckInput[],
-): Promise<ReadonlyMap<string, AuthorizationDecision>> {
-  const batches: AuthorizationCheckInput[][] = [];
-  for (let start = 0; start < checks.length; start += BATCH)
-    batches.push(checks.slice(start, start + BATCH));
-  const answers = await Promise.all(
-    batches.map((batch) => authz.inspectBatch(subject, batch)),
-  );
-  const found = new Map<string, AuthorizationDecision>();
-  for (const list of answers)
-    for (const inspection of list)
-      found.set(
-        decisionKey(inspection.resource, inspection.action),
-        inspection.decision,
-      );
-  return found;
-}
 
 /**
  * Everything a subject may do now, laid out exactly as the role editor lays out a role: the same tabs (Page access,
@@ -69,35 +55,22 @@ async function decideAll(
 export function PermissionOverview({
   subject,
   credential,
+  decided,
   context,
   roleTitle,
   onPick,
 }: {
   readonly subject: AuthorizationSubject;
   readonly credential: boolean;
+  /** Every check the overview makes (`overviewChecks`), decided for the subject; read by the caller, kept per subject. */
+  readonly decided: Loaded<ReadonlyMap<string, AuthorizationDecision>>;
   readonly context: CheckContext;
   readonly roleTitle: (key: string) => string;
   readonly onPick: (resource: string, action: string) => void;
 }): ReactElement {
   const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
-  const authz = useAuthorizationClient();
   const labels = usePermissionEditorLabels();
   const { workspace, tabs } = context;
-  const checks = useMemo(
-    () =>
-      overviewChecks(
-        workspace,
-        tabs.flatMap((tab) => tab.resources),
-        credential,
-      ),
-    [workspace, tabs, credential],
-  );
-  const decided = useLoad(
-    useCallback(
-      () => decideAll(authz, subject, checks),
-      [authz, subject, checks],
-    ),
-  );
   const decisions = decided.data;
   const value = useMemo(
     () =>
@@ -165,16 +138,25 @@ export function PermissionOverview({
         label: tab.label,
         ...(tab.icon ? { icon: tab.icon } : {}),
         content: (
-          <ExtensionTabDecisions
-            tab={tab}
-            decisions={decisions}
-            context={context}
-            roleTitle={roleTitle}
-            onPick={onPick}
-          />
+          <div className='flex flex-col gap-4'>
+            {decisions && (
+              <ExtensionTabView
+                tab={tab}
+                decisions={decisions}
+                credential={credential}
+              />
+            )}
+            <ExtensionTabDecisions
+              tab={tab}
+              decisions={decisions}
+              context={context}
+              roleTitle={roleTitle}
+              onPick={onPick}
+            />
+          </div>
         ),
       })),
-    [tabs, decisions, context, roleTitle, onPick],
+    [tabs, decisions, credential, context, roleTitle, onPick],
   );
   // The editor's words for a role, said of whoever is checked.
   const checkLabels = useMemo(
@@ -386,7 +368,37 @@ function ObjectFootnote({
   );
 }
 
-/** What an extension tab, such as Multi-portal, owns, decided for the subject. */
+/**
+ * The extension's own view, such as Multi-portal's portals and their pages, read-only and filled with what the subject
+ * may do there. A key's view lists no more than that, as it lists no more than a key's ceiling when one is given.
+ */
+function ExtensionTabView({
+  tab,
+  decisions,
+  credential,
+}: {
+  readonly tab: CheckContext['tabs'][number];
+  readonly decisions: ReadonlyMap<string, AuthorizationDecision>;
+  readonly credential: boolean;
+}): ReactElement {
+  const value = useMemo(
+    () => decidedGrants(tab.resources, decisions),
+    [tab.resources, decisions],
+  );
+  const module = useLoad(useCallback(() => roleTabModule(tab.tab), [tab.tab]));
+  if (module.error)
+    return <SettingsError error={module.error} retry={module.retry} />;
+  if (!module.data) return <SettingsLoading />;
+  return createElement(module.data.default, {
+    target: credential ? 'apiKey' : 'role',
+    editable: false,
+    value,
+    onChange: () => undefined,
+    ceiling: credential ? value : null,
+  });
+}
+
+/** What an extension tab, such as Multi-portal, owns, decided for the subject, each with a way to check why. */
 function ExtensionTabDecisions({
   tab,
   decisions,
@@ -399,15 +411,10 @@ function ExtensionTabDecisions({
   readonly context: CheckContext;
   readonly roleTitle: (key: string) => string;
   readonly onPick: (resource: string, action: string) => void;
-}): ReactElement {
-  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
+}): ReactElement | null {
   const text = useLocalizedText();
-  if (!tab.resources.length)
-    return (
-      <p className='text-sm text-muted-foreground'>
-        {t('settings.permissionCheck.nothingInTab')}
-      </p>
-    );
+  // The tab's own view shows what it lists; without resources in the catalog there is nothing decided to add.
+  if (!tab.resources.length) return null;
   return (
     <ul
       className='divide-y rounded-lg border'

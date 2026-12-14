@@ -507,6 +507,7 @@ export {
 /** Catalogue operations used by authorization settings and API keys. */
 export {
   authorizationOptions,
+  displayedPlacement,
   grantableAuthorizationOptions,
 } from './options.js';
 /** Reads the authorization database host for the route's catalogue operations. */
