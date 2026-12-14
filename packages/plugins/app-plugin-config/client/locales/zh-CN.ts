@@ -319,7 +319,8 @@ const zhCN: ConfigClientResource = {
     },
   },
   clientPanel: {
-    shorthand: 'config.yml 以单个值设置了 {{path}}，请在下方列表中修改。',
+    shorthand:
+      'config.yml 以单个值设置了 {{path}}，可在下方查看，请在 config.yml 中修改。',
     preview: {
       label: '实时预览',
       unsaved: '包含未保存的修改',

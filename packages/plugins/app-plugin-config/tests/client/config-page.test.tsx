@@ -2659,7 +2659,7 @@ it('previews a logo config.yml sets as one path, and turns the default watermark
   for (const path of ['client.app.logo', 'client.layout.sidebarFooter'])
     expect(
       screen.getByText(
-        `config.yml sets ${path} as a single value; change it in the list below.`,
+        `config.yml sets ${path} as a single value; view it in the list below and change it in config.yml.`,
       ),
     ).toBeVisible();
   expect(preview.querySelector('[data-preview-watermark]')).toBeNull();

@@ -410,7 +410,7 @@ const enUS = {
   },
   clientPanel: {
     shorthand:
-      'config.yml sets {{path}} as a single value; change it in the list below.',
+      'config.yml sets {{path}} as a single value; view it in the list below and change it in config.yml.',
     preview: {
       label: 'Live preview',
       unsaved: 'Includes unsaved changes',

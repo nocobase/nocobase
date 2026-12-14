@@ -326,7 +326,8 @@ const zhTW: ConfigClientResource = {
     },
   },
   clientPanel: {
-    shorthand: 'config.yml 以單一值設定了 {{path}}，請在下方清單中修改。',
+    shorthand:
+      'config.yml 以單一值設定了 {{path}}，可在下方查看，請在 config.yml 中修改。',
     preview: {
       label: '即時預覽',
       unsaved: '包含未儲存的變更',

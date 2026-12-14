@@ -439,7 +439,7 @@ const frFR: ConfigClientResource = {
   },
   clientPanel: {
     shorthand:
-      'Défini dans config.yml comme valeur unique {{path}} ; modifiez-le dans la liste ci-dessous.',
+      'config.yml définit {{path}} comme valeur unique ; consultez-la dans la liste ci-dessous et modifiez-la dans config.yml.',
     preview: {
       label: 'Aperçu en direct',
       unsaved: 'Inclut des modifications non enregistrées',

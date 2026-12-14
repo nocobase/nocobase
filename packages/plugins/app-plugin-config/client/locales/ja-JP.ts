@@ -401,7 +401,7 @@ const jaJP: ConfigClientResource = {
   },
   clientPanel: {
     shorthand:
-      'config.yml で {{path}} が単一の値として設定されています。下の一覧で変更してください。',
+      'config.yml で {{path}} が単一の値として設定されています。下の一覧で確認でき、変更は config.yml で行ってください。',
     preview: {
       label: 'ライブプレビュー',
       unsaved: '未保存の変更を含みます',

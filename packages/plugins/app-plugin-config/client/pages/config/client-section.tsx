@@ -411,7 +411,7 @@ function LockNote({
   );
 }
 
-/** Says a group of fields is set as one value in config.yml, which the list below edits. */
+/** Says a group of fields is set as one value in config.yml: listed below to view, changed in config.yml. */
 function ShorthandNote({
   path,
   t,
