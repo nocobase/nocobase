@@ -50,6 +50,10 @@ const frFR: LocaleResource<typeof enUS> = {
     refresh: 'Actualiser',
   },
   workspace: {
+    pagination: 'Pages de messages',
+    pageNumber: 'Page {{page}}',
+    pageRange: '{{start}}-{{end}} de {{total}}',
+    noResults: '0 résultats',
     accountOfMessage: 'Compte',
     clearSearch: 'Effacer la recherche',
     filter: 'Filtre',

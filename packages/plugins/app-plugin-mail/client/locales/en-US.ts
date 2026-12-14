@@ -47,6 +47,10 @@ const ownEnUS = {
     refresh: 'Refresh',
   },
   workspace: {
+    pagination: 'Message pages',
+    pageNumber: 'Page {{page}}',
+    pageRange: '{{start}}-{{end}} of {{total}}',
+    noResults: '0 results',
     accountOfMessage: 'Account',
     clearSearch: 'Clear search',
     filter: 'Filter',

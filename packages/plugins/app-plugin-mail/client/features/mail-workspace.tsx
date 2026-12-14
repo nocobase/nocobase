@@ -23,6 +23,7 @@ import {
   Archive,
   AtSign,
   ChevronLeft,
+  ChevronRight,
   Mail,
   Mailbox,
   MailOpen,
@@ -66,10 +67,9 @@ import {
 import {
   groupMailMessageListRows,
   type MailMessageListRow,
-} from '../components/mail-message-list.js';
+} from '../lib/mail-message-rows.js';
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
 import { MailLabelTag } from '../components/mail-label-tag.js';
-import { MailPagination } from '../components/mail-pagination.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
 import {
@@ -200,7 +200,6 @@ export function MailWorkspaceView({
   const accountIdRef = useRef('');
   const [composeAccountId, setComposeAccountId] = useState('');
   const [composerRequest, setComposerRequest] = useState<MailComposerRequest>();
-  const [pageSize, setPageSize] = useState(50);
   const [counts, setCounts] = useState<MailboxSidebarCounts>();
   const [countVersion, setCountVersion] = useState(0);
   const [checked, setChecked] = useState<{
@@ -258,7 +257,7 @@ export function MailWorkspaceView({
       ...(debouncedParticipant ? { participant: debouncedParticipant } : {}),
       unread: smartView === 'unread' ? true : undefined,
       starred: smartView === 'starred' ? true : undefined,
-      pageSize,
+      pageSize: 50,
     }),
     [
       accountId,
@@ -267,7 +266,6 @@ export function MailWorkspaceView({
       folderAccountId,
       folderId,
       labelId,
-      pageSize,
       smartView,
     ],
   );
@@ -1077,7 +1075,7 @@ export function MailWorkspaceView({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [accountId, accounts, countVersion, mail, reloadVersion, total]);
+  }, [accountId, accounts, countVersion, mail, reloadVersion]);
 
   // The workspace's own width decides whether Compose also sits in the toolbar, as the sidebar folds into a drawer.
   useEffect(() => {
@@ -1602,14 +1600,14 @@ export function MailWorkspaceView({
                           'read',
                           MailOpen,
                           t('workspace.markRead', {
-                            defaultValue: 'Mark as read',
+                            defaultValue: 'Mark read',
                           }),
                         ],
                         [
                           'unread',
                           Mail,
                           t('workspace.markUnread', {
-                            defaultValue: 'Mark as unread',
+                            defaultValue: 'Mark unread',
                           }),
                         ],
                         ...(checkedRows.some(rowCanArchive)
@@ -1737,10 +1735,10 @@ export function MailWorkspaceView({
                   star: t('workspace.star', { defaultValue: 'Star' }),
                   unstar: t('workspace.unstar', { defaultValue: 'Unstar' }),
                   markRead: t('workspace.markRead', {
-                    defaultValue: 'Mark as read',
+                    defaultValue: 'Mark read',
                   }),
                   markUnread: t('workspace.markUnread', {
-                    defaultValue: 'Mark as unread',
+                    defaultValue: 'Mark unread',
                   }),
                   archive: t('workspace.archive', { defaultValue: 'Archive' }),
                   delete: t('workspace.delete', { defaultValue: 'Delete' }),
@@ -1783,16 +1781,64 @@ export function MailWorkspaceView({
                   canDelete: rowCanDelete,
                 }}
               />
-              <MailPagination
-                page={pageIndex + 1}
-                pageSize={pageSize}
-                total={total}
-                hasNext={Boolean(nextCursor)}
-                maxPage={pageIndex + 1 + (nextCursor ? 1 : 0)}
-                disabled={loadingMessages}
-                onPageChange={(page) => changeMessagePage(page - 1)}
-                onPageSizeChange={setPageSize}
-              />
+              <nav
+                aria-label={t('workspace.pagination', {
+                  defaultValue: 'Message pages',
+                })}
+                className='flex shrink-0 items-center justify-end gap-2 border-t px-3 py-2'
+              >
+                <span
+                  aria-live='polite'
+                  className='min-w-0 overflow-x-auto text-xs whitespace-nowrap tabular-nums text-muted-foreground'
+                >
+                  {total === undefined
+                    ? t('workspace.pageNumber', {
+                        page: pageIndex + 1,
+                        defaultValue: `Page ${pageIndex + 1}`,
+                      })
+                    : messages.length === 0
+                      ? t('workspace.noResults', { defaultValue: '0 results' })
+                      : t('workspace.pageRange', {
+                          start: pageIndex * messageQuery.pageSize + 1,
+                          end:
+                            pageIndex * messageQuery.pageSize + messages.length,
+                          total,
+                          defaultValue: '{{start}}-{{end}} of {{total}}',
+                        })}
+                </span>
+                <div className='flex shrink-0 items-center gap-1'>
+                  <Button
+                    variant='ghost'
+                    className='size-7 shrink-0 rounded-md border-0 p-0 text-muted-foreground shadow-none'
+                    disabled={loadingMessages || pageIndex === 0}
+                    aria-label={t('workspace.previousPage', {
+                      defaultValue: 'Previous page',
+                    })}
+                    title={t('workspace.previousPage', {
+                      defaultValue: 'Previous page',
+                    })}
+                    type='button'
+                    onClick={() => changeMessagePage(pageIndex - 1)}
+                  >
+                    <ChevronLeft aria-hidden='true' className='size-3.5' />
+                  </Button>
+                  <Button
+                    variant='ghost'
+                    className='size-7 shrink-0 rounded-md border-0 p-0 text-muted-foreground shadow-none'
+                    disabled={loadingMessages || !nextCursor}
+                    aria-label={t('workspace.nextPage', {
+                      defaultValue: 'Next page',
+                    })}
+                    title={t('workspace.nextPage', {
+                      defaultValue: 'Next page',
+                    })}
+                    type='button'
+                    onClick={() => changeMessagePage(pageIndex + 1)}
+                  >
+                    <ChevronRight aria-hidden='true' className='size-3.5' />
+                  </Button>
+                </div>
+              </nav>
             </div>
             <div
               data-slot='mail-conversation-pane'

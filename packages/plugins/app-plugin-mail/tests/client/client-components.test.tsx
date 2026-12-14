@@ -20,6 +20,7 @@ import {
   MailRichTextEditor,
   MailSyncPolicyFields,
 } from '../../client/components/index.js';
+import { formatMailListTime } from '../../client/lib/mail-format.js';
 import type {
   MailAccountView,
   MailMessageSummary,
@@ -281,12 +282,10 @@ describe('[UI][SEC] mail client components and capability states', () => {
       <MailMessageList
         labels={{
           empty: 'No messages',
-          loadMore: 'Load more',
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
         messages={[message]}
-        onLoadMore={vi.fn()}
         onSelect={vi.fn()}
       />,
     );
@@ -295,6 +294,89 @@ describe('[UI][SEC] mail client components and capability states', () => {
       'h-full',
       'overflow-y-auto',
     );
+  });
+
+  it('shows list times as the time today, the day this year and the full date before', () => {
+    const now = new Date(2026, 8, 8, 15, 0);
+    const at = (...parts: [number, number, number, number?, number?]) =>
+      new Date(...parts).toISOString();
+    expect(formatMailListTime(at(2026, 8, 8, 9, 5), 'en-US', now)).toBe(
+      '09:05',
+    );
+    expect(formatMailListTime(at(2026, 8, 8, 21, 40), 'zh-CN', now)).toBe(
+      '21:40',
+    );
+    expect(formatMailListTime(at(2026, 2, 4), 'zh-CN', now)).toBe('3月4日');
+    expect(formatMailListTime(at(2026, 2, 4), 'en-US', now)).toBe('Mar 4');
+    expect(formatMailListTime(at(2025, 11, 3), 'zh-CN', now)).toBe('2025/12/3');
+    expect(formatMailListTime(undefined, 'en-US', now)).toBe('');
+  });
+
+  it('checks rows for a batch and offers row actions without opening them', () => {
+    const onSelect = vi.fn();
+    const onCheckedChange = vi.fn();
+    const toggleStarred = vi.fn();
+    const archive = vi.fn();
+    const message: MailMessageSummary = {
+      id: 'message-1',
+      accountId: 'account-1',
+      providerMessageId: 'provider-message-1',
+      folderIds: ['INBOX'],
+      labelIds: [],
+      to: [],
+      cc: [],
+      bcc: [],
+      subject: 'Quarterly plan',
+      read: false,
+      starred: false,
+      draft: false,
+      hasAttachments: false,
+      todo: false,
+    };
+    render(
+      <MailMessageList
+        labels={{
+          empty: 'No messages',
+          noSubject: '(no subject)',
+          unknownSender: 'Unknown sender',
+          select: (subject) => `Select ${subject}`,
+          star: 'Star',
+          archive: 'Archive',
+        }}
+        messages={[message]}
+        onSelect={onSelect}
+        selectedMessageId='message-1'
+        checkedKeys={new Set()}
+        onCheckedChange={onCheckedChange}
+        quickActions={{
+          toggleStarred,
+          archive,
+          canArchive: () => false,
+        }}
+      />,
+    );
+    const row = screen
+      .getByRole('button', { name: /Quarterly plan/ })
+      .closest('[data-slot="mail-message-row"]');
+    expect(row).toHaveAttribute('data-unread', 'true');
+    expect(
+      screen.getByRole('button', { name: /Quarterly plan/ }),
+    ).toHaveAttribute('aria-current', 'true');
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Quarterly plan' }),
+    );
+    expect(onCheckedChange).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'account-1:message:message-1' }),
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Star' }));
+    expect(toggleStarred).toHaveBeenCalledWith(
+      expect.objectContaining({ message }),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Archive' }),
+    ).not.toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('renders local message labels as colored tags', () => {
@@ -328,12 +410,10 @@ describe('[UI][SEC] mail client components and capability states', () => {
         ]}
         labels={{
           empty: 'No messages',
-          loadMore: 'Load more',
           noSubject: '(no subject)',
           unknownSender: 'Unknown sender',
         }}
         messages={[message]}
-        onLoadMore={vi.fn()}
         onSelect={vi.fn()}
       />,
     );
@@ -902,17 +982,21 @@ describe('[UI][SEC] mail client components and capability states', () => {
       />,
     );
 
-    const headerTrigger = screen.getAllByRole('button', {
+    // Only the newest message opens at first, unread or not.
+    const headerTrigger = screen.getByRole('button', {
       name: 'Collapse message',
-    })[0];
+    });
     const header = headerTrigger.closest('header')!;
     expect(headerTrigger).toHaveAttribute('aria-expanded', 'true');
     expect(headerTrigger).toBeEmptyDOMElement();
     expect(header.querySelector('.lucide-chevron-down')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'Expand message' }),
+    ).toHaveLength(1);
 
     fireEvent.click(within(header).getByRole('button', { name: 'Reply' }));
     expect(reply).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'message-1' }),
+      expect.objectContaining({ id: 'message-2' }),
     );
     expect(headerTrigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -921,17 +1005,15 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(header.querySelector('.lucide-chevron-right')).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: 'Expand message' }),
-    ).toHaveLength(1);
-    expect(screen.getAllByText('First message')).toHaveLength(1);
-    expect(screen.getByText('Second message')).toBeInTheDocument();
+    ).toHaveLength(2);
+    fireEvent.click(headerTrigger);
     fireEvent.click(screen.getByRole('button', { name: 'Expand message' }));
-    expect(headerTrigger).toHaveAttribute('aria-expanded', 'true');
     expect(
       screen.getAllByRole('button', { name: 'Collapse message' }),
     ).toHaveLength(2);
   });
 
-  it('initializes expansion from read state and preserves it through read updates and pagination', () => {
+  it('opens the newest message first and preserves expansion through read updates and pagination', () => {
     const unread = {
       ...conversationMessage('unread', 'Alice', 'Unread body'),
       preview: 'Unread preview',
@@ -963,15 +1045,15 @@ describe('[UI][SEC] mail client components and capability states', () => {
     );
     const { rerender } = render(view([]));
     rerender(view([unread, read]));
-    expect(screen.getByText('Unread body')).toBeInTheDocument();
-    expect(screen.queryByText('Read body')).not.toBeInTheDocument();
-    expect(screen.getByText('Read preview')).toBeInTheDocument();
+    expect(screen.getByText('Read body')).toBeInTheDocument();
+    expect(screen.queryByText('Unread body')).not.toBeInTheDocument();
+    expect(screen.getByText('Unread preview')).toBeInTheDocument();
 
     const markedRead = { ...unread, read: true };
     rerender(view([markedRead, read]));
-    expect(screen.getByText('Unread body')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Expand message' }));
     expect(screen.getByText('Read body')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand message' }));
+    expect(screen.getByText('Unread body')).toBeInTheDocument();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Collapse message' })[0],
     );
@@ -990,7 +1072,8 @@ describe('[UI][SEC] mail client components and capability states', () => {
     rerender(view([markedRead, read]));
     expect(
       screen.getAllByRole('button', { name: 'Expand message' }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+    expect(screen.getByText('Read body')).toBeInTheDocument();
     rerender(view([read]));
     expect(screen.getByText('Read body')).toBeInTheDocument();
     expect(

@@ -44,6 +44,10 @@ const zhCN: MailResource = {
     refresh: '刷新',
   },
   workspace: {
+    pagination: '邮件分页',
+    pageNumber: '第 {{page}} 页',
+    pageRange: '第 {{start}}-{{end}} 条，共 {{total}} 条',
+    noResults: '0 条',
     accountOfMessage: '账户',
     clearSearch: '清除搜索',
     filter: '筛选',

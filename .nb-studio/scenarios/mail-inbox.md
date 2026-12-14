@@ -57,14 +57,52 @@ function: Mailbox and message management
   },
   {
     "key": "mail-inbox.bulk-update",
-    "title": "A mail manager updates the selected messages together",
-    "expected": "Only the selected messages show the requested management change.",
+    "title": "A mail manager updates the selected Team mail messages together",
+    "expected": "Only the selected messages show the requested change, marking read and archiving only after the manager confirms, and the page reports how many succeeded and failed.",
     "permission": true
   },
   {
     "key": "mail.team-view-vs-process",
     "title": "Team mail lets supervisors read members' mail and only processors change it",
     "expected": "With the Team mail page and View, a supervisor can read synchronized messages without marking them as read. Process also enables batch changes. The page alone reveals no messages.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-inbox.batch",
+    "title": "A user applies one action to several conversations at once",
+    "expected": "The checked conversations are marked read or unread, archived, labeled or, after confirmation, deleted, and the user is told how many succeeded and failed.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.quick-actions",
+    "title": "A user stars, marks, archives or deletes a conversation from its list row",
+    "expected": "The conversation shows the change without being opened, and deleting from Trash asks for confirmation first.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.participant-filter",
+    "title": "A user filters mail by a sender or recipient address or domain",
+    "expected": "The list shows only matching mail, the active filter appears as a removable chip, and an incomplete address is explained without filtering.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.counts",
+    "title": "A user sees how much mail awaits in the mailbox sidebar",
+    "expected": "Inbox, Drafts and Unread show counts for the selected account and update after messages are read.",
+    "permission": true
+  },
+  {
+    "key": "mail.team-filters",
+    "title": "A supervisor narrows Team mail by member, account, participant, read status, star and folder",
+    "expected": "The list shows only matching synchronized messages, an invalid participant is reported as typed, and resetting restores the full list.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.team-detail",
+    "title": "A supervisor reads a member's message in Team mail",
+    "expected": "The detail shows the sender, every recipient, the folder and downloadable attachments, moves to the previous or next message, and explains a body not yet downloaded instead of offering to retry it.",
     "permission": true,
     "requires": ["mail"]
   }

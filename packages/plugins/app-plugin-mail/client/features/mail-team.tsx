@@ -737,11 +737,14 @@ function TeamMessageSheet({
     readonly accountId: string;
     readonly folders: readonly MailFolder[];
   }>();
-  const [downloadError, setDownloadError] = useState<string>();
+  // Keyed by message, so moving to another message leaves its error behind.
+  const [downloadError, setDownloadError] = useState<{
+    readonly messageId: string;
+    readonly text: string;
+  }>();
   useEffect(() => {
     if (!message) return;
     let active = true;
-    setDownloadError(undefined);
     void mail.getManagedMessage(message.accountId, message.id).then(
       (detail) => {
         if (active) setLoaded({ message, detail });
@@ -821,8 +824,8 @@ function TeamMessageSheet({
   const detail = current?.detail;
   const error = current?.error;
   const folderLabel =
-    message && folders?.accountId === message.accountId
-      ? message.folderIds
+    detail && folders?.accountId === detail.accountId
+      ? detail.folderIds
           .map((id) =>
             folders.folders.find((folder) => folder.providerFolderId === id),
           )
@@ -966,7 +969,6 @@ function TeamMessageSheet({
                         className='h-auto max-w-full justify-start gap-2 px-3 py-2'
                         key={attachment.id}
                         onClick={() => {
-                          setDownloadError(undefined);
                           void mail
                             .downloadManagedAttachment(
                               detail.accountId,
@@ -981,14 +983,15 @@ function TeamMessageSheet({
                               ),
                             )
                             .catch((cause: unknown) =>
-                              setDownloadError(
-                                mailErrorMessage(
+                              setDownloadError({
+                                messageId: detail.id,
+                                text: mailErrorMessage(
                                   cause,
                                   t('errors.requestFailed', {
                                     defaultValue: 'Mail request failed.',
                                   }),
                                 ),
-                              ),
+                              }),
                             );
                         }}
                         variant='outline'
@@ -1004,9 +1007,9 @@ function TeamMessageSheet({
                       </Button>
                     ))}
                   </div>
-                  {downloadError ? (
+                  {downloadError?.messageId === detail.id ? (
                     <p className='text-sm text-destructive' role='alert'>
-                      {downloadError}
+                      {downloadError.text}
                     </p>
                   ) : null}
                 </section>

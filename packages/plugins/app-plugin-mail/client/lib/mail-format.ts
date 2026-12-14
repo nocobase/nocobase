@@ -56,6 +56,7 @@ export function formatMailListTime(
     return new Intl.DateTimeFormat(locale, {
       hour: '2-digit',
       minute: '2-digit',
+      hourCycle: 'h23',
     }).format(date);
   return new Intl.DateTimeFormat(
     locale,

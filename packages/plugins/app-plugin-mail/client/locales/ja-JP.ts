@@ -50,6 +50,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     refresh: '更新',
   },
   workspace: {
+    pagination: 'メッセージページ',
+    pageNumber: 'ページ {{page}}',
+    pageRange: '{{start}}-{{end}}/{{total}}',
+    noResults: '0 件の結果',
     accountOfMessage: 'アカウント',
     clearSearch: '検索をクリア',
     filter: 'フィルター',

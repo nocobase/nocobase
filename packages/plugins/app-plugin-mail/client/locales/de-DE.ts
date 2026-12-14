@@ -51,6 +51,10 @@ const deDE: LocaleResource<typeof enUS> = {
     refresh: 'Aktualisieren',
   },
   workspace: {
+    pagination: 'Nachrichtenseiten',
+    pageNumber: 'Seite {{page}}',
+    pageRange: '{{start}}-{{end}} von {{total}}',
+    noResults: '0 Ergebnisse',
     accountOfMessage: 'Konto',
     clearSearch: 'Suche löschen',
     filter: 'Filter',

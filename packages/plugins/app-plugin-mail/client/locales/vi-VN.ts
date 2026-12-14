@@ -50,6 +50,10 @@ const viVN: LocaleResource<typeof enUS> = {
     refresh: 'Làm mới',
   },
   workspace: {
+    pagination: 'Trang tin nhắn',
+    pageNumber: 'Trang {{page}}',
+    pageRange: '{{start}}-{{end}} của {{total}}',
+    noResults: '0 kết quả',
     accountOfMessage: 'Tài khoản',
     clearSearch: 'Xóa tìm kiếm',
     filter: 'Bộ lọc',

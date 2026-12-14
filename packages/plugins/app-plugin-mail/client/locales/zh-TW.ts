@@ -47,6 +47,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     refresh: '重新整理',
   },
   workspace: {
+    pagination: '留言頁',
+    pageNumber: '頁{{page}}',
+    pageRange: '{{start}}-{{end}} 之 {{total}}',
+    noResults: '0 個結果',
     accountOfMessage: '帳戶',
     clearSearch: '清除搜尋',
     filter: '篩選',
