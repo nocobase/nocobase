@@ -44,7 +44,7 @@ export function useRoleCollectionTable(
     () => filtered.slice((current - 1) * pageSize, current * pageSize),
     [filtered, current, pageSize],
   );
-  const placeholder = t('Search by collection name or display name');
+  const placeholder = t('Search by name or display name');
 
   return {
     toolbar: (

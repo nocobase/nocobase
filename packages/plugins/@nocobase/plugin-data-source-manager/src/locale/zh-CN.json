@@ -182,7 +182,7 @@
   "Show time": "显示时间",
   "SET NULL": "置空",
   "Separator": "分隔符",
-  "Search by collection name or display name": "搜索数据表标识或名称",
+  "Search by name or display name": "搜索数据表标识或名称",
   "Search collections...": "搜索数据表...",
   "Skip getting the total number of table records during paging to speed up loading. It is recommended to enable this option for data tables with a large amount of data": "分页时跳过获取数据表记录总数以提升加载速度，建议在大数据量的数据表中启用。",
   "Snowflake ID (53-bit)": "雪花 ID（53 位）",

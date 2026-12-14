@@ -182,7 +182,7 @@
   "Show time": "Show time",
   "SET NULL": "SET NULL",
   "Separator": "Separator",
-  "Search by collection name or display name": "Search by collection name or display name",
+  "Search by name or display name": "Search by name or display name",
   "Search collections...": "Search collections...",
   "Skip getting the total number of table records during paging to speed up loading. It is recommended to enable this option for data tables with a large amount of data": "Skip getting the total number of table records during paging to speed up loading. It is recommended to enable this option for data tables with a large amount of data",
   "Snowflake ID (53-bit)": "Snowflake ID (53-bit)",

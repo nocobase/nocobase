@@ -310,7 +310,7 @@ describe('DataSourcePermissionsTab', () => {
     expect(await screen.findByTestId('permission-row-orders')).toBeInTheDocument();
     expect(screen.getByTestId('permission-row-logs')).toBeInTheDocument();
 
-    const search = screen.getByPlaceholderText('t:Search by collection name or display name');
+    const search = screen.getByPlaceholderText('t:Search by name or display name');
     const policy = within(screen.getByRole('radiogroup', { name: 't:Permission policy' }));
     expect(policy.getByRole('radio', { name: 't:All' })).toBeChecked();
     expect(screen.queryByTestId('permission-row-archive_2026')).not.toBeInTheDocument();

@@ -20,7 +20,7 @@ test.describe('data scope in action permission', () => {
       .getByTestId('drawer-Action.Drawer-dataSources-Configure permissions')
       .getByText('Action permissions', { exact: true })
       .click();
-    await page.getByPlaceholder('Search by collection name or display name').fill('users');
+    await page.getByPlaceholder('Search by name or display name').fill('users');
     await page.getByLabel('action-Action.Link-Configure-dataSourcesCollections-users', { exact: true }).click();
     const drawer = page.getByTestId('drawer-Action.Drawer-dataSourcesCollections-Configure permission');
     await drawer.getByLabel('Individual').check();

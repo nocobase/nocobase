@@ -104,7 +104,7 @@ describe('role data source permission display names', () => {
     for (const title of unsupportedTitles) {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
-    const search = screen.getByPlaceholderText('Search by collection name or display name');
+    const search = screen.getByPlaceholderText('Search by name or display name');
     fireEvent.change(search, { target: { value: lng === 'zh-CN' ? '发票' : 'Invoices' } });
     expect(await screen.findByRole('row', { name: /invoices/ })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /users/ })).not.toBeInTheDocument();
