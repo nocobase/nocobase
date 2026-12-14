@@ -7,6 +7,7 @@ import {
   MailEmbeddedImageError,
   removeEditorImage,
   editorImageHtml,
+  inlineDataImages,
   serializeEditorImages,
 } from '../../client/lib/mail-editor-images.js';
 import { uploadedImageMetadata } from '../../shared/inline-images.js';
@@ -309,5 +310,43 @@ it('deletes a selected image inside the editor and emits the remaining body', ()
   expect(change).toHaveBeenCalledWith({
     html: '<p>Keep this</p>',
     text: 'Keep this',
+  });
+});
+
+it('uploads each data image once, points it at its CID and keeps an image it cannot upload', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const gif = 'data:image/gif;base64,R0lGODlh';
+  const upload = vi.fn(async (file: File) => {
+    if (file.type === 'image/gif') throw new Error('upload failed');
+    return { cid: `cid:${file.name}` };
+  });
+  const result = await inlineDataImages(
+    `<p>Hi</p><img src="${png}" alt="a"><img src="${png}" alt="b"><img src="${gif}" alt="c"><img src="data:image/png;base64,%%%" alt="d"><img src="cid:kept" alt="e">`,
+    upload,
+  );
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(upload.mock.calls[0]?.[0]).toMatchObject({
+    name: 'image-1.png',
+    type: 'image/png',
+    size: 8,
+  });
+  const document = new DOMParser().parseFromString(result.html, 'text/html');
+  expect(
+    [...document.querySelectorAll('img')].map((image) =>
+      image.getAttribute('src'),
+    ),
+  ).toEqual([
+    'cid:image-1.png',
+    'cid:image-1.png',
+    gif,
+    'data:image/png;base64,%%%',
+    'cid:kept',
+  ]);
+  expect(result.failed).toBe(2);
+
+  const plain = '<p>No images</p>';
+  await expect(inlineDataImages(plain, upload)).resolves.toEqual({
+    html: plain,
+    failed: 0,
   });
 });

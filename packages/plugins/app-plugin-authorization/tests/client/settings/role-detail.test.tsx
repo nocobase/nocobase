@@ -501,6 +501,28 @@ it('shows a tab another package registers for a role', async () => {
   expect(await screen.findByText('Audit for sales (editable)')).toBeVisible();
 });
 
+it('keeps showing a role tab’s failed load instead of loading it again', async () => {
+  const user = userEvent.setup();
+  const view = await mount(api(role()));
+  let loads = 0;
+  view.app.container.resolve(authorizationSettingsToken).roleTabs.add({
+    key: 'audit',
+    title: 'Audit',
+    component: () => {
+      loads += 1;
+      return Promise.reject(new Error('Audit chunk failed'));
+    },
+  });
+  await user.click(await screen.findByRole('tab', { name: 'Audit' }));
+  expect(await screen.findByText(words.failed)).toBeVisible();
+  // The editor offers no retry, and coming back to the tab shows the same failure.
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  await user.click(screen.getByRole('tab', { name: editor.objectsTab }));
+  await user.click(screen.getByRole('tab', { name: 'Audit' }));
+  expect(await screen.findByText(words.failed)).toBeVisible();
+  expect(loads).toBe(1);
+});
+
 it.each([
   ['a desktop', false],
   ['a phone', true],

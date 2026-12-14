@@ -36,6 +36,12 @@ function: Mail drafts and sending
     "expected": "Each test recipient receives one separate message when the sender has Send permission. Without it, bulk delivery is unavailable.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-compose.signature-template-images",
+    "title": "A user sends a message whose signature and template contain images",
+    "expected": "The test recipient's mail app, such as Gmail on the web, shows the signature and template images in the message body.",
+    "requires": ["mail"]
   }
 ]
 ```

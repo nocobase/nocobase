@@ -21,7 +21,6 @@ import {
   formatBytes,
   formatIdentity,
   localDateTimeMinimum,
-  replaceComposerSignature,
 } from '../lib/mail-composer-state.js';
 import { htmlToPlainText, renderMailTemplate } from '../lib/mail-template.js';
 import {
@@ -72,7 +71,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
     setScheduleEnabled,
     signatures,
     signatureId,
-    setSignatureId,
+    selectSignature,
+    applyTemplate,
     sending,
     draftSaveStatus,
     setDraftSaveStatus,
@@ -432,18 +432,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                         label: signature.name,
                       })),
                     ],
-                    onSelect: (nextSignatureId) => {
-                      setComposer((current) =>
-                        current
-                          ? replaceComposerSignature(
-                              current,
-                              signatures,
-                              nextSignatureId,
-                            )
-                          : current,
-                      );
-                      setSignatureId(nextSignatureId);
-                    },
+                    onSelect: (nextSignatureId) =>
+                      selectSignature(signatures, nextSignatureId),
                     selectedId: signatureId,
                   },
                   template: {
@@ -487,16 +477,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                           ...registered,
                           ...templateVariables,
                         });
-                        setComposer((current) =>
-                          current
-                            ? {
-                                ...current,
-                                subject: rendered.subject,
-                                text: rendered.text,
-                                html: rendered.html,
-                              }
-                            : current,
-                        );
+                        applyTemplate(rendered);
                       });
                     },
                   },

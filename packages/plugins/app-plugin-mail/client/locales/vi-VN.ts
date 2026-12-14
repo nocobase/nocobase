@@ -7,6 +7,8 @@ import pagesViVN from '../../shared/locales/pages.vi-VN.js';
 const viVN: LocaleResource<typeof enUS> = {
   ...pagesViVN,
   content: {
+    memberSyncPending:
+      'Nội dung chưa tải xong. Có thể xem sau lần đồng bộ tiếp theo của thành viên.',
     tooLarge:
       'Nội dung vượt quá giới hạn xem 16 MiB. Mở nó trong hộp thư ban đầu của bạn. Tệp đính kèm vẫn có thể được tải xuống.',
     deferred:
@@ -48,6 +50,33 @@ const viVN: LocaleResource<typeof enUS> = {
     refresh: 'Làm mới',
   },
   workspace: {
+    pagination: 'Trang tin nhắn',
+    pageNumber: 'Trang {{page}}',
+    pageRange: '{{start}}-{{end}} của {{total}}',
+    noResults: '0 kết quả',
+    accountOfMessage: 'Tài khoản',
+    clearSearch: 'Xóa tìm kiếm',
+    filter: 'Bộ lọc',
+    loadingConversation: 'Đang tải cuộc hội thoại…',
+    noMatchingAccounts: 'Không có tài khoản phù hợp',
+    participantHint: 'Hiển thị thư người này đã gửi hoặc nhận.',
+    participantDomainHint:
+      'Nhập địa chỉ đầy đủ, hoặc @tênmiền cho mọi người thuộc tên miền đó.',
+    removeParticipantFilter: 'Xóa bộ lọc người tham gia {{value}}',
+    selectMessageHint:
+      'Chọn một cuộc hội thoại trong danh sách, hoặc dùng Bộ lọc để thu hẹp.',
+    batch: {
+      actions: 'Thao tác cho thư đã chọn',
+      addLabel: 'Thêm nhãn',
+      clear: 'Bỏ chọn',
+      deleteConfirm: 'Xóa {{count}} cuộc hội thoại đã chọn?',
+      deleteDescription:
+        'Thư được chuyển vào Thùng rác; thư đã ở Thùng rác sẽ bị xóa vĩnh viễn.',
+      result: 'Thành công: {{succeeded}}. Thất bại: {{failed}}.',
+      select: 'Chọn {{subject}}',
+      selectAll: 'Chọn tất cả trên trang này',
+      selected: 'Đã chọn {{count}}',
+    },
     imapSourceRequired:
       'Mở thư mục nguồn trước khi di chuyển hoặc xóa thư này.',
     imapTrashMissing:
@@ -83,12 +112,10 @@ const viVN: LocaleResource<typeof enUS> = {
     quotedMessage: 'Tin nhắn được trích dẫn',
     uploadImage: 'Tải hình ảnh lên',
     invalidImageType: 'Chọn hình ảnh PNG, JPEG, GIF hoặc WebP.',
-    pagination: 'Trang tin nhắn',
+    inlineImagesFailed:
+      'Một số hình ảnh không thể đính kèm và vẫn được nhúng trong thư, nơi một số ứng dụng thư không hiển thị chúng.',
     previousPage: 'Trang trước',
     nextPage: 'Trang tiếp theo',
-    pageNumber: 'Trang {{page}}',
-    pageRange: '{{start}}-{{end}} của {{total}}',
-    noResults: '0 kết quả',
     submissionUnknown:
       'Không thể xác nhận kết quả gửi. Kiểm tra hộp thư của bạn với nhà cung cấp trước khi gửi lại.',
     submissionPartial:
@@ -147,7 +174,6 @@ const viVN: LocaleResource<typeof enUS> = {
     attachmentCount: 'Tệp đính kèm {{count}}',
     unknownSender: 'Người gửi không xác định',
     noSubject: '(không có chủ đề)',
-    loadMore: 'Tải thêm',
     loadEarlier: 'Tải tin nhắn trước đó',
     loading: 'Đang tải thư…',
     syncAll: 'Đồng bộ hóa tất cả các hộp thư',

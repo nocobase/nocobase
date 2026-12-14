@@ -7,6 +7,8 @@ import pagesPtBR from '../../shared/locales/pages.pt-BR.js';
 const ptBR: LocaleResource<typeof enUS> = {
   ...pagesPtBR,
   content: {
+    memberSyncPending:
+      'O corpo ainda não terminou de ser baixado. Ele poderá ser lido após a próxima sincronização do membro.',
     tooLarge:
       'O corpo excede o limite de visualização de 16 MiB. Abra-o em sua caixa de correio original. Os anexos ainda podem ser baixados.',
     deferred:
@@ -49,6 +51,33 @@ const ptBR: LocaleResource<typeof enUS> = {
     refresh: 'Atualizar',
   },
   workspace: {
+    pagination: 'Páginas de mensagens',
+    pageNumber: 'Página {{page}}',
+    pageRange: '{{start}}-{{end}} de {{total}}',
+    noResults: '0 resultados',
+    accountOfMessage: 'Conta',
+    clearSearch: 'Limpar pesquisa',
+    filter: 'Filtro',
+    loadingConversation: 'Carregando conversa…',
+    noMatchingAccounts: 'Nenhuma conta correspondente',
+    participantHint: 'Mostra os e-mails que esta pessoa enviou ou recebeu.',
+    participantDomainHint:
+      'Digite um endereço completo, ou @domínio para todas as pessoas desse domínio.',
+    removeParticipantFilter: 'Remover filtro de participante {{value}}',
+    selectMessageHint:
+      'Escolha uma conversa na lista ou use Filtro para restringir.',
+    batch: {
+      actions: 'Ações para as mensagens selecionadas',
+      addLabel: 'Adicionar etiqueta',
+      clear: 'Limpar seleção',
+      deleteConfirm: 'Excluir {{count}} conversas selecionadas?',
+      deleteDescription:
+        'As mensagens vão para a Lixeira; as que já estão na Lixeira são excluídas permanentemente.',
+      result: 'Sucesso: {{succeeded}}. Falha: {{failed}}.',
+      select: 'Selecionar {{subject}}',
+      selectAll: 'Selecionar tudo nesta página',
+      selected: '{{count}} selecionadas',
+    },
     imapSourceRequired:
       'Abra a pasta de origem antes de mover ou excluir esta mensagem.',
     imapTrashMissing:
@@ -84,12 +113,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     quotedMessage: 'Mensagem citada',
     uploadImage: 'Carregar imagem',
     invalidImageType: 'Escolha uma imagem PNG, JPEG, GIF ou WebP.',
-    pagination: 'Páginas de mensagens',
+    inlineImagesFailed:
+      'Algumas imagens não puderam ser anexadas e continuam incorporadas à mensagem, onde alguns aplicativos de e-mail não as exibem.',
     previousPage: 'Página anterior',
     nextPage: 'Próxima página',
-    pageNumber: 'Página {{page}}',
-    pageRange: '{{start}}-{{end}} de {{total}}',
-    noResults: '0 resultados',
     submissionUnknown:
       'O resultado do envio não pôde ser confirmado. Verifique sua caixa de correio com o provedor antes de enviar novamente.',
     submissionPartial:
@@ -150,7 +177,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     attachmentCount: 'Anexos {{count}}',
     unknownSender: 'Remetente desconhecido',
     noSubject: '(sem assunto)',
-    loadMore: 'Carregar mais',
     loadEarlier: 'Carregar mensagens anteriores',
     loading: 'Carregando correspondência…',
     syncAll: 'Sincronizar todas as caixas de correio',

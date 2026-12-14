@@ -46,7 +46,6 @@ describe('mail participant display', () => {
       <MailMessageList
         labels={labels}
         messages={[message]}
-        onLoadMore={vi.fn()}
         onSelect={vi.fn()}
         showAccount
         accountNames={new Map([['account', 'alice@example.com']])}
@@ -58,7 +57,9 @@ describe('mail participant display', () => {
       'title',
       'Bob <bob@example.com>',
     );
-    expect(screen.queryByLabelText('Account')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Account')).toHaveTextContent(
+      'alice@example.com',
+    );
   });
 
   it('falls back to email addresses when participant names are missing', () => {
@@ -75,7 +76,6 @@ describe('mail participant display', () => {
             ],
           },
         ]}
-        onLoadMore={vi.fn()}
         onSelect={vi.fn()}
       />,
     );

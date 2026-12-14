@@ -51,6 +51,9 @@ async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
     namespace: MAIL_PLUGIN_NS,
     locale,
     fetch: answerApi(({ path, query }) => {
+      // The sidebar's counts read one-row pages; they are not the list.
+      if (path === 'mail/messages' && query.pageSize === '1')
+        return { data: [], meta: { total: 0 } };
       if (path === 'mail/messages')
         return list(
           new URLSearchParams(
@@ -83,8 +86,19 @@ async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
   return { list, detail };
 }
 
-function change(value: string, label = 'Participant'): void {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** The participant field, which sits in the Filter popover beside the search field. */
+function participantField(
+  label = 'Participant',
+  filter = 'Filter',
+): HTMLElement {
+  const field = screen.queryByLabelText(label);
+  if (field) return field;
+  fireEvent.click(screen.getByRole('button', { name: filter }));
+  return screen.getByLabelText(label);
+}
+
+function change(value: string, label = 'Participant', filter = 'Filter'): void {
+  fireEvent.change(participantField(label, filter), { target: { value } });
 }
 
 function lastQuery(
@@ -200,10 +214,7 @@ describe('participant workspace filter through the application API client', () =
       expect(lastQuery(list).get('participant')).toBe('alice@example.com'),
     );
     change('@');
-    expect(screen.getByLabelText('Participant')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    expect(participantField()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Enter a valid full email address or @domain.',
     );
@@ -261,7 +272,7 @@ describe('participant workspace filter through the application API client', () =
     async (locale) => {
       const { list } = await setup(locale);
       const labels = (await locales[locale]()).default.workspace;
-      const input = screen.getByLabelText(labels.participant);
+      const input = participantField(labels.participant, labels.filter);
       // Its placeholder says what it takes, with no paragraph under it.
       expect(input).toHaveAttribute(
         'placeholder',
@@ -277,13 +288,13 @@ describe('participant workspace filter through the application API client', () =
         '@example',
         'a'.repeat(321),
       ]) {
-        change(invalid, labels.participant);
+        change(invalid, labels.participant, labels.filter);
         expect(input).toHaveAttribute('aria-invalid', 'true');
         expect(input).toHaveAccessibleErrorMessage(labels.participantInvalid);
         await debounce();
         expect(list).toHaveBeenCalledTimes(count);
       }
-      change('@Example.com', labels.participant);
+      change('@Example.com', labels.participant, labels.filter);
       await waitFor(() =>
         expect(lastQuery(list).get('participant')).toBe('@Example.com'),
       );

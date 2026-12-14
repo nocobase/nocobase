@@ -48,9 +48,40 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.inspect",
-    "title": "An administrator checks why a user can perform an action",
-    "expected": "Permission Check displays the decision and identifies the matching grant or restriction for the selected user and record.",
+    "title": "An administrator checks why a user can or cannot perform an operation",
+    "expected": "Check one shows the decision for the chosen operation, the roles that grant it, then the default access, sharing and restriction rules that take part, each linked to the rule; a rule list that fails to load shows an error with Retry instead of \"No rule applies\".",
     "permission": true
+  },
+  {
+    "key": "roles.check-overview",
+    "title": "An administrator reviews everything a member may do",
+    "expected": "Permission check shows the member's roles and, in the same Page access, Business operations and System settings tabs as the role editor, every page and operation the member is allowed now, each row naming the roles it comes from, and each extension tab shows its own view filled with what the member may do there; nothing on the page can be changed."
+  },
+  {
+    "key": "roles.check-page",
+    "title": "An administrator checks why a member cannot open a page",
+    "expected": "Choosing the page under Page access in Check one says whether the member can open it and, when refused, why in plain words, such as no role granting it."
+  },
+  {
+    "key": "roles.check-scope-chain",
+    "title": "An administrator sees where the records of a scoped operation come from",
+    "expected": "For an operation within a data scope, the scope is listed under its registered title with the role scope, default access, sharing rules and restriction rules that shape it, and the raw table conditions stay in the folded low-level debug view."
+  },
+  {
+    "key": "roles.check-api-key",
+    "title": "An administrator checks what a system or personal API key may do",
+    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
+    "permission": true
+  },
+  {
+    "key": "roles.check-consistency",
+    "title": "An administrator finds pages that open empty and operations no page opens",
+    "expected": "Pages and operations lists each page the member opens without being able to view what it lists, and each object whose operations are on while none of its pages opens, each with a Why? link that checks it; a consistent member shows Consistent."
+  },
+  {
+    "key": "roles.check-health",
+    "title": "An administrator reviews the health of the permission configuration",
+    "expected": "Configuration health lists role grants that no longer apply with a link to the role, registered resources no tab of the role editor lists, and pages named only by their path; a clean configuration says there is nothing to fix."
   },
   {
     "key": "roles.page-vs-operation",
