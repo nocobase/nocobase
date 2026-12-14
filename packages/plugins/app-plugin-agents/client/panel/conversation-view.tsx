@@ -35,6 +35,7 @@ import {
   useRetryRun,
   useSendMessage,
   useResendMessage,
+  useAgentSlot,
   type OnlineAgentResendOptions,
   type ChatTimelineItem,
 } from '../chat.js';
@@ -87,7 +88,6 @@ import {
 } from './run-failure-card.js';
 import { useHeaderChoiceSlot } from './header-slot.js';
 import { AgentSlotOutlet } from '../ui-slots.js';
-import { useAgentSlot } from '../ui-registry.js';
 
 const NO_ITEMS: readonly ChatTimelineItem[] = [];
 

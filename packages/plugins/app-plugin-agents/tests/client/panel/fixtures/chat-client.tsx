@@ -1518,12 +1518,18 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
           messages: { ...current.messages, [id]: [] },
         }));
       }
-      openChat({ ...open, conversationId: id });
-      const next = {
-        conversationId: id,
-        scope,
-        subject: subject ?? (reuse ? (scoped?.subject ?? null) : null),
-      };
+      // Its own context and draft replace what an earlier open left.
+      if (reuse) {
+        setPinned([]);
+        setContextChange((current) => ({
+          revision: (current?.revision ?? 0) + 1,
+          pin: open.pin,
+          uiSources: open.uiSources,
+        }));
+        setEmptyIntroHidden(Boolean(open.hideEmptyIntro));
+      }
+      openChat({ ...open, draft: open.draft ?? '', conversationId: id });
+      const next = { conversationId: id, scope, subject: subject ?? null };
       scopedRef.current = next;
       setState((current) => ({ ...current, scoped: next }));
     },
@@ -2276,3 +2282,4 @@ export const RestoredPageDraftContext: typeof Chat.RestoredPageDraftContext =
   createContext<ContextType<typeof Chat.RestoredPageDraftContext>>(null);
 export const PageDraftStoreContext: typeof Chat.PageDraftStoreContext =
   createContext<ContextType<typeof Chat.PageDraftStoreContext>>(null);
+export { useAgentSlot } from '../../../../client/ui-registry.js';

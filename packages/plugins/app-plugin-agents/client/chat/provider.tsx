@@ -54,8 +54,7 @@ import {
   type ChatScopedConversation,
 } from './panel-state.js';
 import { readLastAgent, rememberLastAgent } from './agent-mode.js';
-import type { ChatApi } from './api.js';
-import { ChatClientProvider } from './controller.js';
+import { ChatClientProvider, type ChatController } from './controller.js';
 import { useChatRealtime } from './use-chat.js';
 
 export const CHAT_PANEL_ID = 'agents-chat-panel';
@@ -85,7 +84,8 @@ export interface OpenChatOptions {
 
 /**
  * `openScopedChat`: a conversation with the online agent in a business scope the server registered, from a button on a
- * page. Only the context and the draft change when the panel's conversation can take them.
+ * page. Its context and draft replace what an earlier open left, in the panel's conversation when that one can take
+ * them (`openScopedChat`), otherwise in a new one.
  */
 export interface OpenScopedChatOptions extends Pick<
   OpenChatOptions,
@@ -117,9 +117,10 @@ export interface ChatPanelValue extends ChatPanelState {
   readonly openChat: (options?: OpenChatOptions) => void;
   /**
    * Opens the panel on a conversation in a business scope (`OpenScopedChatOptions`), reusing the panel's conversation
-   * when it is in that scope and either has no message yet or is about the same subject; otherwise creates one. Calls
-   * made while one is still creating wait for it, so repeated clicks add at most one conversation. When creating fails
-   * the panel opens a fresh composer with the same context and draft.
+   * when it is in that scope and either has no message yet (none listed and none being sent) or is about the same
+   * subject; otherwise creates one. Its context and draft replace what an earlier open left. Calls made while one is
+   * still creating wait for it, so repeated clicks add at most one conversation. When creating fails the panel is left
+   * as it was and the promise rejects, for the caller to tell the person.
    */
   readonly openScopedChat: (options: OpenScopedChatOptions) => Promise<void>;
   readonly closeChat: () => void;
@@ -316,8 +317,8 @@ export function ChatProvider({
 }): ReactElement {
   const location = useLocation();
   const navigate = useNavigate();
-  // The chat controller's API, which `ChatClientProvider` below hands up.
-  const apiRef = useRef<ChatApi | null>(null);
+  // The chat controller, which `ChatClientProvider` below hands up.
+  const controllerRef = useRef<ChatController | null>(null);
   const [state, setState] = useState<ChatPanelState>(() => readPanelState());
   const stateRef = useRef(state);
   useLayoutEffect(() => {
@@ -391,8 +392,10 @@ export function ChatProvider({
     };
   }, []);
 
-  const openChat = useCallback(
-    (options: OpenChatOptions = {}) => {
+  // `replace`: a business entry (`openScopedChat`) puts exactly its own context and draft in place of what an earlier
+  // open left, instead of adding to it as `openChat` does.
+  const openChatWith = useCallback(
+    (options: OpenChatOptions, replace: boolean) => {
       if (!focusIsInPanel() && document.activeElement instanceof HTMLElement)
         returnFocusRef.current = document.activeElement;
       const view = options.view ?? 'chat';
@@ -402,7 +405,16 @@ export function ChatProvider({
           options.conversationId !== conversationRef.current);
       if (fresh) resetComposer(options);
       else {
-        if (options.pin || options.uiSources !== undefined)
+        if (replace) {
+          // A new revision clears what the composer carried, then selects only these.
+          setContextChange((current) => ({
+            revision: (current?.revision ?? 0) + 1,
+            pin: options.pin,
+            uiSources: options.uiSources,
+          }));
+          setPinned([]);
+          setEmptyIntroHidden(Boolean(options.hideEmptyIntro));
+        } else if (options.pin || options.uiSources !== undefined)
           setContextChange((current) => ({
             revision: current?.revision ?? 0,
             pin: options.pin,
@@ -434,13 +446,17 @@ export function ChatProvider({
             ? current
             : [...current, pin],
         );
-      if (options.draft !== undefined) {
+      if (options.draft !== undefined || replace) {
         draftNonceRef.current += 1;
-        setDraft({ text: options.draft, nonce: draftNonceRef.current });
+        setDraft({ text: options.draft ?? '', nonce: draftNonceRef.current });
       }
       if (view === 'chat') focusComposer();
     },
     [focusComposer, resetComposer],
+  );
+  const openChat = useCallback(
+    (options: OpenChatOptions = {}) => openChatWith(options, false),
+    [openChatWith],
   );
 
   // One scoped open at a time: a click while a conversation is being created waits for it and then reuses it.
@@ -449,51 +465,63 @@ export function ChatProvider({
     (options: OpenScopedChatOptions): Promise<void> => {
       const { scope, subject, ...open } = options;
       const run = async (): Promise<void> => {
-        const api = apiRef.current;
-        // No chat client (the panel is not offered): the panel opens as it would without a scope.
-        if (!api) {
-          openChat({ ...open, conversationId: null });
-          return;
-        }
-        const current = stateRef.current;
-        const scoped =
-          current.scoped &&
-          current.conversationId !== null &&
-          current.scoped.conversationId === current.conversationId &&
-          current.scoped.scope === scope
+        const controller = controllerRef.current;
+        if (!controller) throw new Error('The chat is not available.');
+        const { api } = controller;
+        // Still the panel's conversation in this scope, as `openScopedChat` recorded it.
+        const scopedNow = (): ChatScopedConversation | null => {
+          const current = stateRef.current;
+          return current.scoped &&
+            current.conversationId !== null &&
+            current.scoped.conversationId === current.conversationId &&
+            current.scoped.scope === scope
             ? current.scoped
             : null;
+        };
+        // A message on its way counts: the server may not list it yet.
+        const sending = (conversationId: string): boolean =>
+          controller.submissions
+            .snapshot()
+            .some(
+              (record) =>
+                record.conversationId === conversationId &&
+                record.status !== 'notSubmitted' &&
+                record.status !== 'rejected',
+            );
+        const scoped = scopedNow();
         let reuse = false;
         if (scoped) {
           if (subject !== undefined && scoped.subject === subject) reuse = true;
-          else
-            reuse = await api
+          else if (!sending(scoped.conversationId)) {
+            const empty = await api
               .messages(scoped.conversationId, { pageSize: 1 })
               .then(
                 (page) => page.items.length === 0,
                 () => false,
               );
+            // The person may have sent or moved on while the list was read.
+            reuse =
+              empty &&
+              scopedNow()?.conversationId === scoped.conversationId &&
+              !sending(scoped.conversationId);
+          }
         }
         let conversationId: string;
         if (scoped && reuse) conversationId = scoped.conversationId;
         else {
-          try {
-            const created = await api.createConversation({
-              agentId: 'online',
-              ...(open.source ? { source: open.source } : {}),
-              config: { scope: [scope] },
-            });
-            conversationId = created.id;
-          } catch {
-            openChat({ ...open, conversationId: null });
-            return;
-          }
+          // A failure leaves the panel as it was and rejects: an unscoped conversation never takes this context.
+          const created = await api.createConversation({
+            agentId: 'online',
+            ...(open.source ? { source: open.source } : {}),
+            config: { scope: [scope] },
+          });
+          conversationId = created.id;
         }
-        openChat({ ...open, conversationId });
+        openChatWith({ ...open, conversationId }, true);
         const next: ChatScopedConversation = {
           conversationId,
           scope,
-          subject: subject ?? (reuse ? (scoped?.subject ?? null) : null),
+          subject: subject ?? null,
         };
         stateRef.current = {
           ...stateRef.current,
@@ -506,7 +534,7 @@ export function ChatProvider({
       scopedQueueRef.current = result.catch(() => undefined);
       return result;
     },
-    [openChat],
+    [openChatWith],
   );
 
   const closeChat = useCallback(() => {
@@ -742,7 +770,7 @@ export function ChatProvider({
             )
           }
         >
-          <ChatClientProvider apiRef={apiRef}>
+          <ChatClientProvider controllerRef={controllerRef}>
             <ChatRealtime enabled={available} />
             {children}
           </ChatClientProvider>
