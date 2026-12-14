@@ -11,6 +11,10 @@ import type { EnvironmentMapping } from '@nocobase/config/providers/env';
 import type { FileProviderOptions } from '@nocobase/config/providers/file';
 import type { ConfigManifest } from './config-manifest.js';
 import type { ConfigReadonlyReason } from './config-rules.js';
+import type {
+  ConfigNamedEntryGroup,
+  ConfigSectionMeta,
+} from './named-entries.js';
 import type { ConfigIssue } from './validation.js';
 
 export interface AppConfigSource {
@@ -58,6 +62,8 @@ export interface AppConfigAccessor {
   ): Promise<AppConfigUpdateResult>;
   /** Every leaf with its sources, default and whether a store write can change it. Values are redacted. */
   items?(): readonly AppConfigItem[];
+  sectionMetadata?(): readonly ConfigSectionMeta[];
+  namedEntries?(): readonly ConfigNamedEntryGroup[];
   /** The store revision and hashes of the deployment and environment layers. */
   revisions?(): AppConfigRevisions;
   /** Records a configuration operation, such as a restart request, in the audit log. Never pass values. */

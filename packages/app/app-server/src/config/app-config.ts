@@ -84,6 +84,11 @@ import {
   provenanceFor,
   type LoadedConfigSources,
 } from './config-sources.js';
+import {
+  namedEntryGroups,
+  type ConfigNamedEntryGroup,
+  type ConfigSectionMeta,
+} from './named-entries.js';
 import { acceptsEntryLeaf, expandEntryChanges } from './dynamic-entries.js';
 import { normalizeNotificationChannelAliases } from './channel-type.js';
 import { redactConnection } from './credentials.js';
@@ -491,6 +496,31 @@ export class AppConfig {
       errors: [...this.issues],
       warnings: [...this.warnings],
     };
+  }
+
+  public sectionMetadata(): readonly ConfigSectionMeta[] {
+    const names = new Set([
+      ...Object.keys(this.defaults.raw()),
+      ...this.sections.keys(),
+    ]);
+    return [...names].map((section) => ({
+      section,
+      bootstrap: this.sections.get(section)?.bootstrap ?? false,
+    }));
+  }
+
+  public namedEntries(): readonly ConfigNamedEntryGroup[] {
+    const known = this.candidate.known.raw();
+    return [...this.sections].flatMap(([section, rules]) =>
+      namedEntryGroups(
+        section,
+        rules,
+        Boolean(this.store),
+        (path) => this.isLocked(path, known),
+        (path) => this.isSensitive(path, null),
+        (path, value) => this.conceals(path, value),
+      ),
+    );
   }
 
   public manifest(

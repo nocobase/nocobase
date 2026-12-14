@@ -41,12 +41,17 @@ export type ConfigValidator<T> = (
   context: ConfigValidationContext,
 ) => void | Promise<void>;
 
-/** Documentation for a dotted field path relative to its section. */
+/** Documentation for a section-relative path, e.g. providers.*.imap.port. */
 export interface AppConfigField {
   /** Exempt this exact scalar from name-based masking for administrators. Explicit secret rules still win. */
   readonly secret?: false;
   /** Editor type for a scalar without a default value. Validation still belongs to the section. */
-  readonly type?: 'string' | 'number' | 'boolean';
+  readonly type?: 'string' | 'number' | 'boolean' | 'array' | 'object';
+  readonly required?: boolean;
+  readonly default?: unknown;
+  readonly advanced?: boolean;
+  /** Absolute path of the named entries this value selects. */
+  readonly references?: string;
   readonly description?: string;
   readonly enum?: readonly unknown[];
   readonly examples?: readonly unknown[];

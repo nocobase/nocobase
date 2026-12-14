@@ -44,6 +44,7 @@ export {
   type ConfigIssue,
 } from './validation.js';
 export type * from './app-config-types.js';
+export type * from './named-entries.js';
 export * from './context.js';
 export * from './not-configured.js';
 export * from './placeholder-secret.js';

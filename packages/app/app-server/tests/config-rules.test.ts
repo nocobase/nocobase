@@ -835,3 +835,66 @@ describe('database connection options', () => {
     ]);
   });
 });
+
+it('describes merged variants without instances, credentials or fixed-path variants', async () => {
+  const config = await createConfig({
+    jobs: defineAppConfig({
+      defaults: {},
+      variants: {
+        'backends.*': { by: 'adapter', fields: { memory: ['concurrency'] } },
+        transport: { by: 'kind', fields: { local: [] } },
+      },
+      fields: { 'backends.*.concurrency': { type: 'number', default: 1 } },
+    }),
+  });
+  config.defineSections(
+    defaultAppConfigs({
+      jobs: defineAppConfig({
+        defaults: {},
+        variants: {
+          'backends.*': { by: 'adapter', fields: { redis: ['connection'] } },
+        },
+        fields: {
+          'backends.*.connection.port': { type: 'number', advanced: true },
+          'backends.*.connection.pin': {
+            required: true,
+            default: 'never-return',
+            enum: ['never-return'],
+          },
+        },
+        secret: ['backends.*.connection.pin'],
+        apply: 'restart-all',
+      }),
+    }).sections!,
+  );
+  expect(config.namedEntries()).toEqual([
+    {
+      path: 'jobs.backends',
+      section: 'jobs',
+      discriminator: 'adapter',
+      reserved: [],
+      protected: [],
+      writable: false,
+      readonlyReason: 'notWritable',
+      apply: 'restart-all',
+      variants: {
+        memory: {
+          hasSecret: false,
+          fields: [{ path: 'concurrency', type: 'number', default: 1 }],
+        },
+        redis: {
+          hasSecret: true,
+          fields: [
+            { path: 'connection.port', type: 'number', advanced: true },
+            {
+              path: 'connection.pin',
+              type: 'string',
+              secret: true,
+              required: true,
+            },
+          ],
+        },
+      },
+    },
+  ]);
+});
