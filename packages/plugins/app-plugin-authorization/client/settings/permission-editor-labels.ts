@@ -15,26 +15,21 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       objectsTab: k('objectsTab'),
       settingsTab: k('settingsTab'),
       noMenus: k('noMenus'),
-      emptyPage: (menu, object) => k('emptyPage', { menu, object }),
       openView: (action) => k('openView', { action }),
       opensWith: (action) => k('opensWith', { action }),
-      attention: (count) => k('attention', { count }),
       objects: k('objects'),
       search: k('search'),
       clearSearch: k('clearSearch'),
       noResults: k('noResults'),
       empty: k('empty'),
-      objectEnabled: (enabled, total) => k('objectEnabled', { enabled, total }),
-      objectOff: k('objectOff'),
       objectColumn: k('objectColumn'),
-      viewColumn: k('viewColumn'),
       operationsColumn: k('operationsColumn'),
+      otherGroup: k('otherGroup'),
       selectObject: (object) => k('selectObject', { object }),
       selectGroup: (group) => k('selectGroup', { group }),
       selectAll: k('selectAll'),
       quickAllHint: k('quickAllHint'),
       sameAsViewShort: k('sameAsViewShort'),
-      groupEnabled: (enabled, total) => k('groupEnabled', { enabled, total }),
       objectsHint: k('objectsHint'),
       onlyEnabled: k('onlyEnabled'),
       sameAsView: (scope) => k('sameAsView', { scope }),
@@ -63,8 +58,6 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       confirmRiskyAction: k('confirmRiskyAction'),
       cancel: t('settings.cancel'),
       dismiss: k('dismiss'),
-      operationCount: (enabled, total) =>
-        k('operationCount', { enabled, total }),
       opensEmpty: k('opensEmpty'),
       defaultsAdded: (actions) =>
         k('defaultsAdded', {
@@ -82,21 +75,18 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       settingsPageColumn: k('settingsPageColumn'),
       settingsEntryColumn: k('settingsEntryColumn'),
       settingsActionsColumn: k('settingsActionsColumn'),
+      enterPage: k('enterPage'),
       searchSettings: k('searchSettings'),
-      settingsGroupEnabled: (enabled, total) =>
-        k('settingsGroupEnabled', { enabled, total }),
       settingsVisible: (pages) => k('settingsVisible', { pages: list(pages) }),
       settingsNoneVisible: k('settingsNoneVisible'),
       publicPage: k('publicPage'),
       searchPages: k('searchPages'),
       onlyChecked: k('onlyChecked'),
       noMatchingPages: k('noMatchingPages'),
-      groupChecked: (checked, total) => k('groupChecked', { checked, total }),
       toggleGroup: (group) => k('toggleGroup', { group }),
       usedOnLabel: k('usedOnLabel'),
       pageOpens: k('pageOpens'),
       pageClosed: k('pageClosed'),
-      tabChanges: (count) => k('tabChanges', { count }),
       humanOnly: k('humanOnly'),
       lapsed: k('lapsed'),
       filterAll: k('filterAll'),
@@ -135,7 +125,10 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
             return k('noticeAutoEnabled', { actions: list(notice.actions) });
           case 'missing-requirement':
             return [
-              k('noticeStaysOff', { action: notice.action }),
+              k('noticeStaysOff', {
+                actions: list(notice.blocked),
+                count: notice.blocked.length,
+              }),
               notice.actions.length
                 ? k('noticeTurnOnFirst', {
                     actions: list(notice.actions),

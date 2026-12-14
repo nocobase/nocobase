@@ -178,13 +178,14 @@ export type PermissionNotice =
     }
   | {
       /**
-       * An action stayed off because it needs others that are never turned on automatically: `actions` are risky
-       * ones the user can turn on first, `managed` are managed by the application (or unknown) and cannot be turned
-       * on here.
+       * Actions that stayed off because they need others that are never turned on automatically: `actions` are risky
+       * ones the user can turn on first, with their ids in `ids`, and `managed` are managed by the application (or
+       * unknown) and cannot be turned on here.
        */
       readonly kind: 'missing-requirement';
-      readonly action: string;
+      readonly blocked: readonly string[];
       readonly actions: readonly string[];
+      readonly ids: readonly string[];
       readonly managed: readonly string[];
     }
   | {
@@ -614,8 +615,9 @@ function enableWithRequirements(
     if (risky.length || managed.length) {
       notices.push({
         kind: 'missing-requirement',
-        action: found.action.label,
+        blocked: [found.action.label],
         actions: labelsOf(objects, risky),
+        ids: risky,
         managed: labelsOf(objects, managed),
       });
       continue;
@@ -646,6 +648,38 @@ function enableWithRequirements(
   return capped
     ? { grants: capped.grants, notices: [...notices, ...capped.notices] }
     : { grants: next, notices };
+}
+
+/**
+ * Notices of one change, with the actions kept off for the same requirements in one notice, so selecting a whole
+ * module says once what it needs.
+ */
+export function mergeNotices(
+  notices: readonly PermissionNotice[],
+): readonly PermissionNotice[] {
+  const merged: PermissionNotice[] = [];
+  for (const notice of notices) {
+    if (notice.kind !== 'missing-requirement') {
+      merged.push(notice);
+      continue;
+    }
+    const key = (item: PermissionNotice): string =>
+      item.kind === 'missing-requirement'
+        ? JSON.stringify([[...item.ids].sort(), [...item.managed].sort()])
+        : '';
+    const index = merged.findIndex(
+      (item) =>
+        item.kind === 'missing-requirement' && key(item) === key(notice),
+    );
+    const same = merged[index];
+    if (same?.kind === 'missing-requirement')
+      merged[index] = {
+        ...same,
+        blocked: [...new Set([...same.blocked, ...notice.blocked])],
+      };
+    else merged.push(notice);
+  }
+  return merged;
 }
 
 function managedBlock(
