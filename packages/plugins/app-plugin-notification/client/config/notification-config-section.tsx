@@ -22,31 +22,32 @@ interface Channel {
   readonly type: string | undefined;
 }
 
-/** Each channel of the group by name, with its type as it will be after any waiting restart. */
+/**
+ * Each channel of the group by name, with its type as it will be after any waiting restart. A channel's name is the
+ * first segment after the group's path, and its type only the discriminator directly under it: a nested field of the
+ * same name, such as `foo.nested.type`, belongs to channel `foo`. Reserved names are not channels.
+ */
 function channelsOf(
   group: ConfigNamedEntryGroupView,
   items: readonly ConfigItemView[],
 ): readonly Channel[] {
   const prefix = `${group.path}.`;
-  const suffix = `.${group.discriminator}`;
   const channels = new Map<string, string | undefined>();
   for (const item of items) {
     if (!item.path.startsWith(prefix)) continue;
     const rest = item.path.slice(prefix.length);
-    if (rest.endsWith(suffix)) {
+    const dot = rest.indexOf('.');
+    const name = dot === -1 ? rest : rest.slice(0, dot);
+    const rel = dot === -1 ? '' : rest.slice(dot + 1);
+    if (!name || group.reserved.includes(name)) continue;
+    if (rel === group.discriminator) {
       // A channel removed and waiting for a restart lists `pendingValue: null`: it is what it runs as until then.
       const value =
         item.pendingValue !== undefined && item.pendingValue !== null
           ? item.pendingValue
           : item.value;
-      channels.set(
-        rest.slice(0, -suffix.length),
-        typeof value === 'string' ? value : undefined,
-      );
-    } else {
-      const [name = rest] = rest.split('.');
-      if (!channels.has(name)) channels.set(name, undefined);
-    }
+      channels.set(name, typeof value === 'string' ? value : undefined);
+    } else if (!channels.has(name)) channels.set(name, undefined);
   }
   return [...channels].map(([name, type]) => ({ name, type }));
 }
@@ -68,7 +69,7 @@ export default function NotificationConfigSection({
         (channel) =>
           group.protected.includes(channel.name) ||
           channel.type === undefined ||
-          !group.variants[channel.type],
+          !Object.hasOwn(group.variants, channel.type),
       )
     : [];
   const external = channels
@@ -92,7 +93,9 @@ export default function NotificationConfigSection({
           <ul>
             {builtIn.map((channel) => {
               const Icon =
-                (channel.type && CHANNEL_ICONS[channel.type]) || BellIcon;
+                (channel.type && Object.hasOwn(CHANNEL_ICONS, channel.type)
+                  ? CHANNEL_ICONS[channel.type]
+                  : undefined) ?? BellIcon;
               return (
                 <li
                   key={channel.name}

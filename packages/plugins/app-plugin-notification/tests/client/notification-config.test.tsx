@@ -55,6 +55,7 @@ const CHANNELS = {
   path: 'notification.channels',
   section: 'notification',
   discriminator: 'type',
+  reserved: [],
   protected: ['inbox'],
   variants: { email: {}, 'feishu-webhook': {} },
 } as unknown as ConfigNamedEntryGroupView;
@@ -174,6 +175,40 @@ describe('notification in Application configuration', () => {
       name: 'inbox',
       open: true,
     });
+  });
+
+  it('takes a channel from the first segment only, skipping reserved names and inherited variant keys', async () => {
+    const props = {
+      section: 'notification',
+      items: [
+        leaf('notification.channels.inbox.type', 'in-app'),
+        // A nested field named like the discriminator belongs to `ops`, not to a channel `ops.nested`.
+        leaf('notification.channels.ops.type', 'feishu-webhook'),
+        leaf('notification.channels.ops.nested.type', 'email'),
+        leaf('notification.channels.default', 'inbox'),
+        // A type named like an Object.prototype key has no form.
+        leaf('notification.channels.odd.type', 'constructor'),
+      ],
+      namedEntries: [{ ...CHANNELS, reserved: ['default'] }],
+      ui: {
+        NamedEntriesCard: ({ entryNames }: ConfigNamedEntriesCardProps) => (
+          <p>{`card ${entryNames?.join(',')}`}</p>
+        ),
+        EntryDialog: () => null,
+        ItemList: () => null,
+      },
+    } as unknown as ConfigSectionComponentProps;
+    await renderWithApp(<NotificationConfigSection {...props} />, {
+      plugins: [notification()],
+      namespace: NAMESPACE,
+      // `constructor` has no label of its own and is shown by its id.
+      strictTranslations: false,
+    });
+    expect(screen.getByText('card ops')).toBeVisible();
+    const names = [
+      ...document.querySelectorAll<HTMLElement>('[data-builtin-channel]'),
+    ].map((element) => element.dataset.builtinChannel);
+    expect(names).toEqual(['inbox', 'odd']);
   });
 
   it('links to the section only when the configuration plugin is installed and its page and settings may be read', async () => {
