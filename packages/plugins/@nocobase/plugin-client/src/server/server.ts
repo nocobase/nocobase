@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { Model, MultipleRelationRepository, Transaction } from '@nocobase/database';
+import { type BelongsToManyRepository, Model, MultipleRelationRepository, Transaction } from '@nocobase/database';
 import { Plugin } from '@nocobase/server';
 import { tval } from '@nocobase/utils';
 import _ from 'lodash';
@@ -294,8 +294,7 @@ export class PluginClientServer extends Plugin {
         transaction,
       });
 
-      // @ts-ignore
-      await this.app.db.getRepository('desktopRoutes.roles', instance.id).add({
+      await this.app.db.getRepository<BelongsToManyRepository>('desktopRoutes.roles', instance.id).add({
         tk: addNewMenuRoles.map((role) => role.name),
         transaction,
       });
