@@ -102,6 +102,35 @@ describe('roles:duplicate', () => {
     expect(app.acl.getRole('source').getResource('orders').getAction('view')).toMatchObject({ fields: ['id'] });
   });
 
+  it('copies optional knowledge base grants and accepts the same hyphenated UIDs as role creation', async () => {
+    const { db } = app;
+    db.extendCollection({
+      name: 'roles',
+      fields: [{ type: 'boolean', name: 'allowNewKnowledgeBase', defaultValue: false }],
+    });
+    await db.getModel('roles').sync({ alter: { drop: false } });
+    const links = db.collection({
+      name: 'rolesAiKnowledgeBases',
+      autoGenId: false,
+      fields: [
+        { type: 'snowflakeId', name: 'id', primaryKey: true, allowNull: false },
+        { type: 'string', name: 'roleName' },
+        { type: 'string', name: 'knowledgeBaseKey' },
+      ],
+    });
+    await links.sync();
+    const roles = admin.resource('roles');
+    const source = await roles.create({ values: { name: 'sales-east', title: 'East', allowNewKnowledgeBase: true } });
+    expect(source.status).toBe(200);
+    const original = await links.repository.create({ values: { roleName: 'sales-east', knowledgeBaseKey: 'sales' } });
+    const response = await roles.duplicate({ filterByTk: 'sales-east', values: { name: 'sales-west', title: 'West' } });
+    expect(response.status).toBe(200);
+    expect(response.body.data.allowNewKnowledgeBase).toBe(true);
+    const copied = await links.repository.findOne({ filter: { roleName: 'sales-west' } });
+    expect(copied.get('knowledgeBaseKey')).toBe('sales');
+    expect(copied.id).not.toBe(original.id);
+  });
+
   it('keeps main and external strategies separate, including disabled sources', async () => {
     const { db } = app;
     const database = await createMockDatabase({ tablePrefix: 'duplicate_acl_ds_' });
@@ -138,6 +167,30 @@ describe('roles:duplicate', () => {
       filter: { roleName: values.name, dataSourceKey: 'offline' },
     });
     expect(offline.get('strategy')).toEqual(externalStrategy);
+  });
+
+  it('clears the main and external ACLs if a late save hook fails and allows a retry', async () => {
+    const { db } = app;
+    const database = await createMockDatabase({ tablePrefix: 'duplicate_rollback_ds_' });
+    const external = new SequelizeDataSource({ name: 'external', collectionManager: { database } });
+    await app.dataSourceManager.add(external);
+    await db.getModel('dataSources').bulkCreate([{ key: 'external' }]);
+    await db.getRepository('dataSourcesRoles').create({
+      values: { roleName: 'member', dataSourceKey: 'external', strategy: { actions: ['view'] } },
+    });
+    const failSave = vi.fn(() => {
+      throw new Error('late save failure');
+    });
+    db.once('roles.afterSaveWithAssociations', failSave);
+    const roles = admin.resource('roles');
+    expect((await roles.duplicate({ filterByTk: 'member', values })).status).toBe(500);
+    expect(failSave).toHaveBeenCalledOnce();
+    expect(await db.getRepository('roles').count({ filter: { name: values.name } })).toBe(0);
+    expect(app.acl.getRole(values.name)).toBeUndefined();
+    expect(external.acl.getRole(values.name)).toBeUndefined();
+    expect((await roles.duplicate({ filterByTk: 'member', values })).status).toBe(200);
+    expect(app.acl.getRole(values.name)).toBeDefined();
+    expect(external.acl.getRole(values.name)).toBeDefined();
   });
 
   it('rolls back the new role and grants if a permission cannot be saved', async () => {

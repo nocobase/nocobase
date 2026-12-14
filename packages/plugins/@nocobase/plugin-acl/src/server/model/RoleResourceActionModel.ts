@@ -8,22 +8,28 @@
  */
 
 import { ACL, ACLRole } from '@nocobase/acl';
-import { Model, transaction } from '@nocobase/database';
+import { Model, Transaction } from '@nocobase/database';
 
 export class RoleResourceActionModel extends Model {
-  async writeToACL(options: { acl: ACL; role: ACLRole; resourceName: string; transaction?: any }) {
+  async writeToACL(options: {
+    acl: ACL;
+    role: ACLRole;
+    resourceName: string;
+    transaction?: Transaction;
+    scope?: Model | null;
+  }) {
     const { resourceName, role, transaction } = options;
 
     const actionName = this.get('name') as string;
 
-    const fields = this.get('fields') as any;
+    const fields = this.get('fields') as string[];
 
     const actionPath = `${resourceName}:${actionName}`;
     const actionParams = {
       fields,
     };
 
-    const scope = await this.getScope({ transaction });
+    const scope = options.scope === undefined ? await this.getScope({ transaction }) : options.scope;
 
     if (scope) {
       actionParams['own'] = scope.get('key') === 'own';

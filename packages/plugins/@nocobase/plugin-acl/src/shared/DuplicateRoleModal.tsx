@@ -26,9 +26,6 @@ export function DuplicateRoleModal({ t, sourceTitle, onSubmit, onClose }: Duplic
     title: t('Copy of {{title}}', { title: sourceTitle }),
   }));
   const { run, loading } = useRequest(onSubmit, { manual: true, onSuccess: onClose });
-  const uidHint = t(
-    'Randomly generated and can be modified. Support letters, numbers and underscores, must start with a letter.',
-  );
 
   return (
     <Modal
@@ -44,13 +41,7 @@ export function DuplicateRoleModal({ t, sourceTitle, onSubmit, onClose }: Duplic
         <Form.Item name="title" label={t('Role display name')} rules={[{ required: true, whitespace: true }]}>
           <Input autoFocus />
         </Form.Item>
-        <Form.Item
-          name="name"
-          label={t('Role UID')}
-          normalize={(value) => value.trim()}
-          extra={uidHint}
-          rules={[{ required: true }, { pattern: /^[a-zA-Z][a-zA-Z0-9_]*$/, message: uidHint }]}
-        >
+        <Form.Item name="name" label={t('Role UID')} normalize={(value) => value.trim()} rules={[{ required: true }]}>
           <Input />
         </Form.Item>
       </Form>

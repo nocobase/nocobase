@@ -8,7 +8,7 @@
  */
 
 import { ACL, ACLResource, ACLRole } from '@nocobase/acl';
-import { Model } from '@nocobase/database';
+import { Model, Transaction } from '@nocobase/database';
 import { RoleResourceActionModel } from './RoleResourceActionModel';
 
 export class RoleResourceModel extends Model {
@@ -17,7 +17,7 @@ export class RoleResourceModel extends Model {
     role.revokeResource(resourceName);
   }
 
-  async writeToACL(options: { acl: ACL; transaction?: any }) {
+  async writeToACL(options: { acl: ACL; transaction?: Transaction; actionsWithScopes?: RoleResourceActionModel[] }) {
     const { acl, transaction } = options;
     const resourceName = this.get('name') as string;
     const roleName = this.get('roleName') as string;
@@ -43,16 +43,14 @@ export class RoleResourceModel extends Model {
 
     role.resources.set(resourceName, resource);
 
-    // @ts-ignore
-    const actions: RoleResourceActionModel[] = await this.getActions({
-      transaction,
-    });
+    const actions: RoleResourceActionModel[] = options.actionsWithScopes ?? (await this.getActions({ transaction }));
 
     for (const action of actions) {
       await action.writeToACL({
         acl,
         role,
         resourceName,
+        scope: options.actionsWithScopes ? action.get('scope') : undefined,
         transaction,
       });
     }

@@ -98,7 +98,7 @@ export default {
                 type: 'object',
                 required: ['name', 'title'],
                 properties: {
-                  name: { type: 'string', pattern: '^[a-zA-Z][a-zA-Z0-9_]*$', description: 'New role UID' },
+                  name: { type: 'string', pattern: '^[A-Za-z0-9_][A-Za-z0-9_-]*$', description: 'New role UID' },
                   title: { type: 'string', description: 'New role display name' },
                 },
               },

@@ -91,22 +91,31 @@ export const RolesMenu: React.FC & {
 
   const items = useMemo(
     () =>
-      roles.map((item, index) => {
-        const label = (
-          <RolesMenu.Item
-            item={item}
-            onEdit={() => {
-              setVisible(true);
-              setRecord(item);
-            }}
-            onDuplicate={() => setDuplicateSource(item)}
-          />
-        );
-        return {
-          key: item.name,
-          label: index === roles.length - 1 ? <div ref={lastItem}>{label}</div> : label,
-        };
-      }),
+      roles.map((item, index: number) => ({
+        key: item.name,
+        label:
+          index === roles.length - 1 ? (
+            <div ref={lastItem}>
+              <RolesMenu.Item
+                item={item}
+                onDuplicate={() => setDuplicateSource(item)}
+                onEdit={() => {
+                  setVisible(true);
+                  setRecord(item);
+                }}
+              />
+            </div>
+          ) : (
+            <RolesMenu.Item
+              item={item}
+              onDuplicate={() => setDuplicateSource(item)}
+              onEdit={() => {
+                setVisible(true);
+                setRecord(item);
+              }}
+            />
+          ),
+      })),
     [roles, lastItem],
   );
 

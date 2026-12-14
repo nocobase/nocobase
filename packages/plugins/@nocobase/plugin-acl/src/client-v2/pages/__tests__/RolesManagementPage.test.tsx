@@ -379,12 +379,12 @@ describe('RolesManagementPage', () => {
     expect(screen.queryByText('Default role')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Role display name'), { target: { value: 'Operator' } });
-    fireEvent.change(screen.getByLabelText('Role UID'), { target: { value: ' operator ' } });
+    fireEvent.change(screen.getByLabelText('Role UID'), { target: { value: ' sales-west ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() =>
       expect(duplicateRole).toHaveBeenCalledWith({
         filterByTk: 'member',
-        values: { title: 'Operator', name: 'operator' },
+        values: { title: 'Operator', name: 'sales-west' },
       }),
     );
     expect(rolesRefresh).toHaveBeenCalled();
