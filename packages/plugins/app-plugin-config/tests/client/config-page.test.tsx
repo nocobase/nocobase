@@ -2255,10 +2255,25 @@ it('never runs a registered summary on a startup entry for a viewer, whose group
 const CLIENT_ITEMS: ConfigItem[] = [
   ['client.app.title', 'string', 'NocoBase', undefined],
   ['client.app.watermark', 'boolean', false, undefined],
-  ['client.app.defaultColorScheme', 'string', null, ['light', 'dark', 'system']],
+  [
+    'client.app.defaultColorScheme',
+    'string',
+    null,
+    ['light', 'dark', 'system'],
+  ],
   ['client.app.defaultTheme', 'string', null, ['compact', 'default']],
-  ['client.layout.sidebarVariant', 'string', null, ['sidebar', 'floating', 'inset']],
-  ['client.systemSettings.entry', 'string', null, ['sidebar', 'header', 'none']],
+  [
+    'client.layout.sidebarVariant',
+    'string',
+    null,
+    ['sidebar', 'floating', 'inset'],
+  ],
+  [
+    'client.systemSettings.entry',
+    'string',
+    null,
+    ['sidebar', 'header', 'none'],
+  ],
   ['client.layout.sidebarFooter.title', 'string', null, undefined],
   ['client.personalSettings.openMode', 'string', 'page', ['page', 'dialog']],
 ].map(([path, type, value, choices]) =>
@@ -2290,7 +2305,9 @@ it('edits the client section in its own panel, previewing every unsaved change, 
   await userEvent.click(screen.getByRole('radio', { name: /^Dark/u }));
   await userEvent.click(screen.getByRole('radio', { name: /^Floating/u }));
   await userEvent.click(screen.getByRole('radio', { name: /^User menu/u }));
-  await userEvent.click(screen.getByRole('switch', { name: 'Show a watermark' }));
+  await userEvent.click(
+    screen.getByRole('switch', { name: 'Show a watermark' }),
+  );
   expect(preview.querySelector('[data-preview-title]')).toHaveTextContent(
     'Acme Cloud',
   );
@@ -2300,7 +2317,9 @@ it('edits the client section in its own panel, previewing every unsaved change, 
   expect(preview.querySelector('[data-preview-watermark]')).not.toBeNull();
   // A setting without a control of its own is listed below, with the generic rows.
   expect(rowNow('client.personalSettings.openMode')).not.toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: /Check and save/u }));
+  await userEvent.click(
+    screen.getByRole('button', { name: /Check and save/u }),
+  );
   const dialog = within(await screen.findByRole('dialog'));
   await userEvent.click(await dialog.findByRole('button', { name: 'Save' }));
   await vi.waitFor(() =>
@@ -2338,7 +2357,8 @@ it('disables every control of the client panel for a caller who cannot change se
   expect(
     screen.getByRole('textbox', { name: 'Application title' }),
   ).toBeDisabled();
-  for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
+  for (const radio of screen.getAllByRole('radio'))
+    expect(radio).toBeDisabled();
 });
 
 it('gives a registered panel row actions on the entry card and shows an unsaved default there at once', async () => {
@@ -2412,7 +2432,9 @@ it('gives a registered panel row actions on the entry card and shows an unsaved 
   expect(
     row('archive').getByRole('button', { name: 'Use archive' }),
   ).toBeDisabled();
-  await userEvent.click(row('backup').getByRole('button', { name: 'Use backup' }));
+  await userEvent.click(
+    row('backup').getByRole('button', { name: 'Use backup' }),
+  );
   expect(row('backup').getByText('Current default')).toBeInTheDocument();
   expect(row('local').queryByText('Current default')).toBeNull();
   expect(screen.getByText('1 unsaved change')).toBeInTheDocument();

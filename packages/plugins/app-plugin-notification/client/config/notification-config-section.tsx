@@ -60,8 +60,10 @@ function channelsOf(
         rest.slice(0, -suffix.length),
         typeof value === 'string' ? value : undefined,
       );
-    } else if (!channels.has(rest.split('.')[0]!))
-      channels.set(rest.split('.')[0]!, undefined);
+    } else {
+      const [name = rest] = rest.split('.');
+      if (!channels.has(name)) channels.set(name, undefined);
+    }
   }
   return [...channels].map(([name, type]) => ({ name, type }));
 }

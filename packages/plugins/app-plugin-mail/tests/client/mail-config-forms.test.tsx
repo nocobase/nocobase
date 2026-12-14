@@ -64,7 +64,12 @@ describe('Mail in Application configuration', () => {
 
   it('summarizes a Provider without its secrets', () => {
     const summary = (variant: string, values: Record<string, unknown>) =>
-      summarizeMailProvider({ path: 'mail.providers.x', name: 'x', variant, values });
+      summarizeMailProvider({
+        path: 'mail.providers.x',
+        name: 'x',
+        variant,
+        values,
+      });
     expect(
       summary('imap-smtp', {
         'imap.host': 'imap.example.com',
