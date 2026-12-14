@@ -88,6 +88,30 @@ it('checks plugin imports and examples in a workspace with a custom template', (
   ]);
 });
 
+it('accepts a Skill-only plugin without treating an empty source directory as a plugin', () => {
+  const plugin = path.join(root, 'documentation');
+  write(
+    'documentation/package.json',
+    JSON.stringify({
+      name: 'docs',
+      nocobase: { pluginPolicy: 'preinstall-only' },
+      files: ['skills'],
+    }),
+  );
+  expect(() => checkAuthorization(plugin)).toThrow(
+    'No application or plugin sources found.',
+  );
+  write('documentation/skills/docs/SKILL.md', '# Documentation');
+  expect(checkAuthorization(plugin)).toEqual([]);
+  write(
+    'documentation/server/routes.ts',
+    "authz.guard(pageAccess('forbidden'));",
+  );
+  expect(checkAuthorization(plugin)).toEqual([
+    expect.objectContaining({ code: 'SERVER_PAGE' }),
+  ]);
+});
+
 it('scans workspace plugins even when the template does not import them', () => {
   write('packages/templates/shop/server/plugins.ts', 'export default [];');
   write('packages/plugins/catalog/package.json', '{"name":"catalog"}');

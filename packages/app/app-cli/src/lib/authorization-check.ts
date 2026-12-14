@@ -567,6 +567,7 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
   const catalog = new Catalog(root);
   const modules = new Map<string, Source>();
   const units: Unit[] = [];
+  let skillOnlyPlugin = false;
   // A workspace may host multiple application templates. Discover their composition
   // roots, then follow each application's plugin imports just as in a standalone app.
   const templates = globSync('packages/templates/*/server/plugins.ts', {
@@ -619,6 +620,16 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
     const metadata = existsSync(manifest)
       ? fields(JSON.parse(readFileSync(manifest, 'utf8')))
       : {};
+    // A preinstalled guidance package can be a valid standalone target with
+    // no runtime code. Still scan any source files present in the checkout.
+    if (
+      dir === root &&
+      fields(metadata.nocobase).pluginPolicy === 'preinstall-only' &&
+      Array.isArray(metadata.files) &&
+      metadata.files.length === 1 &&
+      metadata.files[0] === 'skills'
+    )
+      skillOnlyPlugin = globSync('skills/*/SKILL.md', { cwd: dir }).length > 0;
     const packageName =
       typeof metadata.name === 'string' ? metadata.name : path.basename(dir);
     // A standalone example may reuse a sibling's resources, e.g. invoice printing uses the sales catalog.
@@ -676,6 +687,7 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
   for (const unit of units)
     if (!unit.relative.includes('locales/')) scan(unit, catalog);
   catalog.validate();
-  if (!units.length) throw new Error('No application or plugin sources found.');
+  if (!units.length && !skillOnlyPlugin)
+    throw new Error('No application or plugin sources found.');
   return catalog.problems;
 }
