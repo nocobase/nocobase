@@ -147,7 +147,6 @@ export interface PermissionEditorLabels {
   readonly objectsTab: string;
   readonly settingsTab: string;
   readonly noMenus: string;
-  readonly emptyPage: (menu: string, object: string) => string;
   readonly openView: (action: string) => string;
   /** A menu without a permission of its own: it shows while this action is on, set on the object. */
   readonly opensWith: (action: string) => string;
@@ -354,8 +353,6 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   objectsTab: 'Business operations',
   settingsTab: 'System settings',
   noMenus: 'No menus',
-  emptyPage: (menu, object) =>
-    `“${menu}” is checked, but this role cannot view ${object} yet, so the page opens empty.`,
   openView: (action) => `Turn on “${action}”`,
   opensWith: (action) => `Shown with “${action}”`,
   objects: 'Business operations',
@@ -678,6 +675,11 @@ const ROW_BODY =
 /** The column titles above the rows. */
 const COLUMN_HEAD =
   'border-t-0 bg-muted/50 py-2 text-xs font-medium text-muted-foreground';
+/**
+ * The column titles of a list whose rows sit under group bars, or have no select-all: shown only once the columns are,
+ * and without a fill, so the group bars below read as the next level.
+ */
+const COLUMN_HEAD_PLAIN = 'hidden bg-transparent @min-[40rem]/list:grid';
 const SELECT_BOX =
   'data-disabled:cursor-not-allowed data-disabled:opacity-50 data-indeterminate:border-primary data-indeterminate:bg-primary/60';
 
@@ -1102,20 +1104,15 @@ function GroupHeader({
   );
 }
 
-/** How wide a label reads: a CJK character takes about two Latin ones. */
-function labelWidth(text: string): number {
-  let width = 0;
-  for (const char of text)
-    width += (char.codePointAt(0) ?? 0) >= 0x2e80 ? 2 : 1;
-  return width;
-}
-
 /**
- * An action whose name and risk tag would not fit one column of the settings grid takes two: five CJK characters or
- * ten Latin ones, a risk tag counting as two more characters.
+ * An action whose name would not fit one column of the four-column settings grid takes two: five or more CJK
+ * characters, or more than sixteen Latin ones. A risk tag wraps under a short name rather than widening it.
  */
 function wideAction(action: PermissionAction): boolean {
-  return labelWidth(action.label) + (action.risk ? 4 : 0) >= 10;
+  let cjk = 0;
+  for (const char of action.label)
+    if ((char.codePointAt(0) ?? 0) >= 0x2e80) cjk += 1;
+  return cjk >= 5 || action.label.length - cjk > 16;
 }
 
 /** The order of actions in a settings row: View, then ordinary, sensitive and high-risk ones, each as declared. */
@@ -1436,12 +1433,12 @@ function MenuRows({
 }
 
 /**
- * An internal id, shown only with "Show permission IDs": in small monospace under its title, breaking after a dot
- * rather than squeezing the title beside it.
+ * An internal id, shown only with "Show permission IDs": in small monospace under its title, breaking after a dot or
+ * a slash rather than squeezing the title beside it.
  */
 function IdCode({ code }: { readonly code: string }): ReactElement {
   // Each part keyed by where it starts in the id.
-  const texts = code.split(/(?<=\.)/);
+  const texts = code.split(/(?<=[./])/);
   const parts = texts.map((text, index) => ({
     text,
     start: texts.slice(0, index).join('').length,
@@ -1501,6 +1498,8 @@ interface Toast {
   readonly undo?: PermissionValue | undefined;
   /** Requirements that are never turned on automatically, each offered as one click that turns it on. */
   readonly fixes?: readonly string[];
+  /** Something asked for stayed off: a warning, rather than news of what was done. */
+  readonly blocked?: boolean;
 }
 
 const FILTERS: readonly PermissionFilter[] = [
@@ -1725,6 +1724,9 @@ export function PermissionEditor({
             messages,
             ...(changedOthers ? { undo: undoTo } : {}),
             ...(fixes.length ? { fixes } : {}),
+            ...(merged.some((notice) => notice.kind === 'missing-requirement')
+              ? { blocked: true }
+              : {}),
           }
         : undefined,
     );
@@ -1972,12 +1974,25 @@ export function PermissionEditor({
         <div
           role='status'
           data-slot='permission-toast'
-          className='flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-sm'
+          data-tone={toast.blocked ? 'warning' : 'info'}
+          className={cn(
+            'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 rounded-md border px-3 py-2 text-sm',
+            toast.blocked
+              ? 'border-amber-500/30 bg-amber-500/10'
+              : 'border-primary/20 bg-primary/5',
+          )}
         >
-          <InfoIcon
-            aria-hidden
-            className='mt-0.5 size-4 shrink-0 text-primary'
-          />
+          {toast.blocked ? (
+            <TriangleAlertIcon
+              aria-hidden
+              className='mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400'
+            />
+          ) : (
+            <InfoIcon
+              aria-hidden
+              className='mt-0.5 size-4 shrink-0 text-primary'
+            />
+          )}
           <div className='grid min-w-0 flex-1 basis-60 gap-0.5'>
             {toast.messages.map((message) => (
               <span key={message} className='min-w-0'>
@@ -2525,7 +2540,11 @@ export function PermissionEditor({
               {named.map(({ object, action }) => (
                 <li
                   key={action.id}
-                  className={cn('min-w-0', wideAction(action) && 'col-span-2')}
+                  className={cn(
+                    'min-w-0',
+                    // Two columns on a phone already give each operation half a row.
+                    wideAction(action) && '@min-[30rem]/list:col-span-2',
+                  )}
                 >
                   {operationItem(object, action)}
                 </li>
@@ -2607,7 +2626,10 @@ export function PermissionEditor({
       {messages}
       {shownSettings.length ? (
         <div data-slot='permission-settings-table' className={LIST_FRAME}>
-          <div aria-hidden className={cn(settingsRowClass, COLUMN_HEAD)}>
+          <div
+            aria-hidden
+            className={cn(settingsRowClass, COLUMN_HEAD, COLUMN_HEAD_PLAIN)}
+          >
             <span className='pl-6.5'>{words.settingsPageColumn}</span>
             {!credential && (
               <span className='hidden text-center @min-[40rem]/list:inline'>
@@ -2722,7 +2744,14 @@ export function PermissionEditor({
           data-slot='permission-object-table'
           className={LIST_FRAME}
         >
-          <div className={cn(OBJECT_ROW, COLUMN_HEAD)}>
+          <div
+            className={cn(
+              OBJECT_ROW,
+              COLUMN_HEAD,
+              // Grouped objects select from their group bars, so the head holds titles only.
+              grouped && COLUMN_HEAD_PLAIN,
+            )}
+          >
             <div className='flex min-w-0 items-center gap-2.5'>
               {grouped ? (
                 <span aria-hidden className='size-4 shrink-0' />

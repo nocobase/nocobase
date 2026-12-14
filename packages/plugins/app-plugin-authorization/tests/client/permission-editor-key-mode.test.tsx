@@ -500,6 +500,7 @@ describe('the role permission editor', () => {
     expect(toast).toHaveTextContent(
       'Turned off View, and Edit, which needs it.',
     );
+    expect(toast).toHaveAttribute('data-tone', 'info');
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     expect(screen.getByRole('checkbox', { name: 'View' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Edit' })).toBeChecked();
@@ -844,6 +845,8 @@ describe('the role permission editor', () => {
     expect(toast).toHaveTextContent(
       'Create users and Edit users stay off. Turn on View users first: it is never turned on automatically.',
     );
+    // Kept off reads as a warning, unlike what was turned on for you.
+    expect(toast).toHaveAttribute('data-tone', 'warning');
     await user.click(
       within(toast).getByRole('button', { name: 'Turn on “View users”' }),
     );

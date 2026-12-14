@@ -15,7 +15,6 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       objectsTab: k('objectsTab'),
       settingsTab: k('settingsTab'),
       noMenus: k('noMenus'),
-      emptyPage: (menu, object) => k('emptyPage', { menu, object }),
       openView: (action) => k('openView', { action }),
       opensWith: (action) => k('opensWith', { action }),
       objects: k('objects'),

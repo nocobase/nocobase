@@ -423,8 +423,6 @@ const settings = {
     objectsTab: 'Business operations',
     settingsTab: 'System settings',
     noMenus: 'No pages',
-    emptyPage:
-      '“{{menu}}” is open to this role, but it cannot view {{object}} yet, so the page opens empty.',
     openView: 'Turn on “{{action}}”',
     opensWith: 'Shown with “{{action}}”',
     objects: 'Operations',

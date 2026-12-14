@@ -407,8 +407,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     objectsTab: '业务操作',
     settingsTab: '系统设置',
     noMenus: '没有页面',
-    emptyPage:
-      '能进入「{{menu}}」页面，但这个角色还不能查看{{object}}，打开后是空的。',
     openView: '去开启「{{action}}」',
     opensWith: '随「{{action}}」显示，前往「业务操作」设置',
     objects: '业务操作',
