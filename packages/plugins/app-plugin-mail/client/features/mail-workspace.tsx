@@ -90,6 +90,7 @@ import {
   PopoverTrigger,
 } from '../components/ui/popover.js';
 import { runMailBatch } from '../lib/mail-batch.js';
+import { saveMailDownload } from '../lib/mail-save-download.js';
 import {
   Sheet,
   SheetContent,
@@ -2312,7 +2313,7 @@ async function downloadOriginal(
       },
     }),
   );
-  await saveDownload(
+  await saveMailDownload(
     bounded,
     'message/rfc822',
     originalMessageFileName(message.subject),
@@ -2329,23 +2330,7 @@ async function downloadAttachment(
     message.id,
     attachment.id,
   );
-  await saveDownload(stream, attachment.contentType, attachment.fileName);
-}
-
-async function saveDownload(
-  stream: ReadableStream<Uint8Array>,
-  contentType: string,
-  fileName: string,
-): Promise<void> {
-  const blob = await new Response(stream, {
-    headers: { 'content-type': contentType },
-  }).blob();
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  await saveMailDownload(stream, attachment.contentType, attachment.fileName);
 }
 
 function needsReauthorization(account: MailAccountView): boolean {

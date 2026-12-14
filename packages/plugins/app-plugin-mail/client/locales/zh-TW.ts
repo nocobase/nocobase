@@ -7,6 +7,7 @@ import pagesZhTW from '../../shared/locales/pages.zh-TW.js';
 const zhTW: LocaleResource<typeof enUS> = {
   ...pagesZhTW,
   content: {
+    memberSyncPending: '內文尚未下載完成，成員下次同步後可查看。',
     tooLarge:
       '正文超出了 16 MiB 觀看限制。在您原來的郵箱中開啟它。附件仍然可以下載。',
     deferred: '僅同步訊息詳情。需要時下載正文。',
@@ -46,6 +47,26 @@ const zhTW: LocaleResource<typeof enUS> = {
     refresh: '重新整理',
   },
   workspace: {
+    accountOfMessage: '帳戶',
+    clearSearch: '清除搜尋',
+    filter: '篩選',
+    loadingConversation: '正在載入會話…',
+    noMatchingAccounts: '沒有符合的帳戶',
+    participantHint: '顯示此人寄出或收到的郵件。',
+    participantDomainHint: '輸入完整地址，或輸入 @網域 比對該網域下的所有人。',
+    removeParticipantFilter: '移除參與者篩選 {{value}}',
+    selectMessageHint: '從清單中選擇一個會話，或使用「篩選」縮小範圍。',
+    batch: {
+      actions: '所選郵件的操作',
+      addLabel: '新增標籤',
+      clear: '取消選取',
+      deleteConfirm: '刪除所選的 {{count}} 個會話？',
+      deleteDescription: '郵件將移至垃圾桶；已在垃圾桶中的郵件將被永久刪除。',
+      result: '成功 {{succeeded}} 封，失敗 {{failed}} 封。',
+      select: '選取 {{subject}}',
+      selectAll: '選取本頁全部',
+      selected: '已選 {{count}} 項',
+    },
     imapSourceRequired: '請開啟來源資料夾後再移動或刪除這封郵件。',
     imapTrashMissing: '此信箱沒有垃圾桶資料夾，請到郵件用戶端中操作。',
     deleteUnsupported: '此信箱不支援刪除，請到郵件用戶端中操作。',
@@ -75,12 +96,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     quotedMessage: '引用的訊息',
     uploadImage: '上傳圖片',
     invalidImageType: '選擇 PNG、JPEG、GIF 或 WebP 影像。',
-    pagination: '留言頁',
     previousPage: '上一頁',
     nextPage: '下一頁',
-    pageNumber: '頁{{page}}',
-    pageRange: '{{start}}-{{end}} 之 {{total}}',
-    noResults: '0 個結果',
     submissionUnknown:
       '無法確認傳送結果。在再次傳送之前，請先與提供者檢查您的郵箱。',
     submissionPartial:
@@ -137,7 +154,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     attachmentCount: '{{count}} 附件',
     unknownSender: '未知寄件人',
     noSubject: '（無主題）',
-    loadMore: '載入更多',
     loadEarlier: '載入較早的訊息',
     loading: '正在載入郵件...',
     syncAll: '同步所有郵箱',

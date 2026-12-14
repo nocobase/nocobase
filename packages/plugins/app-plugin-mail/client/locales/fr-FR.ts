@@ -7,6 +7,8 @@ import pagesFrFR from '../../shared/locales/pages.fr-FR.js';
 const frFR: LocaleResource<typeof enUS> = {
   ...pagesFrFR,
   content: {
+    memberSyncPending:
+      'Le corps n’est pas encore entièrement téléchargé. Il sera lisible après la prochaine synchronisation du membre.',
     tooLarge:
       "Le corps dépasse la limite d'affichage de 16 Mio. Ouvrez-le dans votre boîte aux lettres d'origine. Les pièces jointes peuvent toujours être téléchargées.",
     deferred:
@@ -48,6 +50,29 @@ const frFR: LocaleResource<typeof enUS> = {
     refresh: 'Actualiser',
   },
   workspace: {
+    accountOfMessage: 'Compte',
+    clearSearch: 'Effacer la recherche',
+    filter: 'Filtre',
+    loadingConversation: 'Chargement de la conversation…',
+    noMatchingAccounts: 'Aucun compte correspondant',
+    participantHint: 'Affiche les e-mails envoyés ou reçus par cette personne.',
+    participantDomainHint:
+      'Saisissez une adresse complète, ou @domaine pour toutes les personnes de ce domaine.',
+    removeParticipantFilter: 'Retirer le filtre de participant {{value}}',
+    selectMessageHint:
+      'Choisissez une conversation dans la liste, ou affinez avec Filtre.',
+    batch: {
+      actions: 'Actions sur les messages sélectionnés',
+      addLabel: 'Ajouter un libellé',
+      clear: 'Effacer la sélection',
+      deleteConfirm: 'Supprimer {{count}} conversations sélectionnées ?',
+      deleteDescription:
+        'Les messages sont déplacés dans la corbeille ; ceux qui y sont déjà sont supprimés définitivement.',
+      result: 'Réussis : {{succeeded}}. Échecs : {{failed}}.',
+      select: 'Sélectionner {{subject}}',
+      selectAll: 'Tout sélectionner sur cette page',
+      selected: '{{count}} sélectionnés',
+    },
     imapSourceRequired:
       'Ouvrez le dossier source avant de déplacer ou de supprimer ce message.',
     imapTrashMissing:
@@ -83,12 +108,8 @@ const frFR: LocaleResource<typeof enUS> = {
     quotedMessage: 'Message cité',
     uploadImage: 'Télécharger une image',
     invalidImageType: 'Choisissez une image PNG, JPEG, GIF ou WebP.',
-    pagination: 'Pages de messages',
     previousPage: 'Page précédente',
     nextPage: 'Page suivante',
-    pageNumber: 'Page {{page}}',
-    pageRange: '{{start}}-{{end}} de {{total}}',
-    noResults: '0 résultats',
     submissionUnknown:
       "Le résultat de l'envoi n'a pas pu être confirmé. Vérifiez votre boîte aux lettres auprès du fournisseur avant de procéder à un nouvel envoi.",
     submissionPartial:
@@ -147,7 +168,6 @@ const frFR: LocaleResource<typeof enUS> = {
     attachmentCount: 'Pièces jointes {{count}}',
     unknownSender: 'Expéditeur inconnu',
     noSubject: '(pas de sujet)',
-    loadMore: 'Charger plus',
     loadEarlier: 'Charger les messages précédents',
     loading: 'Chargement du courrier…',
     syncAll: 'Synchroniser toutes les boîtes aux lettres',

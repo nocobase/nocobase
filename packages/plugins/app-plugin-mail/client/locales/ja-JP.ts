@@ -7,6 +7,8 @@ import pagesJaJP from '../../shared/locales/pages.ja-JP.js';
 const jaJP: LocaleResource<typeof enUS> = {
   ...pagesJaJP,
   content: {
+    memberSyncPending:
+      '本文のダウンロードが完了していません。メンバーの次回の同期後に表示できます。',
     tooLarge:
       '本文が16 MiBの閲覧制限を超えています。元のメールボックスで開きます。添付ファイルは引き続きダウンロードできます。',
     deferred:
@@ -48,6 +50,28 @@ const jaJP: LocaleResource<typeof enUS> = {
     refresh: '更新',
   },
   workspace: {
+    accountOfMessage: 'アカウント',
+    clearSearch: '検索をクリア',
+    filter: 'フィルター',
+    loadingConversation: '会話を読み込み中…',
+    noMatchingAccounts: '一致するアカウントはありません',
+    participantHint: 'この人が送信または受信したメールを表示します。',
+    participantDomainHint:
+      '完全なアドレス、またはドメイン全体を対象にする場合は @ドメイン を入力してください。',
+    removeParticipantFilter: '参加者フィルター {{value}} を解除',
+    selectMessageHint: '一覧から会話を選ぶか、フィルターで絞り込んでください。',
+    batch: {
+      actions: '選択したメールの操作',
+      addLabel: 'ラベルを追加',
+      clear: '選択を解除',
+      deleteConfirm: '選択した {{count}} 件の会話を削除しますか？',
+      deleteDescription:
+        'メールはゴミ箱に移動します。すでにゴミ箱にあるメールは完全に削除されます。',
+      result: '成功 {{succeeded}} 件、失敗 {{failed}} 件。',
+      select: '{{subject}} を選択',
+      selectAll: 'このページをすべて選択',
+      selected: '{{count}} 件選択中',
+    },
     imapSourceRequired:
       'このメッセージを移動または削除する前に、移動元のフォルダーを開いてください。',
     imapTrashMissing:
@@ -84,12 +108,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     quotedMessage: '引用メッセージ',
     uploadImage: '画像をアップロードする',
     invalidImageType: 'PNG、JPEG、GIF、または WebP 画像を選択します。',
-    pagination: 'メッセージページ',
     previousPage: '前のページへ',
     nextPage: '次のページ',
-    pageNumber: 'ページ {{page}}',
-    pageRange: '{{start}}-{{end}}/{{total}}',
-    noResults: '0 件の結果',
     submissionUnknown:
       '送信結果が確認できませんでした。再度送信する前にプロバイダーにメールボックスを確認してください。',
     submissionPartial:
@@ -149,7 +169,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     attachmentCount: '{{count}} アタッチメント',
     unknownSender: '不明な送信者',
     noSubject: '(主語なし)',
-    loadMore: 'もっと読み込む',
     loadEarlier: '以前のメッセージをロードする',
     loading: 'メールを読み込み中…',
     syncAll: 'すべてのメールボックスを同期します',

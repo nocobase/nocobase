@@ -4,6 +4,8 @@ import pagesEnUS from '../../shared/locales/pages.en-US.js';
 
 const ownEnUS = {
   content: {
+    memberSyncPending:
+      'The body has not finished downloading. It can be read after the member’s next synchronization.',
     tooLarge:
       'The body exceeds the 16 MiB viewing limit. Open it in your original mailbox. Attachments can still be downloaded.',
     deferred:
@@ -45,6 +47,29 @@ const ownEnUS = {
     refresh: 'Refresh',
   },
   workspace: {
+    accountOfMessage: 'Account',
+    clearSearch: 'Clear search',
+    filter: 'Filter',
+    loadingConversation: 'Loading conversation…',
+    noMatchingAccounts: 'No matching accounts',
+    participantHint: 'Shows mail this person sent or received.',
+    participantDomainHint:
+      'Enter a full address, or @domain for everyone at that domain.',
+    removeParticipantFilter: 'Remove participant filter {{value}}',
+    selectMessageHint:
+      'Pick a conversation from the list, or use Filter to narrow it down.',
+    batch: {
+      actions: 'Actions for selected messages',
+      addLabel: 'Add label',
+      clear: 'Clear selection',
+      deleteConfirm: 'Delete {{count}} selected conversations?',
+      deleteDescription:
+        'Messages move to Trash; messages already in Trash are deleted permanently.',
+      result: 'Succeeded: {{succeeded}}. Failed: {{failed}}.',
+      select: 'Select {{subject}}',
+      selectAll: 'Select all on this page',
+      selected: '{{count}} selected',
+    },
     imapSourceRequired:
       'Open the source folder before moving or deleting this message.',
     imapTrashMissing: 'This account has no Trash folder. Use your mail client.',
@@ -81,12 +106,8 @@ const ownEnUS = {
     quotedMessage: 'Quoted message',
     uploadImage: 'Upload image',
     invalidImageType: 'Choose a PNG, JPEG, GIF or WebP image.',
-    pagination: 'Message pages',
     previousPage: 'Previous page',
     nextPage: 'Next page',
-    pageNumber: 'Page {{page}}',
-    pageRange: '{{start}}-{{end}} of {{total}}',
-    noResults: '0 results',
     submissionUnknown:
       'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
     submissionPartial:
@@ -145,7 +166,6 @@ const ownEnUS = {
     attachmentCount: '{{count}} attachments',
     unknownSender: 'Unknown sender',
     noSubject: '(no subject)',
-    loadMore: 'Load more',
     loadEarlier: 'Load earlier messages',
     loading: 'Loading mail…',
     syncAll: 'Sync all mailboxes',

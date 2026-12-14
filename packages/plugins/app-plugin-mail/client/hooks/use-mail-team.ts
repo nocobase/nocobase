@@ -11,6 +11,7 @@ import {
 
 import { MAIL_ACCESS } from '../../shared/access.js';
 import { parseMailParticipant } from '../../shared/participant.js';
+import { MAIL_VIRTUAL_FOLDER_IDS } from '../../shared/mail.js';
 import {
   mailErrorMessage,
   type MailManagementMessageAction,
@@ -31,11 +32,27 @@ export interface MailTeamState {
   readonly setAccountId: (id: string) => void;
   readonly participantInput: string;
   readonly setParticipantInput: (participant: string) => void;
+  /** A participant that is neither a full address nor an @domain; it is not sent until corrected. */
+  readonly participantInvalid: boolean;
   readonly queryInput: string;
   readonly setQueryInput: (query: string) => void;
+  readonly readState: MailTeamReadState;
+  readonly setReadState: (state: MailTeamReadState) => void;
+  readonly starredOnly: boolean;
+  readonly setStarredOnly: (starred: boolean) => void;
+  readonly folder: MailTeamFolder;
+  readonly setFolder: (folder: MailTeamFolder) => void;
+  /** Whether any filter narrows the list. */
+  readonly filtered: boolean;
+  readonly resetFilters: () => void;
   readonly busy: boolean;
   readonly selected: ReadonlySet<string>;
+  /** Applies an action to the selected messages; marking read and archiving wait for `confirm`. */
   readonly apply: (action: MailManagementMessageAction) => void;
+  /** The action waiting for confirmation. */
+  readonly pending?: MailManagementMessageAction;
+  readonly confirm: () => void;
+  readonly cancel: () => void;
   readonly error?: string;
   readonly messages: MailLogPage<MailMessageSummary>;
   readonly notice?: string;
@@ -46,6 +63,15 @@ export interface MailTeamState {
   readonly open?: MailMessageSummary;
   readonly setOpen: (message: MailMessageSummary | undefined) => void;
 }
+
+export type MailTeamReadState = '' | 'unread' | 'read';
+export type MailTeamFolder = '' | 'inbox' | 'sent';
+
+/** Actions that change what members see in their own mailboxes, confirmed first. */
+const CONFIRMED_ACTIONS: ReadonlySet<MailManagementMessageAction> = new Set([
+  'markRead',
+  'archive',
+]);
 
 /** Loads Team mail and manages its search, selection, and permitted batch actions. */
 export function useMailTeam(
@@ -59,6 +85,10 @@ export function useMailTeam(
   const [accountId, setAccountId] = useState('');
   const [participantInput, setParticipantInput] = useState('');
   const [queryInput, setQueryInput] = useState(initialQuery);
+  const [readState, setReadState] = useState<MailTeamReadState>('');
+  const [starredOnly, setStarredOnly] = useState(false);
+  const [folder, setFolder] = useState<MailTeamFolder>('');
+  const [pending, setPending] = useState<MailManagementMessageAction>();
   const [filters, setFilters] = useState(() => ({
     participant: '',
     q: initialQuery.trim(),
@@ -123,8 +153,11 @@ export function useMailTeam(
         ...(accountId ? { accountId } : {}),
         ...(filters.participant ? { participant: filters.participant } : {}),
         ...(filters.q ? { q: filters.q } : {}),
+        ...(readState ? { unread: readState === 'unread' } : {}),
+        ...(starredOnly ? { starred: true } : {}),
+        ...(folder ? { folderId: MAIL_VIRTUAL_FOLDER_IDS[folder] } : {}),
       }),
-    [accountId, filters, mail, userId],
+    [accountId, filters, folder, mail, readState, starredOnly, userId],
   );
   const messages = useMailLogPage(load);
   const key = (message: MailMessageSummary) =>
@@ -133,8 +166,37 @@ export function useMailTeam(
     messages.items.length > 0 &&
     messages.items.every((message) => selected.has(key(message)));
 
+  const participantInvalid =
+    participantInput.trim() !== '' &&
+    !parseMailParticipant(participantInput.trim());
+  const filtered = Boolean(
+    userId ||
+    accountId ||
+    participantInput.trim() ||
+    queryInput.trim() ||
+    readState ||
+    starredOnly ||
+    folder,
+  );
+  const resetFilters = (): void => {
+    setUserId('');
+    setAccountId('');
+    setParticipantInput('');
+    setQueryInput('');
+    setReadState('');
+    setStarredOnly(false);
+    setFolder('');
+    setFilters({ participant: '', q: '' });
+    setSelected(new Set());
+  };
+
   const apply = (action: MailManagementMessageAction): void => {
     if (!canProcess) return;
+    if (CONFIRMED_ACTIONS.has(action) && pending !== action) {
+      setPending(action);
+      return;
+    }
+    setPending(undefined);
     const items = messages.items
       .filter((message) => selected.has(key(message)))
       .map((message) => ({
@@ -183,11 +245,25 @@ export function useMailTeam(
     setAccountId,
     participantInput,
     setParticipantInput,
+    participantInvalid,
     queryInput,
     setQueryInput,
+    readState,
+    setReadState,
+    starredOnly,
+    setStarredOnly,
+    folder,
+    setFolder,
+    filtered,
+    resetFilters,
     busy,
     selected,
     apply,
+    pending,
+    confirm: () => {
+      if (pending) apply(pending);
+    },
+    cancel: () => setPending(undefined),
     error,
     messages,
     notice,
