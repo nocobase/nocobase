@@ -18,7 +18,6 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { useApiClient } from '@nocobase/app-client';
 import { useHref, useLocation, useNavigate } from 'react-router';
 
 import type {
@@ -55,7 +54,7 @@ import {
   type ChatScopedConversation,
 } from './panel-state.js';
 import { readLastAgent, rememberLastAgent } from './agent-mode.js';
-import { ChatApi } from './api.js';
+import type { ChatApi } from './api.js';
 import { ChatClientProvider } from './controller.js';
 import { useChatRealtime } from './use-chat.js';
 
@@ -317,8 +316,8 @@ export function ChatProvider({
 }): ReactElement {
   const location = useLocation();
   const navigate = useNavigate();
-  const host = useApiClient();
-  const api = useMemo(() => new ChatApi(host), [host]);
+  // The chat controller's API, which `ChatClientProvider` below hands up.
+  const apiRef = useRef<ChatApi | null>(null);
   const [state, setState] = useState<ChatPanelState>(() => readPanelState());
   const stateRef = useRef(state);
   useLayoutEffect(() => {
@@ -450,6 +449,12 @@ export function ChatProvider({
     (options: OpenScopedChatOptions): Promise<void> => {
       const { scope, subject, ...open } = options;
       const run = async (): Promise<void> => {
+        const api = apiRef.current;
+        // No chat client (the panel is not offered): the panel opens as it would without a scope.
+        if (!api) {
+          openChat({ ...open, conversationId: null });
+          return;
+        }
         const current = stateRef.current;
         const scoped =
           current.scoped &&
@@ -501,7 +506,7 @@ export function ChatProvider({
       scopedQueueRef.current = result.catch(() => undefined);
       return result;
     },
-    [api, openChat],
+    [openChat],
   );
 
   const closeChat = useCallback(() => {
@@ -737,7 +742,7 @@ export function ChatProvider({
             )
           }
         >
-          <ChatClientProvider>
+          <ChatClientProvider apiRef={apiRef}>
             <ChatRealtime enabled={available} />
             {children}
           </ChatClientProvider>
