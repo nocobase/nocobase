@@ -13,13 +13,11 @@ import type { Database, Transaction } from '@nocobase/database';
 import type { RoleResourceModel } from '../model/RoleResourceModel';
 import type { RoleResourceActionModel } from '../model/RoleResourceActionModel';
 
-// Copy only permission links. Users and departments belong to the original role.
+// Leave button and custom request assignments on the original role.
 const permissionLinks = {
   rolesUischemas: 'uiSchemaXUid',
   rolesDesktopRoutes: 'desktopRouteId',
   rolesMobileRoutes: 'mobileRouteId',
-  uiButtonSchemasRoles: 'uid',
-  customRequestsRoles: 'customRequestKey',
   rolesAiEmployees: 'aiEmployee',
   rolesAiKnowledgeBases: 'knowledgeBaseKey',
 };

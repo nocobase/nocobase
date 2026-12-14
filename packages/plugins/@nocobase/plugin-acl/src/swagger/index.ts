@@ -88,7 +88,7 @@ export default {
         tags: ['roles'],
         summary: 'Duplicate a role with its permissions',
         description:
-          'Copies permissions from the role identified by filterByTk. The new role has no members and is not the default role.',
+          'Copies permissions from the role identified by filterByTk, excluding button and custom request assignments. The new role has no members and is not the default role.',
         parameters: [{ $ref: '#/components/parameters/RoleNameQuery' }],
         requestBody: {
           required: true,

@@ -54,7 +54,6 @@ describe('roles:duplicate', () => {
     await db.getRepository('rolesAiEmployees').destroy({ filter: { roleName: 'source' } });
     const mobile = await db.getRepository('mobileRoutes').create({ values: { type: 'page', title: 'Mobile' } });
     const page = await db.getRepository('desktopRoutes').create({ values: { type: 'page', title: 'Reports' } });
-    await db.getRepository('uiButtonSchemasRoles').create({ values: { uid: 'button', roleName: 'source' } });
     const response = await admin.resource('roles').duplicate({
       filterByTk: 'source',
       values: { ...values, default: true, users: [user.id], snippets: ['pm.*'] },
@@ -83,9 +82,6 @@ describe('roles:duplicate', () => {
         .getRepository('rolesDesktopRoutes')
         .count({ filter: { roleName: values.name, desktopRouteId: page.id } }),
     ).toBe(1);
-    expect(
-      await db.getRepository('uiButtonSchemasRoles').count({ filter: { roleName: values.name, uid: 'button' } }),
-    ).toBe(1);
     expect(await db.getRepository('rolesAiEmployees').count({ filter: { roleName: values.name } })).toBe(0);
     const copy = app.acl.getRole(values.name);
     expect(copy.snippets).toEqual(new Set(snippets));
@@ -100,6 +96,21 @@ describe('roles:duplicate', () => {
     });
     expect(copy.getResource('orders').getAction('view')).toMatchObject({ fields: ['title'] });
     expect(app.acl.getRole('source').getResource('orders').getAction('view')).toMatchObject({ fields: ['id'] });
+  });
+
+  it('leaves button and custom request assignments on the source role only', async () => {
+    const { db } = app;
+    const buttons = db.getRepository('uiButtonSchemasRoles');
+    const requests = db.getRepository('customRequestsRoles');
+    await buttons.create({ values: { uid: 'button', roleName: 'member' } });
+    await requests.create({ values: { customRequestKey: 'request', roleName: 'member' } });
+
+    const response = await admin.resource('roles').duplicate({ filterByTk: 'member', values });
+    expect(response.status).toBe(200);
+    expect(await buttons.count({ filter: { roleName: values.name } })).toBe(0);
+    expect(await requests.count({ filter: { roleName: values.name } })).toBe(0);
+    expect(await buttons.count({ filter: { roleName: 'member', uid: 'button' } })).toBe(1);
+    expect(await requests.count({ filter: { roleName: 'member', customRequestKey: 'request' } })).toBe(1);
   });
 
   it('copies optional knowledge base grants and accepts the same hyphenated UIDs as role creation', async () => {
