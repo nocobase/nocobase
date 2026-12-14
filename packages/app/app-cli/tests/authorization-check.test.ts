@@ -112,6 +112,50 @@ it('accepts a Skill-only plugin without treating an empty source directory as a 
   ]);
 });
 
+it('resolves template pages and shared translations while reporting only the selected plugin', () => {
+  const plugin = 'packages/plugins/store';
+  write('pnpm-workspace.yaml', 'packages: ["packages/*/*"]');
+  write('packages/templates/shop/server/plugins.ts', 'export default [];');
+  write(
+    'packages/templates/shop/client/routes.ts',
+    "defineSystemSettingsRoutes([{componentLoader,authz:pageAccess('catalog')}]);",
+  );
+  write('packages/plugins/labels/package.json', '{"name":"labels"}');
+  write(
+    'packages/plugins/labels/client/locales/en-US.ts',
+    "import labels from './settings-en-US.js'; export default {...labels};",
+  );
+  write(
+    'packages/plugins/labels/client/locales/settings-en-US.ts',
+    "export default {label:'Inventory'};",
+  );
+  write(
+    'packages/plugins/labels/client/locales/zh-CN.ts',
+    "export default {label:'库存'};",
+  );
+  write(
+    'packages/plugins/labels/server/bad.ts',
+    "authz.guard(pageAccess('catalog'));",
+  );
+  write(plugin + '/package.json', '{"name":"store"}');
+  write(
+    plugin + '/server/provider.ts',
+    "authz.resources.define({id:'items',surface:'settings',title:{ns:'labels',key:'label'},usedOn:['catalog'],actions:{}});",
+  );
+  const target = path.join(root, plugin);
+  expect(checkAuthorization(target)).toEqual([]);
+  write(
+    plugin + '/server/routes.ts',
+    "ctx.require(actionAccess('items','bad'));",
+  );
+  expect(checkAuthorization(target)).toEqual([
+    expect.objectContaining({
+      file: path.normalize('server/routes.ts'),
+      code: 'UNKNOWN_ACTION',
+    }),
+  ]);
+});
+
 it('scans workspace plugins even when the template does not import them', () => {
   write('packages/templates/shop/server/plugins.ts', 'export default [];');
   write('packages/plugins/catalog/package.json', '{"name":"catalog"}');

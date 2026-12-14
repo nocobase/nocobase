@@ -17,6 +17,7 @@ export interface AuthorizationProblem {
   message: string;
 }
 interface Unit {
+  contextOnly: boolean;
   packageName: string;
   source: Source;
   relative: string;
@@ -108,6 +109,7 @@ class Catalog {
     this.root = root;
   }
   report({ unit, node }: Site, code: string, message: string): void {
+    if (unit.contextOnly) return;
     this.problems.push({
       file: path.relative(this.root, unit.source.file),
       line: node.loc?.start.line ?? 1,
@@ -589,8 +591,36 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
         ['node_modules', 'dist', 'tests', 'skills'].includes(path.basename(p)),
     }))
       roots.add(path.dirname(path.join(app, file)));
+  // A workspace plugin can use a page mounted by its host and label keys from
+  // another plugin. Load only that supporting client context for a scoped check.
+  const workspace = path.resolve(root, '../../..');
+  const pluginTarget =
+    path.dirname(root) === path.join(workspace, 'packages', 'plugins') &&
+    existsSync(path.join(root, 'package.json')) &&
+    existsSync(path.join(workspace, 'pnpm-workspace.yaml'));
+  const context = new Map<string, string[]>();
+  if (pluginTarget) {
+    for (const file of globSync('packages/templates/*/server/plugins.ts', {
+      cwd: workspace,
+    })) {
+      const dir = path.dirname(path.dirname(path.join(workspace, file)));
+      context.set(dir, ['client/**/*.{ts,tsx,js,jsx}']);
+    }
+    for (const file of globSync('packages/plugins/*/package.json', {
+      cwd: workspace,
+    })) {
+      const dir = path.dirname(path.join(workspace, file));
+      if (!roots.has(dir))
+        context.set(dir, [
+          '{client/locales,locales}/**/*{en-US,zh-CN}.{ts,js}',
+        ]);
+    }
+    for (const dir of context.keys()) roots.add(dir);
+  }
   for (const dir of roots) {
-    for (const entry of ['client/plugins.ts', 'server/plugins.ts']) {
+    for (const entry of context.has(dir)
+      ? []
+      : ['client/plugins.ts', 'server/plugins.ts']) {
       const file = path.join(dir, entry);
       if (!existsSync(file)) continue;
       for (const statement of parse(readFileSync(file, 'utf8'), {
@@ -640,7 +670,7 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
         if (existsSync(location)) roots.add(realpathSync(location));
       }
     for (const file of globSync(
-      [
+      context.get(dir) ?? [
         '{client,server,shared,locales,database}/**/*.{ts,tsx,js,jsx}',
         '*.{ts,js}',
       ],
@@ -662,7 +692,12 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
       const key = relative.replace(/\.[jt]sx?$/, '');
       modules.set(path.join(dir, key), source);
       modules.set(packageName + '/' + key, source);
-      units.push({ source, relative, packageName });
+      units.push({
+        source,
+        relative,
+        packageName,
+        contextOnly: context.has(dir),
+      });
     }
   }
   for (const unit of units) {
@@ -687,7 +722,7 @@ export function checkAuthorization(root: string): AuthorizationProblem[] {
   for (const unit of units)
     if (!unit.relative.includes('locales/')) scan(unit, catalog);
   catalog.validate();
-  if (!units.length && !skillOnlyPlugin)
+  if (!skillOnlyPlugin && !units.some((unit) => !unit.contextOnly))
     throw new Error('No application or plugin sources found.');
   return catalog.problems;
 }
