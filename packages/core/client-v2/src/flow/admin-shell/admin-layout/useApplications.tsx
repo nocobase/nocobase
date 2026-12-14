@@ -28,6 +28,7 @@ function getErrorStatus(error: unknown) {
 export const useApplications = (adminLayoutModel?: AdminLayoutModel) => {
   const app = useApp();
   const loadAppList = app.apps.loadAppList;
+  const flowSettingsEnabled = adminLayoutModel?.flowEngine.context.flowSettingsEnabled;
   const [legacyAppList, setLegacyAppList] = React.useState<AppListProps>([]);
   const [appSwitcherModel, setAppSwitcherModel] = React.useState<AppSwitcherActionPanelModel>();
 
@@ -42,19 +43,25 @@ export const useApplications = (adminLayoutModel?: AdminLayoutModel) => {
 
     const load = async () => {
       try {
-        const model = await adminLayoutModel.flowEngine.loadOrCreateModel<AppSwitcherActionPanelModel>({
+        const { flowEngine } = adminLayoutModel;
+        const options = {
           uid: APP_SWITCHER_ACTION_PANEL_MODEL_UID,
           use: 'AppSwitcherActionPanelModel',
           parentId: adminLayoutModel.uid,
           subKey: 'appSwitcher',
           subType: 'object',
-        });
-        if (canceled || !model) {
+        };
+        const model =
+          flowEngine.getModel<AppSwitcherActionPanelModel>(options.uid) ??
+          (flowSettingsEnabled
+            ? await flowEngine.loadOrCreateModel<AppSwitcherActionPanelModel>(options)
+            : await flowEngine.loadModel<AppSwitcherActionPanelModel>(options));
+        if (canceled) {
           return;
         }
-        model.context.addDelegate(adminLayoutModel.context);
-        modelWithLayoutContext = model;
-        setAppSwitcherModel(model);
+        model?.context.addDelegate(adminLayoutModel.context);
+        modelWithLayoutContext = model ?? undefined;
+        setAppSwitcherModel(modelWithLayoutContext);
       } catch (error) {
         if (canceled) {
           return;
@@ -71,7 +78,7 @@ export const useApplications = (adminLayoutModel?: AdminLayoutModel) => {
       canceled = true;
       modelWithLayoutContext?.context.removeDelegate(adminLayoutModel.context);
     };
-  }, [adminLayoutModel]);
+  }, [adminLayoutModel, flowSettingsEnabled]);
 
   React.useEffect(() => {
     let canceled = false;
@@ -106,8 +113,7 @@ export const useApplications = (adminLayoutModel?: AdminLayoutModel) => {
     };
   }, [adminLayoutModel, app, loadAppList]);
 
-  const shouldRenderConfiguredSwitcher =
-    !!appSwitcherModel && (appSwitcherModel.hasActions() || app.flowEngine.context.flowSettingsEnabled);
+  const shouldRenderConfiguredSwitcher = !!appSwitcherModel && (appSwitcherModel.hasActions() || flowSettingsEnabled);
 
   return {
     Component: app.apps.Component,
