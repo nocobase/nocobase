@@ -43,7 +43,7 @@ import {
 import { ScopeBadge } from './permission-check-scope.js';
 import { usePermissionEditorLabels } from './permission-editor-labels.js';
 import type { PermissionWorkspace } from './permissions-model.js';
-import { roleTabModule } from './role-tab-module.js';
+import { forgetFailedRoleTabModule, roleTabModule } from './role-tab-module.js';
 import { SettingsError, SettingsLoading } from './shared.js';
 
 /**
@@ -387,7 +387,16 @@ function ExtensionTabView({
   );
   const module = useLoad(useCallback(() => roleTabModule(tab.tab), [tab.tab]));
   if (module.error)
-    return <SettingsError error={module.error} retry={module.retry} />;
+    return (
+      <SettingsError
+        error={module.error}
+        retry={() => {
+          // Only a retry asked for here loads it again; the role editor keeps showing its first failure.
+          forgetFailedRoleTabModule(tab.tab);
+          module.retry();
+        }}
+      />
+    );
   if (!module.data) return <SettingsLoading />;
   return createElement(module.data.default, {
     target: credential ? 'apiKey' : 'role',
