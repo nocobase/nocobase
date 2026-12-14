@@ -1,5 +1,12 @@
 # @nocobase/create-plugin
 
+## 0.1.0-beta.31
+
+### Patch Changes
+
+- 6a82c68: Check local plugin and portal pages during application and plugin lint, and flag hand-written record lists, status badges and forms with links to the matching examples.
+- 9fcbd08: Use separate browser page grants and server action policies in plugin examples and scaffolding. Mark legacy permission registration APIs as deprecated.
+
 ## 0.1.0-beta.30
 
 ### Patch Changes

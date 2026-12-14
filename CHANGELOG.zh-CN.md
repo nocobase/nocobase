@@ -2,6 +2,109 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-14.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-14.1)
+
+### 🎉 新特性
+
+- **[认证]**
+  - 支持使用 LDAP 或 Microsoft Active Directory 域账号登录，首次登录自动创建用户，并可将目录组映射为权限集。 ([#11914](https://github.com/nocobase/nocobase/pull/11914))
+  - 新增登录方式的插件可以通过受支持的认证接口，在自己的数据库事务中创建、关联和锁定用户与账号，并照常执行认证钩子。 ([#12052](https://github.com/nocobase/nocobase/pull/12052))
+  - 身份认证设置页的「登录页显示什么」会以配置的名称列出 LDAP 等登录方式，并标出已启用但应用登录页未显示的方式。 ([#12054](https://github.com/nocobase/nocobase/pull/12054))
+  - LDAP 登录可以向要求客户端证书的目录（如 Google Workspace 安全 LDAP）出示客户端证书。 ([#12057](https://github.com/nocobase/nocobase/pull/12057))
+- **[用户]**
+  - 用户管理现在可以邀请用户并管理未接受的邀请、重置密码和删除用户，列表显示用户名和创建时间并支持排序、刷新和手机卡片视图，操作被拒绝时会说明具体原因。 ([#12009](https://github.com/nocobase/nocobase/pull/12009))
+  - 服务端插件可以订阅账号停用、启用和删除事件，事件在事务提交后发出。 ([#12015](https://github.com/nocobase/nocobase/pull/12015))
+- **[Agent]**
+  - 用量页现将 Chat Agent 对话与 Coding Agent 运行一并统计。删除模型服务或对话后，历史用量仍然保留。所有模型均可设置缓存单价、币种和备注，多人同时改价也不会互相覆盖。 ([#12012](https://github.com/nocobase/nocobase/pull/12012))
+  - 业务页面可以在自己的业务范围内打开 Agent 面板，并显示专属的说明和示例；再次打开时会复用空白或正在进行的会话，不再在历史中堆积未命名对话。 ([#12090](https://github.com/nocobase/nocobase/pull/12090))
+- **[应用模板]**
+  - 可在 `config.yml` 中配置系统设置入口的位置（侧栏、右上角或隐藏），用自己的 Logo、图标和侧栏页脚完成品牌定制，并可在设置菜单中通过搜索框和可折叠分组更快找到设置项。 ([#12013](https://github.com/nocobase/nocobase/pull/12013))
+  - 可配置设置菜单的分组方式（可折叠、分组或子菜单）和侧边栏样式（贴边、浮动或内嵌），设置搜索框固定在菜单上方。 ([#12043](https://github.com/nocobase/nocobase/pull/12043))
+- **[配置]**
+  - 插件现在可以通过注册表扩展自定义运行时配置存储后端并由 `config.store.type` 选择，同时移除内置的 `file` 配置存储。 ([#12019](https://github.com/nocobase/nocobase/pull/12019))
+  - 新增「系统设置 › 应用配置」页面：查看所有运行时配置及其来源，预检后在线修改并恢复默认值，重启实例，并查看各实例的同步状态。 ([#12071](https://github.com/nocobase/nocobase/pull/12071))
+  - 管理员可通过配置 API 或命令行新增、替换和重置命名邮件发送器、通知通道及邮件提供商，凭据在运行时配置存储中加密保存。 ([#12082](https://github.com/nocobase/nocobase/pull/12082))
+  - 管理员可通过配置接口查看命名条目组，并管理本地文件系统、S3 和阿里云 OSS 磁盘。 ([#12091](https://github.com/nocobase/nocobase/pull/12091))
+  - 应用配置按配置段组织并支持跨段搜索，管理员可在页面上添加、编辑、替换和删除邮箱服务商、系统发信方、通知渠道和存储磁盘。 ([#12092](https://github.com/nocobase/nocobase/pull/12092))
+  - 应用配置为界面与外观（含实时预览）、邮箱（含 OAuth 回调地址）、文件存储（可设为默认磁盘并测试连通性）和通知渠道提供专属面板，邮件、文件存储和通知设置页可直接跳转到对应配置。 ([#12101](https://github.com/nocobase/nocobase/pull/12101))
+- **[命令行]** 配置命令会自动选择写入目标、报告被覆盖的写入，并支持经过校验的 JSON 批量修改。 ([#12031](https://github.com/nocobase/nocobase/pull/12031))
+- **[通知]** 新应用默认启用浏览器推送，并支持部署在 /main 等子路径下；过长的消息会自动截短而不再发送失败，每人最多 20 台设备，退出登录时会清理当前浏览器。 ([#12051](https://github.com/nocobase/nocobase/pull/12051))
+- **[应用托管]** Host 管理端可以结合非活跃版本和持续的内存压力判断回收时机，并在恢复应用时保留正常运行的实例。 ([#12072](https://github.com/nocobase/nocobase/pull/12072))
+- **[权限]**
+  - 页面可凭多项权限中的任意一项打开，API 密钥和应用内智能体无法再使用页面权限。 ([#12077](https://github.com/nocobase/nocobase/pull/12077))
+  - 角色编辑器将权限草稿与成员分开，按插件声明列出页面访问、业务操作和系统设置，并可撤销它自动做出的联动修改。 ([#12085](https://github.com/nocobase/nocobase/pull/12085))
+  - 运行 `nocobase authorization check`，可在启动应用前发现页面权限与操作权限配置中的问题。 ([#12110](https://github.com/nocobase/nocobase/pull/12110))
+
+### 🚀 优化
+
+- **[Agent]**
+  - Agent 侧边面板与"我的对话"不再同时显示同一会话，"在侧栏中打开"会保持面板展开，面板可拖拽调整宽度；"我的对话"全宽显示并支持搜索、筛选和行内操作；个人设置 › Agent 新增运行环境偏好，用量与运行环境展示更清晰。 ([#12008](https://github.com/nocobase/nocobase/pull/12008))
+  - Agent 设置现可分别授权业务、多门户和系统操作，个人页面只显示本人数据。 ([#12086](https://github.com/nocobase/nocobase/pull/12086))
+- **[应用模板]**
+  - 个人设置中的偏好设置提供可搜索的语言列表以及颜色模式和主题预览，颜色模式和主题现在随账号同步到其他浏览器和标签页。 ([#12010](https://github.com/nocobase/nocobase/pull/12010))
+  - 首页的内置能力卡片改为直接打开对应功能页面，并且只显示当前用户能使用的能力。 ([#12017](https://github.com/nocobase/nocobase/pull/12017))
+- **[通知]**
+  - 站内信改为铺满内容区的双栏工作台，列表顶部为待处理、未读、全部页签和一个类型下拉；顶栏气泡加载失败时可重试，“全部标为已读”失败时会提示。 ([#12014](https://github.com/nocobase/nocobase/pull/12014))
+  - 个人通知设置会显示你的接收方式，每个开关单独保存，不再显示未使用的渠道列，适配手机屏幕，并在此浏览器无法接收推送时给出明确说明。 ([#12026](https://github.com/nocobase/nocobase/pull/12026))
+  - 系统设置 › 通知以只读方式展示渠道及其配置问题并提供 config.yml 配置指引，通知类型按消息族分列并支持文案实时预览，发送记录改为按页码分页。 ([#12028](https://github.com/nocobase/nocobase/pull/12028))
+- **[认证]** 身份认证设置页可以继续添加登录提供方，隐藏插件内部使用的提供方，向导页的面包屑经过「身份认证」；账号与安全页在解绑和退出其他设备前确认，加载和失败时如实提示；插件文案已翻译为全部语言。 ([#12016](https://github.com/nocobase/nocobase/pull/12016))
+- **[邮件]**
+  - 邮件里的下拉列表改用与应用其他位置一致的选择器，邮件页的筛选条件收进一行。 ([#12018](https://github.com/nocobase/nocobase/pull/12018))
+  - 邮箱接入页面改为只读展示服务商和运行配置，标出需关注的问题并说明如何修改；账号可按全部状态筛选并分页，日志时间窗口翻页不变，重试或取消成员任务前会先确认。 ([#12089](https://github.com/nocobase/nocobase/pull/12089))
+  - 个人设置 › 邮箱账号仅对有邮件权限的成员显示，未保存的签名、模板和标签在离开前会二次确认，连接账号、搜索与编辑签名、模板和链接在桌面和手机上都更顺手。 ([#12097](https://github.com/nocobase/nocobase/pull/12097))
+  - 邮件工作台新增批量操作、悬停快捷操作、筛选浮层、侧栏计数和分页浏览；团队邮件新增已读、文件夹和星标筛选、操作确认、窄屏卡片列表，以及可下载附件、可切换上一封/下一封的详情抽屉。签名和模板中的图片改为以内联附件发送，Gmail 等邮件客户端可以正常显示。 ([#12098](https://github.com/nocobase/nocobase/pull/12098))
+- **[配置]**
+  - 用一条命令确认配置写入目标和版本号，按配置段查找设置，并在修改失败时获得修复指引。 ([#12030](https://github.com/nocobase/nocobase/pull/12030))
+  - 管理员现在可以在应用配置页面在线实时编辑客户端布局、Logo 变体和侧边栏页脚配置，并提供多语言说明及由服务端枚举驱动的默认配色与主题下拉选择。 ([#12084](https://github.com/nocobase/nocobase/pull/12084))
+- **[验证码]** 新建应用不再预装身份验证插件；需要验证码或二次验证时请按需安装。 ([#12033](https://github.com/nocobase/nocobase/pull/12033))
+- **[数据库浏览器]** 系统设置中的「数据库」页面现可查看表注释、字段描述、默认值与属性、索引、约束和视图 SQL，新增按需加载的物理结构视图与刷新按钮，侧栏或 Agent 面板展开时字段表不再错位，并能准确说明数据库错误，不再一律提示数据库不可达。 ([#12034](https://github.com/nocobase/nocobase/pull/12034))
+- **[服务端]**
+  - 独立服务代理可以连接插件校验过的地址，同时仍按原主机名校验 HTTPS 证书。 ([#12038](https://github.com/nocobase/nocobase/pull/12038))
+  - 管理员可以直接设置尚未赋值的运行时配置项，并通过命令行查出插件缺少的配置段。 ([#12075](https://github.com/nocobase/nocobase/pull/12075))
+- **[客户端]**
+  - 弹层可以在当前地址写入浏览器历史条目，用返回即可关闭，不会弹出页面的未保存修改确认。 ([#12039](https://github.com/nocobase/nocobase/pull/12039))
+  - 插件开发者可以统一注册应用配置表单，并在客户端关闭时自动注销。 ([#12114](https://github.com/nocobase/nocobase/pull/12114))
+- **[Skills]** 应用、本地插件和门户的 lint 现在会提示手写的业务列表、状态标签和表单。 ([#12042](https://github.com/nocobase/nocobase/pull/12042))
+- **[API 密钥]**
+  - 现在可以显式授予个人和系统 API 密钥只读访问用户目录的权限，账号变更仍仅限人工登录后操作。 ([#12053](https://github.com/nocobase/nocobase/pull/12053))
+  - API 密钥权限编辑器与角色编辑器保持一致：页面访问和仅限登录人的操作不再列出，改在折叠清单中说明；系统密钥也提供「只读」和「清空」快捷设置。 ([#12088](https://github.com/nocobase/nocobase/pull/12088))
+- **[文件]** 设置页面可在保存前按存储驱动的同一套规则校验文件存储磁盘配置。 ([#12058](https://github.com/nocobase/nocobase/pull/12058))
+- **[用户]** 管理员可以分别设置用户管理页面的访问权限和各角色可查看或管理的账号范围，并可显式授予 API 密钥用户目录只读权限。 ([#12078](https://github.com/nocobase/nocobase/pull/12078))
+- **[权限]**
+  - 管理员可在数据规则中选择指定记录，在默认访问覆盖较窄的角色范围时看到提醒，且仅能通过登录会话管理规则。 ([#12081](https://github.com/nocobase/nocobase/pull/12081))
+  - 管理员可以分别授予设置页面访问权限和接口操作权限，智能体只能提议修改知识库内容。 ([#12083](https://github.com/nocobase/nocobase/pull/12083))
+  - 角色与 API 密钥权限编辑器更简洁：去掉各类计数，统一可折叠分组，「查看」与其他操作并列，系统设置改用「进入页面」开关和对齐的操作网格，并适配窄屏。 ([#12096](https://github.com/nocobase/nocobase/pull/12096))
+  - 新建角色改为与其他角色操作一致的弹窗，角色成员改为与权限并列的标签页，以简洁表格展示并显示成员邮箱，手机上显示为卡片。 ([#12103](https://github.com/nocobase/nocobase/pull/12103))
+  - 权限检查改为按角色编辑器相同的标签页展示成员或 API 密钥的实际权限，说明数据范围的记录来源，标出打开为空的页面和没有可用页面的操作，并新增配置健康检查，列出已失效的授权和页面。 ([#12105](https://github.com/nocobase/nocobase/pull/12105))
+
+### 🐛 修复
+
+- **[应用基础]** 插件设置页为每条命令提供独立的复制按钮，复制更新或修复命令不会再连带停用插件，并会说明插件暂时无法停用的原因。 ([#12007](https://github.com/nocobase/nocobase/pull/12007))
+- **[认证]**
+  - 身份认证设置页的「登录页显示什么」现在会列出其他插件加到登录页的登录方式，例如平台单点登录。 ([#12023](https://github.com/nocobase/nocobase/pull/12023))
+  - LDAP 登录会精确比较用户组 DN，拒绝无法生效的配置重载和与其他登录方式重复的 provider id，连接测试还会报告有歧义的用户组映射和拒绝简单绑定的目录。 ([#12055](https://github.com/nocobase/nocobase/pull/12055))
+- **[应用模板]**
+  - 系统设置菜单默认展开所有分组，切换设置页面时保持你折叠或展开的分组状态。 ([#12025](https://github.com/nocobase/nocobase/pull/12025))
+  - 设置菜单使用 submenu 样式时，过长的分类名改为单行省略显示，不再折行挤到下一项。 ([#12045](https://github.com/nocobase/nocobase/pull/12045))
+  - 新建应用的系统设置中不再出现空的流程管理页面，设置模块会在标题下显示说明，列表的自定义空状态不再多出一段空白。 ([#12063](https://github.com/nocobase/nocobase/pull/12063))
+- **[Agent]**
+  - 在线 Agent 会保留当前页面选定的技能，并在达到单轮步数上限时说明原因。 ([#12029](https://github.com/nocobase/nocobase/pull/12029))
+  - 修复 AI 系统设置各页：操作按实际权限显示，可重新设置团队默认 Agent，模型服务与运行环境设置不再丢失输入，技能草稿不再被静默清空，模型服务、运行环境和技能列表支持搜索、筛选与分页。 ([#12035](https://github.com/nocobase/nocobase/pull/12035))
+- **[通知]**
+  - 切换标签页或窗口时，站内信角标不再重新请求未读数；新消息到达时角标即时更新。 ([#12046](https://github.com/nocobase/nocobase/pull/12046))
+  - 自定义名称的通知渠道不再泄露 Webhook 令牌及短信、邮件凭据；同时发送超过四封邮件时不再丢信，并复用 SMTP 连接；飞书、钉钉与短信发送能正确处理 Markdown、限流和服务商错误。 ([#12049](https://github.com/nocobase/nocobase/pull/12049))
+  - 发送记录对收件人邮箱和手机号脱敏、不再保存或显示服务商的原始错误文本，敏感通知操作按用户限流；投递在执行实例丢失租约或所有渠道停用时不再重复发送或一直挂起。 ([#12050](https://github.com/nocobase/nocobase/pull/12050))
+- **[文件]**
+  - 文件存储不再返回上传位置之外的文件，所有存储文件都以下载方式打开而不会在浏览器中渲染，上传遵循各存储盘的文件大小上限；新建应用不再出现空 S3 存储盘告警，默认存储盘配置有误时应用也能正常启动。 ([#12048](https://github.com/nocobase/nocobase/pull/12048))
+  - 文件存储设置页的表格适配屏幕宽度；刷新失败时保留已加载的数据；可在列表中检查单个或全部磁盘；显示 OSS 自定义域名、可复制的完整配置示例以及检查失败后残留的文件，并修正了各界面语言的文案。 ([#12061](https://github.com/nocobase/nocobase/pull/12061))
+- **[审计]** 审计日志现在会对配置变更脱敏、在门户路由上记录角色、保留状态码和国家代码等业务字段并隐藏更多凭据，同时记录写入失败和被丢弃的事件。 ([#12056](https://github.com/nocobase/nocobase/pull/12056))
+- **[命令行]** 开发者可以在源码工作区的应用目录外执行插件移除命令，文件存储页面的类型检查也不会再引入服务端类型。 ([#12070](https://github.com/nocobase/nocobase/pull/12070))
+- **[Agent 运行器]** 即使服务商返回 HTTP 429，执行机也能将用量已达上限的提示识别为额度用完。 ([#12076](https://github.com/nocobase/nocobase/pull/12076))
+- **[配置]**
+  - 管理员现在可以通过开关和数字框编辑自动登录和模型令牌上限，并查看哪些改动需要重启才能生效。 ([#12079](https://github.com/nocobase/nocobase/pull/12079))
+  - 即使环境变量设置了 config.yml 发信方的某个字段，也可以在线切换其类型；配置页会把发信方错误标在具体字段上，默认发信方显示为下拉选择，引用的分组为空时给出添加指引。 ([#12100](https://github.com/nocobase/nocobase/pull/12100))
+- **[邮件]** 无需邮件页面权限即可在个人设置中绑定自己的邮箱，管理员还可单独授予发信和团队邮件处理权限。 ([#12080](https://github.com/nocobase/nocobase/pull/12080))
+
 ## [nocobase-v3-beta/2026-12-11.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-11.1)
 
 ### 🎉 新特性

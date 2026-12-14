@@ -1,5 +1,34 @@
 # @nocobase/app-host
 
+## 0.1.0-beta.32
+
+### Patch Changes
+
+- 1ed6a72: Expose managed Host memory rotation decisions, process identity and inactive revision counts, and support targeted recovery without evicting running applications.
+- Updated dependencies [585f28e]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [8433b9a]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [585f28e]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/config@0.1.0-beta.6
+  - @nocobase/drive@0.1.0-beta.11
+
 ## 0.1.0-beta.31
 
 ### Minor Changes
