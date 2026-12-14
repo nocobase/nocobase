@@ -163,12 +163,17 @@ const pagesEsES: MailPagesResource = {
           '{{count}} cuenta necesita volver a autorizarse y no sincronizará ni enviará hasta que su miembro la vuelva a conectar',
         reauthorization_other:
           '{{count}} cuentas necesitan volver a autorizarse y no sincronizarán ni enviarán hasta que sus miembros las vuelvan a conectar',
+        reauthorization_many:
+          '{{count}} cuentas necesitan volver a autorizarse y no sincronizarán ni enviarán hasta que sus miembros las vuelvan a conectar',
         syncFailures_one:
           '{{count}} sincronización falló en las últimas 24 horas',
         syncFailures_other:
           '{{count}} sincronizaciones fallaron en las últimas 24 horas',
+        syncFailures_many:
+          '{{count}} sincronizaciones fallaron en las últimas 24 horas',
         sendFailures_one: '{{count}} envío falló en las últimas 24 horas',
         sendFailures_other: '{{count}} envíos fallaron en las últimas 24 horas',
+        sendFailures_many: '{{count}} envíos fallaron en las últimas 24 horas',
         separator: '; ',
         join: '{{items}}.',
         showAccounts: 'Ver cuentas',
@@ -182,9 +187,13 @@ const pagesEsES: MailPagesResource = {
           '{{count}} cuenta necesita que su miembro la vuelva a autorizar.',
         reauthorization_other:
           '{{count}} cuentas necesitan que sus miembros las vuelvan a autorizar.',
+        reauthorization_many:
+          '{{count}} cuentas necesitan que sus miembros las vuelvan a autorizar.',
         disabledWithAccounts_one:
           'Desactivado; {{count}} cuenta conectada dejó de sincronizar y enviar.',
         disabledWithAccounts_other:
+          'Desactivado; {{count}} cuentas conectadas dejaron de sincronizar y enviar.',
+        disabledWithAccounts_many:
           'Desactivado; {{count}} cuentas conectadas dejaron de sincronizar y enviar.',
         secretMissing:
           '{{secret}} no está configurado, por lo que los miembros no pueden conectarse.',
@@ -196,6 +205,7 @@ const pagesEsES: MailPagesResource = {
         disabled: 'Desactivado',
         accountCount_one: '{{count}} cuenta',
         accountCount_other: '{{count}} cuentas',
+        accountCount_many: '{{count}} cuentas',
         reauthorization: '{{count}} requieren nueva autorización',
         allHealthy: 'Todo correcto',
         view: 'Ver',

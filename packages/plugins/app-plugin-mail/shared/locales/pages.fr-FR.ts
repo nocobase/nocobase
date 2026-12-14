@@ -163,13 +163,19 @@ const pagesFrFR: MailPagesResource = {
           "{{count}} compte doit être réautorisé et ne se synchronisera ni n'enverra tant que son membre ne l'aura pas reconnecté",
         reauthorization_other:
           "{{count}} comptes doivent être réautorisés et ne se synchroniseront ni n'enverront tant que leurs membres ne les auront pas reconnectés",
+        reauthorization_many:
+          "{{count}} comptes doivent être réautorisés et ne se synchroniseront ni n'enverront tant que leurs membres ne les auront pas reconnectés",
         syncFailures_one:
           '{{count}} synchronisation a échoué au cours des dernières 24 heures',
         syncFailures_other:
           '{{count}} synchronisations ont échoué au cours des dernières 24 heures',
+        syncFailures_many:
+          '{{count}} synchronisations ont échoué au cours des dernières 24 heures',
         sendFailures_one:
           '{{count}} envoi a échoué au cours des dernières 24 heures',
         sendFailures_other:
+          '{{count}} envois ont échoué au cours des dernières 24 heures',
+        sendFailures_many:
           '{{count}} envois ont échoué au cours des dernières 24 heures',
         separator: ' ; ',
         join: '{{items}}.',
@@ -184,9 +190,13 @@ const pagesFrFR: MailPagesResource = {
           '{{count}} compte doit être réautorisé par son membre.',
         reauthorization_other:
           '{{count}} comptes doivent être réautorisés par leurs membres.',
+        reauthorization_many:
+          '{{count}} comptes doivent être réautorisés par leurs membres.',
         disabledWithAccounts_one:
           "Désactivé ; {{count}} compte connecté ne synchronise plus et n'envoie plus.",
         disabledWithAccounts_other:
+          "Désactivé ; {{count}} comptes connectés ne synchronisent plus et n'envoient plus.",
+        disabledWithAccounts_many:
           "Désactivé ; {{count}} comptes connectés ne synchronisent plus et n'envoient plus.",
         secretMissing:
           "{{secret}} n'est pas défini : les membres ne peuvent pas se connecter.",
@@ -198,6 +208,7 @@ const pagesFrFR: MailPagesResource = {
         disabled: 'Désactivé',
         accountCount_one: '{{count}} compte',
         accountCount_other: '{{count}} comptes',
+        accountCount_many: '{{count}} comptes',
         reauthorization: '{{count}} à réautoriser',
         allHealthy: 'Tout est en ordre',
         view: 'Voir',

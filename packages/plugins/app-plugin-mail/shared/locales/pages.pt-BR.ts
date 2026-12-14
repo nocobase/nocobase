@@ -163,11 +163,16 @@ const pagesPtBR: MailPagesResource = {
           '{{count}} conta precisa ser reautorizada e não sincronizará nem enviará até que seu membro a reconecte',
         reauthorization_other:
           '{{count}} contas precisam ser reautorizadas e não sincronizarão nem enviarão até que seus membros as reconectem',
+        reauthorization_many:
+          '{{count}} contas precisam ser reautorizadas e não sincronizarão nem enviarão até que seus membros as reconectem',
         syncFailures_one: '{{count}} sincronização falhou nas últimas 24 horas',
         syncFailures_other:
           '{{count}} sincronizações falharam nas últimas 24 horas',
+        syncFailures_many:
+          '{{count}} sincronizações falharam nas últimas 24 horas',
         sendFailures_one: '{{count}} envio falhou nas últimas 24 horas',
         sendFailures_other: '{{count}} envios falharam nas últimas 24 horas',
+        sendFailures_many: '{{count}} envios falharam nas últimas 24 horas',
         separator: '; ',
         join: '{{items}}.',
         showAccounts: 'Ver contas',
@@ -181,9 +186,13 @@ const pagesPtBR: MailPagesResource = {
           '{{count}} conta precisa que seu membro a reautorize.',
         reauthorization_other:
           '{{count}} contas precisam que seus membros as reautorizem.',
+        reauthorization_many:
+          '{{count}} contas precisam que seus membros as reautorizem.',
         disabledWithAccounts_one:
           'Desativado; {{count}} conta conectada parou de sincronizar e enviar.',
         disabledWithAccounts_other:
+          'Desativado; {{count}} contas conectadas pararam de sincronizar e enviar.',
+        disabledWithAccounts_many:
           'Desativado; {{count}} contas conectadas pararam de sincronizar e enviar.',
         secretMissing:
           '{{secret}} não está definido, então os membros não conseguem se conectar.',
@@ -195,6 +204,7 @@ const pagesPtBR: MailPagesResource = {
         disabled: 'Desativado',
         accountCount_one: '{{count}} conta',
         accountCount_other: '{{count}} contas',
+        accountCount_many: '{{count}} contas',
         reauthorization: '{{count}} precisam de reautorização',
         allHealthy: 'Tudo certo',
         view: 'Ver',
