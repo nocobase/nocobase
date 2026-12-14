@@ -291,7 +291,7 @@ export function NodesTab({
         <Metric label={t('nodes.notifier')}>
           <StatusBadge
             tone={sharing === 'shared' ? 'info' : 'warning'}
-            className='font-mono'
+            className='h-auto max-w-full font-mono break-words whitespace-normal'
           >
             {cluster.notifier.adapter} · {t(`nodes.${sharing}`)}
           </StatusBadge>
