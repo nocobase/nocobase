@@ -282,9 +282,15 @@ export const AdminAccountsQuery: z.ZodObject<
     description:
       'The page to return, from 1. Without `page` and `pageSize` every matching account is returned.',
   }),
-  pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).optional().meta({
-    description: `Accounts per page, ${DEFAULT_PAGE_SIZE} when only \`page\` is given.`,
-  }),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_PAGE_SIZE)
+    .optional()
+    .meta({
+      description: `Accounts per page, ${DEFAULT_PAGE_SIZE} when only \`page\` is given.`,
+    }),
   status: statusList.meta({
     description:
       'Statuses separated by commas, such as `reauthorizationRequired,revoked`; `removalFailed` matches accounts whose removal failed.',

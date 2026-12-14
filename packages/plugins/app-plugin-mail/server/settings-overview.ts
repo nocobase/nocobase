@@ -235,7 +235,9 @@ function record(value: unknown): Readonly<Record<string, unknown>> | undefined {
 }
 
 function number(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined;
 }
 
 /** The object without its undefined values. */

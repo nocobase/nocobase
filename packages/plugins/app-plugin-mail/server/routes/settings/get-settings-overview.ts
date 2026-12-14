@@ -42,7 +42,7 @@ const mailGetSettingsOverview: AppApiRouteContribution<AppPluginApplication> =
         { '200': dataResponse(MailSettingsOverviewSchema) },
         {
           description:
-            'Every Provider, including configured ones with `enabled: false`, with its capabilities, account counts and its configuration without secrets; account totals; and the runtime configuration with where each value comes from. It never carries a secret: a Provider\'s `clientSecret` or `password` and the push webhook secret are only reported as set or not.',
+            "Every Provider, including configured ones with `enabled: false`, with its capabilities, account counts and its configuration without secrets; account totals; and the runtime configuration with where each value comes from. It never carries a secret: a Provider's `clientSecret` or `password` and the push webhook secret are only reported as set or not.",
         },
       ),
       async (context) => {
