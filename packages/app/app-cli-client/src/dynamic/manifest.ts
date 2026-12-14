@@ -243,14 +243,7 @@ export async function loadManifest(
   }
   if (!response.ok) {
     const error = readErrorBody(body);
-    if (error)
-      throw new AppApiError(
-        response.status,
-        error.reason,
-        error.message,
-        error.metadata,
-        error.status,
-      );
+    if (error) throw AppApiError.fromResponse(response.status, error);
     throw new AppApiError(
       response.status,
       `HTTP_${response.status}`,

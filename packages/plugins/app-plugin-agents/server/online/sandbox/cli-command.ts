@@ -331,10 +331,15 @@ async function call(
           (filled.method !== 'GET' && response.status >= 500
             ? ' The write result may be unknown; query the record before retrying. Cancellation does not imply rollback.'
             : ''),
-        suggestions: [],
+        suggestions: (error?.fieldViolations ?? []).map(
+          ({ field, description }) => ({ message: `${field}: ${description}` }),
+        ),
         details: {
           httpStatus: response.status,
           ...(error?.status ? { status: error.status } : {}),
+          ...(error?.fieldViolations?.length
+            ? { fieldViolations: error.fieldViolations }
+            : {}),
           ...(error?.metadata === undefined
             ? {}
             : { metadata: error.metadata }),

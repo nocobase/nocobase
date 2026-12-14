@@ -5,6 +5,17 @@ function: Application setup and operations
 ```json
 [
   {
+    "key": "application-tools.cli-action-choice",
+    "title": "A caller finds commands allowed by alternative business actions",
+    "expected": "The CLI offers the command to a caller who holds the common action and either additional action, and lists the missing permissions for a caller with only the common action.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.cli-validation",
+    "title": "A caller identifies the invalid field in a rejected command",
+    "expected": "The application CLI and the built-in agent shell show the invalid field path and description in the terminal and in error.details.fieldViolations with --json."
+  },
+  {
     "key": "application-tools.configure",
     "title": "An app operator initializes and validates a new application configuration",
     "expected": "The configuration check confirms the selected database and application settings."

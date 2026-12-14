@@ -533,6 +533,45 @@ describe('deriveCliCommands', () => {
     });
   });
 
+  it('requires the primary action and one of the additional actions for a command', () => {
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'Records', version: '1' },
+      paths: {
+        '/records/copy': {
+          post: {
+            ...cliRoute({
+              command: 'records copy',
+              action: 'records/view',
+              requiresAny: ['records/design', 'records/configure'],
+              identities: ['person', 'run'],
+            }),
+            operationId: 'copyRecord',
+            tags: ['Records'],
+            summary: 'Copy a record',
+            responses: { '200': { description: 'Copied' } },
+          },
+        },
+      },
+    };
+    const manifest = (...actions: string[]) =>
+      deriveCliCommands(document, {
+        kind: 'run',
+        userId: 'one',
+        displayName: 'One',
+        actions: new Set(actions),
+      });
+    expect(manifest('records/view').commands).toEqual([]);
+    expect(manifest('records/view').withheld[0]?.action).toBe(
+      'records/design or records/configure',
+    );
+    expect(manifest('records/design').commands).toEqual([]);
+    for (const key of ['records/design', 'records/configure'])
+      expect(manifest('records/view', key).commands.map((c) => c.id)).toEqual([
+        'records:copy',
+      ]);
+  });
+
   it("keeps a caller to its identity's commands and the actions it holds", async () => {
     const document = await trackerDocument();
     const run: CliCaller = {

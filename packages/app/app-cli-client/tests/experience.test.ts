@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { configureAppCli } from '../src/config.ts';
 import { setOriginalArgv, unknownCommandError } from '../src/dynamic/index.ts';
+import { send } from '../src/dynamic/execute.ts';
 import { renderAnswer } from '../src/dynamic/output.ts';
 import { errorJsonOf } from '../src/lib/envelope.ts';
 import { AppApiError } from '../src/lib/http.ts';
@@ -34,6 +35,38 @@ const manifest: CliManifest = {
 };
 
 describe('CLI experience', () => {
+  it('retains invalid fields from the response in JSON and plain output', async () => {
+    const fieldViolations = [
+      { field: 'scopes.fin', description: 'Expected an array' },
+    ];
+    const invalid = () =>
+      Response.json(
+        {
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_INPUT',
+            domain: 'records',
+            message: 'Invalid input',
+            fieldViolations,
+          },
+        },
+        { status: 400 },
+      );
+    const error = await send(
+      new URL('https://example.test/env'),
+      { method: 'PATCH' },
+      { fetch: async () => invalid() },
+    ).catch((e: unknown) => e);
+    expect(errorJsonOf(error)).toMatchObject({
+      code: 'INVALID_INPUT',
+      details: { fieldViolations },
+    });
+    expect(asCliError(error).message).toContain(
+      'scopes.fin: Expected an array',
+    );
+  });
+
   it.each([
     {
       message: 'Move the issue to In progress.',

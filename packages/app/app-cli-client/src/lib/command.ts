@@ -30,10 +30,19 @@ export class UsageError extends Error {
 export function asCliError(error: unknown): Error {
   if (error instanceof AppApiError) {
     return asCliError(
-      new CliCommandError(error.reason, `${error.reason}: ${error.message}`, {
-        exit: error.exitCode,
-        suggestions: apiSuggestionsOf(error.metadata),
-      }),
+      new CliCommandError(
+        error.reason,
+        [
+          `${error.reason}: ${error.message}`,
+          ...(error.fieldViolations ?? []).map(
+            ({ field, description }) => `${field}: ${description}`,
+          ),
+        ].join('\n'),
+        {
+          exit: error.exitCode,
+          suggestions: apiSuggestionsOf(error.metadata),
+        },
+      ),
     );
   }
   if (error instanceof UsageError)

@@ -141,6 +141,8 @@ export interface CliRouteOptions {
   readonly examples?: readonly string[];
   /** The business action the command performs, such as `pm.issues/comment`; a caller without it is not offered it. */
   readonly action?: string;
+  /** Additional visibility filter. The route must also enforce this choice on direct requests. */
+  readonly requiresAny?: readonly string[];
   /** Left out of the manifest, while staying documented. */
   readonly hidden?: boolean;
 }
@@ -276,6 +278,8 @@ export interface CliCommand {
   readonly examples?: readonly string[];
   readonly identities: readonly CliIdentity[];
   readonly action?: string;
+  /** Additional visibility filter. The route must also enforce this choice on direct requests. */
+  readonly requiresAny?: readonly string[];
 }
 
 /** Who a manifest is built for. */
