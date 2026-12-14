@@ -11,13 +11,14 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { runForViewer, tags, RunDetailSchema } = adminRoutes;
 
-/** GET /api/agents/runs/:runId. */
+/** GET /api/settings/agents/runs/:runId. */
 const agentsGetRun: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -25,14 +26,16 @@ const agentsGetRun: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runs/:runId',
-      agentsGuards(container).person,
+      '/settings/agents/runs/:runId',
+      agentsGuards(container).settings('agents.agents', 'read'),
       runAccess('read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Get a run',
         operationId: 'agentsGetRun',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'run get',
           args: ['runId'],
           flags: { runId: { name: 'run' } },

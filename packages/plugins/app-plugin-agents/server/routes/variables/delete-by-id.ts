@@ -17,7 +17,7 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags } = adminRoutes;
 
-/** DELETE /api/agents/variables/:scopeKind/:scopeId/:variableName. */
+/** DELETE /api/settings/agents/variables/:scopeKind/:scopeId/:variableName. */
 const agentsDeleteVariable: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -25,14 +25,15 @@ const agentsDeleteVariable: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).delete(
-      '/agents/variables/:scopeKind/:scopeId/:variableName',
-      agentsGuards(container).person,
+      '/settings/agents/variables/:scopeKind/:scopeId/:variableName',
+      agentsGuards(container).settings('agents.agents', 'manage'),
       scopeOf(true, true),
       describeRoute({
         tags,
         summary: 'Delete a variable',
         operationId: 'agentsDeleteVariable',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'variable delete',
           flags: {
             scopeKind: {

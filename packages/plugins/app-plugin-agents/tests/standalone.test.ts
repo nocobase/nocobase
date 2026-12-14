@@ -160,9 +160,9 @@ it('runs a conversation on a runner with nothing but authentication, authorizati
   });
   expect(registered.status).toBe(200);
   const runnerKey = registered.body.data.runnerKey as string;
-  expect((await call('GET', '/agents', { user: 'admin' })).body.data).toEqual(
-    [],
-  );
+  expect(
+    (await call('GET', '/settings/agents', { user: 'admin' })).body.data,
+  ).toEqual([]);
   const groups = await call('GET', '/agents/availableModels', {
     user: 'admin',
   });

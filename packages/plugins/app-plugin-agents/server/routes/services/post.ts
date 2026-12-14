@@ -31,13 +31,14 @@ const agentsCreateModelService: AppApiRouteContribution<AppPluginApplication> =
 
     return router.post(
       '/agents/services',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       allow('agents.services', 'manage'),
       describeRoute({
         tags,
         summary: 'Create a model service',
         operationId: 'agentsCreateModelService',
         ...cliRoute({
+          action: 'agents.services/manage',
           command: 'service create',
           bodyFile: 'file',
           flags: { apiKey: { prompt: true } },

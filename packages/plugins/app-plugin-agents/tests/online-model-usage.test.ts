@@ -187,7 +187,11 @@ describe('Chat Agent turn usage', () => {
       subscriptions: [],
     });
     const reader = { user: 'reader', can: ['agents.prices/read'] };
-    const byType = await h.request('GET', '/agents/usage?groupBy=type', reader);
+    const byType = await h.request(
+      'GET',
+      '/settings/agents/usage?groupBy=type',
+      reader,
+    );
     expect(byType.status).toBe(200);
     expect(byType.body.data.rows).toEqual([
       expect.objectContaining({
@@ -200,7 +204,7 @@ describe('Chat Agent turn usage', () => {
     // A reader of every run counts the turns of other people's conversations, by person and by model at its service.
     const byPerson = await h.request(
       'GET',
-      '/agents/usage?groupBy=person&agentType=online',
+      '/settings/agents/usage?groupBy=person&agentType=online',
       reader,
     );
     expect(
@@ -211,7 +215,7 @@ describe('Chat Agent turn usage', () => {
     ).toEqual([['alice', 3]]);
     const byModel = await h.request(
       'GET',
-      '/agents/usage?groupBy=model',
+      '/settings/agents/usage?groupBy=model',
       reader,
     );
     expect(byModel.body.data.rows).toEqual([
@@ -223,12 +227,13 @@ describe('Chat Agent turn usage', () => {
     ]);
     const coding = await h.request(
       'GET',
-      '/agents/usage?agentType=runner',
+      '/settings/agents/usage?agentType=runner',
       reader,
     );
     expect(coding.body.data.totals.runs).toBe(0);
     expect(
-      (await h.request('GET', '/agents/usage/models', reader)).body.data,
+      (await h.request('GET', '/settings/agents/usage/models', reader)).body
+        .data,
     ).toMatchObject({ rows: [], legacyChat: [] });
     const conversation = await h.request(
       'GET',
@@ -244,7 +249,7 @@ describe('Chat Agent turn usage', () => {
     // The turns are usage, never Coding work in the run lists.
     const listed = await h.request(
       'GET',
-      `/agents/runs?subjectKind=conversation&subjectId=${ticket}`,
+      `/me/agents/runs?subjectKind=conversation&subjectId=${ticket}`,
       { user: 'alice' },
     );
     expect(listed.body.data).toEqual([]);
@@ -258,7 +263,11 @@ describe('Chat Agent turn usage', () => {
         })
       ).status,
     ).toBe(204);
-    const kept = await h.request('GET', '/agents/usage?groupBy=type', reader);
+    const kept = await h.request(
+      'GET',
+      '/settings/agents/usage?groupBy=type',
+      reader,
+    );
     expect(kept.body.data.rows).toEqual([
       expect.objectContaining({ key: 'online', runs: 3, cost: { USD: 160 } }),
     ]);
@@ -287,7 +296,7 @@ describe('Chat Agent turn usage', () => {
       .repository('agAgents')
       .deleteMany({ filter: { id: agentId } });
     const reader = { user: 'reader', can: ['agents.prices/read'] };
-    const byAgent = await h.request('GET', '/agents/usage', reader);
+    const byAgent = await h.request('GET', '/settings/agents/usage', reader);
     expect(byAgent.body.data.rows).toEqual([
       expect.objectContaining({
         key: agentId,
@@ -299,17 +308,17 @@ describe('Chat Agent turn usage', () => {
     // member whose conversation it is, never to another member, whose report has none of it.
     const offered = async (who: { user: string; can?: string[] }) =>
       (
-        (await h.request('GET', '/agents/agentNames', who)).body.data as {
+        (await h.request('GET', '/me/agents/agentNames', who)).body.data as {
           id: string;
         }[]
       ).some((agent) => agent.id === agentId);
     expect(await offered({ user: 'alice' })).toBe(true);
     expect(await offered({ user: 'bob' })).toBe(false);
     expect(
-      (await h.request('GET', '/agents/usage', { user: 'bob' })).body.data
+      (await h.request('GET', '/me/agents/usage', { user: 'bob' })).body.data
         .totals.runs,
     ).toBe(0);
-    const names = await h.request('GET', '/agents/agentNames', reader);
+    const names = await h.request('GET', '/settings/agents/agentNames', reader);
     expect(names.body.data).toContainEqual({
       id: agentId,
       name: 'Fixture · chat',
@@ -320,7 +329,7 @@ describe('Chat Agent turn usage', () => {
     });
     const filtered = await h.request(
       'GET',
-      `/agents/usage?agentId=${agentId}`,
+      `/settings/agents/usage?agentId=${agentId}`,
       reader,
     );
     expect(filtered.body.data.totals.runs).toBe(1);

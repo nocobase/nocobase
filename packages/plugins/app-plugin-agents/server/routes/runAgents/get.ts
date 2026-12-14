@@ -19,7 +19,7 @@ import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { visibilityFilter, tags, AgentNameSchema, RunAgentsQuery, caller } =
   adminRoutes;
 
-/** GET /api/agents/runAgents. */
+/** GET /api/settings/agents/runAgents. */
 const agentsListRunAgents: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -29,15 +29,15 @@ const agentsListRunAgents: AppApiRouteContribution<AppPluginApplication> =
     );
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runAgents',
-      agentsGuards(container).person,
+      '/settings/agents/runAgents',
+      agentsGuards(container).settings('agents.agents', 'read'),
       describeRoute({
         tags,
         summary: "List the agents of a subject's runs",
         operationId: 'agentsListRunAgents',
         // UI-only: the options of a run history's agent filter.
         ...cliRoute(false),
-        description: `Every agent with at least one run on the subject, removed ones included, by id and name, each once. Counts the runs \`GET /api/agents/runs\` shows the caller: ${runVisibility}`,
+        description: `Every agent with at least one run on the subject, removed ones included, by id and name, each once. Counts the runs \`GET /api/settings/agents/runs\` shows the caller: ${runVisibility}`,
         responses: {
           200: listResponse(AgentNameSchema),
           ...apiErrorResponses,
@@ -48,9 +48,6 @@ const agentsListRunAgents: AppApiRouteContribution<AppPluginApplication> =
         const who = caller(context);
         const query = context.req.valid('query');
         // The same runs `GET /runs` shows: a private subject's only to the people involved.
-        const all =
-          services.subjects.get(query.subjectKind)?.private !== true &&
-          (await who.can('agents.agents', 'read'));
         const ids = await services.runs.agentIds({
           subjectKind: query.subjectKind,
           subjectId: query.subjectId,
@@ -58,7 +55,7 @@ const agentsListRunAgents: AppApiRouteContribution<AppPluginApplication> =
             services.tx.read(),
             services.subjects,
             who.userId,
-            all,
+            true,
           ),
         });
         const data = await services.agents.directory(services.tx.read(), ids);

@@ -78,7 +78,7 @@ function serve(permissions: readonly string[] = ALL): void {
   resetApi(
     {
       'agents/services': () => state.services,
-      'agents/models': () =>
+      'settings/agents/models': () =>
         state.services
           .filter((service) => service.enabled)
           .map((service) => ({
@@ -99,8 +99,8 @@ function serve(permissions: readonly string[] = ALL): void {
       }),
       'POST agents/checkConnection': () => ({ ok: true, message: null }),
       'agents/prices': () => state.prices,
-      'agents/usage': () => emptyUsage,
-      'agents/usage/models': () => ({
+      'settings/agents/usage': () => emptyUsage,
+      'settings/agents/usage/models': () => ({
         from: DAY,
         to: DAY,
         rows: [],
@@ -108,7 +108,7 @@ function serve(permissions: readonly string[] = ALL): void {
         legacyChat: [],
       }),
       'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
-      agents: () => [],
+      'settings/agents': () => [],
       'agents/users': () => [],
       'PUT agents/prices': (request) => {
         const body = request.json as PricesInput;

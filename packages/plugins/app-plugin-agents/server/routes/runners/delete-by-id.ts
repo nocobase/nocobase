@@ -17,7 +17,7 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags } = runnerAdminRoutes;
 
-/** DELETE /api/agents/runners/:runnerId. */
+/** DELETE /api/settings/agents/runners/:runnerId. */
 const agentsDeleteRunner: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -25,13 +25,14 @@ const agentsDeleteRunner: AppApiRouteContribution<AppPluginApplication> =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).delete(
-      '/agents/runners/:runnerId',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners/:runnerId',
+      requireRunnerAdmin(container, 'manage'),
       describeRoute({
         tags,
         summary: 'Delete a runner',
         operationId: 'agentsDeleteRunner',
         ...cliRoute({
+          action: 'agents.runners/manage',
           command: 'runtime delete',
           args: ['runnerId'],
           flags: { runnerId: { name: 'runtime' } },

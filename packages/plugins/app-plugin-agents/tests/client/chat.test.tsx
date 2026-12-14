@@ -1067,13 +1067,13 @@ describe('Personal settings › Agent', () => {
     resetApi(
       routes({
         'agents/chatPreferences': preferences,
-        'agents/runners': () => [
+        'me/agents/runners': () => [
           runner('mine', { name: 'Laptop', activeRuns: 1, slots: 1 }),
           runner('shared', { name: 'Build box', trust: 'team' }),
           runner('theirs', { name: 'Not mine', ownerUserId: 'u2' }),
         ],
         // The totals count cache reads and writes too: 500 + 100 + 300 + 50.
-        'agents/usage': () =>
+        'me/agents/usage': () =>
           usage(usageRow('total', { runs: 3, pricedRuns: 2 }), [
             usageRow('Coder', { runs: 3, pricedRuns: 2 }),
           ]),
@@ -1128,10 +1128,7 @@ describe('Personal settings › Agent', () => {
       ]);
       expect(runtimes[0]).toHaveTextContent('me.runtimes.status.busy');
       expect(runtimes[1]).toHaveTextContent('me.runtimes.shared');
-      expect(screen.getByTestId('me-runtimes-add')).toHaveAttribute(
-        'href',
-        '/settings/runtimes/connect',
-      );
+      expect(screen.getByTestId('me-runtimes-add')).toBeEnabled();
       expect(screen.getByTestId('me-runtimes')).not.toHaveTextContent(
         'me.runtimes.askAdmin',
       );
@@ -1143,16 +1140,16 @@ describe('Personal settings › Agent', () => {
     }
   });
 
-  it('keeps its place while the session loads, keeps what loaded when a refresh fails, and sends others to an administrator', async () => {
+  it('keeps its place while the session loads, keeps what loaded when a refresh fails, and allows personal setup without settings permissions', async () => {
     let runnersFail = false;
     resetApi(
       routes({
         'agents/chatPreferences': preferences,
-        'agents/runners': () => {
+        'me/agents/runners': () => {
           if (runnersFail) throw new Error('offline');
           return [runner('mine', { name: 'Laptop' })];
         },
-        'agents/usage': () => usage(usageRow('total', { runs: 0 }), []),
+        'me/agents/usage': () => usage(usageRow('total', { runs: 0 }), []),
       }),
     );
     auth.userId = null;
@@ -1176,13 +1173,15 @@ describe('Personal settings › Agent', () => {
     auth.isPending = false;
     rerender(page());
     expect(await screen.findByTestId('me-runtime')).toHaveTextContent('Laptop');
-    expect(screen.queryByTestId('me-runtimes-add')).not.toBeInTheDocument();
-    expect(screen.getByTestId('me-runtimes')).toHaveTextContent(
+    expect(screen.getByTestId('me-runtimes-add')).toBeEnabled();
+    expect(screen.getByTestId('me-runtimes')).not.toHaveTextContent(
       'me.runtimes.askAdmin',
     );
     expect(await screen.findByTestId('me-usage-empty')).toBeInTheDocument();
     runnersFail = true;
-    await act(() => client.refetchQueries({ queryKey: ['agents', 'runners'] }));
+    await act(() =>
+      client.refetchQueries({ queryKey: ['agents', 'runners', 'personal'] }),
+    );
     expect(await screen.findByTestId('refresh-failed')).toBeInTheDocument();
     expect(screen.getByTestId('me-runtime')).toHaveTextContent('Laptop');
   });

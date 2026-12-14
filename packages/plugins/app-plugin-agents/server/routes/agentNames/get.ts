@@ -17,14 +17,14 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, AgentNameSchema, caller } = adminRoutes;
 
-/** GET /api/agents/agentNames. */
+/** GET /api/settings/agents/agentNames. */
 const agentsListAgentNames: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
     const { usageOfAll } = adminRoutes.adminRequestHelpers(services, container);
     return new Hono().onError(errorHandler).get(
-      '/agents/agentNames',
-      agentsGuards(container).person,
+      '/settings/agents/agentNames',
+      agentsGuards(container).settings('agents.prices', 'read'),
       describeRoute({
         tags,
         summary: 'List the names of agents',
@@ -32,7 +32,7 @@ const agentsListAgentNames: AppApiRouteContribution<AppPluginApplication> =
         // UI-only: the names runs show.
         ...cliRoute(false),
         description:
-          'Every agent there has been, removed ones and the application’s own included, by id and name: what the runs that name them show. Chat turns an application’s assistant had with a model service’s model directly are named by that service and model (`hasPage` false), only from the runs the caller’s usage report counts: every run for a reader of usage, otherwise the caller’s own.',
+          'Every agent there has been, removed ones and the application’s own included, by id and name: what the runs that name them show. Chat turns an application’s assistant had with a model service’s model directly are named by that service and model (`hasPage` false), only from the runs the caller’s usage report counts: requires agents.prices read for usage names.',
         responses: {
           200: listResponse(AgentNameSchema),
           ...apiErrorResponses,

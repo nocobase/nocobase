@@ -803,7 +803,7 @@ describe('reporting service', () => {
     ]);
 
     const response = await h.app.request(
-      '/agents/usage?groupBy=model&subjectId=1',
+      '/me/agents/usage?groupBy=model&subjectId=1',
       { headers: { 'x-test-user': 'carol' } },
     );
     expect(response.status).toBe(400);
@@ -1252,12 +1252,17 @@ describe('reporting service', () => {
     await seed();
     const runs = async (can: string, user: string) => {
       const [report, models] = await Promise.all(
-        ['/agents/usage?groupBy=person', '/agents/usage/models'].map(
+        ['/me/agents/usage?groupBy=person', '/me/agents/usage/models'].map(
           async (path) =>
             (
-              await h.app.request(path, {
-                headers: { 'x-test-user': user, 'x-test-can': can },
-              })
+              await h.app.request(
+                can.includes('agents.prices/read')
+                  ? path.replace('/me/', '/settings/')
+                  : path,
+                {
+                  headers: { 'x-test-user': user, 'x-test-can': can },
+                },
+              )
             ).json(),
         ),
       );
@@ -1442,9 +1447,14 @@ describe('reporting service', () => {
     // Anyone signed in reads usage: every run for a reader of usage (`agents.prices`), else their own; reading agents
     // alone does not show other people's runs.
     const usage = (can: string, user = 'carol') =>
-      h.app.request('/agents/usage?groupBy=type', {
-        headers: { 'x-test-user': user, 'x-test-can': can },
-      });
+      h.app.request(
+        can.includes('agents.prices/read')
+          ? '/settings/agents/usage?groupBy=type'
+          : '/me/agents/usage?groupBy=type',
+        {
+          headers: { 'x-test-user': user, 'x-test-can': can },
+        },
+      );
     const served = await usage('agents.prices/read');
     expect(served.status).toBe(200);
     expect(await served.json()).toMatchObject({
@@ -1464,7 +1474,7 @@ describe('reporting service', () => {
     });
     expect(
       (
-        await h.app.request('/agents/usage?groupBy=nope', {
+        await h.app.request('/me/agents/usage?groupBy=nope', {
           headers: { 'x-test-user': 'carol' },
         })
       ).status,
@@ -1632,7 +1642,7 @@ describe('reporting service', () => {
       'Group secret',
     ]);
 
-    const usageGroups = '/agents/usage/groups';
+    const usageGroups = '/me/agents/usage/groups';
     expect((await h.app.request(usageGroups)).status).toBe(401);
     await expect(
       (
@@ -1643,7 +1653,7 @@ describe('reporting service', () => {
     ).resolves.toEqual({ data: [] });
     await expect(
       (
-        await h.app.request(usageGroups, {
+        await h.app.request(usageGroups.replace('/me/', '/settings/'), {
           headers: {
             'x-test-user': 'carol',
             'x-test-can': 'agents.prices/read',

@@ -11,13 +11,14 @@ import { Hono } from 'hono';
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, VariableSchema } = adminRoutes;
 
-/** GET /api/agents/variables/:scopeKind/:scopeId. */
+/** GET /api/settings/agents/variables/:scopeKind/:scopeId. */
 const agentsListVariables: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -26,14 +27,16 @@ const agentsListVariables: AppApiRouteContribution<AppPluginApplication> =
 
     const router = new Hono().onError(errorHandler);
     router.get(
-      '/agents/variables/:scopeKind/:scopeId',
-      agentsGuards(container).person,
+      '/settings/agents/variables/:scopeKind/:scopeId',
+      agentsGuards(container).settings('agents.agents', 'read'),
       scopeOf(true, false),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "List a scope's variables",
         operationId: 'agentsListVariables',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'variable list',
           flags: {
             scopeKind: {

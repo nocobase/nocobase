@@ -12,6 +12,23 @@ import type { AgentsResource } from './en-US.js';
 
 const zhCN: AgentsResource = {
   openAgentSettings: panelZhCN.openAgentSettings,
+  actionEditor: {
+    title: 'Agent 操作授权',
+    hint: 'Agent 只能执行已勾选且唤醒人也有权限的操作。',
+    app: '业务操作',
+    portals: '多门户',
+    settings: '系统设置（运维）',
+    optIn: '系统设置默认不授权。预设会将本页选择替换为只读检查项。',
+    preset: '一键预设：排障只读 Agent',
+    clear: '清空本页',
+    all: '全部',
+    granted: '已授予',
+    risk: '风险',
+    search: '搜索操作',
+    default: '默认',
+    empty: '没有匹配的操作',
+    hidden: '已隐藏的仅限人工操作',
+  },
   myConversations: '我的会话',
   fileUsage: '会话附件',
   modelSuggestions: {

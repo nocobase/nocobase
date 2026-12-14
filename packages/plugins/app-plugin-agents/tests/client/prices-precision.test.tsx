@@ -71,7 +71,7 @@ async function setup(items: ModelPrice[] = [], canManage = true) {
           unrestricted: false,
           permissions: [
             {
-              resource: { type: 'settings', id: 'agents.prices' },
+              resource: { type: 'resource', id: 'agents.prices' },
               actions: canManage ? ['read', 'manage'] : ['read'],
             },
           ],

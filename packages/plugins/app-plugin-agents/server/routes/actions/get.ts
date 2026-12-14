@@ -11,6 +11,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -25,13 +26,15 @@ const agentsListActions: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).get(
       '/agents/actions',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'List the business actions an agent may be given',
         operationId: 'agentsListActions',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'agent action list',
           columns: ['key', 'group', 'defaultOn', 'grantable', 'types'],
         }),

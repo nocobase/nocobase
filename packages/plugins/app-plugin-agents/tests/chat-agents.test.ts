@@ -113,7 +113,7 @@ describe('Chat Agents', () => {
         .body.data,
     ).toEqual([expect.objectContaining({ name: 'Acme AI · preview-2' })]);
 
-    const page = await h.request('GET', '/agents', {
+    const page = await h.request('GET', '/settings/agents', {
       user: 'admin',
       can: MANAGE,
     });
@@ -128,7 +128,10 @@ describe('Chat Agents', () => {
     await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] });
     const view = async (id = chatAgentId('acme-ai', 'fast')) =>
       (
-        await h.request('GET', '/agents', { user: 'admin', can: MANAGE })
+        await h.request('GET', '/settings/agents', {
+          user: 'admin',
+          can: MANAGE,
+        })
       ).body.data.find((agent: { id: string }) => agent.id === id);
     const services = h.services.models.services;
     expect(await view()).toMatchObject({

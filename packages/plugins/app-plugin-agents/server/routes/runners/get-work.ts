@@ -11,6 +11,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   runnerAdminRoutes,
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -19,7 +20,7 @@ type RunnerHeldItem = runnerAdminRoutes.RunnerHeldItem;
 const { tags, RunnerHeldItemSchema, caller, conversationLabel } =
   runnerAdminRoutes;
 
-/** GET /api/agents/runners/:runnerId/work. */
+/** GET /api/settings/agents/runners/:runnerId/work. */
 const agentsListRunnerWork: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -27,13 +28,15 @@ const agentsListRunnerWork: AppApiRouteContribution<AppPluginApplication> =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runners/:runnerId/work',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners/:runnerId/work',
+      requireRunnerAdmin(container, 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'List the work a runner holds',
         operationId: 'agentsListRunnerWork',
         ...cliRoute({
+          action: 'agents.runners/read',
           command: 'runtime work',
           args: ['runnerId'],
           flags: { runnerId: { name: 'runtime' } },

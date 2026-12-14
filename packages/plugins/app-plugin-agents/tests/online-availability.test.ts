@@ -100,7 +100,7 @@ it('hides unconfigured native chat, validates only submitted defaults and restor
   for (const path of ['/agents/chatPreferences', '/agents/chatSettings']) {
     expect(
       (await h.request('GET', path, { user })).body.data.defaultAgentId,
-    ).toBe('online');
+    ).toBe(path.endsWith('chatSettings') ? null : 'online');
     expect(
       (await h.request('PATCH', path, { ...manager, body: {} })).status,
     ).toBe(200);

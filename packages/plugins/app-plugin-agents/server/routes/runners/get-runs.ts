@@ -12,6 +12,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   runnerAdminRoutes,
   requireRunnerAdmin,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -25,7 +26,7 @@ const {
   conversationLabel,
 } = runnerAdminRoutes;
 
-/** GET /api/agents/runners/:runnerId/runs. */
+/** GET /api/settings/agents/runners/:runnerId/runs. */
 const agentsListRunnerRuns: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -33,13 +34,15 @@ const agentsListRunnerRuns: AppApiRouteContribution<AppPluginApplication> =
       runnerAdminRoutes.runnerAdminRequestHelpers(services);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runners/:runnerId/runs',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners/:runnerId/runs',
+      requireRunnerAdmin(container, 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "List a runner's recent runs",
         operationId: 'agentsListRunnerRuns',
         ...cliRoute({
+          action: 'agents.runners/read',
           command: 'runtime runs',
           args: ['runnerId'],
           flags: { runnerId: { name: 'runtime' } },

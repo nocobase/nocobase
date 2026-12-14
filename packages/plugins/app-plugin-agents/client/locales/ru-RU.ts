@@ -6,6 +6,24 @@ import { withPluralForms } from './plural-forms.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Открыть настройки агентов',
+  actionEditor: {
+    title: 'Действия агента',
+    hint: 'Агент может выполнять только выбранные действия, доступные запустившему его пользователю.',
+    app: 'Бизнес-действия',
+    portals: 'Порталы',
+    settings: 'Настройки системы',
+    optIn:
+      'По умолчанию доступ закрыт. Набор заменит выбор на этой вкладке проверками только для чтения.',
+    preset: 'Диагностика без изменений',
+    clear: 'Сбросить выбор',
+    all: 'Все',
+    granted: 'Разрешено',
+    risk: 'Риск',
+    search: 'Поиск действий',
+    default: 'По умолчанию',
+    empty: 'Нет подходящих действий',
+    hidden: 'Скрытые действия только для людей',
+  },
   myConversations: 'Мои беседы',
   fileUsage: 'Вложения чата',
   modelSuggestions: {

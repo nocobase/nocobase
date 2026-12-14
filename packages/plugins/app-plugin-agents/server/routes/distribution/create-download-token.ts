@@ -20,7 +20,7 @@ const agentsCreateDistDownloadToken: AppApiRouteContribution<AppPluginApplicatio
       .onError(errorHandler)
       .post(
         '/agents/dist/downloadTokens',
-        requireRunnerAdmin(app.container),
+        requireRunnerAdmin(app.container, 'own'),
         describeRoute(distributionOpenapi.mint),
         async (context) =>
           context.json(

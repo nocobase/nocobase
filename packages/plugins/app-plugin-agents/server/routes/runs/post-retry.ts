@@ -18,7 +18,7 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { runForViewer, tags, RunSchema, caller } = adminRoutes;
 
-/** POST /api/agents/runs/:runId/retry. */
+/** POST /api/settings/agents/runs/:runId/retry. */
 const agentsRetryRun: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -26,14 +26,15 @@ const agentsRetryRun: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).post(
-      '/agents/runs/:runId/retry',
-      agentsGuards(container).person,
+      '/settings/agents/runs/:runId/retry',
+      agentsGuards(container).settings('agents.agents', 'manage'),
       runAccess('manage'),
       describeRoute({
         tags,
         summary: 'Retry a run',
         operationId: 'agentsRetryRun',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'run retry',
           args: ['runId'],
           flags: { runId: { name: 'run' } },

@@ -46,6 +46,7 @@ import type {
 import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
+import { pageAccess } from '@nocobase/app-client/plugins';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { createPortal } from 'react-dom';
 import {
@@ -1273,10 +1274,7 @@ function NoAgentNotice(): ReactElement {
         route.id === AGENTS_SETTINGS_ROUTE_ID || !!route.children?.some(visit)
       );
     });
-  const { can: canReadSettings } = useCan({
-    resource: { type: 'settings', id: 'agents.agents' },
-    action: 'read',
-  });
+  const { can: canReadSettings } = useCan(pageAccess('settings.agents'));
   return (
     <p className='text-xs text-destructive' data-testid='chat-no-agent'>
       {t('chat.noAgent')}

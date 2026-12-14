@@ -182,7 +182,7 @@ export interface RequestOptions {
   /** For the people's routes: who asks, and which settings actions they hold (`agents.agents/read`). */
   readonly user?: string;
   readonly can?: readonly string[];
-  /** For the people's routes: the levels of business actions (`agents.agents/edit=related`). */
+  /** For the people's routes: the levels of business actions (`agents.workspace/edit=related`). */
   readonly scope?: readonly string[];
   readonly headers?: Readonly<Record<string, string>>;
   /** A multipart body in place of `body`. */

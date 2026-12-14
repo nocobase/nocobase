@@ -45,7 +45,10 @@ import { runCredentialResolver } from '../cli/run-credential.js';
 import { bindCliSurface, type CliSurface } from '../cli/surface.js';
 import { agentsSecurityFragment } from '../route-support/openapi.js';
 import { agentsToken } from '../tokens.js';
-import { installBusinessActionFallbacks } from './business-actions.js';
+import {
+  installBusinessActionFallbacks,
+  runActionPolicy,
+} from './business-actions.js';
 import type { CallerIdentity } from '../core/callers/index.js';
 import type { CommandSurface } from '../online/sandbox/types.js';
 import {
@@ -363,8 +366,12 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         container.resolve(onlineAgentCredentialsToken).resolve,
       ),
     );
-    if (!container.has(cliToken) || !container.has(authorizationToken)) return;
+    if (!container.has(authorizationToken)) return;
     const authorization = container.resolve(authorizationToken);
+    this.releases.push(
+      auth.addCredentialRoutePolicy(runActionPolicy(authorization, services)),
+    );
+    if (!container.has(cliToken)) return;
     const surface = bindCliSurface({
       cli: container.resolve(cliToken),
       auth: () => container.resolve(authenticationToken),
@@ -424,7 +431,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
                 ...(await authorization.subjects.resolveFor(identity)),
               ];
               return authorization.for({ principal: identity, subjects }).can({
-                resource: { type: 'settings', id: 'agents.agents' },
+                resource: { type: 'resource', id: 'agents.agents' },
                 action: 'read',
               });
             },

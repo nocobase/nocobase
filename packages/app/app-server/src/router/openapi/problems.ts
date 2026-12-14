@@ -52,8 +52,7 @@ const openApiFixes = Object.freeze({
     'of the plugin that owns the route.',
   runAction:
     "Declare the route’s business action in describeRoute(...), for example ...cliRoute({ action: 'orders/read' }). " +
-    'Map the action to the permission the route enforces in the application’s CLI action gate, such as ' +
-    'CLI_ACTIONS in server/providers/cli-action-gate.ts in the Default app. Include the action in the ' +
+    'Use the registered resource ID and action name. Include the action in the ' +
     'configuration of each agent whose runs should be allowed to call the route. ' +
     'Check that permission in the route’s guard or handler. ' +
     'If the route only acts on the calling run itself, such as its own context, conversation, or attachments, ' +

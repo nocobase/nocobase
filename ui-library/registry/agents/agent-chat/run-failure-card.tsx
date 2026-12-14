@@ -6,7 +6,6 @@
  * the same card.
  */
 import { copyText } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale } from '@nocobase/i18n/client';
 import {
   ChevronDownIcon,
@@ -103,15 +102,11 @@ export function ProviderDetails({
   readonly messageId: string;
 }): ReactElement | null {
   const { t } = useChatTranslation();
-  const { can } = useCan({
-    resource: { type: 'settings', id: 'agents.services' },
-    action: 'manage',
-  });
   const api = useChatApi();
   const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<ModelFailureDetails | 'error'>();
   useEffect(() => {
-    if (!open || !can) return;
+    if (!open) return;
     const request = new AbortController();
     void api
       .modelFailureDetails(conversationId, messageId, request.signal)
@@ -124,8 +119,7 @@ export function ProviderDetails({
         },
       );
     return () => request.abort();
-  }, [api, can, conversationId, messageId, open]);
-  if (!can) return null;
+  }, [api, conversationId, messageId, open]);
   return (
     <div>
       <Disclosure

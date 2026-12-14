@@ -31,7 +31,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.scoped-access",
     "title": "A user calls the API with a limited key",
-    "expected": "The key returns only permitted records and denies out-of-scope requests. Selecting a record in one table does not change access to records with the same ID in other tables.",
+    "expected": "The key returns only permitted records and denies out-of-scope requests with either the default or a configured API key header. Selecting a record in one table does not change access to records with the same ID in other tables.",
     "permission": true
   },
   {

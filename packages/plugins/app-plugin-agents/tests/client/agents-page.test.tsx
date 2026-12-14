@@ -116,7 +116,7 @@ describe('the Agent page', () => {
       ],
     };
     resetApi({
-      agents: () => agents,
+      'settings/agents': () => agents,
       'agents/availableModels': (request) => {
         const tool = request.query.tool as string | undefined;
         const status = request.query.status;
@@ -324,7 +324,7 @@ describe('the Agent page', () => {
       };
       api.routes['PATCH agents/sonnet'] = () => saved;
       let finishRefresh!: (value: AgentView[]) => void;
-      api.routes.agents = () =>
+      api.routes['settings/agents'] = () =>
         new Promise<AgentView[]>((resolve) => {
           finishRefresh = resolve;
         });
@@ -388,12 +388,14 @@ describe('the Agent page', () => {
       expect(screen.getByTestId('agent-good-at')).toHaveValue(draft);
       const stale = agents;
       let finishStale!: (value: AgentView[]) => void;
-      api.routes.agents = () =>
+      api.routes['settings/agents'] = () =>
         new Promise<AgentView[]>((resolve) => {
           finishStale = resolve;
         });
       void client.invalidateQueries({ queryKey: agentsKeys.agents });
-      await waitFor(() => expect(callsTo('GET', 'agents')).toHaveLength(2));
+      await waitFor(() =>
+        expect(callsTo('GET', 'settings/agents')).toHaveLength(2),
+      );
       const resolveStale = finishStale;
       const saved = { ...agents[0]!, description: draft, revision: 2 };
       api.routes['PATCH agents/sonnet'] = () => saved;
@@ -1162,8 +1164,8 @@ describe('the Agent page', () => {
       name: 'dev-2',
       tools: [{ kind: 'gemini', version: '1.4.0', authenticated: false }],
     });
-    api.routes['agents/runners'] = () => [reported];
-    api.routes['agents/runners/r1'] = () => ({
+    api.routes['settings/agents/runners'] = () => [reported];
+    api.routes['settings/agents/runners/r1'] = () => ({
       ...reported,
       tools: [
         {
@@ -1541,7 +1543,7 @@ describe('the Agent page', () => {
     api.routes['agents/services'] = () => {
       throw new FakeApiError(403, 'FORBIDDEN');
     };
-    api.routes['agents/models'] = () => [
+    api.routes['settings/agents/models'] = () => [
       {
         name: 'deepseek',
         title: 'DeepSeek',
@@ -1679,12 +1681,12 @@ describe('the Agent page', () => {
       canManageTools: true,
       tools: [{ kind: 'gemini', version: '1.4.0', authenticated: false }],
     });
-    api.routes['agents/runners'] = () => [dev];
-    api.routes['PATCH agents/runners/r1'] = () => {
+    api.routes['settings/agents/runners'] = () => [dev];
+    api.routes['PATCH settings/agents/runners/r1'] = () => {
       signedIn = true;
       return dev;
     };
-    api.routes['agents/runners/r1'] = () =>
+    api.routes['settings/agents/runners/r1'] = () =>
       signedIn
         ? {
             ...dev,
@@ -1722,7 +1724,7 @@ describe('the Agent page', () => {
     fireEvent.click(await within(fix).findByTestId('add-agent-recheck-gemini'));
     await waitFor(() =>
       expect(
-        callsTo('PATCH', 'agents/runners/r1').map((call) => call.json),
+        callsTo('PATCH', 'settings/agents/runners/r1').map((call) => call.json),
       ).toEqual([{ redetectTools: true }]),
     );
     await waitFor(() =>
@@ -1774,9 +1776,11 @@ describe('the Agent page', () => {
     availableGroups = [];
     availableRows = {};
     granted.add('agents.runners/manage');
-    api.routes['agents/runners'] = () => (registered ? [fresh] : []);
-    api.routes['agents/runners/r9'] = () => fresh;
-    api.routes['POST agents/runners/registrationTokens'] = (request) => {
+    api.routes['settings/agents/runners'] = () => (registered ? [fresh] : []);
+    api.routes['settings/agents/runners/r9'] = () => fresh;
+    api.routes['POST settings/agents/runners/registrationTokens'] = (
+      request,
+    ) => {
       registered = true;
       return {
         id: 't1',
@@ -1834,9 +1838,12 @@ describe('the Agent page', () => {
         canManageTools: true,
         tools: tools(),
       });
-    api.routes['agents/runners'] = () => (registered ? [reported()] : []);
-    api.routes['agents/runners/r9'] = () => reported();
-    api.routes['POST agents/runners/registrationTokens'] = (request) => {
+    api.routes['settings/agents/runners'] = () =>
+      registered ? [reported()] : [];
+    api.routes['settings/agents/runners/r9'] = () => reported();
+    api.routes['POST settings/agents/runners/registrationTokens'] = (
+      request,
+    ) => {
       registered = true;
       return {
         id: 't1',
@@ -1917,7 +1924,7 @@ describe('the Agent page', () => {
           ]
         : [{ kind: 'claude', authenticated: false, status: 'notInstalled' }],
     );
-    api.routes['PATCH agents/runners/r9'] = () => {
+    api.routes['PATCH settings/agents/runners/r9'] = () => {
       installed = true;
       return runner('r9');
     };
@@ -1929,7 +1936,7 @@ describe('the Agent page', () => {
     fireEvent.click(await within(none).findByTestId('add-agent-recheck-codex'));
     await waitFor(() =>
       expect(
-        callsTo('PATCH', 'agents/runners/r9').map((call) => call.json),
+        callsTo('PATCH', 'settings/agents/runners/r9').map((call) => call.json),
       ).toEqual([{ redetectTools: true }]),
     );
     const result = await within(form).findByTestId(
@@ -1965,14 +1972,14 @@ describe('the Agent page', () => {
     ];
     const alpha = runner('ra', { name: 'alpha', tools: listed });
     const beta = runner('rb', { name: 'beta', tools: listed });
-    api.routes['agents/runners'] = () => [alpha, beta];
-    api.routes['agents/runners/ra'] = () => ({
+    api.routes['settings/agents/runners'] = () => [alpha, beta];
+    api.routes['settings/agents/runners/ra'] = () => ({
       ...alpha,
       tools: [
         { ...listed[0]!, status: 'needsLogin', statusReason: 'notLoggedIn' },
       ],
     });
-    api.routes['agents/runners/rb'] = () => ({
+    api.routes['settings/agents/runners/rb'] = () => ({
       ...beta,
       tools: [
         {
@@ -2038,7 +2045,7 @@ describe('the Agent page', () => {
 
   it('sets and clears the team default Agent from the bar above the list, marking its row', async () => {
     let defaultAgentId: string | null = 'sonnet';
-    api.routes['agents/chatSettings'] = () => ({ defaultAgentId });
+    api.routes['settings/agents/chatSettings'] = () => ({ defaultAgentId });
     api.routes['PATCH agents/chatSettings'] = (request) => {
       defaultAgentId = (request.json as { defaultAgentId: string | null })
         .defaultAgentId;
@@ -2101,11 +2108,51 @@ describe('the Agent page', () => {
 
   it('shows the team default Agent to who only reads agents, unchangeable', async () => {
     granted.delete('agents.agents/manage');
-    api.routes['agents/chatSettings'] = () => ({ defaultAgentId: 'sonnet' });
+    api.routes['settings/agents/chatSettings'] = () => ({
+      defaultAgentId: 'sonnet',
+    });
     renderPage(<AgentsPage />);
     const select = await screen.findByTestId('agents-team-default-select');
     expect(select).toHaveTextContent('Claude · Sonnet 5');
     expect(select).toBeDisabled();
+  });
+
+  it('keeps portal grants while replacing operations with safe reads and excludes human-only actions', async () => {
+    api.routes['agents/actions'] = () => [
+      { key: 'site/view', group: 'site', surface: 'portal.site' },
+      { key: 'logs/read', group: 'logs', surface: 'settings' },
+      { key: 'logs/manage', group: 'logs', surface: 'settings' },
+      {
+        key: 'system/manage',
+        group: 'system',
+        surface: 'settings',
+        grantable: false,
+      },
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const form = within(await screen.findByTestId('agent-dialog'));
+    expect(form.getByRole('tab', { name: 'actionEditor.app' })).toBeVisible();
+    await userEvent.click(
+      form.getByRole('tab', { name: 'actionEditor.portals' }),
+    );
+    await userEvent.click(await form.findByRole('checkbox', { name: 'view' }));
+    await userEvent.click(
+      form.getByRole('tab', { name: 'actionEditor.settings' }),
+    );
+    expect(form.getByRole('checkbox', { name: 'read' })).not.toBeChecked();
+    expect(form.getAllByRole('checkbox', { name: 'manage' })).toHaveLength(1);
+    await userEvent.click(form.getByRole('checkbox', { name: 'manage' }));
+    await userEvent.click(form.getByText('actionEditor.preset'));
+    expect(form.getByRole('checkbox', { name: 'manage' })).not.toBeChecked();
+    expect(form.getByRole('checkbox', { name: 'read' })).toBeChecked();
+    await userEvent.click(form.getByRole('button', { name: 'actions.save' }));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        actions: ['site/view', 'logs/read'],
+      }),
+    );
   });
 
   it('opens an agent’s settings by clicking its row, and asks before closing with changes', async () => {
@@ -2175,7 +2222,7 @@ describe('the Agent page', () => {
   it('holds back web search for a Chat Agent whose model cannot search', async () => {
     agents = [...agents, chatAgent('flash')];
     api.routes['agents/chatRoles'] = () => [];
-    api.routes['agents/models'] = () => [
+    api.routes['settings/agents/models'] = () => [
       {
         ...deepseek,
         models: [
@@ -2274,7 +2321,7 @@ describe('the Agent page', () => {
         availability: 'needsSetup',
       },
     ];
-    api.routes['agents/runners'] = () => [
+    api.routes['settings/agents/runners'] = () => [
       runner('r1', {
         name: 'dev-2',
         canManage: true,
@@ -2353,7 +2400,7 @@ describe('the Agent page', () => {
 
   it('says the team default could not be read and offers retrying, instead of showing None', async () => {
     let fail = true;
-    api.routes['agents/chatSettings'] = () => {
+    api.routes['settings/agents/chatSettings'] = () => {
       if (fail) throw new FakeApiError(500);
       return { defaultAgentId: 'sonnet' };
     };
@@ -2372,7 +2419,9 @@ describe('the Agent page', () => {
 
   it('says in words that the team default must be changed before it is deleted', async () => {
     agents = [...agents, chatAgent('flash')];
-    api.routes['agents/chatSettings'] = () => ({ defaultAgentId: 'flash' });
+    api.routes['settings/agents/chatSettings'] = () => ({
+      defaultAgentId: 'flash',
+    });
     api.routes['DELETE agents/flash'] = () => {
       throw new FakeApiError(400, 'INVALID_REQUEST', {
         error: { metadata: { reason: 'AGENT_TEAM_DEFAULT' } },

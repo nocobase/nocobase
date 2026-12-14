@@ -40,7 +40,7 @@ const agentsUploadSkillFile: AppApiRouteContribution<AppPluginApplication> =
       const who = caller(context);
       if (
         !(await who.can('agents.skills', 'manage')) &&
-        (await who.scope('agents.agents/edit')) === 'none'
+        (await who.scope('agents.workspace/edit')) === 'none'
       )
         throw forbidden(
           'This needs agents.skills manage, or the edit action on skills.',
@@ -55,7 +55,10 @@ const agentsUploadSkillFile: AppApiRouteContribution<AppPluginApplication> =
         tags,
         summary: 'Upload a skill file or archive',
         operationId: 'agentsUploadSkillFile',
-        ...cliRoute({ command: 'skill upload' }),
+        ...cliRoute({
+          action: 'agents.skills/manage',
+          command: 'skill upload',
+        }),
         description: `Stores one file (the \`file\` field of a multipart body, at most ${SKILL_UPLOAD_MAX_BYTES} bytes) once per content and answers its SHA-256 as \`id\`: a save names it as a file's \`hash\`, an import as its \`archive\`. What no version names is deleted after an hour. Needs \`agents.agents\` manage, or the edit action on skills.`,
         requestBody: skillUploadBody,
         responses: {

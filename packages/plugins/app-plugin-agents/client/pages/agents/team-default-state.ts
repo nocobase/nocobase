@@ -6,7 +6,7 @@ import type { ChatSettings } from '../../../shared/conversations.js';
 import { chatKeys } from '../../chat/keys.js';
 import { useChatApi } from '../../chat/use-chat.js';
 
-/** The team's chat settings; every signed-in person reads them. */
+/** The team's chat settings; only agents readers see the configured default. */
 export function useTeamSettings(): UseQueryResult<ChatSettings> {
   const api = useChatApi();
   return useQuery({

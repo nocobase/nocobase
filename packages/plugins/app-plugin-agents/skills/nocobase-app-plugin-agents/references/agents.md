@@ -15,7 +15,7 @@ The Agent page lists two kinds in one table. A **Chat Agent** is one chat model 
 - Someone who manages agents (`agents.agents` manage) adds one with `POST /api/agents/runnerAgents` (`agent create`), optionally with what it is good at and its default reasoning effort. The Add agent drawer fills the description from the application's `modelDescriptions`, else the catalog's suggestion, and leaves it empty when neither knows the model.
 - Every change names the agent's revision (`expectedRevision`); `REVISION_CONFLICT` means someone changed it since, so read it again. What it is good at (`--good-at`) is optional. `EFFORT_UNSUPPORTED`: the tool does not take that effort. `AGENT_MANAGED`: an App's own agent is changed through the App.
 - Disabling an agent withdraws its queued runs and announces `agent.removed` (`reason` `disabled`); the App lets go of the work it gave the agent. Work for an agent that is not enabled is refused with `AGENT_NOT_ENABLED`.
-- Anyone signed in reads the agents (`GET /api/agents`, `agent list-all`); `GET /api/agents/agentNames` names every agent there has been, for runs that name a removed one.
+- Use `GET /api/agents` for the signed-in user's chat directory. The management list (`GET /api/settings/agents`, `agent list-all`) requires `agents.agents/read`. Read the names in a person's run history at `GET /api/me/agents/agentNames`.
 
 ## Available models
 
@@ -23,12 +23,12 @@ The agent list opens on Enabled. To re-enable an agent, open Disabled and choose
 
 ## Where an agent can run
 
-For a Chat Agent, `GET /api/agents` answers `unusable` as `disabled`, `serviceUnavailable` (with `serviceProblem`: `gone`, `off` or `noKey`) or `modelUnavailable`; see [Verification and troubleshooting](verification-and-troubleshooting.md#unavailable-now-on-the-agent-page). For a Coding Agent, it answers, per caller, how many team and personal runners online have the agent's tool signed in with its model, whether only personal runners have it (`personalOnly`: they take their owners' work only), and `unusable`, why the caller's work cannot start now: `disabled`, `unreported` (no runner reported it for 14 days), `notConfigured`, `noRunner` or `othersPersonal`. The roster (`GET /api/agents/available`, `agent list`, `Agents.roster`) lists the enabled agents reported recently with whether each would take the caller's work now. A run that fails `modelUnavailable` marks that tool and model unavailable on its runner until the runner reports the tool's models differently.
+For a Chat Agent, `GET /api/settings/agents` answers `unusable` as `disabled`, `serviceUnavailable` (with `serviceProblem`: `gone`, `off` or `noKey`) or `modelUnavailable`; see [Verification and troubleshooting](verification-and-troubleshooting.md#unavailable-now-on-the-agent-page). For a Coding Agent, it answers, per caller, how many team and personal runners online have the agent's tool signed in with its model, whether only personal runners have it (`personalOnly`: they take their owners' work only), and `unusable`, why the caller's work cannot start now: `disabled`, `unreported` (no runner reported it for 14 days), `notConfigured`, `noRunner` or `othersPersonal`. The roster (`GET /api/agents/available`, `agent list`, `Agents.roster`) lists the enabled agents reported recently with whether each would take the caller's work now. A run that fails `modelUnavailable` marks that tool and model unavailable on its runner until the runner reports the tool's models differently.
 
 ## The App's own agents and defaults
 
 - `agents.ensureSystem(input)` keeps an agent of the App's own, such as a project manager: fixed id, name, description, instructions, business actions and the tools and models it runs with. Call it at boot; it creates the agent the first time and writes changes after.
-- `agents.setDefaults(provider)` gives every discovered agent the App's instructions and business actions; call `agents.applyDefaults()` after the provider changes so agents discovered earlier get them too. Without a provider, business actions marked `defaultOn` apply; with neither a catalog nor a gate of the App's own, they are the actions plugins register with `agentDefault`, and an agent acts only within the waking person's roles.
+- `agents.setDefaults(provider)` supplies initial instructions and actions. The default catalog excludes system permissions from initial grants. Managers can save an explicit action selection for each agent. Calling `agents.applyDefaults()` overwrites existing runner agent selections. A run still needs the waking person's permission.
 - The system default chat agent is the App's to set (`PATCH /api/agents/chatSettings`); upgrading clears it along with every agent an earlier version kept.
 
 ## Upgrading

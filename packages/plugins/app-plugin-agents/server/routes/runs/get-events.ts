@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -26,7 +27,7 @@ const {
   RunEventsQuery,
 } = adminRoutes;
 
-/** GET /api/agents/runs/:runId/events. */
+/** GET /api/settings/agents/runs/:runId/events. */
 const agentsListRunEvents: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -34,14 +35,16 @@ const agentsListRunEvents: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runs/:runId/events',
-      agentsGuards(container).person,
+      '/settings/agents/runs/:runId/events',
+      agentsGuards(container).settings('agents.agents', 'read'),
       runAccess('read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "List a run's events",
         operationId: 'agentsListRunEvents',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'run events',
           args: ['runId'],
           flags: { runId: { name: 'run' }, pageSize: { name: 'limit' } },

@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 /**
  * Route `/usage`: what Chat Agent turns and Coding Agent runs used and what they cost at the current model prices, over
  * a date range (the last 30 days by default). Key figures sit on top (estimated cost with how much of it is priced,
@@ -792,14 +793,8 @@ export function UsageDashboard({
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [params, setParams] = useSearchParams();
-  const readPrices = useCan({
-    resource: { type: 'settings', id: 'agents.prices' },
-    action: 'read',
-  }).can;
-  const managePrices = useCan({
-    resource: { type: 'settings', id: 'agents.prices' },
-    action: 'manage',
-  }).can;
+  const readPrices = useCan(actionAccess('agents.prices', 'read')).can;
+  const managePrices = useCan(actionAccess('agents.prices', 'manage')).can;
   // `?tab=prices` (and the older `?prices=1`) opens the prices tab.
   const tab =
     readPrices &&

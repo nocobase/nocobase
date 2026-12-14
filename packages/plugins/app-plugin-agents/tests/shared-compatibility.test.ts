@@ -9,6 +9,7 @@ import {
   OnlineAgentConfigurator as OnlineAgentEntryConfigurator,
 } from '@nocobase/app-plugin-agents/server/online-agent';
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
+import type { requireRunnerAdmin } from '@nocobase/app-plugin-agents/server/route-kit';
 import { OnlineAgentConfigurator } from '../server/online/agent/configuration.js';
 import type {
   OnlineAgentToolDefinition,
@@ -46,6 +47,13 @@ import type {
   ConversationSummary,
   CreateConversationRequest,
 } from '../shared/conversations.js';
+
+it('accepts a container alone in previously ejected runner routes', () => {
+  type Guard = typeof requireRunnerAdmin;
+  expectTypeOf<Guard>().toExtend<
+    (container: Parameters<Guard>[0]) => ReturnType<Guard>
+  >();
+});
 
 it('exports typed chat model catalog and optional native selection through the public client entry', () => {
   expectTypeOf<ReturnType<ChatApi['models']>>().toEqualTypeOf<

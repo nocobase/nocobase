@@ -1,3 +1,9 @@
+import {
+  HUMAN_ONLY_SETTINGS,
+  type SettingsItem,
+  type SettingsAction,
+} from '../../shared/access.js';
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AdminAuditLogger } from './runner-admin.js';
 import type { ModelRoutesOptions } from './models.js';
 import type { ChatRole } from '../../shared/agents.js';
@@ -9,16 +15,16 @@ import {
 } from '@nocobase/app-plugin-authorization';
 
 import { ApiError } from '@nocobase/app-server/router';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 
 import { type ChatAudience, chatAudienceOf } from '../../shared/agents.js';
-import { agentsAccessToken } from '../tokens.js';
+import { agentsToken, agentsAccessToken } from '../tokens.js';
 
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { runIdentityOf } from '../cli/run-credential.js';
 import { ONLINE_AGENT_CREDENTIAL } from '../cli/online-credential.js';
-import { ProtocolError } from '../kernel/errors.js';
+import { forbidden, ProtocolError } from '../kernel/errors.js';
 import type { AdminEnv } from './admin.js';
 
 type Container = AppPluginApplication['container'];
@@ -26,6 +32,11 @@ type Container = AppPluginApplication['container'];
 /** Authentication and caller context for the person-facing Agents API. */
 export function agentsGuards(container: Container): {
   person: MiddlewareHandler<AdminEnv>;
+  personal: MiddlewareHandler<AdminEnv>;
+  settings: (
+    item: SettingsItem,
+    action: SettingsAction,
+  ) => MiddlewareHandler<AdminEnv>;
   personOrScopedKey: MiddlewareHandler<AdminEnv>;
   personOrRun: MiddlewareHandler<AdminEnv>;
   personOrOnlineAgent: MiddlewareHandler<AdminEnv>;
@@ -39,7 +50,9 @@ export function agentsGuards(container: Container): {
     const auth = context.get('auth');
     if (!auth) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
     const authz = context.get('authz');
-    const run = runIdentityOf(auth)?.run?.run;
+    const identity = runIdentityOf(auth);
+    const run = identity?.run?.run;
+    let held: Promise<ReadonlySet<string>> | undefined;
     let audience: Promise<ChatAudience> | undefined;
     context.set('caller', {
       userId: auth.user.id,
@@ -56,8 +69,16 @@ export function agentsGuards(container: Container): {
             subjectId: run.subjectId,
           }
         : null,
-      can: (item, action) =>
-        authz.can({ resource: { type: 'settings', id: item }, action }),
+      can: async (item, action) => {
+        if (HUMAN_ONLY_SETTINGS[item]?.[action] && authz.identity.keyScope)
+          return false;
+        if (auth.credential) {
+          if (!identity || HUMAN_ONLY_SETTINGS[item]?.[action]) return false;
+          held ??= container.resolve(agentsToken).gate.allowed(identity);
+          if (!(await held).has(item + '/' + action)) return false;
+        }
+        return authz.can(actionAccess(item, action));
+      },
       // Read once per request, and only when an agent limits who may chat with it: a holder of an unrestricted set
       // (root) chats with every agent, everyone else, managers of agents included, with those open to all or to one
       // of their permission sets.
@@ -76,11 +97,20 @@ export function agentsGuards(container: Container): {
               true,
           );
         })()),
-      // Business levels come from the application's roles; without them, every level is none.
-      scope: (key) =>
-        container.has(agentsAccessToken)
-          ? container.resolve(agentsAccessToken).scopeOf(authz.identity, key)
-          : Promise.resolve('none'),
+      // A host may supply additional relations for the related level.
+      scope: async (key) => {
+        if (container.has(agentsAccessToken))
+          return container
+            .resolve(agentsAccessToken)
+            .scopeOf(authz.identity, key);
+        if (await authz.can(actionAccess('agents.workspace', 'edit.all')))
+          return 'all';
+        return (await authz.can(
+          actionAccess('agents.workspace', 'edit.related'),
+        ))
+          ? { users: [auth.user.id] }
+          : 'none';
+      },
     });
     await next();
   };
@@ -144,7 +174,43 @@ export function agentsGuards(container: Container): {
     caller,
   );
 
-  return { person, personOrScopedKey, personOrRun, personOrOnlineAgent };
+  // The personal routes never inherit administrative visibility, even for a root user.
+  const ownOnly: MiddlewareHandler<GuardEnv> = async (context, next) => {
+    // Authorization identifies even an unrestricted personal key, regardless of its header.
+    const who = context.get('caller');
+    if (
+      context.req.method !== 'GET' &&
+      (who.keyScope || context.get('auth')?.credential)
+    )
+      throw forbidden('Sign in to change personal settings.');
+    context.set('caller', {
+      ...who,
+      can: async () => false,
+      scope: async () => 'none',
+    });
+    await next();
+  };
+  const personal: MiddlewareHandler<AdminEnv> = every(person, ownOnly);
+  const settings = (
+    item: SettingsItem,
+    action: SettingsAction,
+  ): MiddlewareHandler<AdminEnv> =>
+    every(
+      HUMAN_ONLY_SETTINGS[item]?.[action] ? person : personOrScopedKey,
+      async (context: Context<AdminEnv>, next) => {
+        if (!(await context.get('caller').can(item, action)))
+          throw forbidden('This needs ' + item + ' ' + action + ' permission.');
+        await next();
+      },
+    );
+  return {
+    person,
+    personal,
+    settings,
+    personOrScopedKey,
+    personOrRun,
+    personOrOnlineAgent,
+  };
 }
 
 /** Read the host's optional security logger for runner administration. */
@@ -179,10 +245,18 @@ export async function chatRoles(
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AdminEnv as RunnerAdminEnv } from './runner-admin.js';
 
-/** Sign-in guard for requests using the runner administration caller contract. */
+/** Older ejected routes check runner rights after sign-in. New routes specify their boundary here. */
 export function requireRunnerAdmin(
   container: Container,
+  access?: 'own' | 'read' | 'manage',
 ): MiddlewareHandler<RunnerAdminEnv> {
-  return agentsGuards(container)
-    .person as unknown as MiddlewareHandler<RunnerAdminEnv>;
+  const guards = agentsGuards(container);
+  if (access === undefined)
+    return guards.person as unknown as MiddlewareHandler<RunnerAdminEnv>;
+  return (access === 'own'
+    ? guards.personal
+    : guards.settings(
+        'agents.runners',
+        access,
+      )) as unknown as MiddlewareHandler<RunnerAdminEnv>;
 }

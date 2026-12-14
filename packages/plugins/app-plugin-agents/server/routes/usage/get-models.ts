@@ -13,26 +13,28 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, ModelUsageReportSchema, UsageRangeQuery, caller } = adminRoutes;
 
-/** GET /api/agents/usage/models. */
+/** GET /api/settings/agents/usage/models. */
 const agentsGetModelUsage: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
     const { usageOfAll } = adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/usage/models',
-      agentsGuards(container).personOrScopedKey,
+      '/settings/agents/usage/models',
+      agentsGuards(container).settings('agents.prices', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Get the model usage outside runs',
         operationId: 'agentsGetModelUsage',
-        ...cliRoute({ command: 'model usage' }),
+        ...cliRoute({ action: 'agents.prices/read', command: 'model usage' }),
         description:
           "The application's own model calls outside runs (embedding, reranking, utility texts) over `from` to `to`, by purpose, caller and model and day by day, and apart the Chat Agent turns recorded before turns became runs. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
         responses: {

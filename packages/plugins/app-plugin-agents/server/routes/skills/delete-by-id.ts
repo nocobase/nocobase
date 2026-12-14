@@ -33,6 +33,7 @@ const agentsDeleteSkill: AppApiRouteContribution<AppPluginApplication> =
         summary: 'Delete a skill',
         operationId: 'agentsDeleteSkill',
         ...cliRoute({
+          action: 'agents.skills/manage',
           command: 'skill delete',
           args: ['skillId'],
           flags: { skillId: { name: 'skill' } },

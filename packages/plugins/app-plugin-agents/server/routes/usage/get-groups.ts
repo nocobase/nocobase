@@ -20,15 +20,15 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, UsageRangeQuery, caller } = adminRoutes;
 
-/** GET /api/agents/usage/groups. */
+/** GET /api/settings/agents/usage/groups. */
 const agentsListUsageGroups: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
     const { usageOfAll } = adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/usage/groups',
-      agentsGuards(container).personOrScopedKey,
+      '/settings/agents/usage/groups',
+      agentsGuards(container).settings('agents.prices', 'read'),
       describeRoute({
         tags,
         summary: 'List visible groups with run usage',

@@ -30,13 +30,14 @@ const agentsUpdateAgent: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).patch(
       '/agents/:agentId',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       can('agents.agents', 'manage'),
       describeRoute({
         tags,
         summary: 'Update an agent',
         operationId: 'agentsUpdateAgent',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'agent update',
           args: ['agentId'],
           flags: {
@@ -66,14 +67,23 @@ const agentsUpdateAgent: AppApiRouteContribution<AppPluginApplication> =
       }),
       agentParam,
       apiValidator('json', AgentPatchSchema),
-      async (context) =>
-        context.json({
+      async (context) => {
+        const patch = context.req.valid('json');
+        if (patch.actions) {
+          const keys = new Set(services.actions.keys());
+          if (patch.actions.some((key) => !keys.has(key)))
+            throw adminRoutes.forbidden(
+              'This action cannot be granted to an agent.',
+            );
+        }
+        return context.json({
           data: await services.agents.update(
             context.req.valid('param').agentId,
             caller(context).userId,
-            context.req.valid('json'),
+            patch,
           ),
-        }),
+        });
+      },
     );
   });
 

@@ -39,15 +39,15 @@ describe('what registering the plugin brings', () => {
       ]),
     ).toEqual(
       [
-        ['/settings/agents', 'agents.title', 'agents.agents'],
-        ['/settings/models', 'models.title', 'agents.services'],
-        ['/settings/runtimes', 'runtimes.title', 'agents.runners'],
-        ['/settings/skills', 'skills.title', 'agents.skills'],
-        ['/settings/usage', 'usage.title', 'agents.prices'],
+        ['/settings/agents', 'agents.title', 'settings.agents'],
+        ['/settings/models', 'models.title', 'settings.models'],
+        ['/settings/runtimes', 'runtimes.title', 'settings.runtimes'],
+        ['/settings/skills', 'skills.title', 'settings.skills'],
+        ['/settings/usage', 'usage.title', 'settings.usage'],
       ].map(([path, title, id]) => [
         path,
         title,
-        { resource: { type: 'settings', id }, action: 'read' },
+        { resource: { type: 'page', id }, action: 'access' },
       ]),
     );
   });

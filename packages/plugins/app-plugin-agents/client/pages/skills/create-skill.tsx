@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 /**
@@ -41,10 +42,7 @@ import {
 /** Create a skill from its workbench draft and open the saved skill. */
 export function NewSkill(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
-  const access = useCan({
-    resource: { type: 'settings', id: 'agents.skills' },
-    action: 'manage',
-  });
+  const access = useCan(actionAccess('agents.skills', 'manage'));
   const listPath = useSkillsListPath();
   usePageBreadcrumb([
     { label: t('skills.title'), to: listPath },
