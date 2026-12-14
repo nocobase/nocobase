@@ -313,20 +313,23 @@ describe('topic collisions', () => {
     expect(names).toEqual(
       expect.arrayContaining(['agents', 'i18n', 'scheduler']),
     );
-    // The configuration store plugin backs the built-in `config` commands and declares no CLI of its own, so its
-    // package name claims no topic.
-    const storePlugin = JSON.parse(
-      readFileSync(
-        path.join(packagesRoot, 'plugins', 'app-plugin-config', 'package.json'),
-        'utf8',
-      ),
-    ) as { nocobase?: { cli?: unknown } };
-    expect(storePlugin.nocobase?.cli).toBeUndefined();
-    expect(
-      names.filter(
-        (name) => RESERVED_TOPICS.includes(name) && name !== 'config',
-      ),
-    ).toEqual([]);
+    // These packages back built-in topics and must never claim a CLI of their own.
+    const shared = names.filter((name) => RESERVED_TOPICS.includes(name));
+    expect(shared.sort()).toEqual(['authorization', 'config']);
+    for (const name of shared) {
+      const manifest = JSON.parse(
+        readFileSync(
+          path.join(
+            packagesRoot,
+            'plugins',
+            `app-plugin-${name}`,
+            'package.json',
+          ),
+          'utf8',
+        ),
+      ) as { nocobase?: { cli?: unknown } };
+      expect(manifest.nocobase?.cli).toBeUndefined();
+    }
   });
 });
 
