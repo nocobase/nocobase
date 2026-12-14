@@ -20,14 +20,20 @@ import {
   type ComposerState,
 } from '../lib/mail-composer-state.js';
 import {
+  Archive,
   AtSign,
   ChevronLeft,
-  ChevronRight,
+  Mail,
   Mailbox,
+  MailOpen,
   Inbox,
   PenLine,
   RefreshCw,
   Search,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  X,
 } from 'lucide-react';
 import {
   useCallback,
@@ -42,6 +48,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   resolveAppUrl,
   useRealtimeRefresh,
+  useToaster,
   ApiClientError,
 } from '@nocobase/app-client';
 import { MAIL_REALTIME_TOPIC } from '../../shared/realtime.js';
@@ -53,10 +60,36 @@ import {
   MailConversationView,
   MailMessageList,
   MAIL_UNREAD_COUNT_CHANGED_EVENT,
+  type MailboxSidebarCounts,
   type MailboxSmartView,
 } from '../components/index.js';
+import {
+  groupMailMessageListRows,
+  type MailMessageListRow,
+} from '../components/mail-message-list.js';
+import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
+import { MailLabelTag } from '../components/mail-label-tag.js';
+import { MailPagination } from '../components/mail-pagination.js';
 import { Button } from '../components/ui/button.js';
-import { Input } from '../components/ui/input.js';
+import { Checkbox } from '../components/ui/checkbox.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '../components/ui/input-group.js';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '../components/ui/popover.js';
+import { runMailBatch } from '../lib/mail-batch.js';
 import {
   Sheet,
   SheetContent,
@@ -79,13 +112,17 @@ import {
   type MailFolder,
   type MailLabel,
   type MailMessage,
+  type MailMessageSummary,
   type MailProviderCapabilities,
   type MailProviderView,
   type MailSyncRunView,
 } from '../mail-client.js';
 import { useMailClient } from '../runtime.js';
 import { mailSyncDateMonthsAgo } from '../../shared/mail-sync-date.js';
-import { MAIL_VIRTUAL_FOLDER_IDS } from '../../shared/mail.js';
+import {
+  MAIL_VIRTUAL_FOLDER_IDS,
+  type MailMoveMessageInput,
+} from '../../shared/mail.js';
 import { useMailExtensions, type MailExtensions } from '../extensions.js';
 import { notifyComposerCompletion } from '../lib/mail-composer-completion.js';
 import { MailSlotBoundary } from '../components/mail-slot-boundary.js';
@@ -125,6 +162,7 @@ export function MailWorkspaceView({
   readonly search: MailWorkspaceSearch;
 }): ReactElement {
   const mail = useMailClient();
+  const toaster = useToaster();
   const { can: canSendMail } = useCan(MAIL_ACCESS.send);
   const extensions = useMailExtensions();
   const [accounts, setAccounts] = useState<readonly MailAccountView[]>([]);
@@ -161,6 +199,17 @@ export function MailWorkspaceView({
   const accountIdRef = useRef('');
   const [composeAccountId, setComposeAccountId] = useState('');
   const [composerRequest, setComposerRequest] = useState<MailComposerRequest>();
+  const [pageSize, setPageSize] = useState(50);
+  const [counts, setCounts] = useState<MailboxSidebarCounts>();
+  const [countVersion, setCountVersion] = useState(0);
+  const [checked, setChecked] = useState<{
+    readonly listVersion: number;
+    readonly keys: ReadonlySet<string>;
+  }>({ listVersion: -1, keys: new Set() });
+  const [pendingDelete, setPendingDelete] =
+    useState<readonly MailMessageListRow[]>();
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [narrow, setNarrow] = useState(false);
 
   const [navigationOpen, setNavigationOpen] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -208,7 +257,7 @@ export function MailWorkspaceView({
       ...(debouncedParticipant ? { participant: debouncedParticipant } : {}),
       unread: smartView === 'unread' ? true : undefined,
       starred: smartView === 'starred' ? true : undefined,
-      pageSize: 50,
+      pageSize,
     }),
     [
       accountId,
@@ -217,6 +266,7 @@ export function MailWorkspaceView({
       folderAccountId,
       folderId,
       labelId,
+      pageSize,
       smartView,
     ],
   );
@@ -317,7 +367,16 @@ export function MailWorkspaceView({
     isImapMessage(message)
       ? imapSourceFolder(message)?.type === 'trash'
       : isMessageInTrash(message, foldersByAccountId);
-  const deleteDisabledReason = (message: MailMessage): string | undefined => {
+  const messageProviderCapabilities = (
+    message: Pick<MailMessage, 'accountId'>,
+  ): MailProviderCapabilities | undefined =>
+    findProviderCapabilities(
+      accounts.find((account) => account.id === message.accountId),
+      providers,
+    );
+  const deleteDisabledReason = (
+    message: MailMessageSummary,
+  ): string | undefined => {
     if (message.scheduledSend)
       return t('workspace.imapScheduled', {
         defaultValue:
@@ -341,7 +400,7 @@ export function MailWorkspaceView({
             'This account has no Trash folder. Use your mail client.',
         });
     }
-    if (!selectedMessageProviderCapabilities?.moveMessage && !inTrash(message))
+    if (!messageProviderCapabilities(message)?.moveMessage && !inTrash(message))
       return t('workspace.deleteUnsupported', {
         defaultValue:
           'This account does not support deletion. Use your mail client.',
@@ -363,6 +422,46 @@ export function MailWorkspaceView({
   const selectedMessageCanUseLabels =
     selectedMessageAccount?.status === 'active';
   const selectedMessageInTrash = Boolean(selected && inTrash(selected));
+  const isActiveAccountMessage = (message: Pick<MailMessage, 'accountId'>) =>
+    accounts.find((account) => account.id === message.accountId)?.status ===
+    'active';
+  /** Moving a message to its account's Archive folder, or undefined when this view cannot. */
+  const archiveRequest = (
+    message: MailMessageSummary,
+  ): MailMoveMessageInput | undefined => {
+    if (
+      message.draft ||
+      !isActiveAccountMessage(message) ||
+      !messageProviderCapabilities(message)?.moveMessage
+    )
+      return undefined;
+    const archive = foldersByAccountId
+      .get(message.accountId)
+      ?.find((folder) => folder.type === 'archive');
+    if (!archive || message.folderIds.includes(archive.providerFolderId))
+      return undefined;
+    if (!isImapMessage(message))
+      return {
+        accountId: message.accountId,
+        messageId: message.id,
+        providerFolderId: archive.providerFolderId,
+      };
+    const source = imapSourceFolder(message);
+    return source
+      ? {
+          accountId: message.accountId,
+          messageId: message.id,
+          providerFolderId: archive.providerFolderId,
+          sourceProviderFolderId: source.providerFolderId,
+        }
+      : undefined;
+  };
+  const deleteRequest = (message: MailMessageSummary): Promise<void> =>
+    isImapMessage(message)
+      ? mail.deleteMessage(message.accountId, message.id, inTrash(message), {
+          sourceProviderFolderId: imapSourceFolder(message)?.providerFolderId,
+        })
+      : mail.deleteMessage(message.accountId, message.id, inTrash(message));
 
   const loadAccounts = useCallback(
     (clearError = true): void => {
@@ -804,15 +903,197 @@ export function MailWorkspaceView({
     ) {
       return;
     }
-    mutateMessage(
-      isImapMessage(message)
-        ? mail.deleteMessage(message.accountId, message.id, permanently, {
-            sourceProviderFolderId: imapSourceFolder(message)?.providerFolderId,
-          })
-        : mail.deleteMessage(message.accountId, message.id, permanently),
-      true,
-    );
+    mutateMessage(deleteRequest(message), true);
   };
+
+  const rows = useMemo(() => groupMailMessageListRows(messages), [messages]);
+  const checkedKeys =
+    checked.listVersion === listVersion ? checked.keys : EMPTY_KEYS;
+  const checkedRows = rows.filter((row) => checkedKeys.has(row.key));
+  const setRowChecked = (row: MailMessageListRow, value: boolean): void =>
+    setChecked(() => {
+      const keys = new Set(checkedKeys);
+      if (value) keys.add(row.key);
+      else keys.delete(row.key);
+      return { listVersion, keys };
+    });
+  const clearChecked = (): void => setChecked({ listVersion, keys: new Set() });
+
+  /**
+   * Runs one action over the given rows with the existing single-message requests, every loaded message of a
+   * conversation included, then says how many succeeded and failed. Changes that remove mail reload the list.
+   */
+  const runRows = (
+    action: WorkspaceBatchAction,
+    targetRows: readonly MailMessageListRow[],
+    summarize: boolean,
+  ): Promise<void> => {
+    const targets = targetRows.flatMap((row) =>
+      row.messages.filter((message) => {
+        if (action.kind === 'read') return !message.read;
+        if (action.kind === 'unread') return message.read;
+        if (action.kind === 'star') return !message.starred;
+        if (action.kind === 'unstar') return message.starred;
+        if (action.kind === 'label')
+          return !message.labelIds.includes(action.labelId);
+        return true;
+      }),
+    );
+    // A conversation is starred through its newest message only.
+    const messagesToChange =
+      action.kind === 'star'
+        ? targetRows.map((row) => row.message).filter((m) => !m.starred)
+        : targets;
+    if (messagesToChange.length === 0) return Promise.resolve();
+    setError(undefined);
+    const removes = action.kind === 'archive' || action.kind === 'delete';
+    return runMailBatch<MailMessageSummary, MailMessage | void>(
+      messagesToChange,
+      (message) => {
+        if (!isActiveAccountMessage(message)) return undefined;
+        switch (action.kind) {
+          case 'read':
+          case 'unread':
+            return setMessageRead(message, action.kind === 'read');
+          case 'star':
+          case 'unstar':
+            return mail.updateMessage({
+              accountId: message.accountId,
+              messageId: message.id,
+              starred: action.kind === 'star',
+            });
+          case 'label':
+            return mail.updateMessageLabels({
+              accountId: message.accountId,
+              messageId: message.id,
+              addLabelIds: [action.labelId],
+              removeLabelIds: [],
+            });
+          case 'archive': {
+            const request = archiveRequest(message);
+            return request ? mail.moveMessage(request) : undefined;
+          }
+          case 'delete':
+            return deleteDisabledReason(message)
+              ? undefined
+              : deleteRequest(message);
+        }
+      },
+    ).then((result) => {
+      for (const value of result.values) if (value) updateVisibleMessage(value);
+      if (result.succeeded > 0)
+        window.dispatchEvent(new Event(MAIL_UNREAD_COUNT_CHANGED_EVENT));
+      if (removes && result.succeeded > 0) {
+        if (
+          selected &&
+          messagesToChange.some(
+            (message) =>
+              message.id === selected.id &&
+              message.accountId === selected.accountId,
+          )
+        )
+          clearSelection();
+        setReloadVersion((version) => version + 1);
+      }
+      if (summarize)
+        toaster.show({
+          type: result.failed === 0 ? 'success' : 'warning',
+          title: t('workspace.batch.result', {
+            succeeded: result.succeeded,
+            failed: result.failed,
+            defaultValue: 'Succeeded: {{succeeded}}. Failed: {{failed}}.',
+          }),
+        });
+      else if (result.failed > 0)
+        setError(
+          t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
+        );
+    });
+  };
+  const runBatch = (action: WorkspaceBatchAction): void => {
+    if (batchBusy || checkedRows.length === 0) return;
+    setBatchBusy(true);
+    void runRows(action, checkedRows, true).finally(() => {
+      setBatchBusy(false);
+      clearChecked();
+    });
+  };
+  const rowCanArchive = (row: MailMessageListRow): boolean =>
+    row.messages.every((message) => Boolean(archiveRequest(message)));
+  const rowCanDelete = (row: MailMessageListRow): boolean =>
+    row.messages.every(
+      (message) =>
+        isActiveAccountMessage(message) && !deleteDisabledReason(message),
+    );
+  const rowsInTrash = (targetRows: readonly MailMessageListRow[]): boolean =>
+    targetRows.some((row) => row.messages.some((message) => inTrash(message)));
+  const confirmDelete = (): void => {
+    if (!pendingDelete) return;
+    const targetRows = pendingDelete;
+    setBatchBusy(true);
+    void runRows({ kind: 'delete' }, targetRows, true).finally(() => {
+      setBatchBusy(false);
+      setPendingDelete(undefined);
+      clearChecked();
+    });
+  };
+
+  // Counts beside the inbox, drafts and unread views, for the account in view, from the list's own totals.
+  useEffect(() => {
+    const onChange = (): void => setCountVersion((version) => version + 1);
+    window.addEventListener(MAIL_UNREAD_COUNT_CHANGED_EVENT, onChange);
+    return () =>
+      window.removeEventListener(MAIL_UNREAD_COUNT_CHANGED_EVENT, onChange);
+  }, []);
+  useEffect(() => {
+    if (accounts.length === 0) return;
+    let active = true;
+    const scope = accountId || undefined;
+    const count = (filter: {
+      readonly folderId?: string;
+      readonly unread?: boolean;
+    }): Promise<number | undefined> =>
+      mail
+        .listMessages({ accountId: scope, pageSize: 1, ...filter })
+        .then((page) => page.total);
+    const timer = window.setTimeout(() => {
+      void Promise.allSettled([
+        count({ folderId: MAIL_VIRTUAL_FOLDER_IDS.inbox, unread: true }),
+        count({ folderId: MAIL_VIRTUAL_FOLDER_IDS.drafts }),
+        count({ unread: true }),
+      ]).then(([inbox, drafts, unread]) => {
+        if (!active) return;
+        const value = (result: PromiseSettledResult<number | undefined>) =>
+          result.status === 'fulfilled' ? result.value : undefined;
+        setCounts({
+          inbox: value(inbox),
+          drafts: value(drafts),
+          unread: value(unread),
+        });
+      });
+    }, 300);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [accountId, accounts, countVersion, mail, reloadVersion, total]);
+
+  // The workspace's own width decides whether Compose also sits in the toolbar, as the sidebar folds into a drawer.
+  useEffect(() => {
+    const element = workspaceRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      const rem =
+        Number.parseFloat(
+          window.getComputedStyle(document.documentElement).fontSize,
+        ) || 16;
+      setNarrow(
+        entry.contentRect.width > 0 && entry.contentRect.width < 56 * rem,
+      );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   const syncing = Object.values(syncRuns).some(isActiveSyncRun);
   const accountNames = useMemo(
@@ -851,9 +1132,19 @@ export function MailWorkspaceView({
         needsReauthorization: t('pages.workspace.needsReauthorization', {
           defaultValue: 'needs reauthorization',
         }),
+        noMatches: t('workspace.noMatchingAccounts', {
+          defaultValue: 'No matching accounts',
+        }),
+        compose: t('workspace.compose', { defaultValue: 'Compose' }),
         folderNames,
         systemFolderNames,
       }}
+      counts={counts}
+      onCompose={() => {
+        closeMailboxNavigation();
+        openComposer(EMPTY_COMPOSER);
+      }}
+      composeDisabled={!canSend || Boolean(composerRequest)}
       onAccountChange={(value) => {
         closeMailboxNavigation();
         if (value === accountId) return;
@@ -927,13 +1218,6 @@ export function MailWorkspaceView({
         description={description}
         actions={
           <div className='flex flex-wrap items-center justify-end gap-2'>
-            <Button
-              disabled={!canSend || Boolean(composerRequest)}
-              onClick={() => openComposer(EMPTY_COMPOSER)}
-            >
-              <PenLine aria-hidden='true' className='size-4' />
-              {t('workspace.compose', { defaultValue: 'Compose' })}
-            </Button>
             <Button
               aria-label={syncLabel}
               disabled={
@@ -1037,57 +1321,138 @@ export function MailWorkspaceView({
               </span>
             </Button>
           ) : null}
-          <div className='relative min-w-40 flex-1 @min-[44rem]/mail:w-64 @min-[44rem]/mail:flex-none'>
-            <Search
-              aria-hidden='true'
-              className='pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
+          <InputGroup className='h-8 min-w-40 flex-1 @min-[44rem]/mail:w-64 @min-[44rem]/mail:flex-none'>
+            <InputGroupAddon>
+              <Search aria-hidden='true' />
+            </InputGroupAddon>
+            <InputGroupInput
               aria-label={t('workspace.search', {
                 defaultValue: 'Search mail',
               })}
-              className='h-8 ps-8'
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('workspace.search', {
                 defaultValue: 'Search mail',
               })}
               value={query}
             />
-          </div>
-          <div className='relative min-w-48 flex-1 @min-[44rem]/mail:w-72 @min-[44rem]/mail:flex-none'>
-            <AtSign
-              aria-hidden='true'
-              className='pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
-              aria-label={t('workspace.participant', {
-                defaultValue: 'Participant',
-              })}
-              aria-invalid={participantInvalid}
-              aria-errormessage={
-                participantInvalid ? `${filterId}-participant-error` : undefined
-              }
-              className='h-8 ps-8'
-              onChange={(event) => {
-                // Invalidate immediately, before the debounced replacement request.
-                resetMailbox();
-                setParticipant(event.target.value);
-              }}
-              placeholder={t('workspace.participantPlaceholder', {
-                defaultValue: 'Sender, recipient or @domain',
-              })}
-              value={participant}
-            />
-          </div>
-          {participantInvalid ? (
-            <FieldError
-              id={`${filterId}-participant-error`}
-              className='basis-full text-xs'
+            {query ? (
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  aria-label={t('workspace.clearSearch', {
+                    defaultValue: 'Clear search',
+                  })}
+                  onClick={() => setQuery('')}
+                  size='icon-xs'
+                >
+                  <X aria-hidden='true' />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+          <Popover>
+            <PopoverTrigger
+              render={<Button variant='outline' className='h-8' />}
+              data-slot='mail-filter-trigger'
             >
-              {t('workspace.participantInvalid', {
-                defaultValue: 'Enter a valid full email address or @domain.',
-              })}
-            </FieldError>
+              <SlidersHorizontal aria-hidden='true' className='size-4' />
+              {t('workspace.filter', { defaultValue: 'Filter' })}
+              {participant ? (
+                <span
+                  aria-hidden='true'
+                  className='size-1.5 rounded-full bg-primary'
+                />
+              ) : null}
+            </PopoverTrigger>
+            <PopoverContent align='start' className='w-80 gap-2 p-3'>
+              <label
+                htmlFor={`${filterId}-participant`}
+                className='text-sm font-medium'
+              >
+                {t('workspace.participant', { defaultValue: 'Participant' })}
+              </label>
+              <InputGroup className='h-8'>
+                <InputGroupAddon>
+                  <AtSign aria-hidden='true' />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id={`${filterId}-participant`}
+                  aria-invalid={participantInvalid}
+                  aria-errormessage={
+                    participantInvalid
+                      ? `${filterId}-participant-error`
+                      : undefined
+                  }
+                  onChange={(event) => {
+                    // Invalidate immediately, before the debounced replacement request.
+                    resetMailbox();
+                    setParticipant(event.target.value);
+                  }}
+                  placeholder={t('workspace.participantPlaceholder', {
+                    defaultValue: 'Sender, recipient or @domain',
+                  })}
+                  value={participant}
+                />
+              </InputGroup>
+              {participantInvalid ? (
+                <FieldError
+                  id={`${filterId}-participant-error`}
+                  className='text-xs'
+                >
+                  {t('workspace.participantInvalid', {
+                    defaultValue:
+                      'Enter a valid full email address or @domain.',
+                  })}
+                </FieldError>
+              ) : null}
+              <p className='text-xs leading-5 text-muted-foreground'>
+                {t('workspace.participantHint', {
+                  defaultValue:
+                    'Shows mail where this person sent or received the message.',
+                })}
+                <br />
+                {t('workspace.participantDomainHint', {
+                  defaultValue:
+                    'Enter a full address, or @domain for everyone at that domain.',
+                })}
+              </p>
+            </PopoverContent>
+          </Popover>
+          {participant && !participantInvalid ? (
+            <span
+              data-slot='mail-filter-chip'
+              className='inline-flex h-7 max-w-64 items-center gap-1 rounded-full border bg-muted/50 ps-2.5 pe-1 text-xs'
+            >
+              <AtSign
+                aria-hidden='true'
+                className='size-3 shrink-0 text-muted-foreground'
+              />
+              <span className='truncate'>{participant}</span>
+              <Button
+                variant='ghost'
+                size='icon-xs'
+                className='size-5 rounded-full'
+                aria-label={t('workspace.removeParticipantFilter', {
+                  value: participant,
+                  defaultValue: 'Remove participant filter {{value}}',
+                })}
+                onClick={() => {
+                  resetMailbox();
+                  setParticipant('');
+                }}
+              >
+                <X aria-hidden='true' className='size-3' />
+              </Button>
+            </span>
+          ) : null}
+          {narrow ? (
+            <Button
+              className='ms-auto h-8'
+              disabled={!canSend || Boolean(composerRequest)}
+              onClick={() => openComposer(EMPTY_COMPOSER)}
+            >
+              <PenLine aria-hidden='true' className='size-4' />
+              {t('workspace.compose', { defaultValue: 'Compose' })}
+            </Button>
           ) : null}
         </div>
         {error ? (
@@ -1176,9 +1541,10 @@ export function MailWorkspaceView({
               data-slot='mail-list-pane'
               onClickCapture={(event) => {
                 if (!(event.target instanceof Element)) return;
-                const row = event.target.closest('button');
-                const list = event.currentTarget.querySelector('section');
-                if (row instanceof HTMLButtonElement && list?.contains(row))
+                const row = event.target.closest(
+                  '[data-slot="mail-message-row-open"]',
+                );
+                if (row instanceof HTMLButtonElement)
                   selectedRowRef.current = row;
               }}
               className={cn(
@@ -1186,8 +1552,158 @@ export function MailWorkspaceView({
                 selected ? 'hidden' : 'flex',
               )}
             >
-              <div className='flex shrink-0 items-center justify-between gap-3 border-b bg-muted/20 px-4 py-3'>
-                <h2 className='truncate text-sm font-semibold'>{viewTitle}</h2>
+              <div
+                data-slot='mail-list-header'
+                className='flex h-11 shrink-0 items-center gap-2 border-b bg-muted/20 px-4'
+              >
+                {rows.length > 0 ? (
+                  <Checkbox
+                    aria-label={t('workspace.batch.selectAll', {
+                      defaultValue: 'Select all on this page',
+                    })}
+                    checked={
+                      checkedRows.length > 0 &&
+                      checkedRows.length === rows.length
+                    }
+                    indeterminate={
+                      checkedRows.length > 0 && checkedRows.length < rows.length
+                    }
+                    disabled={batchBusy}
+                    onCheckedChange={(value) =>
+                      setChecked({
+                        listVersion,
+                        keys: new Set(value ? rows.map((row) => row.key) : []),
+                      })
+                    }
+                  />
+                ) : null}
+                {checkedRows.length > 0 ? (
+                  <div
+                    role='toolbar'
+                    aria-label={t('workspace.batch.actions', {
+                      defaultValue: 'Actions for selected messages',
+                    })}
+                    data-slot='mail-batch-bar'
+                    className='flex min-w-0 flex-1 items-center gap-0.5'
+                  >
+                    <span
+                      aria-live='polite'
+                      className='me-auto truncate text-xs font-medium tabular-nums'
+                    >
+                      {t('workspace.batch.selected', {
+                        count: checkedRows.length,
+                        defaultValue: '{{count}} selected',
+                      })}
+                    </span>
+                    {(
+                      [
+                        [
+                          'read',
+                          MailOpen,
+                          t('workspace.markRead', {
+                            defaultValue: 'Mark as read',
+                          }),
+                        ],
+                        [
+                          'unread',
+                          Mail,
+                          t('workspace.markUnread', {
+                            defaultValue: 'Mark as unread',
+                          }),
+                        ],
+                        ...(checkedRows.some(rowCanArchive)
+                          ? [
+                              [
+                                'archive',
+                                Archive,
+                                t('workspace.archive', {
+                                  defaultValue: 'Archive',
+                                }),
+                              ] as const,
+                            ]
+                          : []),
+                      ] as const
+                    ).map(([kind, Icon, label]) => (
+                      <Button
+                        key={kind}
+                        variant='ghost'
+                        size='icon-sm'
+                        className='size-7'
+                        aria-label={label}
+                        title={label}
+                        disabled={batchBusy}
+                        onClick={() => runBatch({ kind })}
+                      >
+                        <Icon aria-hidden='true' className='size-4' />
+                      </Button>
+                    ))}
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      className='size-7'
+                      aria-label={t('workspace.delete', {
+                        defaultValue: 'Delete',
+                      })}
+                      title={t('workspace.delete', { defaultValue: 'Delete' })}
+                      disabled={batchBusy || !checkedRows.some(rowCanDelete)}
+                      onClick={() => setPendingDelete(checkedRows)}
+                    >
+                      <Trash2 aria-hidden='true' className='size-4' />
+                    </Button>
+                    {customLabels.length > 0 ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              variant='ghost'
+                              size='icon-sm'
+                              className='size-7'
+                              disabled={batchBusy}
+                            />
+                          }
+                          aria-label={t('workspace.batch.addLabel', {
+                            defaultValue: 'Add label',
+                          })}
+                          title={t('workspace.batch.addLabel', {
+                            defaultValue: 'Add label',
+                          })}
+                        >
+                          <Tag aria-hidden='true' className='size-4' />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align='end' className='w-48'>
+                          {customLabels.map((label) => (
+                            <DropdownMenuItem
+                              key={label.id}
+                              onClick={() =>
+                                runBatch({ kind: 'label', labelId: label.id })
+                              }
+                            >
+                              <MailLabelTag label={label} />
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                    <Button
+                      variant='ghost'
+                      size='icon-sm'
+                      className='size-7'
+                      aria-label={t('workspace.batch.clear', {
+                        defaultValue: 'Clear selection',
+                      })}
+                      title={t('workspace.batch.clear', {
+                        defaultValue: 'Clear selection',
+                      })}
+                      onClick={clearChecked}
+                    >
+                      <X aria-hidden='true' className='size-4' />
+                    </Button>
+                  </div>
+                ) : (
+                  <h2 className='truncate text-sm font-semibold'>
+                    {viewTitle}
+                  </h2>
+                )}
               </div>
               <MailMessageList
                 key={listVersion}
@@ -1201,9 +1717,6 @@ export function MailWorkspaceView({
                   empty: t('workspace.empty', {
                     defaultValue: 'No messages match this mailbox view.',
                   }),
-                  loadMore: t('workspace.loadMore', {
-                    defaultValue: 'Load more',
-                  }),
                   noSubject: t('workspace.noSubject', {
                     defaultValue: '(no subject)',
                   }),
@@ -1215,72 +1728,70 @@ export function MailWorkspaceView({
                   unknownSender: t('workspace.unknownSender', {
                     defaultValue: 'Unknown sender',
                   }),
+                  select: (subject) =>
+                    t('workspace.batch.select', {
+                      subject,
+                      defaultValue: 'Select {{subject}}',
+                    }),
+                  star: t('workspace.star', { defaultValue: 'Star' }),
+                  unstar: t('workspace.unstar', { defaultValue: 'Unstar' }),
+                  markRead: t('workspace.markRead', {
+                    defaultValue: 'Mark as read',
+                  }),
+                  markUnread: t('workspace.markUnread', {
+                    defaultValue: 'Mark as unread',
+                  }),
+                  archive: t('workspace.archive', { defaultValue: 'Archive' }),
+                  delete: t('workspace.delete', { defaultValue: 'Delete' }),
                 }}
                 loading={loadingMessages}
                 messages={messages}
-                onLoadMore={() => changeMessagePage(pageIndex + 1)}
                 onSelect={selectMessage}
                 showAccount={isAllAccounts}
                 selectedMessageId={selected?.id}
+                checkedKeys={checkedKeys}
+                onCheckedChange={batchBusy ? undefined : setRowChecked}
+                quickActions={{
+                  toggleStarred: (row) =>
+                    void runRows(
+                      {
+                        kind: row.messages.some((message) => message.starred)
+                          ? 'unstar'
+                          : 'star',
+                      },
+                      [row],
+                      false,
+                    ),
+                  toggleRead: (row) =>
+                    void runRows(
+                      {
+                        kind: row.messages.some((message) => !message.read)
+                          ? 'read'
+                          : 'unread',
+                      },
+                      [row],
+                      false,
+                    ),
+                  archive: (row) =>
+                    void runRows({ kind: 'archive' }, [row], false),
+                  canArchive: rowCanArchive,
+                  delete: (row) => {
+                    if (rowsInTrash([row])) setPendingDelete([row]);
+                    else void runRows({ kind: 'delete' }, [row], false);
+                  },
+                  canDelete: rowCanDelete,
+                }}
               />
-              <nav
-                aria-label={t('workspace.pagination', {
-                  defaultValue: 'Message pages',
-                })}
-                className='flex shrink-0 items-center justify-end gap-2 border-t px-3 py-2'
-              >
-                <span
-                  aria-live='polite'
-                  className='min-w-0 overflow-x-auto text-xs whitespace-nowrap tabular-nums text-muted-foreground'
-                >
-                  {total === undefined
-                    ? t('workspace.pageNumber', {
-                        page: pageIndex + 1,
-                        defaultValue: `Page ${pageIndex + 1}`,
-                      })
-                    : messages.length === 0
-                      ? t('workspace.noResults', { defaultValue: '0 results' })
-                      : t('workspace.pageRange', {
-                          start: pageIndex * messageQuery.pageSize + 1,
-                          end:
-                            pageIndex * messageQuery.pageSize + messages.length,
-                          total,
-                          defaultValue: '{{start}}-{{end}} of {{total}}',
-                        })}
-                </span>
-                <div className='flex shrink-0 items-center gap-1'>
-                  <Button
-                    variant='ghost'
-                    className='size-7 shrink-0 rounded-md border-0 p-0 text-muted-foreground shadow-none'
-                    disabled={loadingMessages || pageIndex === 0}
-                    aria-label={t('workspace.previousPage', {
-                      defaultValue: 'Previous page',
-                    })}
-                    title={t('workspace.previousPage', {
-                      defaultValue: 'Previous page',
-                    })}
-                    type='button'
-                    onClick={() => changeMessagePage(pageIndex - 1)}
-                  >
-                    <ChevronLeft aria-hidden='true' className='size-3.5' />
-                  </Button>
-                  <Button
-                    variant='ghost'
-                    className='size-7 shrink-0 rounded-md border-0 p-0 text-muted-foreground shadow-none'
-                    disabled={loadingMessages || !nextCursor}
-                    aria-label={t('workspace.nextPage', {
-                      defaultValue: 'Next page',
-                    })}
-                    title={t('workspace.nextPage', {
-                      defaultValue: 'Next page',
-                    })}
-                    type='button'
-                    onClick={() => changeMessagePage(pageIndex + 1)}
-                  >
-                    <ChevronRight aria-hidden='true' className='size-3.5' />
-                  </Button>
-                </div>
-              </nav>
+              <MailPagination
+                page={pageIndex + 1}
+                pageSize={pageSize}
+                total={total}
+                hasNext={Boolean(nextCursor)}
+                maxPage={pageIndex + 1 + (nextCursor ? 1 : 0)}
+                disabled={loadingMessages}
+                onPageChange={(page) => changeMessagePage(page - 1)}
+                onPageSizeChange={setPageSize}
+              />
             </div>
             <div
               data-slot='mail-conversation-pane'
@@ -1526,6 +2037,10 @@ export function MailWorkspaceView({
                   selectMessage: t('workspace.selectMessage', {
                     defaultValue: 'Select a message to read it.',
                   }),
+                  selectMessageHint: t('workspace.selectMessageHint', {
+                    defaultValue:
+                      'Pick a conversation from the list, or use the filter to find one.',
+                  }),
                   unknownSender: t('workspace.unknownSender', {
                     defaultValue: 'Unknown sender',
                   }),
@@ -1654,9 +2169,42 @@ export function MailWorkspaceView({
           />
         ) : null}
       </div>
+      <MailConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={
+          pendingDelete && rowsInTrash(pendingDelete)
+            ? t('workspace.permanentlyDeleteConfirm', {
+                defaultValue:
+                  'Permanently delete this message? This action cannot be undone.',
+              })
+            : t('workspace.batch.deleteConfirm', {
+                count: pendingDelete?.length ?? 0,
+                defaultValue: 'Delete {{count}} selected conversations?',
+              })
+        }
+        description={t('workspace.batch.deleteDescription', {
+          defaultValue:
+            'Messages move to Trash; messages already in Trash are deleted permanently.',
+        })}
+        confirmLabel={t('workspace.delete', { defaultValue: 'Delete' })}
+        cancelLabel={t('workspace.cancel', { defaultValue: 'Cancel' })}
+        destructive
+        busy={batchBusy}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(undefined)}
+      />
     </PageContainer>
   );
 }
+
+const EMPTY_KEYS: ReadonlySet<string> = new Set();
+
+type WorkspaceBatchAction =
+  | {
+      readonly kind:
+        'read' | 'unread' | 'star' | 'unstar' | 'archive' | 'delete';
+    }
+  | { readonly kind: 'label'; readonly labelId: string };
 
 function isActiveSyncRun(run: MailSyncRunView): boolean {
   return run.status === 'pending' || run.status === 'running';

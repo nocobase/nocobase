@@ -44,6 +44,8 @@ export function mailRoutes(
           name: 'mail',
           path: '/mail',
           auth: 'required',
+          // The three-pane workspace fills the whole column, and its own height.
+          layout: 'fullWidth',
           authz: MAIL_PAGES.workspace,
           ...navigationOf(options.mail, {
             title: 'navigation.mail',
