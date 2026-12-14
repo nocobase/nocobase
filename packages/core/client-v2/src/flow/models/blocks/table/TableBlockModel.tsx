@@ -1089,7 +1089,7 @@ const HighPerformanceTable = React.memo(
       [highlightedRowKey, model],
     );
 
-    const [rowKeys, setExpandedRowKeys] = useState(expandedRowKeys || []);
+    const [rowKeys, setExpandedRowKeys] = useState<readonly React.Key[] | undefined>(expandedRowKeys);
 
     useEffect(() => {
       setExpandedRowKeys(expandedRowKeys);
@@ -1098,24 +1098,20 @@ const HighPerformanceTable = React.memo(
     const expandable = useMemo(() => {
       return {
         expandedRowKeys: rowKeys,
-        onExpand: (expanded, record) => {
-          setExpandedRowKeys((prev) => {
-            if (expanded) {
-              // 展开
-              return [...(prev || []), record.id];
-            } else {
-              // 收起
-              return prev?.filter((key) => key !== record.id);
-            }
-          });
-        },
+        onExpandedRowsChange: setExpandedRowKeys,
       };
     }, [rowKeys]);
 
     const dragSortFieldName = model.getDragSortFieldName();
 
     // 拖拽相关的 Body Wrapper 组件
-    const BodyWrapperComponent = useDragSortBodyWrapper(model, dataSourceRef, getRowKeyFunc, dragSortFieldName);
+    const BodyWrapperComponent = useDragSortBodyWrapper(
+      model,
+      dataSourceRef,
+      getRowKeyFunc,
+      dragSortFieldName,
+      rowKeys,
+    );
 
     // 行组件
     const RowComponent = useDragSortRowComponent(!!dragSortFieldName);
