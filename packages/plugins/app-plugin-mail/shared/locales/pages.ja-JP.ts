@@ -259,9 +259,9 @@ const pagesJaJP: MailPagesResource = {
           step2:
             '下の OAuth リダイレクト URL を「承認済みのリダイレクト URI」に登録します。',
           step3:
-            'Client ID と Client Secret を環境変数に設定し、config.yml からは変数名で参照して、アプリケーションを再起動します。',
+            '下の例のとおり Client ID と Client Secret の値を config.yml に直接書き込み、アプリケーションを再起動します。config.yml はサーバー専用の非公開ファイルなので、リポジトリにコミットしないでください。',
           prompt:
-            'この NocoBase 3 アプリケーションに Gmail をメールプロバイダーとして追加してください：\n- config.yml の mail.providers に type: gmail のインスタンス gmail を追加する\n- clientId と clientSecret は環境変数 GMAIL_CLIENT_ID と GMAIL_CLIENT_SECRET で参照し、シークレットをリポジトリに含めない\n- Google Cloud Console に登録する OAuth リダイレクト URL を教えてください：{{callbackUrl}}\n- リアルタイムのプッシュを使う場合、pushTopicName と mail.pushWebhookUrl の設定方法を説明する\n変更後、設定が起動時の検証を通ることを確認し、設定が必要な環境変数を一覧にしてください。',
+            'この NocoBase 3 アプリケーションに Gmail をメールプロバイダーとして追加してください：\n- config.yml の mail.providers に type: gmail のインスタンス gmail を追加する\n- clientId と clientSecret の値を config.yml に直接書き込む。config.yml はサーバー専用の非公開ファイルなので、リポジトリにコミットしない。アプリケーションに独自のサーバー設定の仕組みがある場合は、その仕組みで値を割り当てる\n- Google Cloud Console に登録する OAuth リダイレクト URL を教えてください：{{callbackUrl}}\n- リアルタイムのプッシュを使う場合は、pushTopicName と mail.pushWebhookUrl の設定方法を説明する\n変更後、設定が起動時の検証を通ることを確認してください。',
         },
         microsoft: {
           step1:
@@ -269,9 +269,9 @@ const pagesJaJP: MailPagesResource = {
           step2:
             '下の OAuth リダイレクト URL をリダイレクト URI に登録し、クライアント シークレットを作成します。',
           step3:
-            'アプリケーション (クライアント) ID とシークレットを環境変数に設定し、config.yml からは変数名で参照して、アプリケーションを再起動します。',
+            '下の例のとおりアプリケーション (クライアント) ID とシークレットの値を config.yml に直接書き込み、アプリケーションを再起動します。config.yml はサーバー専用の非公開ファイルなので、リポジトリにコミットしないでください。',
           prompt:
-            'この NocoBase 3 アプリケーションに Microsoft 365 をメールプロバイダーとして追加してください：\n- config.yml の mail.providers に type: microsoft のインスタンス microsoft を追加する\n- clientId と clientSecret は環境変数 MICROSOFT_CLIENT_ID と MICROSOFT_CLIENT_SECRET で参照し、シークレットをリポジトリに含めない\n- tenant は common、organizations、または当社のディレクトリ (テナント) ID にする\n- Microsoft Entra に登録する OAuth リダイレクト URL を教えてください：{{callbackUrl}}\n変更後、設定が起動時の検証を通ることを確認し、設定が必要な環境変数を一覧にしてください。',
+            'この NocoBase 3 アプリケーションに Microsoft 365 をメールプロバイダーとして追加してください：\n- config.yml の mail.providers に type: microsoft のインスタンス microsoft を追加する\n- clientId と clientSecret の値を config.yml に直接書き込む。config.yml はサーバー専用の非公開ファイルなので、リポジトリにコミットしない。アプリケーションに独自のサーバー設定の仕組みがある場合は、その仕組みで値を割り当てる\n- tenant を common、organizations、または当社のディレクトリ (テナント) ID に設定する\n- Microsoft Entra に登録する OAuth リダイレクト URL を教えてください：{{callbackUrl}}\n変更後、設定が起動時の検証を通ることを確認してください。',
         },
         runtime: {
           step1:
@@ -288,7 +288,7 @@ const pagesJaJP: MailPagesResource = {
             'config.yml の mail.providers に type: {{type}} のインスタンスを追加し、アプリケーションを再起動します。',
           step3: '',
           prompt:
-            'この NocoBase 3 アプリケーションに種類 {{type}}（{{title}}）のメールプロバイダーを追加してください：\n- config.yml の mail.providers に type: {{type}} のインスタンスを追加する\n- 登録しているプラグインが必要とする設定を記入し、シークレットは環境変数に置く\n変更後、設定が起動時の検証を通ることを確認してください。',
+            'この NocoBase 3 アプリケーションに種類 {{type}}（{{title}}）のメールプロバイダーを追加してください：\n- config.yml の mail.providers に type: {{type}} のインスタンスを追加する\n- 登録しているプラグインが必要とする設定項目を記入する。config.yml はサーバー専用の非公開ファイルなので、リポジトリにコミットしない\n変更後、設定が起動時の検証を通ることを確認してください。',
         },
       },
       accounts: {

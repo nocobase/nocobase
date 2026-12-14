@@ -506,6 +506,16 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       router: new Hono(),
       container,
     });
+    // A revoked account is counted on its own, not as needing reauthorization.
+    await store.saveAccount({
+      id: randomUUID(),
+      userId: 'carol',
+      address: 'carol@example.test',
+      status: 'revoked',
+      provider: { type: 'fixture', name: 'company' },
+      credentialReference: 'unused',
+      scopes: [],
+    });
     const router = new Hono();
     router.route('/api', contribution);
     const bodies: string[] = [];
@@ -577,7 +587,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           name: 'company',
           type: 'fixture',
           source: 'config',
-          accountCount: 2,
+          accountCount: 3,
           attentionCount: 1,
           enabled: true,
           settings: { clientId: 'id', secrets: { clientSecret: true } },
@@ -597,7 +607,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           },
         },
       ],
-      accounts: { total: 2, reauthorizationRequired: 1 },
+      accounts: { total: 3, reauthorizationRequired: 1 },
       runtime: {
         oauthCallbackUrl: {
           value: 'https://mail.example.com/main/mail/oauth/callback',
@@ -622,6 +632,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           userId: 'bob',
           status: 'reauthorizationRequired',
         }),
+        expect.objectContaining({ userId: 'carol', status: 'revoked' }),
       ],
     });
     expect(JSON.parse(bodies[3]!)).toMatchObject({

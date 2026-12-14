@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MailPagination } from '../../client/components/mail-pagination.js';
+import { MailTablePagination } from '../../client/components/mail-table-pagination.js';
 
 const defaults = {
   page: 1,
@@ -85,5 +86,47 @@ describe('shared mail pagination', () => {
     expect(container).toBeEmptyDOMElement();
     rerender(<MailPagination {...defaults} hasNext={false} maxPage={1} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps only rows per page on a single page that a smaller page size would split', () => {
+    const onPageSizeChange = vi.fn();
+    const { rerender } = render(
+      <MailPagination
+        {...defaults}
+        hasNext={false}
+        pageSize={50}
+        total={30}
+        onPageSizeChange={onPageSizeChange}
+      />,
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Rows per page' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+
+    rerender(
+      <MailTablePagination
+        page={1}
+        pageSize={50}
+        total={30}
+        onPageChange={vi.fn()}
+        onPageSizeChange={onPageSizeChange}
+      />,
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Rows per page' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Last page' })).toBeNull();
+    rerender(
+      <MailTablePagination
+        page={1}
+        pageSize={50}
+        total={8}
+        onPageChange={vi.fn()}
+        onPageSizeChange={onPageSizeChange}
+      />,
+    );
+    expect(screen.queryByRole('navigation')).toBeNull();
   });
 });

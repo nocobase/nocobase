@@ -67,8 +67,10 @@ export function MailPagination({
     setDraft(undefined);
     onPageChange(next);
   };
-  // Nothing to page through: no rows, or every row on the first page.
-  if (total === 0 || (page <= 1 && !hasNext && (pageCount ?? 1) <= 1))
+  // Every row on the first page: only the page size remains, while a smaller one would split the rows, so a larger
+  // page size can be changed back. Nothing at all when there are no rows or no page size could split them.
+  const singlePage = page <= 1 && !hasNext && (pageCount ?? 1) <= 1;
+  if (total === 0 || (singlePage && (total ?? 0) <= MAIL_PAGE_SIZES[0]))
     return null;
   return (
     <nav
@@ -107,18 +109,20 @@ export function MailPagination({
           }),
         }))}
       />
-      <Button
-        variant='outline'
-        className='h-8 min-w-8 px-2'
-        aria-label={t('workspace.previousPage', {
-          defaultValue: 'Previous page',
-        })}
-        disabled={disabled || page <= 1}
-        onClick={() => changePage(page - 1)}
-      >
-        <ChevronLeft aria-hidden='true' className='size-4' />
-      </Button>
-      {(byToken ? [] : pages).map((number, index) => (
+      {singlePage ? null : (
+        <Button
+          variant='outline'
+          className='h-8 min-w-8 px-2'
+          aria-label={t('workspace.previousPage', {
+            defaultValue: 'Previous page',
+          })}
+          disabled={disabled || page <= 1}
+          onClick={() => changePage(page - 1)}
+        >
+          <ChevronLeft aria-hidden='true' className='size-4' />
+        </Button>
+      )}
+      {(byToken || singlePage ? [] : pages).map((number, index) => (
         <span key={number} className='flex items-center gap-2'>
           {index > 0 && number - pages[index - 1] > 1 ? (
             <span aria-hidden='true' className='text-muted-foreground'>
@@ -140,21 +144,23 @@ export function MailPagination({
           </Button>
         </span>
       ))}
-      <Button
-        variant='outline'
-        className='h-8 min-w-8 px-2'
-        aria-label={t('workspace.nextPage', { defaultValue: 'Next page' })}
-        disabled={
-          disabled ||
-          (pageCount === undefined || maxPage !== undefined
-            ? !hasNext
-            : page >= pageCount)
-        }
-        onClick={() => changePage(page + 1)}
-      >
-        <ChevronRight aria-hidden='true' className='size-4' />
-      </Button>
-      {byToken ? null : (
+      {singlePage ? null : (
+        <Button
+          variant='outline'
+          className='h-8 min-w-8 px-2'
+          aria-label={t('workspace.nextPage', { defaultValue: 'Next page' })}
+          disabled={
+            disabled ||
+            (pageCount === undefined || maxPage !== undefined
+              ? !hasNext
+              : page >= pageCount)
+          }
+          onClick={() => changePage(page + 1)}
+        >
+          <ChevronRight aria-hidden='true' className='size-4' />
+        </Button>
+      )}
+      {byToken || singlePage ? null : (
         <form
           className='flex items-center gap-2'
           onSubmit={(event) => {

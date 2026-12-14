@@ -267,9 +267,9 @@ const pagesDeDE: MailPagesResource = {
           step2:
             'Tragen Sie die unten stehende OAuth-Weiterleitungs-URL als autorisierten Weiterleitungs-URI ein.',
           step3:
-            'Legen Sie Client-ID und Client-Secret in Umgebungsvariablen ab, verweisen Sie in config.yml nur auf deren Namen und starten Sie die Anwendung neu.',
+            'Tragen Sie Client-ID und Client-Secret wie unten direkt in config.yml ein und starten Sie die Anwendung neu. config.yml ist eine private Serverdatei: Committen Sie sie nicht ins Repository.',
           prompt:
-            'Füge dieser NocoBase-3-Anwendung Gmail als E-Mail-Anbieter hinzu:\n- Lege unter mail.providers in config.yml die Instanz gmail mit type: gmail an\n- Verweise für clientId und clientSecret auf die Umgebungsvariablen GMAIL_CLIENT_ID und GMAIL_CLIENT_SECRET; committe keine Secrets\n- Nenne mir die OAuth-Weiterleitungs-URL für die Google Cloud Console: {{callbackUrl}}\n- Erkläre für Echtzeit-Push, wie pushTopicName und mail.pushWebhookUrl gesetzt werden müssen\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht, und liste die zu setzenden Umgebungsvariablen auf.',
+            'Füge dieser NocoBase-3-Anwendung Gmail als Mail-Provider hinzu:\n- Lege unter mail.providers in config.yml eine Instanz gmail mit type: gmail an\n- Trage die Werte für clientId und clientSecret direkt in config.yml ein; sie ist eine private Serverdatei, also committe sie nie ins Repository. Verwaltet diese Anwendung ihre Servereinstellungen anders, ordne die Werte über diesen Mechanismus zu\n- Nenne mir die OAuth-Weiterleitungs-URL, die in der Google Cloud Console registriert werden muss: {{callbackUrl}}\n- Erkläre für Echtzeit-Push, wie pushTopicName und mail.pushWebhookUrl gesetzt werden müssen\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht.',
         },
         microsoft: {
           step1:
@@ -277,9 +277,9 @@ const pagesDeDE: MailPagesResource = {
           step2:
             'Tragen Sie die unten stehende OAuth-Weiterleitungs-URL als Umleitungs-URI ein und erstellen Sie einen geheimen Clientschlüssel.',
           step3:
-            'Legen Sie Anwendungs-ID (Client) und Secret in Umgebungsvariablen ab, verweisen Sie in config.yml nur auf deren Namen und starten Sie die Anwendung neu.',
+            'Tragen Sie die Anwendungs-ID (Client-ID) und das Secret wie unten direkt in config.yml ein und starten Sie die Anwendung neu. config.yml ist eine private Serverdatei: Committen Sie sie nicht ins Repository.',
           prompt:
-            'Füge dieser NocoBase-3-Anwendung Microsoft 365 als E-Mail-Anbieter hinzu:\n- Lege unter mail.providers in config.yml die Instanz microsoft mit type: microsoft an\n- Verweise für clientId und clientSecret auf die Umgebungsvariablen MICROSOFT_CLIENT_ID und MICROSOFT_CLIENT_SECRET; committe keine Secrets\n- Setze tenant auf common, organizations oder unsere Verzeichnis-ID (Mandant)\n- Nenne mir die OAuth-Weiterleitungs-URL für Microsoft Entra: {{callbackUrl}}\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht, und liste die zu setzenden Umgebungsvariablen auf.',
+            'Füge dieser NocoBase-3-Anwendung Microsoft 365 als Mail-Provider hinzu:\n- Lege unter mail.providers in config.yml eine Instanz microsoft mit type: microsoft an\n- Trage die Werte für clientId und clientSecret direkt in config.yml ein; sie ist eine private Serverdatei, also committe sie nie ins Repository. Verwaltet diese Anwendung ihre Servereinstellungen anders, ordne die Werte über diesen Mechanismus zu\n- Setze tenant auf common, organizations oder unsere Verzeichnis-ID (Mandanten-ID)\n- Nenne mir die OAuth-Weiterleitungs-URL, die in Microsoft Entra registriert werden muss: {{callbackUrl}}\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht.',
         },
         runtime: {
           step1:
@@ -297,7 +297,7 @@ const pagesDeDE: MailPagesResource = {
             'Fügen Sie unter mail.providers in config.yml eine Instanz mit type: {{type}} hinzu und starten Sie die Anwendung neu.',
           step3: '',
           prompt:
-            'Füge dieser NocoBase-3-Anwendung einen E-Mail-Anbieter vom Typ {{type}} ({{title}}) hinzu:\n- Lege unter mail.providers in config.yml eine Instanz mit type: {{type}} an\n- Trage die Einstellungen ein, die das registrierende Plugin verlangt; Secrets gehören in Umgebungsvariablen\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht.',
+            'Füge dieser NocoBase-3-Anwendung einen Mail-Provider vom Typ {{type}} ({{title}}) hinzu:\n- Lege unter mail.providers in config.yml eine Instanz mit type: {{type}} an\n- Trage die Einstellungen ein, die das registrierende Plugin verlangt; config.yml ist eine private Serverdatei, also committe sie nie ins Repository\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht.',
         },
       },
       accounts: {

@@ -1450,7 +1450,8 @@ export const MailSettingsOverviewSchema: z.ZodType<MailSettingsOverview> = z
         }),
         accountCount: z.number(),
         attentionCount: z.number().meta({
-          description: 'Accounts that need reauthorization or were revoked.',
+          description:
+            'Accounts that need reauthorization; revoked accounts are not included.',
         }),
         enabled: z.boolean().meta({
           description:

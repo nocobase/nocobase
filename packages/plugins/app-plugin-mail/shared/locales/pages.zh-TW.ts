@@ -250,17 +250,17 @@ const pagesZhTW: MailPagesResource = {
             '在 Google Cloud Console 啟用 Gmail API，建立「網頁應用程式」類型的 OAuth 用戶端。',
           step2: '將下方 OAuth 回呼網址登記為「已授權的重新導向 URI」。',
           step3:
-            '將 Client ID 和 Client Secret 寫入環境變數，config.yml 只參照變數名稱，重新啟動應用程式。',
+            '依下方範例把 Client ID 和 Client Secret 直接寫進 config.yml，重新啟動應用程式。config.yml 是伺服器端私有檔案，不要提交到儲存庫。',
           prompt:
-            '在這個 NocoBase 3 應用程式中接入 Gmail 作為郵件提供者：\n- 在 config.yml 的 mail.providers 下新增執行個體 gmail，type: gmail\n- clientId、clientSecret 以環境變數 GMAIL_CLIENT_ID、GMAIL_CLIENT_SECRET 參照，不要把密鑰寫入儲存庫\n- 告訴我需要在 Google Cloud Console 登記的 OAuth 回呼網址：{{callbackUrl}}\n- 如果要即時推播，說明 pushTopicName 和 mail.pushWebhookUrl 該如何設定\n修改後檢查設定能通過啟動驗證，並列出需要設定的環境變數。',
+            '在這個 NocoBase 3 應用程式中接入 Gmail 作為郵件服務商：\n- 在 config.yml 的 mail.providers 下新增執行個體 gmail，type: gmail\n- 把 clientId、clientSecret 的值直接寫進 config.yml；它是伺服器端私有檔案，不要提交到儲存庫。如果應用程式有自己的伺服器端設定機制，就依該機制對應這些值\n- 告訴我需要在 Google Cloud Console 登記的 OAuth 回呼網址：{{callbackUrl}}\n- 如果要即時推送，說明 pushTopicName 和 mail.pushWebhookUrl 需要怎麼設定\n改完後檢查設定能通過啟動驗證。',
         },
         microsoft: {
           step1: '在 Microsoft Entra 系統管理中心註冊應用程式，新增 Web 平台。',
           step2: '將下方 OAuth 回呼網址登記為重新導向 URI，再建立用戶端密碼。',
           step3:
-            '將應用程式（用戶端）識別碼和密碼寫入環境變數，config.yml 只參照變數名稱，重新啟動應用程式。',
+            '依下方範例把應用程式（用戶端）識別碼和密碼直接寫進 config.yml，重新啟動應用程式。config.yml 是伺服器端私有檔案，不要提交到儲存庫。',
           prompt:
-            '在這個 NocoBase 3 應用程式中接入 Microsoft 365 作為郵件提供者：\n- 在 config.yml 的 mail.providers 下新增執行個體 microsoft，type: microsoft\n- clientId、clientSecret 以環境變數 MICROSOFT_CLIENT_ID、MICROSOFT_CLIENT_SECRET 參照，不要把密鑰寫入儲存庫\n- tenant 設為 common、organizations 或我們的目錄（租用戶）識別碼\n- 告訴我需要在 Microsoft Entra 登記的 OAuth 回呼網址：{{callbackUrl}}\n修改後檢查設定能通過啟動驗證，並列出需要設定的環境變數。',
+            '在這個 NocoBase 3 應用程式中接入 Microsoft 365 作為郵件服務商：\n- 在 config.yml 的 mail.providers 下新增執行個體 microsoft，type: microsoft\n- 把 clientId、clientSecret 的值直接寫進 config.yml；它是伺服器端私有檔案，不要提交到儲存庫。如果應用程式有自己的伺服器端設定機制，就依該機制對應這些值\n- tenant 設為 common、organizations 或我們的目錄（租用戶）識別碼\n- 告訴我需要在 Microsoft Entra 登記的 OAuth 回呼網址：{{callbackUrl}}\n改完後檢查設定能通過啟動驗證。',
         },
         runtime: {
           step1:
@@ -276,7 +276,7 @@ const pagesZhTW: MailPagesResource = {
             '在 config.yml 的 mail.providers 下新增執行個體，type: {{type}}，重新啟動應用程式。',
           step3: '',
           prompt:
-            '在這個 NocoBase 3 應用程式中接入類型為 {{type}}（{{title}}）的郵件提供者：\n- 在 config.yml 的 mail.providers 下新增執行個體，type: {{type}}\n- 依註冊它的外掛要求填寫設定項，密鑰放在環境變數中\n修改後檢查設定能通過啟動驗證。',
+            '在這個 NocoBase 3 應用程式中接入類型為 {{type}}（{{title}}）的郵件服務商：\n- 在 config.yml 的 mail.providers 下新增執行個體，type: {{type}}\n- 依註冊它的外掛要求填寫設定項；config.yml 是伺服器端私有檔案，不要提交到儲存庫\n改完後檢查設定能通過啟動驗證。',
         },
       },
       accounts: {

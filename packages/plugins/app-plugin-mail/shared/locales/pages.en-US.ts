@@ -265,9 +265,9 @@ const pagesEnUS = {
           step2:
             'Register the OAuth redirect URL below as an authorized redirect URI.',
           step3:
-            'Put the Client ID and Client Secret in environment variables, refer to them by name in config.yml, and restart the application.',
+            'Write the Client ID and Client Secret into config.yml as below and restart the application. config.yml is a private server file: keep it out of the repository.',
           prompt:
-            'Add Gmail as a mail Provider to this NocoBase 3 application:\n- Add an instance gmail under mail.providers in config.yml with type: gmail\n- Refer to clientId and clientSecret through the environment variables GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET; never commit the secrets\n- Tell me the OAuth redirect URL to register in Google Cloud Console: {{callbackUrl}}\n- For real-time push, explain how pushTopicName and mail.pushWebhookUrl must be set\nCheck that the configuration passes startup validation afterwards, and list the environment variables to set.',
+            'Add Gmail as a mail Provider to this NocoBase 3 application:\n- Add an instance gmail under mail.providers in config.yml with type: gmail\n- Write the clientId and clientSecret values into config.yml; it is a private server file, so never commit it to the repository. If this application keeps its server settings another way, map the values through that mechanism instead\n- Tell me the OAuth redirect URL to register in Google Cloud Console: {{callbackUrl}}\n- For real-time push, explain how pushTopicName and mail.pushWebhookUrl must be set\nCheck that the configuration passes startup validation afterwards.',
         },
         microsoft: {
           step1:
@@ -275,9 +275,9 @@ const pagesEnUS = {
           step2:
             'Register the OAuth redirect URL below as a redirect URI, then create a client secret.',
           step3:
-            'Put the Application (client) ID and the secret in environment variables, refer to them by name in config.yml, and restart the application.',
+            'Write the Application (client) ID and the secret into config.yml as below and restart the application. config.yml is a private server file: keep it out of the repository.',
           prompt:
-            'Add Microsoft 365 as a mail Provider to this NocoBase 3 application:\n- Add an instance microsoft under mail.providers in config.yml with type: microsoft\n- Refer to clientId and clientSecret through the environment variables MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET; never commit the secrets\n- Set tenant to common, organizations or our directory (tenant) ID\n- Tell me the OAuth redirect URL to register in Microsoft Entra: {{callbackUrl}}\nCheck that the configuration passes startup validation afterwards, and list the environment variables to set.',
+            'Add Microsoft 365 as a mail Provider to this NocoBase 3 application:\n- Add an instance microsoft under mail.providers in config.yml with type: microsoft\n- Write the clientId and clientSecret values into config.yml; it is a private server file, so never commit it to the repository. If this application keeps its server settings another way, map the values through that mechanism instead\n- Set tenant to common, organizations or our directory (tenant) ID\n- Tell me the OAuth redirect URL to register in Microsoft Entra: {{callbackUrl}}\nCheck that the configuration passes startup validation afterwards.',
         },
         runtime: {
           step1:
@@ -295,7 +295,7 @@ const pagesEnUS = {
             'Add an instance under mail.providers in config.yml with type: {{type}} and restart the application.',
           step3: '',
           prompt:
-            'Add a mail Provider of type {{type}} ({{title}}) to this NocoBase 3 application:\n- Add an instance under mail.providers in config.yml with type: {{type}}\n- Fill in the settings the plugin that registers it requires; keep secrets in environment variables\nCheck that the configuration passes startup validation afterwards.',
+            'Add a mail Provider of type {{type}} ({{title}}) to this NocoBase 3 application:\n- Add an instance under mail.providers in config.yml with type: {{type}}\n- Fill in the settings the plugin that registers it requires; config.yml is a private server file, so never commit it to the repository\nCheck that the configuration passes startup validation afterwards.',
         },
       },
       accounts: {

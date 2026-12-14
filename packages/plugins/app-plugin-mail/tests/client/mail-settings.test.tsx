@@ -1,6 +1,7 @@
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -176,6 +177,16 @@ describe('[UI] Mail settings page', () => {
   });
 
   it('opens the sync logs of an account as a removable filter that a different member drops', async () => {
+    mail.listManagedAccounts.mockResolvedValue([
+      lina,
+      {
+        ...lina,
+        id: 'account-omar',
+        userId: 'user-omar',
+        ownerName: 'Omar',
+        address: 'omar@example.com',
+      },
+    ]);
     await render('/?tab=accounts');
 
     // The table and its phone cards are both in the document; CSS shows one of them.
@@ -212,6 +223,31 @@ describe('[UI] Mail settings page', () => {
       ).toBeUndefined(),
     );
     expect(mail.listManagedSyncRunsPage.mock.lastCall![0].to).toBe(request.to);
+
+    // Back with the account filter, choosing a different member drops it too.
+    fireEvent.click(screen.getByRole('tab', { name: /^Accounts/ }));
+    fireEvent.click(
+      (
+        await screen.findAllByRole('button', {
+          name: 'Sync logs of lina@example.com',
+        })
+      )[0]!,
+    );
+    expect(await screen.findByText('Account: lina@example.com')).toBeVisible();
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('combobox', { name: 'Member' }), 'Omar');
+    await user.click(await screen.findByRole('option', { name: 'Omar' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Account: lina@example.com')).toBe(null),
+    );
+    await waitFor(() =>
+      expect(mail.listManagedSyncRunsPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ userId: 'user-omar' }),
+      ),
+    );
+    expect(
+      mail.listManagedSyncRunsPage.mock.lastCall![0].accountId,
+    ).toBeUndefined();
   });
 
   it('asks before retrying another member’s send and warns of a duplicate when its result is unknown', async () => {

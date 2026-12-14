@@ -277,9 +277,9 @@ const pagesFrFR: MailPagesResource = {
           step2:
             'Enregistrez l’URL de redirection OAuth ci-dessous comme URI de redirection autorisé.',
           step3:
-            "Placez l'ID client et le secret client dans des variables d'environnement, référencez-les par leur nom dans config.yml, puis redémarrez l'application.",
+            "Écrivez le Client ID et le Client Secret directement dans config.yml comme ci-dessous, puis redémarrez l'application. config.yml est un fichier privé du serveur : ne le versionnez pas dans le dépôt.",
           prompt:
-            "Ajoute Gmail comme fournisseur de messagerie à cette application NocoBase 3 :\n- Ajoute l'instance gmail sous mail.providers dans config.yml avec type: gmail\n- Référence clientId et clientSecret via les variables d'environnement GMAIL_CLIENT_ID et GMAIL_CLIENT_SECRET ; ne commite aucun secret\n- Donne-moi l'URL de redirection OAuth à enregistrer dans Google Cloud Console : {{callbackUrl}}\n- Pour le push en temps réel, explique comment définir pushTopicName et mail.pushWebhookUrl\nVérifie ensuite que la configuration passe la validation au démarrage et liste les variables d'environnement à définir.",
+            "Ajoute Gmail comme fournisseur de messagerie à cette application NocoBase 3 :\n- Ajoute une instance gmail sous mail.providers dans config.yml avec type: gmail\n- Écris les valeurs de clientId et clientSecret directement dans config.yml ; c'est un fichier privé du serveur, ne le versionne donc jamais dans le dépôt. Si cette application gère ses paramètres serveur autrement, associe les valeurs par ce mécanisme\n- Indique-moi l'URL de redirection OAuth à enregistrer dans Google Cloud Console : {{callbackUrl}}\n- Pour la notification en temps réel, explique comment définir pushTopicName et mail.pushWebhookUrl\nVérifie ensuite que la configuration passe la validation au démarrage.",
         },
         microsoft: {
           step1:
@@ -287,9 +287,9 @@ const pagesFrFR: MailPagesResource = {
           step2:
             'Enregistrez l’URL de redirection OAuth ci-dessous comme URI de redirection, puis créez un secret client.',
           step3:
-            "Placez l'ID d'application (client) et le secret dans des variables d'environnement, référencez-les par leur nom dans config.yml, puis redémarrez l'application.",
+            "Écrivez l'ID d'application (client) et le secret directement dans config.yml comme ci-dessous, puis redémarrez l'application. config.yml est un fichier privé du serveur : ne le versionnez pas dans le dépôt.",
           prompt:
-            "Ajoute Microsoft 365 comme fournisseur de messagerie à cette application NocoBase 3 :\n- Ajoute l'instance microsoft sous mail.providers dans config.yml avec type: microsoft\n- Référence clientId et clientSecret via les variables d'environnement MICROSOFT_CLIENT_ID et MICROSOFT_CLIENT_SECRET ; ne commite aucun secret\n- Définis tenant sur common, organizations ou l'ID de notre annuaire (locataire)\n- Donne-moi l'URL de redirection OAuth à enregistrer dans Microsoft Entra : {{callbackUrl}}\nVérifie ensuite que la configuration passe la validation au démarrage et liste les variables d'environnement à définir.",
+            "Ajoute Microsoft 365 comme fournisseur de messagerie à cette application NocoBase 3 :\n- Ajoute une instance microsoft sous mail.providers dans config.yml avec type: microsoft\n- Écris les valeurs de clientId et clientSecret directement dans config.yml ; c'est un fichier privé du serveur, ne le versionne donc jamais dans le dépôt. Si cette application gère ses paramètres serveur autrement, associe les valeurs par ce mécanisme\n- Définis tenant sur common, organizations ou l'ID de notre annuaire (locataire)\n- Indique-moi l'URL de redirection OAuth à enregistrer dans Microsoft Entra : {{callbackUrl}}\nVérifie ensuite que la configuration passe la validation au démarrage.",
         },
         runtime: {
           step1:
@@ -307,7 +307,7 @@ const pagesFrFR: MailPagesResource = {
             "Ajoutez une instance sous mail.providers dans config.yml avec type: {{type}}, puis redémarrez l'application.",
           step3: '',
           prompt:
-            "Ajoute un fournisseur de messagerie de type {{type}} ({{title}}) à cette application NocoBase 3 :\n- Ajoute une instance sous mail.providers dans config.yml avec type: {{type}}\n- Renseigne les paramètres requis par le plugin qui l'enregistre ; garde les secrets dans des variables d'environnement\nVérifie ensuite que la configuration passe la validation au démarrage.",
+            "Ajoute un fournisseur de messagerie de type {{type}} ({{title}}) à cette application NocoBase 3 :\n- Ajoute une instance sous mail.providers dans config.yml avec type: {{type}}\n- Renseigne les paramètres exigés par le plugin qui l'enregistre ; config.yml est un fichier privé du serveur, ne le versionne donc jamais dans le dépôt\nVérifie ensuite que la configuration passe la validation au démarrage.",
         },
       },
       accounts: {

@@ -258,9 +258,9 @@ const pagesViVN: MailPagesResource = {
           step2:
             'Đăng ký URL chuyển hướng OAuth bên dưới làm URI chuyển hướng được ủy quyền.',
           step3:
-            'Đặt Client ID và Client Secret vào biến môi trường, chỉ tham chiếu tên biến trong config.yml, rồi khởi động lại ứng dụng.',
+            'Ghi trực tiếp Client ID và Client Secret vào config.yml như bên dưới rồi khởi động lại ứng dụng. config.yml là tệp riêng của máy chủ: không commit tệp này vào kho mã.',
           prompt:
-            'Thêm Gmail làm nhà cung cấp thư cho ứng dụng NocoBase 3 này:\n- Thêm phiên bản gmail trong mail.providers của config.yml với type: gmail\n- Tham chiếu clientId và clientSecret qua biến môi trường GMAIL_CLIENT_ID và GMAIL_CLIENT_SECRET; không commit bí mật\n- Cho tôi biết URL chuyển hướng OAuth cần đăng ký trong Google Cloud Console: {{callbackUrl}}\n- Nếu cần push thời gian thực, giải thích cách đặt pushTopicName và mail.pushWebhookUrl\nSau đó kiểm tra cấu hình vượt qua kiểm tra khi khởi động và liệt kê các biến môi trường cần đặt.',
+            'Thêm Gmail làm Nhà cung cấp email cho ứng dụng NocoBase 3 này:\n- Thêm phiên bản gmail trong mail.providers của config.yml với type: gmail\n- Ghi trực tiếp giá trị clientId và clientSecret vào config.yml; đây là tệp riêng của máy chủ nên không bao giờ commit vào kho mã. Nếu ứng dụng lưu cấu hình máy chủ theo cách khác, hãy ánh xạ các giá trị qua cơ chế đó\n- Cho tôi biết URL chuyển hướng OAuth cần đăng ký trong Google Cloud Console: {{callbackUrl}}\n- Với đẩy thời gian thực, giải thích cách đặt pushTopicName và mail.pushWebhookUrl\nSau đó, kiểm tra cấu hình vượt qua bước xác thực khi khởi động.',
         },
         microsoft: {
           step1:
@@ -268,9 +268,9 @@ const pagesViVN: MailPagesResource = {
           step2:
             'Đăng ký URL chuyển hướng OAuth bên dưới làm URI chuyển hướng, rồi tạo client secret.',
           step3:
-            'Đặt Application (client) ID và secret vào biến môi trường, chỉ tham chiếu tên biến trong config.yml, rồi khởi động lại ứng dụng.',
+            'Ghi trực tiếp ID ứng dụng (máy khách) và bí mật vào config.yml như bên dưới rồi khởi động lại ứng dụng. config.yml là tệp riêng của máy chủ: không commit tệp này vào kho mã.',
           prompt:
-            'Thêm Microsoft 365 làm nhà cung cấp thư cho ứng dụng NocoBase 3 này:\n- Thêm phiên bản microsoft trong mail.providers của config.yml với type: microsoft\n- Tham chiếu clientId và clientSecret qua biến môi trường MICROSOFT_CLIENT_ID và MICROSOFT_CLIENT_SECRET; không commit bí mật\n- Đặt tenant là common, organizations hoặc ID thư mục (tenant) của chúng tôi\n- Cho tôi biết URL chuyển hướng OAuth cần đăng ký trong Microsoft Entra: {{callbackUrl}}\nSau đó kiểm tra cấu hình vượt qua kiểm tra khi khởi động và liệt kê các biến môi trường cần đặt.',
+            'Thêm Microsoft 365 làm Nhà cung cấp email cho ứng dụng NocoBase 3 này:\n- Thêm phiên bản microsoft trong mail.providers của config.yml với type: microsoft\n- Ghi trực tiếp giá trị clientId và clientSecret vào config.yml; đây là tệp riêng của máy chủ nên không bao giờ commit vào kho mã. Nếu ứng dụng lưu cấu hình máy chủ theo cách khác, hãy ánh xạ các giá trị qua cơ chế đó\n- Đặt tenant là common, organizations hoặc ID thư mục (tenant) của chúng tôi\n- Cho tôi biết URL chuyển hướng OAuth cần đăng ký trong Microsoft Entra: {{callbackUrl}}\nSau đó, kiểm tra cấu hình vượt qua bước xác thực khi khởi động.',
         },
         runtime: {
           step1:
@@ -287,7 +287,7 @@ const pagesViVN: MailPagesResource = {
             'Thêm một phiên bản trong mail.providers của config.yml với type: {{type}} rồi khởi động lại ứng dụng.',
           step3: '',
           prompt:
-            'Thêm nhà cung cấp thư loại {{type}} ({{title}}) vào ứng dụng NocoBase 3 này:\n- Thêm một phiên bản trong mail.providers của config.yml với type: {{type}}\n- Điền các cài đặt mà plugin đăng ký nó yêu cầu; giữ bí mật trong biến môi trường\nSau đó kiểm tra cấu hình vượt qua kiểm tra khi khởi động.',
+            'Thêm Nhà cung cấp email loại {{type}} ({{title}}) cho ứng dụng NocoBase 3 này:\n- Thêm phiên bản trong mail.providers của config.yml với type: {{type}}\n- Điền các cài đặt mà plugin đăng ký nó yêu cầu; config.yml là tệp riêng của máy chủ nên không bao giờ commit vào kho mã\nSau đó, kiểm tra cấu hình vượt qua bước xác thực khi khởi động.',
         },
       },
       accounts: {

@@ -55,8 +55,9 @@ const YAML: Readonly<Record<string, string>> = {
   providers:
     gmail:
       type: gmail
-      clientId: \${GMAIL_CLIENT_ID}
-      clientSecret: \${GMAIL_CLIENT_SECRET}
+      # config.yml is a private server file: keep it out of the repository.
+      clientId: replace-with-google-oauth-client-id
+      clientSecret: replace-with-google-oauth-client-secret
       # Real-time push: also set mail.pushWebhookUrl
       # pushTopicName: projects/<project>/topics/<topic>
       # quota:
@@ -65,8 +66,9 @@ const YAML: Readonly<Record<string, string>> = {
   providers:
     microsoft:
       type: microsoft
-      clientId: \${MICROSOFT_CLIENT_ID}
-      clientSecret: \${MICROSOFT_CLIENT_SECRET}
+      # config.yml is a private server file: keep it out of the repository.
+      clientId: replace-with-microsoft-application-client-id
+      clientSecret: replace-with-microsoft-client-secret
       # common, organizations, or your directory (tenant) ID
       tenant: common`,
   [RUNTIME_GUIDE_TAB]: `mail:
@@ -75,29 +77,28 @@ const YAML: Readonly<Record<string, string>> = {
   logRetentionDays: 90
   # oauthCallbackUrl: /mail/oauth/callback
   # oauthReturnUrl: /me/mail
-  # pushWebhookUrl: https://app.example.com/api/mail/push
-  # pushWebhookSecret: \${MAIL_PUSH_WEBHOOK_SECRET}
+  # pushWebhookUrl: https://app.example.com/main/mail/webhooks
+  # pushWebhookSecret: set MAIL_PUSH_WEBHOOK_SECRET instead
   # jobs: default`,
 };
 
+// Only the runtime configuration has environment variables: Provider settings are read from config.yml alone.
 const ENV: Readonly<Record<string, string>> = {
-  gmail: `GMAIL_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
-GMAIL_CLIENT_SECRET=xxxxxxxx`,
-  microsoft: `MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000000
-MICROSOFT_CLIENT_SECRET=xxxxxxxx`,
   [RUNTIME_GUIDE_TAB]: `${RUNTIME_ENVIRONMENT_VARIABLES.automaticSyncIntervalMinutes}=300000
 ${RUNTIME_ENVIRONMENT_VARIABLES.syncBatchSize}=100
 ${RUNTIME_ENVIRONMENT_VARIABLES.logRetentionDays}=90
 ${RUNTIME_ENVIRONMENT_VARIABLES.oauthCallbackUrl}=/mail/oauth/callback
 ${RUNTIME_ENVIRONMENT_VARIABLES.oauthReturnUrl}=/me/mail
-${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookUrl}=https://app.example.com/api/mail/push
-${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookSecretConfigured}=xxxxxxxx
+${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookUrl}=https://app.example.com/main/mail/webhooks
+# 32 to 128 letters, digits, _ or -: replace with a random string
+${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookSecretConfigured}=replace-with-a-random-string-of-32-to-128-characters
 ${RUNTIME_ENVIRONMENT_VARIABLES.jobs}=default`,
 };
 
 /**
  * How to add or change a Provider or the runtime configuration: steps, a config.yml excerpt, the environment
- * variables and a prompt for a development agent, each ready to copy. Nothing here changes the configuration.
+ * variables of the runtime configuration and a prompt for a development agent, each ready to copy. config.yml holds
+ * literal values, so the excerpts never write `${NAME}`. Nothing here changes the configuration.
  */
 export function MailGuideDialog({
   open,

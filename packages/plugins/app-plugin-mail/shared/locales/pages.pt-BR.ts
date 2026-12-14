@@ -273,9 +273,9 @@ const pagesPtBR: MailPagesResource = {
           step2:
             'Registre a URL de redirecionamento OAuth abaixo como URI de redirecionamento autorizado.',
           step3:
-            'Coloque o ID e o segredo do cliente em variáveis de ambiente, referencie-as pelo nome no config.yml e reinicie o aplicativo.',
+            'Escreva o Client ID e o Client Secret diretamente no config.yml como abaixo e reinicie o aplicativo. O config.yml é um arquivo privado do servidor: não faça commit dele no repositório.',
           prompt:
-            'Adicione o Gmail como provedor de e-mail a este aplicativo NocoBase 3:\n- Adicione a instância gmail em mail.providers no config.yml com type: gmail\n- Referencie clientId e clientSecret pelas variáveis de ambiente GMAIL_CLIENT_ID e GMAIL_CLIENT_SECRET; não faça commit de segredos\n- Informe a URL de redirecionamento OAuth a registrar no Google Cloud Console: {{callbackUrl}}\n- Para push em tempo real, explique como definir pushTopicName e mail.pushWebhookUrl\nDepois, verifique se a configuração passa na validação de inicialização e liste as variáveis de ambiente a definir.',
+            'Adicione o Gmail como provedor de e-mail a este aplicativo NocoBase 3:\n- Adicione uma instância gmail em mail.providers no config.yml com type: gmail\n- Escreva os valores de clientId e clientSecret diretamente no config.yml; ele é um arquivo privado do servidor, então nunca faça commit dele no repositório. Se este aplicativo guarda as configurações do servidor de outra forma, mapeie os valores por esse mecanismo\n- Informe a URL de redirecionamento OAuth a registrar no Google Cloud Console: {{callbackUrl}}\n- Para push em tempo real, explique como pushTopicName e mail.pushWebhookUrl devem ser definidos\nDepois, verifique se a configuração passa na validação de inicialização.',
         },
         microsoft: {
           step1:
@@ -283,9 +283,9 @@ const pagesPtBR: MailPagesResource = {
           step2:
             'Registre a URL de redirecionamento OAuth abaixo como URI de redirecionamento e crie um segredo do cliente.',
           step3:
-            'Coloque o ID do aplicativo (cliente) e o segredo em variáveis de ambiente, referencie-as pelo nome no config.yml e reinicie o aplicativo.',
+            'Escreva o ID do aplicativo (cliente) e o segredo diretamente no config.yml como abaixo e reinicie o aplicativo. O config.yml é um arquivo privado do servidor: não faça commit dele no repositório.',
           prompt:
-            'Adicione o Microsoft 365 como provedor de e-mail a este aplicativo NocoBase 3:\n- Adicione a instância microsoft em mail.providers no config.yml com type: microsoft\n- Referencie clientId e clientSecret pelas variáveis de ambiente MICROSOFT_CLIENT_ID e MICROSOFT_CLIENT_SECRET; não faça commit de segredos\n- Defina tenant como common, organizations ou o ID do nosso diretório (locatário)\n- Informe a URL de redirecionamento OAuth a registrar no Microsoft Entra: {{callbackUrl}}\nDepois, verifique se a configuração passa na validação de inicialização e liste as variáveis de ambiente a definir.',
+            'Adicione o Microsoft 365 como provedor de e-mail a este aplicativo NocoBase 3:\n- Adicione uma instância microsoft em mail.providers no config.yml com type: microsoft\n- Escreva os valores de clientId e clientSecret diretamente no config.yml; ele é um arquivo privado do servidor, então nunca faça commit dele no repositório. Se este aplicativo guarda as configurações do servidor de outra forma, mapeie os valores por esse mecanismo\n- Defina tenant como common, organizations ou o ID do nosso diretório (locatário)\n- Informe a URL de redirecionamento OAuth a registrar no Microsoft Entra: {{callbackUrl}}\nDepois, verifique se a configuração passa na validação de inicialização.',
         },
         runtime: {
           step1:
@@ -303,7 +303,7 @@ const pagesPtBR: MailPagesResource = {
             'Adicione uma instância em mail.providers no config.yml com type: {{type}} e reinicie o aplicativo.',
           step3: '',
           prompt:
-            'Adicione um provedor de e-mail do tipo {{type}} ({{title}}) a este aplicativo NocoBase 3:\n- Adicione uma instância em mail.providers no config.yml com type: {{type}}\n- Preencha as configurações exigidas pelo plugin que o registra; mantenha segredos em variáveis de ambiente\nDepois, verifique se a configuração passa na validação de inicialização.',
+            'Adicione um provedor de e-mail do tipo {{type}} ({{title}}) a este aplicativo NocoBase 3:\n- Adicione uma instância em mail.providers no config.yml com type: {{type}}\n- Preencha as configurações exigidas pelo plugin que o registra; o config.yml é um arquivo privado do servidor, então nunca faça commit dele no repositório\nDepois, verifique se a configuração passa na validação de inicialização.',
         },
       },
       accounts: {

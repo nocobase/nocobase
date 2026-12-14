@@ -249,17 +249,17 @@ const pagesZhCN: MailPagesResource = {
             '在 Google Cloud Console 启用 Gmail API，创建「Web 应用」类型的 OAuth 客户端。',
           step2: '把下方 OAuth 回调地址登记为「已获授权的重定向 URI」。',
           step3:
-            '把 Client ID 和 Client Secret 写进环境变量，config.yml 只引用变量名，重启应用。',
+            '按下方示例把 Client ID 和 Client Secret 直接写进 config.yml，重启应用。config.yml 是服务端私有文件，不要提交到仓库。',
           prompt:
-            '在这个 NocoBase 3 应用中接入 Gmail 作为邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例 gmail，type: gmail\n- clientId、clientSecret 用环境变量 GMAIL_CLIENT_ID、GMAIL_CLIENT_SECRET 引用，不要把密钥写进仓库\n- 告诉我需要在 Google Cloud Console 登记的 OAuth 回调地址：{{callbackUrl}}\n- 如果要实时推送，说明 pushTopicName 和 mail.pushWebhookUrl 需要怎么配\n改完后检查配置能通过启动校验，并列出需要设置的环境变量。',
+            '在这个 NocoBase 3 应用中接入 Gmail 作为邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例 gmail，type: gmail\n- 把 clientId、clientSecret 的值直接写进 config.yml；它是服务端私有文件，不要提交到仓库。如果应用有自己的服务端配置机制，就按该机制映射这些值\n- 告诉我需要在 Google Cloud Console 登记的 OAuth 回调地址：{{callbackUrl}}\n- 如果要实时推送，说明 pushTopicName 和 mail.pushWebhookUrl 需要怎么配\n改完后检查配置能通过启动校验。',
         },
         microsoft: {
           step1: '在 Microsoft Entra 管理中心注册应用，添加 Web 平台。',
           step2: '把下方 OAuth 回调地址登记为重定向 URI，再创建客户端密码。',
           step3:
-            '把应用程序（客户端）ID 和密码写进环境变量，config.yml 只引用变量名，重启应用。',
+            '按下方示例把应用程序（客户端）ID 和密码直接写进 config.yml，重启应用。config.yml 是服务端私有文件，不要提交到仓库。',
           prompt:
-            '在这个 NocoBase 3 应用中接入 Microsoft 365 作为邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例 microsoft，type: microsoft\n- clientId、clientSecret 用环境变量 MICROSOFT_CLIENT_ID、MICROSOFT_CLIENT_SECRET 引用，不要把密钥写进仓库\n- tenant 设为 common、organizations 或我们的目录（租户）ID\n- 告诉我需要在 Microsoft Entra 登记的 OAuth 回调地址：{{callbackUrl}}\n改完后检查配置能通过启动校验，并列出需要设置的环境变量。',
+            '在这个 NocoBase 3 应用中接入 Microsoft 365 作为邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例 microsoft，type: microsoft\n- 把 clientId、clientSecret 的值直接写进 config.yml；它是服务端私有文件，不要提交到仓库。如果应用有自己的服务端配置机制，就按该机制映射这些值\n- tenant 设为 common、organizations 或我们的目录（租户）ID\n- 告诉我需要在 Microsoft Entra 登记的 OAuth 回调地址：{{callbackUrl}}\n改完后检查配置能通过启动校验。',
         },
         runtime: {
           step1:
@@ -275,7 +275,7 @@ const pagesZhCN: MailPagesResource = {
             '在 config.yml 的 mail.providers 下新增实例，type: {{type}}，重启应用。',
           step3: '',
           prompt:
-            '在这个 NocoBase 3 应用中接入类型为 {{type}}（{{title}}）的邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例，type: {{type}}\n- 按注册它的插件要求填写配置项，密钥放在环境变量里\n改完后检查配置能通过启动校验。',
+            '在这个 NocoBase 3 应用中接入类型为 {{type}}（{{title}}）的邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例，type: {{type}}\n- 按注册它的插件要求填写配置项；config.yml 是服务端私有文件，不要提交到仓库\n改完后检查配置能通过启动校验。',
         },
       },
       accounts: {

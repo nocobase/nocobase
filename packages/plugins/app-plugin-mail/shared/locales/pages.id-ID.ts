@@ -262,9 +262,9 @@ const pagesIdID: MailPagesResource = {
           step2:
             'Daftarkan URL pengalihan OAuth di bawah sebagai URI pengalihan yang diizinkan.',
           step3:
-            'Simpan Client ID dan Client Secret di variabel lingkungan, rujuk namanya di config.yml, lalu mulai ulang aplikasi.',
+            'Tulis Client ID dan Client Secret langsung ke config.yml seperti di bawah, lalu mulai ulang aplikasi. config.yml adalah berkas server privat: jangan commit ke repositori.',
           prompt:
-            'Tambahkan Gmail sebagai penyedia surel ke aplikasi NocoBase 3 ini:\n- Tambahkan instans gmail di mail.providers pada config.yml dengan type: gmail\n- Rujuk clientId dan clientSecret melalui variabel lingkungan GMAIL_CLIENT_ID dan GMAIL_CLIENT_SECRET; jangan commit rahasia\n- Beri tahu saya URL pengalihan OAuth yang harus didaftarkan di Google Cloud Console: {{callbackUrl}}\n- Untuk push real-time, jelaskan cara mengatur pushTopicName dan mail.pushWebhookUrl\nSetelah itu, pastikan konfigurasi lolos validasi saat mulai dan daftarkan variabel lingkungan yang perlu diatur.',
+            'Tambahkan Gmail sebagai penyedia surel di aplikasi NocoBase 3 ini:\n- Tambahkan instans gmail di bawah mail.providers dalam config.yml dengan type: gmail\n- Tulis nilai clientId dan clientSecret langsung ke config.yml; berkas ini adalah berkas server privat, jadi jangan pernah commit ke repositori. Jika aplikasi ini menyimpan pengaturan server dengan cara lain, petakan nilainya melalui mekanisme tersebut\n- Beri tahu saya URL pengalihan OAuth yang harus didaftarkan di Google Cloud Console: {{callbackUrl}}\n- Untuk push real-time, jelaskan cara mengatur pushTopicName dan mail.pushWebhookUrl\nSetelah itu, periksa bahwa konfigurasi lolos validasi saat aplikasi dimulai.',
         },
         microsoft: {
           step1:
@@ -272,9 +272,9 @@ const pagesIdID: MailPagesResource = {
           step2:
             'Daftarkan URL pengalihan OAuth di bawah sebagai URI pengalihan, lalu buat rahasia klien.',
           step3:
-            'Simpan Application (client) ID dan rahasia di variabel lingkungan, rujuk namanya di config.yml, lalu mulai ulang aplikasi.',
+            'Tulis ID Aplikasi (klien) dan rahasianya langsung ke config.yml seperti di bawah, lalu mulai ulang aplikasi. config.yml adalah berkas server privat: jangan commit ke repositori.',
           prompt:
-            'Tambahkan Microsoft 365 sebagai penyedia surel ke aplikasi NocoBase 3 ini:\n- Tambahkan instans microsoft di mail.providers pada config.yml dengan type: microsoft\n- Rujuk clientId dan clientSecret melalui variabel lingkungan MICROSOFT_CLIENT_ID dan MICROSOFT_CLIENT_SECRET; jangan commit rahasia\n- Atur tenant ke common, organizations, atau ID direktori (tenant) kami\n- Beri tahu saya URL pengalihan OAuth yang harus didaftarkan di Microsoft Entra: {{callbackUrl}}\nSetelah itu, pastikan konfigurasi lolos validasi saat mulai dan daftarkan variabel lingkungan yang perlu diatur.',
+            'Tambahkan Microsoft 365 sebagai penyedia surel di aplikasi NocoBase 3 ini:\n- Tambahkan instans microsoft di bawah mail.providers dalam config.yml dengan type: microsoft\n- Tulis nilai clientId dan clientSecret langsung ke config.yml; berkas ini adalah berkas server privat, jadi jangan pernah commit ke repositori. Jika aplikasi ini menyimpan pengaturan server dengan cara lain, petakan nilainya melalui mekanisme tersebut\n- Atur tenant ke common, organizations, atau ID direktori (tenant) kami\n- Beri tahu saya URL pengalihan OAuth yang harus didaftarkan di Microsoft Entra: {{callbackUrl}}\nSetelah itu, periksa bahwa konfigurasi lolos validasi saat aplikasi dimulai.',
         },
         runtime: {
           step1:
@@ -291,7 +291,7 @@ const pagesIdID: MailPagesResource = {
             'Tambahkan instans di mail.providers pada config.yml dengan type: {{type}} lalu mulai ulang aplikasi.',
           step3: '',
           prompt:
-            'Tambahkan penyedia surel berjenis {{type}} ({{title}}) ke aplikasi NocoBase 3 ini:\n- Tambahkan instans di mail.providers pada config.yml dengan type: {{type}}\n- Isi pengaturan yang diperlukan plugin yang mendaftarkannya; simpan rahasia di variabel lingkungan\nSetelah itu, pastikan konfigurasi lolos validasi saat mulai.',
+            'Tambahkan penyedia surel berjenis {{type}} ({{title}}) di aplikasi NocoBase 3 ini:\n- Tambahkan instans di bawah mail.providers dalam config.yml dengan type: {{type}}\n- Isi pengaturan yang diwajibkan plugin yang mendaftarkannya; config.yml adalah berkas server privat, jadi jangan pernah commit ke repositori\nSetelah itu, periksa bahwa konfigurasi lolos validasi saat aplikasi dimulai.',
         },
       },
       accounts: {

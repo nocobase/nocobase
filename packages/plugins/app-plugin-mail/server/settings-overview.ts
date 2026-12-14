@@ -40,8 +40,6 @@ export interface MailSettingsOverviewInput {
   };
 }
 
-const ATTENTION_STATUSES = new Set(['reauthorizationRequired', 'revoked']);
-
 /**
  * The Mail settings overview, built field by field from the configuration and the account counts: nothing is spread
  * from the configuration or a Provider entry, so client secrets, passwords and the push webhook secret can never reach
@@ -100,8 +98,9 @@ export function buildMailSettingsOverview(
         ),
         source: provider.configured === false ? 'code' : 'config',
         accountCount: counts.reduce((sum, count) => sum + count.count, 0),
+        // Only reauthorizationRequired: the count links to the accounts with that status, and a revoked account has its own.
         attentionCount: counts
-          .filter((count) => ATTENTION_STATUSES.has(count.status))
+          .filter((count) => count.status === 'reauthorizationRequired')
           .reduce((sum, count) => sum + count.count, 0),
         enabled: provider.enabled !== false,
         settings: summarizeProviderSettings(
@@ -113,8 +112,7 @@ export function buildMailSettingsOverview(
     }),
     accounts: {
       total: accountCounts.reduce((sum, count) => sum + count.count, 0),
-      reauthorizationRequired:
-        totalOf('reauthorizationRequired') + totalOf('revoked'),
+      reauthorizationRequired: totalOf('reauthorizationRequired'),
       suspended: totalOf('suspended'),
       removing: totalOf('removing'),
     },
