@@ -14,6 +14,7 @@ import { appendArrayColumn } from '@nocobase/evaluators';
 import Application from '@nocobase/server';
 import axios, { type AxiosRequestConfig } from 'axios';
 import set from 'lodash/set';
+import { Readable } from 'node:stream';
 import { TLSSocket } from 'node:tls';
 import { URL } from 'node:url';
 import CustomRequestPlugin from '../plugin';
@@ -325,8 +326,27 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     }
   } catch (err) {
     if (axios.isAxiosError(err)) {
-      ctx.status = err.response?.status || 500;
-      ctx.body = err.response?.data || { message: err.message };
+      if (err.response?.status === 401) {
+        // A target's authentication error must not trigger the client's session-expired handler.
+        if (err.response.data instanceof Readable) {
+          err.response.data.destroy();
+        }
+        ctx.status = 502;
+        ctx.body = {
+          errors: [
+            {
+              code: 'CUSTOM_REQUEST_TARGET_UNAUTHORIZED',
+              message: ctx.t('Authentication failed for the target service. Check the custom request settings.', {
+                ns: 'action-custom-request',
+              }),
+              targetStatus: err.response.status,
+            },
+          ],
+        };
+      } else {
+        ctx.status = err.response?.status || 500;
+        ctx.body = err.response?.data || { message: err.message };
+      }
       this.logger.error(
         `custom-request:send:${filterByTk} error. status: ${ctx.status}, body: ${
           typeof ctx.body === 'string' ? ctx.body : JSON.stringify(ctx.body)

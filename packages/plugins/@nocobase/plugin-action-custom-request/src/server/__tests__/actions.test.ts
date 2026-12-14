@@ -31,6 +31,7 @@ describe('actions', () => {
         'users',
         'auth',
         'acl',
+        'error-handler',
         'action-custom-request',
         'data-source-manager',
         'ui-schema-storage',
@@ -245,8 +246,12 @@ describe('actions', () => {
     beforeAll(async () => {
       const handle = app.callback();
       server.on('request', (req, res) => {
-        if (req.url?.startsWith('/api/customRequests:send/')) {
+        if (req.url?.startsWith('/api/customRequests:send/') || req.url === '/api/roles:list') {
           return handle(req, res);
+        }
+        if (req.url === '/api/forbidden') {
+          res.writeHead(403, { 'Content-Type': 'application/json' }).end(JSON.stringify({ message: 'Forbidden' }));
+          return;
         }
         const auth = req.headers.authorization;
         if (req.url === '/api/redirect') {
@@ -315,6 +320,41 @@ describe('actions', () => {
       expect((await sendTo(url)).hasAuthorization).toBe(false);
       expect((await sendTo('/api/absolute')).hasAuthorization).toBe(false);
       expect((await sendTo('/api/receive', { baseURL: origin })).hasAuthorization).toBe(false);
+    });
+
+    it.each(['json', 'stream'])('isolates target authentication failures for %s requests', async (responseType) => {
+      const config = await repo.create({
+        values: { options: { url: origin + '/api/roles:list', method: 'GET', responseType } },
+      });
+      const res = await sameOrigin.send({ filterByTk: config.get('key') });
+      expect(res.status).toBe(502);
+      expect(res.body).toEqual({
+        errors: [
+          {
+            code: 'CUSTOM_REQUEST_TARGET_UNAUTHORIZED',
+            message: 'Authentication failed for the target service. Check the custom request settings.',
+            targetStatus: 401,
+          },
+        ],
+      });
+      await sendTo('/api/roles:list');
+    });
+
+    it('keeps the application authentication error for an unauthenticated caller', async () => {
+      const config = await repo.create({ values: { options: { url: '/api/receive', method: 'GET' } } });
+      const res = await app
+        .agent()
+        .resource('customRequests')
+        .send({ filterByTk: config.get('key') });
+      expect(res.status).toBe(401);
+      expect(res.body.errors[0].code).toBe('EMPTY_TOKEN');
+    });
+
+    it('preserves the target status and body for permission errors', async () => {
+      const config = await repo.create({ values: { options: { url: '/api/forbidden', method: 'GET' } } });
+      const res = await sameOrigin.send({ filterByTk: config.get('key') });
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ message: 'Forbidden' });
     });
 
     it('checks the URL after rendering the request template', async () => {
