@@ -19,6 +19,7 @@ if (isMainThread) {
           console.error(
             `[dev] Backend port 127.0.0.1:${port} is already in use (EADDRINUSE). Check the listener and restart dev to select a free port.`,
           );
+          report('EADDRINUSE');
         }
       });
       server.once('listening', () => {

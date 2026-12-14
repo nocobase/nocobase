@@ -3,4 +3,4 @@
 '@nocobase/app-skills': patch
 ---
 
-Stop the development server when its backend fails and prevent requests from reaching another application on the same port.
+Stop the development server on initial backend startup failure or a port conflict, prevent requests from reaching another application, and keep watching for fixes after a failed reload.

@@ -3,28 +3,29 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// tsx watch stays alive when the application exits. Observe its actual
-// child so only a replacement requested by tsx counts as a restart.
+// Keep watching broken edits only after a worker has owned the backend port.
 const preload = new URL('./backend-watch.mjs', import.meta.url).href;
+let hasListened = false;
 channel('child_process').subscribe(({ process: child }) => {
   child.once('spawn', () => {
     if (!child.spawnargs.includes(preload)) return;
     const relay = (message) => {
-      if (process.connected && message?.channel === 'nocobase:dev') {
-        process.send(message);
-      }
+      if (message?.channel !== 'nocobase:dev') return;
+      // A restart reuses the same private port. Only a new dev run can select another one.
+      if (message.type === 'EADDRINUSE') process.exit(1);
+      if (message.type === 'ready') hasListened = true;
+      if (process.connected) process.send(message);
     };
     child.on('message', relay);
     child.once('exit', (code, signal) => {
       child.off('message', relay);
-      if (child.killed) {
-        if (process.connected) process.send({ type: 'restart' });
-        return;
+      if (!child.killed) {
+        console.error(
+          `[dev] Application server exited unexpectedly on 127.0.0.1:${process.env.APP_SERVER_PORT} (code=${code}, signal=${signal}). ${hasListened ? 'Waiting for changes.' : 'Stopping dev.'}`,
+        );
+        if (!hasListened) process.exit(code || 1);
       }
-      console.error(
-        `[dev] Application server exited unexpectedly on 127.0.0.1:${process.env.APP_SERVER_PORT} (code=${code}, signal=${signal}). Stopping dev.`,
-      );
-      process.exit(code || 1);
+      if (process.connected) process.send({ type: 'restart' });
     });
   });
 });

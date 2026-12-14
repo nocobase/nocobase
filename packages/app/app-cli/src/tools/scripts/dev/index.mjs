@@ -190,8 +190,7 @@ if (isolated) process.on('disconnect', () => shutdown(1, true));
 
 progress('Loading application environment');
 const env = loadEnv();
-// Checked before anything is spawned: the server runs under a watcher that will not exit on a startup error, so a
-// missing configuration would otherwise surface as a Vite URL that serves a page with no API behind it.
+// Report missing configuration before starting Vite or the application server.
 assertConfigurationPresent(rootDir, env, 'dev');
 const strictStartup = env.NOCOBASE_STRICT_STARTUP === 'true';
 const watchEnv = await resolveWatchEnvironment(env);

@@ -7,7 +7,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { monitorBackend } from '../../src/tools/scripts/dev/backend-monitor.mjs';
 import { createDevConnectionProxy } from '../../src/tools/scripts/dev/connection-proxy.mjs';
@@ -25,7 +25,7 @@ async function unusedPort() {
   return port;
 }
 
-it('stops dev without probing or writing to a process that takes the selected backend port', async () => {
+async function startDev() {
   const root = await mkdtemp(path.join(tmpdir(), 'dev-app-'));
   const host = '127.0.0.1';
   const publicPort = await unusedPort();
@@ -64,15 +64,17 @@ it('stops dev without probing or writing to a process that takes the selected ba
     "export default {cacheDir: './cache'};",
   );
   // Pause between port selection and listen, without relying on startup timing.
-  await writeFile(
-    path.join(root, 'server/standalone.ts'),
-    `
+  const entry = path.join(root, 'server/standalone.ts');
+  const source = `
     import { createServer } from 'node:http';
     const port = Number(process.env.APP_SERVER_PORT);
-    await fetch('http://127.0.0.1:${rendezvousPort}/' + port);
-    createServer().listen(port, '127.0.0.1');
-  `,
-  );
+    const response = await fetch('http://127.0.0.1:${rendezvousPort}/' + port);
+    if (!response.ok) throw new Error('Initialization failed');
+    const body = await response.text();
+    createServer((req, res) => res.end(req.url === '/api/healthz' ? '{"ok":true}' : body))
+      .listen(port, '127.0.0.1');
+  `;
+  await writeFile(entry, source);
   const child = spawn(process.execPath, [path.join(cli, 'bin/run.js'), 'dev'], {
     cwd: root,
     env: {
@@ -96,13 +98,36 @@ it('stops dev without probing or writing to a process that takes the selected ba
       output += chunk;
     });
   }
-  const [request, resume] = (await Promise.race([
-    once(rendezvous, 'request'),
-    exited.then(() => {
-      throw new Error(output);
-    }),
-  ])) as [http.IncomingMessage, http.ServerResponse];
-  const backendPort = Number(request.url!.slice(1));
+  const waitForBackend = async () => {
+    const [request, resume] = (await Promise.race([
+      once(rendezvous, 'request'),
+      exited.then(() => {
+        throw new Error(output);
+      }),
+    ])) as [http.IncomingMessage, http.ServerResponse];
+    return { backendPort: Number(request.url!.slice(1)), resume };
+  };
+  const url = `http://${host}:${publicPort}/`;
+  return {
+    child,
+    entry,
+    source,
+    url,
+    host,
+    publicPort,
+    other,
+    requests,
+    waitForBackend,
+    output: () => output,
+  };
+}
+
+async function expectFailureWithoutForwarding(
+  dev: Awaited<ReturnType<typeof startDev>>,
+  failure: 'port conflict' | 'initialization error',
+) {
+  const { child, host, publicPort, other, requests, output } = dev;
+  const { backendPort, resume } = await dev.waitForBackend();
   other.listen(backendPort, host);
   await once(other, 'listening');
   const client = net.connect(publicPort, host);
@@ -114,17 +139,54 @@ it('stops dev without probing or writing to a process that takes the selected ba
   client.write(
     'POST /api/example HTTP/1.1\r\nHost: app.local\r\nContent-Length: 0\r\n\r\n',
   );
+  if (failure === 'initialization error') resume.statusCode = 500;
   resume.end();
   await expect(
     once(child, 'close', { signal: AbortSignal.timeout(5000) }),
   ).resolves.toEqual([1, null]);
   await closed;
-  expect(output).toContain(
-    `127.0.0.1:${backendPort} is already in use (EADDRINUSE)`,
+  expect(output()).toContain(
+    failure === 'initialization error'
+      ? 'Initialization failed'
+      : `127.0.0.1:${backendPort} is already in use (EADDRINUSE)`,
   );
-  expect(output).not.toContain('App dev server ready');
   expect(requests).toEqual([]);
-  await expect(fetch(`http://${host}:${publicPort}/`)).rejects.toThrow();
+  await expect(fetch(dev.url)).rejects.toThrow();
+}
+
+it.each(['port conflict', 'initialization error'] as const)(
+  'stops dev on startup %s without sending requests to another application',
+  async (failure) => {
+    const dev = await startDev();
+    await expectFailureWithoutForwarding(dev, failure);
+    expect(dev.output()).not.toContain('App dev server ready');
+  },
+  30000,
+);
+
+it('recovers at the same URL after a broken edit but stops on a subsequent port conflict', async () => {
+  const dev = await startDev();
+  const { child, entry, source, url, output, waitForBackend } = dev;
+  (await waitForBackend()).resume.end('initial');
+  await vi.waitFor(() => expect(output()).toContain(`Local:     ${url}`), {
+    timeout: 10000,
+  });
+  expect(await (await fetch(url)).text()).toBe('initial');
+
+  await writeFile(entry, 'throw new Error("Broken edit");');
+  await vi.waitFor(() => expect(output()).toContain('Waiting for changes'), {
+    timeout: 10000,
+  });
+  expect(output()).toContain('Broken edit');
+  expect(child.exitCode).toBeNull();
+  const pending = fetch(url).then((response) => response.text());
+  const repaired = waitForBackend();
+  await writeFile(entry, source);
+  (await repaired).resume.end('recovered');
+  expect(await pending).toBe('recovered');
+
+  await writeFile(entry, source + '\n// reload');
+  await expectFailureWithoutForwarding(dev, 'port conflict');
 }, 30000);
 
 it('requires the worker to confirm each connection even after reporting ready', async () => {

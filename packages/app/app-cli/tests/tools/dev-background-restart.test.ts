@@ -104,11 +104,6 @@ it('reloads configuration in a real tsx worker after parent stdin reaches EOF', 
       [{ type: 'restart' }],
       [{ type: 'restart' }],
     ]);
-    await writeFile(
-      path.join(root, 'server/standalone.ts'),
-      'throw new Error("Startup failed");',
-    );
-    await vi.waitFor(() => expect(child?.exitCode).toBe(1), { timeout: 10000 });
   } finally {
     context.envWatcher?.close();
     clearTimeout(context.envRestartTimer);

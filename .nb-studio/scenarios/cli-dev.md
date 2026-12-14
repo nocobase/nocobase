@@ -25,6 +25,16 @@ function: Local development server
     "expected": "The same Local URL returns the updated application response after the restart."
   },
   {
+    "key": "cli-dev.recover",
+    "title": "A developer fixes a backend error after a failed reload",
+    "expected": "The original Local URL serves the corrected application without the developer restarting the command."
+  },
+  {
+    "key": "cli-dev.reload-port-conflict",
+    "title": "A developer reloads the backend while another application claims its port",
+    "expected": "The command exits with a nonzero status and identifies the occupied port without sending requests to the other application."
+  },
+  {
     "key": "cli-dev.stop",
     "title": "A developer stops local development with Ctrl+C",
     "expected": "The command exits cleanly and releases the application and Vite ports."
