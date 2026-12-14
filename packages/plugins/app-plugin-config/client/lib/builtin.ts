@@ -1,14 +1,16 @@
 /**
  * What this plugin registers itself (`builtin`): the page's categories, the category, title and description of the
- * open-source sections, translated titles for common settings, and titles for the variants of the built-in named entry
- * groups. A plugin or the application overrides any of it through `configFormRegistryToken`; a section nobody
- * registers is still listed, under Extensions, by its key.
+ * open-source sections, translated titles for common settings, titles for the variants of the built-in named entry
+ * groups, and the `client` section's own panel. A plugin or the application overrides any of it through
+ * `configFormRegistryToken`; a section nobody registers is still listed, under Extensions, by its key.
  */
 import type {
   ConfigCategoryRegistration,
   ConfigFieldRegistration,
+  ConfigFormComponentLoader,
   ConfigFormRegistry,
   ConfigFormText,
+  ConfigSectionComponentProps,
   ConfigSectionRegistration,
   ConfigVariantRegistration,
 } from '@nocobase/app-client/config';
@@ -151,6 +153,13 @@ const FIELDS: Readonly<
   },
 };
 
+/** Sections with a panel of their own, loaded only when the section is opened. */
+const PANELS: Readonly<
+  Record<string, ConfigFormComponentLoader<ConfigSectionComponentProps>>
+> = {
+  client: () => import('../pages/config/client-section.js'),
+};
+
 /** Product names stay as they are; a generic kind is translated. */
 const VARIANTS: Readonly<
   Record<string, Readonly<Record<string, ConfigFormText>>>
@@ -193,6 +202,7 @@ export function registerBuiltinForms(registry: ConfigFormRegistry): () => void {
         title: text(`sections.${section}.title`),
         description: text(`sections.${section}.description`),
         ...(FIELDS[section] ? { fields: FIELDS[section] } : {}),
+        ...(PANELS[section] ? { lazy: PANELS[section] } : {}),
         source: 'builtin',
       };
       removals.push(registry.sections.register(registration));

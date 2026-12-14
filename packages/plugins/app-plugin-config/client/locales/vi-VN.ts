@@ -416,6 +416,100 @@ const viVN: ConfigClientResource = {
       readOnly: 'Chỉ đọc',
     },
   },
+  clientPanel: {
+    shorthand:
+      'config.yml đặt {{path}} dưới dạng một giá trị duy nhất; xem trong danh sách bên dưới và thay đổi trong config.yml.',
+    preview: {
+      label: 'Xem trước trực tiếp',
+      unsaved: 'Bao gồm thay đổi chưa lưu',
+      settings: 'Cài đặt hệ thống',
+      inHeader: 'Cài đặt',
+    },
+    brand: {
+      title: 'Thương hiệu',
+      appTitle: 'Tên ứng dụng',
+      favicon: 'Biểu tượng tab trình duyệt',
+      imagePlaceholder: '/logo.svg hoặc https://…',
+      watermark: 'Hiện hình mờ thương hiệu',
+      watermarkDescription:
+        'Một hình thương hiệu mờ phía sau phần đầu mỗi trang. Khi chưa đặt, hình hiện nếu ứng dụng chưa có logo riêng.',
+      logos: {
+        light: 'Logo (chế độ sáng)',
+        dark: 'Logo (chế độ tối)',
+        mark: 'Biểu tượng logo (chế độ sáng)',
+        markDark: 'Biểu tượng logo (chế độ tối)',
+      },
+    },
+    appearance: {
+      title: 'Chế độ màu và giao diện',
+      scheme: 'Chế độ màu',
+      schemes: {
+        system: {
+          title: 'Theo hệ thống',
+          description: 'Sáng hoặc tối theo thiết bị',
+        },
+        light: {
+          title: 'Sáng',
+          description: 'Trang sáng, độ tương phản cao',
+        },
+        dark: {
+          title: 'Tối',
+          description: 'Trang tối, ít chói',
+        },
+      },
+      theme: 'Giao diện',
+      themes: {
+        default: {
+          title: 'Mặc định',
+          description: 'Khoảng cách chuẩn',
+        },
+        compact: {
+          title: 'Gọn',
+          description: 'Khoảng cách hẹp hơn, hiển thị nhiều hơn',
+        },
+      },
+    },
+    layout: {
+      title: 'Điều hướng và bố cục',
+      sidebar: 'Kiểu thanh bên',
+      sidebars: {
+        sidebar: {
+          title: 'Sát cạnh',
+          description: 'Thanh bên cổ điển cạnh trang',
+        },
+        floating: {
+          title: 'Nổi',
+          description: 'Thẻ nổi bo góc',
+        },
+        inset: {
+          title: 'Lồng vào',
+          description: 'Trang là thẻ nổi bên cạnh thanh bên',
+        },
+      },
+      entry: 'Lối vào cài đặt hệ thống',
+      entries: {
+        sidebar: {
+          title: 'Thanh bên, góc dưới trái',
+          description: 'Dưới phần điều hướng của thanh bên',
+        },
+        header: {
+          title: 'Thanh trên cùng, cạnh ảnh đại diện',
+          description: 'Nút cài đặt ở thanh trên cùng, cạnh ảnh đại diện',
+        },
+        none: {
+          title: 'Ẩn',
+          description: 'Chỉ mở bằng địa chỉ',
+        },
+      },
+      footer: 'Chân thanh bên',
+      footerDescription:
+        'Tiêu đề, phụ đề và liên kết ở cuối thanh bên; để trống tiêu đề để dùng chân trang mặc định.',
+      footerTitle: 'Tiêu đề',
+      footerSubtitle: 'Phụ đề',
+      footerHref: 'Liên kết',
+    },
+    more: 'Cài đặt khác',
+  },
   panel: {
     open: 'Mở {{section}}',
     editable: 'Có thể sửa trực tuyến',

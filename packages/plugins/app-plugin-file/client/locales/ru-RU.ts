@@ -276,6 +276,126 @@ const ruRU: LocaleResource<typeof enUS> = {
   'files.status.uploading': 'Загрузка',
   'files.status.pending': 'В очереди',
   'files.status.error': 'Ошибка',
+  configForms: {
+    section: {
+      title: 'Хранилище файлов',
+      description:
+        'Диски, на которых хранятся файлы, и диск по умолчанию для новых загрузок',
+      disks: 'Диски хранилища',
+    },
+    links: {
+      configure: 'Настроить диски',
+    },
+    setDefault: 'Сделать основным',
+    check: {
+      run: 'Проверить подключение',
+      pending:
+        'Этот диск ещё не работает. Проверьте его после перезапуска, который его применит.',
+      pendingNote:
+        'Диски, ожидающие перезапуска, можно проверить после того, как перезапуск их применит.',
+    },
+    variants: {
+      fs: {
+        title: 'Локальный диск',
+        description: 'Каталог на сервере приложения',
+        hint: 'Добавленный здесь диск хранит файлы в storage/uploads/: укажите расположение относительным путём, например storage/uploads/archive. Другие каталоги задаются только в config.yml.',
+      },
+      s3: {
+        title: 'Amazon S3 или совместимый',
+        description:
+          'Amazon S3, MinIO, Cloudflare R2 и другие S3-совместимые сервисы',
+        hint: 'Оставьте ключи доступа пустыми, чтобы использовать стандартную цепочку учётных данных AWS SDK, например IAM-роль сервера. Endpoint нужен только для S3-совместимого сервиса.',
+      },
+      oss: {
+        title: 'Alibaba Cloud OSS',
+        description: 'Объектное хранилище Alibaba Cloud',
+        hint: 'Используйте пару AccessKey или задайте источник учётных данных aliyun-ecs-ram-role, чтобы использовать RAM-роль экземпляра ECS, но не то и другое сразу. Регион всегда в формате oss-<region>, например oss-cn-hangzhou.',
+      },
+    },
+    fields: {
+      default: {
+        title: 'Диск по умолчанию',
+        description:
+          'Куда сохраняются новые загрузки; существующие файлы не перемещаются.',
+      },
+      visibility: {
+        title: 'Видимость',
+        description:
+          'private: для скачивания нужны вход и права. public: у файлов есть публичные ссылки.',
+      },
+      maxFileSizeMb: {
+        title: 'Максимальный размер файла (МБ)',
+        description: 'Самый большой файл, который принимает этот диск.',
+      },
+      location: {
+        title: 'Расположение',
+        description:
+          'Относительный путь в storage/uploads/, например storage/uploads/archive.',
+      },
+      url: {
+        title: 'Публичный URL',
+        description:
+          'Откуда раздаются публичные файлы, если каталог обслуживает веб-сервер.',
+      },
+      bucket: {
+        title: 'Бакет',
+      },
+      region: {
+        title: 'Регион',
+        description: 'Например, us-east-1.',
+      },
+      ossRegion: {
+        title: 'Регион',
+        description: 'Всегда в формате oss-<region>, например oss-cn-hangzhou.',
+      },
+      accessKeyId: {
+        title: 'ID ключа доступа',
+      },
+      secretAccessKey: {
+        title: 'Секретный ключ доступа',
+        description:
+          'Хранится в зашифрованном виде. Оставьте оба ключа пустыми, чтобы использовать IAM-роль.',
+      },
+      accessKeySecret: {
+        title: 'Секрет AccessKey',
+        description:
+          'Хранится в зашифрованном виде. При RAM-роли ECS оставьте оба ключа пустыми.',
+      },
+      endpoint: {
+        title: 'Endpoint',
+        description:
+          'Только для S3-совместимого сервиса, например https://minio.example.com.',
+      },
+      cdnUrl: {
+        title: 'URL CDN',
+        description: 'CDN перед бакетом для публичных ссылок.',
+      },
+      forcePathStyle: {
+        title: 'URL в стиле пути',
+        description: 'Нужно некоторым S3-совместимым сервисам, например MinIO.',
+      },
+      domain: {
+        title: 'Собственный домен',
+        description:
+          'Необязательный собственный HTTPS-домен, привязанный к бакету.',
+      },
+      internal: {
+        title: 'Внутренняя сеть',
+        description:
+          'Обращаться к OSS через внутреннюю сеть Alibaba Cloud с ECS в том же регионе.',
+      },
+      credentialsProvider: {
+        title: 'Источник учётных данных',
+        description:
+          'aliyun-ecs-ram-role использует RAM-роль экземпляра ECS вместо AccessKey.',
+      },
+      roleName: {
+        title: 'Имя RAM-роли',
+        description:
+          'RAM-роль ECS; если пусто, используется роль, привязанная к экземпляру.',
+      },
+    },
+  },
 };
 
 export default ruRU;

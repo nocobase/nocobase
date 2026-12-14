@@ -276,6 +276,125 @@ const deDE: LocaleResource<typeof enUS> = {
   'files.status.uploading': 'Hochladen',
   'files.status.pending': 'Ausstehend',
   'files.status.error': 'Fehlgeschlagen',
+  configForms: {
+    section: {
+      title: 'Dateispeicher',
+      description:
+        'Datenträger, auf denen Dateien liegen, und der Standarddatenträger für neue Uploads',
+      disks: 'Speicherdatenträger',
+    },
+    links: {
+      configure: 'Datenträger konfigurieren',
+    },
+    setDefault: 'Als Standard festlegen',
+    check: {
+      run: 'Verbindung testen',
+      pending:
+        'Dieser Datenträger läuft noch nicht. Testen Sie ihn nach dem Neustart, der ihn übernimmt.',
+      pendingNote:
+        'Datenträger, die auf einen Neustart warten, lassen sich testen, sobald der Neustart sie übernommen hat.',
+    },
+    variants: {
+      fs: {
+        title: 'Lokaler Datenträger',
+        description: 'Ein Verzeichnis auf dem Anwendungsserver',
+        hint: 'Ein hier hinzugefügter Datenträger speichert Dateien unter storage/uploads/: Geben Sie den Ort als relativen Pfad an, etwa storage/uploads/archive. Andere Verzeichnisse lassen sich nur in config.yml festlegen.',
+      },
+      s3: {
+        title: 'Amazon S3 oder kompatibel',
+        description:
+          'Amazon S3, MinIO, Cloudflare R2 und andere S3-kompatible Dienste',
+        hint: 'Lassen Sie die Zugriffsschlüssel leer, um die Standard-Anmeldekette des AWS SDK zu nutzen, etwa die IAM-Rolle des Servers. Den Endpoint nur für einen S3-kompatiblen Dienst setzen.',
+      },
+      oss: {
+        title: 'Alibaba Cloud OSS',
+        description: 'Der Objektspeicherdienst von Alibaba Cloud',
+        hint: 'Verwenden Sie ein AccessKey-Paar oder setzen Sie den Anmeldeanbieter auf aliyun-ecs-ram-role, um die RAM-Rolle der ECS-Instanz zu nutzen, nie beides. Die Region hat immer die Form oss-<region>, etwa oss-cn-hangzhou.',
+      },
+    },
+    fields: {
+      default: {
+        title: 'Standarddatenträger',
+        description:
+          'Wo neue Uploads gespeichert werden; vorhandene Dateien werden nicht verschoben.',
+      },
+      visibility: {
+        title: 'Sichtbarkeit',
+        description:
+          'private: Herunterladen erfordert Anmeldung und Berechtigung. public: Dateien erhalten öffentliche Links.',
+      },
+      maxFileSizeMb: {
+        title: 'Maximale Dateigröße (MB)',
+        description: 'Die größte Datei, die dieser Datenträger annimmt.',
+      },
+      location: {
+        title: 'Ort',
+        description:
+          'Ein relativer Pfad unter storage/uploads/, etwa storage/uploads/archive.',
+      },
+      url: {
+        title: 'Öffentliche URL',
+        description:
+          'Von wo öffentliche Dateien ausgeliefert werden, wenn ein Webserver dieses Verzeichnis bereitstellt.',
+      },
+      bucket: {
+        title: 'Bucket',
+      },
+      region: {
+        title: 'Region',
+        description: 'Etwa us-east-1.',
+      },
+      ossRegion: {
+        title: 'Region',
+        description: 'Immer oss-<region>, etwa oss-cn-hangzhou.',
+      },
+      accessKeyId: {
+        title: 'Zugriffsschlüssel-ID',
+      },
+      secretAccessKey: {
+        title: 'Geheimer Zugriffsschlüssel',
+        description:
+          'Wird verschlüsselt gespeichert. Lassen Sie beide Schlüssel leer, um eine IAM-Rolle zu verwenden.',
+      },
+      accessKeySecret: {
+        title: 'AccessKey-Secret',
+        description:
+          'Wird verschlüsselt gespeichert. Bei einer ECS-RAM-Rolle beide Schlüssel leer lassen.',
+      },
+      endpoint: {
+        title: 'Endpoint',
+        description:
+          'Nur für einen S3-kompatiblen Dienst, etwa https://minio.example.com.',
+      },
+      cdnUrl: {
+        title: 'CDN-URL',
+        description: 'Ein CDN vor dem Bucket, für öffentliche Links.',
+      },
+      forcePathStyle: {
+        title: 'URLs im Pfadstil',
+        description: 'Für manche S3-kompatiblen Dienste wie MinIO nötig.',
+      },
+      domain: {
+        title: 'Eigene Domain',
+        description: 'Eine optionale eigene HTTPS-Domain für den Bucket.',
+      },
+      internal: {
+        title: 'Internes Netzwerk',
+        description:
+          'OSS von ECS in derselben Region über das interne Netzwerk von Alibaba Cloud erreichen.',
+      },
+      credentialsProvider: {
+        title: 'Anmeldeanbieter',
+        description:
+          'aliyun-ecs-ram-role verwendet die RAM-Rolle der ECS-Instanz statt eines AccessKey.',
+      },
+      roleName: {
+        title: 'Name der RAM-Rolle',
+        description:
+          'Die zu verwendende ECS-RAM-Rolle; leer nutzt die der Instanz zugewiesene Rolle.',
+      },
+    },
+  },
 };
 
 export default deDE;

@@ -656,6 +656,43 @@ const zhCN: KnowledgeClientResource = {
     forbidden: '你没有执行此操作的权限。',
     requestFailed: '请求失败，请重试。',
   },
+  configForms: {
+    section: {
+      title: '知识库',
+      description:
+        '知识库文件存放在哪里、文档如何建立索引，以及未使用的上传如何清理',
+    },
+    fields: {
+      proposals: {
+        title: '修改建议',
+        description:
+          '允许智能体和成员提交修改建议供审核；关闭后隐藏建议，不影响文档。',
+      },
+      disk: {
+        title: '磁盘',
+        description: '存放知识库文件的文件存储磁盘。',
+      },
+      indexing: {
+        title: '索引',
+      },
+      jobs: {
+        title: '任务配置',
+        description: '索引使用的任务配置，留空则使用 jobs.default。',
+      },
+      maxFileSize: {
+        title: '最大文件大小（字节）',
+        description: '知识库能存放的最大文件。',
+      },
+      cleanupIntervalMinutes: {
+        title: '清理间隔（分钟）',
+        description: '多久清理一次未使用的上传。',
+      },
+      cleanupGraceHours: {
+        title: '清理宽限期（小时）',
+        description: '未使用的上传要放置多久才会被删除。',
+      },
+    },
+  },
 };
 
 export default zhCN;

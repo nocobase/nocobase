@@ -14,7 +14,7 @@ import {
   createServiceToken,
   type ServiceToken,
 } from '@nocobase/service-provider';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 export {
   defineAppConfig,
@@ -265,6 +265,8 @@ export interface ConfigVariantRegistration {
   readonly description?: ConfigFormText;
   /** Guidance at the top of the entry dialog, such as where to register an OAuth callback. */
   readonly hint?: ConfigFormText;
+  /** An icon shown before the entry's name on its row. */
+  readonly icon?: ComponentType<{ readonly className?: string }>;
   /** The summary shown on an entry's row. */
   readonly summarize?: (
     entry: ConfigNamedEntrySummaryInput,
@@ -365,6 +367,8 @@ export interface ConfigNamedEntriesCardProps {
   readonly group: ConfigNamedEntryGroupView;
   /** Shows only these entries, as a search does. */
   readonly entryNames?: readonly string[];
+  /** Extra actions on an entry's row, before its Edit or View button, such as a connection test. */
+  readonly renderActions?: (entry: ConfigNamedEntryRowInput) => ReactNode;
 }
 
 export type ConfigEntryDialogMode = 'add' | 'edit' | 'view' | 'remove';
@@ -385,6 +389,16 @@ export interface ConfigNamedEntrySummaryInput {
   readonly variant: string | undefined;
   /** The entry's fields by their path within the entry; secrets are `[redacted]`. */
   readonly values: Readonly<Record<string, unknown>>;
+}
+
+/** An entry as a row's extra actions see it. */
+export interface ConfigNamedEntryRowInput extends ConfigNamedEntrySummaryInput {
+  /** Saved but waiting for a restart: the running application does not use it, or not as shown, yet. */
+  readonly pending: boolean;
+  /** Removed in the store and gone after a restart. */
+  readonly removing: boolean;
+  /** Built in, so it can be viewed but never changed or removed. */
+  readonly protected: boolean;
 }
 
 export interface ConfigFieldComponentProps {

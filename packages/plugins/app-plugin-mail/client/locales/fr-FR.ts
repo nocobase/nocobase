@@ -741,6 +741,137 @@ const frFR: LocaleResource<typeof enUS> = {
     unknown:
       "L'opération de messagerie a échoué pour une raison inattendue. Partagez le code d'erreur ci-dessous avec l'administrateur de messagerie.",
   },
+  configForms: {
+    section: {
+      title: 'Boîtes aux lettres',
+      description:
+        'Les fournisseurs de messagerie par lesquels les membres connectent leurs boîtes, et la synchronisation du courrier',
+      providers: 'Fournisseurs de messagerie',
+    },
+    callback: {
+      title: 'URL de redirection OAuth',
+      description:
+        'Enregistrez cette URL dans Google Cloud Console ou Microsoft Entra ID avant d’ajouter un fournisseur Gmail ou Microsoft 365.',
+    },
+    links: {
+      configure: 'Configurer les fournisseurs',
+      addProvider: 'Ajouter un fournisseur',
+    },
+    variants: {
+      gmail: {
+        title: 'Gmail',
+        description: 'Gmail ou Google Workspace, via Google OAuth',
+        hint: 'Créez dans Google Cloud Console un client OAuth de type application Web et ajoutez l’URL de redirection OAuth affichée au-dessus des fournisseurs à ses URI de redirection autorisés. Copiez ensuite ici son ID client et son code secret.',
+      },
+      microsoft: {
+        title: 'Microsoft 365',
+        description: 'Exchange Online, via Microsoft Entra ID',
+        hint: 'Inscrivez une application dans Microsoft Entra ID, ajoutez l’URL de redirection OAuth affichée au-dessus des fournisseurs comme URI de redirection Web, créez un secret client, puis copiez ici l’ID d’application (client) et le secret.',
+      },
+      'imap-smtp': {
+        title: 'IMAP / SMTP',
+        description:
+          'Tout service de messagerie IMAP et SMTP, comme un serveur d’entreprise',
+        hint: 'Seules les adresses des serveurs sont enregistrées ici : aucun secret n’est nécessaire. Chaque membre saisit son adresse et son mot de passe ou mot de passe d’application en connectant une boîte.',
+      },
+    },
+    fields: {
+      enabled: {
+        title: 'Activé',
+        description:
+          'Les membres peuvent connecter de nouvelles boîtes via ce fournisseur.',
+      },
+      clientId: {
+        title: 'ID client',
+      },
+      clientSecret: {
+        title: 'Secret client',
+        description:
+          'Stocké chiffré. En modification, laissez vide pour garder le secret actuel.',
+      },
+      scopes: {
+        title: 'Portées',
+        description:
+          'Les portées OAuth demandées à la place de celles par défaut.',
+      },
+      pushTopicName: {
+        title: 'Sujet Pub/Sub',
+        description:
+          'Le sujet Google Cloud Pub/Sub de la synchronisation en temps réel, comme projects/<project>/topics/<topic>. Définissez aussi l’URL du webhook de notification.',
+      },
+      tenant: {
+        title: 'Locataire',
+        description:
+          'common, organizations ou l’ID de votre annuaire (locataire).',
+      },
+      imapHost: {
+        title: 'Hôte IMAP',
+      },
+      imapPort: {
+        title: 'Port IMAP',
+      },
+      imapSecure: {
+        title: 'IMAP en TLS',
+        description:
+          'Se connecte en TLS dès le départ, généralement sur le port 993.',
+      },
+      smtpHost: {
+        title: 'Hôte SMTP',
+      },
+      smtpPort: {
+        title: 'Port SMTP',
+      },
+      smtpSecure: {
+        title: 'SMTP en TLS',
+        description:
+          'Se connecte en TLS dès le départ, généralement sur le port 465.',
+      },
+      sentCopyMode: {
+        title: 'Copie des envois',
+        description:
+          'server : le serveur de messagerie conserve les envois. client : l’application enregistre une copie dans Envoyés, pour les serveurs qui ne le font pas.',
+      },
+      automaticSyncIntervalMs: {
+        title: 'Intervalle de synchronisation automatique (ms)',
+        description:
+          'La fréquence de synchronisation des boîtes connectées ; au moins 60000.',
+      },
+      syncBatchSize: {
+        title: 'Messages par lot de synchronisation',
+        description: 'De 1 à 200.',
+      },
+      logRetentionDays: {
+        title: 'Conservation des journaux (jours)',
+        description:
+          'Durée de conservation des synchronisations et envois terminés ; 0 les garde indéfiniment.',
+      },
+      oauthCallbackUrl: {
+        title: 'Chemin de redirection OAuth',
+        description:
+          'Là où Google et Microsoft reviennent après l’autorisation. À définir dans config.yml ou avec MAIL_OAUTH_CALLBACK_URL.',
+      },
+      oauthReturnUrl: {
+        title: 'Page après l’autorisation',
+        description:
+          'Là où arrivent les membres après avoir connecté une boîte.',
+      },
+      pushWebhookUrl: {
+        title: 'URL du webhook de notification',
+        description:
+          'L’URL publique qui reçoit les notifications push de Gmail.',
+      },
+      pushWebhookSecret: {
+        title: 'Secret du webhook de notification',
+        description:
+          'Vérifie que les notifications viennent de votre abonnement Pub/Sub.',
+      },
+      jobs: {
+        title: 'Configuration des tâches',
+        description:
+          'La configuration de tâches sur laquelle tournent la synchronisation et les envois planifiés ; vide, elle suit jobs.default.',
+      },
+    },
+  },
 };
 
 export default frFR;

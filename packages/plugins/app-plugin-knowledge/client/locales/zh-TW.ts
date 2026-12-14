@@ -672,6 +672,43 @@ const zhTW: LocaleResource<typeof enUS> = {
     forbidden: '您無權執行此操作。',
     requestFailed: '請求失敗。請再試一次。',
   },
+  configForms: {
+    section: {
+      title: '知識庫',
+      description:
+        '知識庫檔案存放在哪裡、文件如何建立索引，以及未使用的上傳如何清理',
+    },
+    fields: {
+      proposals: {
+        title: '修改建議',
+        description:
+          '允許智慧代理和成員提交修改建議供審核；關閉後隱藏建議，不影響文件。',
+      },
+      disk: {
+        title: '磁碟',
+        description: '存放知識庫檔案的檔案儲存磁碟。',
+      },
+      indexing: {
+        title: '索引',
+      },
+      jobs: {
+        title: '工作設定',
+        description: '索引使用的工作設定，留空則使用 jobs.default。',
+      },
+      maxFileSize: {
+        title: '最大檔案大小（位元組）',
+        description: '知識庫能存放的最大檔案。',
+      },
+      cleanupIntervalMinutes: {
+        title: '清理間隔（分鐘）',
+        description: '多久清理一次未使用的上傳。',
+      },
+      cleanupGraceHours: {
+        title: '清理寬限期（小時）',
+        description: '未使用的上傳要放置多久才會被刪除。',
+      },
+    },
+  },
 };
 
 export default zhTW;

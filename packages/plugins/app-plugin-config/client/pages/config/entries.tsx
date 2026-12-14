@@ -95,6 +95,7 @@ function lockOf(
 export function NamedEntriesCard({
   group,
   entryNames: only,
+  renderActions,
 }: ConfigNamedEntriesCardProps): ReactElement {
   const shell = useConfigShell();
   const { t, items, meta } = shell;
@@ -106,11 +107,17 @@ export function NamedEntriesCard({
   const entries = only ? all.filter((entry) => only.includes(entry.name)) : all;
   const groupLock = lockOf(shell, group, undefined);
   const defaultItem = shell.byPath.get(`${group.section}.default`);
+  // An unsaved choice of default shows at once, as the select beside the card does.
+  const defaultDraft = defaultItem ? shell.drafts[defaultItem.path] : undefined;
   const currentDefault =
     defaultItem &&
     meta.namedEntries.filter((other) => other.section === group.section)
       .length === 1
-      ? (defaultItem.pendingValue ?? defaultItem.value)
+      ? defaultDraft?.op === 'set'
+        ? defaultDraft.value
+        : defaultDraft?.op === 'unset'
+          ? defaultItem.baseValue
+          : (defaultItem.pendingValue ?? defaultItem.value)
       : undefined;
   return (
     <section
@@ -125,7 +132,7 @@ export function NamedEntriesCard({
             {group.path}.*
           </code>
           <Badge variant='outline' className='text-muted-foreground'>
-            {t('entries.count', { count: all.length })}
+            {t('entries.count', { count: entries.length })}
           </Badge>
           {group.apply !== 'live' && (
             <Badge variant='outline' className='text-muted-foreground'>
@@ -168,6 +175,7 @@ export function NamedEntriesCard({
               entry={entry}
               isDefault={currentDefault === entry.name}
               onOpen={(mode) => setDialog({ mode, name: entry.name })}
+              {...(renderActions ? { renderActions } : {})}
             />
           ))}
         </ul>
@@ -187,10 +195,12 @@ function EntryRow({
   entry,
   isDefault,
   onOpen,
+  renderActions,
 }: {
   readonly entry: NamedEntry;
   readonly isDefault: boolean;
   readonly onOpen: (mode: ConfigEntryDialogProps['mode']) => void;
+  readonly renderActions?: ConfigNamedEntriesCardProps['renderActions'];
 }): ReactElement {
   const shell = useConfigShell();
   const { t } = shell;
@@ -212,60 +222,82 @@ function EntryRow({
       entry,
       entry.variant !== undefined ? group.variants[entry.variant] : undefined,
     );
+  const Icon = registration?.icon;
   // Only a stored entry can be removed; one in config.yml returns to it, a built-in one stays.
   const removable = !lock && entry.stored && !entry.removing;
+  const pending =
+    entry.pending || entry.leaves.some((leaf) => shell.pending.has(leaf.path));
+  const extra = renderActions?.({
+    path: entry.path,
+    name: entry.name,
+    variant: entry.variant,
+    values: entry.values,
+    pending,
+    removing: entry.removing,
+    protected: entry.protected,
+  });
   return (
     <li
       data-entry={entry.path}
       className='flex flex-col gap-2 border-b px-3 py-2.5 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:px-4'
     >
-      <div className='min-w-0 space-y-1'>
-        <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+      <div className='flex min-w-0 items-start gap-2.5'>
+        {Icon && (
           <span
-            className={`font-mono text-sm font-semibold ${entry.removing ? 'text-muted-foreground line-through' : ''}`}
+            aria-hidden
+            className='flex size-8 shrink-0 items-center justify-center rounded-md border bg-background'
           >
-            {entry.name}
+            <Icon className='size-4' />
           </span>
-          <Badge variant='outline'>
-            {variantTitle(shell, group, entry.variant)}
-          </Badge>
-          {isDefault && (
-            <Badge variant='secondary'>{t('entries.currentDefault')}</Badge>
-          )}
-          {entry.protected ? (
-            <Badge variant='outline' className='text-muted-foreground'>
-              <Lock aria-hidden />
-              {t('entries.protected')}
+        )}
+        <div className='min-w-0 space-y-1'>
+          <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+            <span
+              className={`font-mono text-sm font-semibold ${entry.removing ? 'text-muted-foreground line-through' : ''}`}
+            >
+              {entry.name}
+            </span>
+            <Badge variant='outline'>
+              {variantTitle(shell, group, entry.variant)}
             </Badge>
-          ) : entry.stored ? (
-            <Badge variant='secondary'>{t('item.source.store')}</Badge>
-          ) : entry.baseSourceName ? (
-            <Badge variant='outline'>{entry.baseSourceName}</Badge>
-          ) : (
-            <Badge variant='outline' className='text-muted-foreground'>
-              {t('item.source.defaults')}
-            </Badge>
-          )}
-          {entry.removing ? (
-            <Badge variant='outline' className={amber}>
-              {t('entries.removing')}
-            </Badge>
-          ) : (
-            (entry.pending ||
-              entry.leaves.some((leaf) => shell.pending.has(leaf.path))) && (
-              <Badge variant='outline' className={amber}>
-                {t('item.pendingRestart')}
+            {isDefault && (
+              <Badge variant='secondary'>{t('entries.currentDefault')}</Badge>
+            )}
+            {entry.protected ? (
+              <Badge variant='outline' className='text-muted-foreground'>
+                <Lock aria-hidden />
+                {t('entries.protected')}
               </Badge>
-            )
+            ) : entry.stored ? (
+              <Badge variant='secondary'>{t('item.source.store')}</Badge>
+            ) : entry.baseSourceName ? (
+              <Badge variant='outline'>{entry.baseSourceName}</Badge>
+            ) : (
+              <Badge variant='outline' className='text-muted-foreground'>
+                {t('item.source.defaults')}
+              </Badge>
+            )}
+            {entry.removing ? (
+              <Badge variant='outline' className={amber}>
+                {t('entries.removing')}
+              </Badge>
+            ) : (
+              pending && (
+                <Badge variant='outline' className={amber}>
+                  {t('item.pendingRestart')}
+                </Badge>
+              )
+            )}
+          </div>
+          {summary && (
+            <p className='font-mono text-xs break-all text-muted-foreground'>
+              {summary}
+            </p>
           )}
         </div>
-        {summary && (
-          <p className='font-mono text-xs break-all text-muted-foreground'>
-            {summary}
-          </p>
-        )}
       </div>
-      <div className='flex shrink-0 flex-wrap gap-1.5 self-end sm:self-auto'>
+      <div className='flex shrink-0 flex-wrap items-center gap-1.5 self-end sm:self-auto'>
+        {extra}
         {lock || entry.removing ? (
           <Button
             type='button'

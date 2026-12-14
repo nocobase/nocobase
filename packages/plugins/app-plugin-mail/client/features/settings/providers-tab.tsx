@@ -1,7 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, BookOpen, Info } from 'lucide-react';
+import { AlertTriangle, BookOpen, Info, SlidersHorizontal } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
 
+import { ConfigSectionHref } from '../../components/config-section-link.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -231,12 +233,32 @@ export function ProvidersTab({
                 'Members need a Provider before they can connect a mailbox in Personal settings › Mail accounts. Add Providers under mail.providers in config.yml and restart the application.',
             })}
           </p>
-          <Button className='mt-4' onClick={onOpenGuide}>
-            <BookOpen aria-hidden='true' className='size-4' />
-            {t('pages.settings.providers.howToAdd', {
-              defaultValue: 'How to add a Provider',
-            })}
-          </Button>
+          <ConfigSectionHref section='mail'>
+            {(access) => (
+              <div className='mt-4 flex flex-wrap justify-center gap-2'>
+                {access?.canManage ? (
+                  <Button
+                    nativeButton={false}
+                    render={<Link to={access.href} />}
+                    role='link'
+                    data-config-section-link='mail'
+                  >
+                    <SlidersHorizontal aria-hidden='true' className='size-4' />
+                    {t('configForms.links.addProvider')}
+                  </Button>
+                ) : null}
+                <Button
+                  onClick={onOpenGuide}
+                  variant={access?.canManage ? 'outline' : 'default'}
+                >
+                  <BookOpen aria-hidden='true' className='size-4' />
+                  {t('pages.settings.providers.howToAdd', {
+                    defaultValue: 'How to add a Provider',
+                  })}
+                </Button>
+              </div>
+            )}
+          </ConfigSectionHref>
         </div>
       )}
       <footer className='flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 text-sm sm:flex-row sm:flex-wrap sm:items-center'>

@@ -318,6 +318,100 @@ const zhCN: ConfigClientResource = {
       readOnly: '只读',
     },
   },
+  clientPanel: {
+    shorthand:
+      'config.yml 以单个值设置了 {{path}}，可在下方查看，请在 config.yml 中修改。',
+    preview: {
+      label: '实时预览',
+      unsaved: '包含未保存的修改',
+      settings: '系统设置',
+      inHeader: '设置',
+    },
+    brand: {
+      title: '品牌标识',
+      appTitle: '应用名称',
+      favicon: '浏览器标签图标',
+      imagePlaceholder: '/logo.svg 或 https://…',
+      watermark: '显示品牌水印',
+      watermarkDescription:
+        '每个页面顶部背景中淡淡的品牌图形。未设置时，应用没有自定义 Logo 就显示。',
+      logos: {
+        light: '浅色 Logo',
+        dark: '深色 Logo',
+        mark: '浅色折叠图标',
+        markDark: '深色折叠图标',
+      },
+    },
+    appearance: {
+      title: '色彩模式与主题',
+      scheme: '色彩模式',
+      schemes: {
+        system: {
+          title: '跟随系统',
+          description: '按设备设置切换浅色或深色',
+        },
+        light: {
+          title: '浅色',
+          description: '明亮、对比度高',
+        },
+        dark: {
+          title: '深色',
+          description: '低亮度、减少眩光',
+        },
+      },
+      theme: '主题',
+      themes: {
+        default: {
+          title: '默认',
+          description: '标准间距',
+        },
+        compact: {
+          title: '紧凑',
+          description: '间距更紧凑，一屏显示更多',
+        },
+      },
+    },
+    layout: {
+      title: '导航与布局',
+      sidebar: '侧栏样式',
+      sidebars: {
+        sidebar: {
+          title: '贴边',
+          description: '经典的贴边侧栏',
+        },
+        floating: {
+          title: '浮动',
+          description: '带圆角的浮动卡片',
+        },
+        inset: {
+          title: '内嵌',
+          description: '页面以卡片形式嵌在侧栏旁',
+        },
+      },
+      entry: '系统设置入口',
+      entries: {
+        sidebar: {
+          title: '侧栏左下角',
+          description: '位于侧栏导航下方',
+        },
+        header: {
+          title: '顶栏头像旁',
+          description: '在顶栏头像旁显示设置按钮',
+        },
+        none: {
+          title: '隐藏',
+          description: '只能通过地址打开',
+        },
+      },
+      footer: '侧栏页脚',
+      footerDescription:
+        '侧栏底部的标题、副标题和链接；标题留空则使用默认页脚。',
+      footerTitle: '标题',
+      footerSubtitle: '副标题',
+      footerHref: '链接',
+    },
+    more: '更多设置',
+  },
   panel: {
     open: '进入 {{section}} 面板',
     editable: '可在线修改',

@@ -405,6 +405,100 @@ const idID: ConfigClientResource = {
       readOnly: 'Hanya baca',
     },
   },
+  clientPanel: {
+    shorthand:
+      'config.yml menetapkan {{path}} sebagai satu nilai; lihat di daftar di bawah dan ubah di config.yml.',
+    preview: {
+      label: 'Pratinjau langsung',
+      unsaved: 'Termasuk perubahan yang belum disimpan',
+      settings: 'Pengaturan sistem',
+      inHeader: 'Pengaturan',
+    },
+    brand: {
+      title: 'Merek',
+      appTitle: 'Judul aplikasi',
+      favicon: 'Ikon tab browser',
+      imagePlaceholder: '/logo.svg atau https://…',
+      watermark: 'Tampilkan tanda air merek',
+      watermarkDescription:
+        'Grafik merek samar di belakang bagian atas setiap halaman. Bila tidak diatur, tampil kecuali aplikasi punya logo sendiri.',
+      logos: {
+        light: 'Logo (mode terang)',
+        dark: 'Logo (mode gelap)',
+        mark: 'Tanda logo (mode terang)',
+        markDark: 'Tanda logo (mode gelap)',
+      },
+    },
+    appearance: {
+      title: 'Skema warna dan tema',
+      scheme: 'Skema warna',
+      schemes: {
+        system: {
+          title: 'Ikuti sistem',
+          description: 'Terang atau gelap sesuai perangkat',
+        },
+        light: {
+          title: 'Terang',
+          description: 'Halaman terang dengan kontras tinggi',
+        },
+        dark: {
+          title: 'Gelap',
+          description: 'Halaman redup dengan silau lebih sedikit',
+        },
+      },
+      theme: 'Tema',
+      themes: {
+        default: {
+          title: 'Default',
+          description: 'Jarak standar',
+        },
+        compact: {
+          title: 'Ringkas',
+          description: 'Jarak lebih rapat, lebih banyak di layar',
+        },
+      },
+    },
+    layout: {
+      title: 'Navigasi dan tata letak',
+      sidebar: 'Gaya bilah sisi',
+      sidebars: {
+        sidebar: {
+          title: 'Menempel di tepi',
+          description: 'Bilah sisi klasik di samping halaman',
+        },
+        floating: {
+          title: 'Mengambang',
+          description: 'Kartu mengambang dengan sudut membulat',
+        },
+        inset: {
+          title: 'Tersisip',
+          description: 'Halaman sebagai kartu terangkat di samping bilah sisi',
+        },
+      },
+      entry: 'Akses pengaturan sistem',
+      entries: {
+        sidebar: {
+          title: 'Bilah sisi, kiri bawah',
+          description: 'Di bawah navigasi bilah sisi',
+        },
+        header: {
+          title: 'Header, di samping avatar',
+          description: 'Tombol pengaturan di header, di samping avatar',
+        },
+        none: {
+          title: 'Tersembunyi',
+          description: 'Hanya dibuka dari alamatnya',
+        },
+      },
+      footer: 'Footer bilah sisi',
+      footerDescription:
+        'Judul, subjudul, dan tautan di bagian bawah bilah sisi; kosongkan judul untuk footer default.',
+      footerTitle: 'Judul',
+      footerSubtitle: 'Subjudul',
+      footerHref: 'Tautan',
+    },
+    more: 'Pengaturan lainnya',
+  },
   panel: {
     open: 'Buka {{section}}',
     editable: 'Dapat diubah online',

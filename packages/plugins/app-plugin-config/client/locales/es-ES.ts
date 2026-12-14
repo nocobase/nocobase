@@ -430,6 +430,102 @@ const esES: ConfigClientResource = {
       readOnly: 'Solo lectura',
     },
   },
+  clientPanel: {
+    shorthand:
+      'config.yml define {{path}} como un único valor; puede verlo en la lista de abajo y cambiarlo en config.yml.',
+    preview: {
+      label: 'Vista previa en directo',
+      unsaved: 'Incluye cambios sin guardar',
+      settings: 'Configuración del sistema',
+      inHeader: 'Configuración',
+    },
+    brand: {
+      title: 'Marca',
+      appTitle: 'Título de la aplicación',
+      favicon: 'Icono de la pestaña',
+      imagePlaceholder: '/logo.svg o https://…',
+      watermark: 'Mostrar la marca de agua de la marca',
+      watermarkDescription:
+        'Un gráfico tenue de la marca detrás de la parte superior de cada página. Sin definir, se muestra salvo que la aplicación tenga su propio logotipo.',
+      logos: {
+        light: 'Logotipo (modo claro)',
+        dark: 'Logotipo (modo oscuro)',
+        mark: 'Símbolo del logotipo (modo claro)',
+        markDark: 'Símbolo del logotipo (modo oscuro)',
+      },
+    },
+    appearance: {
+      title: 'Esquema de color y tema',
+      scheme: 'Esquema de color',
+      schemes: {
+        system: {
+          title: 'Seguir al sistema',
+          description: 'Claro u oscuro según el dispositivo',
+        },
+        light: {
+          title: 'Claro',
+          description: 'Páginas luminosas y de alto contraste',
+        },
+        dark: {
+          title: 'Oscuro',
+          description: 'Páginas atenuadas con menos brillo',
+        },
+      },
+      theme: 'Tema',
+      themes: {
+        default: {
+          title: 'Predeterminado',
+          description: 'Espaciado estándar',
+        },
+        compact: {
+          title: 'Compacto',
+          description: 'Espaciado más denso, más en pantalla',
+        },
+      },
+    },
+    layout: {
+      title: 'Navegación y diseño',
+      sidebar: 'Estilo de la barra lateral',
+      sidebars: {
+        sidebar: {
+          title: 'Pegada al borde',
+          description: 'La barra lateral clásica junto a la página',
+        },
+        floating: {
+          title: 'Flotante',
+          description: 'Una tarjeta flotante con esquinas redondeadas',
+        },
+        inset: {
+          title: 'Insertada',
+          description:
+            'La página como tarjeta elevada junto a la barra lateral',
+        },
+      },
+      entry: 'Acceso a la configuración del sistema',
+      entries: {
+        sidebar: {
+          title: 'Barra lateral, abajo a la izquierda',
+          description: 'Debajo de la navegación de la barra lateral',
+        },
+        header: {
+          title: 'Cabecera, junto al avatar',
+          description:
+            'Un botón de configuración en la cabecera, junto al avatar',
+        },
+        none: {
+          title: 'Oculto',
+          description: 'Solo se abre desde su dirección',
+        },
+      },
+      footer: 'Pie de la barra lateral',
+      footerDescription:
+        'Un título, un subtítulo y un enlace al pie de la barra lateral; deja el título vacío para el pie predeterminado.',
+      footerTitle: 'Título',
+      footerSubtitle: 'Subtítulo',
+      footerHref: 'Enlace',
+    },
+    more: 'Más ajustes',
+  },
   panel: {
     open: 'Abrir {{section}}',
     editable: 'Editable en línea',

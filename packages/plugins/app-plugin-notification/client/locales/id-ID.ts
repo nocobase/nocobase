@@ -413,6 +413,153 @@ const idID: LocaleResource<typeof enUS> = {
     rowsPerPage: 'Baris per halaman',
     selectedCount: '{{selected}} dari {{total}} baris dipilih.',
   },
+  configForms: {
+    section: {
+      title: 'Saluran notifikasi',
+      description:
+        'Saluran tempat notifikasi dikirim; kotak masuk dalam aplikasi sudah bawaan',
+      channels: 'Saluran notifikasi',
+    },
+    links: {
+      configure: 'Atur saluran',
+    },
+    builtIn: {
+      title: 'Saluran bawaan',
+      description: 'Selalu tersedia. Tidak dapat diubah atau dihapus di sini.',
+      protected: 'Bawaan dan dilindungi',
+      plugin: 'Disediakan plugin dan diatur di bagiannya sendiri',
+      view: 'Lihat',
+    },
+    variants: {
+      email: {
+        title: 'Email',
+        description: 'Mengirim melalui pengirim email sistem',
+        hint: 'Pilih pengirim dari Pengirim email sistem (mailers). Pengirim ditambahkan dan diubah di bagian itu; saluran ini hanya merujuk salah satunya.',
+      },
+      smtp: {
+        title: 'SMTP',
+        description: 'Server SMTP sendiri',
+        hint: 'Untuk saluran dengan server SMTP sendiri. Bila beberapa fitur mengirim email, sebaiknya gunakan saluran Email dengan pengirim bersama.',
+      },
+      resend: {
+        title: 'Resend',
+        description: 'API email Resend',
+        hint: 'Buat kunci API di dasbor Resend dan verifikasi domain alamat pengirim.',
+      },
+      sms: {
+        title: 'SMS',
+        description: 'SMS Alibaba Cloud atau Tencent Cloud',
+        hint: 'Pilih layanannya, lalu isi kredensialnya di aliyun atau tencent. Setiap jenis notifikasi memerlukan templat yang disetujui: atur templates.<kind>.templateId, dan templates.<kind>.params.<name> untuk parameternya.',
+      },
+      'feishu-webhook': {
+        title: 'Webhook Feishu',
+        description: 'Bot grup Feishu',
+        hint: 'Tambahkan bot kustom ke grup Feishu dan tempel URL webhook-nya. Atur rahasia tanda tangan bila verifikasi tanda tangan aktif.',
+      },
+      'dingtalk-webhook': {
+        title: 'Webhook DingTalk',
+        description: 'Robot grup DingTalk',
+        hint: 'Tambahkan robot kustom ke grup DingTalk dan tempel URL webhook-nya. Atur rahasia tanda tangan bila robot memakai tanda tangan.',
+      },
+      'wecom-webhook': {
+        title: 'Webhook WeCom',
+        description: 'Robot grup WeCom',
+        hint: 'Tambahkan robot grup di WeCom dan tempel URL webhook yang diawali https://qyapi.weixin.qq.com/.',
+      },
+    },
+    fields: {
+      enabled: {
+        title: 'Aktif',
+        description: 'Notifikasi dikirim melalui saluran ini.',
+      },
+      mailer: {
+        title: 'Pengirim email',
+        description: 'Entri pengirim email sistem yang dipakai saluran ini.',
+      },
+      from: {
+        title: 'Dari',
+        description: 'Misalnya NocoBase <noreply@example.com>.',
+      },
+      replyTo: {
+        title: 'Balas ke',
+      },
+      host: {
+        title: 'Host SMTP',
+      },
+      port: {
+        title: 'Port SMTP',
+      },
+      secure: {
+        title: 'TLS langsung',
+        description: 'Terhubung dengan TLS sejak awal, biasanya di port 465.',
+      },
+      authUser: {
+        title: 'Nama pengguna',
+      },
+      authPass: {
+        title: 'Kata sandi',
+        description:
+          'Disimpan terenkripsi. Saat mengedit, kosongkan untuk mempertahankan yang sekarang.',
+      },
+      apiKey: {
+        title: 'Kunci API',
+        description:
+          'Disimpan terenkripsi. Saat mengedit, kosongkan untuk mempertahankan yang sekarang.',
+      },
+      service: {
+        title: 'Layanan SMS',
+        description: 'aliyun atau tencent; isi kredensial yang sesuai.',
+      },
+      signName: {
+        title: 'Tanda tangan',
+        description: 'Tanda tangan SMS yang disetujui.',
+      },
+      templateId: {
+        title: 'ID templat',
+        description: 'Templat yang disetujui untuk jenis notifikasi ini.',
+      },
+      templateParam: {
+        title: 'Parameter templat',
+        description: 'Mengisi parameter templat dengan nilai dari notifikasi.',
+      },
+      aliyunAccessKeyId: {
+        title: 'AccessKey ID Alibaba Cloud',
+      },
+      aliyunAccessKeySecret: {
+        title: 'Rahasia AccessKey Alibaba Cloud',
+      },
+      aliyunEndpoint: {
+        title: 'Endpoint Alibaba Cloud',
+      },
+      aliyunRegionId: {
+        title: 'Region Alibaba Cloud',
+      },
+      tencentSecretId: {
+        title: 'SecretId Tencent Cloud',
+      },
+      tencentSecretKey: {
+        title: 'SecretKey Tencent Cloud',
+      },
+      tencentSdkAppId: {
+        title: 'SdkAppId SMS',
+        description: 'ID aplikasi SMS di konsol Tencent Cloud.',
+      },
+      tencentEndpoint: {
+        title: 'Endpoint Tencent Cloud',
+      },
+      tencentRegion: {
+        title: 'Region Tencent Cloud',
+      },
+      webhookUrl: {
+        title: 'URL webhook',
+        description: 'Disimpan terenkripsi karena memuat token bot.',
+      },
+      secret: {
+        title: 'Rahasia tanda tangan',
+        description: 'Hanya bila bot memverifikasi tanda tangan.',
+      },
+    },
+  },
 };
 
 export default idID;

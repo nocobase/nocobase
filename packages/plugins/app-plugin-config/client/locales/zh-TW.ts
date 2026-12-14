@@ -325,6 +325,100 @@ const zhTW: ConfigClientResource = {
       readOnly: '唯讀',
     },
   },
+  clientPanel: {
+    shorthand:
+      'config.yml 以單一值設定了 {{path}}，可在下方查看，請在 config.yml 中修改。',
+    preview: {
+      label: '即時預覽',
+      unsaved: '包含未儲存的變更',
+      settings: '系統設定',
+      inHeader: '設定',
+    },
+    brand: {
+      title: '品牌識別',
+      appTitle: '應用程式名稱',
+      favicon: '瀏覽器分頁圖示',
+      imagePlaceholder: '/logo.svg 或 https://…',
+      watermark: '顯示品牌浮水印',
+      watermarkDescription:
+        '每個頁面頂部背景中淡淡的品牌圖形。未設定時，應用程式沒有自訂 Logo 就顯示。',
+      logos: {
+        light: '淺色 Logo',
+        dark: '深色 Logo',
+        mark: '淺色收合圖示',
+        markDark: '深色收合圖示',
+      },
+    },
+    appearance: {
+      title: '色彩模式與主題',
+      scheme: '色彩模式',
+      schemes: {
+        system: {
+          title: '跟隨系統',
+          description: '依裝置設定切換淺色或深色',
+        },
+        light: {
+          title: '淺色',
+          description: '明亮、對比度高',
+        },
+        dark: {
+          title: '深色',
+          description: '低亮度、減少眩光',
+        },
+      },
+      theme: '主題',
+      themes: {
+        default: {
+          title: '預設',
+          description: '標準間距',
+        },
+        compact: {
+          title: '緊湊',
+          description: '間距更緊湊，一頁顯示更多',
+        },
+      },
+    },
+    layout: {
+      title: '導覽與版面',
+      sidebar: '側欄樣式',
+      sidebars: {
+        sidebar: {
+          title: '貼邊',
+          description: '經典的貼邊側欄',
+        },
+        floating: {
+          title: '浮動',
+          description: '帶圓角的浮動卡片',
+        },
+        inset: {
+          title: '內嵌',
+          description: '頁面以卡片形式嵌在側欄旁',
+        },
+      },
+      entry: '系統設定入口',
+      entries: {
+        sidebar: {
+          title: '側欄左下角',
+          description: '位於側欄導覽下方',
+        },
+        header: {
+          title: '頂欄頭像旁',
+          description: '在頂欄頭像旁顯示設定按鈕',
+        },
+        none: {
+          title: '隱藏',
+          description: '只能透過網址開啟',
+        },
+      },
+      footer: '側欄頁尾',
+      footerDescription:
+        '側欄底部的標題、副標題和連結；標題留空則使用預設頁尾。',
+      footerTitle: '標題',
+      footerSubtitle: '副標題',
+      footerHref: '連結',
+    },
+    more: '更多設定',
+  },
   panel: {
     open: '進入 {{section}} 面板',
     editable: '可線上修改',

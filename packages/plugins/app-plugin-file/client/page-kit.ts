@@ -10,3 +10,4 @@ export {
   useFileStorageNavigation,
   useStorageUsageTranslations,
 } from './pages/file-storage/use-file-storage-navigation.js';
+export { ConfigSectionLink as FileStorageConfigLink } from './components/config-section-link.js';

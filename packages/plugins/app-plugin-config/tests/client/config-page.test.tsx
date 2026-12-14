@@ -548,6 +548,8 @@ it('shows an empty placeholder for unset select options and uses server-declared
     }
     return defaultHandler(call);
   });
+  // The client section has a panel of its own; a search lists its settings as generic rows.
+  await userEvent.type(screen.getByRole('searchbox'), 'client.app.default');
   expect(
     within(await row(scheme)).getByText('Default color scheme'),
   ).toBeInTheDocument();
@@ -2354,4 +2356,428 @@ it('never runs a registered summary on a startup entry for a viewer, whose group
   expect(await server.findByText('HTTP listener')).toBeInTheDocument();
   expect(server.queryByText('Summarized by the application')).toBeNull();
   expect(summarize).not.toHaveBeenCalled();
+});
+
+/** Interface and appearance settings as the Default template declares them, all applied live. */
+const CLIENT_ITEMS: ConfigItem[] = [
+  ['client.app.title', 'string', 'NocoBase', undefined],
+  ['client.app.watermark', 'boolean', false, undefined],
+  [
+    'client.app.defaultColorScheme',
+    'string',
+    null,
+    ['light', 'dark', 'system'],
+  ],
+  ['client.app.defaultTheme', 'string', null, ['compact', 'default']],
+  [
+    'client.layout.sidebarVariant',
+    'string',
+    null,
+    ['sidebar', 'floating', 'inset'],
+  ],
+  [
+    'client.systemSettings.entry',
+    'string',
+    null,
+    ['sidebar', 'header', 'none'],
+  ],
+  ['client.layout.sidebarFooter.title', 'string', null, undefined],
+  ['client.personalSettings.openMode', 'string', 'page', ['page', 'dialog']],
+].map(([path, type, value, choices]) =>
+  item(path as string, {
+    ...editable,
+    type: type as ConfigItem['type'],
+    value,
+    apply: 'live',
+    status: 'default',
+    actions: ['set'],
+    ...(choices ? { enum: choices as string[] } : {}),
+  }),
+);
+
+it('edits the client section in its own panel, previewing every unsaved change, and saves them with the save bar', async () => {
+  const api = await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? { data: [...ITEMS, ...CLIENT_ITEMS], meta: meta() }
+        : defaultHandler(call),
+    '/?section=client',
+  );
+  const preview = await screen.findByRole('figure', { name: 'Live preview' });
+  expect(preview).toHaveAttribute('data-sidebar', 'sidebar');
+  expect(within(preview).getByText('NocoBase')).toBeInTheDocument();
+  const title = screen.getByRole('textbox', { name: 'Application title' });
+  await userEvent.clear(title);
+  await userEvent.type(title, 'Acme Cloud');
+  await userEvent.click(screen.getByRole('radio', { name: /^Dark/u }));
+  await userEvent.click(screen.getByRole('radio', { name: /^Floating/u }));
+  await userEvent.click(
+    screen.getByRole('radio', { name: /^Header, beside the avatar/u }),
+  );
+  await userEvent.click(
+    screen.getByRole('switch', { name: 'Show the brand watermark' }),
+  );
+  expect(preview.querySelector('[data-preview-title]')).toHaveTextContent(
+    'Acme Cloud',
+  );
+  expect(preview).toHaveAttribute('data-scheme', 'dark');
+  expect(preview).toHaveAttribute('data-sidebar', 'floating');
+  expect(preview).toHaveAttribute('data-entry', 'header');
+  expect(preview.querySelector('[data-preview-watermark]')).not.toBeNull();
+  // A setting without a control of its own is listed below, with the generic rows.
+  expect(rowNow('client.personalSettings.openMode')).not.toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: /Check and save/u }),
+  );
+  const dialog = within(await screen.findByRole('dialog'));
+  await userEvent.click(await dialog.findByRole('button', { name: 'Save' }));
+  await vi.waitFor(() =>
+    expect(
+      api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.method === 'PATCH' && !isDryRun(call)),
+    ).toHaveLength(1),
+  );
+  const saved = api.mock.calls
+    .map(([call]) => call)
+    .filter((call) => call.method === 'PATCH')
+    .at(-1)!;
+  expect(changesOf(saved)).toEqual(
+    expect.arrayContaining([
+      { op: 'set', path: 'client.app.title', value: 'Acme Cloud' },
+      { op: 'set', path: 'client.app.defaultColorScheme', value: 'dark' },
+      { op: 'set', path: 'client.layout.sidebarVariant', value: 'floating' },
+      { op: 'set', path: 'client.systemSettings.entry', value: 'header' },
+      { op: 'set', path: 'client.app.watermark', value: true },
+    ]),
+  );
+});
+
+it('keeps a cleared title empty while config.yml has one, and drops the stored title only on an explicit reset', async () => {
+  const overridden = CLIENT_ITEMS.map((leaf) =>
+    leaf.path === 'client.app.title'
+      ? {
+          ...leaf,
+          value: 'Acme Cloud',
+          source: 'store' as const,
+          baseValue: 'NocoBase',
+          baseSource: {
+            source: 'deployment' as const,
+            sourceName: 'config.yml',
+          },
+          actions: ['set', 'reset'] as ConfigItem['actions'],
+        }
+      : leaf,
+  );
+  const api = await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? { data: [...ITEMS, ...overridden], meta: meta() }
+        : defaultHandler(call),
+    '/?section=client',
+  );
+  const title = await screen.findByRole('textbox', {
+    name: 'Application title',
+  });
+  await userEvent.clear(title);
+  // Cleared to retype, not back to config.yml's title.
+  expect(title).toHaveValue('');
+  await userEvent.type(title, 'Acme');
+  expect(title).toHaveValue('Acme');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Reset to default: Application title' }),
+  );
+  expect(title).toHaveValue('NocoBase');
+  expect(
+    screen.queryByRole('button', {
+      name: 'Reset to default: Application title',
+    }),
+  ).toBeNull();
+  await userEvent.click(
+    screen.getByRole('button', { name: /Check and save/u }),
+  );
+  const dialog = within(await screen.findByRole('dialog'));
+  await userEvent.click(await dialog.findByRole('button', { name: 'Save' }));
+  await vi.waitFor(() =>
+    expect(
+      api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.method === 'PATCH' && !isDryRun(call)),
+    ).toHaveLength(1),
+  );
+  const saved = api.mock.calls
+    .map(([call]) => call)
+    .filter((call) => call.method === 'PATCH')
+    .at(-1)!;
+  expect(changesOf(saved)).toEqual([{ op: 'unset', path: 'client.app.title' }]);
+});
+
+it('disables every control of the client panel for a caller who cannot change settings', async () => {
+  permission.canUpdate = false;
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? { data: [...ITEMS, ...CLIENT_ITEMS], meta: meta() }
+        : defaultHandler(call),
+    '/?section=client',
+  );
+  await screen.findByRole('figure', { name: 'Live preview' });
+  expect(
+    screen.getByRole('textbox', { name: 'Application title' }),
+  ).toBeDisabled();
+  for (const radio of screen.getAllByRole('radio'))
+    expect(radio).toBeDisabled();
+});
+
+it('gives a registered panel row actions on the entry card and shows an unsaved default there at once', async () => {
+  const DISKS: ConfigNamedEntryGroupView = {
+    path: 'drive.disks',
+    section: 'drive',
+    reserved: [],
+    protected: [],
+    discriminator: 'driver',
+    writable: true,
+    apply: 'restart',
+    variants: { fs: { hasSecret: false, fields: [] } },
+  };
+  const disk = (name: string, pending: boolean) =>
+    item(`drive.disks.${name}.driver`, {
+      value: pending ? undefined : 'fs',
+      ...(pending ? { pendingValue: 'fs', status: 'pendingRestart' } : {}),
+      source: 'store',
+    });
+  function DriveForm({
+    ui,
+    namedEntries,
+    onDraft,
+  }: ConfigSectionComponentProps) {
+    return (
+      <ui.NamedEntriesCard
+        group={namedEntries[0]!}
+        renderActions={(entry) => (
+          <button
+            type='button'
+            disabled={entry.pending}
+            onClick={() =>
+              onDraft('drive.default', { op: 'set', value: entry.name })
+            }
+          >
+            {`Use ${entry.name}`}
+          </button>
+        )}
+      />
+    );
+  }
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [
+              ...ITEMS,
+              item('drive.default', {
+                ...editable,
+                value: 'local',
+                actions: ['set'],
+              }),
+              disk('local', false),
+              disk('backup', false),
+              disk('archive', true),
+            ],
+            meta: meta({}, [JOBS_BACKENDS, DISKS]),
+          }
+        : defaultHandler(call),
+    '/?section=drive',
+    config({ sections: [{ section: 'drive', component: DriveForm }] }),
+  );
+  const row = (name: string) =>
+    within(
+      document.querySelector<HTMLElement>(
+        `[data-entry="drive.disks.${name}"]`,
+      )!,
+    );
+  expect(row('local').getByText('Current default')).toBeInTheDocument();
+  // The row says whether the entry waits for a restart.
+  expect(
+    row('archive').getByRole('button', { name: 'Use archive' }),
+  ).toBeDisabled();
+  await userEvent.click(
+    row('backup').getByRole('button', { name: 'Use backup' }),
+  );
+  expect(row('backup').getByText('Current default')).toBeInTheDocument();
+  expect(row('local').queryByText('Current default')).toBeNull();
+  expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
+});
+
+it('previews the shell as the template shows empty settings: the first preset, the watermark until a logo of its own, and the logo fallbacks', async () => {
+  const empty = CLIENT_ITEMS.map((leaf) =>
+    leaf.path === 'client.app.title' ? leaf : { ...leaf, value: null },
+  );
+  const logo = (name: string) =>
+    item(`client.app.logo.${name}`, {
+      ...editable,
+      value: null,
+      apply: 'live',
+      status: 'default',
+      actions: ['set'],
+    });
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [...ITEMS, ...empty, logo('light'), logo('mark')],
+            meta: meta(),
+          }
+        : defaultHandler(call),
+    '/?section=client',
+  );
+  const preview = await screen.findByRole('figure', { name: 'Live preview' });
+  const shell = preview.querySelector<HTMLElement>('[data-theme]')!;
+  // The server lists the presets in the template's order; the first is the default.
+  expect(shell).toHaveAttribute('data-theme', 'compact');
+  expect(screen.getByRole('radio', { name: /^Compact/u })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  expect(preview.querySelector('[data-preview-watermark]')).not.toBeNull();
+  expect(
+    screen.getByRole('switch', { name: 'Show the brand watermark' }),
+  ).toBeChecked();
+  // An address the shell would not load, such as one with no leading slash or blanks only, is no logo of its own.
+  for (const value of ['mark.svg', '   ', '//cdn.example.com/mark.svg']) {
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Logo mark (light mode)' }),
+      { target: { value } },
+    );
+    expect(preview.querySelector('img')).toBeNull();
+    expect(preview.querySelector('[data-preview-watermark]')).not.toBeNull();
+  }
+  // A mark alone stands in for the main logo too, and a logo of its own turns the watermark off.
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Logo mark (light mode)' }),
+    {
+      target: { value: '/mark.svg' },
+    },
+  );
+  expect(preview.querySelector('img')).toHaveAttribute('src', '/mark.svg');
+  expect(preview.querySelector('[data-preview-watermark]')).toBeNull();
+  await userEvent.click(screen.getByRole('radio', { name: /^Default/u }));
+  expect(shell).toHaveAttribute('data-theme', 'default');
+});
+
+it('shows a registered variant icon and summary on the rows of a shared entry card', async () => {
+  const CHANNELS: ConfigNamedEntryGroupView = {
+    path: 'acme.channels',
+    section: 'acme',
+    reserved: [],
+    protected: [],
+    discriminator: 'type',
+    writable: true,
+    apply: 'restart',
+    variants: {
+      webhook: { hasSecret: true, fields: [] },
+      sms: { hasSecret: true, fields: [] },
+    },
+  };
+  const Bot = ({ className }: { readonly className?: string }) => (
+    <svg data-testid='bot-icon' className={className} />
+  );
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [
+              ...ITEMS,
+              item('acme.channels.ops.type', { value: 'webhook' }),
+              item('acme.channels.ops.url', {
+                value: '[redacted]',
+                secret: true,
+              }),
+              item('acme.channels.texts.type', { value: 'sms' }),
+            ],
+            meta: meta({}, [JOBS_BACKENDS, CHANNELS]),
+          }
+        : defaultHandler(call),
+    '/?section=acme',
+    config({
+      variants: [
+        {
+          path: 'acme.channels',
+          variant: 'webhook',
+          icon: Bot,
+          summarize: () => 'Webhook · HMAC-SHA256',
+        },
+      ],
+    }),
+  );
+  const ops = within(
+    await vi.waitFor(() =>
+      document.querySelector<HTMLElement>('[data-entry="acme.channels.ops"]')!,
+    ),
+  );
+  expect(ops.getByTestId('bot-icon')).toBeInTheDocument();
+  expect(ops.getByText('Webhook · HMAC-SHA256')).toBeInTheDocument();
+  const texts = document.querySelector<HTMLElement>(
+    '[data-entry="acme.channels.texts"]',
+  )!;
+  expect(within(texts).queryByTestId('bot-icon')).toBeNull();
+});
+
+it('previews a logo config.yml sets as one path, and turns the default watermark off for it', async () => {
+  const empty = CLIENT_ITEMS.filter(
+    (leaf) => leaf.path !== 'client.layout.sidebarFooter.title',
+  ).map((leaf) =>
+    leaf.path === 'client.app.title' ? leaf : { ...leaf, value: null },
+  );
+  await renderPage(
+    (call) =>
+      call.method === 'GET' && call.path === 'config'
+        ? {
+            data: [
+              ...ITEMS,
+              ...empty,
+              // One path for every variant: the list has the parent alone, without its four fields.
+              item('client.app.logo', {
+                value: '/assets/custom-logo.svg',
+                source: 'deployment',
+                sourceName: 'config.yml',
+              }),
+              item('client.layout.sidebarFooter', {
+                type: 'boolean',
+                value: false,
+                source: 'deployment',
+                sourceName: 'config.yml',
+              }),
+            ],
+            meta: meta(),
+          }
+        : defaultHandler(call),
+    '/?section=client',
+  );
+  const preview = await screen.findByRole('figure', { name: 'Live preview' });
+  expect(preview.querySelector('img')).toHaveAttribute(
+    'src',
+    '/assets/custom-logo.svg',
+  );
+  // No empty, unexplained fields for the parts config.yml does not have: a note points at the setting below.
+  expect(
+    screen.queryByRole('textbox', { name: 'Logo (light mode)' }),
+  ).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+  for (const path of ['client.app.logo', 'client.layout.sidebarFooter'])
+    expect(
+      screen.getByText(
+        `config.yml sets ${path} as a single value; view it in the list below and change it in config.yml.`,
+      ),
+    ).toBeVisible();
+  expect(preview.querySelector('[data-preview-watermark]')).toBeNull();
+  expect(
+    screen.getByRole('switch', { name: 'Show the brand watermark' }),
+  ).not.toBeChecked();
+  // The setting itself stays listed with the other settings.
+  expect(rowNow('client.app.logo')).not.toBeNull();
+  await userEvent.click(screen.getByRole('radio', { name: /^Dark/u }));
+  expect(preview.querySelector('img')).toHaveAttribute(
+    'src',
+    '/assets/custom-logo.svg',
+  );
 });

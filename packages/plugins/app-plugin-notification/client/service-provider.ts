@@ -8,6 +8,7 @@ import {
   notificationChannelTypesToken,
   notificationPreferenceSectionsToken,
 } from './extensions.js';
+import { registerNotificationConfigForms } from './config/register.js';
 import { configureNotificationClient } from './runtime.js';
 
 export class NotificationServiceProvider extends ServiceProvider<ClientApplication> {
@@ -25,6 +26,8 @@ export class NotificationServiceProvider extends ServiceProvider<ClientApplicati
 
   public override boot(): Promise<void> {
     configureNotificationClient(this.app.container.resolve(apiClientToken));
+    // The `notification` section of Application configuration, when that plugin is installed.
+    registerNotificationConfigForms(this.app.container);
     return Promise.resolve();
   }
 }
