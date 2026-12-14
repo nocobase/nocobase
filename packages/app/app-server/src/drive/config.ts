@@ -167,8 +167,7 @@ export function resolveAppDriveConfig(
       if (
         typeof disk !== 'function' &&
         disk.driver === 'fs' &&
-        config.provenance?.('drive.disks.' + name + '.location')?.source ===
-          'store'
+        config.isStored?.('drive.disks.' + name)
       )
         drive.disks[name] = {
           ...disk,

@@ -182,11 +182,9 @@ const Revisions: z.ZodType<AppConfigRevisions> = z
 
 const NamedEntryField: z.ZodType<ConfigNamedEntryFieldView> = z
   .object({
-    path: z
-      .string()
-      .meta({
-        description: 'Field path relative to an entry, such as imap.port.',
-      }),
+    path: z.string().meta({
+      description: 'Field path relative to an entry, such as imap.port.',
+    }),
     type: z.enum(['string', 'number', 'boolean', 'array', 'object']),
     required: z.boolean().optional(),
     secret: z.boolean().optional(),
@@ -202,11 +200,9 @@ const NamedEntryField: z.ZodType<ConfigNamedEntryFieldView> = z
 
 const NamedEntryGroup: z.ZodType<ConfigNamedEntryGroupView> = z
   .object({
-    path: z
-      .string()
-      .meta({
-        description: 'Group path without the entry name, such as drive.disks.',
-      }),
+    path: z.string().meta({
+      description: 'Group path without the entry name, such as drive.disks.',
+    }),
     section: z.string(),
     keyPattern: z.string().optional(),
     reserved: z.array(z.string()),
@@ -218,12 +214,10 @@ const NamedEntryGroup: z.ZodType<ConfigNamedEntryGroupView> = z
     variants: z.record(
       z.string(),
       z.object({
-        hasSecret: z
-          .boolean()
-          .meta({
-            description:
-              'The variant accepts secret fields. They may be optional.',
-          }),
+        hasSecret: z.boolean().meta({
+          description:
+            'The variant accepts secret fields. They may be optional.',
+        }),
         fields: z.array(NamedEntryField),
       }),
     ),
@@ -242,12 +236,10 @@ export const ConfigListMetaSchema: z.ZodType<ConfigListMeta> = z
       store: z.object({
         name: z.string(),
         shared: z.boolean(),
-        sealed: z
-          .boolean()
-          .meta({
-            description:
-              'Whether application secrets keys are ready to seal credentials.',
-          }),
+        sealed: z.boolean().meta({
+          description:
+            'Whether application secrets keys are ready to seal credentials.',
+        }),
       }),
       pendingRestart: z.array(z.string()),
       pendingRestartAll: z.array(z.string()),

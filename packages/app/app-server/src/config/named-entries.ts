@@ -69,7 +69,11 @@ export function namedEntryGroups(
             ? 'storeDisabled'
             : undefined;
     const declared = [
-      ...new Set([...Object.keys(rules.fields ?? {}), ...rules.writable]),
+      ...new Set([
+        ...Object.keys(rules.fields ?? {}),
+        ...rules.writable,
+        ...rules.secret,
+      ]),
     ]
       .filter((key) => key.startsWith(pattern + '.') && !key.includes('**'))
       .map((key) => key.slice(pattern.length + 1));

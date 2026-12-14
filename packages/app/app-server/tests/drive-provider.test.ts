@@ -91,7 +91,14 @@ it.each(['custom', 's3'])(
 it('captures the stored default after registration and keeps deployment disks protected', async () => {
   const drive: AppDriveConfig = {
     default: 'local',
-    disks: { local: { driver: 'fs', visibility: 'private', location: root } },
+    disks: {
+      local: { driver: 'fs', visibility: 'private', location: root },
+      inherited: {
+        driver: 'fs',
+        visibility: 'private',
+        location: 'storage/uploads/inherited',
+      },
+    },
   };
   const app = await application(drive);
   const config = app.config as AppConfig;
@@ -110,6 +117,7 @@ it('captures the stored default after registration and keeps deployment disks pr
       revision: '1',
       entries: {
         'drive.default': 'photos',
+        'drive.disks.inherited.visibility': 'public',
         'drive.disks.photos.driver': 'fs',
         'drive.disks.photos.visibility': 'private',
         'drive.disks.photos.location': 'storage/uploads/photos',
@@ -121,6 +129,7 @@ it('captures the stored default after registration and keeps deployment disks pr
   });
   await provider.boot();
   try {
+    expect(existsSync(app.paths.storage('uploads/inherited'))).toBe(true);
     expect(config.namedEntries()[0].protected).toEqual(['local', 'archive']);
     await expect(
       config.update(

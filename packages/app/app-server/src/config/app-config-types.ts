@@ -54,6 +54,8 @@ export interface AppConfigAccessor {
   ): Promise<void>;
   desired?(): ConfigMap;
   status?(): AppConfigStatus;
+  /** Whether the store supplies this path or any of its descendants. */
+  isStored?(path: string): boolean;
   provenance?(path: string): AppConfigProvenance | undefined;
   provenance?(): Readonly<Record<string, AppConfigProvenance>>;
   update?(

@@ -441,6 +441,10 @@ export class AppConfig {
     return this.redact(this.candidate.desired.raw());
   }
 
+  public isStored(path: string): boolean {
+    return this.candidate.store.has(path);
+  }
+
   public provenance(key: string): AppConfigProvenance | undefined;
   public provenance(): Readonly<Record<string, AppConfigProvenance>>;
   public provenance(
