@@ -44,15 +44,16 @@ export function MailManagementListHeader({
           </span>
         </div>
         <Button
+          aria-label={newLabel}
           className='shrink-0'
           disabled={newDisabled}
           onClick={onNew}
-          size='sm'
+          size='icon-sm'
+          title={newLabel}
           type='button'
           variant='outline'
         >
-          <Plus aria-hidden='true' className='size-3.5' />
-          {newLabel}
+          <Plus aria-hidden='true' />
         </Button>
       </div>
       <div className='relative'>

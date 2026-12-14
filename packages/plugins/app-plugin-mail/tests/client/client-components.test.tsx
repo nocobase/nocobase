@@ -174,10 +174,7 @@ describe('[UI][SEC] mail client components and capability states', () => {
       return true;
     });
     const originalExecCommand = document.execCommand;
-    const prompt = vi
-      .spyOn(window, 'prompt')
-      .mockReturnValueOnce('https://example.com')
-      .mockReturnValueOnce('https://example.com/image.png');
+    const prompt = vi.spyOn(window, 'prompt');
     Object.defineProperty(document, 'execCommand', {
       configurable: true,
       value: execCommand,
@@ -235,8 +232,32 @@ describe('[UI][SEC] mail client components and capability states', () => {
       expect(selected).toContainEqual(['fontSize', 'Message']);
       await choose('Heading level', 'Heading 2');
       expect(selected).toContainEqual(['formatBlock', 'Message']);
+      // Addresses are asked for in a popover beside the button, which refuses one that is not a web address.
       fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+      const linkAddress = await screen.findByLabelText('Link address');
+      fireEvent.change(linkAddress, {
+        target: { value: 'javascript:alert(1)' },
+      });
+      fireEvent.submit(linkAddress.closest('form')!);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Enter an address starting with https://.',
+      );
+      expect(execCommand).not.toHaveBeenCalledWith(
+        'createLink',
+        false,
+        'javascript:alert(1)',
+      );
+      fireEvent.change(linkAddress, {
+        target: { value: 'https://example.com' },
+      });
+      fireEvent.submit(linkAddress.closest('form')!);
       fireEvent.click(screen.getByRole('button', { name: 'Insert image' }));
+      const imageAddress = await screen.findByLabelText('Image address');
+      fireEvent.change(imageAddress, {
+        target: { value: 'https://example.com/image.png' },
+      });
+      fireEvent.submit(imageAddress.closest('form')!);
+      expect(prompt).not.toHaveBeenCalled();
 
       expect(execCommand).toHaveBeenCalledWith('fontSize', false, '7');
       expect(execCommand).toHaveBeenCalledWith('formatBlock', false, 'h2');
@@ -594,13 +615,13 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(
       screen.getByRole('combobox', { name: 'Mail account type' }),
     ).toHaveTextContent('IMAP / SMTP · Server setup required');
-    // The selected type's card says why it cannot be connected yet.
+    // The selected type's card says why it cannot be connected yet, and nothing offers to connect it.
     expect(
       screen.getByText('Server setup required', { selector: 'p' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Connect account' }),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: 'Connect account' }),
+    ).not.toBeInTheDocument();
   });
 
   it('renders Provider capabilities and starts authorization', () => {

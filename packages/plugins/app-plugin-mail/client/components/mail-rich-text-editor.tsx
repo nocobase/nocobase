@@ -517,7 +517,7 @@ export function MailRichTextEditor({
           aria-label={labelledBy ? undefined : ariaLabel}
           aria-labelledby={labelledBy}
           aria-multiline='true'
-          className='min-h-48 px-3 py-2 text-[14px] leading-6 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)] [&>div]:my-0 [&>div+div]:mt-2 [&>p]:my-0 [&>p+p]:mt-2 [&_img]:h-auto [&_img]:max-w-full [&>:first-child]:mt-0 [&>:last-child]:mb-0 [&_h1]:my-2 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:my-2 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:my-2 [&_h3]:text-xl [&_h3]:font-bold [&_h4]:my-2 [&_h4]:text-lg [&_h4]:font-bold [&_h5]:my-2 [&_h5]:text-base [&_h5]:font-bold [&_h6]:my-2 [&_h6]:text-sm [&_h6]:font-bold'
+          className='min-h-48 px-3 py-2 text-[14px] leading-6 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)] [&>div]:my-0 [&>div+div]:mt-2 [&>p]:my-0 [&>p+p]:mt-2 [&_a]:text-primary [&_a]:underline [&_img]:h-auto [&_img]:max-w-full [&>:first-child]:mt-0 [&>:last-child]:mb-0 [&_h1]:my-2 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:my-2 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:my-2 [&_h3]:text-xl [&_h3]:font-bold [&_h4]:my-2 [&_h4]:text-lg [&_h4]:font-bold [&_h5]:my-2 [&_h5]:text-base [&_h5]:font-bold [&_h6]:my-2 [&_h6]:text-sm [&_h6]:font-bold'
           contentEditable={!disabled}
           data-placeholder={placeholder}
           onInput={disabled ? undefined : emitValue}

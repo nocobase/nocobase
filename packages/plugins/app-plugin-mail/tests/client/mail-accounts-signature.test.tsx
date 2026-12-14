@@ -54,6 +54,7 @@ function selectCalendarDate(label: string, date: string): void {
 const mail = vi.hoisted(() => ({
   getSyncRun: vi.fn(),
   listAccounts: vi.fn(),
+  connectAccount: vi.fn(),
   listFolders: vi.fn(),
   listFolderChoices: vi.fn(),
   listLabels: vi.fn(),
@@ -153,7 +154,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     mail.getSyncRun.mockRejectedValue(new Error('Temporary status outage'));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const app = await renderPage(<MailAccountsPage />);
-    const sync = await screen.findByRole('button', { name: 'Sync' });
+    const sync = (await findAccountTable()).getByRole('button', {
+      name: 'Sync',
+    });
     await confirmSync(sync);
     vi.useFakeTimers();
     try {
@@ -164,7 +167,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       await act(async () => vi.advanceTimersByTimeAsync(30_000));
       expect(mail.getSyncRun).toHaveBeenCalledTimes(4);
       // The run still counts as active, so account actions other than the scope dialog wait for it.
-      expect(screen.getByRole('button', { name: 'Deactivate' })).toBeDisabled();
+      expect(accountMenuItem('Deactivate').disabled).toBe(true);
       expect(screen.getByText('Temporary status outage')).toBeVisible();
 
       mail.getSyncRun.mockResolvedValue({ ...run, status: 'completed' });
@@ -182,7 +185,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       await act(async () => vi.advanceTimersByTimeAsync(1_000));
-      expect(screen.getByRole('button', { name: 'Deactivate' })).toBeEnabled();
+      expect(accountMenuItem('Deactivate').disabled).toBe(false);
       expect(screen.queryByText('Temporary status outage')).toBeNull();
       expect(mail.startSync).toHaveBeenCalledTimes(1);
     } finally {
@@ -198,7 +201,8 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     );
     mail.listAccounts.mockResolvedValue(accounts);
     const app = await renderPage(<MailAccountsPage />);
-    await screen.findByRole('button', { name: 'Removing…' });
+    await screen.findByRole('table');
+    expect(accountMenuItem('Removing…').disabled).toBe(true);
     // The rendered row can precede the effect that subscribes to removal updates.
     await waitFor(() => expect(subscriptions.size).toBe(1));
     mail.listAccounts
@@ -216,7 +220,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       mail.listAccounts.mockResolvedValue(accounts);
       fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       await act(async () => vi.advanceTimersByTimeAsync(1_000));
-      expect(screen.getByRole('button', { name: 'Removing…' })).toBeDisabled();
+      expect(accountMenuItem('Removing…').disabled).toBe(true);
 
       mail.listAccounts.mockResolvedValue([]);
       act(() => {
@@ -248,11 +252,13 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     );
     const app = await renderPage(<MailAccountsPage />);
     expect(
-      await screen.findByText('Removal failed; retrying automatically'),
+      (await findAccountTable()).getByText(
+        'Removal failed; retrying automatically',
+      ),
     ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Removing…' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Deactivate' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Sync' })).toBeDisabled();
+    expect(accountMenuItem('Removing…').disabled).toBe(true);
+    expect(accountMenuItem('Deactivate').disabled).toBe(true);
+    expect(accountTable().getByRole('button', { name: 'Sync' })).toBeDisabled();
     await waitFor(() => expect(subscriptions.size).toBe(1));
     vi.useFakeTimers();
     try {
@@ -510,7 +516,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(screen.getByText('Mailbox policy')).toBeVisible();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }));
-    expect(await screen.findByText('sender@example.com')).toBeVisible();
+    expect(
+      (await findAccountTable()).getByText('sender@example.com'),
+    ).toBeVisible();
     // The router keeps other parameters and drops the default tab's.
     expect(screen.getByTestId('search')).toHaveTextContent(/^\?source=link$/);
 
@@ -525,6 +533,174 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       ),
     );
     expect(screen.getByRole('tab', { name: 'Policy' })).toHaveFocus();
+  });
+
+  it('asks before another tab drops unsaved template changes', async () => {
+    await renderPage(<SettingsPage />, '/?tab=templates');
+    fireEvent.change(await screen.findByLabelText('Template name'), {
+      target: { value: 'Draft' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Labels' }));
+    const question = await screen.findByRole('alertdialog', {
+      name: 'Discard unsaved changes?',
+    });
+    fireEvent.click(
+      within(question).getByRole('button', { name: 'Keep editing' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('tab', { name: 'Templates' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByLabelText('Template name')).toHaveValue('Draft');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Labels' }));
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Discard changes',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Labels' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+    // Nothing unsaved is left, so the next tab opens without asking.
+    fireEvent.click(screen.getByRole('tab', { name: 'Templates' }));
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Templates' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('saves a default signature, keeps it open and asks before another account drops changes', async () => {
+    const [account] = await mail.listAccounts();
+    mail.listAccounts.mockResolvedValue([
+      account,
+      { ...account, id: 'account-2', address: 'other@example.com' },
+    ]);
+    const saved: unknown[] = [];
+    mail.listSignatures.mockImplementation(async (accountId: string) =>
+      accountId === 'account-2'
+        ? [
+            {
+              id: 'signature-2',
+              accountId: 'account-2',
+              name: 'Support',
+              text: 'Support team',
+              isDefault: false,
+            },
+          ]
+        : saved,
+    );
+    mail.saveSignature.mockImplementation(
+      async (input: { accountId: string; name: string }) => {
+        const signature = { ...input, id: 'signature-1' };
+        saved.push(signature);
+        return signature;
+      },
+    );
+    await renderPage(<SettingsPage />, '/?tab=signatures');
+    fireEvent.change(await screen.findByLabelText('Signature name'), {
+      target: { value: 'Personal' },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Support/ }));
+    fireEvent.click(
+      within(
+        await screen.findByRole('alertdialog', {
+          name: 'Discard unsaved changes?',
+        }),
+      ).getByRole('button', { name: 'Keep editing' }),
+    );
+    expect(screen.getByLabelText('Signature name')).toHaveValue('Personal');
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Use as the default signature/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add signature' }));
+    await waitFor(() =>
+      expect(mail.saveSignature).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: 'account-1',
+          name: 'Personal',
+          isDefault: true,
+        }),
+      ),
+    );
+    // The saved signature stays open for another change.
+    expect(
+      await screen.findByRole('button', { name: 'Save signature' }),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Signature name')).toHaveValue('Personal');
+  });
+
+  it('sends a member without accounts from Signatures to Accounts', async () => {
+    mail.listAccounts.mockResolvedValue([]);
+    await renderPage(<SettingsPage />, '/?tab=signatures');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Go to Accounts' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Accounts' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+  });
+
+  it('tells a refused connection once, in the connect drawer', async () => {
+    mail.listProviders.mockResolvedValue([
+      {
+        type: 'imap-smtp',
+        name: 'imap-smtp',
+        label: 'IMAP / SMTP',
+        connection: 'credentials',
+        capabilities: {
+          receive: true,
+          send: true,
+          incrementalSync: true,
+          pushNotifications: false,
+          folders: true,
+          labels: false,
+          drafts: false,
+          moveMessage: false,
+          aliases: false,
+        },
+      },
+    ]);
+    mail.connectAccount.mockRejectedValue(new Error('Wrong password'));
+    await renderPage(<MailAccountsPage embedded />);
+    await findAccountTable();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Add mail account',
+    });
+    fireEvent.click(
+      within(drawer).getByRole('combobox', { name: 'Account type' }),
+    );
+    fireEvent.click(await screen.findByRole('option', { name: 'IMAP / SMTP' }));
+    fireEvent.change(within(drawer).getByLabelText('Email address'), {
+      target: { value: 'sender@example.com' },
+    });
+    const password = within(drawer).getByLabelText('Password');
+    fireEvent.change(password, { target: { value: 'secret' } });
+    fireEvent.click(
+      within(drawer).getByRole('button', { name: 'Show password' }),
+    );
+    expect(password).toHaveAttribute('type', 'text');
+    // Enter submits the credentials.
+    fireEvent.submit(password.closest('form')!);
+    expect(await within(drawer).findByRole('alert')).toHaveTextContent(
+      'Wrong password',
+    );
+    expect(screen.getAllByText('Wrong password')).toHaveLength(1);
   });
 
   it('keeps the connected account table as the default view', async () => {
@@ -554,10 +730,8 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(
       screen.getByRole('button', { name: 'Connect account' }),
     ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Deactivate' })).toBeVisible();
-    expect(
-      screen.queryByLabelText('Mail account type'),
-    ).not.toBeInTheDocument();
+    expect(accountMenuItem('Deactivate').visible).toBe(true);
+    expect(screen.queryByLabelText('Account type')).not.toBeInTheDocument();
     expect(
       screen.queryByLabelText('Import messages received after'),
     ).not.toBeInTheDocument();
@@ -568,9 +742,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     });
     expect(accountDialog).toBeVisible();
     expect(accountDialog).toHaveClass('fixed', 'inset-y-0', 'right-0');
-    expect(
-      within(accountDialog).getByLabelText('Mail account type'),
-    ).toBeVisible();
+    expect(within(accountDialog).getByLabelText('Account type')).toBeVisible();
     expect(
       within(accountDialog).getByLabelText('Import messages received after'),
     ).toBeVisible();
@@ -596,7 +768,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
-    const syncButton = screen.getByRole('button', { name: 'Sync' });
+    const syncButton = accountTable().getByRole('button', { name: 'Sync' });
     expect(syncButton.querySelector('svg')).not.toBeInTheDocument();
     expect(syncButton.className).toBe(
       screen.getByRole('button', { name: 'Signatures' }).className,
@@ -625,7 +797,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
 
     await renderPage(<MailAccountsPage />);
 
-    expect(await screen.findByText('2026-01-15')).toBeVisible();
+    expect((await findAccountTable()).getByText('2026-01-15')).toBeVisible();
     expect(
       screen.queryByLabelText('Initial sync after: sender@example.com'),
     ).not.toBeInTheDocument();
@@ -731,11 +903,22 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     const deleteDialog = await screen.findByRole('dialog', {
       name: 'Delete label?',
     });
+    // A refused deletion is told in the dialog that asked for it.
+    mail.deleteLabel.mockRejectedValueOnce(new Error('Label is busy'));
     fireEvent.click(
       within(deleteDialog).getByRole('button', { name: 'Delete label' }),
     );
+    expect(await within(deleteDialog).findByRole('alert')).toHaveTextContent(
+      'Label is busy',
+    );
+    fireEvent.click(
+      within(deleteDialog).getByRole('button', { name: 'Delete label' }),
+    );
+    await waitFor(() => expect(mail.deleteLabel).toHaveBeenCalledTimes(2));
     await waitFor(() =>
-      expect(mail.deleteLabel).toHaveBeenCalledWith('label-1'),
+      expect(
+        screen.queryByRole('dialog', { name: 'Delete label?' }),
+      ).not.toBeInTheDocument(),
     );
   });
 
@@ -762,7 +945,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       screen.queryByRole('button', { name: 'Folders' }),
     ).not.toBeInTheDocument();
     fireEvent.click(
-      await screen.findByRole('button', {
+      (await findAccountTable()).getByRole('button', {
         name: 'Choose folders to start syncing',
       }),
     );
@@ -834,7 +1017,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     });
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    fireEvent.click(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -866,7 +1051,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     // The scope stays reachable while the run is active.
-    expect(screen.getByRole('button', { name: 'Sync' })).toBeEnabled();
+    expect(accountTable().getByRole('button', { name: 'Sync' })).toBeEnabled();
   });
 
   it('follows the active run for an unchanged scope and replaces it once for a changed one', async () => {
@@ -888,14 +1073,16 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     }));
     await renderPage(<MailAccountsPage />);
 
-    await confirmSync(await screen.findByRole('button', { name: 'Sync' }));
-    const sync = screen.getByRole('button', { name: 'Sync' });
+    await confirmSync(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
+    const sync = accountTable().getByRole('button', { name: 'Sync' });
     expect(sync).toBeEnabled();
     await confirmSync(sync);
     expect(mail.startSync).toHaveBeenCalledTimes(2);
     expect(mail.updateAccount).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sync' }));
+    fireEvent.click(accountTable().getByRole('button', { name: 'Sync' }));
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -944,7 +1131,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       });
       await renderPage(<MailAccountsPage />);
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+      fireEvent.click(
+        (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+      );
       const dialog = await screen.findByRole('dialog', {
         name: 'Confirm sync scope',
       });
@@ -962,11 +1151,13 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       );
 
       // The first confirmation already shows the run the server scheduled.
-      expect(screen.getByText('0 messages in 0 batches')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Deactivate' })).toBeDisabled();
+      expect(accountTable().getByText('0 messages in 0 batches')).toBeVisible();
+      expect(accountMenuItem('Deactivate').disabled).toBe(true);
 
       notifyMailChanged();
-      expect(await screen.findByText('4 messages in 1 batches')).toBeVisible();
+      expect(
+        await (await findAccountTable()).findByText('4 messages in 1 batches'),
+      ).toBeVisible();
 
       mail.getSyncRun.mockResolvedValue({
         ...initial,
@@ -976,11 +1167,11 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
         processedPages: 2,
       });
       notifyMailChanged();
-      expect(await screen.findByText('7 messages in 2 batches')).toBeVisible();
+      expect(
+        await (await findAccountTable()).findByText('7 messages in 2 batches'),
+      ).toBeVisible();
       await waitFor(() =>
-        expect(
-          screen.getByRole('button', { name: 'Deactivate' }),
-        ).toBeEnabled(),
+        expect(accountMenuItem('Deactivate').disabled).toBe(false),
       );
       expect(mail.updateAccount).toHaveBeenCalledTimes(1);
       expect(mail.startSync).not.toHaveBeenCalled();
@@ -1027,14 +1218,16 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     );
     await renderPage(<MailAccountsPage />);
 
-    await confirmSync(await screen.findByRole('button', { name: 'Sync' }));
-    expect(screen.getByText('3 messages in 1 batches')).toBeVisible();
+    await confirmSync(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
+    expect(accountTable().getByText('3 messages in 1 batches')).toBeVisible();
     notifyMailChanged();
     await waitFor(() =>
       expect(mail.getSyncRun).toHaveBeenCalledWith('run-previous'),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sync' }));
+    fireEvent.click(accountTable().getByRole('button', { name: 'Sync' }));
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -1045,16 +1238,20 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Confirm and sync' }),
     );
-    expect(await screen.findByText('0 messages in 0 batches')).toBeVisible();
+    expect(
+      await (await findAccountTable()).findByText('0 messages in 0 batches'),
+    ).toBeVisible();
 
     // The server cancelled the previous run in favour of the initial one; its late answer changes nothing.
     await act(async () => answerPrevious({ ...previous, status: 'cancelled' }));
-    expect(screen.getByText('0 messages in 0 batches')).toBeVisible();
+    expect(accountTable().getByText('0 messages in 0 batches')).toBeVisible();
     expect(screen.queryByText('Cancelled')).toBeNull();
 
     mail.getSyncRun.mockClear();
     notifyMailChanged();
-    expect(await screen.findByText('5 messages in 0 batches')).toBeVisible();
+    expect(
+      await (await findAccountTable()).findByText('5 messages in 0 batches'),
+    ).toBeVisible();
     expect(mail.getSyncRun.mock.calls).toEqual([['run-initial']]);
     expect(mail.updateAccount).toHaveBeenCalledTimes(1);
     expect(mail.startSync).toHaveBeenCalledTimes(1);
@@ -1097,13 +1294,15 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await renderPage(<MailAccountsPage />);
-      await confirmSync(await screen.findByRole('button', { name: 'Sync' }));
+      await confirmSync(
+        (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+      );
       notifyMailChanged();
       await waitFor(() =>
         expect(mail.getSyncRun).toHaveBeenCalledWith('run-previous'),
       );
 
-      fireEvent.click(screen.getByRole('button', { name: 'Sync' }));
+      fireEvent.click(accountTable().getByRole('button', { name: 'Sync' }));
       const dialog = await screen.findByRole('dialog', {
         name: 'Confirm sync scope',
       });
@@ -1118,7 +1317,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       fireEvent.click(
         within(dialog).getByRole('button', { name: 'Confirm and sync' }),
       );
-      expect(await screen.findByText('0 messages in 0 batches')).toBeVisible();
+      expect(
+        await (await findAccountTable()).findByText('0 messages in 0 batches'),
+      ).toBeVisible();
 
       // The cancelled run's request fails only now; nothing of it reaches the page or is retried.
       await act(async () =>
@@ -1126,7 +1327,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
       );
       mail.getSyncRun.mockClear();
       notifyMailChanged();
-      expect(await screen.findByText('5 messages in 0 batches')).toBeVisible();
+      expect(
+        await (await findAccountTable()).findByText('5 messages in 0 batches'),
+      ).toBeVisible();
       expect(
         screen.queryByText('Status of the replaced run failed'),
       ).toBeNull();
@@ -1164,7 +1367,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     });
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    fireEvent.click(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -1191,7 +1396,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     );
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    fireEvent.click(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
     let dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -1211,7 +1418,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     );
 
     // Reopened, the owner narrows again; the first opening's count arrives meanwhile and is ignored.
-    fireEvent.click(screen.getByRole('button', { name: 'Sync' }));
+    fireEvent.click(accountTable().getByRole('button', { name: 'Sync' }));
     dialog = await screen.findByRole('dialog', { name: 'Confirm sync scope' });
     fireEvent.click(
       await within(dialog).findByRole('radio', { name: /^Selected folders/ }),
@@ -1244,7 +1451,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     );
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    fireEvent.click(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -1287,7 +1496,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     }));
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    fireEvent.click(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -1352,7 +1563,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     });
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    fireEvent.click(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -1385,7 +1598,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     }));
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    fireEvent.click(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -1427,7 +1642,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     await renderPage(<MailAccountsPage />);
 
     fireEvent.click(
-      await screen.findByRole('button', {
+      (await findAccountTable()).getByRole('button', {
         name: 'Choose folders to start syncing',
       }),
     );
@@ -1485,7 +1700,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     await renderPage(<MailAccountsPage />);
 
     fireEvent.click(
-      await screen.findByRole('button', {
+      (await findAccountTable()).getByRole('button', {
         name: 'Choose folders to start syncing',
       }),
     );
@@ -1571,7 +1786,9 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     }));
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    fireEvent.click(
+      (await findAccountTable()).getByRole('button', { name: 'Sync' }),
+    );
     let dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
@@ -1601,7 +1818,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     expect(mail.updateAccount).not.toHaveBeenCalled();
     expect(mail.startSync).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sync' }));
+    fireEvent.click(accountTable().getByRole('button', { name: 'Sync' }));
     dialog = await screen.findByRole('dialog', { name: 'Confirm sync scope' });
     fireEvent.click(
       await within(dialog).findByRole('radio', { name: /^Selected folders/ }),
@@ -1631,9 +1848,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
   it('requires confirmation before removing an account', async () => {
     await renderPage(<MailAccountsPage />);
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Remove account' }),
-    );
+    await chooseAccountMenuItem('Remove account');
 
     const removeDialog = await screen.findByRole('dialog', {
       name: 'Remove mail account?',
@@ -1652,7 +1867,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     );
     expect(mail.removeAccount).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove account' }));
+    await chooseAccountMenuItem('Remove account');
     const reopenedDialog = await screen.findByRole('dialog', {
       name: 'Remove mail account?',
     });
@@ -1666,7 +1881,48 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
   });
 });
 
-/** Open the sync scope dialog from an account's Sync button and confirm it without changing the scope. */
+/** The personal Mail accounts page as an application composes it. */
+function SettingsPage(): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-mail');
+  const state = useMailAccountsSettings();
+  return <MailAccountsSettingsView t={t} state={state} />;
+}
+
+/** The account list renders a table for a wide screen and cards for a phone; the tests act on the table. */
+function accountTable() {
+  return within(screen.getByRole('table'));
+}
+
+async function findAccountTable() {
+  return within(await screen.findByRole('table'));
+}
+
+/** Opens the account's More actions menu, reads its action and closes the menu again. */
+function accountMenuItem(name: string): {
+  readonly disabled: boolean;
+  readonly visible: boolean;
+} {
+  fireEvent.click(accountTable().getByRole('button', { name: 'More actions' }));
+  const menu = screen.getByRole('menu');
+  const item = within(menu).getByRole('menuitem', { name });
+  const state = {
+    disabled: item.getAttribute('aria-disabled') === 'true',
+    visible: true,
+  };
+  fireEvent.keyDown(menu, { key: 'Escape' });
+  return state;
+}
+
+/** Chooses an action of the account's More actions menu. */
+async function chooseAccountMenuItem(name: string): Promise<void> {
+  fireEvent.click(
+    (await findAccountTable()).getByRole('button', { name: 'More actions' }),
+  );
+  fireEvent.click(
+    within(await screen.findByRole('menu')).getByRole('menuitem', { name }),
+  );
+}
+
 function notifyMailChanged(): void {
   act(() => {
     for (const subscription of subscriptions)
@@ -1679,6 +1935,7 @@ function notifyMailChanged(): void {
   });
 }
 
+/** Open the sync scope dialog from an account's Sync button and confirm it without changing the scope. */
 async function confirmSync(button: HTMLElement): Promise<void> {
   fireEvent.click(button);
   const dialog = await screen.findByRole('dialog', {

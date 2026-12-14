@@ -13,14 +13,7 @@ import {
 } from 'lucide-react';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { Link } from 'react-router';
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 
@@ -68,6 +61,7 @@ import {
   type MailProviderView,
   type MailSyncRunView,
 } from '../mail-client.js';
+import { MailDataList } from '../components/mail-data-list.js';
 import { MailPagination } from '../components/mail-pagination.js';
 import { MailSyncFoldersDialog } from '../components/mail-sync-folders-dialog.js';
 import { useMailTablePage } from '../hooks/use-mail-table-page.js';
@@ -630,117 +624,140 @@ export function MailAccountsView({
             />
           </div>
         ) : (
-          <div className='overflow-x-auto'>
-            <table className='min-w-[640px] w-full text-left text-sm'>
-              <thead className='bg-muted/20 text-xs text-muted-foreground'>
-                <tr>
-                  <th className='px-4 py-3 font-medium'>
-                    {t('dev.accountColumn', { defaultValue: 'Account' })}
-                  </th>
-                  <th className='px-4 py-3 font-medium'>
-                    {t('dev.providerColumn', { defaultValue: 'Provider' })}
-                  </th>
-                  <th className='px-4 py-3 font-medium'>
-                    {t('dev.statusColumn', { defaultValue: 'Status' })}
-                  </th>
-                  <th className='px-4 py-3 font-medium'>
-                    {t('dev.initialSyncColumn', {
-                      defaultValue: 'Initial sync start date',
-                    })}
-                  </th>
-                  <th className='px-4 py-3 text-right font-medium'>
-                    {t('dev.actionsColumn', { defaultValue: 'Actions' })}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className='divide-y'>
-                {accountPage.rows.map((account) => {
+          <MailDataList
+            className='rounded-none border-0'
+            columns={[
+              {
+                key: 'account',
+                header: t('dev.accountColumn', { defaultValue: 'Account' }),
+                cell: (account) => {
                   const run = syncRuns[account.id];
                   return (
-                    <Fragment key={account.id}>
-                      <ConnectedAccountRow
-                        account={account}
-                        chooseFoldersLabel={t('settings.syncFolders.pending', {
-                          defaultValue: 'Choose folders to start syncing',
-                        })}
-                        onChooseFolders={(account) => {
-                          setError(undefined);
-                          setFolderAccount(account);
-                        }}
-                        onSync={startSync}
-                        onRemove={requestRemoveAccount}
-                        onToggleStatus={(account) => {
-                          if (account.status === 'suspended') {
-                            updateAccount(account, { status: 'active' });
-                          } else {
-                            setError(undefined);
-                            setAccountToDeactivate(account);
-                          }
-                        }}
-                        providerLabel={
-                          providerLabels.get(providerKey(account.provider)) ??
-                          account.provider.name
-                        }
-                        statusLabel={
-                          account.removalFailed
-                            ? t('settings.accounts.removalFailed', {
-                                defaultValue:
-                                  'Removal failed; retrying automatically',
-                              })
-                            : t(`status.account.${account.status}`, {
-                                defaultValue: account.status,
-                              })
-                        }
-                        syncLabel={t('settings.accounts.sync', {
-                          defaultValue: 'Sync',
-                        })}
-                        moreLabel={t('personal.moreActions', {
-                          defaultValue: 'More actions',
-                        })}
-                        removeLabel={
-                          removingAccountId === account.id ||
-                          account.status === 'removing'
-                            ? t('settings.accounts.removing', {
-                                defaultValue: 'Removing…',
-                              })
-                            : t('settings.accounts.remove', {
-                                defaultValue: 'Remove account',
-                              })
-                        }
-                        toggleStatusLabel={
-                          account.status === 'suspended'
-                            ? t('settings.accounts.activate', {
-                                defaultValue: 'Activate',
-                              })
-                            : t('settings.accounts.deactivate', {
-                                defaultValue: 'Deactivate',
-                              })
-                        }
-                        removing={
-                          removingAccountId === account.id ||
-                          account.status === 'removing'
-                        }
-                        updating={updatingAccountId === account.id}
-                        syncing={
-                          syncing === account.id ||
-                          (run !== undefined &&
-                            (run.status === 'pending' ||
-                              run.status === 'running'))
-                        }
-                      />
-                      {run ? (
-                        <tr>
-                          <td className='px-6 py-3' colSpan={5}>
-                            <SyncProgress run={run} />
-                          </td>
-                        </tr>
-                      ) : null}
-                    </Fragment>
+                    <AccountCell
+                      account={account}
+                      chooseFoldersLabel={t('settings.syncFolders.pending', {
+                        defaultValue: 'Choose folders to start syncing',
+                      })}
+                      onChooseFolders={(account) => {
+                        setError(undefined);
+                        setFolderAccount(account);
+                      }}
+                      progress={run ? <SyncProgress run={run} /> : null}
+                    />
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
+                },
+              },
+              {
+                key: 'provider',
+                header: t('dev.providerColumn', { defaultValue: 'Provider' }),
+                cell: (account) => (
+                  <div className='min-w-0'>
+                    <p className='font-medium'>
+                      {providerLabels.get(providerKey(account.provider)) ??
+                        account.provider.name}
+                    </p>
+                    <p className='mt-1 font-mono text-xs text-muted-foreground'>
+                      {account.provider.type}
+                    </p>
+                  </div>
+                ),
+              },
+              {
+                key: 'status',
+                header: t('dev.statusColumn', { defaultValue: 'Status' }),
+                cell: (account) => (
+                  <MailStatusBadge
+                    label={
+                      account.removalFailed
+                        ? t('settings.accounts.removalFailed', {
+                            defaultValue:
+                              'Removal failed; retrying automatically',
+                          })
+                        : t(`status.account.${account.status}`, {
+                            defaultValue: account.status,
+                          })
+                    }
+                    tone={accountStatusTone(account.status)}
+                  />
+                ),
+              },
+              {
+                key: 'initialSync',
+                header: t('dev.initialSyncColumn', {
+                  defaultValue: 'Initial sync start date',
+                }),
+                cell: (account) =>
+                  account.initialSyncReceivedAfter ? (
+                    <time dateTime={account.initialSyncReceivedAfter}>
+                      {account.initialSyncReceivedAfter.slice(0, 10)}
+                    </time>
+                  ) : (
+                    <span className='text-muted-foreground'>—</span>
+                  ),
+              },
+              {
+                key: 'actions',
+                header: '',
+                className: 'text-right',
+                cell: (account) => {
+                  const run = syncRuns[account.id];
+                  const removing =
+                    removingAccountId === account.id ||
+                    account.status === 'removing';
+                  return (
+                    <AccountActions
+                      account={account}
+                      busy={
+                        removing ||
+                        updatingAccountId === account.id ||
+                        syncing === account.id ||
+                        (run !== undefined &&
+                          (run.status === 'pending' ||
+                            run.status === 'running'))
+                      }
+                      moreLabel={t('personal.moreActions', {
+                        defaultValue: 'More actions',
+                      })}
+                      onRemove={requestRemoveAccount}
+                      onSync={startSync}
+                      onToggleStatus={(account) => {
+                        if (account.status === 'suspended') {
+                          updateAccount(account, { status: 'active' });
+                        } else {
+                          setError(undefined);
+                          setAccountToDeactivate(account);
+                        }
+                      }}
+                      removeLabel={
+                        removing
+                          ? t('settings.accounts.removing', {
+                              defaultValue: 'Removing…',
+                            })
+                          : t('settings.accounts.remove', {
+                              defaultValue: 'Remove account',
+                            })
+                      }
+                      syncLabel={t('settings.accounts.sync', {
+                        defaultValue: 'Sync',
+                      })}
+                      toggleStatusLabel={
+                        account.status === 'suspended'
+                          ? t('settings.accounts.activate', {
+                              defaultValue: 'Activate',
+                            })
+                          : t('settings.accounts.deactivate', {
+                              defaultValue: 'Deactivate',
+                            })
+                      }
+                    />
+                  );
+                },
+              },
+            ]}
+            rowKey={(account) => account.id}
+            rows={accountPage.rows}
+            slot='mail-account-row'
+          />
         )}
         <MailPagination
           {...accountPage}
@@ -1195,137 +1212,114 @@ export function MailAccountsView({
   );
 }
 
-function ConnectedAccountRow({
+function AccountCell({
   account,
   chooseFoldersLabel,
   onChooseFolders,
-  onSync,
-  onRemove,
-  onToggleStatus,
-  providerLabel,
-  statusLabel,
-  syncLabel,
-  moreLabel,
-  syncing,
-  removeLabel,
-  removing,
-  updating,
-  toggleStatusLabel,
+  progress,
 }: {
   readonly account: MailAccountView;
   readonly chooseFoldersLabel: string;
   readonly onChooseFolders: (account: MailAccountView) => void;
-  readonly onSync: (account: MailAccountView) => void;
-  readonly onRemove: (account: MailAccountView) => void;
-  readonly onToggleStatus: (account: MailAccountView) => void;
-  readonly providerLabel: string;
-  readonly statusLabel: string;
-  readonly syncLabel: string;
+  /** The account's synchronization in progress, shown under it. */
+  readonly progress: ReactElement | null;
+}): ReactElement {
+  return (
+    <div className='grid min-w-0 gap-2'>
+      <div className='flex min-w-0 items-center gap-3'>
+        <span className='grid size-10 shrink-0 place-items-center rounded-xl border bg-muted/30 text-muted-foreground'>
+          <Mail aria-hidden='true' className='size-5' />
+        </span>
+        <div className='min-w-0'>
+          <p className='truncate font-semibold'>{account.address}</p>
+          {account.displayName ? (
+            <p className='truncate text-xs text-muted-foreground'>
+              {account.displayName}
+            </p>
+          ) : null}
+          {account.syncFolderIds?.length === 0 &&
+          account.status === 'active' ? (
+            <button
+              className='mt-1 text-left text-xs font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-400'
+              onClick={() => onChooseFolders(account)}
+              type='button'
+            >
+              {chooseFoldersLabel}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {progress}
+    </div>
+  );
+}
+
+/** One action in view, the rest in a menu, so a narrow row keeps its width. */
+function AccountActions({
+  account,
+  busy,
+  moreLabel,
+  onRemove,
+  onSync,
+  onToggleStatus,
+  removeLabel,
+  syncLabel,
+  toggleStatusLabel,
+}: {
+  readonly account: MailAccountView;
+  /** Synchronizing, being changed or being removed: the menu's actions wait. */
+  readonly busy: boolean;
   readonly moreLabel: string;
-  readonly syncing: boolean;
+  readonly onRemove: (account: MailAccountView) => void;
+  readonly onSync: (account: MailAccountView) => void;
+  readonly onToggleStatus: (account: MailAccountView) => void;
   readonly removeLabel: string;
-  readonly removing: boolean;
-  readonly updating: boolean;
+  readonly syncLabel: string;
   readonly toggleStatusLabel: string;
 }): ReactElement {
   return (
-    <tr className='transition-colors hover:bg-muted/20'>
-      <td className='px-4 py-4'>
-        <div className='flex min-w-0 items-center gap-3'>
-          <span className='grid size-10 shrink-0 place-items-center rounded-xl border bg-muted/30 text-muted-foreground'>
-            <Mail aria-hidden='true' className='size-5' />
-          </span>
-          <div className='min-w-0'>
-            <p className='truncate font-semibold'>{account.address}</p>
-            {account.displayName ? (
-              <p className='truncate text-xs text-muted-foreground'>
-                {account.displayName}
-              </p>
-            ) : null}
-            {account.syncFolderIds?.length === 0 &&
-            account.status === 'active' ? (
-              <button
-                className='mt-1 text-left text-xs font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-400'
-                onClick={() => onChooseFolders(account)}
-                type='button'
-              >
-                {chooseFoldersLabel}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </td>
-      <td className='px-4 py-4'>
-        <div className='min-w-0'>
-          <p className='font-medium'>{providerLabel}</p>
-          <p className='mt-1 font-mono text-xs text-muted-foreground'>
-            {account.provider.type}
-          </p>
-        </div>
-      </td>
-      <td className='px-4 py-4'>
-        <MailStatusBadge
-          label={statusLabel}
-          tone={accountStatusTone(account.status)}
-        />
-      </td>
-      <td className='px-4 py-4'>
-        {account.initialSyncReceivedAfter ? (
-          <time dateTime={account.initialSyncReceivedAfter}>
-            {account.initialSyncReceivedAfter.slice(0, 10)}
-          </time>
-        ) : (
-          <span className='text-muted-foreground'>—</span>
-        )}
-      </td>
-      <td className='px-4 py-4'>
-        {/* One action in view, the rest in a menu, so a narrow row keeps its width. */}
-        <div className='flex justify-end gap-1'>
-          <Button
-            // The scope dialog stays available during a run: an unchanged scope follows the active run, a changed one
-            // replaces it.
-            disabled={account.status !== 'active'}
-            onClick={() => onSync(account)}
-            type='button'
-            variant={
-              account.syncFolderIds?.length === 0 ? 'default' : 'outline'
-            }
+    <div className='flex justify-end gap-1'>
+      <Button
+        // The scope dialog stays available during a run: an unchanged scope follows the active run, a changed one
+        // replaces it.
+        disabled={account.status !== 'active'}
+        onClick={() => onSync(account)}
+        type='button'
+        variant={account.syncFolderIds?.length === 0 ? 'default' : 'outline'}
+      >
+        {syncLabel}
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={moreLabel}
+          render={
+            <Button
+              size='icon'
+              title={moreLabel}
+              type='button'
+              variant='ghost'
+            />
+          }
+        >
+          <MoreHorizontal aria-hidden='true' />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end'>
+          <DropdownMenuItem
+            disabled={busy}
+            onClick={() => onToggleStatus(account)}
           >
-            {syncLabel}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={moreLabel}
-              render={
-                <Button
-                  size='icon'
-                  title={moreLabel}
-                  type='button'
-                  variant='ghost'
-                />
-              }
-            >
-              <MoreHorizontal aria-hidden='true' />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end'>
-              <DropdownMenuItem
-                disabled={syncing || removing || updating}
-                onClick={() => onToggleStatus(account)}
-              >
-                {toggleStatusLabel}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className='text-destructive focus:text-destructive'
-                disabled={syncing || removing || updating}
-                onClick={() => onRemove(account)}
-              >
-                {removeLabel}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </td>
-    </tr>
+            {toggleStatusLabel}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className='text-destructive focus:text-destructive'
+            disabled={busy}
+            onClick={() => onRemove(account)}
+          >
+            {removeLabel}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
