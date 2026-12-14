@@ -3,13 +3,14 @@ import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
   auditOperationName,
   submitSettingsMutation,
-  requireSettings,
   AUTHORIZATION_API_TAGS as tags,
   CreatePermissionSetBody,
   PermissionSetSchema,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
+  PERMISSION_SETS_SETTINGS,
+  ROLE_ACTIONS,
   settingsRouteError,
   settingsSubmission,
   summarize,
@@ -18,7 +19,6 @@ import {
   permissionSetInput,
   setsCollection,
   protectedDescription,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { z } from 'zod';
@@ -39,11 +39,12 @@ const authorizationCreatePermissionSet: AppApiRouteContribution<AppPluginApplica
 
     return new Hono().onError(settingsRouteError()).post(
       '/authorization/permissionSets',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
       settingsSubmission(container),
       describeAudit({
         operationName: auditOperationName('createPermissionSet'),
         action: 'create',
+        // Audit entries keep the name they have always had, so their history reads as one.
         resource: `settings:${PERMISSION_SETS_SETTINGS}`,
         target: (context) => ({
           collection: setsCollection,
@@ -61,12 +62,12 @@ const authorizationCreatePermissionSet: AppApiRouteContribution<AppPluginApplica
           };
         },
       }),
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'create'),
+      roleGuard('create'),
       describeRoute({
         tags,
         summary: 'Create a Permission Set',
         operationId: 'authorizationCreatePermissionSet',
-        description: `A grant the registered resource types do not accept answers \`400\` with reason \`INVALID_AUTHORIZATION_INPUT\`, naming each offending field where it can. ${protectedDescription} Requires \`settings:authorization.permission-sets\` \`create\`.`,
+        description: `A grant the registered resource types do not accept answers \`400\` with reason \`INVALID_AUTHORIZATION_INPUT\`, naming each offending field where it can. ${protectedDescription} Requires \`resource:authorization.roles\` \`create\` and a signed-in session; API keys are refused.`,
         responses: {
           201: dataResponse(PermissionSetSchema, 'The created Permission Set.'),
           ...apiErrorResponses,
@@ -103,12 +104,7 @@ const authorizationCreatePermissionSet: AppApiRouteContribution<AppPluginApplica
             const bound = transaction ? api.withTransaction(transaction) : api;
             return summarize(bound, await bound.create(input));
           },
-          () =>
-            requireSettings(
-              context.var.authz,
-              PERMISSION_SETS_SETTINGS,
-              'read',
-            ),
+          () => context.var.authz.require(ROLE_ACTIONS.view),
         );
         return context.json({ data }, 201);
       },

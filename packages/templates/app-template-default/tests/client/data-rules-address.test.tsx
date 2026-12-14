@@ -47,8 +47,8 @@ function mount(options: Parameters<typeof renderAuthenticatedClient>[1]) {
 }
 
 const readRoles = {
-  resource: { type: 'settings', id: 'authorization.permission-sets' },
-  actions: [{ action: 'read' }],
+  resource: { type: 'page', id: 'settings.roles' },
+  actions: [{ action: 'access' }],
 };
 
 it('takes a member who may read roles from a stored Data rules link to Roles once no rule plugin is registered', async () => {

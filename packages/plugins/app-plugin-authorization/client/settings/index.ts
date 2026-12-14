@@ -9,8 +9,10 @@ export {
   type AuthorizationTabTarget,
   type AuthorizationPageTab,
   type AuthorizationRoleTabProps,
+  type AuthorizationRoleTabSummary,
   type AuthorizationRuleTabProps,
   type AuthorizationSettingsOptions,
+  tabOwnsSurface,
 } from './extensions.js';
 export {
   defaultPermissionPageCatalog,
@@ -56,3 +58,11 @@ export type {
 export const loadKeyPermissionEditor = (): Promise<
   typeof import('./key-permission-editor.js')
 > => import('./key-permission-editor.js');
+
+/**
+ * The role editor's table, people-only tag and lapsed-grant chip, for extension tabs such as Multi-portal and
+ * Multi-app, so they look like Business operations.
+ */
+export const loadPermissionTable = (): Promise<
+  typeof import('./permission-table.js')
+> => import('./permission-table.js');

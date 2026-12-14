@@ -14,7 +14,9 @@ import zhCN from '../../../client/locales/zh-CN.js';
 
 const list = (
   <Routes>
-    <Route path='/settings/roles' element={<RolesPage />} />
+    <Route path='/settings/roles' element={<RolesPage />}>
+      <Route path='create' element={<p>New role draft</p>} />
+    </Route>
   </Routes>
 );
 
@@ -61,13 +63,9 @@ describe.each([
     expect(screen.getByRole('status').textContent).toBe(
       copy.listFeedback.empty,
     );
+    // A new role opens the full permission draft rather than a dialog creating an empty role.
     await userEvent.click(create);
-    expect(
-      await screen.findByRole('dialog', { name: copy.settings.newRole }),
-    ).toBeVisible();
-    await userEvent.click(
-      screen.getByRole('button', { name: copy.settings.cancel }),
-    );
+    expect(await screen.findByText('New role draft')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
@@ -132,10 +130,12 @@ it('preserves the role draft on a conditional save conflict and submits the orig
                   title: 'Settings',
                   resources: [
                     {
-                      type: 'settings',
-                      id: 'authorization.permission-sets',
+                      type: 'resource',
+                      id: 'authorization.roles',
+                      surface: 'settings',
+                      pageLinks: ['settings.roles'],
                       title: 'Roles',
-                      actions: [{ name: 'read', title: 'Read roles' }],
+                      actions: [{ name: 'view', title: 'Read roles' }],
                     },
                   ],
                 },
@@ -148,6 +148,7 @@ it('preserves the role draft on a conditional save conflict and submits the orig
         },
       };
     if (path === 'authorization/permissionSets') return { data: [role] };
+    if (path.endsWith('/assignments')) return { data: [] };
     if (method === 'PATCH')
       return Response.json(
         {

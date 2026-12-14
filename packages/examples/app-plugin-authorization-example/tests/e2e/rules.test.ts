@@ -382,7 +382,8 @@ it('exposes pages in permission sets and inspection while data rules only list b
     // example's scoped composites can be targets of its data rules.
     expect(new Set(resources.map((item) => item.type))).toEqual(
       new Set(
-        workspace ? ['composite', 'settings', 'resource'] : ['composite'],
+        // Role administration is a resource too, so no settings item is left in this application.
+        workspace ? ['composite', 'resource'] : ['composite'],
       ),
     );
     expect(
@@ -395,6 +396,7 @@ it('exposes pages in permission sets and inspection while data rules only list b
         ? [
             'authorization.defaultAccess',
             'authorization.restrictionRules',
+            'authorization.roles',
             'authorization.sharingRules',
           ]
         : [],

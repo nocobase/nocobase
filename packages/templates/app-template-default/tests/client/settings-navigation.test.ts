@@ -84,10 +84,7 @@ describe('System settings navigation', () => {
       [
         'settingsRoles',
         '/settings/roles',
-        {
-          resource: { type: 'settings', id: 'authorization.permission-sets' },
-          action: 'read',
-        },
+        { resource: { type: 'page', id: 'settings.roles' }, action: 'access' },
       ],
       [
         'settingsDefaultAccess',

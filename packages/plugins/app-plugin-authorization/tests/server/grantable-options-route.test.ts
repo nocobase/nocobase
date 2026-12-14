@@ -16,11 +16,8 @@ describe('GET /api/authorization/permissionSets/grantableOptions', () => {
         key: 'reader',
         grants: [
           {
-            resource: {
-              type: 'settings',
-              id: 'authorization.permission-sets',
-            },
-            actions: [{ action: 'update' }],
+            resource: { type: 'resource', id: 'authorization.roles' },
+            actions: [{ action: 'edit' }],
           },
         ],
       },
@@ -35,7 +32,7 @@ describe('GET /api/authorization/permissionSets/grantableOptions', () => {
     ).toBe(403);
     // A resource named in the request is not added: what is listed is decided by the server alone.
     const answer = await read(
-      '/api/authorization/permissionSets/grantableOptions?include=settings:authorization.permission-sets',
+      '/api/authorization/permissionSets/grantableOptions?include=settings:authorization.default-access',
     );
     expect(answer.status).toBe(200);
     const body = (await answer.json()) as {
@@ -60,9 +57,9 @@ describe('GET /api/authorization/permissionSets/grantableOptions', () => {
     );
     expect(resources).toEqual([
       expect.objectContaining({
-        type: 'settings',
-        id: 'authorization.permission-sets',
-        actions: [expect.objectContaining({ name: 'update' })],
+        type: 'resource',
+        id: 'authorization.roles',
+        actions: [expect.objectContaining({ name: 'edit' })],
       }),
     ]);
     expect(body.data.subjectTypes).toEqual([]);

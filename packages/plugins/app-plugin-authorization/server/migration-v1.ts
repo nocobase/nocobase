@@ -39,6 +39,12 @@ export interface AuthorizationMigrationV1 {
     actions: RuleEntry[];
   }) => { resourceType: string; resourceId: string; actions: RuleEntry[] };
   readonly humanOnly?: readonly Operation[];
+  /**
+   * Treat a `system-key-*` permission set as a system key's only when that key exists in `apiKeySystemKeys`, so a role
+   * that merely has such a name (see `apiKeyPrefixExemptions`) keeps its grants, and nothing is a key without the API
+   * keys plugin. Migrations written before this option keep the prefix rule they shipped with.
+   */
+  readonly exactSystemKeys?: boolean;
   readonly audit?: (event: {
     migration: string;
     table: string;
@@ -234,15 +240,25 @@ function transformations(options: AuthorizationMigrationV1) {
       : rule;
   }
 
-  return (table: string, row: Row, removed: Removal[]): Row => {
+  return (
+    table: string,
+    row: Row,
+    removed: Removal[],
+    systemKeys?: ReadonlySet<string>,
+  ): Row => {
     switch (table) {
-      case 'authorizationPermissionSets':
+      case 'authorizationPermissionSets': {
+        const key = String(row.key);
+        const systemKey =
+          key.startsWith('system-key-') &&
+          (!systemKeys || systemKeys.has(key.slice('system-key-'.length)));
         return {
           grants: permissions(
             { grants: parse(row.grants) },
-            String(row.key).startsWith('system-key-') ? removed : undefined,
+            systemKey ? removed : undefined,
           ).grants,
         };
+      }
       case 'apikey': {
         const patch: Row = {};
         const value = parse<(Permissions & { $v?: string }) | null>(
@@ -341,6 +357,30 @@ export function defineAuthorizationMigrationV1(
     name: options.name,
     async up(context) {
       const { builder, query } = context;
+      // The identities of the system keys that exist, for `exactSystemKeys`: none without the API keys plugin.
+      let systemKeys: Set<string> | undefined;
+      if (options.exactSystemKeys) {
+        systemKeys = new Set();
+        if (await builder.hasCollection('apiKeySystemKeys')) {
+          let after: string | undefined;
+          for (;;) {
+            const select = query
+              .selectFrom('apiKeySystemKeys')
+              .select(['identityId']);
+            const rows = await (
+              after === undefined
+                ? select
+                : select.where('identityId', '>', after)
+            )
+              .orderBy('identityId')
+              .limit(500)
+              .execute();
+            if (!rows.length) break;
+            for (const row of rows) systemKeys.add(String(row.identityId));
+            after = String(rows.at(-1)!.identityId);
+          }
+        }
+      }
       for (const [table, fields] of Object.entries(columns)) {
         if (!(await builder.hasCollection(table))) continue;
         const key = primary(table);
@@ -358,7 +398,7 @@ export function defineAuthorizationMigrationV1(
             const id = String(row[key]);
             cursor = id;
             const removed: Removal[] = [];
-            const patch = transform(table, row, removed);
+            const patch = transform(table, row, removed, systemKeys);
             const before: Row = {},
               after: Row = {};
             for (const [name, value] of Object.entries(patch)) {

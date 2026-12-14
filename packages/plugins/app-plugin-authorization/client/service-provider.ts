@@ -25,9 +25,9 @@ import {
 } from './settings/tab-keys.js';
 import {
   AUTHORIZATION_NAMESPACE,
-  PERMISSION_SETS,
   AUTHORIZATION_GLOBAL_PERMISSIONS_CHANGED_TOPIC,
   AUTHORIZATION_PERMISSIONS_CHANGED_TOPIC,
+  ROLES_PAGE,
 } from '../shared.js';
 
 export class AuthorizationServiceProvider extends ServiceProvider<ClientApplication> {
@@ -98,10 +98,7 @@ export function authorizationSettingsProvider(
           title: { key: 'settings.roles', ns: AUTHORIZATION_NAMESPACE },
           order: 10,
           path: '/roles',
-          authz: {
-            resource: PERMISSION_SETS,
-            action: 'read',
-          },
+          authz: ROLES_PAGE,
         });
         settings.pageTabs.add({
           key: DATA_RULES_TAB,

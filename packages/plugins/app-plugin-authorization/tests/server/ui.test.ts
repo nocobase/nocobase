@@ -472,7 +472,7 @@ describe('options', () => {
     });
     // The inspector is not a grantable settings item; its routes admit only an unrestricted identity.
     expect(administration[0]?.resources.map((resource) => resource.id)).toEqual(
-      ['authorization.permission-sets'],
+      ['authorization.roles'],
     );
     expect(administration[1]?.resources).toEqual([
       {

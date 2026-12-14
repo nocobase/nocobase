@@ -3,9 +3,8 @@ import {
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientSystemSettingsRoutesContribution,
 } from '@nocobase/app-client/plugins';
-import { KeyRound, SearchCheck, ShieldCheck } from 'lucide-react';
-
-import { PERMISSION_SETS } from '../shared.js';
+import { SearchCheck, ShieldUser, UsersRound } from 'lucide-react';
+import { ROLE_ACTIONS, ROLES_PAGE } from '../shared.js';
 
 /**
  * Roles and permissions, in the Accounts category of the system settings. Each top tab of the page is a page of this
@@ -21,7 +20,8 @@ export function authorizationSettingsRoutes(): AppClientSystemSettingsRoutesCont
       navigation: {
         title: 'settings.permissionManagement',
         description: 'settings.permissionManagementDescription',
-        icon: ShieldCheck,
+        // The shield with a person: the plain shield is the sidebar footer's brand mark.
+        icon: ShieldUser,
       },
       breadcrumb: { title: 'settings.permissionManagement' },
       children: [
@@ -29,15 +29,15 @@ export function authorizationSettingsRoutes(): AppClientSystemSettingsRoutesCont
           name: 'settingsRoles',
           path: '/roles',
           auth: 'required',
-          authz: { resource: PERMISSION_SETS, action: 'read' },
-          navigation: { title: 'settings.roles', icon: KeyRound },
+          authz: ROLES_PAGE,
+          navigation: { title: 'settings.roles', icon: UsersRound },
           breadcrumb: { title: 'settings.roles' },
           componentLoader: () => import('./settings/roles.js'),
           children: [
             {
               name: 'settingsRoleCreate',
               path: 'create',
-              authz: { resource: PERMISSION_SETS, action: 'create' },
+              authz: ROLE_ACTIONS.create,
               breadcrumb: { title: 'settings.newRole' },
               componentLoader: () => import('./settings/role-form.js'),
             },

@@ -1,6 +1,6 @@
-import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useNavigationGuard, useUnsavedChanges } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import {
   useCallback,
   useEffect,

@@ -94,18 +94,20 @@ export default function RolesPage(): ReactElement {
       description={t('settings.rolesDescription')}
     >
       <div className='grid min-w-0 rounded-lg border bg-card text-card-foreground lg:grid-cols-[16rem_minmax(0,1fr)]'>
-        {/* On a phone the roles are a select above the editor, so the permissions stay in view. */}
+        {/* On a phone the roles are a select above the editor, so the permissions stay in view; the search, loading,
+            error and empty states show there as well as in the side list. */}
         <aside
           aria-label={t('settings.roles')}
           className='flex min-w-0 flex-col gap-2 border-b p-3 lg:border-r lg:border-b-0'
         >
-          <div className='flex min-w-0 items-center gap-2'>
+          <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <div className='min-w-0 flex-1 lg:hidden'>
               <Select
                 items={roles.map((role) => ({
                   value: role.key,
                   label: text(role.title ?? role.key),
                 }))}
+                disabled={!rows.length}
                 value={selected ?? null}
                 onValueChange={(value) => {
                   if (value)
@@ -121,7 +123,7 @@ export default function RolesPage(): ReactElement {
                   <SelectValue placeholder={t('settings.selectRole')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {roles.map((role) => (
+                  {rows.map((role) => (
                     <SelectItem key={role.key} value={role.key}>
                       {text(role.title ?? role.key)}
                     </SelectItem>
@@ -129,7 +131,7 @@ export default function RolesPage(): ReactElement {
                 </SelectContent>
               </Select>
             </div>
-            <InputGroup className='hidden min-w-0 flex-1 lg:flex'>
+            <InputGroup className='order-last w-full min-w-0 basis-full lg:order-none lg:w-auto lg:flex-1 lg:basis-0'>
               <InputGroupAddon>
                 <SearchIcon />
               </InputGroupAddon>
@@ -145,14 +147,17 @@ export default function RolesPage(): ReactElement {
                 size='icon-sm'
                 aria-label={t('settings.newRole')}
                 title={t('settings.newRole')}
-                onClick={() => setAction({ kind: 'create' })}
+                // A new role opens the full permission draft, saved once with its name.
+                onClick={() =>
+                  void navigate({ pathname: `${base}/create`, search: '' })
+                }
               >
                 <PlusIcon />
               </Button>
             )}
             {current && <div className='lg:hidden'>{rowActions(current)}</div>}
           </div>
-          <div className='hidden lg:block'>
+          <div>
             <ListFeedbackActions
               state={listState}
               onClear={() => setSearch('')}
@@ -160,7 +165,7 @@ export default function RolesPage(): ReactElement {
               busy={request.loading}
             />
             <ListFeedback state={listState}>
-              <nav className='flex max-h-[60svh] flex-col gap-0.5 overflow-y-auto lg:max-h-[calc(100svh-14rem)]'>
+              <nav className='hidden max-h-[60svh] flex-col gap-0.5 overflow-y-auto lg:flex lg:max-h-[calc(100svh-14rem)]'>
                 {rows.map((role) => (
                   <div
                     key={role.key}

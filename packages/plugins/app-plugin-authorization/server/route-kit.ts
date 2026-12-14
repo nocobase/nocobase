@@ -53,6 +53,7 @@ import { type AuthorizationExtensionHost } from './host.js';
 import type { InspectorIdentityResolver } from './inspector-identities.js';
 import { createAuthorizationAdministration } from './administration.js';
 import { type AppAuthorization } from './authorization.js';
+import { ROLE_ACTIONS, type RoleAction } from '../shared.js';
 
 export const protectedDescription =
   'Answers `400 FAILED_PRECONDITION` with reason `PROTECTED_PERMISSION_SET` when the set’s protection forbids the change.';
@@ -64,8 +65,19 @@ export interface PermissionSetSummary extends PermissionSet {
   readonly unrestricted?: boolean;
 }
 
+/**
+ * @deprecated Role administration is the `authorization.roles` resource; use `ROLE_ACTIONS` with `roleGuard`. The id
+ * stays an alias of it, so a route copied before the change keeps its meaning.
+ */
 export const PERMISSION_SETS_SETTINGS: typeof PERMISSION_SETS.id =
   PERMISSION_SETS.id;
+export {
+  ROLE_ACTIONS,
+  ROLES_PAGE,
+  ROLES_PAGE_ID,
+  ROLES_RESOURCE_ID,
+  type RoleAction,
+} from '../shared.js';
 
 type Api = PermissionSetsApi;
 
@@ -513,6 +525,29 @@ export function requireAuthorization(
     container.resolve(authenticationToken).required({ scopedKeys: true }),
     container.resolve(authorizationToken).middleware(),
   );
+}
+
+/**
+ * The first middleware of a role administration route: a signed-in person, never an API key, since every role action
+ * is for people only. Then the caller's authorization context.
+ */
+export function requireRoleAuthorization(
+  container: ServiceContainer,
+): MiddlewareHandler<AuthorizationEnv> {
+  return every(
+    container.resolve(authenticationToken).required(),
+    container.resolve(authorizationToken).middleware(),
+  );
+}
+
+/** Requires a role administration action before validating the endpoint's input. */
+export function roleGuard(
+  action: RoleAction,
+): MiddlewareHandler<AuthorizationEnv> {
+  return async (context, next) => {
+    await context.var.authz.require(ROLE_ACTIONS[action]);
+    await next();
+  };
 }
 
 // Scoped credentials stop at authentication. The human-only resource check also rejects unscoped keys.

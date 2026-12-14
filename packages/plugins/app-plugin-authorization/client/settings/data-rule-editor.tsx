@@ -1,4 +1,3 @@
-import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import {
   ApiClientError,
@@ -7,6 +6,7 @@ import {
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useRef, useState, type ReactElement } from 'react';
 
 import {

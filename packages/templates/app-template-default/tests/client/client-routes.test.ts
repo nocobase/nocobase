@@ -85,18 +85,12 @@ describe('app client routes', () => {
       { name: 'settingsUserCreate', authorizedAs: 'resource:users' },
       { name: 'settingsUser', authorizedAs: 'settings.users' },
       { name: 'settingsUserEdit', authorizedAs: 'settings.users' },
-      {
-        name: 'settingsRoles',
-        authorizedAs: 'settings:authorization.permission-sets',
-      },
+      { name: 'settingsRoles', authorizedAs: 'settings.roles' },
       {
         name: 'settingsRoleCreate',
-        authorizedAs: 'settings:authorization.permission-sets',
+        authorizedAs: 'resource:authorization.roles',
       },
-      {
-        name: 'settingsRoleEdit',
-        authorizedAs: 'settings:authorization.permission-sets',
-      },
+      { name: 'settingsRoleEdit', authorizedAs: 'settings.roles' },
       { name: 'settingsDefaultAccess', authorizedAs: 'settings.defaultAccess' },
       {
         name: 'settingsDefaultAccessCreate',

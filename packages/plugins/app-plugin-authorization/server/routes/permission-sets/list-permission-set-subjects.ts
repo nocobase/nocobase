@@ -7,11 +7,10 @@ import {
   SubjectOptionSchema,
   SubjectTypeParams,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
   settingsRouteError,
   subjectDirectory,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import {
   apiErrorResponse,
@@ -29,14 +28,14 @@ const authorizationListPermissionSetSubjects: AppApiRouteContribution<AppPluginA
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/permissionSets/subjects/:type',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
 
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'read'),
+      roleGuard('view'),
       describeRoute({
         tags,
         summary: `List the subjects of one type for permission set settings`,
         operationId: 'authorizationListPermissionSetSubjects',
-        description: `A page of the subjects of \`type\` an administrator can pick, such as users. \`q\` searches them. Requires \`settings:authorization.permission-sets\` \`read\`.`,
+        description: `A page of the subjects of \`type\` an administrator can pick, such as users. \`q\` searches them. Requires \`resource:authorization.roles\` \`view\` and a signed-in session; API keys are refused.`,
         responses: {
           200: listResponse(SubjectOptionSchema, PageMetaSchema),
           ...apiErrorResponses,

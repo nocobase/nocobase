@@ -14,7 +14,6 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       menusTab: k('menusTab'),
       objectsTab: k('objectsTab'),
       settingsTab: k('settingsTab'),
-      tabCount: (count, total) => k('tabCount', { count, total }),
       noMenus: k('noMenus'),
       emptyPage: (menu, object) => k('emptyPage', { menu, object }),
       openView: (action) => k('openView', { action }),
@@ -100,6 +99,30 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       tabChanges: (count) => k('tabChanges', { count }),
       humanOnly: k('humanOnly'),
       lapsed: k('lapsed'),
+      filterAll: k('filterAll'),
+      filterEnabled: k('filterEnabled'),
+      filterRisky: k('filterRisky'),
+      filterWarnings: k('filterWarnings'),
+      searchTab: k('searchTab'),
+      undo: k('undo'),
+      showIds: k('showIds'),
+      noSettingsPage: k('noSettingsPage'),
+      noSettingsPageEntry: k('noSettingsPageEntry'),
+      pageNotOpen: k('pageNotOpen'),
+      openPage: k('openPage'),
+      noPageNeeded: k('noPageNeeded'),
+      pageMissingView: k('pageMissingView'),
+      turnedOff: (actions, dependents) =>
+        dependents.length
+          ? k('turnedOffWith', {
+              actions: list(actions),
+              dependents: list(dependents),
+              count: dependents.length,
+            })
+          : k('turnedOff', { actions: list(actions) }),
+      lapsedHeading: k('lapsedHeading'),
+      lapsedHint: k('lapsedHint'),
+      removeLapsed: k('removeLapsed'),
       notice: (notice) => {
         switch (notice.kind) {
           case 'scope-reset':

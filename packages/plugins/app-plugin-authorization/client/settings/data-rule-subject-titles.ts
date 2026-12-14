@@ -1,5 +1,5 @@
-import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useCallback, useEffect, useState } from 'react';
 
 import type {

@@ -24,6 +24,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     other: 'その他',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'デフォルトのデータスコープを使用する',
     actions: {
       assign: '割り当ての管理',

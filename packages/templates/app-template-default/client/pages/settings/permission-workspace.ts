@@ -1,9 +1,9 @@
 import type { PermissionWorkspaceSelection } from '@nocobase/app-plugin-authorization/client/settings';
 
 /**
- * Optional compatibility hook for application-owned business objects. Built-in resources
- * declare their operations and page links on the server. Applications with custom layouts
- * can pass this selection to the authorization plugin's workspace option.
+ * @deprecated The role editor lists the businesses the server registers with `authz.resources.define`, so an
+ * application no longer keeps a selection here. This empty selection stays until applications and commercial plugins
+ * that still import it have moved; do not add entries.
  */
 export const permissionWorkspaceSelection: PermissionWorkspaceSelection = {
   business: [],

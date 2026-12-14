@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   grantsOfTypes,
+  ownedGrants,
+  tabOwnership,
   tabsFor,
+  withOwnedGrants,
   withTabGrants,
 } from '../../../client/settings/tab-grants.js';
 
@@ -68,5 +71,56 @@ describe('permission tabs for roles and API keys', () => {
     ]);
     // A tab clearing its types removes their grants.
     expect(withTabGrants(grants, ['example.report'], [])).toEqual([grants[0]]);
+  });
+});
+
+describe('what an extension tab owns', () => {
+  const view = (id: string) => ({
+    resource: { type: 'resource', id },
+    actions: [{ action: 'view' }],
+  });
+  const grants = [view('orders'), view('portal.quotes'), view('users')];
+  const surfaces: Record<string, string> = {
+    orders: 'app',
+    'portal.quotes': 'portal:supplier',
+    users: 'settings',
+  };
+  const surfaceOf = (id: string) => surfaces[id];
+
+  it('gives a tab the unified resources of its surfaces only, and keeps the others when it clears them', () => {
+    const owns = tabOwnership(
+      { resourceTypes: ['portal'], surfaces: ['portal:*'] },
+      surfaceOf,
+    );
+    expect(ownedGrants(grants, owns)).toEqual([view('portal.quotes')]);
+    expect(withOwnedGrants(grants, owns, [])).toEqual([
+      view('orders'),
+      view('users'),
+    ]);
+    // Declaring the shared type itself does not take the application's or the settings' resources either.
+    const shared = tabOwnership(
+      { resourceTypes: ['resource'], surfaces: ['portal:*'] },
+      surfaceOf,
+    );
+    expect(withOwnedGrants(grants, shared, [])).toEqual([
+      view('orders'),
+      view('users'),
+    ]);
+    expect(
+      ownedGrants(
+        grants,
+        tabOwnership({ resourceTypes: ['resource'] }, surfaceOf),
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps tabs registered by resource type working', () => {
+    const owns = tabOwnership({ resourceTypes: ['example.report'] }, surfaceOf);
+    const mixed = [
+      { resource: report, actions: [{ action: 'read' }] },
+      ...grants,
+    ];
+    expect(ownedGrants(mixed, owns)).toEqual([mixed[0]]);
+    expect(withOwnedGrants(mixed, owns, [])).toEqual(grants);
   });
 });

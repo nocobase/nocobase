@@ -50,6 +50,7 @@ const frFR: LocaleResource<typeof enUS> = {
     other: 'Autres',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Utiliser la portée des données par défaut',
     actions: {
       assign: 'Gérer les affectations',

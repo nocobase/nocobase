@@ -5,12 +5,11 @@ import {
   PermissionSetParams,
   PermissionSetSchema,
   authorizationToken,
-  requireAuthorization,
-  settingsGuard,
+  requireRoleAuthorization,
+  roleGuard,
   settingsRouteError,
   notFound,
   summarize,
-  PERMISSION_SETS_SETTINGS,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 import {
   apiErrorResponse,
@@ -29,15 +28,15 @@ const authorizationGetPermissionSet: AppApiRouteContribution<AppPluginApplicatio
 
     return new Hono().onError(settingsRouteError()).get(
       '/authorization/permissionSets/:key',
-      requireAuthorization(container),
+      requireRoleAuthorization(container),
 
-      settingsGuard(PERMISSION_SETS_SETTINGS, 'read'),
+      roleGuard('view'),
       describeRoute({
         tags,
         summary: 'Get a Permission Set',
         operationId: 'authorizationGetPermissionSet',
         description:
-          'Requires `settings:authorization.permission-sets` `read`.',
+          'Requires `resource:authorization.roles` `view` and a signed-in session; API keys are refused.',
         responses: {
           200: dataResponse(PermissionSetSchema),
           ...apiErrorResponses,

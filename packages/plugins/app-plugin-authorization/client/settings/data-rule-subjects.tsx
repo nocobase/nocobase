@@ -1,5 +1,5 @@
-import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 

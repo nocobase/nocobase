@@ -365,7 +365,10 @@ export interface AppClientRouteNavigation {
    */
   readonly description?: string;
   readonly icon?: AppClientRouteIcon;
-  /** Additional settings resource IDs editable alongside this module’s route permissions in the role editor. */
+  /**
+   * @deprecated The role editor no longer reads it: a resource declares the pages it is shown with through
+   * `authz.resources.define({ usedOn })`, with `{ page, linkPage: false }` for one that works without the page.
+   */
   readonly relatedSettings?: readonly string[];
   /**
    * The count beside the entry, such as unread messages: a hook the menu calls while it renders the entry

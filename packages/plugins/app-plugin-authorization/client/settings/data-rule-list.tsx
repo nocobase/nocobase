@@ -1,4 +1,3 @@
-import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import {
   ApiClientError,
   resolveListState,
@@ -7,6 +6,7 @@ import {
   useToaster,
 } from '@nocobase/app-client';
 import { NamespaceScope, useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import type { ColumnDef } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import { useRef, useState, type ReactElement } from 'react';

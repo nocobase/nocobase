@@ -24,6 +24,7 @@ const viVN: LocaleResource<typeof enUS> = {
     other: 'Khác',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Sử dụng phạm vi dữ liệu mặc định',
     actions: {
       assign: 'Quản lý bài tập',
