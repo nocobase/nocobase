@@ -45,7 +45,6 @@ function projectDetailRoutes(owner: string): AppClientRouteDefinition[] {
       // …/:projectId: detail drawer (RouteDrawer), over the page that declares it
       name: `${owner}-detail`,
       path: ':projectId',
-      authz: 'skip',
       presentation: { kind: 'drawer', title: 'projects.detail' },
       componentLoader: () => import('./pages/projects/detail/index.js'),
       children: [
@@ -53,7 +52,7 @@ function projectDetailRoutes(owner: string): AppClientRouteDefinition[] {
           // …/:projectId/edit: edit dialog, stacked on the drawer
           name: `${owner}-detail-edit`,
           path: 'edit',
-          authz: 'skip',
+          authz: actionAccess('projects', 'edit'),
           presentation: { kind: 'dialog', title: 'projects.edit.title' },
           componentLoader: () => import('./pages/projects/detail/edit.js'),
         },
@@ -71,7 +70,7 @@ function projectDetailRoutes(owner: string): AppClientRouteDefinition[] {
       // /projects/new: create dialog (RouteDialog)
       name: 'project-new',
       path: 'new',
-      authz: 'skip',
+      authz: actionAccess('projects', 'create'),
       presentation: { kind: 'dialog', title: 'projects.create.title' },
       componentLoader: () => import('./pages/projects/new.js'),
     },
@@ -79,7 +78,7 @@ function projectDetailRoutes(owner: string): AppClientRouteDefinition[] {
       // /projects/edit/:projectId: edit dialog opened from a row's menu, alone over the list
       name: 'project-edit',
       path: 'edit/:projectId',
-      authz: 'skip',
+      authz: actionAccess('projects', 'edit'),
       presentation: { kind: 'dialog', title: 'projects.edit.title' },
       componentLoader: () => import('./pages/projects/detail/edit.js'),
     },
@@ -112,7 +111,7 @@ A page that shows records whose details a drawer already presents — a dashboar
 ```
 
 - The page links to a record with a relative path, `{ pathname: project.id, search: location.search }`, as the list does; the drawer's own "Edit" link, `edit`, then resolves under this page as well. Do not link to `/projects/12` instead: the list replaces the page the user was on, the menu highlight moves, and closing the drawer leaves them on the list.
-- The drawer's route inherits the page's `authz`. When opening a project must require the projects page's grant rather than this page's, declare `{ resource: { type: 'page', id: 'projects' }, action: 'access' }` on the drawer's route in the function.
+- Let detail drawers inherit. Add the corresponding `actionAccess` to create and edit dialogs so direct links enforce the operation too.
 - The new route names join the route test's grant list ([section 12 of `page.md`](page.md#12-update-the-route-test)). [`dashboard.tsx`](../../../assets/ui-reference/client/pages/ui-reference/dashboard.tsx) opens a record's drawer over the overview this way.
 - A detail that needs a page rather than a drawer follows the same rule: ["The same detail page over another page" in `child-routes.md`](child-routes.md#the-same-detail-page-over-another-page).
 

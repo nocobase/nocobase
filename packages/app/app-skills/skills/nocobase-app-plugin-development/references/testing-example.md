@@ -2,7 +2,7 @@
 
 The [reading-list source fixture](../assets/testing-example/package.json) is one small plugin with a migration, a service, an authenticated API, a translated public Client component and a CLI command. Its tests use the production declarations and implementations in that directory. Use it to see how the layers connect, then adapt the production code and access policy to the feature being built.
 
-This fixture demonstrates a **shared** reading list: a grant on resource `readingList:shared` with action `read` permits reading its entries. It is not a per-user or tenant-scoped collection. The API is read-only; the Server test inserts a record through the Repository to establish fixture data. The Client is a reusable business component, while the application chooses where to render it. Administration pages remain application-owned.
+This fixture demonstrates a **shared** reading list: `actionAccess('readingList', 'view')` as a shared switch permits reading its entries. It is not a per-user or tenant-scoped collection. The API is read-only; the Server test inserts a record through the Repository to establish fixture data. The Client is a reusable business component, while the application chooses where to render it. Administration pages remain application-owned.
 
 ## Follow the complete source
 
@@ -12,7 +12,7 @@ This fixture demonstrates a **shared** reading list: a grant on resource `readin
 | Configuration | [Factory](../assets/testing-example/server/config.ts) declares defaults, environment mappings, validation and a public-field allowlist; see [configuration guidance](configuration.md) |
 | Server service | [Service and Token](../assets/testing-example/server/service.ts) list a bounded number of entries in stable order and count them |
 | Provider | [Provider](../assets/testing-example/server/provider.ts) binds the service and registers the custom authorization resource type; [aggregation](../assets/testing-example/server/providers/index.ts) exports its constructor |
-| HTTP | [Route](../assets/testing-example/server/routes.ts) requires authentication and a `read` grant, documents its OpenAPI contract and returns `{ data, meta }` |
+| HTTP | [Route](../assets/testing-example/server/routes.ts) requires authentication and the `readingList/view` grant, documents its OpenAPI contract and returns `{ data, meta }` |
 | Server registration | [Declaration](../assets/testing-example/server/index.ts) sets absolute `baseDir` and contributes migrations, providers and routes |
 | Client | [Declaration](../assets/testing-example/client/index.ts) registers lazy locales; [component](../assets/testing-example/client/reading-list.tsx) uses the host API client and an explicit translation namespace |
 | CLI | [Declaration](../assets/testing-example/cli/index.ts) contributes `reading-list:count`; [command](../assets/testing-example/cli/count.ts) starts the registered application, resolves the same service and returns structured output |

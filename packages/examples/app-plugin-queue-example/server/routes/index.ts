@@ -34,6 +34,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
     const service = container.resolve(queueExampleServiceToken);
 
     // Matches every path below /queueExample and nothing a later plugin owns.
+    // These demo operations require sign-in. For user-owned jobs, carry the principal and resolve authz.for(identity).policy(actionAccess(id, action)) again in the worker before using repository.withPolicy(policy).
     router.use('/queueExample/*', authentication.required());
 
     // Publishes one greeting, after `{ "delay": <ms> }` when given. The receipt

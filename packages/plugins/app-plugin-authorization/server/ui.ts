@@ -88,6 +88,7 @@ export interface AuthorizationUiApi {
   readonly sections: AuthorizationUiSections;
   readonly groups: AuthorizationUiGroups;
   /**
+   * @deprecated Declare the surface and usedOn pages in `authz.resources.define`.
    * Lists a resource under a subsection and, optionally, a group. The
    * subsection, group and resource may be registered later; startup
    * validation reports any that never are.

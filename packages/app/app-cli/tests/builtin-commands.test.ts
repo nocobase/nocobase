@@ -8,6 +8,7 @@ import { loadTestConfig, runCommand } from './helpers.ts';
  * `src/commands/` shows up here before it ships.
  */
 const EXPECTED_IDS = [
+  'authorization:check',
   'backup:create',
   'backup:inspect',
   'backup:restore',

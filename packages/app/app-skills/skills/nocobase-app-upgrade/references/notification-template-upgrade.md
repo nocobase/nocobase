@@ -7,7 +7,7 @@ When TARGET no longer contains `client/extensions/nocobase-inbox/`, `client/page
 1. Record the application's changes to the copied inbox block and the template page against BASE, and any custom `InboxSource` or renderer it passes.
 2. Delete the copied block, the inbox page, its `inbox` route, its locale spreads and `inboxButton.*` keys, the template page, `notification-routes.ts` with `includeNotificationTemplateRoutes`, `server/providers/notification-management.ts` and its registration, and the `settings.notification*` labels. Keep `notificationInApp()` and `notification()` in `client/plugins.ts`.
 3. Move custom renderers and sources into the plugin's extension lists (`inboxRenderersToken`, `inboxSourcesToken`) from a client service provider's `boot()`. Replace a page only through `routeComponentOverrides` with the route id above, when the extension points cannot express the change.
-4. Stored grants: the settings pages and their API check the `notification` settings item (`read` to view, `manage` to test and retry), not `page:notification.templates` or `page:notification.logs`. Give the roles that held those page grants the matching settings item action.
+4. For unified authorization, verify `pageAccess('settings.notifications')` separately from `actionAccess('notification', 'read')` and `actionAccess('notification', 'manage')`. Review the [migrated role grants](authorization-upgrade.md) before granting any operation.
 5. Business sends to users move to `notify(kind, { to })` after the kind declares its channel policies; `send()` stays for non-user addresses. Verify the inbox, both settings pages and a restricted role's 403 after restart.
 
 ## Template-owned template directory

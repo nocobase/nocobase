@@ -1,5 +1,9 @@
 import { defineSeed } from '@nocobase/db';
-import { encodeAuthorizationTitle } from '@nocobase/authorization/core';
+import {
+  actionAccess,
+  encodeAuthorizationTitle,
+  pageAccess,
+} from '@nocobase/authorization/core';
 import { definePermissionSet } from '@nocobase/authorization/permission-sets';
 
 // Installation data, not a sample: the role people need to open the UI reference pages and to be assigned a task.
@@ -22,10 +26,9 @@ export default defineSeed({
     }
     const definition = definePermissionSet('ui-reference-member')
       .title('UI reference member')
-      .grant({
-        resource: { type: 'page', id: 'ui-reference' },
-        actions: [{ action: 'access' }],
-      })
+      .grant(pageAccess('ui-reference'))
+      .grant(actionAccess('uiReference', 'read'))
+      .grant(actionAccess('uiReference', 'manage'))
       .build();
     if (
       await task.query

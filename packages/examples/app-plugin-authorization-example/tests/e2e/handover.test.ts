@@ -71,7 +71,7 @@ it('requires both scopes of the cross-region quote handover', async () => {
 it('explains a business action with its granting permission set and branch rules, and inspects the delegated engineer as live requests see them', async () => {
   const response = await admin('inspector/decide', 'POST', {
     subject: { type: 'user', id: fixture.users.assistant },
-    resource: { type: 'composite', id: 'example.sales.projects' },
+    resource: { type: 'resource', id: 'example.sales.projects' },
     action: 'view',
   });
   expect(response.status).toBe(200);
@@ -108,7 +108,7 @@ it('explains a business action with its granting permission set and branch rules
   );
   const delegate = await admin('inspector/decide', 'POST', {
     subject: { type: 'user', id: fixture.users.proposal },
-    resource: { type: 'composite', id: 'example.sales.quotes' },
+    resource: { type: 'resource', id: 'example.sales.quotes' },
     action: 'submit',
   });
   expect(delegate.status).toBe(200);

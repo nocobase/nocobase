@@ -75,11 +75,11 @@ A later TARGET makes the settings categories built in ([categories](../../nocoba
 
 ## Roles and permissions move into the authorization plugin
 
-A later TARGET moves the Roles and permissions pages out of the template into `@nocobase/app-plugin-authorization`, whose client plugin registers them in the `account` category and offers extension points for other packages ([Extend the Roles and permissions page](../../nocobase-app-plugin-authorization/references/client-development.md#extend-the-roles-and-permissions-page)). Route names (`permissionManagement`, `roles`, `defaultAccess` and their detail routes), paths and settings ids stay, so URLs and stored grants are unchanged. Upgrade the authorization and default access plugins first, then:
+When TARGET moves Roles and permissions into `@nocobase/app-plugin-authorization`, the plugin supplies the routes. Follow [Authorization upgrades](authorization-upgrade.md) for changes to grants, page labels and overrides. Compare route names and owners with TARGET before removing duplicate registrations.
 
 1. Delete the template copies the plugin now owns: `client/pages/settings/` `roles.tsx`, `role-form.tsx`, `default-access.tsx`, `default-access-form.tsx`, `default-access-model.ts`, `permissions-model.ts`, `permission-filters.tsx`, `page-permissions.ts` and `permission-management-page.tsx`; `client/components/` `permission-editor.tsx`, `permission-filter.tsx` and `default-access-editor.tsx`; their route entries under `permissionManagement`; and the tests and fixtures that render them. Move an application change made in one of them into the application's own code or the plugin's extension points, and list it in the upgrade record.
-2. Keep `client/pages/settings/permission-workspace.ts` and `page-permission-titles.ts`: they describe the application, not the page. Add TARGET's `client/pages/settings/permission-catalog.ts`, which lists the application's pages for the role editor.
-3. Pass them to the plugin in `client/plugins.ts`: `authorization({ pageCatalog: permissionPageCatalog, workspace: permissionWorkspaceSelection, pageTitles: pagePermissionTitles })`.
+2. Merge the application's page titles and navigation into TARGET's `page-permission-titles.ts` and `permission-catalog.ts`. Move custom action descriptions into the server catalog.
+3. Use `authorization({ pageCatalog: permissionPageCatalog, pageTitles: pagePermissionTitles })` in `client/plugins.ts`. Preserve other supported application options.
 4. The moved pages translate in the plugin's namespace, so the application's own locale keys no longer affect them; keep the keys its remaining pages use.
 5. Update tests that resolve the application's routes to include the plugin's routes, as TARGET's `tests/helpers/plugin-routes.ts` does.
 
@@ -93,7 +93,7 @@ When TARGET's templates no longer contain `client/pages/settings/users.tsx`, `us
 
 1. Compare the application's copies of the three pages with BASE. Unchanged copies are deleted together with the `settingsUsers` entry in `client/pages/settings/routes.ts`, the template tests that mounted them, and the `settings.*` locale keys only those pages used; keep keys other pages still read. Once Users and Roles and permissions both come from their plugins, remove the template route file and its import from `client/routes.ts` if it has no remaining application routes.
 2. Changed copies are application customizations: keep them, remove only the route entry, and register each as a page replacement through `routeComponentOverrides` in `client/runtime.ts` with `USERS_ROUTE_ID`, `USER_CREATE_ROUTE_ID` or `USER_EDIT_ROUTE_ID` from `@nocobase/app-plugin-users/client`. Replace only the pages the application changed; the others use the plugin's. When the application's change adds to the plugin's page rather than replacing it, eject the page instead (`pnpm nocobase plugin eject users --list`) and carry the change into the copy.
-3. Page grants are unchanged: the pages keep their `user:*` page access, and existing role grants need no migration. Links such as `requiredRoleSetupLink` keep pointing at `/settings/users`.
+3. With unified authorization, check `pageAccess('settings.users')` independently of `users/view` and `users/assignRole`. Verify migrated roles and links to `/settings/users`.
 4. Verify `/settings/users`, New user, Edit user and the invitation flow as an administrator and as a role-limited manager, and that `/settings` still opens Users first.
 
 ## Header actions and badges

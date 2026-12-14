@@ -536,7 +536,7 @@ function validateScopeValue(
 }
 
 export interface CompositeResourceApi {
-  /** Registers a definition object or a `defineCompositeResource` result. */
+  /** @deprecated Register actions and collection bindings with `authz.resources.define`. */
   define<A extends CompositeResourceActions = CompositeResourceActions>(
     definition: CompositeResource | CompositeResourceBuilder<A>,
   ): CompositeResourceReference<A>;
@@ -601,6 +601,7 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
     });
   }
 
+  /** @deprecated Register actions and collection bindings with `authz.resources.define`. */
   define<A extends CompositeResourceActions = CompositeResourceActions>(
     definition: CompositeResource | CompositeResourceBuilder<A>,
   ): CompositeResourceReference<A> {

@@ -1,6 +1,7 @@
 import { ShieldCheck } from 'lucide-react';
 import {
   defineAppRoutes,
+  pageAccess,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 const routes: readonly AppClientRouteContribution[] = [
@@ -20,30 +21,21 @@ const routes: readonly AppClientRouteContribution[] = [
         {
           name: 'authorization-example-projects',
           path: '/authorization-example/projects',
-          authz: {
-            resource: { type: 'page', id: 'example.sales.projects' },
-            action: 'access',
-          },
+          authz: pageAccess('example.sales.projects'),
           navigation: { title: 'sales.projects' },
           componentLoader: () => import('./pages/projects-page.js'),
         },
         {
           name: 'authorization-example-quotes',
           path: '/authorization-example/quotes',
-          authz: {
-            resource: { type: 'page', id: 'example.sales.quotes' },
-            action: 'access',
-          },
+          authz: pageAccess('example.sales.quotes'),
           navigation: { title: 'sales.quotes' },
           componentLoader: () => import('./pages/quotes-page.js'),
         },
         {
           name: 'authorization-example-orders',
           path: '/authorization-example/orders',
-          authz: {
-            resource: { type: 'page', id: 'example.sales.orders' },
-            action: 'access',
-          },
+          authz: pageAccess('example.sales.orders'),
           navigation: { title: 'sales.orders' },
           componentLoader: () => import('./pages/orders-page.js'),
         },

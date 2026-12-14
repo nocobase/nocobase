@@ -1,3 +1,4 @@
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { databaseManagerToken } from '@nocobase/db';
@@ -11,6 +12,7 @@ import {
   ServiceProvider,
   type ServiceToken,
 } from '@nocobase/service-provider';
+import manifest from '../../package.json' with { type: 'json' };
 import { UiReferenceService } from './ui-reference.js';
 
 export interface UiReferenceExports {
@@ -37,6 +39,23 @@ export default class UiReferenceExportsProvider extends ServiceProvider<Applicat
         await this.executor.addJob(new this.job({ exportId }));
       },
     }));
+  }
+
+  public override async boot(): Promise<void> {
+    const ns = manifest.name;
+    this.app.container.resolve(authorizationToken).resources.define({
+      id: 'uiReference',
+      title: { ns, key: 'uiReference.title' },
+      usedOn: ['ui-reference'],
+      actions: {
+        read: { title: { ns, key: 'uiReference.readRecords' } },
+        manage: {
+          title: { ns, key: 'uiReference.manageRecords' },
+          humanOnly: { ns, key: 'uiReference.personRequired' },
+          requires: ['read'],
+        },
+      },
+    });
   }
 
   public override async start(): Promise<void> {

@@ -2,12 +2,9 @@ import type { LocalizedText } from '../authorization-client.js';
 import type { PermissionRisk } from '../components/permission-editor.js';
 
 /**
- * @deprecated The role editor reads the businesses the server registers; applications need not pass a selection.
+ * @deprecated Register resources with `authz.resources.define`. The role editor reads the server catalog.
  *
- * The business objects an application implements and the pages that use them, which the role editor lists. The
- * application passes it as the plugin's `workspace` option and updates it whenever it adds a business feature: give
- * each action a localized description, map each page's primary and related objects, and name additional scope slots
- * with registered collection titles.
+ * Kept for applications that still pass a workspace selection.
  */
 export interface PermissionWorkspaceSelection {
   /**

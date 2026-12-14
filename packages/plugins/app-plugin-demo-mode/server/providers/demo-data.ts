@@ -128,12 +128,12 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
         key: 'settings.permissionEditor.humanOnly',
         ns: '@nocobase/app-plugin-authorization',
       };
+      // The host application owns the optional settings page and chooses its page ID.
       for (const id of [DEMO_CONFIGURATION_SETTINGS, DEMO_DATA_SETTINGS]) {
         const data = id === DEMO_DATA_SETTINGS;
         authz.resources.define({
           id,
           surface: 'settings',
-          usedOn: ['settings.demoMode'],
           title: text(data ? 'title' : 'configuration'),
           legacyAliases: [
             {

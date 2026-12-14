@@ -9,6 +9,7 @@ A plugin's administration page is declared with `defineSystemSettingsRoutes()` a
 ```ts
 import {
   defineAppRoutes,
+  pageAccess,
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
 } from '@nocobase/app-client/plugins';
@@ -20,7 +21,7 @@ const routes = [
       parent: SYSTEM_SETTINGS_CATEGORIES.system,
       name: 'storageSettings',
       path: '/storage', // /settings/storage
-      authz: { resource: { type: 'settings', id: 'storage' }, action: 'read' },
+      authz: pageAccess('settings.fileStorage'),
       navigation: {
         title: 'settings.title',
         description: 'settings.description',
@@ -31,7 +32,7 @@ const routes = [
 ];
 ```
 
-The page still sits on a server capability: the settings item and API that read and change the configuration ([system settings](system-settings.md)) check the same grant as the page's `authz`. There is no dev surface; do not ship development-only tool pages as routes. `@nocobase/app-plugin-routes-example` shows one settings page beside its App route.
+Use [dedicated settings actions](system-settings.md) for reading and changing configuration. Never check the page grant on the server. See `@nocobase/app-plugin-routes-example` for both surfaces.
 
 A page where each signed-in person configures their own account, such as their own API keys or mail accounts, is a personal settings page declared with `definePersonalSettingsRoutes()` and mounted under `/me`, opened from the account menu ([personal settings](../../nocobase-app-development/references/settings-navigation.md#personal-settings)). Its `path` is relative to `/me`, a top-level page names a personal category with `parent` through `PERSONAL_SETTINGS_CATEGORIES` (`account` for profile, security and preferences, `integrations` for API keys and connected accounts), and without its own `authz` it admits every signed-in person and stays out of page permissions; its API reads and writes only the current person's data, taken from the session. A plugin with both an application-wide and a personal side declares one page on each surface.
 
@@ -42,6 +43,7 @@ Paths are internal application paths. Do not include `/main` or another deployme
 ```ts
 import {
   defineAppRoutes,
+  pageAccess,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -52,7 +54,7 @@ const routes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     navigation: { title: 'navigation.orders' },
     breadcrumb: { title: 'breadcrumbs.orders' },
-    authz: { resource: { type: 'page', id: 'orders' }, action: 'access' },
+    authz: pageAccess('orders'),
     componentLoader: () => import('./pages/orders-page.js'),
   },
 ]);
@@ -85,7 +87,7 @@ A group can declare the layout for its descendants. A page and its nested pages 
 A group has `name`, `navigation`, and non-empty `children`, may have a path prefix, and has no `componentLoader`. Groups may nest recursively and pathless groups organize navigation without changing descendant URLs. A page may also contain child pages, but its component must render an `Outlet` for the matched child to appear.
 
 ```ts
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import { defineAppRoutes, pageAccess } from '@nocobase/app-client/plugins';
 
 export default defineAppRoutes([
   {
@@ -96,14 +98,13 @@ export default defineAppRoutes([
         name: 'orders',
         path: '/orders',
         navigation: { title: 'navigation.orders' },
-        authz: { resource: { type: 'page', id: 'orders' }, action: 'access' },
+        authz: pageAccess('orders'),
         componentLoader: () => import('./pages/orders.js'),
         children: [
           {
             name: 'order-detail',
             path: ':orderId',
             breadcrumb: { title: 'breadcrumbs.orderDetail' },
-            authz: 'skip',
             componentLoader: () => import('./pages/order-detail.js'),
           },
         ],

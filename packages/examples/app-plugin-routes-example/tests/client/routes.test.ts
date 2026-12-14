@@ -32,7 +32,10 @@ describe('client settings routes', () => {
       path: '/routes-example',
       navigation: { title: 'settingsTitle' },
     });
-    expect(page).not.toHaveProperty('authz');
+    expect(page?.authz).toEqual({
+      resource: { type: 'page', id: 'settings.routesExample' },
+      action: 'access',
+    });
     await expect(page?.componentLoader?.()).resolves.toHaveProperty('default');
   }, 30_000);
 });

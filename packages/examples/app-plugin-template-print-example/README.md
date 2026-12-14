@@ -14,7 +14,7 @@ If PDF conversion returns `PDF_CONVERTER_UNAVAILABLE`, install LibreOffice in th
 
 ## API
 
-Both routes require a signed-in user with access to the Sales Quotes page and live under `/api/templatePrintExample`:
+Both routes require a signed-in user with the `example.sales.quotes` view action and its record policy and live under `/api/templatePrintExample`:
 
 | Method | Path                                      | Answers                                                          |
 | ------ | ----------------------------------------- | ---------------------------------------------------------------- |

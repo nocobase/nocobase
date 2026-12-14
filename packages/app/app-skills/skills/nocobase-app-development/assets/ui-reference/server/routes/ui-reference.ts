@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 import type { Application } from '@nocobase/app-server/application';
 import {
   authenticationToken,
@@ -25,7 +26,7 @@ import {
   defineFileRepositoryApiRoutes,
   serverFileRepositoryManagerToken,
 } from '@nocobase/app-plugin-file/server';
-import { Hono, type Context, type Next } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { uiReferenceExportsToken } from '../providers/ui-reference-exports.js';
 import {
@@ -251,12 +252,9 @@ const TaskListQuery = z.object({
 });
 const TaskStatusInput = z.strictObject({ status: TaskStatus });
 const AssigneeQuery = z.object({ q: z.string().trim().max(100).optional() });
-const access = {
-  resource: { type: 'page', id: 'ui-reference' },
-  action: 'access',
-} as const;
+const read = actionAccess('uiReference', 'read');
+const manage = actionAccess('uiReference', 'manage');
 
-/** Register this resource action in the host application as described in the reference README. */
 const AGENT_READ_ACTION = 'uiReference/read';
 /** The list and detail reads keep the browser and API key callers and add the Agent's run token. */
 const agentReadSecurity: { [scheme: string]: string[] }[] = [
@@ -265,9 +263,7 @@ const agentReadSecurity: { [scheme: string]: string[] }[] = [
   { runToken: [] },
 ];
 
-// The page grant manages this reference dataset; no role receives it automatically.
 export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
-  // Projects and their tasks are two resources behind the same page grant.
   const router = new Hono<AuthEnv & AuthorizationEnv>();
   const tasks = new Hono<AuthEnv & AuthorizationEnv>();
   const mount = () =>
@@ -294,17 +290,9 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   const service = new UiReferenceService(connection);
   const taskService = new UiReferenceTaskService(connection);
   const auth = app.container.resolve(authenticationToken);
-  // The list and detail reads accept scoped credentials, the built-in Agent's run token included; every other
-  // route keeps a signed-in person's credential. All of them check the same page grant.
+  const authz = app.container.resolve(authorizationToken);
   const agentRead = auth.required({ scopedKeys: true });
   const person = auth.required({ scopedKeys: false });
-  const authorize = [
-    app.container.resolve(authorizationToken).middleware(),
-    async (c: Context<AuthEnv & AuthorizationEnv>, next: Next) => {
-      await c.get('authz').require(access);
-      await next();
-    },
-  ] as const;
   /** One idempotent write under the caller's key: a retry after a lost response replays the first result. */
   const mutate = <T>(
     c: Context<AuthEnv & AuthorizationEnv>,
@@ -322,10 +310,10 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       operation,
       input,
       authorize: async () => {
-        await c.get('authz').require(access);
+        await c.get('authz').require(manage);
       },
       authorizeReplay: async () => {
-        await c.get('authz').require(access);
+        await c.get('authz').require(manage);
       },
       execute: (transaction) =>
         execute(
@@ -336,7 +324,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/',
     agentRead,
-    ...authorize,
+    authz.guard(read),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsList',
@@ -347,7 +335,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       }),
       summary: 'List projects',
       description:
-        'Requires ui-reference page access. Returns at most 100 projects (only `ids`, comma-separated, when given) whose name contains `q` and whose status equals `status`, ordered by ID or by `sort` (`name`, `dueDate` or `amount`) and `order`, with the matching total.',
+        'Requires uiReference/read. Returns at most 100 projects (only `ids`, comma-separated, when given) whose name contains `q` and whose status equals `status`, ordered by ID or by `sort` (`name`, `dueDate` or `amount`) and `order`, with the matching total.',
       responses: { 200: listResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('query', ListQuery),
@@ -361,7 +349,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/settings',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceSettingsGet',
@@ -369,7 +357,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
         'Page settings for the people who manage the example; the Agent has no use for them.',
       summary: 'Read the project settings',
       description:
-        'Requires ui-reference page access. Returns the defaults before the first save.',
+        'Requires uiReference/manage. Returns the defaults before the first save.',
       responses: { 200: dataResponse(Settings), ...apiErrorResponses },
     }),
     async (c) => c.json({ data: await service.settings() }),
@@ -377,13 +365,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.patch(
     '/settings',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceSettingsUpdate',
       summary: 'Update the project settings',
       description:
-        'Requires page access and an Idempotency-Key. Saves only the fields sent, so each settings card saves on its own.',
+        'Requires uiReference/manage and an Idempotency-Key. Saves only the fields sent, so each settings card saves on its own.',
       responses: { 200: dataResponse(Settings), ...apiErrorResponses },
     }),
     apiValidator('header', Header),
@@ -400,7 +388,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/overview',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceOverviewGet',
@@ -408,7 +396,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
         'The overview totals come from the project list, which the Agent can read.',
       summary: 'Read the project overview',
       description:
-        'Requires ui-reference page access. Returns project counts and amounts per status, task counts per status, and the five open projects due next.',
+        'Requires uiReference/manage. Returns project counts and amounts per status, task counts per status, and the five open projects due next.',
       responses: { 200: dataResponse(Overview), ...apiErrorResponses },
     }),
     async (c) => c.json({ data: await service.overview() }),
@@ -416,13 +404,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.post(
     '/batch',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsBatchUpdate',
       summary: 'Update several projects',
       description:
-        'Requires page access and an Idempotency-Key. Sets one field (`status` or `owner`) on 1–100 projects; projects removed meanwhile are returned in `missing`.',
+        'Requires uiReference/manage and an Idempotency-Key. Sets one field (`status` or `owner`) on 1–100 projects; projects removed meanwhile are returned in `missing`.',
       responses: { 200: dataResponse(BatchResult), ...apiErrorResponses },
     }),
     apiValidator('header', Header),
@@ -439,14 +427,14 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/drafts/current',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceDraftGet',
       'x-agent-read-opt-out': "The signed-in person's own wizard draft.",
       summary: "Read the caller's wizard draft",
       description:
-        "Requires ui-reference page access. Returns the caller's unfinished project wizard, or null.",
+        "Requires uiReference/manage. Returns the caller's unfinished project wizard, or null.",
       responses: { 200: dataResponse(Draft), ...apiErrorResponses },
     }),
     async (c) => c.json({ data: await service.draft(c.get('auth')!.user.id) }),
@@ -454,13 +442,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.put(
     '/drafts/current',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceDraftSave',
       summary: "Save the caller's wizard draft",
       description:
-        'Requires page access and an Idempotency-Key. Keeps the step and the values as they are, complete or not.',
+        'Requires uiReference/manage and an Idempotency-Key. Keeps the step and the values as they are, complete or not.',
       responses: { 200: dataResponse(Draft), ...apiErrorResponses },
     }),
     apiValidator('header', Header),
@@ -478,13 +466,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.delete(
     '/drafts/current',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceDraftDelete',
       summary: "Discard the caller's wizard draft",
       description:
-        'Requires ui-reference page access. Succeeds when there is no draft.',
+        'Requires uiReference/manage. Succeeds when there is no draft.',
       responses: { 200: dataResponse(z.null()), ...apiErrorResponses },
     }),
     async (c) => {
@@ -495,13 +483,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.post(
     '/drafts/current/complete',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceDraftComplete',
       summary: 'Create the project a wizard collected',
       description:
-        "Requires page access and an Idempotency-Key. Creates the project and removes the caller's draft in one transaction.",
+        "Requires uiReference/manage and an Idempotency-Key. Creates the project and removes the caller's draft in one transaction.",
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('header', Header),
@@ -519,7 +507,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/:id',
     agentRead,
-    ...authorize,
+    authz.guard(read),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsGet',
@@ -537,13 +525,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.post(
     '/',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsCreate',
       summary: 'Create a project',
       description:
-        'Requires page access and an Idempotency-Key. A project without a status or owner starts at the settings defaults; `fileIds` links uploaded files.',
+        'Requires uiReference/manage and an Idempotency-Key. A project without a status or owner starts at the settings defaults; `fileIds` links uploaded files.',
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('header', Header),
@@ -561,13 +549,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.patch(
     '/:id',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsUpdate',
       summary: 'Update a project',
       description:
-        'Requires page access and an Idempotency-Key. Changes the fields, not the status; `fileIds` replaces the linked uploads.',
+        'Requires uiReference/manage and an Idempotency-Key. Changes the fields, not the status; `fileIds` replaces the linked uploads.',
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -586,13 +574,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.post(
     '/:id/transitions',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsTransition',
       summary: "Change a project's status",
       description:
-        'Requires page access and an Idempotency-Key. Fires one transition of the status flow; a transition that does not start from the current status answers FAILED_PRECONDITION. Records the change in the history.',
+        'Requires uiReference/manage and an Idempotency-Key. Fires one transition of the status flow; a transition that does not start from the current status answers FAILED_PRECONDITION. Records the change in the history.',
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -615,7 +603,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/:id/history',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsHistory',
@@ -623,7 +611,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
         'Read with the project on its page; the Agent reads the project itself.',
       summary: "List a project's status changes",
       description:
-        'Requires ui-reference page access. Returns the latest 50 changes, newest first, each with who made it.',
+        'Requires uiReference/manage. Returns the latest 50 changes, newest first, each with who made it.',
       responses: {
         200: dataResponse(z.array(StatusChange)),
         ...apiErrorResponses,
@@ -636,7 +624,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/:id/files',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsFiles',
@@ -644,7 +632,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
         'File metadata for the project page; the Agent reads the project itself.',
       summary: "List a project's uploaded files",
       description:
-        'Requires ui-reference page access. Returns the files uploaded in its form, each with its content URL for previews and downloads.',
+        'Requires uiReference/manage. Returns the files uploaded in its form, each with its content URL for previews and downloads.',
       responses: {
         200: dataResponse(z.array(ProjectFile)),
         ...apiErrorResponses,
@@ -659,7 +647,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/:id/budget',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceBudgetGet',
@@ -667,7 +655,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
         'Budget lines are edited on their own page; the project carries the total the Agent reads.',
       summary: "Read a project's budget",
       description:
-        'Requires ui-reference page access. Returns the project, its budget lines in order and their total.',
+        'Requires uiReference/manage. Returns the project, its budget lines in order and their total.',
       responses: { 200: dataResponse(Budget), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -677,12 +665,12 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.put(
     '/:id/budget',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceBudgetSave',
       summary: "Replace a project's budget",
-      description: `Requires page access and an Idempotency-Key. Replaces every line (at most ${MAX_BUDGET_LINES}) and sets the project's amount to their total in one transaction.`,
+      description: `Requires uiReference/manage and an Idempotency-Key. Replaces every line (at most ${MAX_BUDGET_LINES}) and sets the project's amount to their total in one transaction.`,
       responses: { 200: dataResponse(Budget), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -701,7 +689,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/:id/attachments',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceAttachmentsList',
@@ -709,7 +697,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
         'Files the system attached, listed for the project page.',
       summary: "List a project's files",
       description:
-        'Requires ui-reference page access. Returns the files newest first, without their contents.',
+        'Requires uiReference/manage. Returns the files newest first, without their contents.',
       responses: {
         200: dataResponse(z.array(Attachment)),
         ...apiErrorResponses,
@@ -722,14 +710,14 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/:id/attachments/:attachmentId/file',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceAttachmentsFile',
       'x-agent-read-opt-out': 'Downloads a file for a signed-in person.',
       summary: 'Download a file',
       description:
-        'Requires ui-reference page access. Answers the file as an attachment.',
+        'Requires uiReference/manage. Answers the file as an attachment.',
       responses: {
         200: { description: 'The file.', content: { 'text/plain': {} } },
         ...apiErrorResponses,
@@ -750,7 +738,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.get(
     '/:id/exports',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceExportsList',
@@ -758,7 +746,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
         'Export jobs belong to the person who started them.',
       summary: "List a project's exports",
       description:
-        'Requires ui-reference page access. Returns the latest five exports, newest first.',
+        'Requires uiReference/manage. Returns the latest five exports, newest first.',
       responses: {
         200: dataResponse(z.array(ProjectExport)),
         ...apiErrorResponses,
@@ -771,13 +759,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   router.post(
     '/:id/exports',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceExportsCreate',
       summary: 'Export a project',
       description:
-        "Requires page access and an Idempotency-Key. Records a queued export and starts its background job; the CSV file joins the project's files when it completes.",
+        "Requires uiReference/manage and an Idempotency-Key. Records a queued export and starts its background job; the CSV file joins the project's files when it completes.",
       responses: { 200: dataResponse(ProjectExport), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -799,7 +787,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   tasks.get(
     '/',
     agentRead,
-    ...authorize,
+    authz.guard(read),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksList',
@@ -810,7 +798,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       }),
       summary: 'List tasks',
       description:
-        "Requires ui-reference page access. Returns at most 100 tasks whose title contains `q` and whose status equals `status`, most recently changed first, each with its project's name, and the matching total.",
+        "Requires uiReference/read. Returns at most 100 tasks whose title contains `q` and whose status equals `status`, most recently changed first, each with its project's name, and the matching total.",
       responses: { 200: listResponse(Task), ...apiErrorResponses },
     }),
     apiValidator('query', TaskListQuery),
@@ -819,14 +807,14 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   tasks.get(
     '/assignees',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksAssignees',
       'x-agent-read-opt-out':
         'Lists people for the assignee picker, which only a signed-in person uses.',
       summary: 'List the people a task can be assigned to',
-      description: `Requires ui-reference page access. Returns at most 20 enabled users holding the \`${ASSIGNEE_ROLE.key}\` role whose name contains \`q\`; an empty list when nobody holds it yet.`,
+      description: `Requires uiReference/manage. Returns at most 20 enabled users holding the \`${ASSIGNEE_ROLE.key}\` role whose name contains \`q\`; an empty list when nobody holds it yet.`,
       responses: {
         200: dataResponse(z.array(ProjectRef)),
         ...apiErrorResponses,
@@ -839,7 +827,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   tasks.get(
     '/:id',
     agentRead,
-    ...authorize,
+    authz.guard(read),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksGet',
@@ -858,13 +846,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   tasks.post(
     '/',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksCreate',
       summary: 'Create a task',
       description:
-        'Requires page access and an Idempotency-Key. The project must exist; a task without a status starts open.',
+        'Requires uiReference/manage and an Idempotency-Key. The project must exist; a task without a status starts open.',
       responses: { 200: dataResponse(Task), ...apiErrorResponses },
     }),
     apiValidator('header', Header),
@@ -884,13 +872,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   tasks.patch(
     '/:id',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksUpdate',
       summary: 'Update a task',
       description:
-        'Requires page access and an Idempotency-Key. The project must exist.',
+        'Requires uiReference/manage and an Idempotency-Key. The project must exist.',
       responses: { 200: dataResponse(Task), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -912,12 +900,12 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   tasks.post(
     '/:id/status',
     person,
-    ...authorize,
+    authz.guard(manage),
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksSetStatus',
       summary: "Change a task's status",
-      description: 'Requires page access and an Idempotency-Key.',
+      description: 'Requires uiReference/manage and an Idempotency-Key.',
       responses: { 200: dataResponse(Task), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -966,8 +954,8 @@ function withContentUrl(app: Application, row: ProjectFileRow) {
 }
 
 /**
- * Uploading project files: the file plugin's upload and delete actions on the file collection, behind the same page
- * grant. A file is linked to its project when the project form saves (`fileIds`). The content route under
+ * Uploading project files: the file plugin's upload and delete actions on the file collection, behind uiReference/manage.
+ * A file is linked to its project when the project form saves (`fileIds`). The content route under
  * `accessPath` is public to whoever holds a file's URL, the file plugin's documented contract.
  */
 const fileRoutes = defineFileRepositoryApiRoutes({
@@ -996,11 +984,7 @@ export const uiReferenceFileRoutes: readonly AppRouteContribution<Application>[]
           app.container
             .resolve(authenticationToken)
             .required({ scopedKeys: false }),
-          app.container.resolve(authorizationToken).middleware(),
-          async (c, next) => {
-            await c.get('authz').require(access);
-            await next();
-          },
+          app.container.resolve(authorizationToken).guard(manage),
         );
       for (const route of fileRoutes)
         if (route.scope === 'api')

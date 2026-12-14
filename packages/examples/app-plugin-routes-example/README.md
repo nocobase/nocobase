@@ -7,9 +7,7 @@ contributed by an application plugin:
   `GET /routes-example/root` with `defineRootRoutes()`;
 - `server/routes/api.ts` contributes authenticated
   `GET /api/routesExample`, answering `{ data }`, with `defineApiRoutes()`;
-- `client/routes.ts` contributes the authenticated `/routes-example` page with
-  `defineAppRoutes()`, the only Client route API: there is no separate settings
-  or dev surface;
+- `client/routes.ts` declares the business page with `defineAppRoutes()` and an independent settings entry with `defineSystemSettingsRoutes()` and `pageAccess('settings.routesExample')`.
 - `client/react-providers.ts` contributes a synchronous React Provider with
   `defineClientReactProviders`;
 - `client/components/` contains React Provider component implementations;
@@ -35,12 +33,14 @@ menu entry, as the App page in this example does. Pages with children must place
 Each entry page declares `authz`; nothing is inferred from the route name. Nested pages inherit it, and an entry page that omits it registers with a development warning and a default of `'unrestricted'` (root only) on protected pages or `'skip'` on guest and optional pages. The App page checks a page grant:
 
 ```ts
+import { defineAppRoutes, pageAccess } from '@nocobase/app-client/plugins';
+
 defineAppRoutes([
   {
     name: 'index',
     path: '/routes-example',
     auth: 'required',
-    authz: { resource: { type: 'page', id: 'index' }, action: 'access' },
+    authz: pageAccess('index'),
     componentLoader: () => import('./pages/routes-example-page.js'),
   },
 ]);
