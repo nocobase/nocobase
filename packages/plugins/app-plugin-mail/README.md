@@ -42,7 +42,7 @@ Other Server plugins may register custom providers through `mailProviderRegistry
 
 `MailClient` is the preferred integration with Mail's HTTP API. The [HTTP API reference](skills/nocobase-app-plugin-mail/references/http-api.md) lists the `/api/me/mail` and `/api/mail` paths, request and response shapes, error codes, permission resources, realtime event, OAuth callback, and Provider webhook contracts. OAuth callbacks and Provider webhooks are protocol endpoints rather than general application APIs. A running application also serves the `/api/mail` routes in its OpenAPI document, at `/api/swagger/docs` (Swagger UI) and `/api/swagger` (JSON), for a signed-in user or an API key.
 
-The command line uses the same actions as the HTTP routes. The Default template maps `mail.workspace/use`, `mail.workspace/send`, `mail.team/view`, `mail.team/process` and `mail.admin/read` in its CLI action gate. Personal settings and administrative writes stay off the command line.
+The command line uses the same actions as the HTTP routes. The Default template reads `mail.workspace/use`, `mail.workspace/send`, `mail.team/view`, `mail.team/process` and `mail.admin/read` from the authorization resource catalog. A run also needs the action in its agent configuration. Personal settings and administrative writes stay off the command line.
 
 Within a major version, existing public exports, required props, request fields, response meanings, error codes, permissions, and event semantics remain compatible. Additive fields and capabilities must be optional or safely ignored by older consumers. Removing or changing a public contract requires a new major version and a migration note.
 

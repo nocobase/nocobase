@@ -1,3 +1,5 @@
+import type { CredentialRoutePolicy } from '@nocobase/app-plugin-authentication';
+import { declaredRouteActionOf } from '@nocobase/app-server/router';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
 import type {
   AuthorizationTitle,
@@ -7,10 +9,17 @@ import type {
 import type { AgentActionOption } from '../../shared/agents.js';
 import type { I18nText } from '../../shared/i18n.js';
 import type { AgentActionCatalog } from '../core/agents/actions.js';
-import type {
-  ActionGate,
-  CallerGate,
-  CallerIdentity,
+import {
+  RUN_CREDENTIAL,
+  type RunCredentialData,
+} from '../cli/run-credential.js';
+import {
+  AGENTS_VIEW_ACTION,
+  RUN_SELF_ACTION,
+  isReadingAction,
+  type ActionGate,
+  type CallerGate,
+  type CallerIdentity,
 } from '../core/callers/index.js';
 
 /** A title as agents show it; a plain string is its own key, which the client shows when nothing translates it. */
@@ -94,6 +103,33 @@ export function businessActionGate(authz: AppAuthorization): ActionGate {
           .map((entry) => entry.option.key),
       );
     },
+  };
+}
+
+/**
+ * A run can call a route directly, without asking for a manifest. Limit it to its saved, grantable
+ * actions here. Never return true: authentication still checks the route's credential schemes and
+ * the route checks the waking user's current permissions and record scope.
+ */
+export function runActionPolicy(
+  authz: AppAuthorization,
+  services: { readonly actions: AgentActionCatalog; readonly gate: CallerGate },
+): CredentialRoutePolicy {
+  return (context, credential) => {
+    if (credential.type !== RUN_CREDENTIAL || services.gate.custom()) return;
+    const key = declaredRouteActionOf(context);
+    if (!key || key === RUN_SELF_ACTION || key === AGENTS_VIEW_ACTION) return;
+    const data = credential.data as RunCredentialData | undefined;
+    if (services.actions.provided() || !data?.agent?.actions?.includes(key))
+      return false;
+    if (data.run.run.parentRunId && !isReadingAction(key)) return false;
+    const separator = key.lastIndexOf('/');
+    if (separator < 1) return false;
+    const action = authz.resources.getAction(
+      key.slice(0, separator),
+      key.slice(separator + 1),
+    );
+    if (!action || action.humanOnly) return false;
   };
 }
 

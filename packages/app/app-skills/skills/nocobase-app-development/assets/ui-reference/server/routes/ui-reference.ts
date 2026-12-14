@@ -256,7 +256,7 @@ const access = {
   action: 'access',
 } as const;
 
-/** The business action the Agent's read commands name; `server/providers/cli-action-gate.ts` maps it to the page grant. */
+/** Register this resource action in the host application as described in the reference README. */
 const AGENT_READ_ACTION = 'uiReference/read';
 /** The list and detail reads keep the browser and API key callers and add the Agent's run token. */
 const agentReadSecurity: { [scheme: string]: string[] }[] = [

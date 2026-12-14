@@ -11,6 +11,12 @@ function: Agent configuration and runs
     "permission": true
   },
   {
+    "key": "agents.mail-access",
+    "title": "An operator lets an agent inspect mail settings",
+    "expected": "The agent can list and read the mail settings overview only while both the agent and the operator have read access. Removing the grant blocks a previously available command. The agent cannot retry an administrator’s mail job.",
+    "permission": true
+  },
+  {
     "key": "agents.diagnostics",
     "title": "An administrator configures an agent for read-only troubleshooting",
     "expected": "A new agent starts with no system permissions. Applying the preset and saving grants only low-risk reads. The agent cannot manage model services, runtimes, agents or prices, and the hidden actions list identifies those exclusions.",
