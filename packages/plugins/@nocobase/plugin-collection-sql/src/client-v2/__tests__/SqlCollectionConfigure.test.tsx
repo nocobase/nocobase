@@ -164,6 +164,18 @@ const fieldInterfaces = [
     },
   },
   {
+    name: 'datetime',
+    group: 'datetime',
+    title: 'Datetime',
+    default: { type: 'date', uiSchema: { 'x-component': 'DatePicker' } },
+  },
+  {
+    name: 'number',
+    group: 'basic',
+    title: 'Number',
+    default: { type: 'double', uiSchema: { 'x-component': 'InputNumber' } },
+  },
+  {
     name: 'checkbox',
     group: 'basic',
     title: 'Checkbox',
@@ -915,6 +927,43 @@ describe('SqlFieldsConfigureItem', () => {
     );
   });
 
+  it('allows changing an inferred date to text and keeps the selection on a new preview', async () => {
+    const { form } = renderConfigureItem(SqlFieldsConfigureItem, {
+      initialValues: {
+        [previewName]: { data: [{ code: '2024-01-02' }] },
+        fields: [],
+      },
+      registerNames: [previewName, 'fields'],
+    });
+
+    expect(await screen.findByText('Datetime')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
+    fireEvent.click(await screen.findByTitle('Input'));
+
+    const expected = { interface: 'input', type: 'string', uiSchema: { 'x-component': 'Input' } };
+    expect(form.getFieldValue(['fields', 0])).toMatchObject(expected);
+    await act(async () => {
+      form.setFieldValue(previewName, { data: [{ code: '2024-01-03', extra: true }] });
+    });
+    expect(await screen.findByText('extra')).toBeInTheDocument();
+    expect(form.getFieldValue(['fields', 0])).toMatchObject(expected);
+  });
+
+  it('keeps the interface choices restricted for a type supplied by the SQL preview', async () => {
+    renderConfigureItem(SqlFieldsConfigureItem, {
+      initialValues: {
+        [previewName]: { data: [{ code: '123' }], fields: { code: { type: 'string', interface: 'input' } } },
+        fields: [],
+      },
+      registerNames: [previewName, 'fields'],
+    });
+
+    expect(await screen.findByText('code')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
+    expect(await screen.findByTitle('Textarea')).toBeInTheDocument();
+    expect(screen.queryByTitle('Number')).not.toBeInTheDocument();
+  });
+
   it('shows all field interfaces when the SQL field type is unknown', async () => {
     renderConfigureItem(SqlFieldsConfigureItem, {
       initialValues: {
@@ -1106,6 +1155,38 @@ describe('SqlSyncFieldsDrawer', () => {
     );
     expect(reload).toHaveBeenCalled();
     expect(onSubmitted).toHaveBeenCalled();
+  });
+
+  it('submits a corrected numeric interface for a previously inferred date during sync', async () => {
+    const { api, setFields } = createApi({
+      execute: async () => ({ data: [{ amount: '48000.00' }], fields: { amount: {} } }),
+    });
+    renderSyncDrawer({
+      api,
+      collection: {
+        fields: [{ name: 'amount', interface: 'datetime', type: 'date', uiSchema: { title: 'Total' } }],
+      },
+    });
+
+    expect(await screen.findByText('48000.00')).toBeInTheDocument();
+    const row = screen.getByRole('row', { name: /amount/ });
+    fireEvent.mouseDown(within(row).getAllByRole('combobox')[1]);
+    fireEvent.click(await screen.findByTitle('Number'));
+    fireEvent.click(screen.getByText('t:Submit'));
+
+    await waitFor(() => expect(setFields).toHaveBeenCalled());
+    expect(setFields.mock.calls[0]?.[0]).toMatchObject({
+      values: {
+        fields: [
+          {
+            name: 'amount',
+            interface: 'number',
+            type: 'double',
+            uiSchema: { title: 'Total', 'x-component': 'InputNumber' },
+          },
+        ],
+      },
+    });
   });
 
   it('renders SQL sync errors in the fields panel', async () => {

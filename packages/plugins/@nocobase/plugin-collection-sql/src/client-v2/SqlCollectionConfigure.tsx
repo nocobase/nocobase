@@ -590,7 +590,7 @@ export function SqlFieldsConfigureItem(props: CollectionTemplateConfigureItemPro
     | undefined;
   const preview = useMemo(() => normalizeSqlPreviewResult(rawPreview), [rawPreview]);
   const watchedSources = Form.useWatch('sources', props.form);
-  const watchedFields = Form.useWatch('fields', props.form);
+  const watchedFields = Form.useWatch('fields', { form: props.form, preserve: true });
   const sources = useMemo(() => (Array.isArray(watchedSources) ? watchedSources : []), [watchedSources]);
   const fields = useMemo(() => (Array.isArray(watchedFields) ? watchedFields : []), [watchedFields]);
   const fieldOptions = useMemo(() => getFieldInterfaceOptions(manager), [manager]);
@@ -715,12 +715,20 @@ export function SqlFieldsConfigureItem(props: CollectionTemplateConfigureItemPro
           return <Tag>{compileLegacyTemplate(fieldInterface?.title || value, t)}</Tag>;
         }
 
+        // A type inferred from a sample value is only a default, even after the field has been saved.
+        const previewField = preview.fields?.[record.name];
+        const isInferred =
+          !previewField?.type &&
+          !previewField?.interface &&
+          Object.prototype.hasOwnProperty.call(preview.data?.[0] ?? {}, record.name);
+        const options = isInferred ? fieldOptions : getSqlFieldInterfaceOptions(fieldOptions, record.type);
+
         return (
           <Select
             allowClear
             popupMatchSelectWidth={false}
             style={{ width: '100%' }}
-            options={getSqlFieldInterfaceOptions(fieldOptions, record.type).map((group) => ({
+            options={options.map((group) => ({
               label: compileLegacyTemplate(group.label, t),
               options: group.options.map((option) => ({
                 value: option.value,
