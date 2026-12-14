@@ -49,31 +49,6 @@ const deDE: ConfigClientResource = {
     storeErrors:
       'Einige gespeicherte Werte konnten nicht verwendet werden: {{paths}}',
   },
-  groups: {
-    all: 'Alle Einstellungen',
-    general: 'Grundlagen und Darstellung',
-    apiLogging: 'API und Protokollierung',
-    authMessages: 'Konten und Nachrichten',
-    cluster: 'Cluster und Nebenläufigkeit',
-    other: 'Sonstiges',
-    bootstrap: 'Startinfrastruktur',
-    descriptions: {
-      general: 'Öffentliche Adresse, Standardsprache, Branding und Navigation',
-      apiLogging: 'Anfragelimits, Zeitüberschreitungen und Protokollstufen',
-      authMessages:
-        'Anmeldemethoden, Sitzungen, Absender und Benachrichtigungskanäle',
-      cluster:
-        'Job-Backends, Sperren und Konfigurationssynchronisierung zwischen Instanzen',
-      other: 'Einstellungen anderer Plugins, nach Pfad angezeigt',
-      bootstrap:
-        'Beim Start geladen; ändern Sie sie in config.yml oder über Umgebungsvariablen',
-      bootstrapCollapsed:
-        'Datenbank, Schlüssel, Ports und andere beim Start geladene Einstellungen; zum Anzeigen klicken',
-    },
-    count_one: '{{count}} Eintrag',
-    count_other: '{{count}} Einträge',
-    bootstrapReadOnly: 'Schreibgeschützt',
-  },
   filters: {
     search: 'Nach Name, Pfad, Beschreibung oder Umgebungsvariable suchen…',
     clear: 'Leeren',
@@ -282,7 +257,277 @@ const deDE: ConfigClientResource = {
     },
     none: 'Keine',
   },
+  categories: {
+    app: 'App und Erscheinungsbild',
+    business: 'Geschäft und Integrationen',
+    security: 'Konten und Sicherheit',
+    runtime: 'API und Cluster',
+    extensions: 'Erweiterungen',
+    bootstrap: 'Startinfrastruktur',
+  },
+  sections: {
+    client: {
+      title: 'Oberfläche und Erscheinungsbild',
+      description: 'Marke, Logos, Farbschema, Design und Navigationslayout',
+    },
+    app: {
+      title: 'Anwendung',
+      description: 'Öffentlicher Ursprung, Basispfad und Anwendungskennung',
+    },
+    i18n: {
+      title: 'Sprachen',
+      description: 'Die Standardsprache der Oberfläche für neue Besucher',
+    },
+    spa: {
+      title: 'Single-Page-App',
+      description: 'Von wo die Browser-Anwendung ausgeliefert wird',
+    },
+    mail: {
+      title: 'Postfächer',
+      description:
+        'Mailanbieter für persönliche und Team-Postfächer sowie Mail-Synchronisierung',
+    },
+    drive: {
+      title: 'Dateispeicher',
+      description: 'Speicherdatenträger und Standarddatenträger für Uploads',
+    },
+    mailers: {
+      title: 'System-Absender',
+      description:
+        'Absender für Passwortzurücksetzungen, Einladungen und andere Systemmails',
+    },
+    notification: {
+      title: 'Benachrichtigungskanäle',
+      description: 'E-Mail-, SMS- und Webhook-Kanäle für Benachrichtigungen',
+    },
+    agents: {
+      title: 'KI-Agenten',
+      description: 'Agentenläufe, Unterhaltungen und Runner',
+    },
+    push: {
+      title: 'Browser-Push',
+      description: 'Kontakt und Schlüssel für Browser-Push-Benachrichtigungen',
+    },
+    auth: {
+      title: 'Authentifizierung',
+      description: 'Anmeldemethoden, Registrierung und Passwortzurücksetzung',
+    },
+    session: {
+      title: 'Sitzungen',
+      description: 'Sitzungsspeicher, Lebensdauer und Cookies',
+    },
+    users: {
+      title: 'Benutzer',
+      description: 'Der erste Administrator und Benutzervorgaben',
+    },
+    authorization: {
+      title: 'Berechtigungen',
+      description: 'Vorgaben für Rollen und Zugriffskontrolle',
+    },
+    sso: {
+      title: 'Single Sign-on',
+      description: 'Der Identitätsanbieter für verbundene Anwendungen',
+    },
+    platform: {
+      title: 'Plattform-Anmeldung',
+      description: 'Anmeldung über die Hauptanwendung',
+    },
+    api: {
+      title: 'API und Limits',
+      description: 'Body-Größe, Zeitlimits und Anfragelimits von /api',
+    },
+    logging: {
+      title: 'Protokollierung',
+      description: 'Log-Level, Dateien und Konsolenausgabe',
+    },
+    audit: {
+      title: 'Audit-Log',
+      description: 'Welche Ereignisse aufgezeichnet werden',
+    },
+    jobs: {
+      title: 'Hintergrundjobs',
+      description: 'Job-Backends und das Standard-Backend',
+    },
+    caching: {
+      title: 'Cache',
+      description: 'Cache-Anbieter und der Standardanbieter',
+    },
+    concurrency: {
+      title: 'Sperren',
+      description: 'Sperr-Backends; der Standard lässt sich online umschalten',
+    },
+    queue: {
+      title: 'Warteschlangen',
+      description: 'Warteschlangen-Backends und das Standard-Backend',
+    },
+    messageBroker: {
+      title: 'Message Broker',
+      description: 'Backends, über die Instanzen Nachrichten austauschen',
+    },
+    scheduler: {
+      title: 'Planer',
+      description: 'Geplante Aufgaben und ihr Job-Backend',
+    },
+    realtime: {
+      title: 'Echtzeit',
+      description: 'Echtzeitverbindungen zum Browser',
+    },
+    backup: {
+      title: 'Sicherung',
+      description: 'Speicher, Verbindungen und Werkzeuge der Sicherung',
+    },
+    database: {
+      title: 'Datenbank',
+      description: 'Datenbankverbindungen, beim Start geladen',
+    },
+    server: { title: 'Server', description: 'Host, Port und Startausgabe' },
+    secrets: {
+      title: 'Geheimnisschlüssel',
+      description: 'Hauptschlüssel für verschlüsselte Werte',
+    },
+    config: {
+      title: 'Konfigurationsspeicher',
+      description:
+        'Wo Online-Änderungen gespeichert werden und wie Instanzen synchronisieren',
+    },
+    snowflake: {
+      title: 'ID-Erzeugung',
+      description: 'Snowflake-Worker und Epoche',
+    },
+  },
+  entryGroups: {
+    mailProviders: 'Mailanbieter',
+    notificationChannels: 'Kanäle',
+    driveDisks: 'Datenträger',
+    sessionStores: 'Sitzungsspeicher',
+    concurrencyBackends: 'Sperr-Backends',
+    jobsBackends: 'Job-Backends',
+    queueBackends: 'Warteschlangen-Backends',
+    messageBrokerBackends: 'Broker-Backends',
+    cachingProviders: 'Cache-Anbieter',
+    databaseConnections: 'Verbindungen',
+  },
+  variants: { email: 'E-Mail', sms: 'SMS', fs: 'Lokaler Datenträger' },
+  sectionNav: {
+    label: 'Konfigurationsbereiche',
+    all: 'Alle Bereiche',
+    sections: 'Bereiche: {{count}}',
+    select: 'Bereich',
+    unsaved: 'Ungespeicherte Änderungen',
+    status: {
+      editable: 'Enthält änderbare Einstellungen',
+      pending: 'Wartet auf Neustart',
+      readOnly: 'Schreibgeschützt',
+    },
+  },
+  panel: {
+    open: '{{section}} öffnen',
+    editable: 'Online änderbar',
+    readOnly: 'Schreibgeschützt',
+    empty: 'Dieser Bereich hat keine Einstellungen.',
+  },
+  entries: {
+    count: 'Einträge: {{count}}',
+    add: 'Hinzufügen',
+    readOnly: 'Schreibgeschützt · config.yml',
+    empty: 'Keine Einträge.',
+    emptyWritable:
+      'Noch keine Einträge. Fügen Sie einen hinzu, um ihn zu nutzen.',
+    currentDefault: 'Aktueller Standard',
+    protected: 'Integriert, geschützt',
+    removing: 'Nach Neustart entfernt',
+    removingNote:
+      'Dieser Eintrag wurde aus dem Speicher entfernt und verschwindet nach dem Neustart der Instanzen.',
+    view: 'Anzeigen',
+    edit: 'Bearbeiten',
+    remove: 'Löschen',
+    restore: 'Auf Standard zurücksetzen',
+    unknownVariant: 'Unbekannter Typ',
+    missing: 'Dieser Eintrag ist nicht mehr aufgeführt.',
+    locks: {
+      protected: {
+        title: 'Integriert und geschützt',
+        description:
+          'Die Anwendung ist auf diesen Eintrag angewiesen, daher kann er online weder geändert noch gelöscht werden.',
+      },
+      notWritable: {
+        title: 'In config.yml verwaltet',
+        description:
+          'Diese Einträge gehören zur Bereitstellung. Ändern Sie sie in config.yml oder Umgebungsvariablen und starten Sie neu.',
+      },
+      bootstrap: {
+        title: 'Beim Start geladen',
+        description:
+          'Die Anwendung liest sie vor dem Konfigurationsspeicher. Ändern Sie sie in config.yml oder Umgebungsvariablen und starten Sie neu.',
+      },
+      locked: {
+        title: 'Von der Bereitstellung gesperrt',
+        description:
+          'Die Bereitstellung sperrt diese Gruppe, daher kann sie online nicht geändert werden.',
+      },
+      noPermission: {
+        title: 'Nur Ansicht',
+        description:
+          'Zum Ändern von Einträgen ist die Berechtigung „Anwendungskonfiguration · Ändern“ nötig.',
+      },
+      storeDisabled: {
+        title: 'Der Konfigurationsspeicher ist aus',
+        description:
+          'Schalten Sie den Speicher mit config.store.type: database ein, um Einträge online zu ändern.',
+      },
+    },
+    conflict:
+      'Jemand anderes hat die Konfiguration zuerst gespeichert. Schließen Sie diesen Dialog, aktualisieren Sie und versuchen Sie es erneut.',
+    removeTitle: '{{name}} löschen',
+    restoreTitle: '{{name}} auf Standard zurücksetzen',
+    removeNote:
+      'Der Eintrag wird aus dem Speicher gelöscht und verschwindet nach dem Neustart der Instanzen.',
+    restoreNote:
+      'Die Online-Änderungen werden entfernt; nach einem Neustart verwendet der Eintrag wieder seinen Wert aus {{source}}.',
+    addTitle: 'Zu {{group}} hinzufügen',
+    editTitle: '{{name}} bearbeiten',
+    writesTo:
+      'Nach einem Probelauf als ein Eintrag unter {{path}} gespeichert.',
+    sealed: {
+      title: 'Geheimnisschlüssel sind nicht gesetzt',
+      description:
+        'Dieser Typ speichert Geheimnisse, die secrets.keys in config.yml (oder SECRETS_KEYS) benötigen. Typen und Einstellungen ohne neues Geheimnis lassen sich weiterhin speichern.',
+    },
+    variant: 'Typ',
+    replaceNote: 'Ein Typwechsel ersetzt den ganzen Eintrag.',
+    advanced: 'Erweiterte Optionen ({{count}})',
+    dryRunNote:
+      'Mit einem Probelauf geprüft und dann in Speicherrevision #{{revision}} gespeichert.',
+    save: 'Prüfen und speichern',
+    name: 'Name',
+    nameHint:
+      'Buchstaben, Ziffern, - und _, beginnend mit einem Buchstaben. Der Name kann später nicht geändert werden.',
+    nameErrors: {
+      required: 'Geben Sie einen Namen ein.',
+      pattern:
+        'Verwenden Sie Buchstaben, Ziffern, - und _, beginnend mit einem Buchstaben.',
+      reserved: 'Dieser Name ist reserviert.',
+      exists: 'Ein Eintrag mit diesem Namen existiert bereits.',
+    },
+    errors: {
+      required: 'Erforderlich.',
+      number: 'Geben Sie eine Zahl ein.',
+      json: 'Geben Sie gültiges JSON ein.',
+      sealed:
+        'Kann erst gespeichert werden, wenn Geheimnisschlüssel gesetzt sind.',
+    },
+    secretKeep: 'Verschlüsselt gespeichert · leer lassen zum Beibehalten',
+    mapPlaceholder: 'JSON-Objekt, etwa {"name": {...}}',
+  },
   catalog: {
+    mailersDefault: {
+      title: 'Standardabsender',
+      description: 'Der Absender von Systemmails, wenn keiner angegeben ist.',
+    },
+    driveDefault: {
+      title: 'Standarddatenträger',
+      description: 'Der Datenträger, auf dem neue Uploads gespeichert werden.',
+    },
     publicOrigin: {
       title: 'Öffentlicher Ursprung',
       description:

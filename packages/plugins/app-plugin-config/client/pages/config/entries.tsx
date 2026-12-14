@@ -1,0 +1,993 @@
+/**
+ * Named entries (`mail.providers.<name>`, `drive.disks.<name>`, `jobs.backends.<name>` …): one card per group with a
+ * row per entry, and one dialog that adds, edits, replaces, removes or only shows an entry. A group the caller cannot
+ * change online, or a protected entry, gets the same card and dialog without the editing actions.
+ */
+import type {
+  ConfigEntryDialogProps,
+  ConfigNamedEntriesCardProps,
+  ConfigNamedEntryGroupView,
+  ConfigVariantFormProps,
+} from '@nocobase/app-client/config';
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  KeyRound,
+  Lock,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
+import {
+  Suspense,
+  useId,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+
+import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import { Input } from '#components/ui/input';
+import { Spinner } from '#components/ui/spinner';
+import { Switch } from '#components/ui/switch';
+
+import { readFailure, type ConfigApiFailure } from '../../lib/api.js';
+import { formatValue } from '../../lib/format.js';
+import {
+  buildEntryValue,
+  defaultSummary,
+  fieldErrorsOf,
+  formFields,
+  initialValues,
+  inputOf,
+  nameError,
+  storedSecrets,
+  type FormField,
+  type FormValues,
+} from './entry-form.js';
+import { buildEntries, entryNames, type NamedEntry } from './model.js';
+import { groupTitle, lazyComponent, variantTitle } from './labels.js';
+import { useConfigShell, type ConfigShell } from './shell.js';
+
+const selectClass =
+  'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30';
+
+const amber = 'border-amber-500/40 text-amber-700 dark:text-amber-400';
+
+/** Why an entry is shown read-only, or `undefined` when the caller may change it. */
+function lockOf(
+  shell: ConfigShell,
+  group: ConfigNamedEntryGroupView,
+  entry: NamedEntry | undefined,
+): string | undefined {
+  if (entry?.protected) return 'protected';
+  if (!group.writable) return group.readonlyReason ?? 'notWritable';
+  if (!shell.canEdit) return shell.lockedReason;
+  return undefined;
+}
+
+export function NamedEntriesCard({
+  group,
+  entryNames: only,
+}: ConfigNamedEntriesCardProps): ReactElement {
+  const shell = useConfigShell();
+  const { t, items, meta } = shell;
+  const [dialog, setDialog] = useState<{
+    readonly mode: ConfigEntryDialogProps['mode'];
+    readonly name?: string;
+  }>();
+  const all = useMemo(() => buildEntries(group, items), [group, items]);
+  const entries = only ? all.filter((entry) => only.includes(entry.name)) : all;
+  const groupLock = lockOf(shell, group, undefined);
+  const defaultItem = shell.byPath.get(`${group.section}.default`);
+  const currentDefault =
+    defaultItem &&
+    meta.namedEntries.filter((other) => other.section === group.section)
+      .length === 1
+      ? (defaultItem.pendingValue ?? defaultItem.value)
+      : undefined;
+  return (
+    <section
+      data-group={group.path}
+      aria-label={groupTitle(shell, group)}
+      className='overflow-hidden rounded-lg border'
+    >
+      <header className='flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2 sm:px-4'>
+        <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+          <h3 className='text-sm font-semibold'>{groupTitle(shell, group)}</h3>
+          <code className='rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground'>
+            {group.path}.*
+          </code>
+          <Badge variant='outline' className='text-muted-foreground'>
+            {t('entries.count', { count: all.length })}
+          </Badge>
+          {group.apply !== 'live' && (
+            <Badge variant='outline' className='text-muted-foreground'>
+              {group.apply === 'restart-all'
+                ? t('item.needsRestartAll')
+                : t('item.needsRestart')}
+            </Badge>
+          )}
+          {groupLock && (
+            <Badge variant='outline' className='text-muted-foreground'>
+              <Lock aria-hidden />
+              {t('entries.readOnly')}
+            </Badge>
+          )}
+        </div>
+        {!groupLock && (
+          <Button
+            type='button'
+            size='sm'
+            onClick={() => setDialog({ mode: 'add' })}
+          >
+            <Plus aria-hidden />
+            {t('entries.add')}
+          </Button>
+        )}
+      </header>
+      {entries.length === 0 ? (
+        <p className='px-3 py-6 text-center text-sm text-muted-foreground sm:px-4'>
+          {groupLock ? t('entries.empty') : t('entries.emptyWritable')}
+        </p>
+      ) : (
+        <ul>
+          {entries.map((entry) => (
+            <EntryRow
+              key={entry.name}
+              entry={entry}
+              isDefault={currentDefault === entry.name}
+              onOpen={(mode) => setDialog({ mode, name: entry.name })}
+            />
+          ))}
+        </ul>
+      )}
+      <EntryDialog
+        group={group}
+        mode={dialog?.mode ?? 'view'}
+        {...(dialog?.name !== undefined ? { name: dialog.name } : {})}
+        open={dialog !== undefined}
+        onOpenChange={(open) => !open && setDialog(undefined)}
+      />
+    </section>
+  );
+}
+
+function EntryRow({
+  entry,
+  isDefault,
+  onOpen,
+}: {
+  readonly entry: NamedEntry;
+  readonly isDefault: boolean;
+  readonly onOpen: (mode: ConfigEntryDialogProps['mode']) => void;
+}): ReactElement {
+  const shell = useConfigShell();
+  const { t } = shell;
+  const { group } = entry;
+  const lock = lockOf(shell, group, entry);
+  const registration =
+    entry.variant !== undefined
+      ? shell.registry.variants.get(group.path, entry.variant)
+      : undefined;
+  const summary =
+    registration?.summarize?.({
+      path: entry.path,
+      name: entry.name,
+      variant: entry.variant,
+      values: entry.values,
+    }) ??
+    defaultSummary(
+      entry,
+      entry.variant !== undefined ? group.variants[entry.variant] : undefined,
+    );
+  // Only a stored entry can be removed; one in config.yml returns to it, a built-in one stays.
+  const removable = !lock && entry.stored && !entry.removing;
+  return (
+    <li
+      data-entry={entry.path}
+      className='flex flex-col gap-2 border-b px-3 py-2.5 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:px-4'
+    >
+      <div className='min-w-0 space-y-1'>
+        <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+          <span
+            className={`font-mono text-sm font-semibold ${entry.removing ? 'text-muted-foreground line-through' : ''}`}
+          >
+            {entry.name}
+          </span>
+          <Badge variant='outline'>
+            {variantTitle(shell, group, entry.variant)}
+          </Badge>
+          {isDefault && (
+            <Badge variant='secondary'>{t('entries.currentDefault')}</Badge>
+          )}
+          {entry.protected ? (
+            <Badge variant='outline' className='text-muted-foreground'>
+              <Lock aria-hidden />
+              {t('entries.protected')}
+            </Badge>
+          ) : entry.stored ? (
+            <Badge variant='secondary'>{t('item.source.store')}</Badge>
+          ) : entry.baseSourceName ? (
+            <Badge variant='outline'>{entry.baseSourceName}</Badge>
+          ) : (
+            <Badge variant='outline' className='text-muted-foreground'>
+              {t('item.source.defaults')}
+            </Badge>
+          )}
+          {entry.removing ? (
+            <Badge variant='outline' className={amber}>
+              {t('entries.removing')}
+            </Badge>
+          ) : (
+            entry.pending && (
+              <Badge variant='outline' className={amber}>
+                {t('item.pendingRestart')}
+              </Badge>
+            )
+          )}
+        </div>
+        {summary && (
+          <p className='font-mono text-xs break-all text-muted-foreground'>
+            {summary}
+          </p>
+        )}
+      </div>
+      <div className='flex shrink-0 flex-wrap gap-1.5 self-end sm:self-auto'>
+        {lock || entry.removing ? (
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() => onOpen('view')}
+          >
+            <Eye aria-hidden />
+            {t('entries.view')}
+          </Button>
+        ) : (
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() => onOpen('edit')}
+          >
+            <Pencil aria-hidden />
+            {t('entries.edit')}
+          </Button>
+        )}
+        {removable && (
+          <Button
+            type='button'
+            size='sm'
+            variant={entry.hasBase ? 'outline' : 'destructive'}
+            onClick={() => onOpen('remove')}
+          >
+            {entry.hasBase ? <RotateCcw aria-hidden /> : <Trash2 aria-hidden />}
+            {entry.hasBase ? t('entries.restore') : t('entries.remove')}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** Adds, edits, removes or shows one entry; edits and removals are checked with a dry run before they are written. */
+export function EntryDialog({
+  group,
+  name,
+  mode,
+  open,
+  onOpenChange,
+}: ConfigEntryDialogProps): ReactElement {
+  const shell = useConfigShell();
+  const entry = useMemo(
+    () =>
+      name === undefined
+        ? undefined
+        : buildEntries(group, shell.items).find(
+            (candidate) => candidate.name === name,
+          ),
+    [group, name, shell.items],
+  );
+  const lock = lockOf(shell, group, entry);
+  // A dialog asked to change what the caller cannot change shows it instead.
+  const effective =
+    mode === 'add' || mode === 'edit' || mode === 'remove'
+      ? lock || (mode !== 'add' && !entry)
+        ? 'view'
+        : mode
+      : 'view';
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open && (
+        <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-2xl'>
+          {effective === 'view' ? (
+            <EntryView
+              group={group}
+              entry={entry}
+              name={name}
+              lock={lock}
+              onClose={() => onOpenChange(false)}
+            />
+          ) : effective === 'remove' ? (
+            <EntryRemove entry={entry!} onClose={() => onOpenChange(false)} />
+          ) : (
+            <EntryForm
+              group={group}
+              entry={effective === 'edit' ? entry : undefined}
+              onClose={() => onOpenChange(false)}
+            />
+          )}
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}
+
+function EntryView({
+  group,
+  entry,
+  name,
+  lock,
+  onClose,
+}: {
+  readonly group: ConfigNamedEntryGroupView;
+  readonly entry: NamedEntry | undefined;
+  readonly name: string | undefined;
+  readonly lock: string | undefined;
+  readonly onClose: () => void;
+}): ReactElement {
+  const shell = useConfigShell();
+  const { t } = shell;
+  const path = entry?.path ?? `${group.path}.${name ?? ''}`;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className='flex flex-wrap items-center gap-2'>
+          {groupTitle(shell, group)} · {name}
+          {lock && (
+            <Badge variant='outline' className='text-muted-foreground'>
+              <Lock aria-hidden />
+              {t('entries.readOnly')}
+            </Badge>
+          )}
+        </DialogTitle>
+        <DialogDescription className='font-mono text-xs break-all'>
+          {path}
+        </DialogDescription>
+      </DialogHeader>
+      {lock && (
+        <Alert>
+          <Lock aria-hidden />
+          <AlertTitle>{t(`entries.locks.${lockKey(lock)}.title`)}</AlertTitle>
+          <AlertDescription>
+            {t(`entries.locks.${lockKey(lock)}.description`)}
+          </AlertDescription>
+        </Alert>
+      )}
+      {entry?.removing && (
+        <Alert className='border-amber-500/40'>
+          <AlertTriangle aria-hidden />
+          <AlertDescription>{t('entries.removingNote')}</AlertDescription>
+        </Alert>
+      )}
+      {entry ? (
+        <dl className='divide-y rounded-lg border text-sm'>
+          {entry.leaves.map((leaf) => (
+            <div
+              key={leaf.path}
+              className='grid gap-1 px-3 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-3'
+            >
+              <dt className='font-mono text-xs break-all text-muted-foreground'>
+                {leaf.path.slice(entry.path.length + 1) || entry.name}
+              </dt>
+              <dd className='font-mono text-xs break-all'>
+                {formatValue(
+                  leaf.pendingValue !== undefined
+                    ? leaf.pendingValue
+                    : leaf.value,
+                  leaf.secret,
+                  t,
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className='text-sm text-muted-foreground'>{t('entries.missing')}</p>
+      )}
+      <div className='space-y-1'>
+        <p className='text-xs font-medium'>{t('item.provenance.cli')}</p>
+        <code className='block rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all'>
+          {`nocobase config get ${path} --explain`}
+        </code>
+      </div>
+      <DialogFooter>
+        <Button type='button' variant='outline' onClick={onClose}>
+          {t('common.close')}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+const LOCKS = new Set([
+  'protected',
+  'notWritable',
+  'bootstrap',
+  'locked',
+  'noPermission',
+  'storeDisabled',
+]);
+const lockKey = (lock: string) => (LOCKS.has(lock) ? lock : 'notWritable');
+
+/** Sends `changes` as a dry run, then for real; reports the refusal by field. */
+function useEntryCommit(entryPath: string, onDone: () => void) {
+  const shell = useConfigShell();
+  const [busy, setBusy] = useState<'checking' | 'saving'>();
+  const [failure, setFailure] = useState<ConfigApiFailure>();
+  const submit = async (
+    changes: Parameters<ConfigShell['onCommit']>[0],
+  ): Promise<void> => {
+    setFailure(undefined);
+    try {
+      setBusy('checking');
+      await shell.onCommit(changes, { dryRun: true });
+      setBusy('saving');
+      await shell.onCommit(changes);
+      onDone();
+    } catch (error) {
+      setFailure(readFailure(error));
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  const errors = failure
+    ? fieldErrorsOf(entryPath, failure.paths)
+    : { fields: {}, other: [] };
+  return { busy, failure, errors, submit };
+}
+
+function FailureNote({
+  failure,
+  other,
+}: {
+  readonly failure: ConfigApiFailure | undefined;
+  readonly other: readonly string[];
+}): ReactNode {
+  const { t } = useConfigShell();
+  if (!failure) return null;
+  const conflict = failure.reason === 'CONFIG_REVISION_CONFLICT';
+  return (
+    <Alert variant='destructive' role='alert'>
+      <AlertTriangle aria-hidden />
+      <AlertTitle>
+        {conflict
+          ? t('entries.conflict')
+          : failure.paths.length
+            ? t('save.invalid')
+            : t('save.failed')}
+      </AlertTitle>
+      {(other.length > 0 || failure.hint) && (
+        <AlertDescription>
+          {other.length > 0 && (
+            <ul className='list-disc pl-4'>
+              {other.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          )}
+          {failure.hint && <p>{failure.hint}</p>}
+        </AlertDescription>
+      )}
+    </Alert>
+  );
+}
+
+function EntryRemove({
+  entry,
+  onClose,
+}: {
+  readonly entry: NamedEntry;
+  readonly onClose: () => void;
+}): ReactElement {
+  const shell = useConfigShell();
+  const { t } = shell;
+  const { busy, failure, errors, submit } = useEntryCommit(entry.path, onClose);
+  const restore = entry.hasBase;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {restore
+            ? t('entries.restoreTitle', { name: entry.name })
+            : t('entries.removeTitle', { name: entry.name })}
+        </DialogTitle>
+        <DialogDescription className='font-mono text-xs break-all'>
+          {entry.path}
+        </DialogDescription>
+      </DialogHeader>
+      <p className='text-sm'>
+        {restore
+          ? t('entries.restoreNote', {
+              source: entry.baseSourceName ?? t('item.builtIn'),
+            })
+          : t('entries.removeNote')}
+      </p>
+      <FailureNote failure={failure} other={errors.other} />
+      <DialogFooter>
+        <Button type='button' variant='outline' onClick={onClose}>
+          {t('restart.cancel')}
+        </Button>
+        <Button
+          type='button'
+          variant={restore ? 'default' : 'destructive'}
+          disabled={busy !== undefined}
+          onClick={() => void submit([{ op: 'unset', path: entry.path }])}
+        >
+          {busy ? (
+            <Spinner />
+          ) : restore ? (
+            <RotateCcw aria-hidden />
+          ) : (
+            <Trash2 aria-hidden />
+          )}
+          {busy === 'checking'
+            ? t('draft.checking')
+            : busy === 'saving'
+              ? t('save.saving')
+              : restore
+                ? t('entries.restore')
+                : t('entries.remove')}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function EntryForm({
+  group,
+  entry,
+  onClose,
+}: {
+  readonly group: ConfigNamedEntryGroupView;
+  readonly entry: NamedEntry | undefined;
+  readonly onClose: () => void;
+}): ReactElement {
+  const shell = useConfigShell();
+  const { t, meta } = shell;
+  const variants = Object.keys(group.variants);
+  const startVariant =
+    entry?.variant !== undefined && group.variants[entry.variant]
+      ? entry.variant
+      : (variants[0] ?? '');
+  const [variant, setVariant] = useState(startVariant);
+  const [name, setName] = useState(entry?.name ?? '');
+  const [touched, setTouched] = useState(false);
+  const fields = useMemo(
+    () => formFields(group.variants[variant]),
+    [group, variant],
+  );
+  const [values, setValues] = useState<FormValues>(() =>
+    initialValues(fields, entry, variant),
+  );
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const entryPath = `${group.path}.${entry?.name ?? name}`;
+  const { busy, failure, errors, submit } = useEntryCommit(entryPath, onClose);
+  const registration = shell.registry.variants.get(group.path, variant);
+  const Custom = registration?.component
+    ? registration.component
+    : registration?.lazy
+      ? lazyComponent(registration.lazy)
+      : undefined;
+  const sealed = meta.status.store.sealed;
+  const existing = useMemo(
+    () => buildEntries(group, shell.items).map((candidate) => candidate.name),
+    [group, shell.items],
+  );
+  const naming = entry ? undefined : nameError(group, name, existing);
+  const built = buildEntryValue({
+    group,
+    variant,
+    fields,
+    values,
+    entry,
+    sealed,
+  });
+  const kept = storedSecrets(entry, variant);
+  const hasErrors =
+    Object.keys(built.errors).length > 0 || naming !== undefined;
+  const switchVariant = (next: string) => {
+    setVariant(next);
+    setValues(initialValues(formFields(group.variants[next]), entry, next));
+  };
+  const save = () => {
+    setTouched(true);
+    if (hasErrors) return;
+    void submit([{ op: 'set', path: entryPath, value: built.value }]);
+  };
+  const fieldError = (path: string): string | undefined => {
+    const own = built.errors[path];
+    if (own === 'sealed') return t('entries.errors.sealed');
+    if (touched && own) return t(`entries.errors.${own}`);
+    for (const [errorPath, message] of Object.entries(errors.fields))
+      if (inputOf(fields, errorPath) === path) return message;
+    return undefined;
+  };
+  const basic = fields.filter((field) => !field.advanced);
+  const advanced = fields.filter((field) => field.advanced);
+  const renderField = (field: FormField) => (
+    <EntryField
+      key={field.path}
+      group={group}
+      variant={variant}
+      field={field}
+      entryPath={entryPath}
+      value={values[field.path]}
+      keepsSecret={kept.has(field.path)}
+      error={fieldError(field.path)}
+      onChange={(next) =>
+        setValues((previous) => ({ ...previous, [field.path]: next }))
+      }
+    />
+  );
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {entry
+            ? t('entries.editTitle', { name: entry.name })
+            : t('entries.addTitle', { group: groupTitle(shell, group) })}
+        </DialogTitle>
+        <DialogDescription>
+          {t('entries.writesTo', { path: `${group.path}.<name>` })}
+        </DialogDescription>
+      </DialogHeader>
+      {!sealed && group.variants[variant]?.hasSecret && (
+        <Alert className='border-amber-500/40' role='alert'>
+          <KeyRound aria-hidden />
+          <AlertTitle>{t('entries.sealed.title')}</AlertTitle>
+          <AlertDescription>{t('entries.sealed.description')}</AlertDescription>
+        </Alert>
+      )}
+      {entry ? null : (
+        <NameInput
+          value={name}
+          error={touched || name ? naming : undefined}
+          onChange={setName}
+        />
+      )}
+      {variants.length > 1 || !entry ? (
+        <fieldset className='space-y-1.5'>
+          <legend className='mb-1.5 text-sm font-medium'>
+            {t('entries.variant')}{' '}
+            <code className='rounded bg-muted px-1 font-mono text-xs text-muted-foreground'>
+              {group.discriminator}
+            </code>
+          </legend>
+          <div className='grid gap-2 sm:grid-cols-3'>
+            {variants.map((option) => {
+              const registered = shell.registry.variants.get(
+                group.path,
+                option,
+              );
+              const description = shell.text(registered?.description);
+              return (
+                <button
+                  key={option}
+                  type='button'
+                  aria-pressed={variant === option}
+                  onClick={() => variant !== option && switchVariant(option)}
+                  className={`rounded-lg border px-3 py-2 text-left transition-colors ${
+                    variant === option
+                      ? 'border-primary bg-primary/5'
+                      : 'hover:bg-muted/50'
+                  }`}
+                >
+                  <span className='block text-sm font-medium'>
+                    {variantTitle(shell, group, option)}
+                  </span>
+                  <span className='block font-mono text-xs text-muted-foreground'>
+                    {description ?? option}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {entry && variant !== entry.variant && (
+            <p className='text-xs text-amber-700 dark:text-amber-400'>
+              {t('entries.replaceNote')}
+            </p>
+          )}
+        </fieldset>
+      ) : null}
+      {registration?.hint && (
+        <p className='rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground'>
+          {shell.text(registration.hint)}
+        </p>
+      )}
+      {Custom ? (
+        <Suspense
+          fallback={
+            <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+              <Spinner />
+              {t('common.loading')}
+            </div>
+          }
+        >
+          <CustomVariantForm
+            Component={Custom}
+            group={group}
+            variant={variant}
+            mode={entry ? 'edit' : 'add'}
+            values={values}
+            onChange={setValues}
+            errors={errors.fields}
+          />
+        </Suspense>
+      ) : (
+        <div className='grid gap-3 sm:grid-cols-2'>
+          {basic.map(renderField)}
+        </div>
+      )}
+      {!Custom && advanced.length > 0 && (
+        <div className='rounded-lg border'>
+          <button
+            type='button'
+            aria-expanded={showAdvanced}
+            className='flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium'
+            onClick={() => setShowAdvanced((shown) => !shown)}
+          >
+            {t('entries.advanced', { count: advanced.length })}
+            {showAdvanced ? (
+              <ChevronUp className='size-4' aria-hidden />
+            ) : (
+              <ChevronDown className='size-4' aria-hidden />
+            )}
+          </button>
+          {(showAdvanced ||
+            advanced.some((field) => fieldError(field.path))) && (
+            <div className='grid gap-3 border-t p-3 sm:grid-cols-2'>
+              {advanced.map(renderField)}
+            </div>
+          )}
+        </div>
+      )}
+      <FailureNote failure={failure} other={errors.other} />
+      <DialogFooter className='sm:items-center sm:justify-between'>
+        <p className='text-xs text-muted-foreground'>
+          {t('entries.dryRunNote', { revision: meta.revision.store })}
+        </p>
+        <div className='flex flex-col-reverse gap-2 sm:flex-row'>
+          <Button type='button' variant='outline' onClick={onClose}>
+            {t('restart.cancel')}
+          </Button>
+          <Button
+            type='button'
+            disabled={
+              busy !== undefined ||
+              (!sealed && built.newSecrets.length > 0) ||
+              (touched && hasErrors)
+            }
+            onClick={save}
+          >
+            {busy && <Spinner />}
+            {busy === 'checking'
+              ? t('draft.checking')
+              : busy === 'saving'
+                ? t('save.saving')
+                : t('entries.save')}
+          </Button>
+        </div>
+      </DialogFooter>
+    </>
+  );
+}
+
+function CustomVariantForm({
+  Component,
+  ...props
+}: ConfigVariantFormProps & {
+  readonly Component: ComponentType<ConfigVariantFormProps>;
+}): ReactElement {
+  return <Component {...props} />;
+}
+
+function NameInput({
+  value,
+  error,
+  onChange,
+}: {
+  readonly value: string;
+  readonly error: string | undefined;
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  const { t } = useConfigShell();
+  const id = useId();
+  return (
+    <div className='space-y-1'>
+      <label htmlFor={id} className='text-sm font-medium'>
+        {t('entries.name')} <span className='text-destructive'>*</span>
+      </label>
+      <Input
+        id={id}
+        className='font-mono'
+        autoComplete='off'
+        aria-invalid={error !== undefined}
+        value={value}
+        onChange={(event) => onChange(event.target.value.trim())}
+      />
+      <p
+        className={`text-xs ${error ? 'text-destructive' : 'text-muted-foreground'}`}
+      >
+        {error ? t(`entries.nameErrors.${error}`) : t('entries.nameHint')}
+      </p>
+    </div>
+  );
+}
+
+function EntryField({
+  group,
+  variant,
+  field,
+  entryPath,
+  value,
+  keepsSecret,
+  error,
+  onChange,
+}: {
+  readonly group: ConfigNamedEntryGroupView;
+  readonly variant: string;
+  readonly field: FormField;
+  readonly entryPath: string;
+  readonly value: unknown;
+  readonly keepsSecret: boolean;
+  readonly error: string | undefined;
+  readonly onChange: (value: unknown) => void;
+}): ReactElement {
+  const shell = useConfigShell();
+  const { t } = shell;
+  const id = useId();
+  const registration = shell.registry.variants.get(group.path, variant)?.fields[
+    field.path
+  ];
+  const title = shell.text(registration?.title) ?? field.path;
+  const description = shell.text(registration?.description);
+  const placeholder = shell.text(registration?.placeholder);
+  const text = typeof value === 'string' ? value : '';
+  const references = field.references
+    ? entryNames(
+        shell.meta.namedEntries.find(
+          (candidate) => candidate.path === field.references,
+        ),
+        shell.items,
+      )
+    : undefined;
+  const options =
+    references ??
+    (field.enum?.every((option): option is string => typeof option === 'string')
+      ? field.enum
+      : registration?.options);
+  const wide = field.map || field.type === 'array' || field.type === 'object';
+  let control: ReactNode;
+  const Custom = registration?.component;
+  if (Custom)
+    control = (
+      <Custom
+        path={`${entryPath}.${field.path}`}
+        field={field}
+        value={value}
+        onChange={onChange}
+      />
+    );
+  else if (field.type === 'boolean')
+    control = (
+      <label className='flex h-8 items-center gap-2 text-sm'>
+        <Switch
+          id={id}
+          checked={value === true}
+          onCheckedChange={(checked) => onChange(checked)}
+        />
+        {value === true ? t('item.on') : t('item.off')}
+      </label>
+    );
+  else if (field.secret)
+    control = (
+      <Input
+        id={id}
+        type='password'
+        autoComplete='new-password'
+        className='font-mono'
+        aria-invalid={error !== undefined}
+        placeholder={
+          keepsSecret ? t('entries.secretKeep') : (placeholder ?? '')
+        }
+        value={text}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  else if (options)
+    control = (
+      <select
+        id={id}
+        className={selectClass}
+        aria-invalid={error !== undefined}
+        value={text}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value=''>{t('item.empty')}</option>
+        {[...new Set([...options, ...(text ? [text] : [])])].map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    );
+  else
+    control = (
+      <Input
+        id={id}
+        type={field.type === 'number' ? 'number' : 'text'}
+        className={wide || field.type === 'number' ? 'font-mono' : ''}
+        aria-invalid={error !== undefined}
+        placeholder={
+          placeholder ??
+          (field.map
+            ? t('entries.mapPlaceholder')
+            : field.type === 'array'
+              ? t('item.arrayPlaceholder')
+              : typeof field.default === 'string' ||
+                  typeof field.default === 'number'
+                ? String(field.default)
+                : '')
+        }
+        value={text}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  return (
+    <div
+      data-field={field.path}
+      className={`min-w-0 space-y-1 ${wide ? 'sm:col-span-2' : ''}`}
+    >
+      <div className='flex flex-wrap items-center gap-1.5'>
+        <label htmlFor={id} className='text-sm font-medium'>
+          {title}
+          {field.required && <span className='text-destructive'> *</span>}
+        </label>
+        {title !== field.path && (
+          <code className='font-mono text-xs text-muted-foreground'>
+            {field.path}
+          </code>
+        )}
+        {field.secret && (
+          <Badge variant='outline' className='text-muted-foreground'>
+            <Lock aria-hidden />
+            {t('item.encrypted')}
+          </Badge>
+        )}
+      </div>
+      {control}
+      {error ? (
+        <p className='text-xs text-destructive'>{error}</p>
+      ) : description ? (
+        <p className='text-xs text-muted-foreground'>{description}</p>
+      ) : null}
+    </div>
+  );
+}

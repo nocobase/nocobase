@@ -1,3 +1,10 @@
+import { useClientApplication } from '@nocobase/app-client';
+import {
+  configFormRegistryToken,
+  type ConfigChangeInput,
+  type ConfigFormRegistry,
+  type ConfigFormText,
+} from '@nocobase/app-client/config';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import {
   AlertTriangle,
@@ -8,7 +15,13 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
@@ -25,12 +38,20 @@ import {
   type ConfigUpdateResult,
   type RestartScope,
 } from '../../lib/api.js';
-import { useConfigTranslation, useLoad } from '../../lib/format.js';
+import { registerBuiltinForms } from '../../lib/builtin.js';
+import {
+  useConfigTranslation,
+  useLoad,
+  type Labels,
+} from '../../lib/format.js';
+import { createConfigFormRegistry } from '../../lib/registry.js';
 import { RestartDialog, SaveDialog } from './dialogs.js';
 import type { Draft, DraftChange } from './item-row.js';
 import { NO_FILTERS, type ItemFilters } from './filters.js';
-import { ItemsTab } from './items-tab.js';
+import { fieldRegistrationOf } from './model.js';
 import { NodesTab } from './nodes-tab.js';
+import { SettingsView } from './settings-view.js';
+import { ConfigShellProvider, formText, type ConfigShell } from './shell.js';
 import {
   buildReview,
   draftKey,
@@ -41,17 +62,31 @@ import {
 
 type Tab = 'items' | 'nodes';
 
+/** The registry the plugin binds; a page rendered without it, as an overridden page may be, uses the built-in one. */
+function useFormRegistry(): ConfigFormRegistry {
+  const app = useClientApplication();
+  return useMemo(() => {
+    if (app.services.has(configFormRegistryToken))
+      return app.services.resolve(configFormRegistryToken);
+    const registry = createConfigFormRegistry();
+    registerBuiltinForms(registry);
+    return registry;
+  }, [app]);
+}
+
 /**
- * System settings › Application configuration (`/settings/config`): every runtime setting with where its value comes
- * from, changes saved to the configuration store after a dry run, restarts for settings that wait for one, and the
- * sync state of each instance. Changing and restarting need «Application configuration · Change»; the server checks it
- * again and reports per item what the caller may do in `actions`.
+ * System settings › Application configuration (`/settings/config`): every top-level configuration section with its
+ * settings and named entries, where each value comes from, changes saved to the configuration store after a dry run,
+ * restarts for settings that wait for one, and the sync state of each instance. Changing and restarting need
+ * «Application configuration · Change»; the server checks it again and reports per item what the caller may do in
+ * `actions`. Plugins and the application extend the panels through `configFormRegistryToken`.
  */
 export default function ConfigPage(): ReactElement {
   const { t, i18n } = useConfigTranslation();
   const api = useConfigApi();
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'nodes' ? 'nodes' : 'items';
+  const registry = useFormRegistry();
   const list = useLoad(() => api.list());
   const status = useLoad(() => api.status());
   const access = useCan(configAccess('manage'));
@@ -69,6 +104,7 @@ export default function ConfigPage(): ReactElement {
   const [restarting, setRestarting] = useState(false);
   const [restartFailure, setRestartFailure] = useState<ConfigApiFailure>();
   const [notice, setNotice] = useState<string>();
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // Only the latest dry run may fill the dialog; a slower, earlier one is dropped.
   const checkSeq = useRef(0);
 
@@ -148,6 +184,93 @@ export default function ConfigPage(): ReactElement {
         ),
       ),
     );
+  // Writes whole named entries at the revision shown; drafts inside a written entry go, the others stay.
+  const commit: ConfigShell['onCommit'] = async (changes, options) => {
+    const result = await api.update({
+      expectedRevision: revision,
+      ...(options?.dryRun ? { dryRun: true } : {}),
+      changes,
+    });
+    if (!options?.dryRun) {
+      const written = (path: string) =>
+        changes.some(
+          (change: ConfigChangeInput) =>
+            path === change.path || path.startsWith(change.path + '.'),
+        );
+      setDrafts((previous) =>
+        Object.fromEntries(
+          Object.entries(previous).filter(([path]) => !written(path)),
+        ),
+      );
+      setNotice(
+        !result.changed
+          ? t('save.unchanged')
+          : result.takesEffect === 'now'
+            ? t('save.savedNow', { revision: result.revision })
+            : result.takesEffect === 'shadowed'
+              ? t('save.savedShadowed', { revision: result.revision })
+              : t('save.savedRestart', { revision: result.revision }),
+      );
+      list.reload();
+      status.reload();
+    }
+    return result;
+  };
+  const text = useCallback(
+    (value: ConfigFormText | undefined) => formText(value, t),
+    [t],
+  );
+  const bootstrapSections = useMemo(
+    () =>
+      new Set(
+        (meta?.sections ?? [])
+          .filter((entry) => entry.bootstrap)
+          .map((entry) => entry.section),
+      ),
+    [meta],
+  );
+  const fieldOf = useCallback(
+    (path: string) =>
+      fieldRegistrationOf(
+        path,
+        registry,
+        meta?.namedEntries ?? [],
+        items,
+        (section) => bootstrapSections.has(section),
+      ),
+    [registry, meta, items, bootstrapSections],
+  );
+  const labels: Labels = useMemo(
+    () => ({
+      title: (path) => text(fieldOf(path)?.title) ?? path,
+      description: (path) => text(fieldOf(path)?.description),
+    }),
+    [fieldOf, text],
+  );
+  const shell: ConfigShell | undefined = meta && {
+    items,
+    byPath,
+    meta,
+    registry,
+    canEdit,
+    lockedReason: storeOn ? 'noPermission' : 'storeDisabled',
+    drafts,
+    onDraft: setDraft,
+    stale: draftEval.staleByPath,
+    pending: new Map(pending.map((target) => [target.path, target] as const)),
+    onCommit: commit,
+    labels,
+    fieldOf,
+    text,
+    expanded,
+    toggleExpanded: (path) =>
+      setExpanded((previous) => {
+        const next = new Set(previous);
+        if (!next.delete(path)) next.add(path);
+        return next;
+      }),
+    t,
+  };
   const check = async () => {
     if (!draftEval.canCheck) return;
     const seq = ++checkSeq.current;
@@ -407,18 +530,11 @@ export default function ConfigPage(): ReactElement {
               </TabsTrigger>
             </TabsList>
             <TabsContent value='items' className='pt-3'>
-              <ItemsTab
-                items={items}
-                filters={filters}
-                onFilters={setFilters}
-                drafts={drafts}
-                stale={draftEval.staleByPath}
-                pendingTargets={pending}
-                onDraft={setDraft}
-                canEdit={canEdit}
-                lockedReason={storeOn ? 'noPermission' : 'storeDisabled'}
-                t={t}
-              />
+              {shell && (
+                <ConfigShellProvider value={shell}>
+                  <SettingsView filters={filters} onFilters={setFilters} />
+                </ConfigShellProvider>
+              )}
             </TabsContent>
             <TabsContent value='nodes' className='pt-3'>
               <NodesTab
@@ -496,6 +612,7 @@ export default function ConfigPage(): ReactElement {
           setSaveOpen(false);
           refresh();
         }}
+        labels={labels}
         t={t}
       />
       <RestartDialog
@@ -508,6 +625,7 @@ export default function ConfigPage(): ReactElement {
         failure={restartFailure}
         onClose={() => setRestartOpen(false)}
         onConfirm={() => void restart()}
+        labels={labels}
         t={t}
       />
     </section>

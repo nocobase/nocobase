@@ -12,6 +12,10 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./config": {
+      "types": "./src/config-forms.ts",
+      "import": "./src/config-forms.ts"
+    },
     "./plugins": {
       "types": "./src/plugins.ts",
       "import": "./src/plugins.ts"
@@ -34,6 +38,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./config": {
+        "types": "./dist/config-forms.d.ts",
+        "import": "./dist/config-forms.js"
       },
       "./plugins": {
         "types": "./dist/plugins.d.ts",

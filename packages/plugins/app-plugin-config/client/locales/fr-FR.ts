@@ -51,34 +51,6 @@ const frFR: ConfigClientResource = {
     storeErrors:
       "Certaines valeurs stockées n'ont pas pu être utilisées : {{paths}}",
   },
-  groups: {
-    all: 'Tous les paramètres',
-    general: 'Général et apparence',
-    apiLogging: 'API et journalisation',
-    authMessages: 'Comptes et messages',
-    cluster: 'Cluster et concurrence',
-    other: 'Autres',
-    bootstrap: 'Infrastructure de démarrage',
-    descriptions: {
-      general:
-        'Adresse publique, langue par défaut, image de marque et navigation',
-      apiLogging:
-        "Limites de requêtes, délais d'expiration et niveaux de journalisation",
-      authMessages:
-        'Méthodes de connexion, sessions, expéditeurs et canaux de notification',
-      cluster:
-        'Backends de tâches, verrous et synchronisation de la configuration entre instances',
-      other: "Paramètres d'autres plugins, affichés par leur chemin",
-      bootstrap:
-        "Chargés au démarrage ; modifiez-les dans config.yml ou via les variables d'environnement",
-      bootstrapCollapsed:
-        'Base de données, clés, ports et autres paramètres chargés au démarrage ; cliquez pour afficher',
-    },
-    count_one: '{{count}} élément',
-    count_other: '{{count}} éléments',
-    count_many: '{{count}} éléments',
-    bootstrapReadOnly: 'Lecture seule',
-  },
   filters: {
     search:
       "Rechercher par nom, chemin, description ou variable d'environnement…",
@@ -292,7 +264,288 @@ const frFR: ConfigClientResource = {
     },
     none: 'Aucune',
   },
+  categories: {
+    app: 'Application et apparence',
+    business: 'Métier et intégrations',
+    security: 'Comptes et sécurité',
+    runtime: 'API et cluster',
+    extensions: 'Extensions',
+    bootstrap: 'Infrastructure de démarrage',
+  },
+  sections: {
+    client: {
+      title: 'Interface et apparence',
+      description:
+        'Marque, logos, jeu de couleurs, thème et disposition de la navigation',
+    },
+    app: {
+      title: 'Application',
+      description:
+        'Origine publique, chemin de base et identité de l’application',
+    },
+    i18n: {
+      title: 'Langues',
+      description: 'Langue d’interface par défaut des nouveaux visiteurs',
+    },
+    spa: {
+      title: 'Application monopage',
+      description: 'D’où l’application du navigateur est servie',
+    },
+    mail: {
+      title: 'Boîtes mail',
+      description:
+        'Fournisseurs de messagerie des boîtes personnelles et d’équipe, et synchronisation',
+    },
+    drive: {
+      title: 'Stockage de fichiers',
+      description:
+        'Disques de stockage et disque par défaut des téléversements',
+    },
+    mailers: {
+      title: 'Expéditeurs système',
+      description:
+        'Expéditeurs des réinitialisations de mot de passe, invitations et autres e-mails système',
+    },
+    notification: {
+      title: 'Canaux de notification',
+      description:
+        'Canaux e-mail, SMS et webhook utilisés pour envoyer les notifications',
+    },
+    agents: {
+      title: 'Agents IA',
+      description: 'Exécutions, conversations et exécuteurs des agents',
+    },
+    push: {
+      title: 'Notifications push',
+      description: 'Contact et clés des notifications push du navigateur',
+    },
+    auth: {
+      title: 'Authentification',
+      description:
+        'Méthodes de connexion, inscription et réinitialisation du mot de passe',
+    },
+    session: {
+      title: 'Sessions',
+      description: 'Stockages, durée et cookies de session',
+    },
+    users: {
+      title: 'Utilisateurs',
+      description:
+        'Le premier administrateur et les valeurs par défaut des utilisateurs',
+    },
+    authorization: {
+      title: 'Autorisations',
+      description: 'Valeurs par défaut des rôles et du contrôle d’accès',
+    },
+    sso: {
+      title: 'Authentification unique',
+      description: 'Le fournisseur d’identité des applications connectées',
+    },
+    platform: {
+      title: 'Connexion plateforme',
+      description: 'Connexion via l’application principale',
+    },
+    api: {
+      title: 'API et limites',
+      description: 'Taille du corps, délais et limites de requêtes de /api',
+    },
+    logging: {
+      title: 'Journalisation',
+      description: 'Niveau, fichiers et sortie console des journaux',
+    },
+    audit: {
+      title: 'Journal d’audit',
+      description: 'Quels événements sont enregistrés',
+    },
+    jobs: {
+      title: 'Tâches en arrière-plan',
+      description: 'Backends de tâches et celui par défaut',
+    },
+    caching: {
+      title: 'Cache',
+      description: 'Fournisseurs de cache et celui par défaut',
+    },
+    concurrency: {
+      title: 'Verrous',
+      description:
+        'Backends de verrous ; celui par défaut peut être changé en ligne',
+    },
+    queue: {
+      title: 'Files d’attente',
+      description: 'Backends de files et celui par défaut',
+    },
+    messageBroker: {
+      title: 'Courtier de messages',
+      description: 'Backends par lesquels les instances échangent des messages',
+    },
+    scheduler: {
+      title: 'Planificateur',
+      description: 'Tâches planifiées et leur backend de tâches',
+    },
+    realtime: {
+      title: 'Temps réel',
+      description: 'Connexions temps réel avec le navigateur',
+    },
+    backup: {
+      title: 'Sauvegarde',
+      description: 'Stockage, connexions et outils de sauvegarde',
+    },
+    database: {
+      title: 'Base de données',
+      description: 'Connexions à la base de données, chargées au démarrage',
+    },
+    server: {
+      title: 'Serveur',
+      description: 'Hôte, port et sortie de démarrage',
+    },
+    secrets: {
+      title: 'Clés de secrets',
+      description: 'Clés maîtresses des valeurs chiffrées',
+    },
+    config: {
+      title: 'Stockage de configuration',
+      description:
+        'Où les modifications en ligne sont stockées et comment les instances se synchronisent',
+    },
+    snowflake: {
+      title: 'Génération d’identifiants',
+      description: 'Worker et époque Snowflake',
+    },
+  },
+  entryGroups: {
+    mailProviders: 'Fournisseurs de messagerie',
+    notificationChannels: 'Canaux',
+    driveDisks: 'Disques',
+    sessionStores: 'Stockages de session',
+    concurrencyBackends: 'Backends de verrous',
+    jobsBackends: 'Backends de tâches',
+    queueBackends: 'Backends de files',
+    messageBrokerBackends: 'Backends du courtier',
+    cachingProviders: 'Fournisseurs de cache',
+    databaseConnections: 'Connexions',
+  },
+  variants: { email: 'E-mail', sms: 'SMS', fs: 'Disque local' },
+  sectionNav: {
+    label: 'Sections de configuration',
+    all: 'Toutes les sections',
+    sections: 'Sections : {{count}}',
+    select: 'Section',
+    unsaved: 'Modifications non enregistrées',
+    status: {
+      editable: 'Contient des paramètres modifiables',
+      pending: 'En attente de redémarrage',
+      readOnly: 'Lecture seule',
+    },
+  },
+  panel: {
+    open: 'Ouvrir {{section}}',
+    editable: 'Modifiable en ligne',
+    readOnly: 'Lecture seule',
+    empty: 'Cette section n’a aucun paramètre.',
+  },
+  entries: {
+    count: 'Entrées : {{count}}',
+    add: 'Ajouter',
+    readOnly: 'Lecture seule · config.yml',
+    empty: 'Aucune entrée.',
+    emptyWritable:
+      'Aucune entrée pour l’instant. Ajoutez-en une pour l’utiliser.',
+    currentDefault: 'Par défaut actuel',
+    protected: 'Intégré, protégé',
+    removing: 'Supprimé après redémarrage',
+    removingNote:
+      'Cette entrée a été supprimée du stockage et disparaît au redémarrage des instances.',
+    view: 'Voir',
+    edit: 'Modifier',
+    remove: 'Supprimer',
+    restore: 'Rétablir par défaut',
+    unknownVariant: 'Type inconnu',
+    missing: 'Cette entrée ne figure plus dans la liste.',
+    locks: {
+      protected: {
+        title: 'Intégré et protégé',
+        description:
+          'L’application dépend de cette entrée : elle ne peut pas être modifiée ni supprimée en ligne.',
+      },
+      notWritable: {
+        title: 'Géré dans config.yml',
+        description:
+          'Ces entrées relèvent du déploiement. Modifiez-les dans config.yml ou des variables d’environnement, puis redémarrez.',
+      },
+      bootstrap: {
+        title: 'Chargé au démarrage',
+        description:
+          'L’application les lit avant le stockage de configuration. Modifiez-les dans config.yml ou des variables d’environnement, puis redémarrez.',
+      },
+      locked: {
+        title: 'Verrouillé par le déploiement',
+        description:
+          'Le déploiement verrouille ce groupe : il ne peut pas être modifié en ligne.',
+      },
+      noPermission: {
+        title: 'Consultation seule',
+        description:
+          'Modifier les entrées nécessite l’autorisation « Configuration de l’application · Modifier ».',
+      },
+      storeDisabled: {
+        title: 'Le stockage de configuration est désactivé',
+        description:
+          'Activez le stockage avec config.store.type: database pour modifier les entrées en ligne.',
+      },
+    },
+    conflict:
+      'Quelqu’un a enregistré la configuration avant vous. Fermez cette fenêtre, actualisez et réessayez.',
+    removeTitle: 'Supprimer {{name}}',
+    restoreTitle: 'Rétablir {{name}} par défaut',
+    removeNote:
+      'L’entrée est supprimée du stockage et disparaît au redémarrage des instances.',
+    restoreNote:
+      'Les modifications en ligne sont retirées ; après redémarrage, l’entrée reprend sa valeur de {{source}}.',
+    addTitle: 'Ajouter à {{group}}',
+    editTitle: 'Modifier {{name}}',
+    writesTo:
+      'Enregistré comme une seule entrée dans {{path}} après une simulation.',
+    sealed: {
+      title: 'Les clés de secrets ne sont pas définies',
+      description:
+        'Ce type stocke des secrets, qui nécessitent secrets.keys dans config.yml (ou SECRETS_KEYS). Les types et paramètres sans nouveau secret peuvent toujours être enregistrés.',
+    },
+    variant: 'Type',
+    replaceNote: 'Changer de type remplace toute l’entrée.',
+    advanced: 'Options avancées ({{count}})',
+    dryRunNote:
+      'Vérifié par une simulation, puis enregistré à la révision #{{revision}} du stockage.',
+    save: 'Vérifier et enregistrer',
+    name: 'Nom',
+    nameHint:
+      'Lettres, chiffres, - et _, en commençant par une lettre. Le nom ne peut plus être changé ensuite.',
+    nameErrors: {
+      required: 'Saisissez un nom.',
+      pattern:
+        'Utilisez des lettres, des chiffres, - et _, en commençant par une lettre.',
+      reserved: 'Ce nom est réservé.',
+      exists: 'Une entrée porte déjà ce nom.',
+    },
+    errors: {
+      required: 'Obligatoire.',
+      number: 'Saisissez un nombre.',
+      json: 'Saisissez un JSON valide.',
+      sealed:
+        'Impossible d’enregistrer tant que les clés de secrets ne sont pas définies.',
+    },
+    secretKeep: 'Stocké chiffré · laisser vide pour conserver',
+    mapPlaceholder: 'Objet JSON, par exemple {"name": {...}}',
+  },
   catalog: {
+    mailersDefault: {
+      title: 'Expéditeur par défaut',
+      description:
+        'L’expéditeur utilisé par les e-mails système quand aucun n’est indiqué.',
+    },
+    driveDefault: {
+      title: 'Disque par défaut',
+      description: 'Le disque où sont stockés les nouveaux téléversements.',
+    },
     publicOrigin: {
       title: 'Origine publique',
       description:

@@ -2,10 +2,9 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 
 import type { ConfigItem } from './api.js';
-import { catalogKey } from './catalog.js';
+import { CONFIG_NAMESPACE } from './namespace.js';
 
-/** The namespace of this plugin's translations. */
-export const CONFIG_NAMESPACE = '@nocobase/app-plugin-config';
+export { CONFIG_NAMESPACE };
 
 export type Translate = ReturnType<typeof useTranslation>['t'];
 
@@ -30,16 +29,17 @@ export function formatValue(
   return JSON.stringify(value);
 }
 
-/** The title of an item: the catalog's when it has one, otherwise its path. */
-export function titleOf(path: string, t: Translate): string {
-  const key = catalogKey(path);
-  return key ? t(`catalog.${key}.title`) : path;
+/** How the page names a setting: its registered title, otherwise its path, and its description when it has one. */
+export interface Labels {
+  title(path: string): string;
+  description(path: string): string | undefined;
 }
 
-export function descriptionOf(path: string, t: Translate): string | undefined {
-  const key = catalogKey(path);
-  return key ? t(`catalog.${key}.description`) : undefined;
-}
+/** Labels that show only paths, for a dialog rendered without the page's registrations. */
+export const PATH_LABELS: Labels = {
+  title: (path) => path,
+  description: () => undefined,
+};
 
 /** Where the value without the store comes from: the deployment file's name or the built-in default. */
 export function baseSourceText(item: ConfigItem, t: Translate): string {

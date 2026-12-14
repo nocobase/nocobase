@@ -1,5 +1,4 @@
 import type { ConfigItem } from '../../lib/api.js';
-import type { ConfigGroup } from '../../lib/catalog.js';
 
 export type StatusFilter =
   'all' | 'editable' | 'customized' | 'pendingRestart' | 'lockedByEnv';
@@ -7,14 +6,13 @@ export type StatusFilter =
 export interface ItemFilters {
   readonly query: string;
   readonly status: StatusFilter;
-  readonly group: ConfigGroup | 'all';
 }
 
-export const NO_FILTERS: ItemFilters = {
-  query: '',
-  status: 'all',
-  group: 'all',
-};
+export const NO_FILTERS: ItemFilters = { query: '', status: 'all' };
+
+/** Browsing one section's panel; a search or a state filter looks across every section instead. */
+export const isBrowsing = (filters: ItemFilters): boolean =>
+  filters.query.trim() === '' && filters.status === 'all';
 
 const isCustomized = (item: ConfigItem) =>
   item.status === 'customized' ||
@@ -38,4 +36,39 @@ export function matchesStatus(
     default:
       return true;
   }
+}
+
+/** Whether any of the texts contains the query, ignoring case; an empty query matches everything. */
+export function matchesQuery(
+  query: string,
+  texts: readonly (string | undefined)[],
+): boolean {
+  const needle = query.trim().toLowerCase();
+  return (
+    !needle ||
+    texts.some(
+      (text) => text !== undefined && text.toLowerCase().includes(needle),
+    )
+  );
+}
+
+/** What a search reads of a setting: its path and title, its description, its variable and a value that is not secret. */
+export function searchTexts(
+  item: ConfigItem,
+  title: string,
+  description: string | undefined,
+): (string | undefined)[] {
+  const value =
+    !item.secret &&
+    (typeof item.value === 'string' || typeof item.value === 'number')
+      ? String(item.value)
+      : undefined;
+  return [
+    item.path,
+    title,
+    description,
+    item.variable,
+    item.shadowedBy,
+    value === '[redacted]' ? undefined : value,
+  ];
 }
