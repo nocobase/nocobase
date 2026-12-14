@@ -142,6 +142,15 @@ export function defineAppDatabaseConfig(
     public: [],
     env: options.env,
     bootstrap: true,
+    fields: {
+      default: { references: 'database.connections' },
+      'connections.*.port': { type: 'number' },
+      'connections.*.debug': { type: 'boolean' },
+      'connections.*.pool': { type: 'object' },
+      'connections.*.driverOptions': { type: 'object' },
+      'connections.*.migrations': { type: 'object' },
+      'connections.*.seeds': { type: 'object' },
+    },
     secret: databaseConnectionSecretPaths,
     variants: {
       'connections.*': {

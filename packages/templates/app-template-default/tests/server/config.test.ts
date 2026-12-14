@@ -121,6 +121,77 @@ describe('application config', () => {
     }
   });
 
+  it('lists empty groups and read-only backends independently of configured leaves', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: {},
+    });
+    const { config } = runtime;
+    try {
+      expect(
+        config.namedEntries().find((group) => group.path === 'mail.providers'),
+      ).toMatchObject({ writable: false, readonlyReason: 'storeDisabled' });
+      await config.attachStore(emptyStore);
+      const groups = new Map(
+        config.namedEntries().map((group) => [group.path, group]),
+      );
+      for (const path of [
+        'mail.providers',
+        'mailers',
+        'notification.channels',
+      ]) {
+        expect(groups.get(path)).toMatchObject({
+          writable: true,
+          apply: 'restart',
+        });
+      }
+      expect(
+        groups.get('mail.providers')!.variants['imap-smtp'].fields,
+      ).toContainEqual({
+        path: 'imap.port',
+        type: 'number',
+        required: true,
+        default: 993,
+      });
+      expect(
+        groups.get('notification.channels')!.variants.email.fields,
+      ).toContainEqual({
+        path: 'mailer',
+        type: 'string',
+        references: 'mailers',
+      });
+      for (const path of [
+        'jobs.backends',
+        'caching.providers',
+        'concurrency.backends',
+        'queue.backends',
+        'messageBroker.backends',
+        'session.stores',
+      ]) {
+        expect(groups.get(path)).toMatchObject({
+          writable: false,
+          readonlyReason: 'notWritable',
+        });
+      }
+      expect(groups.get('database.connections')).toMatchObject({
+        writable: false,
+        readonlyReason: 'bootstrap',
+      });
+      expect(
+        groups.get('session.stores')!.variants.redis.fields,
+      ).toContainEqual({ path: 'password', type: 'string', secret: true });
+      expect(
+        config.items().find((item) => item.path === 'concurrency.default'),
+      ).toMatchObject({ editable: true, apply: 'live' });
+      expect(config.items().some((item) => item.path.includes('*'))).toBe(
+        false,
+      );
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
   it('finds no variant residuals in config.example.yml', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
