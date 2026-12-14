@@ -8,6 +8,7 @@ const esES: ConfigClientResource = {
   },
   common: { close: 'Cerrar', loading: 'Cargando' },
   workspace: {
+    toolbar: 'Buscar y filtrar ajustes',
     entryDiscard:
       'Lo que has introducido en este formulario no se ha guardado y se perderá.',
     summary:

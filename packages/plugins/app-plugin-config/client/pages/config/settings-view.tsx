@@ -248,7 +248,7 @@ function Workspace(): ReactElement {
         <div
           role='toolbar'
           data-config-toolbar
-          aria-label={t('filters.all')}
+          aria-label={t('workspace.toolbar')}
           className='flex flex-wrap items-center gap-2 rounded-t-xl border-b bg-card p-3 md:sticky md:top-0 md:z-10'
         >
           <SidebarTrigger />
@@ -256,8 +256,9 @@ function Workspace(): ReactElement {
             <>
               <Separator orientation='vertical' className='h-4' />
               <Select
-                value={selected?.key ?? null}
-                // The toolbar's select always opens the whole panel; the list on the left keeps the filters.
+                // While searching or filtering no section is open, so the select shows none, and choosing any one,
+                // the address's own included, opens its whole panel; the list on the left keeps the filters.
+                value={browsing ? (selected?.key ?? null) : null}
                 onValueChange={(value) => value && openSection(value, false)}
                 items={sections.map((section) => ({
                   value: section.key,
@@ -403,9 +404,11 @@ function Workspace(): ReactElement {
             )
           ) : hits.length || remote.length ? (
             <div className='space-y-3'>
-              <p className='text-sm text-muted-foreground' role='status'>
-                {t('workspace.results', { count: hits.length })}
-              </p>
+              {hits.length > 0 && (
+                <p className='text-sm text-muted-foreground' role='status'>
+                  {t('workspace.results', { count: hits.length })}
+                </p>
+              )}
               <SearchResults
                 hits={hits}
                 remote={remote}

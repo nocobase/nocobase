@@ -402,9 +402,10 @@ export function EntryDialog({
   // From the dry run until the write is stored the dialog stays open and the page stays put, so what is checked is
   // what is written and what the server reports is not lost.
   const [saving, setSaving] = useState(false);
-  useLeaveLock(saving);
   // Closing a form with unsaved input asks first, by Escape, the backdrop, × and Cancel alike.
   const guard = useUnsavedChangesGuard();
+  // While the dialog asks its own question, a Back waits for that answer instead of stacking a second question.
+  useLeaveLock(saving || guard.asking);
   const close = useGuardedClose(guard, () => onOpenChange(false));
   const changeOpen = (next: boolean) => {
     if (next) onOpenChange(true);
@@ -854,7 +855,11 @@ function EntryForm({
   const hasErrors =
     Object.keys(built.errors).length > 0 || naming !== undefined;
   // Another type has other fields: the last check's failure and the marks on fields not yet filled start over.
+  // While the entry is checked or written nothing in the form changes: Base UI's radios and switches are spans, which
+  // the surrounding fieldset does not disable, so each control and change is locked explicitly.
+  const locked = busy !== undefined;
   const switchVariant = (next: string) => {
+    if (locked) return;
     setVariant(next);
     setValues(initialValues(formFields(group.variants[next]), entry, next));
     setTouched(false);
@@ -890,9 +895,11 @@ function EntryForm({
       value={values[field.path]}
       keepsSecret={kept.has(field.path)}
       error={fieldError(field.path)}
-      onChange={(next) =>
-        setValues((previous) => ({ ...previous, [field.path]: next }))
-      }
+      disabled={locked}
+      onChange={(next) => {
+        if (locked) return;
+        setValues((previous) => ({ ...previous, [field.path]: next }));
+      }}
     />
   );
   return (
@@ -936,6 +943,7 @@ function EntryForm({
             {/* ui-component-exception: the entry dialog asks before discarding input through useUnsavedChangesGuard and useGuardedClose from @nocobase/app-client and checks with a dry run; FeedbackForm is a template component a plugin cannot import. */}
             <RadioGroup
               value={variant}
+              disabled={locked}
               onValueChange={(next) =>
                 typeof next === 'string' &&
                 next !== variant &&
@@ -1130,6 +1138,7 @@ function EntryField({
   value,
   keepsSecret,
   error,
+  disabled,
   onChange,
 }: {
   readonly group: ConfigNamedEntryGroupView;
@@ -1142,6 +1151,8 @@ function EntryField({
   readonly value: unknown;
   readonly keepsSecret: boolean;
   readonly error: string | undefined;
+  /** The entry is being checked or written. */
+  readonly disabled: boolean;
   readonly onChange: (value: unknown) => void;
 }): ReactElement {
   const shell = useConfigShell();
@@ -1190,6 +1201,7 @@ function EntryField({
         <Switch
           id={id}
           checked={value === true}
+          disabled={disabled}
           onCheckedChange={(checked) => onChange(checked)}
         />
         {value === true ? t('item.on') : t('item.off')}
@@ -1219,6 +1231,7 @@ function EntryField({
     control = (
       <Select
         value={text === '' ? null : text}
+        disabled={disabled}
         onValueChange={(next) => onChange(next ?? '')}
         items={[
           { value: null, label: fallback },

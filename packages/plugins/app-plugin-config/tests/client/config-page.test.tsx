@@ -3145,3 +3145,82 @@ it('asks before Back to the search results unmounts an edited entry, while a dra
     screen.getByRole('button', { name: 'Check and save (1)' }),
   ).toBeInTheDocument();
 });
+
+it('keeps every control of an entry form, Base UI radios, switches and selects included, locked while it is checked', async () => {
+  const check = deferred<unknown>();
+  const providers: ConfigNamedEntryGroupView = {
+    ...MAIL_PROVIDERS,
+    variants: {
+      ...MAIL_PROVIDERS.variants,
+      'imap-smtp': {
+        hasSecret: true,
+        fields: [
+          { path: 'imap.host', type: 'string', required: true },
+          { path: 'imap.port', type: 'number', required: true, default: 993 },
+          { path: 'imap.secure', type: 'boolean' },
+          { path: 'imap.auth', type: 'string', enum: ['plain', 'login'] },
+        ],
+      },
+    },
+  };
+  const api = await renderPage((call) => {
+    if (call.method === 'GET' && call.path === 'config')
+      return { data: ITEMS, meta: meta({}, [JOBS_BACKENDS, providers]) };
+    if (call.method === 'PATCH' && isDryRun(call))
+      return check.promise.then(() => ({ data: { ...UPDATE, dryRun: true } }));
+    return defaultHandler(call);
+  }, '/?section=mail');
+  await userEvent.click(within(panel()).getByRole('button', { name: 'Add' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await userEvent.type(dialog.getByRole('textbox', { name: /^Name/u }), 'work');
+  await userEvent.click(dialog.getByRole('radio', { name: /imap-smtp/u }));
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /imap\.host/u }),
+    'imap.example.com',
+  );
+  await userEvent.click(dialog.getByRole('button', { name: 'Check and save' }));
+  await vi.waitFor(() =>
+    expect(
+      api.mock.calls.filter(
+        ([call]) => call.method === 'PATCH' && isDryRun(call),
+      ),
+    ).toHaveLength(1),
+  );
+  // While the check runs, choosing another type, flipping a switch or picking an option changes nothing.
+  const imap = dialog.getByRole('radio', { name: /imap-smtp/u });
+  const gmail = dialog.getByRole('radio', { name: /gmail/u });
+  expect(gmail).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(gmail);
+  expect(imap).toHaveAttribute('aria-checked', 'true');
+  expect(dialog.getByRole('textbox', { name: /imap\.host/u })).toHaveValue(
+    'imap.example.com',
+  );
+  const secure = dialog.getByRole('switch');
+  expect(secure).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(secure);
+  expect(secure).toHaveAttribute('aria-checked', 'false');
+  const auth = dialog.getByRole('combobox', { name: /imap\.auth/u });
+  expect(auth).toBeDisabled();
+  await act(async () => check.resolve(undefined));
+});
+
+it('opens the section the address names from the toolbar select while searching', async () => {
+  await renderPage(defaultHandler, '/?section=logging');
+  await userEvent.type(screen.getByRole('searchbox'), 'redis');
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '?section=logging&q=redis',
+  );
+  await userEvent.click(
+    screen.getAllByRole('button', {
+      name: 'Show or hide the section list',
+    })[0]!,
+  );
+  // No section is open while searching, so the select names none, and choosing the address's own opens its panel.
+  const select = screen.getByRole('combobox', { name: 'Section' });
+  expect(select).not.toHaveTextContent('Logging');
+  await selectOption(select, /^Logging/u);
+  expect(screen.getByTestId('location')).toHaveTextContent('?section=logging');
+  expect(screen.getByTestId('location')).not.toHaveTextContent('q=');
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+  expect(await row('logging.level')).not.toBeNull();
+});

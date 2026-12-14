@@ -8,6 +8,7 @@ const viVN: ConfigClientResource = {
   },
   common: { close: 'Đóng', loading: 'Đang tải' },
   workspace: {
+    toolbar: 'Tìm kiếm và lọc cài đặt',
     entryDiscard:
       'Nội dung bạn đã nhập trong biểu mẫu này chưa được lưu và sẽ bị mất.',
     summary:

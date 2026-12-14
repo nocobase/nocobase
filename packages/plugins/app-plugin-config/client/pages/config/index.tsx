@@ -614,7 +614,8 @@ export default function ConfigPage(): ReactElement {
           </>
         )}
 
-        {shell && (
+        {/* Unmounted once no change is left, however that happens, so its list never reopens by itself. */}
+        {shell && draftCount > 0 && (
           <ConfigShellProvider value={shell}>
             <DraftBar
               stalePaths={stalePaths}

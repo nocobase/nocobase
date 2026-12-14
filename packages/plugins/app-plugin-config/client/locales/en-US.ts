@@ -9,6 +9,7 @@ const enUS = {
   },
   common: { close: 'Close', loading: 'Loading' },
   workspace: {
+    toolbar: 'Search and filter settings',
     entryDiscard:
       'What you entered in this form has not been saved and will be lost.',
     summary:

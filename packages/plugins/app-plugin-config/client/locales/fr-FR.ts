@@ -8,6 +8,7 @@ const frFR: ConfigClientResource = {
   },
   common: { close: 'Fermer', loading: 'Chargement' },
   workspace: {
+    toolbar: 'Rechercher et filtrer les paramètres',
     entryDiscard:
       "Ce que vous avez saisi dans ce formulaire n'est pas enregistré et sera perdu.",
     summary:

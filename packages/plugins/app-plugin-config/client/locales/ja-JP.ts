@@ -8,6 +8,7 @@ const jaJP: ConfigClientResource = {
   },
   common: { close: '閉じる', loading: '読み込み中' },
   workspace: {
+    toolbar: '設定の検索と絞り込み',
     entryDiscard:
       'このフォームに入力した内容はまだ保存されておらず、失われます。',
     summary:

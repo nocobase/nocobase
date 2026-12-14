@@ -8,6 +8,7 @@ const deDE: ConfigClientResource = {
   },
   common: { close: 'Schließen', loading: 'Wird geladen' },
   workspace: {
+    toolbar: 'Einstellungen suchen und filtern',
     entryDiscard:
       'Ihre Eingaben in diesem Formular sind nicht gespeichert und gehen verloren.',
     summary:

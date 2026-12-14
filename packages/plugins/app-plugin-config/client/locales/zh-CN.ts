@@ -8,6 +8,7 @@ const zhCN: ConfigClientResource = {
   },
   common: { close: '关闭', loading: '加载中' },
   workspace: {
+    toolbar: '搜索与筛选设置项',
     entryDiscard: '此表单中填写的内容尚未保存，关闭后将会丢失。',
     summary: '管理应用运行时配置，查看各项取值来源，并让集群实例保持同步。',
     help: '取值优先级说明',

@@ -237,7 +237,7 @@ export function SectionSidebar({
     onSelect(section);
   };
   return (
-    <Sidebar collapsible='icon' className='rounded-l-xl'>
+    <Sidebar collapsible='icon' className='rounded-l-xl' rail={<SidebarRail />}>
       <SidebarContent>
         <nav aria-label={t('sectionNav.label')}>
           <SidebarGroup>
@@ -335,7 +335,6 @@ export function SectionSidebar({
           </SidebarGroup>
         </nav>
       </SidebarContent>
-      <SidebarRail />
     </Sidebar>
   );
 }

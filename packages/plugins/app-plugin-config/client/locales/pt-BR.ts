@@ -8,6 +8,7 @@ const ptBR: ConfigClientResource = {
   },
   common: { close: 'Fechar', loading: 'Carregando' },
   workspace: {
+    toolbar: 'Pesquisar e filtrar configurações',
     entryDiscard:
       'O que você inseriu neste formulário não foi salvo e será perdido.',
     summary:

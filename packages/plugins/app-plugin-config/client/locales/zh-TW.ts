@@ -8,6 +8,7 @@ const zhTW: ConfigClientResource = {
   },
   common: { close: '關閉', loading: '載入中' },
   workspace: {
+    toolbar: '搜尋與篩選設定項',
     entryDiscard: '此表單中填寫的內容尚未儲存，關閉後將會遺失。',
     summary: '管理應用程式執行時設定，查看各項值的來源，並讓叢集實例保持同步。',
     help: '取值優先順序說明',

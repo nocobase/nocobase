@@ -136,9 +136,12 @@ function Sidebar({
   collapsible = 'icon',
   className,
   children,
+  rail,
   ...props
 }: React.ComponentProps<'div'> & {
   collapsible?: 'icon' | 'none';
+  /** A `SidebarRail`, placed on the full-height column rather than in the clipped, sticky content. */
+  rail?: React.ReactNode;
 }): React.ReactElement {
   const { isMobile, state, openMobile, setOpenMobile, labels } = useSidebar();
 
@@ -190,6 +193,7 @@ function Sidebar({
       >
         {children}
       </div>
+      {rail}
     </div>
   );
 }
