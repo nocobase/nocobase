@@ -74,7 +74,12 @@ function: Application configuration settings page
   {
     "key": "configuration-page.change-entry-type",
     "title": "An administrator switches a mail sender from SMTP to Resend",
-    "expected": "The dialog warns that changing the type replaces the whole entry; once saved the sender shows Resend and Waiting for restart, and editing it again before the restart shows only the Resend fields and saves a new sender address without an error; a config.yml sender whose host an environment variable sets switches the same way, and after the restart runs as Resend without that host."
+    "expected": "The dialog warns that changing the type replaces the whole entry; once saved the sender shows Resend and Waiting for restart, and editing it again before the restart shows only the Resend fields and saves a new sender address without an error."
+  },
+  {
+    "key": "configuration-page.change-file-entry-type",
+    "title": "An administrator switches a config.yml mail sender whose host an environment variable sets to Resend",
+    "expected": "After the instance restarts, the sender runs as Resend with the sender address saved online, and the host the environment variable sets no longer appears on it."
   },
   {
     "key": "configuration-page.remove-entry",

@@ -21,6 +21,7 @@ import {
 } from '@nocobase/config';
 import { ServiceProvider } from '@nocobase/service-provider';
 import { mailSenderFactoryToken } from '../src/mailers/index.js';
+import { defineDriveConfig, registerDriveConfig } from '../src/drive/config.js';
 import {
   defineMailersConfig,
   mailerEnvironment,
@@ -186,6 +187,121 @@ describe('AppConfig', () => {
     });
     expect((await store.read()).entries).toEqual({
       'mailers.default': 'system',
+    });
+  });
+
+  it('keeps the variant the environment selects after a whole entry write', async () => {
+    // The file names only the provider; the environment supplies the rest and later selects another provider.
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(file, 'mailers:\n  system: { provider: smtp }\n');
+    const store = memoryStore();
+    const start = async (environment: Record<string, string>) => {
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      const factory = defineMailersConfig({
+        defaults: {},
+        env: mailerEnvironment('system', 'SYSTEM'),
+      });
+      config.defineSections(new Map([['mailers', factory.rules!]]));
+      await config.loadSectionEnvironment(environment);
+      await config.attachStore(store);
+      return config;
+    };
+    const smtp = await start({
+      SYSTEM_HOST: 'env-host',
+      SYSTEM_PORT: '25',
+      SYSTEM_USER: 'env-user',
+      SYSTEM_PASSWORD: 'env-pass',
+    });
+    await smtp.update(
+      [
+        {
+          op: 'set',
+          path: 'mailers.system',
+          value: { provider: 'smtp', enabled: true },
+        },
+      ],
+      { expectedRevision: '0' },
+    );
+    const resend = await start({
+      SYSTEM_PROVIDER: 'resend',
+      SYSTEM_API_KEY: 'synthetic',
+      SYSTEM_FROM: 'ops@example.org',
+      SYSTEM_USER: 'env-user',
+    });
+    expect(resend.status().errors ?? []).toEqual([]);
+    expect(resend.get('mailers.system')).toEqual({
+      provider: 'resend',
+      enabled: true,
+      apiKey: 'synthetic',
+      from: 'ops@example.org',
+    });
+  });
+
+  it('removes the nested fields of the previous variant under a shared parent and restores them on reset', async () => {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(
+      file,
+      [
+        'drive:',
+        '  disks:',
+        '    files:',
+        '      driver: s3',
+        '      region: us-east-1',
+        '      bucket: files',
+        '      credentials: { accessKeyId: file-id }',
+        '',
+      ].join('\n'),
+    );
+    const store = memoryStore();
+    const start = async () => {
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      const rules = defineDriveConfig({ disks: {} }).rules!;
+      config.defineSections(
+        new Map([
+          [
+            'drive',
+            {
+              ...rules,
+              env: {
+                FILES_SECRET: {
+                  path: 'disks.files.credentials.secretAccessKey',
+                  required: false,
+                  secret: true,
+                },
+              },
+            },
+          ],
+        ]),
+      );
+      registerDriveConfig(config);
+      await config.loadSectionEnvironment({ FILES_SECRET: 'env-secret' });
+      await config.attachStore(store);
+      return config;
+    };
+    const config = await start();
+    const oss = {
+      driver: 'oss',
+      region: 'oss-cn-hangzhou',
+      bucket: 'files',
+      visibility: 'private',
+      credentials: { provider: 'aliyun-ecs-ram-role', roleName: 'uploader' },
+    };
+    await config.update(
+      [{ op: 'set', path: 'drive.disks.files', value: oss }],
+      {
+        expectedRevision: '0',
+      },
+    );
+    expect((await start()).get('drive.disks.files')).toEqual(oss);
+    const restarted = await start();
+    await restarted.update([{ op: 'unset', path: 'drive.disks.files' }], {
+      expectedRevision: '1',
+    });
+    expect((await start()).get('drive.disks.files')).toMatchObject({
+      driver: 's3',
+      credentials: { accessKeyId: 'file-id', secretAccessKey: 'env-secret' },
     });
   });
 

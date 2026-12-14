@@ -937,11 +937,8 @@ export class AppConfig {
     const beforeEnv = mergedConfig(this.defaults, sources.deployed);
     const store = new Config();
     const warnings: AppConfigWarning[] = [];
-    // Entries the store writes whole, by root, with the variant their stored discriminator selects.
-    const replaced = new Map<
-      string,
-      { readonly variant: ConfigVariantRule; readonly selected: string }
-    >();
+    // Entries the store writes whole, by root, with their variant rule.
+    const replaced = new Map<string, ConfigVariantRule>();
     normalizeNotificationChannelAliases(known);
     const knownValues = known.raw();
     for (const [key, value] of Object.entries(snapshot.entries)) {
@@ -966,10 +963,7 @@ export class AppConfig {
           // A discriminator belongs to a whole entry write. Never merge the old variant's deployment fields into it.
           if (entry.field === entry.variant.by) {
             if (beforeEnv.get(selector) !== value) beforeEnv.delete(root);
-            replaced.set(root, {
-              variant: entry.variant,
-              selected: value as string,
-            });
+            replaced.set(root, entry.variant);
           }
           store.set(key, value);
           continue;
@@ -1008,21 +1002,34 @@ export class AppConfig {
     }
     const desired = mergedConfig(beforeEnv, store.raw(), sources.env);
     // A whole entry write replaces the entry: a field an inherited layer, such as an environment variable mapped for
-    // another provider, sets but the stored variant does not accept is left out instead of failing validation.
-    for (const [root, { variant, selected }] of replaced) {
-      const fields = own(variant.fields, selected) ?? [];
-      const aliases = variant.aliases && own(variant.aliases, selected);
+    // another provider, sets but the effective variant does not accept is left out instead of failing validation.
+    // The effective variant is the one after the environment applies, which may select another provider than the store.
+    for (const [root, variant] of replaced) {
       const value = desired.get(root);
       if (!isConfigMapping(value)) continue;
-      for (const field of Object.keys(value)) {
-        if (
-          field !== variant.by &&
-          !acceptsVariantField(fields, field) &&
-          !fields.some((accepted) => accepted.startsWith(field + '.')) &&
-          !(aliases && own(aliases, field) !== undefined)
-        )
-          desired.delete(root + '.' + field);
-      }
+      const selected = own(value, variant.by);
+      if (typeof selected !== 'string') continue;
+      const fields = own(variant.fields, selected);
+      if (!fields) continue;
+      const aliases = variant.aliases && own(variant.aliases, selected);
+      const prune = (mapping: ConfigMap, prefix: string) => {
+        for (const [field, child] of Object.entries(mapping)) {
+          const relative = prefix + field;
+          if (
+            relative === variant.by ||
+            acceptsVariantField(fields, relative) ||
+            (aliases && own(aliases, relative) !== undefined)
+          )
+            continue;
+          if (
+            isConfigMapping(child) &&
+            fields.some((accepted) => accepted.startsWith(relative + '.'))
+          )
+            prune(child, relative + '.');
+          else desired.delete(root + '.' + relative);
+        }
+      };
+      prune(value, '');
     }
     for (const [key, value] of this.runtimeOverrides) desired.set(key, value);
     normalizeNotificationChannelAliases(desired);
