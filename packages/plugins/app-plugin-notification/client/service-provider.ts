@@ -14,6 +14,8 @@ import { configureNotificationClient } from './runtime.js';
 export class NotificationServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-notification/client';
 
+  private unregisterForms: (() => void) | undefined;
+
   public override register(): void {
     // Channel plugins register their type display and personal sections into these in their own `boot()`.
     this.app.container.singleton(notificationChannelTypesToken, () =>
@@ -27,7 +29,13 @@ export class NotificationServiceProvider extends ServiceProvider<ClientApplicati
   public override boot(): Promise<void> {
     configureNotificationClient(this.app.container.resolve(apiClientToken));
     // The `notification` section of Application configuration, when that plugin is installed.
-    registerNotificationConfigForms(this.app.container);
+    this.unregisterForms = registerNotificationConfigForms(this.app.container);
+    return Promise.resolve();
+  }
+
+  public override shutdown(): Promise<void> {
+    this.unregisterForms?.();
+    this.unregisterForms = undefined;
     return Promise.resolve();
   }
 }

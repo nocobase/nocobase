@@ -118,28 +118,43 @@ The built-in `caching.providers.*` declaration describes the accepted fields of 
 
 ## Show a section on the configuration page
 
-System settings › Application configuration lists every top-level section of the configuration by its key, under a category, and renders each from `GET /api/config` without any client code: scalar settings get a control by type, and named entry groups (`meta.namedEntries`) get one card with a dialog that adds, edits, replaces and removes entries, or only shows them when the group is read-only. A section nobody registers appears under Extensions by its key. To give it a category, translated titles, field controls or a whole panel, register it from the plugin's client through `configFormRegistryToken` from `@nocobase/app-client/config`; never import `@nocobase/app-plugin-config`, and guard the call because the page's plugin may be absent. Register in `boot()`: every provider's `register()` has run by then, while in `register()` the token is bound only if the configuration plugin is listed before yours, and the Default template lists some plugins, such as file and notification, before it, so the guard would skip silently:
+System settings › Application configuration renders each top-level section from `GET /api/config`. Scalar settings get a control by type. Named entry groups (`meta.namedEntries`) get a card with a dialog to add, edit, replace, remove or view entries. A section nobody registers appears under Extensions by its key.
+
+To add a category, translated titles, field controls or a custom panel, pass a `ConfigFormRegistrations` object to `defineConfigFormsProvider` from `@nocobase/app-client/config`. Its `categories`, `sections` and `variants` arrays are all optional. Give the provider a unique name and include it in the client plugin's `serviceProviders`.
 
 ```ts
-import { configFormRegistryToken } from '@nocobase/app-client/config';
+import { defineConfigFormsProvider, type ConfigFormRegistrations } from '@nocobase/app-client/config';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
 
-// In a client ServiceProvider's boot(), after every provider has registered.
-if (this.app.container.has(configFormRegistryToken))
-  this.app.container.resolve(configFormRegistryToken).sections.register({
-    section: 'readingList',
-    category: 'business',
-    title: { ns: '@acme/app-plugin-reading-list', key: 'config.title' },
-    fields: { pageSize: { title: { ns: '@acme/app-plugin-reading-list', key: 'config.pageSize' } } },
-    // Optional: a whole panel, loaded only when the page shows it. It receives the section's items, drafts,
-    // onCommit and the page's building blocks in props.ui (DefaultSection, NamedEntriesCard, EntryDialog, ItemList, ItemRow);
-    // <ui.DefaultSection /> renders this section, and <ui.ItemList items={items} /> leaves out the leaves the entry cards show.
-    lazy: () => import('./config-section.js'),
-  });
+const packageName = '@acme/app-plugin-reading-list';
+const forms: ConfigFormRegistrations = {
+  sections: [
+    {
+      section: 'readingList',
+      category: 'business',
+      title: { ns: packageName, key: 'config.title' },
+      fields: { pageSize: { title: { ns: packageName, key: 'config.pageSize' } } },
+      // Optional. Load a custom panel only when the section opens.
+      lazy: () => import('./config-section.js'),
+    },
+  ],
+};
+
+export default defineClientPlugin({
+  packageName,
+  serviceProviders: [defineConfigFormsProvider(`${packageName}/config-forms`, forms)],
+});
 ```
+
+The provider registers the forms in `boot()`, after all providers have run `register()`, and removes them in `shutdown()`. If the declarations depend on the client application, pass `(app) => forms` in place of the object. The provider evaluates the callback at boot only when the configuration plugin has bound `configFormRegistryToken`. The client needs no import of `@nocobase/app-plugin-config`.
+
+If an existing provider also registers other services, call `registerConfigForms(this.app.container, forms)` in its `boot()` and save the returned function on the provider. Call it in `shutdown()` and clear the reference. Cleanup is safe to repeat. Both helpers skip registration when the configuration plugin is absent.
+
+A custom panel receives the section's items, drafts, `onCommit` and the page's building blocks in `props.ui` (`DefaultSection`, `NamedEntriesCard`, `EntryDialog`, `ItemList`, `ItemRow`). `<ui.DefaultSection />` renders this section, and `<ui.ItemList items={items} />` leaves out the leaves the entry cards show.
 
 A panel that adds actions to the rows of a named entry card, such as a connection test or making an entry the default, passes `renderActions` to `<ui.NamedEntriesCard group={group} renderActions={(entry) => …} />`; each row's entry says whether it waits for a restart (`pending`), is being removed or is protected. Mail, file storage and notification register their sections this way in the open-source plugins, and their settings pages link to `/settings/config?section=<key>` only when the registry is bound and the caller may both open the page (`pageAccess('settings.config')`) and read its settings (`config.application` read), checked separately because a list of checks passes when any one does.
 
-`variants.register({ path, variant, title, hint, icon, summarize, fields, lazy })` describes one variant of a named entry group, such as a new mail provider type. Registrations merge by priority, the application (`config({ categories, sections, variants })` in `client/plugins.ts`) over plugins over the built-in ones; `fields` merge by key, and a second form at the same priority throws unless it passes `override: true`. A section the server marks `bootstrap` stays read-only under Startup infrastructure whatever is registered; only its titles and descriptions apply.
+Each entry in `variants` describes one variant of a named entry group, such as `{ path: 'mail.providers', variant: 'gmail', title: 'Gmail' }`. It can also provide `hint`, `icon`, `summarize`, `fields` and `lazy`. Registrations merge by priority, the application (`config({ categories, sections, variants })` in `client/plugins.ts`) over plugins over the built-in ones. Fields merge by key, and a second form at the same priority throws unless it passes `override: true`. A section the server marks `bootstrap` stays read-only under Startup infrastructure whatever is registered. Only its titles and descriptions apply.
 
 A variant's `component` or `lazy` form receives `ConfigVariantFormProps`: besides `values`, `onChange` and the last check's `errors`, it gets `keepsSecret` (secret fields that keep their stored value when left blank, which the form writes back as `[redacted]`), `shadowed` (fields an environment variable overrides, with the variable's name) and `sealed` (whether a new secret can be saved; without secrets keys the store refuses it), so a custom form can match the built-in one.
 

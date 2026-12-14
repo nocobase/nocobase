@@ -1,20 +1,28 @@
 /**
  * `@nocobase/app-client/config`: the extension contract of System settings › Application configuration, mirroring
- * `@nocobase/app-server/config`. It holds only the service token and types, no UI: the application configuration
- * plugin binds the registry and renders the page, and hands its building blocks to custom forms through `props.ui`, so
- * a plugin that extends the page never depends on that plugin.
+ * `@nocobase/app-server/config`. The configuration plugin binds the registry, renders the page and supplies
+ * `props.ui`. These helpers register forms in boot() without importing that plugin or its UI.
  *
  * ```ts
- * // In a client ServiceProvider's boot(), after every provider has registered.
- * if (container.has(configFormRegistryToken))
- *   container.resolve(configFormRegistryToken).sections.register({ section: 'agents', category: 'business' });
+ * // In defineClientPlugin({ serviceProviders: [AgentsConfigFormsProvider], ... }).
+ * const AgentsConfigFormsProvider = defineConfigFormsProvider('@nocobase/app-plugin-agents/config-forms', {
+ *   sections: [{ section: 'agents', category: 'business' }],
+ * });
  * ```
+ *
+ * In an existing provider, save the cleanup returned by `registerConfigForms(this.app.container, forms)`
+ * in `boot()` and call it in `shutdown()`.
  */
 import {
   createServiceToken,
+  ServiceProvider,
+  type ServiceContainer,
   type ServiceToken,
 } from '@nocobase/service-provider';
 import type { ComponentType, ReactNode } from 'react';
+
+import type { ClientApplication } from './application.js';
+import type { ClientServiceProviderConstructor } from './plugins.js';
 
 export {
   defineAppConfig,
@@ -320,6 +328,73 @@ export interface ConfigFormRegistry {
 /** Bound by `@nocobase/app-plugin-config`; check `container.has()` before resolving it. */
 export const configFormRegistryToken: ServiceToken<ConfigFormRegistry> =
   createServiceToken<ConfigFormRegistry>('@nocobase/app-client/config/forms');
+
+export interface ConfigFormRegistrations {
+  readonly categories?: readonly ConfigCategoryRegistration[];
+  readonly sections?: readonly ConfigSectionRegistration[];
+  readonly variants?: readonly ConfigVariantRegistration[];
+}
+
+/** Register a batch during boot and return its cleanup. A missing configuration plugin is a no-op. */
+export function registerConfigForms(
+  container: ServiceContainer,
+  registrations: ConfigFormRegistrations,
+): () => void {
+  if (!container.has(configFormRegistryToken)) return () => undefined;
+  const registry = container.resolve(configFormRegistryToken);
+  const removals: (() => void)[] = [];
+  const unregister = () => {
+    for (const remove of removals.splice(0)) remove();
+  };
+  try {
+    for (const entry of registrations.categories ?? [])
+      removals.push(registry.categories.register(entry));
+    for (const entry of registrations.sections ?? [])
+      removals.push(registry.sections.register(entry));
+    for (const entry of registrations.variants ?? [])
+      removals.push(registry.variants.register(entry));
+  } catch (error) {
+    // A conflicting form can reject a later entry before the caller receives the cleanup.
+    unregister();
+    throw error;
+  }
+  return unregister;
+}
+
+/** Contribute forms through a client plugin's serviceProviders, with cleanup on shutdown. */
+export function defineConfigFormsProvider(
+  name: string,
+  registrations:
+    | ConfigFormRegistrations
+    | ((app: ClientApplication) => ConfigFormRegistrations),
+): ClientServiceProviderConstructor {
+  return class ConfigFormsProvider extends ServiceProvider<ClientApplication> {
+    public readonly name: string = name;
+    private unregister: (() => void) | undefined;
+
+    public override boot(): Promise<void> {
+      // Avoid evaluating application-specific declarations when the page is absent.
+      if (
+        typeof registrations === 'function' &&
+        !this.app.container.has(configFormRegistryToken)
+      )
+        return Promise.resolve();
+      this.unregister = registerConfigForms(
+        this.app.container,
+        typeof registrations === 'function'
+          ? registrations(this.app)
+          : registrations,
+      );
+      return Promise.resolve();
+    }
+
+    public override shutdown(): Promise<void> {
+      this.unregister?.();
+      this.unregister = undefined;
+      return Promise.resolve();
+    }
+  };
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // What the page hands to custom components.

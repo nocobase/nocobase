@@ -10,6 +10,8 @@ import {
 } from '../token.js';
 export class ClientFileRepositoryServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-file';
+  private unregisterForms: (() => void) | undefined;
+
   public override register(): void {
     this.app.container.singleton(
       clientFileRepositoryManagerToken,
@@ -23,7 +25,13 @@ export class ClientFileRepositoryServiceProvider extends ServiceProvider<ClientA
     if (drive?.uploadLimits)
       this.app.container.instance(fileUploadLimitsToken, drive.uploadLimits);
     // The `drive` section of Application configuration, when that plugin is installed.
-    registerDriveConfigForms(this.app.container);
+    this.unregisterForms = registerDriveConfigForms(this.app.container);
+    return Promise.resolve();
+  }
+
+  public override shutdown(): Promise<void> {
+    this.unregisterForms?.();
+    this.unregisterForms = undefined;
     return Promise.resolve();
   }
 }

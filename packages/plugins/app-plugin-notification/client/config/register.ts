@@ -6,7 +6,7 @@
  */
 import type { ServiceContainer } from '@nocobase/service-provider';
 import {
-  configFormRegistryToken,
+  registerConfigForms,
   type ConfigFieldRegistration,
   type ConfigFormText,
   type ConfigNamedEntrySummaryInput,
@@ -148,29 +148,26 @@ const VARIANTS: Readonly<
 export function registerNotificationConfigForms(
   container: ServiceContainer,
 ): () => void {
-  if (!container.has(configFormRegistryToken)) return () => undefined;
-  const registry = container.resolve(configFormRegistryToken);
-  const removals = [
-    registry.sections.register({
-      section: 'notification',
-      category: 'business',
-      title: text('section.title'),
-      description: text('section.description'),
-      lazy: () => import('./notification-config-section.js'),
-      fields: { channels: { title: text('section.channels') } },
-    }),
-    ...Object.entries(VARIANTS).map(([variant, fields]) =>
-      registry.variants.register({
-        path: NOTIFICATION_CHANNELS_PATH,
-        variant,
-        title: text(`variants.${variant}.title`),
-        description: text(`variants.${variant}.description`),
-        hint: text(`variants.${variant}.hint`),
-        ...(CHANNEL_ICONS[variant] ? { icon: CHANNEL_ICONS[variant] } : {}),
-        summarize: summarizeChannel,
-        fields,
-      }),
-    ),
-  ];
-  return () => removals.forEach((remove) => remove());
+  return registerConfigForms(container, {
+    sections: [
+      {
+        section: 'notification',
+        category: 'business',
+        title: text('section.title'),
+        description: text('section.description'),
+        lazy: () => import('./notification-config-section.js'),
+        fields: { channels: { title: text('section.channels') } },
+      },
+    ],
+    variants: Object.entries(VARIANTS).map(([variant, fields]) => ({
+      path: NOTIFICATION_CHANNELS_PATH,
+      variant,
+      title: text(`variants.${variant}.title`),
+      description: text(`variants.${variant}.description`),
+      hint: text(`variants.${variant}.hint`),
+      ...(CHANNEL_ICONS[variant] ? { icon: CHANNEL_ICONS[variant] } : {}),
+      summarize: summarizeChannel,
+      fields,
+    })),
+  });
 }
