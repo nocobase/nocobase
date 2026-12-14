@@ -311,7 +311,7 @@ export class MailClient {
       .then((response) => response.data);
   }
 
-  /** One page of every member's accounts for the Mail settings page (`settings:mail.admin/read`). */
+  /** One page of every member's accounts for the Mail settings page (`mail.admin/read`). */
   public listManagedAccountsPage(
     request: MailAdminAccountsPageRequest,
   ): Promise<MailAdminAccountsPage> {

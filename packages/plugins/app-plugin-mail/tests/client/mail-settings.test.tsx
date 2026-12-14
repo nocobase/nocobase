@@ -140,9 +140,7 @@ describe('[UI] Mail settings page', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Runtime configuration/ }));
     expect(await screen.findByText('Automatic sync interval')).toBeVisible();
     expect(screen.getByText('MAIL_SYNC_BATCH_SIZE')).toBeVisible();
-    expect(
-      screen.getByText(`${window.location.origin}/me/mail`),
-    ).toBeVisible();
+    expect(screen.getByText(`${window.location.origin}/me/mail`)).toBeVisible();
   });
 
   it('lists the configured Providers with what needs attention, and their configuration read only', async () => {
