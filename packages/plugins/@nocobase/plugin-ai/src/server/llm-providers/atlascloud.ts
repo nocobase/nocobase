@@ -105,12 +105,12 @@ export const atlascloudProviderOptions: LLMProviderMeta = {
   supportedModel: [SupportedModel.LLM],
   models: {
     [SupportedModel.LLM]: [
-      'deepseek-ai/DeepSeek-V3.1-Terminus',
-      'deepseek-ai/DeepSeek-V3.1',
-      'Qwen/Qwen3-235B-A22B-Instruct-2507',
-      'anthropic/claude-opus-5',
+      'deepseek-ai/deepseek-v4-flash',
+      'deepseek-ai/deepseek-v4-pro',
+      'qwen/qwen3.6-plus',
+      'anthropic/claude-sonnet-4.6',
       'moonshotai/kimi-k2.6',
-      'zai-org/GLM-4.6',
+      'zai-org/glm-5.1',
     ],
   },
   provider: AtlasCloudProvider,
