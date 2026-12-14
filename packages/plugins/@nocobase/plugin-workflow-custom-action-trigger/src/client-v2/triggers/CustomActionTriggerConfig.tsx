@@ -8,7 +8,7 @@
  */
 
 import { QuestionCircleOutlined } from '@ant-design/icons';
-import { RemoteSelect } from '@nocobase/client-v2';
+import { getRouteRuntimeVersion, RemoteSelect } from '@nocobase/client-v2';
 import { useFlowEngine } from '@nocobase/flow-engine';
 import { CollectionCascader, AppendsSelect } from '@nocobase/plugin-workflow/client-v2';
 import { Form, Radio, Space, Tooltip } from 'antd';
@@ -64,6 +64,11 @@ function CollectionField({ disabled }: { disabled?: boolean }) {
 function TriggerRolesField() {
   const { api } = useFlowEngine().context;
   const t = useT();
+
+  // The legacy canvas reuses this form. Keep saved roles in validateFields() without rendering a picker or loading roles.
+  if (getRouteRuntimeVersion() !== 'modern') {
+    return <Form.Item name={['config', 'triggerRoles']} noStyle />;
+  }
 
   return (
     <Form.Item

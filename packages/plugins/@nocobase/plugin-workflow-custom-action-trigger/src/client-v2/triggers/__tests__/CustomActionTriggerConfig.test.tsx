@@ -11,7 +11,7 @@ import React from 'react';
 import { FlowEngine, FlowEngineProvider } from '@nocobase/flow-engine';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Form, type FormInstance } from 'antd';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONTEXT_TYPE } from '../../../common/constants';
 import { CustomActionTriggerConfig, CustomActionTriggerPresetConfig } from '../CustomActionTriggerConfig';
 
@@ -43,7 +43,7 @@ function renderForm(preset = false) {
       });
     });
   }
-  return { resource, list, onValuesChange };
+  return { resource, list, onValuesChange, form };
 }
 
 vi.mock('@nocobase/plugin-workflow/client-v2', () => ({
@@ -56,6 +56,31 @@ vi.mock('../../locale', () => ({
 }));
 
 describe('CustomActionTriggerConfig', () => {
+  const originalUrl = window.location.href;
+
+  beforeEach(() => {
+    vi.stubGlobal('__nocobase_modern_client_prefix__', 'v');
+    vi.stubGlobal('__nocobase_public_path__', '/v/');
+    window.history.replaceState(null, '', '/v/admin/workflow/workflows/1');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', originalUrl);
+  });
+
+  it.each([true, false])('keeps the role picker out of the legacy form (preset = %s)', async (preset) => {
+    vi.stubGlobal('__nocobase_public_path__', '/');
+    window.history.replaceState(null, '', '/admin/settings/workflow/workflows/1');
+    const { resource, form } = renderForm(preset);
+    expect(screen.queryByText('Allowed roles')).not.toBeInTheDocument();
+    expect(resource).not.toHaveBeenCalled();
+    await act(async () => {
+      const { config } = await form.current.validateFields();
+      expect(config.triggerRoles).toEqual(preset ? undefined : ['member']);
+    });
+  });
+
   it('uses the core client namespace for the collection field label', async () => {
     renderForm();
 
