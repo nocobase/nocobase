@@ -417,6 +417,81 @@ it('saves a change after a dry run and reports that it applies now', async () =>
   expect(screen.queryByRole('button', { name: /Check and save/u })).toBeNull();
 });
 
+it('shows an empty placeholder for unset select options and uses server-declared enums', async () => {
+  const scheme = 'client.app.defaultColorScheme';
+  const theme = 'client.app.defaultTheme';
+  const api = await renderPage((call) => {
+    if (call.method === 'GET' && call.path === 'config') {
+      return {
+        data: [
+          item(scheme, {
+            ...editable,
+            type: 'string',
+            value: null,
+            apply: 'live',
+            actions: ['set'],
+            enum: ['light', 'dark', 'system'],
+          }),
+          item(theme, {
+            ...editable,
+            type: 'string',
+            value: null,
+            apply: 'live',
+            actions: ['set'],
+            enum: ['compact', 'default', 'brand'],
+          }),
+        ],
+        meta: meta({ pendingRestart: [], pendingRestartAll: [] }),
+      };
+    }
+    if (call.method === 'PATCH' && call.path === 'config') {
+      return {
+        data: {
+          ...UPDATE,
+          dryRun: isDryRun(call),
+          changedPaths: [scheme, theme],
+          applied: [scheme, theme],
+          pendingRestart: [],
+          takesEffect: 'now',
+        },
+      };
+    }
+    return defaultHandler(call);
+  });
+  expect(
+    within(row(scheme)).getByText('Default color scheme'),
+  ).toBeInTheDocument();
+  expect(within(row(theme)).getByText('Default theme')).toBeInTheDocument();
+  const schemeSelect = within(row(scheme)).getByRole('combobox');
+  const themeSelect = within(row(theme)).getByRole('combobox');
+  expect(schemeSelect).toHaveValue('');
+  expect(themeSelect).toHaveValue('');
+  expect(
+    within(themeSelect)
+      .getAllByRole('option')
+      .map((option) => (option as HTMLOptionElement).value),
+  ).toEqual(['', 'compact', 'default', 'brand']);
+  await userEvent.selectOptions(schemeSelect, 'light');
+  await userEvent.selectOptions(themeSelect, 'brand');
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Check and save (2)' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(api).toHaveBeenCalledWith(
+    expect.objectContaining({
+      method: 'PATCH',
+      json: {
+        expectedRevision: '14',
+        changes: expect.arrayContaining([
+          { op: 'set', path: scheme, value: 'light' },
+          { op: 'set', path: theme, value: 'brand' },
+        ]),
+      },
+    }),
+  );
+});
+
 it('sends a secret only when one is typed, and resets a stored value', async () => {
   const api = await renderPage(defaultHandler);
   const secret = within(

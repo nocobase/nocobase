@@ -488,14 +488,24 @@ function Editor({
         }
       />
     );
-  else if (options)
+  else if (options) {
+    const selected = inputText(value);
     control = (
       <select
         id={id}
         className={`${selectClass} flex-1`}
-        value={inputText(value)}
-        onChange={(event) => set(event.target.value)}
+        value={selected}
+        onChange={(event) =>
+          event.target.value === ''
+            ? onChange(undefined)
+            : set(event.target.value)
+        }
       >
+        {selected === '' ? (
+          <option value='' disabled>
+            {t('item.empty')}
+          </option>
+        ) : null}
         {options.map((option) => (
           <option key={option} value={option}>
             {option}
@@ -503,7 +513,7 @@ function Editor({
         ))}
       </select>
     );
-  else if (item.type === 'number')
+  } else if (item.type === 'number')
     control = (
       <Input
         id={id}

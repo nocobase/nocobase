@@ -3,6 +3,7 @@ import { isSecretPath } from '@nocobase/config/providers/env';
 
 import {
   configValueAt,
+  containsFunction,
   isConfigMapping,
   isSecret,
   own,
@@ -77,7 +78,12 @@ export function buildConfigManifest(
       redactConnection(value, (secret) => {
         if (secret) copies.add(secret);
       });
-    } else if (Array.isArray(value) || isConfigMapping(value)) {
+    } else if (Array.isArray(value)) {
+      for (const [part, child] of value.entries()) {
+        if (!containsFunction(child))
+          collect(child, section, path ? `${path}.${part}` : String(part));
+      }
+    } else if (isConfigMapping(value)) {
       for (const [part, child] of Object.entries(value))
         collect(child, section, path ? `${path}.${part}` : part);
     }

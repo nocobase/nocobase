@@ -62,6 +62,7 @@ import { missingSubscriptionIssues } from './declaration-issues.js';
 import { buildConfigManifest, type ConfigManifest } from './config-manifest.js';
 import {
   configValueAt,
+  containsFunction,
   dynamicEntryOf,
   isConfigMapping,
   isFixedPath,
@@ -69,6 +70,8 @@ import {
   matchApply,
   matchesConfigPath,
   overlapsSecret,
+  own,
+  prefixes,
   readonlyReason,
   variantOf,
   type ConfigReadonlyReason,
@@ -690,7 +693,9 @@ export class AppConfig {
     };
     const scan = (key: string, value: unknown): void => {
       if (Array.isArray(value)) {
-        value.forEach((entry, index) => scan(`${key}.${index}`, entry));
+        value.forEach((entry, index) => {
+          if (!containsFunction(entry)) scan(`${key}.${index}`, entry);
+        });
         return;
       }
       if (isConfigMapping(value)) {
@@ -1016,7 +1021,9 @@ export class AppConfig {
       )
         return;
       if (isConfigMapping(entry) || Array.isArray(entry)) {
+        const isList = Array.isArray(entry);
         for (const [part, child] of Object.entries(entry)) {
+          if (isList && containsFunction(child)) continue;
           const childKey = key ? `${key}.${part}` : part;
           // A key an issue path folds into its public parent can be a credential itself, such as
           // `apiKeys['sk-…']`, `apiKeys.tenant['sk-…']` or `tokens[0]['sk-…']`, so a message that quotes it is masked
@@ -1031,7 +1038,7 @@ export class AppConfig {
             !(listItem && part === 'version' && typeof child === 'number')
           )
             rememberText(part);
-          collect(child, childKey, hidden, Array.isArray(entry));
+          collect(child, childKey, hidden, isList);
         }
         return;
       }
@@ -1566,6 +1573,14 @@ export class AppConfig {
         );
         if (variant && variant.status !== 'field' && variant.status !== 'alias')
           continue;
+        // Skip child leaves when a polymorphic parent holds a scalar value (for example `client.app.logo: '/logo.svg'`).
+        if (
+          prefixes(relative, false).some((parent) => {
+            const ancestor = configValueAt(knownValues, `${section}.${parent}`);
+            return ancestor !== undefined && !isConfigMapping(ancestor);
+          })
+        )
+          continue;
         const value = configValueAt(desiredValues, path);
         if (
           value === undefined ||
@@ -1579,7 +1594,9 @@ export class AppConfig {
     }
     return [...paths].map((path): AppConfigItem => {
       const [section, ...parts] = path.split('.');
+      const relative = parts.join('.');
       const rules = this.sections.get(section) ?? noRules;
+      const field = rules.fields && own(rules.fields, relative);
       const desiredRaw = configValueAt(desiredValues, path);
       const runningRaw = configValueAt(runningValues, path);
       const raw = desiredRaw === undefined ? runningRaw : desiredRaw;
@@ -1613,11 +1630,24 @@ export class AppConfig {
       // A setting waiting for a restart keeps its running value until then; the value after the restart is separate.
       const waiting =
         pending.has(path) && !isDeepStrictEqual(runningRaw, desiredRaw);
+      const allowed =
+        !secret &&
+        field?.enum?.length &&
+        field.enum.every(
+          (entry) =>
+            (typeof entry === 'string' &&
+              !copies.has(entry) &&
+              redactConnection(entry) === entry) ||
+            typeof entry === 'boolean' ||
+            (typeof entry === 'number' && Number.isFinite(entry)),
+        )
+          ? field.enum
+          : undefined;
       return {
         path,
         type:
           raw === undefined
-            ? (rules.fields?.[parts.join('.')]?.type ?? 'null')
+            ? (field?.type ?? 'null')
             : raw === null
               ? 'null'
               : Array.isArray(raw)
@@ -1649,8 +1679,9 @@ export class AppConfig {
         ...(reason ? { readonlyReason: reason } : {}),
         storeWritable: refusal === undefined,
         stored: storedValue !== undefined || unsealable.has(path),
-        apply: rules.bootstrap ? 'restart' : matchApply(rules, parts.join('.')),
+        apply: rules.bootstrap ? 'restart' : matchApply(rules, relative),
         secret,
+        ...(allowed ? { enum: allowed } : {}),
         status: refusal
           ? 'readonly'
           : hidden

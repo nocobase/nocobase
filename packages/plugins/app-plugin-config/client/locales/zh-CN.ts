@@ -261,6 +261,43 @@ const zhCN: ConfigClientResource = {
       title: '应用名称',
       description: '显示在浏览器标签页和登录页上。',
     },
+    defaultColorScheme: {
+      title: '默认配色方案',
+      description: '用户未单独选择前使用的配色方案。',
+    },
+    defaultTheme: {
+      title: '默认主题',
+      description: '用户未单独选择前使用的主题预设。',
+    },
+    appLogoLight: {
+      title: 'Logo（浅色模式）',
+      description:
+        '展开侧边栏在浅色模式下显示的完整 Logo：支持根路径（/assets/...）、HTTP(S) 链接或内联图片。',
+    },
+    appLogoDark: {
+      title: 'Logo（深色模式）',
+      description:
+        '展开侧边栏在深色模式下显示的完整 Logo；未设置时回退到浅色 Logo。',
+    },
+    appLogoMark: {
+      title: '图标标志（浅色模式）',
+      description: '折叠侧边栏、登录页及分享卡片使用的方形标志。',
+    },
+    appLogoMarkDark: {
+      title: '图标标志（深色模式）',
+      description:
+        '深色模式下的方形标志；未设置时依次回退到浅色标志、深色 Logo 或浅色 Logo。',
+    },
+    appFavicon: {
+      title: '浏览器标签页图标',
+      description:
+        '浏览器标签页图标，支持根路径（/assets/...）、HTTP(S) 链接或内联图片。',
+    },
+    appWatermark: {
+      title: '背景水印',
+      description:
+        '在内容区域背后显示 NocoBase 几何水印；配置自定义 Logo 后默认关闭。',
+    },
     systemSettingsEntry: {
       title: '系统设置入口',
       description: '从哪里打开系统设置：侧边栏、顶栏或不显示。',
@@ -268,6 +305,19 @@ const zhCN: ConfigClientResource = {
     personalSettingsOpenMode: {
       title: '个人设置打开方式',
       description: '从账号菜单以页面或对话框打开个人设置。',
+    },
+    sidebarFooterTitle: {
+      title: '侧边栏页脚标题',
+      description: '显示在侧边栏底部的自定义标题，用于替代默认标语。',
+    },
+    sidebarFooterSubtitle: {
+      title: '侧边栏页脚副标题',
+      description: '显示在自定义侧边栏页脚标题下方的副文本；须同时设置标题。',
+    },
+    sidebarFooterHref: {
+      title: '侧边栏页脚链接',
+      description:
+        '点击自定义侧边栏页脚标题时打开的 HTTP(S) 链接；须同时设置标题。',
     },
     settingsMenuStyle: {
       title: '设置菜单样式',
