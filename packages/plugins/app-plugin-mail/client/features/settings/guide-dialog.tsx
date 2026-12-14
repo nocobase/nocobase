@@ -1,0 +1,287 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement } from 'react';
+
+import { Button } from '../../components/ui/button.js';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../components/ui/dialog.js';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../../components/ui/tabs.js';
+import { MAIL_PLUGIN_NS } from '../../namespace.js';
+import { useProviderTypeTitle } from './hooks.js';
+import {
+  guideTabs,
+  RUNTIME_ENVIRONMENT_VARIABLES,
+  RUNTIME_GUIDE_TAB,
+  type MailGuideTab,
+} from './model.js';
+import { CopyButton, CopyField } from './shared.js';
+
+interface GuideContent {
+  readonly steps: readonly string[];
+  readonly yaml: string;
+  readonly env?: string;
+  readonly prompt: string;
+  /** Show the OAuth redirect URL to register. */
+  readonly oauth: boolean;
+}
+
+const YAML: Readonly<Record<string, string>> = {
+  'imap-smtp': `mail:
+  providers:
+    company-imap:
+      type: imap-smtp
+      imap:
+        host: imap.example.com
+        port: 993
+        secure: true
+      smtp:
+        host: smtp.example.com
+        port: 465
+        secure: true
+      # When the SMTP server does not keep a copy of sent mail:
+      # sentCopyMode: client
+      # sentFolder: Sent`,
+  gmail: `mail:
+  providers:
+    gmail:
+      type: gmail
+      clientId: \${GMAIL_CLIENT_ID}
+      clientSecret: \${GMAIL_CLIENT_SECRET}
+      # Real-time push: also set mail.pushWebhookUrl
+      # pushTopicName: projects/<project>/topics/<topic>
+      # quota:
+      #   projectId: <gcp-project-id>`,
+  microsoft: `mail:
+  providers:
+    microsoft:
+      type: microsoft
+      clientId: \${MICROSOFT_CLIENT_ID}
+      clientSecret: \${MICROSOFT_CLIENT_SECRET}
+      # common, organizations, or your directory (tenant) ID
+      tenant: common`,
+  [RUNTIME_GUIDE_TAB]: `mail:
+  automaticSyncIntervalMs: 300000
+  syncBatchSize: 100
+  logRetentionDays: 90
+  # oauthCallbackUrl: /mail/oauth/callback
+  # oauthReturnUrl: /me/mail
+  # pushWebhookUrl: https://app.example.com/api/mail/push
+  # pushWebhookSecret: \${MAIL_PUSH_WEBHOOK_SECRET}
+  # jobs: default`,
+};
+
+const ENV: Readonly<Record<string, string>> = {
+  gmail: `GMAIL_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
+GMAIL_CLIENT_SECRET=xxxxxxxx`,
+  microsoft: `MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000000
+MICROSOFT_CLIENT_SECRET=xxxxxxxx`,
+  [RUNTIME_GUIDE_TAB]: `${RUNTIME_ENVIRONMENT_VARIABLES.automaticSyncIntervalMinutes}=300000
+${RUNTIME_ENVIRONMENT_VARIABLES.syncBatchSize}=100
+${RUNTIME_ENVIRONMENT_VARIABLES.logRetentionDays}=90
+${RUNTIME_ENVIRONMENT_VARIABLES.oauthCallbackUrl}=/mail/oauth/callback
+${RUNTIME_ENVIRONMENT_VARIABLES.oauthReturnUrl}=/me/mail
+${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookUrl}=https://app.example.com/api/mail/push
+${RUNTIME_ENVIRONMENT_VARIABLES.pushWebhookSecretConfigured}=xxxxxxxx
+${RUNTIME_ENVIRONMENT_VARIABLES.jobs}=default`,
+};
+
+/**
+ * How to add or change a Provider or the runtime configuration: steps, a config.yml excerpt, the environment
+ * variables and a prompt for a development agent, each ready to copy. Nothing here changes the configuration.
+ */
+export function MailGuideDialog({
+  open,
+  onOpenChange,
+  tab,
+  onTabChange,
+  types,
+  callbackUrl,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly tab: MailGuideTab;
+  readonly onTabChange: (tab: MailGuideTab) => void;
+  /** The registered Provider types. */
+  readonly types: readonly string[];
+  readonly callbackUrl: string;
+}): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const typeTitle = useProviderTypeTitle();
+  const tabs = guideTabs(types);
+  const current = tabs.includes(tab) ? tab : tabs[0];
+  const titleOf = (key: string) =>
+    key === RUNTIME_GUIDE_TAB
+      ? t('pages.settings.tabs.runtime', {
+          defaultValue: 'Runtime configuration',
+        })
+      : typeTitle(
+          key,
+          t(`pages.settings.providerTypes.${key}`, { defaultValue: key }),
+        );
+  const content = (key: string): GuideContent => {
+    const known = key in YAML;
+    const guide = known ? key : 'custom';
+    const title = titleOf(key);
+    return {
+      steps: [1, 2, 3]
+        .map((step) =>
+          t(`pages.settings.guide.${guide}.step${step}`, {
+            defaultValue: '',
+            type: key,
+            title,
+          }),
+        )
+        .filter(Boolean),
+      yaml:
+        YAML[key] ??
+        `mail:
+  providers:
+    ${key}:
+      type: ${key}`,
+      env: ENV[key],
+      prompt: t(`pages.settings.guide.${guide}.prompt`, {
+        defaultValue: '',
+        type: key,
+        title,
+        callbackUrl,
+      }),
+      oauth: key === 'gmail' || key === 'microsoft',
+    };
+  };
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent
+        className='max-w-3xl'
+        closeLabel={t('pages.settings.close', { defaultValue: 'Close' })}
+      >
+        <DialogHeader className='pr-10'>
+          <DialogTitle>
+            {t('pages.settings.guide.title', {
+              defaultValue: 'How to add or change Providers',
+            })}
+          </DialogTitle>
+          <DialogDescription>
+            {t('pages.settings.guide.description', {
+              defaultValue:
+                'Providers and the runtime configuration are kept only in config.yml and take effect after the application restarts.',
+            })}
+          </DialogDescription>
+        </DialogHeader>
+        <Tabs
+          className='mt-4'
+          onValueChange={(value) => onTabChange(String(value))}
+          value={current}
+        >
+          <TabsList className='max-w-full overflow-x-auto' variant='line'>
+            {tabs.map((key) => (
+              <TabsTrigger key={key} value={key}>
+                {titleOf(key)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {tabs.map((key) => {
+            const guide = content(key);
+            return (
+              <TabsContent className='mt-4 space-y-4' key={key} value={key}>
+                {guide.steps.length ? (
+                  <ol className='list-decimal space-y-1.5 pl-5 text-sm'>
+                    {guide.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                ) : null}
+                {guide.oauth && callbackUrl ? (
+                  <p className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
+                    {t('pages.settings.callbackUrl', {
+                      defaultValue: 'OAuth redirect URL',
+                    })}
+                    <CopyField
+                      label={t('pages.settings.copyCallbackUrl', {
+                        defaultValue: 'Copy the OAuth redirect URL',
+                      })}
+                      value={callbackUrl}
+                    />
+                  </p>
+                ) : null}
+                <Snippet
+                  code
+                  title={t('pages.settings.guide.configYml', {
+                    defaultValue: 'config.yml',
+                  })}
+                  value={guide.yaml}
+                />
+                {guide.env ? (
+                  <Snippet
+                    code
+                    title={t('pages.settings.guide.environment', {
+                      defaultValue: 'Environment variables',
+                    })}
+                    value={guide.env}
+                  />
+                ) : null}
+                {guide.prompt ? (
+                  <Snippet
+                    title={t('pages.settings.guide.prompt', {
+                      defaultValue: 'Prompt for a development agent',
+                    })}
+                    value={guide.prompt}
+                  />
+                ) : null}
+              </TabsContent>
+            );
+          })}
+        </Tabs>
+        <DialogFooter>
+          <Button onClick={() => onOpenChange(false)}>
+            {t('pages.settings.close', { defaultValue: 'Close' })}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Snippet({
+  title,
+  value,
+  code,
+}: {
+  readonly title: string;
+  readonly value: string;
+  readonly code?: boolean;
+}): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  return (
+    <section className='overflow-hidden rounded-lg border'>
+      <header className='flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2'>
+        <h3 className='text-sm font-medium'>{title}</h3>
+        <CopyButton
+          label={t('pages.settings.copyItem', {
+            defaultValue: 'Copy {{item}}',
+            item: title,
+          })}
+          value={value}
+        />
+      </header>
+      <pre
+        className={
+          code
+            ? 'overflow-x-auto bg-foreground p-3 font-mono text-xs leading-5 text-background'
+            : 'whitespace-pre-wrap break-words p-3 font-mono text-xs leading-5'
+        }
+      >
+        {value}
+      </pre>
+    </section>
+  );
+}

@@ -42,8 +42,11 @@ import type {
   MailResolveDraftConflictInput,
 } from '../shared/mail.js';
 
+export { mailAdminAccountStatus } from '../shared/mail.js';
 export type {
   MailAdminAccountView,
+  MailProviderServerSummary,
+  MailProviderSettingsSummary,
   MailManagedSubmissionView,
   MailSettingSource,
   MailSettingValue,
