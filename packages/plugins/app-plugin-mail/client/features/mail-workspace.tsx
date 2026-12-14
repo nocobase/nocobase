@@ -1052,9 +1052,7 @@ export function MailWorkspaceView({
       readonly folderId?: string;
       readonly unread?: boolean;
     }): Promise<number | undefined> =>
-      mail
-        .listMessages({ accountId: scope, pageSize: 1, ...filter })
-        .then((page) => page.total);
+      mail.countMessages({ accountId: scope, ...filter });
     const timer = window.setTimeout(() => {
       void Promise.allSettled([
         count({ folderId: MAIL_VIRTUAL_FOLDER_IDS.inbox, unread: true }),

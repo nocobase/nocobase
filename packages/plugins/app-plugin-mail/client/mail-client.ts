@@ -663,6 +663,15 @@ export class MailClient {
       .then(toCursorPage);
   }
 
+  /** How many messages match, read from a one-row page; undefined when the server does not say. */
+  public countMessages(
+    input: Omit<MailMessagesQuery, 'pageSize' | 'cursor'> = {},
+  ): Promise<number | undefined> {
+    return this.listMessages({ ...input, pageSize: 1 }).then(
+      (page) => page.total,
+    );
+  }
+
   public listManagedMessages(
     input: MailManagedMessagesQuery = {},
   ): Promise<MailOffsetPage<MailMessageSummary>> {

@@ -27,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mail = vi.hoisted(() => ({
   cancelSubmission: vi.fn(),
+  countMessages: vi.fn(),
   deleteMessage: vi.fn(),
   downloadAttachment: vi.fn(),
   getSyncRun: vi.fn(),
@@ -180,6 +181,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ]);
     mail.listSignatures.mockResolvedValue([]);
     mail.listMessages.mockResolvedValue({ items: [] });
+    mail.countMessages.mockResolvedValue(undefined);
     mail.listManagedMessages.mockResolvedValue({ items: [] });
     mail.manageMessages.mockResolvedValue({
       items: [],
@@ -3605,18 +3607,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   });
 
   it('counts unread inbox mail, drafts and unread mail beside their views', async () => {
-    mail.listMessages.mockImplementation(
-      async (query: {
-        pageSize?: number;
-        folderId?: string;
-        unread?: boolean;
-      }) => {
-        if (query.pageSize !== 1) return { items: [] };
-        if (query.folderId === MAIL_VIRTUAL_FOLDER_IDS.inbox)
-          return { items: [], total: 3 };
-        if (query.folderId === MAIL_VIRTUAL_FOLDER_IDS.drafts)
-          return { items: [], total: 2 };
-        return { items: [], total: query.unread ? 1200 : 0 };
+    mail.countMessages.mockImplementation(
+      async (query: { folderId?: string; unread?: boolean }) => {
+        if (query.folderId === MAIL_VIRTUAL_FOLDER_IDS.inbox) return 3;
+        if (query.folderId === MAIL_VIRTUAL_FOLDER_IDS.drafts) return 2;
+        return query.unread ? 1200 : 0;
       },
     );
     await renderPage(<MailWorkspacePage />);
