@@ -23,6 +23,97 @@ const pagesDeDE: MailPagesResource = {
     },
     settings: {
       title: 'Postfachverbindungen',
+      actions: {
+        read: 'Anzeigen',
+        manage:
+          'Verwalten (Synchronisierungen und Sendungen der Mitglieder wiederholen und abbrechen)',
+      },
+    },
+  },
+  pages: {
+    loading: 'Wird geladen…',
+    empty: 'Nichts anzuzeigen.',
+    member: 'Mitglied',
+    allMembers: 'Alle Mitglieder',
+    workspace: {
+      reauthorizationNotice:
+        '{{addresses}} muss neu verbunden werden: Bis dahin wird nichts synchronisiert oder gesendet.',
+      reauthorize: 'In E-Mail-Konten neu verbinden',
+      needsReauthorization: 'erneute Autorisierung erforderlich',
+    },
+    accounts: {
+      title: 'E-Mail-Konten',
+      description:
+        'Verbinden Sie Ihre Postfächer, um in E-Mail zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-E-Mail können sie lesen, ohne sie zu ändern.',
+      reauthorizationNotice:
+        'Die Autorisierung von {{addresses}} wird nicht mehr akzeptiert: Es wird nichts synchronisiert oder gesendet, bis Sie das Konto mit demselben Anbieter neu verbinden.',
+      reauthorize: 'Neu verbinden',
+      tabs: {
+        accounts: 'Konten',
+        signatures: 'Signaturen',
+        templates: 'Vorlagen',
+        labels: 'Etiketten',
+        activity: 'Aktivität',
+      },
+    },
+    activity: {
+      sends: 'Sendungen',
+      syncs: 'Synchronisierungen',
+    },
+    logs: {
+      started: 'Gestartet',
+      time: 'Zeit',
+      account: 'Konto',
+      accountMember: 'Konto · Mitglied',
+      mode: 'Modus',
+      initial: 'Erste Synchronisierung',
+      incremental: 'Inkrementell',
+      result: 'Ergebnis',
+      allResults: 'Alle Ergebnisse',
+      detail: 'Details',
+      reason: 'Grund',
+      processed: '{{count}} Nachrichten',
+      subject: 'Betreff',
+      recipients: 'Empfänger',
+      recipientCount: 'Empfänger',
+      bulk: 'Massenversand',
+      bulkCount: '{{count}} (Massenversand)',
+      showRecipients: 'Empfänger anzeigen',
+      hideRecipients: 'Empfänger ausblenden',
+      scheduled: 'Geplant',
+      retry: 'Wiederholen',
+      cancel: 'Abbrechen',
+      window: 'Zeitraum',
+      windows: {
+        day: 'Letzte 24 Stunden',
+        week: 'Letzte 7 Tage',
+        month: 'Letzte 30 Tage',
+        all: 'Gesamter Zeitraum',
+      },
+    },
+    team: {
+      title: 'Team-E-Mail',
+      description:
+        'Lesen Sie die von Mitgliedern synchronisierten E-Mails für Übergaben und Compliance-Prüfungen. Das Öffnen einer Nachricht markiert sie nicht als gelesen, und Sie können nicht antworten.',
+      account: 'Konto',
+      allAccounts: 'Alle Konten',
+      participant: 'Adresse oder @Domain',
+      keyword: 'Stichwort im Betreff',
+      memberAccount: 'Mitglied · Konto',
+      counterpart: 'Mit',
+      view: 'Anzeigen',
+      selectAll: 'Alle auf dieser Seite auswählen',
+      empty: 'Keine passenden synchronisierten E-Mails.',
+      readOnly: 'Nur lesend. Das Öffnen markiert sie nicht als gelesen.',
+      applied: '{{succeeded}} aktualisiert, {{failed}} fehlgeschlagen.',
+      actions: {
+        markRead: 'Als gelesen markieren',
+        star: 'Markieren',
+        archive: 'Archivieren',
+      },
+    },
+    settings: {
+      title: 'Postfachverbindungen',
       description:
         'Die E-Mail-Anbieter, die Mitglieder verbinden können, und der Verbindungs-, Synchronisierungs- und Sendestatus jedes Kontos. Hier werden keine Nachrichteninhalte angezeigt.',
       refresh: 'Aktualisieren',

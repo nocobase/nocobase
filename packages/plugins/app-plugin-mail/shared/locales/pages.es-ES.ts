@@ -23,6 +23,97 @@ const pagesEsES: MailPagesResource = {
     },
     settings: {
       title: 'Conexiones de buzones',
+      actions: {
+        read: 'Ver',
+        manage:
+          'Gestionar (reintentar y cancelar sincronizaciones y envíos de los miembros)',
+      },
+    },
+  },
+  pages: {
+    loading: 'Cargando…',
+    empty: 'No hay nada que mostrar.',
+    member: 'Miembro',
+    allMembers: 'Todos los miembros',
+    workspace: {
+      reauthorizationNotice:
+        '{{addresses}} debe volver a conectarse: hasta entonces no sincroniza ni envía.',
+      reauthorize: 'Volver a conectar en Cuentas de correo',
+      needsReauthorization: 'requiere reautorización',
+    },
+    accounts: {
+      title: 'Cuentas de correo',
+      description:
+        'Conecta tus buzones para enviar y recibir en Correo. Solo tú puedes ver tu correo; las personas con acceso a Correo del equipo pueden leerlo sin modificarlo.',
+      reauthorizationNotice:
+        'La autorización de {{addresses}} ya no se acepta: no sincroniza ni envía hasta que vuelvas a conectarla con el mismo proveedor.',
+      reauthorize: 'Volver a conectar',
+      tabs: {
+        accounts: 'Cuentas',
+        signatures: 'Firmas',
+        templates: 'Plantillas',
+        labels: 'Etiquetas',
+        activity: 'Actividad',
+      },
+    },
+    activity: {
+      sends: 'Envíos',
+      syncs: 'Sincronizaciones',
+    },
+    logs: {
+      started: 'Inicio',
+      time: 'Hora',
+      account: 'Cuenta',
+      accountMember: 'Cuenta · miembro',
+      mode: 'Modo',
+      initial: 'Primera sincronización',
+      incremental: 'Incremental',
+      result: 'Resultado',
+      allResults: 'Todos los resultados',
+      detail: 'Detalle',
+      reason: 'Motivo',
+      processed: '{{count}} mensajes',
+      subject: 'Asunto',
+      recipients: 'Destinatarios',
+      recipientCount: 'Destinatarios',
+      bulk: 'Envío masivo',
+      bulkCount: '{{count}} (masivo)',
+      showRecipients: 'Mostrar destinatarios',
+      hideRecipients: 'Ocultar destinatarios',
+      scheduled: 'Programado',
+      retry: 'Reintentar',
+      cancel: 'Cancelar',
+      window: 'Periodo',
+      windows: {
+        day: 'Últimas 24 horas',
+        week: 'Últimos 7 días',
+        month: 'Últimos 30 días',
+        all: 'Todo el tiempo',
+      },
+    },
+    team: {
+      title: 'Correo del equipo',
+      description:
+        'Lee el correo que han sincronizado los miembros, para traspasos de trabajo y controles de cumplimiento. Abrir un mensaje no lo marca como leído y no puedes responder.',
+      account: 'Cuenta',
+      allAccounts: 'Todas las cuentas',
+      participant: 'Dirección o @dominio',
+      keyword: 'Palabra clave del asunto',
+      memberAccount: 'Miembro · cuenta',
+      counterpart: 'Con',
+      view: 'Ver',
+      selectAll: 'Seleccionar todo en esta página',
+      empty: 'Ningún correo sincronizado coincide.',
+      readOnly: 'Solo lectura. Abrirlo no lo marca como leído.',
+      applied: '{{succeeded}} actualizados, {{failed}} con error.',
+      actions: {
+        markRead: 'Marcar como leído',
+        star: 'Destacar',
+        archive: 'Archivar',
+      },
+    },
+    settings: {
+      title: 'Conexiones de buzones',
       description:
         'Los proveedores de correo que los miembros pueden conectar y el estado de conexión, sincronización y envío de cada cuenta. Aquí no se muestra ningún contenido de mensajes.',
       refresh: 'Actualizar',

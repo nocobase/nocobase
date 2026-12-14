@@ -23,6 +23,97 @@ const pagesIdID: MailPagesResource = {
     },
     settings: {
       title: 'Koneksi kotak surat',
+      actions: {
+        read: 'Lihat',
+        manage:
+          'Kelola (coba lagi dan batalkan sinkronisasi serta pengiriman anggota)',
+      },
+    },
+  },
+  pages: {
+    loading: 'Memuat…',
+    empty: 'Tidak ada yang ditampilkan.',
+    member: 'Anggota',
+    allMembers: 'Semua anggota',
+    workspace: {
+      reauthorizationNotice:
+        '{{addresses}} harus dihubungkan kembali: sampai saat itu, tidak ada sinkronisasi atau pengiriman.',
+      reauthorize: 'Hubungkan kembali di Akun surat',
+      needsReauthorization: 'perlu otorisasi ulang',
+    },
+    accounts: {
+      title: 'Akun surat',
+      description:
+        'Hubungkan kotak surat Anda untuk mengirim dan menerima di Surat. Hanya Anda yang dapat melihat surat Anda; orang dengan akses Surat tim dapat membacanya tanpa mengubahnya.',
+      reauthorizationNotice:
+        'Otorisasi {{addresses}} tidak lagi diterima: tidak ada sinkronisasi atau pengiriman sampai Anda menghubungkannya kembali dengan penyedia yang sama.',
+      reauthorize: 'Hubungkan kembali',
+      tabs: {
+        accounts: 'Akun',
+        signatures: 'Tanda tangan',
+        templates: 'Templat',
+        labels: 'Label',
+        activity: 'Aktivitas',
+      },
+    },
+    activity: {
+      sends: 'Pengiriman',
+      syncs: 'Sinkronisasi',
+    },
+    logs: {
+      started: 'Dimulai',
+      time: 'Waktu',
+      account: 'Akun',
+      accountMember: 'Akun · anggota',
+      mode: 'Mode',
+      initial: 'Sinkronisasi pertama',
+      incremental: 'Inkremental',
+      result: 'Hasil',
+      allResults: 'Semua hasil',
+      detail: 'Detail',
+      reason: 'Alasan',
+      processed: '{{count}} pesan',
+      subject: 'Subjek',
+      recipients: 'Penerima',
+      recipientCount: 'Penerima',
+      bulk: 'Pengiriman massal',
+      bulkCount: '{{count}} (massal)',
+      showRecipients: 'Tampilkan penerima',
+      hideRecipients: 'Sembunyikan penerima',
+      scheduled: 'Dijadwalkan',
+      retry: 'Coba lagi',
+      cancel: 'Batal',
+      window: 'Waktu',
+      windows: {
+        day: '24 jam terakhir',
+        week: '7 hari terakhir',
+        month: '30 hari terakhir',
+        all: 'Sepanjang waktu',
+      },
+    },
+    team: {
+      title: 'Surat tim',
+      description:
+        'Baca surat yang telah disinkronkan anggota, untuk serah terima dan pemeriksaan kepatuhan. Membuka pesan tidak menandainya telah dibaca dan Anda tidak dapat membalas.',
+      account: 'Akun',
+      allAccounts: 'Semua akun',
+      participant: 'Alamat atau @domain',
+      keyword: 'Kata kunci subjek',
+      memberAccount: 'Anggota · akun',
+      counterpart: 'Dengan',
+      view: 'Lihat',
+      selectAll: 'Pilih semua di halaman ini',
+      empty: 'Tidak ada surat tersinkron yang cocok.',
+      readOnly: 'Hanya baca. Membukanya tidak menandainya telah dibaca.',
+      applied: '{{succeeded}} diperbarui, {{failed}} gagal.',
+      actions: {
+        markRead: 'Tandai telah dibaca',
+        star: 'Beri bintang',
+        archive: 'Arsipkan',
+      },
+    },
+    settings: {
+      title: 'Koneksi kotak surat',
       description:
         'Penyedia surel yang dapat dihubungkan anggota, beserta status koneksi, sinkronisasi, dan pengiriman setiap akun. Isi pesan tidak ditampilkan di sini.',
       refresh: 'Muat ulang',

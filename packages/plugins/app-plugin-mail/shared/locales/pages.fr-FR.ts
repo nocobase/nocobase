@@ -23,6 +23,97 @@ const pagesFrFR: MailPagesResource = {
     },
     settings: {
       title: 'Connexions aux boîtes mail',
+      actions: {
+        read: 'Afficher',
+        manage:
+          'Gérer (relancer et annuler les synchronisations et envois des membres)',
+      },
+    },
+  },
+  pages: {
+    loading: 'Chargement…',
+    empty: 'Rien à afficher.',
+    member: 'Membre',
+    allMembers: 'Tous les membres',
+    workspace: {
+      reauthorizationNotice:
+        "{{addresses}} doit être reconnecté : d'ici là, aucune synchronisation ni aucun envoi n'a lieu.",
+      reauthorize: 'Reconnecter dans Comptes de messagerie',
+      needsReauthorization: 'réautorisation requise',
+    },
+    accounts: {
+      title: 'Comptes de messagerie',
+      description:
+        "Connectez vos boîtes aux lettres pour envoyer et recevoir dans Courrier. Vous seul voyez votre courrier ; les personnes ayant accès au Courrier de l'équipe peuvent le lire sans le modifier.",
+      reauthorizationNotice:
+        "L'autorisation de {{addresses}} n'est plus acceptée : aucune synchronisation ni aucun envoi n'a lieu tant que vous ne le reconnectez pas avec le même fournisseur.",
+      reauthorize: 'Reconnecter',
+      tabs: {
+        accounts: 'Comptes',
+        signatures: 'Signatures',
+        templates: 'Modèles',
+        labels: 'Étiquettes',
+        activity: 'Activité',
+      },
+    },
+    activity: {
+      sends: 'Envois',
+      syncs: 'Synchronisations',
+    },
+    logs: {
+      started: 'Début',
+      time: 'Heure',
+      account: 'Compte',
+      accountMember: 'Compte · membre',
+      mode: 'Mode',
+      initial: 'Première synchronisation',
+      incremental: 'Incrémentielle',
+      result: 'Résultat',
+      allResults: 'Tous les résultats',
+      detail: 'Détail',
+      reason: 'Raison',
+      processed: '{{count}} messages',
+      subject: 'Objet',
+      recipients: 'Destinataires',
+      recipientCount: 'Destinataires',
+      bulk: 'Envoi groupé',
+      bulkCount: '{{count}} (groupé)',
+      showRecipients: 'Afficher les destinataires',
+      hideRecipients: 'Masquer les destinataires',
+      scheduled: 'Programmé',
+      retry: 'Relancer',
+      cancel: 'Annuler',
+      window: 'Période',
+      windows: {
+        day: 'Dernières 24 heures',
+        week: '7 derniers jours',
+        month: '30 derniers jours',
+        all: 'Toute la période',
+      },
+    },
+    team: {
+      title: "Courrier de l'équipe",
+      description:
+        'Lisez le courrier synchronisé par les membres, pour les passations et les contrôles de conformité. Ouvrir un message ne le marque pas comme lu et vous ne pouvez pas répondre.',
+      account: 'Compte',
+      allAccounts: 'Tous les comptes',
+      participant: 'Adresse ou @domaine',
+      keyword: "Mot-clé de l'objet",
+      memberAccount: 'Membre · compte',
+      counterpart: 'Avec',
+      view: 'Afficher',
+      selectAll: 'Tout sélectionner sur cette page',
+      empty: 'Aucun courrier synchronisé ne correspond.',
+      readOnly: "Lecture seule. L'ouvrir ne le marque pas comme lu.",
+      applied: '{{succeeded}} mis à jour, {{failed}} en échec.',
+      actions: {
+        markRead: 'Marquer comme lu',
+        star: 'Suivre',
+        archive: 'Archiver',
+      },
+    },
+    settings: {
+      title: 'Connexions aux boîtes mail',
       description:
         "Les fournisseurs de messagerie que les membres peuvent connecter, et l'état de connexion, de synchronisation et d'envoi de chaque compte. Aucun contenu de message n'est affiché ici.",
       refresh: 'Actualiser',
