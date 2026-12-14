@@ -59,6 +59,99 @@ describe('workflow: custom action trigger > ACL', () => {
 
   afterEach(() => app.destroy());
 
+  describe('trigger roles', () => {
+    function createGlobalWorkflow(triggerRoles: string[], sync = true) {
+      return WorkflowModel.create({
+        enabled: true,
+        sync,
+        type: 'custom-action',
+        config: { type: CONTEXT_TYPE.GLOBAL, triggerRoles },
+      });
+    }
+
+    it('uses the active role in single-role mode and any effective role in union mode', async () => {
+      await rootAgent.resource('roles').create({ values: { name: 'reviewer' } });
+      const user = users[0];
+      await db.getRepository('rolesUsers').create({ values: { userId: user.id, roleName: 'reviewer' } });
+      const workflow = await createGlobalWorkflow(['admin', 'reviewer']);
+      const params = { triggerWorkflows: workflow.key };
+      const member = await app.agent().login(user, 'member');
+      expect((await member.resource('workflows').trigger(params)).status).toBe(403);
+      expect(await workflow.getExecutions()).toHaveLength(0);
+
+      const reviewer = await app.agent().login(user, 'reviewer');
+      expect((await reviewer.resource('workflows').trigger(params)).status).toBe(200);
+      await rootAgent.resource('roles').setSystemRoleMode({ values: { roleMode: 'allow-use-union' } });
+      const union = await app.agent().login(user, '__union__');
+      expect((await union.resource('workflows').trigger(params)).status).toBe(200);
+      expect(await workflow.getExecutions()).toHaveLength(2);
+    });
+
+    it('retains the root role override', async () => {
+      const workflow = await createGlobalWorkflow(['member']);
+      const res = await rootAgent.resource('workflows').trigger({ triggerWorkflows: workflow.key });
+      expect(res.status).toBe(200);
+      expect(await workflow.getExecutions()).toHaveLength(1);
+    });
+
+    it('restores the default permissions after clearing the role selection', async () => {
+      const workflow = await createGlobalWorkflow(['admin']);
+      const params = { triggerWorkflows: workflow.key };
+      expect((await userAgents[0].resource('workflows').trigger(params)).status).toBe(403);
+      const update = await rootAgent.resource('workflows').update({
+        filterByTk: workflow.id,
+        values: { config: { type: CONTEXT_TYPE.GLOBAL, triggerRoles: [] } },
+      });
+      expect(update.status).toBe(200);
+      expect((await userAgents[0].resource('workflows').trigger(params)).status).toBe(200);
+      expect(await workflow.getExecutions()).toHaveLength(1);
+    });
+
+    it('rejects the whole request before starting sync or async workflows if one is denied', async () => {
+      const sync = await createGlobalWorkflow(['member']);
+      const asyncWorkflow = await createGlobalWorkflow(['member'], false);
+      const denied = await createGlobalWorkflow(['admin'], false);
+      const res = await userAgents[0].resource('workflows').trigger({
+        triggerWorkflows: [sync.key, asyncWorkflow.key, denied.key].join(','),
+      });
+      expect(res.status).toBe(403);
+      await sleep(500);
+      for (const workflow of [sync, asyncWorkflow, denied]) {
+        expect(await workflow.getExecutions()).toHaveLength(0);
+      }
+    });
+
+    it('requires both the collection permission and the workflow role for record actions', async () => {
+      const post = await PostRepo.create({ values: { title: 't1' } });
+      const workflow = await WorkflowModel.create({
+        enabled: true,
+        sync: true,
+        type: 'custom-action',
+        config: { type: CONTEXT_TYPE.SINGLE_RECORD, collection: 'posts', triggerRoles: ['member'] },
+      });
+      const params = { triggerWorkflows: workflow.key, filterByTk: post.id };
+      expect((await userAgents[0].resource('posts').trigger(params)).status).toBe(403);
+
+      await rootAgent.resource('roles.resources', 'member').create({
+        values: { name: 'posts', usingActionsConfig: true, actions: [{ name: 'trigger' }] },
+      });
+      const restricted = await WorkflowModel.create({
+        enabled: true,
+        sync: true,
+        type: 'custom-action',
+        config: { type: CONTEXT_TYPE.MULTIPLE_RECORDS, collection: 'posts', triggerRoles: ['admin'] },
+      });
+      const res = await userAgents[0].resource('posts').trigger({
+        triggerWorkflows: restricted.key,
+        filterByTk: [post.id],
+      });
+      expect(res.status).toBe(403);
+      expect(await restricted.getExecutions()).toHaveLength(0);
+      expect((await userAgents[0].resource('posts').trigger(params)).status).toBe(200);
+      expect(await workflow.getExecutions()).toHaveLength(1);
+    });
+  });
+
   describe('collection action', () => {
     it('should deny trigger when member role has no trigger permission configured', async () => {
       const workflow = await WorkflowModel.create({
