@@ -7,6 +7,48 @@ const frFR: ConfigClientResource = {
     actions: { read: 'Consulter', update: 'Modifier' },
   },
   common: { close: 'Fermer', loading: 'Chargement' },
+  workspace: {
+    summary:
+      "Gérez les paramètres d'exécution, voyez d'où vient chaque valeur et gardez les instances synchronisées.",
+    help: 'Ordre de priorité des valeurs',
+    toggle: 'Afficher ou masquer la liste des sections',
+    title: 'Sections',
+    description:
+      'Choisissez une section de configuration pour afficher ses paramètres.',
+    categories: 'Catégories',
+    collapseAll: 'Tout replier',
+    expandAll: 'Tout déplier',
+    status: 'Filtrer par état',
+    clearSearch: 'Effacer la recherche',
+    results:
+      'Sections correspondantes : {{count}}. Choisissez-en une à gauche pour y défiler ; les filtres sont conservés.',
+    copy: 'Copier la commande',
+    copied: 'Commande copiée',
+    copyFailed: 'Impossible de copier la commande',
+    inherited: 'Non défini · utilise {{value}}',
+    notSet: 'Non défini',
+    changesOpen: 'Voir les modifications',
+    changesTitle: 'Modifications non enregistrées',
+    jump: 'Aller au paramètre',
+    undo: 'Annuler cette modification',
+    leaveTitle: 'Abandonner les modifications non enregistrées ?',
+    leaveDescription:
+      'Les modifications de paramètres non enregistrées seront perdues.',
+    stay: "Continuer l'édition",
+    discard: 'Abandonner et quitter',
+    entriesNote:
+      "Les entrées sont vérifiées et enregistrées dans leur propre boîte de dialogue, à part de la barre d'enregistrement.",
+    sync: 'Synchronisation',
+    heartbeat: 'Signal de vie',
+    nodesTitle: 'Instances',
+    nodesDescription:
+      'La révision du stockage exécutée par chaque instance, ce qui attend un redémarrage et les empreintes de ses couches fichier et environnement.',
+    readWrite: 'Modifiable en ligne',
+    readOnly: 'Lecture seule',
+    pendingBadge: 'Attend un redémarrage',
+    unsavedBadge: 'Modifications non enregistrées : {{count}}',
+    hitsBadge: 'Correspondances : {{count}}',
+  },
   nav: {
     title: "Configuration de l'application",
     description:

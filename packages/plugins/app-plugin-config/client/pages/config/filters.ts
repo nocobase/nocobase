@@ -76,3 +76,35 @@ export function searchTexts(
     value === '[redacted]' ? undefined : value,
   ];
 }
+
+export const STATUS_FILTERS: readonly StatusFilter[] = [
+  'all',
+  'editable',
+  'customized',
+  'pendingRestart',
+  'lockedByEnv',
+];
+
+/** The filters the address holds: `?q=` and `?status=`, so a refresh or going back keeps them. */
+export function filtersOf(params: URLSearchParams): ItemFilters {
+  const status = params.get('status');
+  return {
+    query: params.get('q') ?? '',
+    status: STATUS_FILTERS.includes(status as StatusFilter)
+      ? (status as StatusFilter)
+      : 'all',
+  };
+}
+
+/** Writes the filters into a copy of the query, leaving out what is at its default. */
+export function withFilters(
+  params: URLSearchParams,
+  filters: ItemFilters,
+): URLSearchParams {
+  const query = new URLSearchParams(params);
+  if (filters.query) query.set('q', filters.query);
+  else query.delete('q');
+  if (filters.status !== 'all') query.set('status', filters.status);
+  else query.delete('status');
+  return query;
+}
