@@ -133,7 +133,10 @@ export interface RunnerService {
     },
   ): Promise<void>;
   clearQuota(id: string, target: QuotaMarkTarget): Promise<void>;
-  list(options?: { readonly workspaceDetails?: boolean }): Promise<Runner[]>;
+  list(options?: {
+    readonly workspaceDetails?: boolean;
+    readonly ownerUserId?: string;
+  }): Promise<Runner[]>;
   /** 404 when absent. */
   get(id: string): Promise<Runner>;
   update(id: string, patch: RunnerPatch): Promise<Runner>;
@@ -761,6 +764,9 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
     list: async (options) => {
       const conn = tx.read();
       const records = await runnersRepo(conn).findMany({
+        ...(options?.ownerUserId !== undefined
+          ? { filter: { ownerUserId: options.ownerUserId } }
+          : {}),
         sort: (sort) => [sort.field('name').asc(), sort.field('id').asc()],
       });
       const names =

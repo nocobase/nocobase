@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core';
 /**
  * `ModelServicesContent`: the Models page, laid out like the Apps page: a page header with "Add service", then a table of
  * the model services the application calls models of (a knowledge base's embeddings, reranking and context), one row
@@ -106,10 +107,7 @@ export function ModelServicesContent({
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
-  const canManage = useCan({
-    resource: { type: 'settings', id: 'agents.services' },
-    action: 'manage',
-  }).can;
+  const canManage = useCan(actionAccess('agents.services', 'manage')).can;
   const services = useQuery({
     queryKey: agentsKeys.services,
     queryFn: () => api.services(),

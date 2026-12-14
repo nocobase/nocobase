@@ -454,7 +454,8 @@ describe('model services', () => {
       ).body.data,
     ).toEqual({ ok: true, message: null });
     // Anyone signed in reads the catalog: names only.
-    const catalog = await h.request('GET', '/agents/models', {
+    const catalog = await h.request('GET', '/settings/agents/models', {
+      can: ['agents.agents/read'],
       user: 'eve',
     });
     expect(catalog.body.data).toEqual([

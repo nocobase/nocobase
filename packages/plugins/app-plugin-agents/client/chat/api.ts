@@ -370,17 +370,22 @@ export class ChatApi {
    * The public catalog of enabled chat models, never the service-management resource. With `chatAgents`, only the
    * models of the Chat Agents the caller may chat with, each labelled with its agent's name: the chat panel's list.
    */
-  public models(
+  public async models(
     signal?: AbortSignal,
     options: { readonly chatAgents?: boolean } = {},
   ): Promise<ModelService[]> {
-    return this.get(
+    const services = await this.get<Pick<ModelService, 'name' | 'models'>[]>(
       'agents/models',
       options.chatAgents
         ? { kind: 'chat', chatAgents: 'true' }
         : { kind: 'chat' },
       signal,
     );
+    return services.map((service) => ({
+      title: service.name,
+      provider: '',
+      ...service,
+    }));
   }
 
   public preferences(): Promise<ChatPreferences> {
@@ -394,7 +399,7 @@ export class ChatApi {
   }
 
   public settings(): Promise<ChatSettings> {
-    return this.get(chatPath('settings'));
+    return this.get('settings/agents/chatSettings');
   }
 
   public updateSettings(patch: ChatSettingsPatch): Promise<ChatSettings> {

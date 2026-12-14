@@ -13,6 +13,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -40,13 +41,15 @@ const agentsPreviewAgentBrief: AppApiRouteContribution<AppPluginApplication> =
       userId;
     return new Hono().onError(errorHandler).get(
       '/agents/:agentId/previewBrief',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "Preview an agent's full prompt",
         operationId: 'agentsPreviewAgentBrief',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'agent brief',
           args: ['agentId'],
           flags: { agentId: { name: 'agent' } },

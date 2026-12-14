@@ -77,11 +77,21 @@ const TRUST_LEVELS: readonly RunnerTrust[] = ['ownerOnly', 'team'];
 
 /** Render the runtimesConnect workflow, including its data and mutations. */
 export function AddRunnerSteps(): ReactElement {
-  const { t } = useTranslation('@nocobase/app-plugin-agents');
-  const api = useAgentsApi();
-  const notify = useNotify();
   const { close } = useRouteOverlay();
   const canShare = useSetting('agents.runners', 'manage');
+  return <RunnerSetup personal={!canShare} close={() => void close()} />;
+}
+export function RunnerSetup({
+  personal,
+  close,
+}: {
+  personal: boolean;
+  close: () => void;
+}): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
+  const api = useAgentsApi(personal ? 'me' : 'settings');
+  const notify = useNotify();
+  const canShare = !personal;
   const [trust, setTrust] = useState<RunnerTrust>('ownerOnly');
   const [tools, setTools] = useState<readonly AgentTool[]>(DEFAULT_AGENT_TOOLS);
   const [toolsMissing, setToolsMissing] = useState(false);
@@ -114,6 +124,7 @@ export function AddRunnerSteps(): ReactElement {
       <InstallStep
         token={create.data}
         known={known}
+        personal={personal}
         onClose={() => void close()}
       />
     );
@@ -161,7 +172,7 @@ export function AddRunnerSteps(): ReactElement {
         </FieldSet>
       ) : (
         <p className='text-sm text-muted-foreground'>
-          {t('runtimes.trust.personalOnly')}
+          {t('runtimes.trust.ownerOnlyHint')}
         </p>
       )}
       <p className='text-sm text-muted-foreground'>
@@ -169,7 +180,9 @@ export function AddRunnerSteps(): ReactElement {
       </p>
       <FieldSet data-invalid={toolsMissing ? true : undefined}>
         <FieldLegend variant='label'>{t('connect.tools')}</FieldLegend>
-        <FieldDescription>{t('connect.toolsHint')}</FieldDescription>
+        {canShare && (
+          <FieldDescription>{t('connect.toolsHint')}</FieldDescription>
+        )}
         <div className='grid gap-2 sm:grid-cols-2'>
           {AGENT_TOOLS.map((tool) => (
             <Field key={tool} orientation='horizontal'>
@@ -253,16 +266,18 @@ export function AddRunnerSteps(): ReactElement {
 }
 
 function InstallStep({
+  personal,
   token,
   known,
   onClose,
 }: {
+  readonly personal: boolean;
   readonly token: RegistrationToken;
   readonly known: ReadonlySet<string>;
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
-  const api = useAgentsApi();
+  const api = useAgentsApi(personal ? 'me' : 'settings');
   const format = useFormatters();
   const server = useServerUrl();
   const [system, setSystem] = useState(() =>
@@ -270,7 +285,9 @@ function InstallStep({
   );
   // Polled while waiting, and fetched again as soon as the server announces a runner.
   const runners = useQuery({
-    queryKey: agentsKeys.runners,
+    queryKey: personal
+      ? [...agentsKeys.runners, 'personal']
+      : agentsKeys.runners,
     queryFn: () => api.runners(),
     refetchInterval: (query) =>
       connectedRunner(query.state.data, known) ? false : WAIT_POLL_MS,

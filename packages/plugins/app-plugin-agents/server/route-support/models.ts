@@ -152,3 +152,5 @@ export { ConnectionSchema } from '../online/services.js';
 export { CreateServiceSchema } from '../online/services.js';
 export { ModelRefSchema } from '../online/services.js';
 export { UpdateServiceSchema } from '../online/services.js';
+
+export { ChatModelServiceSchema } from './schemas.js';

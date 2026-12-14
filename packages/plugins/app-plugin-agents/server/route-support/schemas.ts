@@ -1371,6 +1371,8 @@ export const AgentChangeSchema: z.ZodType<AgentChange> = z.object({
 });
 
 export const AgentActionOptionSchema: z.ZodType<AgentActionOption> = z.object({
+  surface: z.string().optional(),
+  risk: z.enum(['high', 'sensitive']).optional(),
   key: z.string(),
   group: z.string(),
   title: I18nTextSchema.optional(),
@@ -3264,3 +3266,18 @@ export const RunnerRunsPageMetaSchema: z.ZodType<RunnerRunsPage['meta']> =
       ),
   });
 export { modelFailureDetailsSchema } from '../../shared/model-failure.js';
+
+export const ChatDirectoryEntrySchema: z.ZodType<
+  Pick<ChatAgent, 'id' | 'name' | 'description' | 'avatar'>
+> = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  avatar: z.string().nullable(),
+});
+export const ChatDefaultSchema: z.ZodType<
+  Pick<ChatSettings, 'defaultAgentId'>
+> = z.object({ defaultAgentId: z.string().nullable() });
+export const ChatModelServiceSchema: z.ZodType<
+  Pick<ModelService, 'name' | 'models'>
+> = z.object({ name: z.string(), models: z.array(modelOption) });

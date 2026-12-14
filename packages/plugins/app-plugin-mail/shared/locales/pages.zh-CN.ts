@@ -10,6 +10,11 @@ const pagesZhCN: MailPagesResource = {
     mailSettingsDescription: '邮件服务商、各账号状态、同步日志和发送日志。',
   },
   access: {
+    denied: '你没有查看这些邮件数据的权限。',
+    workspace: {
+      title: '邮件工作台',
+      actions: { use: '使用邮箱', send: '发送邮件' },
+    },
     section: '邮件',
     team: {
       title: '团队邮件',
@@ -20,6 +25,7 @@ const pagesZhCN: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired: '管理邮件任务需要本人登录。',
       title: '邮箱接入',
       actions: {
         read: '查看',

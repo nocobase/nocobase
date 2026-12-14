@@ -197,7 +197,7 @@ describe('agents API document', () => {
     );
     expect(command).toMatchObject({
       method: 'GET',
-      path: '/api/agents/runners/registrationTokens',
+      path: '/api/settings/agents/runners/registrationTokens',
     });
     expect(command?.parameters).toEqual(
       expect.arrayContaining([
@@ -375,6 +375,7 @@ describe('agents API document', () => {
       firstRequest.path.replace(/^\/api/u, ''),
       {
         user: 'bob',
+        can: ['agents.agents/read'],
       },
     );
     expect(first.status).toBe(200);
@@ -394,6 +395,7 @@ describe('agents API document', () => {
       nextRequest.path.replace(/^\/api/u, ''),
       {
         user: 'bob',
+        can: ['agents.agents/read'],
       },
     );
     expect(next.status).toBe(200);
@@ -517,7 +519,9 @@ describe('agents API document', () => {
     expect(
       operation('POST', '/api/agents/dist/downloadTokens').security,
     ).toBeUndefined();
-    expect(operation('GET', '/api/agents/runs').security).toBeUndefined();
+    expect(
+      operation('GET', '/api/settings/agents/runs').security,
+    ).toContainEqual({ runToken: [] });
   });
 
   it('names the commands, and keeps the runner protocol off the command line', () => {
@@ -534,10 +538,10 @@ describe('agents API document', () => {
       command: 'agent update',
       args: ['agentId'],
     });
-    expect(cli('GET', '/api/agents')).toMatchObject({
+    expect(cli('GET', '/api/settings/agents')).toMatchObject({
       command: 'agent list-all',
     });
-    expect(cli('GET', '/api/agents/agentNames')).toBe(false);
+    expect(cli('GET', '/api/settings/agents/agentNames')).toBe(false);
     for (const [method, path] of [
       ['POST', '/api/agents/runners/claim'],
       ['POST', '/api/agents/runners/runs/{runId}/complete'],

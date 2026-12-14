@@ -49,7 +49,8 @@ export type {
 export { mailRoutes } from './routes.js';
 export type { MailNavigationOptions, MailRouteOptions } from './routes.js';
 export type { MailClientOptions } from './plugin.js';
-export { MAIL_ACCESS } from '../shared/access.js';
+export { MAIL_ACCESS, MAIL_PAGES } from '../shared/access.js';
 
 export type { MailWorkspacePageProps } from './features/mail-workspace.js';
 export type { MailAccountsPageProps } from './features/mail-accounts.js';
+export { MailReadAccess } from './components/mail-read-access.js';

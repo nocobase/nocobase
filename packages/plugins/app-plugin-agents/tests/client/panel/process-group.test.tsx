@@ -45,7 +45,7 @@ const runtime = await createTestI18nRuntime({
 const runEvents = vi.hoisted(() => ({
   byRun: new Map<string, Record<string, unknown>[]>(),
   reads: [] as { runId: string; after: number }[],
-  /** Each run's status and inputs (`GET agents/runs/{id}`); a run not listed has ended. */
+  /** Each run's status and inputs (`GET me/agents/runs/{id}`); a run not listed has ended. */
   status: new Map<string, string>(),
   inputs: new Map<string, Record<string, unknown>[]>(),
   failing: new Set<string>(),

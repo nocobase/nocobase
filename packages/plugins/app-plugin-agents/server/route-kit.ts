@@ -30,6 +30,7 @@ export {
   runnerAuthentication,
   requireServedRunner,
 } from './route-support/runner.js';
+export { personOrRunSecurity } from './route-support/openapi.js';
 export { domainRouter, errorHandler } from './kernel/http.js';
 export {
   distributionOpenapi,

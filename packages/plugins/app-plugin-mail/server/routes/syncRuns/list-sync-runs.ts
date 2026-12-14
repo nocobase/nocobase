@@ -29,7 +29,7 @@ const mailListSyncRuns: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).get(
       '/mail/syncRuns',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMailAccess(access),
       describeMailRoute(

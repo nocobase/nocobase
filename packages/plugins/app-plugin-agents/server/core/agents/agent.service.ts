@@ -74,6 +74,10 @@ import {
 
 /** What changing an agent accepts. */
 export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
+  actions: z
+    .array(z.string().min(1))
+    .optional()
+    .describe('The permitted action keys from the agent action catalog.'),
   name: z.string().trim().max(200).optional().meta({
     description: 'Its name; an empty name restores the generated one.',
   }),
@@ -618,6 +622,9 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
                   : null,
               status,
               modelEntries: [...modelEntries],
+              ...(patch.actions === undefined
+                ? {}
+                : { actions: cleanList(patch.actions) }),
               ...(patch.chatRoles === undefined
                 ? {}
                 : { chatRoles: normalizeChatRoles(patch.chatRoles) }),
@@ -910,6 +917,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
       return tx.run(async ({ conn, emit }) => {
         const now = clock.now().toISOString();
         const created: Agent[] = [];
+        const defaultActions = currentDefaults().actions;
         for (const item of input.agents) {
           const id = chatAgentId(service.name, item.model);
           const existing = await agentsRepo(conn).findOne({ filter: { id } });
@@ -942,7 +950,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
             ],
             instructions: null,
             runnerIds: [],
-            actions: [],
+            actions: [...defaultActions],
             access: 'everyone',
             ownerUserId: 'system',
             maxConcurrentRuns: RUNNER_AGENT_CONCURRENCY,
@@ -959,7 +967,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
               ...values,
               modelEntries: [...values.modelEntries],
               runnerIds: [],
-              actions: [],
+              actions: [...defaultActions],
               chatRoles: normalizeChatRoles(item.chatRoles),
               archivedAt: null,
               deletedAt: null,
@@ -971,7 +979,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
               ...values,
               modelEntries: [...values.modelEntries],
               runnerIds: [],
-              actions: [],
+              actions: [...defaultActions],
               createdAt: now,
             });
             if (item.chatRoles?.length)

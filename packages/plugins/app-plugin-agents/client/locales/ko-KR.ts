@@ -6,6 +6,24 @@ import { withPluralForms } from './plural-forms.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   openAgentSettings: '에이전트 설정 열기',
+  actionEditor: {
+    title: '에이전트 작업',
+    hint: '실행하는 사람에게도 권한이 있는 선택된 작업만 수행할 수 있습니다.',
+    app: '업무 작업',
+    portals: '다중 포털',
+    settings: '시스템 설정(운영)',
+    optIn:
+      '기본적으로 권한이 없습니다. 사전 설정은 이 탭의 선택을 읽기 전용 검사로 대체합니다.',
+    preset: '읽기 전용 문제 해결 적용',
+    clear: '선택 지우기',
+    all: '전체',
+    granted: '허용됨',
+    risk: '위험',
+    search: '작업 검색',
+    default: '기본값',
+    empty: '일치하는 작업 없음',
+    hidden: '숨겨진 사용자 전용 작업',
+  },
   myConversations: '내 대화',
   fileUsage: '채팅 첨부 파일',
   modelSuggestions: {

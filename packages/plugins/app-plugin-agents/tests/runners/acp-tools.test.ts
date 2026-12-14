@@ -182,7 +182,7 @@ it('sends selections on registration and heartbeat, filters disabled reports, an
   // Within the authentication touch window, only the heartbeat writes its report.
   expect(cost.update).toBe(1);
   console.log('cached-acp-heartbeat-cost', JSON.stringify(cost));
-  const path = `/agents/runners/${runner.runnerId}`;
+  const path = `/me/agents/runners/${runner.runnerId}`;
   expect(
     (
       await h.request('PATCH', path, {

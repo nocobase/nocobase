@@ -12,6 +12,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   modelsRoutes,
   agentsGuards,
   modelRoutesOptions,
@@ -33,13 +34,15 @@ const agentsCheckModel: AppApiRouteContribution<AppPluginApplication> =
 
     return router.post(
       '/agents/checkModel',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       allow('agents.agents', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Check that a model answers',
         operationId: 'agentsCheckModel',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'model check',
           flags: { modelService: { name: 'service' } },
           examples: ['model check --service openai --model gpt-5'],

@@ -5,6 +5,36 @@ function: Agent configuration and runs
 ```json
 [
   {
+    "key": "agents.action-scope",
+    "title": "An administrator limits an agent’s business and portal actions",
+    "expected": "The three action tabs show labels without counts. Business actions and Multi-portal retain their separate selections after the agent is reopened. The agent can use a selected portal action only when the person running it has access to that portal and action.",
+    "permission": true
+  },
+  {
+    "key": "agents.mail-access",
+    "title": "An operator lets an agent inspect mail settings",
+    "expected": "The agent can list and read the mail settings overview only while both the agent and the operator have read access. Removing the grant blocks a previously available command. The agent cannot retry an administrator’s mail job.",
+    "permission": true
+  },
+  {
+    "key": "agents.diagnostics",
+    "title": "An administrator configures an agent for read-only troubleshooting",
+    "expected": "A new agent starts with no system permissions. Applying the preset and saving grants only low-risk reads. The agent cannot manage model services, runtimes, agents or prices, and the hidden actions list identifies those exclusions.",
+    "permission": true
+  },
+  {
+    "key": "agents.explicit-ops",
+    "title": "An administrator narrows an agent’s system access to runtime information",
+    "expected": "After clearing the preset and selecting only Runtimes · View, the saved agent can read runtimes for an authorized operator. Other system actions remain unavailable, and a member without runtime access sees no effective grant.",
+    "permission": true
+  },
+  {
+    "key": "agents.personal-usage",
+    "title": "A member checks personal usage and runs",
+    "expected": "Personal usage and run history show only work the signed-in person started or owns, even for a usage administrator. The administrative usage report remains restricted to authorized readers.",
+    "permission": true
+  },
+  {
     "key": "agents.list",
     "title": "An administrator opens the Agents list",
     "expected": "Chat Agents and Coding Agents appear in one table, each with its kind badge, model, source and state but no Good at column, and the type and state filters and the search narrow the list.",

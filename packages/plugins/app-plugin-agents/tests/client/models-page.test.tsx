@@ -61,7 +61,7 @@ function serve(permissions: readonly string[] = ALL): void {
           ? { ok: false, message: 'Not an embedding model.', looksLike: 'chat' }
           : { ok: true, message: null };
       },
-      'agents/models': () =>
+      'settings/agents/models': () =>
         state.services.map((item) => ({
           name: item.name,
           title: item.title,
@@ -868,7 +868,7 @@ describe('Agent management › Models › Chat Agents for newly checked models',
   ): void {
     serve(permissions);
     failing = new Set();
-    api.routes['agents'] = list;
+    api.routes['settings/agents'] = list;
     api.routes['PATCH agents/services/team'] = (request) => {
       const body = request.json as {
         models: { value: string; kind: string }[];

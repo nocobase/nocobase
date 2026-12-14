@@ -6,6 +6,24 @@ import { withPluralForms } from './plural-forms.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Agenteneinstellungen öffnen',
+  actionEditor: {
+    title: 'Agentenaktionen',
+    hint: 'Der Agent darf nur ausgewählte Aktionen ausführen, die auch der ausführenden Person erlaubt sind.',
+    app: 'Geschäftsaktionen',
+    portals: 'Portale',
+    settings: 'Systemeinstellungen',
+    optIn:
+      'Standardmäßig ist kein Zugriff erlaubt. Die Vorlage ersetzt diese Auswahl durch Lesezugriffe.',
+    preset: 'Diagnose mit Lesezugriff',
+    clear: 'Auswahl löschen',
+    all: 'Alle',
+    granted: 'Erlaubt',
+    risk: 'Risiko',
+    search: 'Aktionen suchen',
+    default: 'Standard',
+    empty: 'Keine passenden Aktionen',
+    hidden: 'Ausgeblendete Aktionen nur für Personen',
+  },
   myConversations: 'Meine Unterhaltungen',
   fileUsage: 'Chat-Anhänge',
   modelSuggestions: {

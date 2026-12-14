@@ -1,3 +1,37 @@
+import agentsPersonalResetWorkspace from './me/workspaces-post-reset.js';
+import agentsPersonalSetVariable from './me/variables-put-by-id.js';
+import agentsPersonalRevealVariables from './me/variables-post-reveal.js';
+import agentsPersonalListVariables from './me/variables-get-by-id.js';
+import agentsPersonalListVariableAudits from './me/variables-get-audits.js';
+import agentsPersonalDeleteVariable from './me/variables-delete-by-id.js';
+import agentsPersonalGetUsage from './me/usage-get.js';
+import agentsPersonalGetModelUsage from './me/usage-get-models.js';
+import agentsPersonalListUsageGroups from './me/usage-get-groups.js';
+import agentsPersonalReplaceSkillAttachments from './me/skillAttachments-put-by-id.js';
+import agentsPersonalGetSkillAttachments from './me/skillAttachments-get-by-id.js';
+import agentsPersonalRetryRun from './me/runs-post-retry.js';
+import agentsPersonalCancelRun from './me/runs-post-cancel.js';
+import agentsPersonalListRuns from './me/runs-get.js';
+import agentsPersonalListRunEvents from './me/runs-get-events.js';
+import agentsPersonalGetRun from './me/runs-get-by-id.js';
+import agentsPersonalGetRunBrief from './me/runs-get-brief.js';
+import agentsPersonalRevokeRunner from './me/runners-post-revoke.js';
+import agentsPersonalCreateRunnerRegistrationToken from './me/runners-post-registration-tokens.js';
+import agentsPersonalClearRunnerQuota from './me/runners-post-quota-clear.js';
+import agentsPersonalUpdateRunner from './me/runners-patch-by-id.js';
+import agentsPersonalListRunners from './me/runners-get.js';
+import agentsPersonalRunnerWorkspaces from './me/runners-get-workspaces.js';
+import agentsPersonalListRunnerWork from './me/runners-get-work.js';
+import agentsPersonalListRunnerRuns from './me/runners-get-runs.js';
+import agentsPersonalListRunnerRegistrationTokens from './me/runners-get-registration-tokens.js';
+import agentsPersonalGetRunner from './me/runners-get-by-id.js';
+import agentsPersonalDeleteRunner from './me/runners-delete-by-id.js';
+import agentsPersonalListRunAgents from './me/runAgents-get.js';
+import agentsPersonalListAgentNames from './me/agentNames-get.js';
+import agentsChatGetChatSettings from './chat/chatSettings-get.js';
+import agentsChatListModels from './chat/models-get.js';
+import agentsChatGetAgent from './chat/agents-get-by-id.js';
+import agentsChatListAgents from './chat/agents-get.js';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
@@ -177,16 +211,27 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   agentsRunnerCompleteJob,
   agentsRunnerFailJob,
   agentsRunnerAcknowledgeJobCancel,
+  agentsPersonalListRunners,
   agentsListRunners,
+  agentsPersonalListRunnerRegistrationTokens,
   agentsListRunnerRegistrationTokens,
+  agentsPersonalCreateRunnerRegistrationToken,
   agentsCreateRunnerRegistrationToken,
+  agentsPersonalGetRunner,
   agentsGetRunner,
+  agentsPersonalListRunnerWork,
   agentsListRunnerWork,
+  agentsPersonalListRunnerRuns,
   agentsListRunnerRuns,
+  agentsPersonalUpdateRunner,
   agentsUpdateRunner,
+  agentsPersonalRevokeRunner,
   agentsRevokeRunner,
+  agentsPersonalDeleteRunner,
   agentsDeleteRunner,
+  agentsPersonalClearRunnerQuota,
   agentsClearRunnerQuota,
+  agentsPersonalRunnerWorkspaces,
   agentsRunnerWorkspaces,
   agentsGetCurrentRun,
   agentsGetCurrentRunContext,
@@ -233,11 +278,13 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   agentsListChatAgents,
   agentsGetChatPreferences,
   agentsUpdateChatPreferences,
+  agentsChatGetChatSettings,
   agentsGetChatSettings,
   agentsUpdateChatSettings,
   agentsUploadChatAttachment,
   agentsDeleteChatAttachment,
   agentsDownloadChatAttachment,
+  agentsChatListModels,
   agentsListModels,
   agentsCheckModel,
   agentsListModelProviders,
@@ -254,11 +301,17 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   agentsListAvailableModels,
   agentsCreateRunnerAgent,
   agentsCreateChatAgents,
+  agentsPersonalListAgentNames,
   agentsListAgentNames,
+  agentsPersonalListVariables,
   agentsListVariables,
+  agentsPersonalListVariableAudits,
   agentsListVariableAudits,
+  agentsPersonalRevealVariables,
   agentsRevealVariables,
+  agentsPersonalSetVariable,
   agentsSetVariable,
+  agentsPersonalDeleteVariable,
   agentsDeleteVariable,
   agentsListSkills,
   agentsCreateSkill,
@@ -272,22 +325,37 @@ const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   agentsImportSkill,
   agentsExportSkill,
   agentsGetSkillFile,
+  agentsPersonalGetSkillAttachments,
   agentsGetSkillAttachments,
+  agentsPersonalReplaceSkillAttachments,
   agentsReplaceSkillAttachments,
+  agentsPersonalListRuns,
   agentsListRuns,
+  agentsPersonalListRunAgents,
   agentsListRunAgents,
+  agentsPersonalGetRun,
   agentsGetRun,
+  agentsPersonalGetRunBrief,
   agentsGetRunBrief,
+  agentsPersonalListRunEvents,
   agentsListRunEvents,
+  agentsPersonalCancelRun,
   agentsCancelRun,
+  agentsPersonalRetryRun,
   agentsRetryRun,
+  agentsPersonalGetUsage,
   agentsGetUsage,
+  agentsPersonalListUsageGroups,
   agentsListUsageGroups,
+  agentsPersonalGetModelUsage,
   agentsGetModelUsage,
   agentsGetPrices,
   agentsReplacePrices,
+  agentsPersonalResetWorkspace,
   agentsResetWorkspace,
+  agentsChatListAgents,
   agentsListAgents,
+  agentsChatGetAgent,
   agentsGetAgent,
   agentsListAgentHistory,
   agentsGetAgentReach,

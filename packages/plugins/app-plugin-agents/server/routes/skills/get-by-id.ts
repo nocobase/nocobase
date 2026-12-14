@@ -11,6 +11,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -29,10 +30,12 @@ const agentsGetSkill: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).personOrScopedKey,
       can('agents.skills', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Get a skill',
         operationId: 'agentsGetSkill',
         ...cliRoute({
+          action: 'agents.skills/read',
           command: 'skill get',
           args: ['skillId'],
           flags: { skillId: { name: 'skill' } },

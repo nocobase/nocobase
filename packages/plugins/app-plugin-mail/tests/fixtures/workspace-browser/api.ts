@@ -154,12 +154,12 @@ export async function installMailApi(page: Page): Promise<{
       );
       return;
     }
-    if (endpoint === 'mail/providers')
+    if (endpoint === 'me/mail/providers')
       return json({ data: providers, meta: { total: providers.length } });
-    if (endpoint === 'mail/accounts')
+    if (endpoint === 'me/mail/accounts')
       return json({ data: accounts, meta: { total: accounts.length } });
     const accountResource =
-      /^mail\/accounts\/([^/]+)\/(folders|identities|signatures)$/.exec(
+      /^me\/mail\/accounts\/([^/]+)\/(folders|identities|signatures)$/.exec(
         endpoint,
       );
     if (accountResource) {
@@ -182,7 +182,7 @@ export async function installMailApi(page: Page): Promise<{
         meta: { total: 0 },
       });
     }
-    if (endpoint === 'mail/labels')
+    if (endpoint === 'me/mail/labels')
       return json({
         data: [
           {
@@ -195,7 +195,7 @@ export async function installMailApi(page: Page): Promise<{
         ],
         meta: { total: 1 },
       });
-    if (endpoint === 'mail/templates')
+    if (endpoint === 'me/mail/templates')
       return json({ data: [], meta: { total: 0 } });
     if (endpoint === 'mail/messages') {
       const start = url.searchParams.get('pageToken') === 'page-2' ? 50 : 0;
@@ -280,7 +280,7 @@ export async function installMailApi(page: Page): Promise<{
     }
     if (
       (endpoint === 'mail/syncRuns' ||
-        /^mail\/accounts\/[^/]+\/sync$/.test(endpoint)) &&
+        /^me\/mail\/accounts\/[^/]+\/sync$/.test(endpoint)) &&
       request.method() === 'POST'
     ) {
       return json({

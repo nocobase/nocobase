@@ -18,7 +18,7 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { runForViewer, tags, RunSchema, caller } = adminRoutes;
 
-/** POST /api/agents/runs/:runId/cancel. */
+/** POST /api/settings/agents/runs/:runId/cancel. */
 const agentsCancelRun: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -26,14 +26,15 @@ const agentsCancelRun: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).post(
-      '/agents/runs/:runId/cancel',
-      agentsGuards(container).person,
+      '/settings/agents/runs/:runId/cancel',
+      agentsGuards(container).settings('agents.agents', 'manage'),
       runAccess('manage'),
       describeRoute({
         tags,
         summary: 'Cancel a run',
         operationId: 'agentsCancelRun',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'run cancel',
           args: ['runId'],
           flags: { runId: { name: 'run' } },

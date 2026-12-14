@@ -19,7 +19,7 @@ const { runnerPublicData, tags, RunnerSchema, caller } = runnerAdminRoutes;
 
 type AdminAuditLogger = runnerAdminRoutes.AdminAuditLogger;
 
-/** POST /api/agents/runners/:runnerId/revoke. */
+/** POST /api/settings/agents/runners/:runnerId/revoke. */
 const agentsRevokeRunner: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -30,13 +30,14 @@ const agentsRevokeRunner: AppApiRouteContribution<AppPluginApplication> =
       info: (details, message) => console.info(message, details),
     };
     return new Hono().onError(errorHandler).post(
-      '/agents/runners/:runnerId/revoke',
-      requireRunnerAdmin(container),
+      '/settings/agents/runners/:runnerId/revoke',
+      requireRunnerAdmin(container, 'manage'),
       describeRoute({
         tags,
         summary: 'Revoke a runner',
         operationId: 'agentsRevokeRunner',
         ...cliRoute({
+          action: 'agents.runners/manage',
           command: 'runtime revoke',
           args: ['runnerId'],
           flags: { runnerId: { name: 'runtime' } },

@@ -12,6 +12,11 @@ const pagesFrFR: MailPagesResource = {
       "Fournisseurs de messagerie, état de chaque compte, journaux de synchronisation et d'envoi.",
   },
   access: {
+    denied: 'Vous ne pouvez pas consulter ces données de messagerie.',
+    workspace: {
+      title: 'Espace de messagerie',
+      actions: { use: 'Utiliser la boîte mail', send: 'Envoyer des messages' },
+    },
     section: 'Courrier',
     team: {
       title: "Courrier de l'équipe",
@@ -22,6 +27,8 @@ const pagesFrFR: MailPagesResource = {
       },
     },
     settings: {
+      sessionRequired:
+        'La gestion des tâches de messagerie nécessite une session ouverte.',
       title: 'Connexions aux boîtes mail',
       actions: {
         read: 'Afficher',

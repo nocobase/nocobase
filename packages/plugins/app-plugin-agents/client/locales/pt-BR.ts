@@ -6,6 +6,24 @@ import { withPluralForms } from './plural-forms.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Abrir configurações de agentes',
+  actionEditor: {
+    title: 'Ações do agente',
+    hint: 'O agente só executa ações selecionadas que a pessoa que o iniciou também pode executar.',
+    app: 'Ações de negócio',
+    portals: 'Portais',
+    settings: 'Configurações do sistema',
+    optIn:
+      'Sem acesso por padrão. A predefinição substitui a seleção por verificações somente leitura.',
+    preset: 'Diagnóstico somente leitura',
+    clear: 'Limpar seleção',
+    all: 'Todas',
+    granted: 'Permitidas',
+    risk: 'Risco',
+    search: 'Buscar ações',
+    default: 'Padrão',
+    empty: 'Nenhuma ação encontrada',
+    hidden: 'Ações ocultas exclusivas para pessoas',
+  },
   myConversations: 'Minhas conversas',
   fileUsage: 'Anexos do chat',
   modelSuggestions: {

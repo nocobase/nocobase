@@ -72,7 +72,7 @@ export function useSubjectRuns(
   subjectId: string,
   refreshSignal?: unknown,
 ): readonly SubjectRun[] {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   const client = agentsQueryClient();
   useRefresh(client, subjectKind, subjectId, refreshSignal);
   const runs = useQuery(
@@ -91,10 +91,10 @@ export function useAgentIdentities(enabled = true): {
   readonly failed: boolean;
   readonly nameOf: (agentId: string) => string | null;
 } {
-  const api = useAgentsApi();
+  const api = useAgentsApi('me');
   const agents = useQuery(
     {
-      queryKey: agentsKeys.agentNames,
+      queryKey: [...agentsKeys.agentNames, 'personal'],
       queryFn: () => api.agentNames(),
       enabled,
       retry: false,

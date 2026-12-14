@@ -12,6 +12,24 @@ import runtimesEnUS from './runtimes.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
 
 const pages = {
+  actionEditor: {
+    title: 'Agent actions',
+    hint: 'The agent can use selected actions only when the person running it also has permission.',
+    app: 'Business actions',
+    portals: 'Multi-portal',
+    settings: 'System settings (Ops)',
+    optIn:
+      'System access is off by default. The preset replaces this tab’s selection with read-only checks.',
+    preset: 'Preset: Read-only troubleshooting',
+    clear: 'Clear selection',
+    all: 'All',
+    granted: 'Granted',
+    risk: 'Risk',
+    search: 'Search actions',
+    default: 'Default',
+    empty: 'No matching actions',
+    hidden: 'Hidden human-only actions',
+  },
   myConversations: 'My conversations',
   fileUsage: 'Chat attachments',
   modelSuggestions: {

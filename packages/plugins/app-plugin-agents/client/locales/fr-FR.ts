@@ -6,6 +6,24 @@ import { withPluralForms } from './plural-forms.js';
 
 const frFR: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Ouvrir les paramètres des agents',
+  actionEditor: {
+    title: 'Actions de l’agent',
+    hint: 'L’agent peut uniquement exécuter les actions choisies autorisées pour la personne qui le lance.',
+    app: 'Actions métier',
+    portals: 'Portails',
+    settings: 'Paramètres système',
+    optIn:
+      'Aucun accès par défaut. Le préréglage remplace la sélection de cet onglet par des lectures seules.',
+    preset: 'Diagnostic en lecture seule',
+    clear: 'Effacer la sélection',
+    all: 'Toutes',
+    granted: 'Autorisées',
+    risk: 'Risque',
+    search: 'Rechercher une action',
+    default: 'Par défaut',
+    empty: 'Aucune action trouvée',
+    hidden: 'Actions masquées réservées aux humains',
+  },
   myConversations: 'Mes conversations',
   fileUsage: 'Pièces jointes du chat',
   modelSuggestions: {

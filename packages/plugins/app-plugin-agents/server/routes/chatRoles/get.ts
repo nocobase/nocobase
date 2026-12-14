@@ -24,7 +24,7 @@ const agentsListChatRoles: AppApiRouteContribution<AppPluginApplication> =
     const roles = () => chatRoles(container);
     return new Hono().onError(errorHandler).get(
       '/agents/chatRoles',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       async (context, next) => {
         if (!(await context.get('caller').can('agents.agents', 'read')))
           throw forbidden('This needs agents.agents read permission.');

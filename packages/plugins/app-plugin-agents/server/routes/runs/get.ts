@@ -12,6 +12,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
@@ -29,7 +30,7 @@ const {
   RunPosition,
 } = adminRoutes;
 
-/** GET /api/agents/runs. */
+/** GET /api/settings/agents/runs. */
 const agentsListRuns: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -39,13 +40,15 @@ const agentsListRuns: AppApiRouteContribution<AppPluginApplication> =
     );
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runs',
-      agentsGuards(container).person,
+      '/settings/agents/runs',
+      agentsGuards(container).settings('agents.agents', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'List runs',
         operationId: 'agentsListRuns',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'run list',
           flags: {
             subjectId: { name: 'subject' },
@@ -72,7 +75,7 @@ const agentsListRuns: AppApiRouteContribution<AppPluginApplication> =
       async (context) => {
         const who = caller(context);
         const query = context.req.valid('query');
-        const all = await who.can('agents.agents', 'read');
+
         const runs = await services.runs.list({
           ...(query.subjectKind ? { subjectKind: query.subjectKind } : {}),
           ...(query.subjectId ? { subjectId: query.subjectId } : {}),
@@ -86,7 +89,7 @@ const agentsListRuns: AppApiRouteContribution<AppPluginApplication> =
             services.tx.read(),
             services.subjects,
             who.userId,
-            all,
+            true,
           ),
         });
         const page = runs.slice(0, query.pageSize);

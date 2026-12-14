@@ -11,6 +11,7 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   modelsRoutes,
   agentsGuards,
   modelRoutesOptions,
@@ -35,10 +36,12 @@ const agentsListModelServices: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).personOrScopedKey,
       allow('agents.services', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'List model services',
         operationId: 'agentsListModelServices',
         ...cliRoute({
+          action: 'agents.services/read',
           command: 'service list',
           columns: ['name', 'title', 'provider', 'enabled', 'apiKeySet'],
         }),

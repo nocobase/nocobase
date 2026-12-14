@@ -29,10 +29,10 @@ const mailCancelSyncRun: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).post(
       '/mail/syncRuns/:syncRunId/cancel',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailCancelSyncRun',

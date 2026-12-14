@@ -6,6 +6,24 @@ import { withPluralForms } from './plural-forms.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Mở cài đặt Agent',
+  actionEditor: {
+    title: 'Thao tác của tác tử',
+    hint: 'Tác tử chỉ có thể thực hiện thao tác đã chọn mà người chạy cũng được phép thực hiện.',
+    app: 'Nghiệp vụ',
+    portals: 'Đa cổng',
+    settings: 'Cài đặt hệ thống',
+    optIn:
+      'Mặc định không cấp quyền. Mẫu thay thế lựa chọn ở thẻ này bằng các kiểm tra chỉ đọc.',
+    preset: 'Chẩn đoán chỉ đọc',
+    clear: 'Xóa lựa chọn',
+    all: 'Tất cả',
+    granted: 'Đã cấp',
+    risk: 'Rủi ro',
+    search: 'Tìm thao tác',
+    default: 'Mặc định',
+    empty: 'Không có thao tác phù hợp',
+    hidden: 'Thao tác ẩn chỉ dành cho người dùng',
+  },
   myConversations: 'Cuộc trò chuyện của tôi',
   fileUsage: 'Tệp đính kèm trò chuyện',
   modelSuggestions: {

@@ -31,13 +31,16 @@ const agentsCheckConnection: AppApiRouteContribution<AppPluginApplication> =
 
     return router.post(
       '/agents/checkConnection',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       allow('agents.services', 'manage'),
       describeRoute({
         tags,
         summary: 'Check a model over a connection',
         operationId: 'agentsCheckConnection',
-        ...cliRoute({ command: 'service check' }),
+        ...cliRoute({
+          action: 'agents.services/manage',
+          command: 'service check',
+        }),
         description:
           "Asks a model for a short answer (an embedding, a ranking) over a connection being edited, or a saved service's. Needs `agents.services` manage. A model that does not answer is `ok: false` with the reason, not an error.",
         responses: {

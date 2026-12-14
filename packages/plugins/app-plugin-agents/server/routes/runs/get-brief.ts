@@ -11,13 +11,14 @@ import {
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, RunBriefSchema, notFoundAs } = adminRoutes;
 
-/** GET /api/agents/runs/:runId/brief. */
+/** GET /api/settings/agents/runs/:runId/brief. */
 const agentsGetRunBrief: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -25,14 +26,16 @@ const agentsGetRunBrief: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).get(
-      '/agents/runs/:runId/brief',
-      agentsGuards(container).person,
+      '/settings/agents/runs/:runId/brief',
+      agentsGuards(container).settings('agents.agents', 'read'),
       runAccess('read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "Get a run's brief",
         operationId: 'agentsGetRunBrief',
         ...cliRoute({
+          action: 'agents.agents/read',
           command: 'run brief',
           args: ['runId'],
           flags: { runId: { name: 'run' } },

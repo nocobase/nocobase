@@ -27,13 +27,14 @@ const agentsReplacePrices: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).put(
       '/agents/prices',
-      agentsGuards(container).personOrScopedKey,
+      agentsGuards(container).person,
       can('agents.prices', 'manage'),
       describeRoute({
         tags,
         summary: 'Replace the model prices',
         operationId: 'agentsReplacePrices',
         ...cliRoute({
+          action: 'agents.prices/manage',
           command: 'model price set',
           bodyFile: 'file',
           confirm: 'Replace the whole price table and the subscriptions?',

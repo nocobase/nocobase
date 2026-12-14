@@ -11,13 +11,14 @@ import { Hono } from 'hono';
 
 import {
   errorHandler,
+  personOrRunSecurity,
   adminRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, SkillAttachmentsSchema } = adminRoutes;
 
-/** GET /api/agents/skillAttachments/:scopeKind/:scopeId. */
+/** GET /api/settings/agents/skillAttachments/:scopeKind/:scopeId. */
 const agentsGetSkillAttachments: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -27,14 +28,16 @@ const agentsGetSkillAttachments: AppApiRouteContribution<AppPluginApplication> =
     );
 
     return new Hono().onError(errorHandler).get(
-      '/agents/skillAttachments/:scopeKind/:scopeId',
-      agentsGuards(container).person,
+      '/settings/agents/skillAttachments/:scopeKind/:scopeId',
+      agentsGuards(container).settings('agents.skills', 'read'),
       scopeOf(false, false),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: "Get a scope's default skills",
         operationId: 'agentsGetSkillAttachments',
         ...cliRoute({
+          action: 'agents.skills/read',
           command: 'skill attachment get',
           flags: {
             scopeKind: {
@@ -50,7 +53,7 @@ const agentsGetSkillAttachments: AppApiRouteContribution<AppPluginApplication> =
           },
         }),
         description:
-          'The skills every run gets: global default, then application scopes, then working directories; later scopes override the same slug. Global reads require agents.skills read or manage.',
+          'The skills every run gets: global default, then application scopes, then working directories; later scopes override the same slug. Requires agents.skills read.',
         responses: {
           200: dataResponse(SkillAttachmentsSchema),
           404: noScope,

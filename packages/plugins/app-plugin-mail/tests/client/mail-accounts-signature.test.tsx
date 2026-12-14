@@ -1719,3 +1719,7 @@ async function renderPage(ui: ReactElement): Promise<RenderedApp> {
     },
   });
 }
+
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({ can: true }),
+}));

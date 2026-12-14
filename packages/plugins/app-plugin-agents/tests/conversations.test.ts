@@ -732,24 +732,35 @@ describe('historical Runner conversation domain', () => {
       for (const action of ['', '/events'])
         expect(
           (
-            await h.request('GET', `/agents/runs/${sent.run!.id}${action}`, {
-              user,
-              can: MANAGE,
-            })
+            await h.request(
+              'GET',
+              `/settings/agents/runs/${sent.run!.id}${action}`,
+              {
+                user,
+                can: MANAGE,
+              },
+            )
           ).status,
         ).toBe(404);
       expect(
         (
-          await h.request('POST', `/agents/runs/${sent.run!.id}/cancel`, {
-            user,
-            can: MANAGE,
-          })
+          await h.request(
+            'POST',
+            `/settings/agents/runs/${sent.run!.id}/cancel`,
+            {
+              user,
+              can: MANAGE,
+            },
+          )
         ).status,
       ).toBe(404);
     }
     expect(
-      (await h.request('GET', `/agents/runs/${sent.run!.id}`, { user: ALICE }))
-        .status,
+      (
+        await h.request('GET', `/me/agents/runs/${sent.run!.id}`, {
+          user: ALICE,
+        })
+      ).status,
     ).toBe(200);
   });
 

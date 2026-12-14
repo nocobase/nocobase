@@ -195,8 +195,8 @@ describe('ChatPanel', () => {
         renderPanel(null);
         const notice = await screen.findByTestId('chat-no-agent');
         expect(useCan).toHaveBeenCalledWith({
-          resource: { type: 'settings', id: 'agents.agents' },
-          action: 'read',
+          resource: { type: 'page', id: 'settings.agents' },
+          action: 'access',
         });
         const link = within(notice).queryByRole('link', {
           name: enUS.openAgentSettings,

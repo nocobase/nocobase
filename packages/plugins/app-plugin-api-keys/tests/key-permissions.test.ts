@@ -231,7 +231,7 @@ describe('API key permissions in the shape of a permission set', () => {
       connection: database.connection(),
       baseURL: BASE_URL,
       secret: 'development-secret-at-least-32-characters',
-      plugins: [apiKey()],
+      plugins: [apiKey({ apiKeyHeaders: ['x-api-key', 'x-app-key'] })],
       emailAndPassword: { enabled: true },
       session: { storeSessionInDatabase: true },
     });
@@ -684,6 +684,14 @@ describe('API key permissions in the shape of a permission set', () => {
         (await app.request('/settings/accounts/read', asKey(secret))).status,
       ]).toEqual([label, readsAccounts ? 200 : 403]);
     }
+    // Alternative headers must preserve the credential identity and its scope.
+    expect(
+      (await manage({ headers: { 'x-app-key': full.secret } })).status,
+    ).toBe(403);
+    expect(
+      (await app.request('/plain', { headers: { 'x-app-key': custom.secret } }))
+        .status,
+    ).toBe(403);
     // Routes that do not take scoped keys still take a person's key without permissions, as before.
     expect((await app.request('/plain', asKey(full.secret))).status).toBe(200);
   });

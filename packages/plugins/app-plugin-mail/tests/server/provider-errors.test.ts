@@ -402,7 +402,10 @@ describe('[API] mail routes answer Provider failures', () => {
     } as unknown as Auth);
     container.instance(authorizationToken, {
       middleware: () => async (context: Context, next: Next) => {
-        context.set('authz', { can: async () => true });
+        context.set('authz', {
+          can: async () => true,
+          require: async () => {},
+        });
         await next();
       },
     } as unknown as AppAuthorization);
@@ -440,7 +443,7 @@ describe('[API] mail routes answer Provider failures', () => {
 
   function connectAccount(locale: string = 'en-US'): Promise<Response> {
     return Promise.resolve(
-      router.request('/api/mail/accounts/connect', {
+      router.request('/api/me/mail/accounts/connect', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',

@@ -21,17 +21,21 @@ import type {
 type Method = 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 type Query = Readonly<Record<string, string | number | boolean | undefined>>;
 
-const BASE = 'agents/runners';
 const id = (value: string): string => encodeURIComponent(value);
-const pathOf = (path: string): string => (path ? `${BASE}/${path}` : BASE);
-
 export class RunnersApi {
   private readonly api: ApiClient;
 
-  public constructor(api: ApiClient) {
+  public constructor(
+    api: ApiClient,
+    private readonly surface: 'settings' | 'me' = 'settings',
+  ) {
     this.api = api;
   }
 
+  private pathOf(path: string): string {
+    const base = this.surface + '/agents/runners';
+    return path ? base + '/' + path : base;
+  }
   // Runners
 
   public runners(): Promise<RunnerListItem[]> {
@@ -47,7 +51,7 @@ export class RunnersApi {
     page = 1,
   ): Promise<RunnerWorkspacePage> {
     return this.api.request<RunnerWorkspacePage>({
-      path: pathOf(`${id(runnerId)}/workspaces`),
+      path: this.pathOf(`${id(runnerId)}/workspaces`),
       query: { status, page, pageSize: 50 },
     });
   }
@@ -67,7 +71,7 @@ export class RunnersApi {
     cursor?: string,
   ): Promise<RunnerRunsPage> {
     return this.api.request<RunnerRunsPage>({
-      path: pathOf(`${id(runnerId)}/runs`),
+      path: this.pathOf(`${id(runnerId)}/runs`),
       query: { cursor },
     });
   }
@@ -108,7 +112,7 @@ export class RunnersApi {
         )
       : undefined;
     const { data } = await this.api.request<{ readonly data: T }>({
-      path: pathOf(path),
+      path: this.pathOf(path),
       ...(clean && Object.keys(clean).length > 0 ? { query: clean } : {}),
     });
     return data;
@@ -120,7 +124,7 @@ export class RunnersApi {
     json?: unknown,
   ): Promise<T> {
     const answer = await this.api.request<{ readonly data: T } | undefined>({
-      path: pathOf(path),
+      path: this.pathOf(path),
       method,
       ...(json === undefined ? {} : { json }),
     });

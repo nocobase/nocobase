@@ -5,6 +5,12 @@ function: Agent conversations
 ```json
 [
   {
+    "key": "agent-chat.role-directory",
+    "title": "A member chooses an agent from the chat directory",
+    "expected": "Only enabled agents and models available to the member appear. Restricted agents, management settings, credentials and runner configuration stay private.",
+    "permission": true
+  },
+  {
     "key": "agent-chat.create",
     "title": "A user starts an agent conversation",
     "expected": "A new conversation owned by the user appears in the conversation list.",

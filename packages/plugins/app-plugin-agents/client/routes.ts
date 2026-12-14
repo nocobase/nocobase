@@ -4,10 +4,8 @@
  * the others) for an application that also routes one elsewhere. Each page renders its own page frame and heading,
  * and brings this plugin's translations and query cache, since it renders in the application's tree.
  *
- * Each page stands behind reading the settings item its API checks (`shared/access.ts`): Agent `agents.agents`, Model
- * services `agents.services`, Runtimes `agents.runners`, Skills `agents.skills`, Usage `agents.prices`. Without it the
- * entry is not shown; with reading alone a page shows no changing actions and the API refuses changes.
  */
+import { actionAccess, pageAccess } from '@nocobase/authorization/core';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -20,16 +18,14 @@ import {
 import { Bot, BrainCircuit, ChartColumn, Server, Sparkles } from 'lucide-react';
 import { createElement } from 'react';
 
-import type { SettingsItem } from '../shared/access.js';
+import { SETTINGS_PAGES, type SettingsItem } from '../shared/access.js';
 import {
   AgentsMountContext,
   settingsMount,
   type AgentsMount,
 } from './mount.js';
 
-/** Each page stands behind reading the settings item its API checks. */
-const reads = (id: SettingsItem) =>
-  ({ resource: { type: 'settings', id }, action: 'read' }) as const;
+const page = (id: SettingsItem) => pageAccess(SETTINGS_PAGES[id]);
 
 /** `loader` with the pages told where they are mounted (`client/mount.ts`), for their links to one another. */
 function mountedAt(
@@ -54,7 +50,7 @@ export const agentsRoute: AppClientRoutePageDefinition = {
   name: 'agents',
   path: '/agents',
   auth: 'required',
-  authz: reads('agents.agents'),
+  authz: page('agents.agents'),
   componentLoader: () => import('./pages/agents/index.js'),
 };
 
@@ -63,7 +59,7 @@ export const runtimesRoute: AppClientRoutePageDefinition = {
   name: 'runtimes',
   path: '/runtimes',
   auth: 'required',
-  authz: reads('agents.runners'),
+  authz: page('agents.runners'),
   componentLoader: () => import('./pages/runtimes/index.js'),
   children: [
     {
@@ -84,17 +80,14 @@ export const skillsRoute: AppClientRoutePageDefinition = {
   name: 'skills',
   path: '/skills',
   auth: 'required',
-  authz: reads('agents.skills'),
+  authz: page('agents.skills'),
   componentLoader: () => import('./pages/skills/index.js'),
   children: [
     {
       name: 'skillsNew',
       path: 'new',
       // Creating a skill needs managing skills, as its API does.
-      authz: {
-        resource: { type: 'settings', id: 'agents.skills' },
-        action: 'manage',
-      },
+      authz: actionAccess('agents.skills', 'manage'),
       presentation: { kind: 'child-page' },
       componentLoader: () => import('./pages/skills/new.js'),
     },
@@ -112,7 +105,7 @@ export const usageRoute: AppClientRoutePageDefinition = {
   name: 'usage',
   path: '/usage',
   auth: 'required',
-  authz: reads('agents.prices'),
+  authz: page('agents.prices'),
   componentLoader: () => import('./pages/usage/index.js'),
 };
 
@@ -124,7 +117,7 @@ export const modelsRoute: AppClientRoutePageDefinition = {
   name: 'models',
   path: '/models',
   auth: 'required',
-  authz: reads('agents.services'),
+  authz: page('agents.services'),
   componentLoader: () => import('./pages/models/index.js'),
 };
 

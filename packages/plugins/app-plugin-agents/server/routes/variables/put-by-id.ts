@@ -18,7 +18,7 @@ import {
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 const { tags, VariableSchema, VariableValueInput } = adminRoutes;
 
-/** PUT /api/agents/variables/:scopeKind/:scopeId/:variableName. */
+/** PUT /api/settings/agents/variables/:scopeKind/:scopeId/:variableName. */
 const agentsSetVariable: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const services = container.resolve(agentsToken);
@@ -26,14 +26,15 @@ const agentsSetVariable: AppApiRouteContribution<AppPluginApplication> =
       adminRoutes.adminRequestHelpers(services, container);
 
     return new Hono().onError(errorHandler).put(
-      '/agents/variables/:scopeKind/:scopeId/:variableName',
-      agentsGuards(container).person,
+      '/settings/agents/variables/:scopeKind/:scopeId/:variableName',
+      agentsGuards(container).settings('agents.agents', 'manage'),
       scopeOf(true, true),
       describeRoute({
         tags,
         summary: 'Set a variable',
         operationId: 'agentsSetVariable',
         ...cliRoute({
+          action: 'agents.agents/manage',
           command: 'variable set',
           flags: {
             scopeKind: {

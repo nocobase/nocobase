@@ -1,6 +1,6 @@
 /**
  * The business actions an agent can be allowed, for the agent editor's checkboxes. By default they come from the
- * server (`GET /api/agents/admin/actions`), which offers what the application's commands name, with their titles and
+ * server (`GET /api/agents/actions`), which offers what the application's commands name, with their titles and
  * which ones a new agent starts with; an application may supply another catalog with `AgentActionCatalogContext`.
  */
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
@@ -19,10 +19,8 @@ export interface AgentActionCatalog {
 export const AgentActionCatalogContext: React.Context<AgentActionCatalog | null> =
   createContext<AgentActionCatalog | null>(null);
 
-/** The catalog's actions, or undefined while it loads. An action an agent already has stays listed. */
-export function useAgentActions(
-  current: readonly string[],
-): readonly AgentActionOption[] | undefined {
+/** The catalog's actions, or undefined while it loads. */
+export function useAgentActions(): readonly AgentActionOption[] | undefined {
   const given = useContext(AgentActionCatalogContext);
   const api = useAgentsApi();
   const catalog = useMemo<AgentActionCatalog>(
@@ -44,14 +42,7 @@ export function useAgentActions(
       alive = false;
     };
   }, [catalog]);
-  if (!options) return undefined;
-  const known = new Set(options.map((option) => option.key));
-  return [
-    ...options,
-    ...current
-      .filter((key) => !known.has(key))
-      .map((key) => ({ key, group: key.split('/', 1)[0] ?? key })),
-  ];
+  return options;
 }
 
 /** The keys a new agent starts with: the actions marked `defaultOn`. */

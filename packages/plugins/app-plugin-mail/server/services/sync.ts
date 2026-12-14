@@ -150,7 +150,7 @@ export class MailSyncService {
   }
 
   /**
-   * Retry any member's failed or cancelled run, for a caller with `settings:mail.admin/manage`. The new run is
+   * Retry any member's failed or cancelled run, for a caller with `mail.admin/manage`. The new run is
    * requested by the caller and synchronizes the member's account as their own retry would.
    */
   public async retryManagedSyncRun(
@@ -166,7 +166,7 @@ export class MailSyncService {
     });
   }
 
-  /** Cancel any member's active run, for a caller with `settings:mail.admin/manage`. */
+  /** Cancel any member's active run, for a caller with `mail.admin/manage`. */
   public async cancelManagedSyncRun(
     context: MailOperationContext,
     syncRunId: string,
