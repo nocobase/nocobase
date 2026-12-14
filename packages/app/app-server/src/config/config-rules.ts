@@ -324,6 +324,21 @@ export function isConfigMapping(value: unknown): value is ConfigMap {
   return prototype === Object.prototype || prototype === null;
 }
 
+/** Runtime code objects (such as Better Auth plugin instances) are not serializable secret values. */
+export function containsFunction(
+  value: unknown,
+  seen: Set<unknown> = new Set(),
+): boolean {
+  if (typeof value === 'function') return true;
+  if (typeof value !== 'object' || value === null || seen.has(value))
+    return false;
+  seen.add(value);
+  if (Array.isArray(value))
+    return value.some((entry) => containsFunction(entry, seen));
+  if (!isConfigMapping(value)) return false;
+  return Object.values(value).some((entry) => containsFunction(entry, seen));
+}
+
 export function configValueAt(root: unknown, path: string): unknown {
   let value = root;
   for (const part of path ? path.split('.') : []) {

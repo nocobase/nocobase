@@ -273,6 +273,7 @@ describe('application config', () => {
         'https://',
         'https://bad url',
         'https://example.com/a b',
+        'https://user:pass@example.com',
       ])
         await expect(
           preview({
@@ -313,6 +314,27 @@ describe('application config', () => {
         'dark',
         'system',
       ]);
+      await expect(
+        runtime.config.update(
+          [
+            { op: 'set', path: 'client.app.defaultTheme', value: 'unknown' },
+            { op: 'set', path: 'client.app.title', value: '' },
+          ],
+          { dryRun: true, expectedRevision: '0' },
+        ),
+      ).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+        issues: expect.arrayContaining([
+          expect.objectContaining({
+            path: 'client.app.defaultTheme',
+            message: 'Use one of compact, default.',
+          }),
+          expect.objectContaining({
+            path: 'client.app.title',
+            message: 'must be a non-empty string.',
+          }),
+        ]),
+      });
     } finally {
       await runtime.scope.destroy();
     }

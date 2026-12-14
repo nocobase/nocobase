@@ -191,7 +191,9 @@ function httpUrl(value: unknown): string | undefined {
   if (!url || /\s/u.test(url)) return undefined;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !parsed.username &&
+      !parsed.password
       ? url
       : undefined;
   } catch {

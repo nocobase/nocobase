@@ -131,7 +131,11 @@ function isValidHttpUrl(value: unknown): value is string {
   if (!trimmed || /\s/u.test(trimmed)) return false;
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !parsed.username &&
+      !parsed.password
+    );
   } catch {
     return false;
   }

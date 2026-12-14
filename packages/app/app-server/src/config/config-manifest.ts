@@ -3,6 +3,7 @@ import { isSecretPath } from '@nocobase/config/providers/env';
 
 import {
   configValueAt,
+  containsFunction,
   isConfigMapping,
   isSecret,
   own,
@@ -207,20 +208,6 @@ export function buildConfigManifest(
         }),
     ),
   };
-}
-
-function containsFunction(
-  value: unknown,
-  seen: Set<unknown> = new Set(),
-): boolean {
-  if (typeof value === 'function') return true;
-  if (typeof value !== 'object' || value === null || seen.has(value))
-    return false;
-  seen.add(value);
-  if (Array.isArray(value))
-    return value.some((entry) => containsFunction(entry, seen));
-  if (!isConfigMapping(value)) return false;
-  return Object.values(value).some((entry) => containsFunction(entry, seen));
 }
 
 function typeOf(value: unknown): ConfigManifestPath['type'] {

@@ -62,6 +62,7 @@ import { missingSubscriptionIssues } from './declaration-issues.js';
 import { buildConfigManifest, type ConfigManifest } from './config-manifest.js';
 import {
   configValueAt,
+  containsFunction,
   dynamicEntryOf,
   isConfigMapping,
   isFixedPath,
@@ -1020,7 +1021,9 @@ export class AppConfig {
       )
         return;
       if (isConfigMapping(entry) || Array.isArray(entry)) {
+        const isList = Array.isArray(entry);
         for (const [part, child] of Object.entries(entry)) {
+          if (isList && containsFunction(child)) continue;
           const childKey = key ? `${key}.${part}` : part;
           // A key an issue path folds into its public parent can be a credential itself, such as
           // `apiKeys['sk-…']`, `apiKeys.tenant['sk-…']` or `tokens[0]['sk-…']`, so a message that quotes it is masked
@@ -1035,7 +1038,7 @@ export class AppConfig {
             !(listItem && part === 'version' && typeof child === 'number')
           )
             rememberText(part);
-          collect(child, childKey, hidden, Array.isArray(entry));
+          collect(child, childKey, hidden, isList);
         }
         return;
       }
@@ -1928,21 +1931,6 @@ function withoutNodeIdentity(values: ConfigMap): ConfigMap {
   const { node: _node, ...rest } = section;
   const { config: _config, ...others } = values;
   return Object.keys(rest).length ? { ...others, config: rest } : others;
-}
-
-/** Runtime code objects (such as Better Auth plugin instances) are not serializable secret values. */
-function containsFunction(
-  value: unknown,
-  seen: Set<unknown> = new Set(),
-): boolean {
-  if (typeof value === 'function') return true;
-  if (typeof value !== 'object' || value === null || seen.has(value))
-    return false;
-  seen.add(value);
-  if (Array.isArray(value))
-    return value.some((entry) => containsFunction(entry, seen));
-  if (!isConfigMapping(value)) return false;
-  return Object.values(value).some((entry) => containsFunction(entry, seen));
 }
 
 /** A short, stable hash of a configuration layer, so instances can compare layers without sharing values. */

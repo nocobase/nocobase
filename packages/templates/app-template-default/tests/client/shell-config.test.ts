@@ -136,6 +136,16 @@ describe('shell configuration', () => {
         },
       }).sidebarFooter,
     ).toEqual({ title: 'Acme' });
+    expect(
+      read({
+        layout: {
+          sidebarFooter: {
+            title: 'Acme',
+            href: 'https://user:pass@example.com',
+          },
+        },
+      }).sidebarFooter,
+    ).toEqual({ title: 'Acme' });
     expect(read({ layout: { sidebarFooter: false } }).sidebarFooter).toBe(
       false,
     );

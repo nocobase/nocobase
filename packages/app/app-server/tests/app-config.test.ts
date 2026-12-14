@@ -970,8 +970,10 @@ describe('runtime configuration', () => {
     expect(byPath.get('client.secretToken')?.enum).toBeUndefined();
   });
 
-  it('does not harvest strings from runtime plugin objects into secret copies', async () => {
-    const clientSection = defineAppConfig({
+  it('does not harvest strings from runtime plugin objects into secret copies or issue redaction', async () => {
+    const clientSection = defineAppConfig<{
+      readonly app?: { readonly defaultTheme?: string };
+    }>({
       defaults: { app: { defaultTheme: 'default' } },
       fields: {
         'app.defaultTheme': {
@@ -982,6 +984,16 @@ describe('runtime configuration', () => {
       writable: ['app.defaultTheme'],
       apply: 'live',
       liveMode: 'read-on-use',
+      validate({ app }, context) {
+        if (
+          app?.defaultTheme !== undefined &&
+          !['compact', 'default'].includes(app.defaultTheme)
+        )
+          context.error(
+            'app.defaultTheme',
+            'Use one of compact, default (non-empty string).',
+          );
+      },
     });
     const config = new AppConfig();
     await config.loadAll();
@@ -994,7 +1006,9 @@ describe('runtime configuration', () => {
             endpoints: { create: () => undefined },
             schema: {
               apikey: {
-                fields: { configId: { defaultValue: 'default' } },
+                fields: {
+                  configId: { type: 'string', defaultValue: 'default' },
+                },
               },
             },
           },
@@ -1015,6 +1029,20 @@ describe('runtime configuration', () => {
           (entry) => entry.path === 'app.defaultTheme',
         )?.enum,
     ).toEqual(['compact', 'default']);
+    await expect(
+      config.update(
+        [{ op: 'set', path: 'client.app.defaultTheme', value: 'unknown' }],
+        { dryRun: true, expectedRevision: '0' },
+      ),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+      issues: [
+        {
+          path: 'client.app.defaultTheme',
+          message: 'Use one of compact, default (non-empty string).',
+        },
+      ],
+    });
   });
 
   it('keeps the running and pending values of non-secret scalars separate without sealing them', async () => {
