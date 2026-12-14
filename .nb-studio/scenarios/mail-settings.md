@@ -101,7 +101,52 @@ function: Mail settings and operations
   {
     "key": "mail-settings.providers-layout",
     "title": "An administrator reviews mail Providers on a phone and on a desktop",
-    "expected": "At 390 px wide, the Providers tab of System settings › Mailbox connections shows one card per Provider, and each card's name, type, capabilities, account count and source are readable without scrolling sideways. At 1440 px wide, the same Providers appear as a table with Name, Type, Capabilities, Accounts and Source columns."
+    "expected": "At 1440 px wide, System settings › Mailbox connections lists each configured Provider in one row with its type, instance name, account counts and a View button. At 390 px wide, each row splits into two lines so nothing scrolls sideways, and the account tables become one card per account."
+  },
+  {
+    "key": "mail-settings.provider-attention",
+    "title": "An administrator spots Providers that need attention",
+    "expected": "A Provider with certificate verification off, accounts that need reauthorization, or that is disabled while it still has accounts is marked Needs attention with the reason below its name; a disabled Provider is still listed, and a Gmail Provider without a push topic shows a grey note only."
+  },
+  {
+    "key": "mail-settings.provider-config",
+    "title": "An administrator views a Provider's configuration",
+    "expected": "The Provider configuration dialog shows its instance name, type, status, source, connected accounts, servers or client ID, capabilities and, for Gmail and Microsoft 365, the OAuth redirect URL with a Copy button; secrets show only Set or Not set, and nothing can be edited."
+  },
+  {
+    "key": "mail-settings.provider-guide",
+    "title": "An administrator learns how to add a Provider",
+    "expected": "How to add or change Providers opens a dialog with one tab per registered Provider type plus Runtime configuration; each tab gives steps, a config.yml excerpt, environment variables where needed and a prompt for a development agent, each with a Copy button that reads Copied for a moment."
+  },
+  {
+    "key": "mail-settings.empty-providers",
+    "title": "An administrator opens Mailbox connections before any Provider is configured",
+    "expected": "The Providers tab says there is no mail Provider yet, explains that Providers are added under mail.providers in config.yml, and offers How to add a Provider and the OAuth redirect URL to copy."
+  },
+  {
+    "key": "mail-settings.filter-accounts",
+    "title": "An administrator finds members' accounts by status, Provider or name",
+    "expected": "The Accounts tab shows a count for each status, including Removal failed in red, and narrows the list by status, a searchable Provider list and a member or address search; Clear filters restores the full list, which pages with a total and rows per page only when it exceeds one page."
+  },
+  {
+    "key": "mail-settings.account-sync-logs",
+    "title": "An administrator opens one account's sync logs",
+    "expected": "Sync logs on an account row opens the Sync logs tab with that member chosen and an Account chip; removing the chip or choosing another member shows the other runs, and the As of time stays the same while paging."
+  },
+  {
+    "key": "mail-settings.attention-banner",
+    "title": "An administrator sees what needs attention when opening the page",
+    "expected": "A banner above the tabs counts accounts needing reauthorization and failed syncs and sends in the last 24 hours, with buttons that open the matching filtered tab; the tab labels show the same counts."
+  },
+  {
+    "key": "mail-settings.runtime-readonly",
+    "title": "An administrator checks the mail runtime configuration",
+    "expected": "The Runtime configuration tab groups the settings into synchronization and logs, OAuth and redirects, and push and job queue, shows each value with its source naming the MAIL_* variable when one is set, shows the push secret only as Set or Not set, and offers How to change instead of editing."
+  },
+  {
+    "key": "mail-settings.partial-failure",
+    "title": "An administrator keeps working when one part of the page fails to load",
+    "expected": "When one list fails to load, only its tab shows the error with Retry while the other tabs keep their data; Refresh reloads every tab."
   }
 ]
 ```

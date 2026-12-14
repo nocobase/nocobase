@@ -72,7 +72,7 @@ export function MailSettingsView<TExtra extends string>({
         return <code className='font-mono text-xs'>{accountId}</code>;
       return (
         <span className='grid'>
-          <span className='break-all'>{account.address}</span>
+          <span className='[overflow-wrap:anywhere]'>{account.address}</span>
           {account.ownerName ? (
             <span className='text-xs text-muted-foreground'>
               {account.ownerName}

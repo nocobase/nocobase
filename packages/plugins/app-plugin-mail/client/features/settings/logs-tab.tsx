@@ -439,6 +439,7 @@ export function SyncRunsTab({
       header: t('pages.logs.accountMember', {
         defaultValue: 'Account · member',
       }),
+      className: 'min-w-52',
       cell: (run) => accountLabel(run.accountId),
     },
     {
@@ -607,6 +608,7 @@ export function SubmissionsTab({
       header: t('pages.logs.accountMember', {
         defaultValue: 'Account · member',
       }),
+      className: 'min-w-52',
       cell: (submission) => accountLabel(submission.accountId),
     },
     {

@@ -124,7 +124,7 @@ Each slot entry renders inside its own error boundary. A custom `MailCredentialV
 
 ## Logs and retention
 
-`mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90) keeps finished sync runs and sends for that many days; `0` keeps them. The maintenance loop deletes at most 1,000 expired rows per table and instance each hour, and never deletes pending, scheduled, running or submitting work. `GET /api/mail/settings/syncRuns` and `GET /api/mail/settings/submissions` filter by member, account, result and time, and `GET /api/mail/settings/overview` returns Providers, capabilities, account counts and the runtime configuration with each value's source, never a secret.
+`mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90) keeps finished sync runs and sends for that many days; `0` keeps them. The maintenance loop deletes at most 1,000 expired rows per table and instance each hour, and never deletes pending, scheduled, running or submitting work. `GET /api/mail/settings/syncRuns` and `GET /api/mail/settings/submissions` filter by member, account, result and time, and `GET /api/mail/settings/overview` returns Providers, including disabled ones, with capabilities, account counts and their configuration, and the runtime configuration with each value's source; secrets are reported only as set or not. The settings page shows both read only and explains how to change them in `config.yml`.
 
 ## Exact participant filtering
 

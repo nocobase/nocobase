@@ -71,7 +71,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       adapters: { resolve: () => Promise.reject(new Error('Not used.')) },
       outbox: { kick() {} },
       registry,
-      listProviderConfigs: () => [{ type: 'fixture', name: 'company' }],
+      listProviderConfigs: () => [
+        { type: 'fixture', name: 'company' },
+        { type: 'fixture', name: 'legacy', enabled: false },
+      ],
     } as unknown as ConstructorParameters<typeof DefaultMailService>[0]);
     for (const [user, id] of Object.entries(accounts))
       await store.saveAccount({
@@ -460,6 +463,19 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       pushWebhookSecret: WEBHOOK_SECRET,
       providers: {
         company: { type: 'fixture', clientId: 'id', clientSecret: SECRET },
+        // Disabled, yet listed with its configuration so the settings page can explain it.
+        legacy: {
+          type: 'fixture',
+          enabled: false,
+          imap: {
+            host: 'imap.example.test',
+            port: 993,
+            secure: true,
+            rejectUnauthorized: false,
+          },
+          password: SECRET,
+          unknownNested: { token: SECRET },
+        },
       },
     };
     const contribution = await mailApiRoutes.createRouter({
@@ -560,6 +576,22 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           source: 'config',
           accountCount: 2,
           attentionCount: 1,
+          enabled: true,
+          settings: { clientId: 'id', secrets: { clientSecret: true } },
+        },
+        {
+          name: 'legacy',
+          enabled: false,
+          accountCount: 0,
+          settings: {
+            imap: {
+              host: 'imap.example.test',
+              port: 993,
+              secure: true,
+              rejectUnauthorized: false,
+            },
+            secrets: { password: true },
+          },
         },
       ],
       accounts: { total: 2, reauthorizationRequired: 1 },

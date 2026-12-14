@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { cn } from '../lib/utils.js';
 import {
@@ -130,13 +130,23 @@ function MailSearchableSelect({
 }: Omit<MailSelectProps, 'searchable' | 'onOpenChange'>): ReactElement {
   const selected = options.find((option) => option.value === value) ?? null;
   const reset = options.find((option) => option.value === '');
+  // Closed, the field shows the choice; opened, it is an empty search with the choice as its placeholder, so typing
+  // never runs into the chosen label.
+  const [search, setSearch] = useState<string>();
+  const chosenText = selected ? optionText(selected) : '';
   return (
     <Combobox<MailSelectOption>
       disabled={disabled}
+      inputValue={search ?? chosenText}
       isItemEqualToValue={(item, chosen) => item.value === chosen.value}
       itemToStringLabel={optionText}
       items={options}
+      onInputValueChange={(next, details) => {
+        if (details.reason === 'input-change') setSearch(next);
+      }}
+      onOpenChange={(open) => setSearch(open ? '' : undefined)}
       onValueChange={(next) => {
+        setSearch(undefined);
         if (next) onValueChange(next.value);
         else if (reset) onValueChange(reset.value);
       }}
@@ -145,7 +155,10 @@ function MailSearchableSelect({
       <ComboboxInput
         {...labelling}
         className={cn('h-9 w-full', className)}
-        placeholder={typeof placeholder === 'string' ? placeholder : undefined}
+        placeholder={
+          chosenText ||
+          (typeof placeholder === 'string' ? placeholder : undefined)
+        }
         showClear={Boolean(reset && value !== reset.value)}
         title={title}
       />

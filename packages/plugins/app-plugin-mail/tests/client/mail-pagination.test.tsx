@@ -57,7 +57,7 @@ describe('shared mail pagination', () => {
     expect(onPageChange).toHaveBeenLastCalledWith(10);
   });
 
-  it('offers only pages already reached when a list is paged by token', () => {
+  it('offers only the previous and next page, without page entry, when a list is paged by token', () => {
     const onPageChange = vi.fn();
     render(
       <MailPagination
@@ -68,14 +68,22 @@ describe('shared mail pagination', () => {
         onPageChange={onPageChange}
       />,
     );
-    expect(screen.queryByRole('button', { name: 'Page 10' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Page 3' })).toBeEnabled();
-    const input = screen.getByRole('spinbutton');
-    fireEvent.change(input, { target: { value: '8' } });
-    expect(
-      screen.getByRole('button', { name: 'Go', exact: true }),
-    ).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Page \d+$/ })).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(onPageChange).toHaveBeenLastCalledWith(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(onPageChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it('renders nothing when there is nothing to page through', () => {
+    const { container, rerender } = render(
+      <MailPagination {...defaults} hasNext={false} total={0} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    rerender(<MailPagination {...defaults} hasNext={false} total={12} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<MailPagination {...defaults} hasNext={false} maxPage={1} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
