@@ -85,7 +85,7 @@ export interface RolesOutletContext {
   /** The roles list path, for links between roles. */
   readonly base: string;
   /** Opens the New role dialog over the list, for the New role address. */
-  readonly openCreate: () => void;
+  readonly openCreate?: () => void;
 }
 
 const NO_TAB_BADGES: Readonly<Record<string, number>> = Object.freeze({});
@@ -191,7 +191,7 @@ export function useRoleForm(
   // copy has no key to edit, so the address does what the current page does: back to the list, with the dialog open.
   useEffect(() => {
     if (key) return;
-    openCreate();
+    openCreate?.();
     void navigate({ pathname: base, search: '' }, { replace: true });
   }, [key, base, openCreate, navigate]);
   const sourceKey = key;

@@ -8,6 +8,6 @@ import type { RolesOutletContext } from '@nocobase/app-plugin-authorization/clie
  */
 export default function RoleCreate(): ReactElement {
   const { base, openCreate } = useOutletContext<RolesOutletContext>();
-  useEffect(() => openCreate(), [openCreate]);
+  useEffect(() => openCreate?.(), [openCreate]);
   return <Navigate replace to={{ pathname: base, search: '' }} />;
 }

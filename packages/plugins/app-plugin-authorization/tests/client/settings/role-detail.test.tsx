@@ -501,6 +501,86 @@ it('shows a tab another package registers for a role', async () => {
   expect(await screen.findByText('Audit for sales (editable)')).toBeVisible();
 });
 
+it.each([
+  ['a desktop', false],
+  ['a phone', true],
+])(
+  'tells members of several kinds apart by their type on %s',
+  async (_, phone) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: phone,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      const user = userEvent.setup();
+      const calls = api(role(), [
+        {
+          id: 'a-u1',
+          subject: { type: 'user', id: 'u1' },
+          permissionSet: 'sales',
+        },
+        {
+          id: 'a-t1',
+          subject: { type: 'team', id: 't1' },
+          permissionSet: 'sales',
+        },
+      ]);
+      const answer = calls.getMockImplementation()!;
+      calls.mockImplementation((request) => {
+        if (request.path === 'authorization/permissionSets/options')
+          return {
+            data: {
+              ...options,
+              subjectTypes: [
+                ...options.subjectTypes,
+                {
+                  type: 'team',
+                  title: 'Team',
+                  selection: { type: 'collection' },
+                },
+              ],
+            },
+          };
+        if (
+          request.path === 'authorization/permissionSets/subjects/team/resolve'
+        )
+          return { data: [{ id: 't1', title: 'Sales team' }] };
+        return answer(request);
+      });
+      await mount(calls);
+      await user.click(
+        await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
+      );
+      const member = phone ? 'listitem' : 'row';
+      const alice = await screen.findByRole(member, { name: 'Alice' });
+      const team = await screen.findByRole(member, { name: 'Sales team' });
+      expect(within(alice).getByText('User')).toBeVisible();
+      expect(within(team).getByText('Team')).toBeVisible();
+      // Only a person's permissions can be checked.
+      expect(
+        within(alice).getByRole('link', {
+          name: words.members.checkPermissions,
+        }),
+      ).toBeVisible();
+      expect(
+        within(team).queryByRole('link', {
+          name: words.members.checkPermissions,
+        }),
+      ).toBeNull();
+      // A phone lists cards, so nothing scrolls sideways; a desktop has a Type column.
+      if (phone) expect(screen.queryByRole('table')).toBeNull();
+      else
+        expect(
+          screen.getByRole('columnheader', { name: words.members.type }),
+        ).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
 it('offers Permission check only to a person who may open it', async () => {
   const user = userEvent.setup();
   const roleAction = (action: string) => ({

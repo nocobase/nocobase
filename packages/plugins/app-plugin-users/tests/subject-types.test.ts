@@ -41,8 +41,13 @@ function userAdministration(
     withConnection: () => service,
     list: (input = {}) => {
       calls.push(input);
+      // Like the real service, people only unless asked otherwise.
+      const kind = input.kind ?? 'person';
       const items = (input.userIds ?? [...enabled])
         .filter((id) => enabled.has(id))
+        .filter(
+          (id) => kind === 'all' || (accounts[id]?.kind ?? 'person') === kind,
+        )
         .map((id) => ({ id, ...accounts[id] }) as AdministratedUser);
       return Promise.resolve({
         items,
@@ -125,7 +130,7 @@ describe('the user subject type this plugin declares', () => {
     ]);
   });
 
-  it('describes people by their email and service accounts by their username, in searches and name resolution', async () => {
+  it('describes people by their email, or by their username when they have no email, in searches and name resolution', async () => {
     const container = new ServiceContainer();
     const authorization = createAppAuthorization({ connection });
     const calls: ListAdministratedUsersInput[] = [];
@@ -139,11 +144,10 @@ describe('the user subject type this plugin declares', () => {
           username: 'ada',
           email: 'ada@example.com',
         },
-        bob: { name: 'Bob', kind: 'person', email: 'bob@example.com' },
+        bob: { name: 'Bob', kind: 'person', username: 'bob', email: '' },
         bot: {
           name: 'Sync',
           kind: 'service',
-          username: 'sync-bot',
           email: '0b9e@service.invalid',
         },
       }),
@@ -159,13 +163,12 @@ describe('the user subject type this plugin declares', () => {
     };
     const expected = [
       { id: 'ada', title: 'Ada', description: 'ada@example.com' },
-      { id: 'bob', title: 'Bob', description: 'bob@example.com' },
-      { id: 'bot', title: 'Sync', description: 'sync-bot' },
+      { id: 'bob', title: 'Bob', description: 'bob' },
     ];
 
     await expect(selection.list({}, context)).resolves.toEqual({
       items: expected,
-      total: 3,
+      total: 2,
     });
     await expect(
       selection.resolve(['ada', 'bob', 'bot'], context),

@@ -342,7 +342,6 @@ const settings = {
     highRisk_other:
       '{{count}} changes give high-risk permissions. Make sure everyone in this role should have them.',
     role: 'Role',
-    renamed: 'Renamed to “{{name}}”',
     lapsedRemoved: 'Removed the lapsed grant {{name}}',
     other: 'Record filters changed',
     tabs: {

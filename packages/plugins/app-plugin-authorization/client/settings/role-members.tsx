@@ -141,7 +141,7 @@ export function RoleMembers({
         {checkHref && member.assignment.subject.type === 'user' && (
           <Link
             to={checkHref(member.assignment.subject.id)}
-            className='rounded-sm px-2 text-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+            className='rounded-sm text-sm text-primary md:px-2 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
           >
             {t('settings.members.checkPermissions')}
           </Link>
@@ -253,9 +253,11 @@ export function RoleMembers({
           </TableBody>
         </Table>
       )}
-      <p className='text-xs text-muted-foreground'>
-        {t('settings.members.immediate')}
-      </p>
+      {editable && (
+        <p className='text-xs text-muted-foreground'>
+          {t('settings.members.immediate')}
+        </p>
+      )}
       {adding && (
         <AddMembers
           permissionSet={permissionSet}

@@ -328,7 +328,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     highRisk_other:
       '有 {{count}} 处修改授予了高危权限，请确认这个角色里的每个人都应该拥有。',
     role: '角色',
-    renamed: '名称改为“{{name}}”',
     lapsedRemoved: '移除已失效授权 {{name}}',
     other: '记录筛选条件有修改',
     tabs: {

@@ -357,11 +357,11 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
 }
 
 /**
- * What a role's member list shows under a user's name: the email people recognize, or the username of a service
- * account, whose email is generated and means nothing.
+ * What a role's member list shows under a user's name: the email people recognize, or the username of an account
+ * without one. Only people are listed; a service account, should one ever reach here, never shows its generated
+ * address.
  */
 function memberDescription(user: AdministratedUser): string | undefined {
-  return user.kind === 'service'
-    ? (user.username ?? undefined)
-    : user.email || user.username;
+  if (user.kind === 'service') return undefined;
+  return user.email || user.username;
 }
