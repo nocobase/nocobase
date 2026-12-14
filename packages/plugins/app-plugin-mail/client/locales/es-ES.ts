@@ -7,6 +7,8 @@ import pagesEsES from '../../shared/locales/pages.es-ES.js';
 const esES: LocaleResource<typeof enUS> = {
   ...pagesEsES,
   content: {
+    memberSyncPending:
+      'El cuerpo aún no se ha descargado por completo. Podrá leerse tras la próxima sincronización del miembro.',
     tooLarge:
       'El cuerpo excede el límite de visualización de 16 MiB. Ábrelo en tu buzón original. Los archivos adjuntos aún se pueden descargar.',
     deferred:
@@ -48,6 +50,33 @@ const esES: LocaleResource<typeof enUS> = {
     refresh: 'Actualizar',
   },
   workspace: {
+    pagination: 'Páginas de mensajes',
+    pageNumber: 'Página {{page}}',
+    pageRange: '{{start}}-{{end}} de {{total}}',
+    noResults: '0 resultados',
+    accountOfMessage: 'Cuenta',
+    clearSearch: 'Borrar búsqueda',
+    filter: 'Filtro',
+    loadingConversation: 'Cargando conversación…',
+    noMatchingAccounts: 'No hay cuentas coincidentes',
+    participantHint: 'Muestra el correo que esta persona envió o recibió.',
+    participantDomainHint:
+      'Introduce una dirección completa, o @dominio para todas las personas de ese dominio.',
+    removeParticipantFilter: 'Quitar el filtro de participante {{value}}',
+    selectMessageHint:
+      'Elige una conversación de la lista o usa Filtro para acotarla.',
+    batch: {
+      actions: 'Acciones para los mensajes seleccionados',
+      addLabel: 'Añadir etiqueta',
+      clear: 'Borrar selección',
+      deleteConfirm: '¿Eliminar {{count}} conversaciones seleccionadas?',
+      deleteDescription:
+        'Los mensajes se mueven a la papelera; los que ya están en la papelera se eliminan definitivamente.',
+      result: 'Correctos: {{succeeded}}. Fallidos: {{failed}}.',
+      select: 'Seleccionar {{subject}}',
+      selectAll: 'Seleccionar todo en esta página',
+      selected: '{{count}} seleccionados',
+    },
     imapSourceRequired:
       'Abra la carpeta de origen antes de mover o eliminar este mensaje.',
     imapTrashMissing:
@@ -84,12 +113,10 @@ const esES: LocaleResource<typeof enUS> = {
     quotedMessage: 'Mensaje citado',
     uploadImage: 'Subir imagen',
     invalidImageType: 'Elija una imagen PNG, JPEG, GIF o WebP.',
-    pagination: 'Páginas de mensajes',
+    inlineImagesFailed:
+      'Algunas imágenes no se pudieron adjuntar y permanecen incrustadas en el mensaje, donde algunas aplicaciones de correo no las muestran.',
     previousPage: 'Página anterior',
     nextPage: 'Página siguiente',
-    pageNumber: 'Página {{page}}',
-    pageRange: '{{start}}-{{end}} de {{total}}',
-    noResults: '0 resultados',
     submissionUnknown:
       'No se pudo confirmar el resultado del envío. Consulte su buzón con el proveedor antes de volver a enviar.',
     submissionPartial:
@@ -149,7 +176,6 @@ const esES: LocaleResource<typeof enUS> = {
     attachmentCount: 'Accesorios {{count}}',
     unknownSender: 'Remitente desconocido',
     noSubject: '(sin tema)',
-    loadMore: 'Cargar más',
     loadEarlier: 'Cargar mensajes anteriores',
     loading: 'Cargando correo…',
     syncAll: 'Sincronizar todos los buzones',

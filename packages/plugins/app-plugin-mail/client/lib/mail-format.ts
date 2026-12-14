@@ -40,6 +40,32 @@ export function formatMailTime(
   );
 }
 
+/**
+ * A message's time in a mail list, in the application's language: the time of day for today's mail, the month and day
+ * for this year's, and the full date for older mail, such as `14:32`, `12月3日` and `2025/12/3` in Chinese.
+ */
+export function formatMailListTime(
+  value: string | undefined,
+  locale: string | undefined = currentMailLocale(),
+  now: Date = new Date(),
+): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  if (date.toDateString() === now.toDateString())
+    return new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(date);
+  return new Intl.DateTimeFormat(
+    locale,
+    date.getFullYear() === now.getFullYear()
+      ? { month: 'short', day: 'numeric' }
+      : { year: 'numeric', month: 'numeric', day: 'numeric' },
+  ).format(date);
+}
+
 /** The start of a time window ending now, as an RFC 3339 time, or undefined for every time. */
 export function mailWindowStart(
   window: MailTimeWindow,

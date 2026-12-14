@@ -150,3 +150,65 @@ export class MailEmbeddedImageError extends Error {
     this.reason = reason;
   }
 }
+
+/** Whether `html` has an image kept in the body as a `data:` address, as a signature's or a template's local image. */
+export function hasDataImages(html: string): boolean {
+  return /<img\b[^>]*\bsrc\s*=\s*["']?\s*data:/iu.test(html);
+}
+
+/**
+ * Uploads each `data:` image of `html` with `upload` and points it at the `cid:` the upload answers, so mail apps that
+ * do not show `data:` images, such as Gmail on the web, show it as an inline attachment. The same image appearing twice
+ * is uploaded once. An image that cannot be read or uploaded keeps its `data:` source and is counted in `failed`.
+ */
+export async function inlineDataImages(
+  html: string,
+  upload: (file: File) => Promise<{ readonly cid?: string }>,
+): Promise<{ readonly html: string; readonly failed: number }> {
+  if (!hasDataImages(html)) return { html, failed: 0 };
+  const document = new DOMParser().parseFromString(html, 'text/html');
+  const uploads = new Map<string, Promise<string | undefined>>();
+  const images = [...document.querySelectorAll('img')].filter((image) =>
+    /^\s*data:/iu.test(image.getAttribute('src') ?? ''),
+  );
+  let failed = 0;
+  // One upload at a time: the composer marks itself busy for each, and a body rarely holds more than a few images.
+  for (const image of images) {
+    const source = (image.getAttribute('src') ?? '').trim();
+    let cid = uploads.get(source);
+    if (!cid) {
+      const file = dataImageFile(source, uploads.size + 1);
+      cid = file
+        ? upload(file).then(
+            (result) => result.cid,
+            () => undefined,
+          )
+        : Promise.resolve(undefined);
+      uploads.set(source, cid);
+    }
+    const reference = await cid;
+    if (reference) image.setAttribute('src', reference);
+    else failed += 1;
+  }
+  return { html: document.body.innerHTML, failed };
+}
+
+/** The file a `data:image/…` address holds, or `undefined` when it is not one or cannot be decoded. */
+function dataImageFile(source: string, index: number): File | undefined {
+  const match =
+    /^data:(image\/[\w.+-]+)((?:;[^,;]*)*?)(;base64)?,(.*)$/isu.exec(source);
+  if (!match) return undefined;
+  const [, type = '', , base64, data = ''] = match;
+  try {
+    const bytes = base64
+      ? Uint8Array.from(atob(data.replace(/\s/gu, '')), (character) =>
+          character.charCodeAt(0),
+        )
+      : new TextEncoder().encode(decodeURIComponent(data));
+    const mime = type.toLowerCase();
+    const extension = mime.slice('image/'.length).replace(/\+.*$/u, '');
+    return new File([bytes], `image-${index}.${extension}`, { type: mime });
+  } catch {
+    return undefined;
+  }
+}

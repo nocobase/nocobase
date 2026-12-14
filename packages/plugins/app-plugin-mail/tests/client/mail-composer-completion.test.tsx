@@ -231,6 +231,33 @@ describe('Mail composer completion through the actual hook', () => {
       permission.can = true;
     }
   });
+  it('keeps the template applied last when an earlier one finishes uploading its images later', async () => {
+    const image = deferred<MailOutboundAttachmentView>();
+    mail.uploadAttachment.mockReturnValue(image.promise);
+    const { result } = await mountComposer(props());
+    act(() =>
+      result.current.applyTemplate({
+        subject: 'Launch',
+        text: 'Launch day',
+        html: '<p>Launch day</p><img src="data:image/png;base64,iVBORw0KGgo=">',
+      }),
+    );
+    await waitFor(() => expect(mail.uploadAttachment).toHaveBeenCalled());
+    act(() =>
+      result.current.applyTemplate({
+        subject: 'Plain',
+        text: 'Plain body',
+        html: '<p>Plain body</p>',
+      }),
+    );
+    await waitFor(() => expect(result.current.composer?.subject).toBe('Plain'));
+    await act(async () => image.resolve({ ...upload, id: 'banner' }));
+
+    expect(result.current.composer).toMatchObject({
+      subject: 'Plain',
+      html: '<p>Plain body</p>',
+    });
+  });
   it('retains the existing separate-send deduplication before its recipient limit', async () => {
     const initial = request();
     const view = await mountComposer(

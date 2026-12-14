@@ -7,6 +7,8 @@ import pagesIdID from '../../shared/locales/pages.id-ID.js';
 const idID: LocaleResource<typeof enUS> = {
   ...pagesIdID,
   content: {
+    memberSyncPending:
+      'Isi pesan belum selesai diunduh. Isi dapat dibaca setelah sinkronisasi anggota berikutnya.',
     tooLarge:
       'Tubuh melebihi batas tampilan 16 MiB. Buka di kotak surat asli Anda. Lampiran masih dapat diunduh.',
     deferred:
@@ -48,6 +50,33 @@ const idID: LocaleResource<typeof enUS> = {
     refresh: 'Segarkan',
   },
   workspace: {
+    pagination: 'Halaman pesan',
+    pageNumber: 'Halaman {{page}}',
+    pageRange: '{{start}}-{{end}} dari {{total}}',
+    noResults: '0 hasil',
+    accountOfMessage: 'Akun',
+    clearSearch: 'Hapus pencarian',
+    filter: 'Filter',
+    loadingConversation: 'Memuat percakapan…',
+    noMatchingAccounts: 'Tidak ada akun yang cocok',
+    participantHint: 'Menampilkan email yang dikirim atau diterima orang ini.',
+    participantDomainHint:
+      'Masukkan alamat lengkap, atau @domain untuk semua orang di domain itu.',
+    removeParticipantFilter: 'Hapus filter peserta {{value}}',
+    selectMessageHint:
+      'Pilih percakapan dari daftar, atau gunakan Filter untuk mempersempitnya.',
+    batch: {
+      actions: 'Tindakan untuk pesan terpilih',
+      addLabel: 'Tambahkan label',
+      clear: 'Hapus pilihan',
+      deleteConfirm: 'Hapus {{count}} percakapan terpilih?',
+      deleteDescription:
+        'Pesan dipindahkan ke Sampah; pesan yang sudah di Sampah dihapus permanen.',
+      result: 'Berhasil: {{succeeded}}. Gagal: {{failed}}.',
+      select: 'Pilih {{subject}}',
+      selectAll: 'Pilih semua di halaman ini',
+      selected: '{{count}} dipilih',
+    },
     imapSourceRequired:
       'Buka folder sumber sebelum memindahkan atau menghapus pesan ini.',
     imapTrashMissing:
@@ -83,12 +112,10 @@ const idID: LocaleResource<typeof enUS> = {
     quotedMessage: 'Pesan yang dikutip',
     uploadImage: 'Unggah gambar',
     invalidImageType: 'Pilih gambar PNG, JPEG, GIF atau WebP.',
-    pagination: 'Halaman pesan',
+    inlineImagesFailed:
+      'Beberapa gambar tidak dapat dilampirkan dan tetap tersemat di pesan, yang tidak ditampilkan oleh sebagian aplikasi email.',
     previousPage: 'Halaman sebelumnya',
     nextPage: 'Halaman selanjutnya',
-    pageNumber: 'Halaman {{page}}',
-    pageRange: '{{start}}-{{end}} dari {{total}}',
-    noResults: '0 hasil',
     submissionUnknown:
       'Hasil pengiriman tidak dapat dikonfirmasi. Periksa kotak surat Anda dengan penyedia sebelum mengirim lagi.',
     submissionPartial:
@@ -148,7 +175,6 @@ const idID: LocaleResource<typeof enUS> = {
     attachmentCount: 'Lampiran {{count}}',
     unknownSender: 'Pengirim tidak diketahui',
     noSubject: '(tanpa subjek)',
-    loadMore: 'Muat lebih banyak',
     loadEarlier: 'Muat pesan sebelumnya',
     loading: 'Memuat surat…',
     syncAll: 'Sinkronkan semua kotak surat',

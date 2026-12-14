@@ -7,6 +7,8 @@ import pagesDeDE from '../../shared/locales/pages.de-DE.js';
 const deDE: LocaleResource<typeof enUS> = {
   ...pagesDeDE,
   content: {
+    memberSyncPending:
+      'Der Inhalt ist noch nicht vollständig heruntergeladen. Er ist nach der nächsten Synchronisierung des Mitglieds lesbar.',
     tooLarge:
       'Der Text überschreitet die Anzeigebeschränkung von 16 MiB. Öffnen Sie es in Ihrem ursprünglichen Postfach. Anhänge können weiterhin heruntergeladen werden.',
     deferred:
@@ -49,6 +51,34 @@ const deDE: LocaleResource<typeof enUS> = {
     refresh: 'Aktualisieren',
   },
   workspace: {
+    pagination: 'Nachrichtenseiten',
+    pageNumber: 'Seite {{page}}',
+    pageRange: '{{start}}-{{end}} von {{total}}',
+    noResults: '0 Ergebnisse',
+    accountOfMessage: 'Konto',
+    clearSearch: 'Suche löschen',
+    filter: 'Filter',
+    loadingConversation: 'Unterhaltung wird geladen…',
+    noMatchingAccounts: 'Keine passenden Konten',
+    participantHint:
+      'Zeigt E-Mails, die diese Person gesendet oder empfangen hat.',
+    participantDomainHint:
+      'Geben Sie eine vollständige Adresse ein oder @domain für alle Personen dieser Domain.',
+    removeParticipantFilter: 'Teilnehmerfilter {{value}} entfernen',
+    selectMessageHint:
+      'Wählen Sie eine Unterhaltung aus der Liste oder grenzen Sie sie mit „Filter“ ein.',
+    batch: {
+      actions: 'Aktionen für ausgewählte Nachrichten',
+      addLabel: 'Label hinzufügen',
+      clear: 'Auswahl aufheben',
+      deleteConfirm: '{{count}} ausgewählte Unterhaltungen löschen?',
+      deleteDescription:
+        'Nachrichten werden in den Papierkorb verschoben; Nachrichten im Papierkorb werden endgültig gelöscht.',
+      result: 'Erfolgreich: {{succeeded}}. Fehlgeschlagen: {{failed}}.',
+      select: '{{subject}} auswählen',
+      selectAll: 'Alle auf dieser Seite auswählen',
+      selected: '{{count}} ausgewählt',
+    },
     imapSourceRequired:
       'Öffnen Sie den Quellordner, bevor Sie diese Nachricht verschieben oder löschen.',
     imapTrashMissing:
@@ -86,12 +116,10 @@ const deDE: LocaleResource<typeof enUS> = {
     quotedMessage: 'Zitierte Nachricht',
     uploadImage: 'Bild hochladen',
     invalidImageType: 'Wählen Sie ein PNG-, JPEG-, GIF- oder WebP-Bild.',
-    pagination: 'Nachrichtenseiten',
+    inlineImagesFailed:
+      'Einige Bilder konnten nicht angehängt werden und bleiben in die Nachricht eingebettet, wo manche Mail-Apps sie nicht anzeigen.',
     previousPage: 'Vorherige Seite',
     nextPage: 'Nächste Seite',
-    pageNumber: 'Seite {{page}}',
-    pageRange: '{{start}}-{{end}} von {{total}}',
-    noResults: '0 Ergebnisse',
     submissionUnknown:
       'Das Sendeergebnis konnte nicht bestätigt werden. Überprüfen Sie Ihr Postfach beim Anbieter, bevor Sie erneut senden.',
     submissionPartial:
@@ -151,7 +179,6 @@ const deDE: LocaleResource<typeof enUS> = {
     attachmentCount: '{{count}} Anhänge',
     unknownSender: 'Unbekannter Absender',
     noSubject: '(kein Thema)',
-    loadMore: 'Mehr laden',
     loadEarlier: 'Frühere Nachrichten laden',
     loading: 'E-Mail wird geladen…',
     syncAll: 'Alle Postfächer synchronisieren',
