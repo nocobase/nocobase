@@ -170,8 +170,37 @@ describe('Mail in Application configuration', () => {
           configured,
           resolveCallbackOrigin(publicOrigin, browserOrigin),
           basePath,
+          browserOrigin,
         ),
       ).toBe(server);
+    },
+  );
+
+  it.each([
+    [
+      'a public origin without a scheme',
+      'example.com',
+      undefined,
+      'http://localhost:3000/main/mail/oauth/callback',
+    ],
+    [
+      'an absolute callback without a host',
+      'https://apps.example.com',
+      'https://',
+      'https://',
+    ],
+  ])(
+    'shows a redirect URL instead of failing, for %s',
+    (_, publicOrigin, configured, expected) => {
+      const browserOrigin = 'http://localhost:3000';
+      expect(
+        resolveCallbackUrl(
+          configured,
+          resolveCallbackOrigin(publicOrigin, browserOrigin),
+          '/main',
+          browserOrigin,
+        ),
+      ).toBe(expected);
     },
   );
 

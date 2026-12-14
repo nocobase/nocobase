@@ -41,20 +41,36 @@ export function resolveCallbackOrigin(
   return value;
 }
 
+/**
+ * Never throws, since it runs while the page renders: an absolute setting that does not parse is shown as it is, and
+ * an origin that does not parse, such as `app.publicOrigin: example.com`, gives way to the browser's.
+ */
 export function resolveCallbackUrl(
   configured: unknown,
   origin: string,
   publicBasePath: string,
+  browserOrigin: string,
 ): string {
   const value =
     (typeof configured === 'string' && configured.trim()) ||
     DEFAULT_MAIL_OAUTH_CALLBACK_PATH;
-  if (/^https?:\/\//iu.test(value)) return new URL(value).toString();
+  if (/^https?:\/\//iu.test(value)) {
+    try {
+      return new URL(value).toString();
+    } catch {
+      return value;
+    }
+  }
   const relative = new URL(value, 'https://mail-callback.invalid');
   const path =
     `${normalizeBasePath(publicBasePath)}${normalizeBasePath(relative.pathname)}` ||
     '/';
-  const resolved = new URL(path, origin);
+  let resolved: URL;
+  try {
+    resolved = new URL(path, origin);
+  } catch {
+    resolved = new URL(path, browserOrigin);
+  }
   resolved.search = relative.search;
   return resolved.toString();
 }

@@ -20,10 +20,12 @@ import { MAIL_PROVIDERS_PATH } from './register.js';
  */
 function useCallbackUrl(configured: unknown, publicOrigin: unknown): string {
   const basePath = useHref('/');
+  const browserOrigin = window.location.origin;
   return resolveCallbackUrl(
     configured,
-    resolveCallbackOrigin(publicOrigin, window.location.origin),
+    resolveCallbackOrigin(publicOrigin, browserOrigin),
     basePath,
+    browserOrigin,
   );
 }
 
