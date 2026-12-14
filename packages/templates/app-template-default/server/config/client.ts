@@ -36,7 +36,8 @@ interface ClientSettings {
   readonly personalSettings?: { readonly openMode?: string };
   readonly systemSettings?: { readonly entry?: string };
   readonly layout?: {
-    readonly sidebarFooter?: 'default' | 'compact' | false | ClientSidebarFooterText;
+    readonly sidebarFooter?:
+      'default' | 'compact' | false | ClientSidebarFooterText;
     readonly settingsMenuStyle?: string;
     readonly sidebarVariant?: string;
   };
@@ -67,7 +68,8 @@ const fields = {
   },
   'app.logo.mark': {
     type: 'string',
-    description: 'Square mark path, HTTP(S) URL or inline image for light mode.',
+    description:
+      'Square mark path, HTTP(S) URL or inline image for light mode.',
   },
   'app.logo.markDark': {
     type: 'string',
@@ -162,10 +164,7 @@ export default defineAppConfig<ClientSettings>({
           'layout.sidebarFooter.title',
           'must be a non-empty string.',
         );
-      if (
-        title === undefined &&
-        (subtitle !== undefined || href !== undefined)
-      )
+      if (title === undefined && (subtitle !== undefined || href !== undefined))
         context.error(
           'layout.sidebarFooter.title',
           'must be set when subtitle or href is configured.',

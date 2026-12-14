@@ -308,8 +308,12 @@ describe('application config', () => {
         expect(paths.has(hidden)).toBe(false);
         expect(runtime.config.canWriteToStore(hidden)).toBe(false);
       }
-      expect(runtime.config.canWriteToStore('client.layout.settingsMenuStyle')).toBe(true);
-      expect(runtime.config.canWriteToStore('client.layout.sidebarVariant')).toBe(true);
+      expect(
+        runtime.config.canWriteToStore('client.layout.settingsMenuStyle'),
+      ).toBe(true);
+      expect(
+        runtime.config.canWriteToStore('client.layout.sidebarVariant'),
+      ).toBe(true);
     } finally {
       await runtime.scope.destroy();
     }
