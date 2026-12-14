@@ -96,7 +96,6 @@ import {
   setActionEnabled,
   setMenuChecked,
   setScopeValue,
-  settingsCount,
   settingsPageObject,
   slotOptions,
   viewActionOf,
@@ -137,7 +136,7 @@ export interface PermissionEditorExtraTab {
   readonly value: string;
   readonly label: ReactNode;
   readonly icon?: ReactNode;
-  /** The tab's count pill, such as how many of its items are on. */
+  /** @deprecated Tabs show only their icon and title; ignored. */
   readonly count?: string | undefined;
   readonly content: ReactNode;
 }
@@ -146,7 +145,6 @@ export interface PermissionEditorLabels {
   readonly menusTab: string;
   readonly objectsTab: string;
   readonly settingsTab: string;
-  readonly tabCount: (count: number, total: number) => string;
   readonly noMenus: string;
   readonly emptyPage: (menu: string, object: string) => string;
   readonly openView: (action: string) => string;
@@ -294,7 +292,7 @@ export interface PermissionEditorProps {
   readonly defaultTab?: PermissionEditorTab | undefined;
   readonly tabVariant?: 'line' | 'folder';
   readonly framed?: boolean;
-  /** Shows each tab's count pill; on by default. */
+  /** @deprecated Tabs show only their icon and title; ignored. */
   readonly showTabCounts?: boolean;
   /** Tabs after the built-in ones. */
   readonly tabs?: readonly PermissionEditorExtraTab[] | undefined;
@@ -358,7 +356,6 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   menusTab: 'Page access',
   objectsTab: 'Business operations',
   settingsTab: 'System settings',
-  tabCount: (count, total) => `${count} / ${total}`,
   noMenus: 'No menus',
   emptyPage: (menu, object) =>
     `“${menu}” is checked, but this role cannot view ${object} yet, so the page opens empty.`,
@@ -1332,7 +1329,6 @@ export function PermissionEditor({
   defaultTab = 'menus',
   tabVariant = 'line',
   framed = true,
-  showTabCounts = true,
   defaultObjectId,
   labels,
   className,
@@ -1415,9 +1411,6 @@ export function PermissionEditor({
   const warnings = menuWarnings(menus, objects, value);
   const emptyMenus = new Set(warnings.map((warning) => warning.menu.id));
   const gaps = pageAccessGaps(menus, objects, value);
-  const menuTotals = menuCount(menus, value);
-  const objectTotals = objectCount(objects, value.grants);
-  const settingsTotals = settingsCount(settings, value.grants);
   const hintsOf = (objectId: string): readonly PermissionObjectHint[] =>
     objectHints?.[objectId] ?? [];
   const warnedObject = (objectId: string): boolean =>
@@ -2721,17 +2714,6 @@ export function PermissionEditor({
     </div>
   );
 
-  const tabCount = (count: string, key: string): ReactElement | null =>
-    showTabCounts ? (
-      <span
-        data-slot='permission-tab-count'
-        data-tab={key}
-        className='rounded-full bg-muted px-1.5 text-xs leading-5 font-normal text-muted-foreground tabular-nums group-data-active/tabs-trigger:bg-primary/10 group-data-active/tabs-trigger:text-primary'
-      >
-        {count}
-      </span>
-    ) : null;
-
   return (
     <div
       data-slot='permission-editor'
@@ -2796,10 +2778,6 @@ export function PermissionEditor({
                 <TabsTrigger value='menus' className={TAB_TRIGGER}>
                   <LayoutGridIcon aria-hidden />
                   {words.menusTab}
-                  {tabCount(
-                    words.tabCount(menuTotals.checked, menuTotals.total),
-                    'menus',
-                  )}
                   <TabBadge count={tabBadges?.menus} labels={words} />
                 </TabsTrigger>
               )}
@@ -2807,7 +2785,6 @@ export function PermissionEditor({
                 <TabsTrigger value='objects' className={TAB_TRIGGER}>
                   <BriefcaseBusinessIcon aria-hidden />
                   {words.objectsTab}
-                  {tabCount(String(objectTotals.enabled), 'objects')}
                   <TabBadge count={tabBadges?.objects} labels={words} />
                 </TabsTrigger>
               )}
@@ -2815,13 +2792,6 @@ export function PermissionEditor({
                 <TabsTrigger value='settings' className={TAB_TRIGGER}>
                   <SlidersHorizontalIcon aria-hidden />
                   {words.settingsTab}
-                  {tabCount(
-                    words.tabCount(
-                      settingsTotals.enabled,
-                      settingsTotals.total,
-                    ),
-                    'settings',
-                  )}
                   <TabBadge count={tabBadges?.settings} labels={words} />
                 </TabsTrigger>
               )}
@@ -2833,8 +2803,6 @@ export function PermissionEditor({
                 >
                   {extra.icon ?? <BlocksIcon aria-hidden />}
                   {extra.label}
-                  {extra.count !== undefined &&
-                    tabCount(extra.count, extra.value)}
                   <TabBadge count={tabBadges?.[extra.value]} labels={words} />
                 </TabsTrigger>
               ))}

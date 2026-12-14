@@ -160,9 +160,9 @@ export interface AuthorizationRoleTabProps {
    */
   readonly lapsed?: readonly PermissionGrant[];
   /**
-   * Report what the tab shows, whenever it changes: the host puts `enabled` (and `total`) on the tab's count pill and
-   * counts `risky`, the high-risk actions it has on, with the role's other high-risk changes before saving. Optional,
-   * so a tab written before it keeps working.
+   * Report what the tab shows, whenever it changes: the host counts `risky`, the high-risk actions it has on, with the
+   * role's other high-risk changes before saving. Tabs show no count, so `enabled` and `total` are accepted and not
+   * shown. Optional, so a tab written before it keeps working.
    */
   readonly onSummary?: (summary: AuthorizationRoleTabSummary) => void;
   /**
@@ -174,7 +174,9 @@ export interface AuthorizationRoleTabProps {
 
 /** What a role tab reports to its host through `onSummary`. */
 export interface AuthorizationRoleTabSummary {
+  /** @deprecated Tabs show no count; accepted and not shown. */
   readonly enabled: number;
+  /** @deprecated Tabs show no count; accepted and not shown. */
   readonly total?: number;
   /** High-risk actions the tab has on. */
   readonly risky?: number;

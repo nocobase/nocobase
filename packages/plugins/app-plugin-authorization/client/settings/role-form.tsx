@@ -64,7 +64,6 @@ function RoleEditor(): ReactElement {
     reload,
     validationError,
     members,
-    memberCount,
     lapsed,
     removeLapsed,
     objectHints,
@@ -104,30 +103,20 @@ function RoleEditor(): ReactElement {
               ? 'settings.sectionPermissions'
               : 'settings.members.tab',
           )}
-          <span
-            className={cn(
-              'rounded-full px-1.5 text-xs leading-5 font-normal tabular-nums',
-              item === 'permissions'
-                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                : 'bg-primary/10 text-primary',
-            )}
-          >
-            {item === 'permissions'
-              ? dirty && allowed
-                ? t('settings.sectionUnsaved', {
-                    count:
-                      changes.length +
-                      notes.length +
-                      extensionChanges.reduce(
-                        (sum, tab) => sum + tab.items.length,
-                        0,
-                      ),
-                  })
-                : t('settings.sectionDraft')
-              : memberCount === undefined
-                ? t('settings.sectionInstant')
-                : t('settings.sectionInstantCount', { count: memberCount })}
-          </span>
+          {item === 'permissions' && dirty && allowed ? (
+            // Only what needs attention, the unsaved changes; the sections otherwise show their icon and title.
+            <span className='rounded-full bg-amber-500/15 px-1.5 text-xs leading-5 font-normal text-amber-800 tabular-nums dark:text-amber-300'>
+              {t('settings.sectionUnsaved', {
+                count:
+                  changes.length +
+                  notes.length +
+                  extensionChanges.reduce(
+                    (sum, tab) => sum + tab.items.length,
+                    0,
+                  ),
+              })}
+            </span>
+          ) : null}
         </button>
       ))}
     </div>

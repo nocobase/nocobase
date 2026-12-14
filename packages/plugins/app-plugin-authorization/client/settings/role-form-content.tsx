@@ -152,7 +152,6 @@ interface RoleFormModel {
   /** The role's members, managed apart from the draft; undefined for a role not saved yet. */
   members: ReactElement | undefined;
   /** How many members hold the role, once the members have loaded. */
-  memberCount: number | undefined;
   /** Stored actions nothing declares any more, listed under Business operations. */
   lapsed: readonly PermissionLapsedGrant[];
   removeLapsed: (id: string) => void;
@@ -516,7 +515,6 @@ export function useRoleForm(
       [text],
     ),
   });
-  const memberCount = memberState.count;
   const members =
     creating || !key || !initial ? undefined : (
       <RoleMembers
@@ -535,9 +533,6 @@ export function useRoleForm(
         value: `extension:${tab.key}`,
         ...(tab.icon
           ? { icon: <tab.icon aria-hidden className='size-4' /> }
-          : {}),
-        ...(tabSummaries.get(tab.key)
-          ? { count: String(tabSummaries.get(tab.key)!.enabled) }
           : {}),
         label:
           typeof tab.title === 'string'
@@ -833,7 +828,6 @@ export function useRoleForm(
     reload,
     validationError,
     members,
-    memberCount,
     lapsed: lapsed
       .filter((grant) => !grant.tabOwned)
       .map((grant) => ({

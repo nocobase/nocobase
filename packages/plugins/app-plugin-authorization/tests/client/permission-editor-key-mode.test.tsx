@@ -57,7 +57,6 @@ describe('the permission table of a credential', () => {
         value={{ menus: [], grants: { view: {}, rollback: {} } }}
         onChange={vi.fn()}
         builtInTabs={['objects', 'settings']}
-        showTabCounts={false}
         defaultTab='menus'
       />,
     );
