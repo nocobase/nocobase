@@ -208,7 +208,12 @@ export function MailMessageList({
                         defaultValue: 'Starred',
                       })}
                       role='img'
-                      className='size-3.5 shrink-0 fill-amber-400 text-amber-500'
+                      className={cn(
+                        'size-3.5 shrink-0 fill-amber-400 text-amber-500',
+                        // The quick actions take this place on hover and carry their own star.
+                        quickActions &&
+                          'pointer-fine:group-focus-within/row:invisible pointer-fine:group-hover/row:invisible',
+                      )}
                     />
                   ) : null}
                   <time

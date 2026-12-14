@@ -263,7 +263,7 @@ export function MailTeamView({
             aria-label={t('pages.team.readState', {
               defaultValue: 'Read status',
             })}
-            className='w-full sm:w-36'
+            className='w-full sm:w-44'
             onValueChange={(next) =>
               setReadState(next === 'unread' || next === 'read' ? next : '')
             }
