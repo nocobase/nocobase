@@ -35,6 +35,8 @@ const control = vi.hoisted(() => ({
   /** The reply saved a failed outcome while its started actions still need checking. */
   effectReview: false,
   stepLimit: false,
+  /** The conversation can only be read: it takes no new message (`availability.online` false). */
+  readOnly: false,
   streamError: false,
   resend: vi.fn<(options: OnlineAgentResendOptions) => void>(),
   send: vi.fn<(input: SendInput) => void>(),
@@ -170,6 +172,17 @@ vi.mock('../../../client/chat.js', async () => {
             },
           },
         };
+      if (control.readOnly && original.data)
+        return {
+          ...original,
+          data: {
+            ...original.data,
+            availability: {
+              ...original.data.availability,
+              online: false,
+            },
+          },
+        };
       return control.archived && original.data
         ? {
             ...original,
@@ -188,6 +201,7 @@ afterEach(() => {
   control.noAnswerText = false;
   control.effectReview = false;
   control.stepLimit = false;
+  control.readOnly = false;
   control.streamError = false;
   control.resend.mockClear();
   control.send.mockClear();
@@ -520,7 +534,8 @@ it.each([false, true])(
     expect(screen.getByLabelText('Message to the agent')).toBeEnabled();
     if (unconfirmed) return;
     expect(card.text).toContain('Paused');
-    expect(card.text).toContain('Everything done so far is kept');
+    expect(card.text).toContain('The conversation and tool results are kept');
+    expect(card.text).not.toContain('Continue to');
     expect(card.text).not.toContain('Reply failed');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     // The last message's page references go along to be authorized again; its titles and parameters do not.
@@ -534,6 +549,21 @@ it.each([false, true])(
     expect(control.resend).not.toHaveBeenCalled();
   },
 );
+
+it('offers no working Continue on a paused turn of a conversation that can only be read', async () => {
+  control.stepLimit = true;
+  control.readOnly = true;
+  panel();
+  await waitFor(() => expect(replyCards()).toHaveLength(1));
+  expect(replyCards()[0]).toMatchObject({
+    status: 'paused',
+    buttons: ['Continue'],
+  });
+  const action = screen.getByRole('button', { name: 'Continue' });
+  expect(action).toBeDisabled();
+  fireEvent.click(action);
+  expect(control.send).not.toHaveBeenCalled();
+});
 
 it('says a failed reply whose actions still need checking is not confirmed, in the reply, with Refresh history first', async () => {
   control.effectReview = true;

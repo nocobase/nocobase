@@ -1459,7 +1459,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'ru-RU'),
     failure: {
       stepLimit:
-        'Ответ приостановлен на пределе в {{limit}} шагов. Всё, что уже сделано, сохранено. Нажмите «Продолжить», чтобы продолжить с этого места.',
+        'Ответ приостановлен на пределе в {{limit}} шагов. Переписка и результаты инструментов сохранены.',
       detailsUnavailable: 'Не удалось прочитать подробности сбоя модели.',
       detailsLoading: 'Загрузка подробностей…',
       providerCode: 'Код ошибки поставщика: {{code}}',

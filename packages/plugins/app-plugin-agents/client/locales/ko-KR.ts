@@ -1382,7 +1382,7 @@ const koKR: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
     failure: {
       stepLimit:
-        '이번 응답은 {{limit}}단계 제한에서 일시 중지되었습니다. 지금까지의 진행 내용은 유지됩니다. 계속하기를 눌러 이어서 진행하세요.',
+        '이번 응답은 {{limit}}단계 제한에 도달해 일시 중지되었습니다. 대화와 도구 결과는 유지됩니다.',
       detailsUnavailable: '모델 오류 세부 정보를 읽을 수 없습니다.',
       detailsLoading: '세부 정보를 불러오는 중…',
       providerCode: '제공업체 오류 코드: {{code}}',

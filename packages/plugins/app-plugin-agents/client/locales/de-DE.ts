@@ -1446,7 +1446,7 @@ const deDE: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'de-DE'),
     failure: {
       stepLimit:
-        'Dieser Durchlauf wurde beim Limit von {{limit}} Schritten pausiert. Der bisherige Fortschritt bleibt erhalten. Klicke auf „Fortsetzen“, um dort weiterzumachen.',
+        'Dieser Durchlauf wurde beim Limit von {{limit}} Schritten pausiert. Unterhaltung und Werkzeugergebnisse bleiben erhalten.',
       detailsUnavailable:
         'Die Details des Modellfehlers konnten nicht gelesen werden.',
       detailsLoading: 'Details werden geladen…',

@@ -1453,7 +1453,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'pt-BR'),
     failure: {
       stepLimit:
-        'Este turno foi pausado no limite de {{limit}} etapas. Tudo o que foi feito até aqui está mantido. Clique em Continuar para seguir de onde parou.',
+        'Este turno foi pausado no limite de {{limit}} etapas. A conversa e os resultados das ferramentas foram mantidos.',
       detailsUnavailable:
         'Não foi possível ler os detalhes da falha do modelo.',
       detailsLoading: 'Carregando detalhes…',

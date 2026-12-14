@@ -840,7 +840,7 @@ const agentChatEnUS: AgentChatLocale = {
     },
     failure: {
       stepLimit:
-        'This turn paused at its limit of {{limit}} steps. Everything done so far is kept. Continue to pick up from there.',
+        'This turn paused at its limit of {{limit}} steps. The conversation and tool results are kept.',
       failed: 'Reply failed',
       unknown: 'Result not confirmed',
       cancelled: 'Cancelled',

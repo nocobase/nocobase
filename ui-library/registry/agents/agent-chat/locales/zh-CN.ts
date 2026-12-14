@@ -269,8 +269,7 @@ const agentChatZhCN: AgentChatLocale = {
       taken: 'Agent 已收到，无法撤回',
     },
     failure: {
-      stepLimit:
-        '本轮已达到 {{limit}} 步上限，已暂停。已完成的进度都已保留，点击“继续”接着做。',
+      stepLimit: '本轮达到 {{limit}} 步上限，已暂停。对话和工具结果已保留。',
       failed: '回复失败',
       unknown: '结果未确认',
       cancelled: '已取消',

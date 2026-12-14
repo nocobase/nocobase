@@ -1461,7 +1461,7 @@ const frFR: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'fr-FR'),
     failure: {
       stepLimit:
-        'Ce tour a été mis en pause à la limite de {{limit}} étapes. Tout ce qui a été fait est conservé. Cliquez sur Continuer pour reprendre.',
+        'Ce tour a été mis en pause à la limite de {{limit}} étapes. La conversation et les résultats des outils sont conservés.',
       detailsUnavailable:
         'Impossible de lire les détails de l’erreur du modèle.',
       detailsLoading: 'Chargement des détails…',

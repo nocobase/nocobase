@@ -1412,7 +1412,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'ja-JP'),
     failure: {
       stepLimit:
-        'このターンは {{limit}} ステップの上限で一時停止しました。ここまでの進捗は保持されています。「続ける」で続きから再開できます。',
+        'このターンは {{limit}} ステップの上限に達したため一時停止しました。会話とツールの結果は保持されています。',
       detailsUnavailable: 'モデルエラーの詳細を読み込めませんでした。',
       detailsLoading: '詳細を読み込み中…',
       providerCode: 'プロバイダーのエラーコード：{{code}}',

@@ -600,10 +600,27 @@ function ConversationBody({
         : undefined,
     });
   };
+  // Whether the composer takes a message now. "Continue" sends one too, so a conversation that can only be read (its
+  // Chat Agent gone, offline, or without an execution) offers it as disabled rather than one the server refuses.
+  const sendBlocked =
+    resend.isPending ||
+    modelChangeBlocked ||
+    (!conversation && chatTarget && !nativeReady) ||
+    running ||
+    Boolean(conversation && !conversation.availability.online) ||
+    chatController.submissions.blocked(
+      conversationId,
+      `registry:${source}:${conversationId ?? 'new'}`,
+    ) ||
+    Boolean(conversation && !conversation.execution) ||
+    chatAgentGone;
   const statusActions = (status: ReplyStatus, allowResend = true): ReactNode =>
     status === 'paused' ? (
       canResend ? (
-        <ContinueAction disabled={resendDisabled} onClick={continueTurn} />
+        <ContinueAction
+          disabled={resendDisabled || sendBlocked}
+          onClick={continueTurn}
+        />
       ) : null
     ) : status === 'unknown' ? (
       <>
@@ -1202,19 +1219,7 @@ function ConversationBody({
         ) : null}
         <Composer
           variant={variant}
-          disabled={
-            resend.isPending ||
-            modelChangeBlocked ||
-            (!conversation && chatTarget && !nativeReady) ||
-            running ||
-            Boolean(conversation && !conversation.availability.online) ||
-            chatController.submissions.blocked(
-              conversationId,
-              `registry:${source}:${conversationId ?? 'new'}`,
-            ) ||
-            Boolean(conversation && !conversation.execution) ||
-            chatAgentGone
-          }
+          disabled={sendBlocked}
           running={running}
           stopping={stopping}
           onStop={() => {

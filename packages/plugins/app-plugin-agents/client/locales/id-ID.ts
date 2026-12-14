@@ -1405,7 +1405,7 @@ const idID: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
     failure: {
       stepLimit:
-        'Giliran ini dijeda pada batas {{limit}} langkah. Semua yang sudah dikerjakan tetap tersimpan. Klik Lanjutkan untuk meneruskan.',
+        'Giliran ini dijeda pada batas {{limit}} langkah. Percakapan dan hasil alat tetap tersimpan.',
       detailsUnavailable: 'Rincian kegagalan model tidak dapat dibaca.',
       detailsLoading: 'Memuat rincian…',
       providerCode: 'Kode kesalahan penyedia: {{code}}',

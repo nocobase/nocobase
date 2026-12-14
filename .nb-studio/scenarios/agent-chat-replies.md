@@ -136,7 +136,7 @@ function: Agent conversation replies
   {
     "key": "agent-chat.step-limit-continue",
     "title": "A user continues a Chat Agent reply that paused at its step limit",
-    "expected": "The reply shows a Paused card that says the turn reached its step limit and its progress is kept, with Continue instead of Resend. Continue sends a new message, and the agent goes on from the tool results it already has without redoing them."
+    "expected": "The reply shows a Paused card that says the turn reached its step limit and its conversation and tool results are kept, with Continue instead of Resend. In a conversation that can no longer take messages, Continue is disabled. Continue sends a new message, and the agent goes on from the tool results it already has without redoing them."
   },
   {
     "key": "agent-chat.full-tool-output",
