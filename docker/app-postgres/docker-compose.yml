@@ -23,7 +23,7 @@ services:
       - postgres
     init: true
   postgres:
-    image: postgres:10
+    image: postgres:16
     restart: always
     command: postgres -c wal_level=logical
     environment:
