@@ -354,7 +354,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   },
   roleSections: '角色分区',
   sectionPermissions: '权限配置',
-  sectionUnsaved: '未保存 {{count}}',
   roleCreated: '已创建角色「{{name}}」',
   roleRenamed: '已将角色重命名为「{{name}}」',
   roleDuplicated: '已复制为角色「{{name}}」',

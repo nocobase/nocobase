@@ -370,7 +370,6 @@ const settings = {
   },
   roleSections: 'Role sections',
   sectionPermissions: 'Permissions',
-  sectionUnsaved: '{{count}} unsaved',
   roleCreated: 'Created the role “{{name}}”',
   roleRenamed: 'Renamed the role to “{{name}}”',
   roleDuplicated: 'Duplicated the role as “{{name}}”',
