@@ -35,29 +35,17 @@ export class AnthropicProvider extends LLMProvider {
     const sanitizedModelOptions = { ...(this.modelOptions || {}) };
     const model = sanitizedModelOptions.model;
 
-    // 新模型要求 处理参数冲突
-    const hasTemperature =
-      sanitizedModelOptions.temperature !== undefined && sanitizedModelOptions.temperature !== null;
-    const hasTopP =
-      (sanitizedModelOptions.topP !== undefined && sanitizedModelOptions.topP !== null) ||
-      (sanitizedModelOptions.top_p !== undefined && sanitizedModelOptions.top_p !== null);
-
-    if (hasTemperature) {
-      delete sanitizedModelOptions.topP;
-      delete sanitizedModelOptions.top_p;
-      delete sanitizedModelOptions.topK;
-      delete sanitizedModelOptions.top_k;
-    } else if (hasTopP) {
+    // LangChain defaults to disabled thinking, which Claude Opus and Sonnet 5.5 reject along with sampling controls.
+    const requiresAdaptiveThinking = /(?:^|[/.])claude-(?:opus|sonnet)-5[.-]5(?:$|[-:@])/i.test(model);
+    if (requiresAdaptiveThinking) {
+      sanitizedModelOptions.thinking = { type: 'adaptive' };
       delete sanitizedModelOptions.temperature;
-      delete sanitizedModelOptions.topK;
-      delete sanitizedModelOptions.top_k;
-    } else {
-      delete sanitizedModelOptions.topK;
-      delete sanitizedModelOptions.top_k;
     }
 
-    for (const key of ['topP', 'top_p', 'topK', 'top_k']) {
-      if (sanitizedModelOptions[key] === -1) {
+    delete sanitizedModelOptions.topK;
+    delete sanitizedModelOptions.top_k;
+    for (const key of ['topP', 'top_p']) {
+      if (requiresAdaptiveThinking || sanitizedModelOptions.temperature != null || sanitizedModelOptions[key] === -1) {
         delete sanitizedModelOptions[key];
       }
     }
