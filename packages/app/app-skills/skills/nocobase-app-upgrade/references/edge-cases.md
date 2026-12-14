@@ -267,6 +267,12 @@ NocoBase Hub is discontinued, and with it `@nocobase/hub-cli` and the `pnpm noco
 3. Tell the user which CI steps and scripts published to a Hub, and that they need another deployment route: a deployment archive from `pnpm build --tar` installed with `@nocobase/app-installer`, or the application's `Dockerfile`, as the `nocobase-deployment` Skill describes. Ask before rewriting a pipeline; do not delete one silently.
 4. Ask the user to remove the saved Hub API keys from their credentials file themselves; never read or print them.
 
+## Compact role list source upgrades
+
+When TARGET introduces or updates `client/components/role-list.tsx`, merge its DataTable, RecordLink and Badge dependencies with the component. A package upgrade or Registry release alone leaves application-owned copies unchanged. Check which page actually renders the list. Older applications may use `client/pages/settings/roles.tsx`. For a plugin-owned page, reconcile any ejected override with its upstream source. Keep custom fields, search, sorting, edit links that preserve the query, create permissions, loading and empty states, errors and protected-role labels.
+
+Verify long names, many roles and narrow layouts. Check that user and role links keep hover underlines and visible keyboard focus. Preserve route registrations, grants, stored roles and the template version marker during a standalone source merge.
+
 ## Default data scope administration source upgrades
 
 If the application ejected any of the five Data rules pages from `@nocobase/app-plugin-authorization`, migrate its `client/overrides/` copies to the new owners. The page names and URLs stay the same.
@@ -290,6 +296,12 @@ When TARGET introduces the preinstalled `flow-diagram`, `lifecycle-diagram` and 
 Follow the target's [default process UI contract](../../nocobase-app-development/references/lifecycle-ui.md#default-diagram-and-configuration-contract). Reuse existing route ids, catalog aggregation, stored parameters/revisions, role grants and execution history. Adapt a legacy technical Mermaid fallback to the standard component when it was not an explicit user style choice, and connect declared authorized bindings to the same real parameter editor through `LifecycleDiagram.configuration`. Preserve intentional user visual customizations and application-owned behavior; do not overwrite a custom page wholesale. An npm 404 recorded in old maintenance notes is not evidence that a UI Registry item was unavailable. Remove such stale technical fallback explanations after verified migration.
 
 Verify the rendered directory/detail/history pages and parameter read/save behavior, including denied writes and snapshots, rather than considering the upgrade complete merely because graph source files exist. Report any required renderer/editor adaptation that remains unverified. A template upgrade carries source through reconciliation; a registry website release or dependency version bump alone never replaces an application's copied components.
+
+## Page permission label upgrades
+
+Merge the application's route-name mappings in `client/pages/settings/page-permission-titles.ts` and the navigation adapter in `client/pages/settings/permission-catalog.ts`. Preserve the `pageTitles` and `pageCatalog` options passed to the authorization plugin in `client/plugins.ts`. The plugin resolves labels for the role editor. Keep custom fallback labels for pages without navigation or breadcrumb titles, including overlays. Add missing English and Chinese translations under the existing keys. Keep route names, page IDs, grants and policies unchanged.
+
+Reconcile `tests/client/page-permission-titles.test.ts` and check the application's resolved routes in both languages. Verify the role editor shows the intended labels and Permission check reports no untitled pages. Follow [the authorization upgrade](authorization-upgrade.md#3-preserve-editor-customizations) for action descriptions and scope labels.
 
 ## Explicit Member assignments
 

@@ -31,8 +31,10 @@ export function writableRepository(
       return undefined;
   }
 
-  // Read only the state needed for this transition, within the exact update scope.
-  // Do not return this internal projection or use it to authorize a write.
+  // The update action can expose only writable fields, e.g. status on submit.
+  // narrow() cannot add projectId or amount for the server's transition checks.
+  // Read that state only within the update scope from ctx.policies(). Never return
+  // this projection to the caller. The write still binds the original action policy.
   const stateFields =
     collection === QUOTES
       ? ['id', 'status', 'projectId', 'amount']

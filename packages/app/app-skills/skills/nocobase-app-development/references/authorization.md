@@ -77,7 +77,9 @@ Use the extension's `definePortalRoutes`, `portalAccess(id)` outer grant and `po
 
 ## 9. Extend administration
 
-Use `authz.subjects.add` for [organization memberships](organization.md), `authz.surfaces.register` with `beforeAuthorize` for container gates and `authz.permissionSets.protect` for code-owned invariants. Register extension tabs and inspection pickers through `authorizationSettingsToken`. ### Configure the three-tab role editor
+Use `authz.subjects.add` for [organization memberships](organization.md), `authz.surfaces.register` with `beforeAuthorize` for container gates and `authz.permissionSets.protect` for code-owned invariants. Register extension tabs and inspection pickers through `authorizationSettingsToken`.
+
+### Configure the three-tab role editor
 
 Check Page access, Business operations and System settings as an ordinary administrator. Use short verbs such as View and Dispatch, with a description of the records or side effects. Provide English and Chinese labels in the owning namespace. Distinguish the resource ID (`tms.waybills`), the migration's collection name (`tmsWaybills`) and the policy slot (`waybill`). Check the selectors for related tables on Create. The installed authorization Skill covers a waybill in `references/client-development.md`.
 
