@@ -1403,7 +1403,7 @@ const viVN: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
     failure: {
       stepLimit:
-        'Lượt này đã đạt giới hạn {{limit}} bước. Gửi tin nhắn mới để tiếp tục với kết quả công cụ hiện có.',
+        'Lượt này đã tạm dừng ở giới hạn {{limit}} bước. Mọi tiến độ đã được giữ lại. Nhấn Tiếp tục để làm tiếp.',
       detailsUnavailable: 'Không thể đọc chi tiết lỗi mô hình.',
       detailsLoading: 'Đang tải chi tiết…',
       providerCode: 'Mã lỗi của nhà cung cấp: {{code}}',
@@ -1423,6 +1423,8 @@ const viVN: LocaleResource<typeof enUS> = {
       failed: 'Phản hồi thất bại',
       unknown: 'Chưa xác nhận kết quả',
       cancelled: 'Đã hủy',
+      paused: 'Đã tạm dừng',
+      continue: 'Tiếp tục',
       check:
         'Một số thao tác có thể đã hoàn tất. Hãy kiểm tra trước khi gửi lại.',
       disconnected:

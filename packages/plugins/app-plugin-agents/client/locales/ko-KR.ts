@@ -1382,7 +1382,7 @@ const koKR: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
     failure: {
       stepLimit:
-        '이번 응답은 {{limit}}단계 제한에 도달했습니다. 새 메시지를 보내 기존 도구 결과로 계속하세요.',
+        '이번 응답은 {{limit}}단계 제한에서 일시 중지되었습니다. 지금까지의 진행 내용은 유지됩니다. 계속하기를 눌러 이어서 진행하세요.',
       detailsUnavailable: '모델 오류 세부 정보를 읽을 수 없습니다.',
       detailsLoading: '세부 정보를 불러오는 중…',
       providerCode: '제공업체 오류 코드: {{code}}',
@@ -1403,6 +1403,8 @@ const koKR: LocaleResource<typeof enUS> = {
       failed: '답변 실패',
       unknown: '결과 미확인',
       cancelled: '취소됨',
+      paused: '일시 중지됨',
+      continue: '계속하기',
       check:
         '일부 작업이 이미 완료되었을 수 있습니다. 다시 보내기 전에 확인하세요.',
       disconnected:

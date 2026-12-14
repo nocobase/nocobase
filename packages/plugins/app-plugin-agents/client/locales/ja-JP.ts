@@ -1412,7 +1412,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'ja-JP'),
     failure: {
       stepLimit:
-        'このターンは {{limit}} ステップの上限に達しました。新しいメッセージを送信して、これまでのツールの結果を使って続けてください。',
+        'このターンは {{limit}} ステップの上限で一時停止しました。ここまでの進捗は保持されています。「続ける」で続きから再開できます。',
       detailsUnavailable: 'モデルエラーの詳細を読み込めませんでした。',
       detailsLoading: '詳細を読み込み中…',
       providerCode: 'プロバイダーのエラーコード：{{code}}',
@@ -1433,6 +1433,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       failed: '返信に失敗しました',
       unknown: '結果は未確認です',
       cancelled: 'キャンセルしました',
+      paused: '一時停止中',
+      continue: '続ける',
       check:
         '一部の操作はすでに完了している可能性があります。再送信する前に確認してください。',
       disconnected:

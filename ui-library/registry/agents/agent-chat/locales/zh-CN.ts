@@ -270,10 +270,12 @@ const agentChatZhCN: AgentChatLocale = {
     },
     failure: {
       stepLimit:
-        '本轮已达到 {{limit}} 步上限。请发送一条新消息，接着本轮已有的工具结果继续。',
+        '本轮已达到 {{limit}} 步上限，已暂停。已完成的进度都已保留，点击“继续”接着做。',
       failed: '回复失败',
       unknown: '结果未确认',
       cancelled: '已取消',
+      paused: '已暂停',
+      continue: '继续',
       check: '部分操作可能已经完成，再次发送前请先核对。',
       disconnected:
         '连接中断，这条回复可能已经完成。请先刷新历史确认，再决定是否重新发送。',

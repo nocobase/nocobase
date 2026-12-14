@@ -1427,10 +1427,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     failure: {
       stepLimit:
-        '本輪已達 {{limit}} 步上限。請傳送一則新訊息，接續本輪已有的工具結果。',
+        '本輪已達 {{limit}} 步上限，已暫停。已完成的進度都已保留，點選「繼續」接著做。',
       failed: '回覆失敗',
       unknown: '結果未確認',
       cancelled: '已取消',
+      paused: '已暫停',
+      continue: '繼續',
       check: '部分操作可能已經完成，再次送出前請先核對。',
       disconnected:
         '連線中斷，這則回覆可能已經完成。請先重新整理歷史確認，再決定是否重新送出。',

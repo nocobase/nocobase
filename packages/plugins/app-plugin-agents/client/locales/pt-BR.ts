@@ -1453,7 +1453,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'pt-BR'),
     failure: {
       stepLimit:
-        'Este turno atingiu o limite de {{limit}} etapas. Envie uma nova mensagem para continuar com os resultados das ferramentas.',
+        'Este turno foi pausado no limite de {{limit}} etapas. Tudo o que foi feito até aqui está mantido. Clique em Continuar para seguir de onde parou.',
       detailsUnavailable:
         'Não foi possível ler os detalhes da falha do modelo.',
       detailsLoading: 'Carregando detalhes…',
@@ -1475,6 +1475,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       failed: 'A resposta falhou',
       unknown: 'Resultado não confirmado',
       cancelled: 'Cancelada',
+      paused: 'Pausado',
+      continue: 'Continuar',
       check:
         'Algumas ações podem já ter sido concluídas. Verifique-as antes de enviar novamente.',
       disconnected:

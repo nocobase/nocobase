@@ -3,6 +3,7 @@ import { ChatProvider, useChatPanel } from '../../../client/chat.js';
 import type {
   OnlineAgentResendOptions,
   ResendResult,
+  SendInput,
 } from '../../../client/chat.js';
 import {
   createTestI18nRuntime,
@@ -36,6 +37,7 @@ const control = vi.hoisted(() => ({
   stepLimit: false,
   streamError: false,
   resend: vi.fn<(options: OnlineAgentResendOptions) => void>(),
+  send: vi.fn<(input: SendInput) => void>(),
 }));
 vi.mock('../../../client/chat.js', async () => {
   const demo = await import('./fixtures/chat-client.js');
@@ -43,6 +45,13 @@ vi.mock('../../../client/chat.js', async () => {
     ...demo,
     noticeText: (await import('../../../client/chat/message-model.js'))
       .noticeText,
+    useSendMessage: (options: Parameters<typeof demo.useSendMessage>[0]) => {
+      const send = demo.useSendMessage(options);
+      return (input: SendInput) => {
+        control.send(input);
+        return send(input);
+      };
+    },
     useResendMessage: (id: string | null) => {
       const original = demo.useResendMessage(id);
       return {
@@ -181,6 +190,7 @@ afterEach(() => {
   control.stepLimit = false;
   control.streamError = false;
   control.resend.mockClear();
+  control.send.mockClear();
   resetChatDemo();
 });
 const runtime = await createTestI18nRuntime({
@@ -495,17 +505,33 @@ function replyCards() {
 }
 
 it.each([false, true])(
-  'keeps the composer and hides resend after reaching the step limit (unconfirmed=%s)',
+  'pauses at the step limit with Continue instead of Resend, and keeps the composer (unconfirmed=%s)',
   async (unconfirmed) => {
     control.stepLimit = true;
     control.effectReview = unconfirmed;
     panel();
     await waitFor(() => expect(replyCards()).toHaveLength(1));
     const [card] = replyCards();
-    expect(card.buttons).toEqual(unconfirmed ? ['Refresh history'] : []);
-    if (!unconfirmed)
-      expect(card.text).toContain('Send a new message to continue');
+    expect(card).toMatchObject(
+      unconfirmed
+        ? { status: 'unknown', buttons: ['Refresh history'] }
+        : { status: 'paused', buttons: ['Continue'] },
+    );
     expect(screen.getByLabelText('Message to the agent')).toBeEnabled();
+    if (unconfirmed) return;
+    expect(card.text).toContain('Paused');
+    expect(card.text).toContain('Everything done so far is kept');
+    expect(card.text).not.toContain('Reply failed');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    // The last message's page references go along to be authorized again; its titles and parameters do not.
+    expect(control.send).toHaveBeenCalledExactlyOnceWith({
+      content: 'Continue',
+      context: {
+        route: '/projects/onboarding',
+        items: [{ kind: 'project', id: 'p1' }],
+      },
+    });
+    expect(control.resend).not.toHaveBeenCalled();
   },
 );
 

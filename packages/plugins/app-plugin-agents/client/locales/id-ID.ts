@@ -1405,7 +1405,7 @@ const idID: LocaleResource<typeof enUS> = {
     code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
     failure: {
       stepLimit:
-        'Giliran ini mencapai batas {{limit}} langkah. Kirim pesan baru untuk melanjutkan dengan hasil alat yang sudah ada.',
+        'Giliran ini dijeda pada batas {{limit}} langkah. Semua yang sudah dikerjakan tetap tersimpan. Klik Lanjutkan untuk meneruskan.',
       detailsUnavailable: 'Rincian kegagalan model tidak dapat dibaca.',
       detailsLoading: 'Memuat rincian…',
       providerCode: 'Kode kesalahan penyedia: {{code}}',
@@ -1426,6 +1426,8 @@ const idID: LocaleResource<typeof enUS> = {
       failed: 'Balasan gagal',
       unknown: 'Hasil belum dikonfirmasi',
       cancelled: 'Dibatalkan',
+      paused: 'Dijeda',
+      continue: 'Lanjutkan',
       check:
         'Beberapa tindakan mungkin sudah selesai. Periksa sebelum mengirim lagi.',
       disconnected:
